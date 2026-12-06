@@ -5,7 +5,7 @@ import {
   uuidSchema,
 } from '../packages/contracts/src/comum.ts';
 import { criarCicloEdicaoPaciente } from './ciclo-edicao-paciente.ts';
-import { FalhaApi } from './api.ts';
+import { buscarProtegido, FalhaApi } from './api.ts';
 import { statusErroHttp } from '../packages/contracts/src/erros.ts';
 import type { ServicoEdicaoPaciente } from './editar-paciente.js';
 
@@ -71,7 +71,7 @@ export function criarServicoEdicaoPacienteHttp(
     if (rota.metodo !== 'GET') headers.set('Content-Type', 'application/json');
     let resposta: Response;
     try {
-      resposta = await fetch(caminho, {
+      resposta = await buscarProtegido(caminho, {
         method: rota.metodo,
         headers,
         ...(rota.metodo === 'GET' ? {} : { body: JSON.stringify(corpo) }),

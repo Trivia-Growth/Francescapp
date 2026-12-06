@@ -10,7 +10,7 @@ import {
   uuidSchema,
 } from '../packages/contracts/src/comum.ts';
 import { statusErroHttp } from '../packages/contracts/src/erros.ts';
-import { FalhaApi } from './api.ts';
+import { buscarProtegido, FalhaApi } from './api.ts';
 
 type Identidade = { usuario_id: string; session_id: string };
 
@@ -110,7 +110,7 @@ export function criarServicoSegredosIntegracoesHttp(
     let resposta: Response | undefined;
     const sinal = AbortSignal.timeout(20_000);
     try {
-      resposta = await fetch(rota.caminho, {
+      resposta = await buscarProtegido(rota.caminho, {
         method: rota.metodo,
         headers,
         ...(rota.metodo === 'GET' ? {} : { body: JSON.stringify(corpo) }),

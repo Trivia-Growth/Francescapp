@@ -22,6 +22,7 @@ import {
 } from './agenda-desconexao-local.js';
 import { criarServicoRealizacaoCompromissoHttp } from './servico-realizacao-compromisso-http.js';
 import type { RealizacaoCompromisso } from '../packages/contracts/src/realizacao-compromisso.ts';
+import { buscarProtegido } from './api.js';
 
 type Compromisso = { id: string; inicio: string; fim: string; titulo: string; etag?: string };
 type PaginaPacientes = {
@@ -169,7 +170,7 @@ export function AgendaIndividual({
       const url = new URL('/api/agenda/google/compromissos', window.location.origin);
       url.searchParams.set('inicio', inicio.toISOString());
       url.searchParams.set('fim', fim.toISOString());
-      const resposta = await fetch(url, {
+      const resposta = await buscarProtegido(url, {
         headers: cabecalhos(),
         credentials: 'same-origin',
         cache: 'no-store',
@@ -236,7 +237,7 @@ export function AgendaIndividual({
         try {
           const headers = cabecalhos();
           headers.set('Content-Type', 'application/json');
-          const respostaVinculos = await fetch('/api/agenda/google/vinculos/consulta', {
+          const respostaVinculos = await buscarProtegido('/api/agenda/google/vinculos/consulta', {
             method: 'POST',
             headers,
             body: JSON.stringify({ eventos_ids: lote }),
@@ -317,7 +318,7 @@ export function AgendaIndividual({
 
   const verificarConexao = useCallback(async (): Promise<void> => {
     try {
-      const resposta = await fetch('/api/agenda/google/conexao', {
+      const resposta = await buscarProtegido('/api/agenda/google/conexao', {
         headers: cabecalhos(),
         credentials: 'same-origin',
         cache: 'no-store',
@@ -402,7 +403,7 @@ export function AgendaIndividual({
     try {
       const headers = cabecalhos();
       headers.set('Content-Type', 'application/json');
-      const resposta = await fetch('/api/agenda/google/desconectar', {
+      const resposta = await buscarProtegido('/api/agenda/google/desconectar', {
         method: 'POST',
         headers,
         body: JSON.stringify({ ...pedido, autorizacao }),
@@ -458,7 +459,7 @@ export function AgendaIndividual({
     try {
       const url = new URL('/api/agenda/google/desconexao/recibo', window.location.origin);
       url.searchParams.set('operacao_id', pedido.operacao_id);
-      const resposta = await fetch(url, {
+      const resposta = await buscarProtegido(url, {
         headers: cabecalhos(),
         credentials: 'same-origin',
         cache: 'no-store',
@@ -528,7 +529,7 @@ export function AgendaIndividual({
     try {
       const headers = cabecalhos();
       headers.set('Content-Type', 'application/json');
-      const resposta = await fetch('/api/agenda/google/desconexao/cancelar', {
+      const resposta = await buscarProtegido('/api/agenda/google/desconexao/cancelar', {
         method: 'POST',
         headers,
         body: JSON.stringify(pedido),
@@ -613,7 +614,7 @@ export function AgendaIndividual({
     try {
       const headers = cabecalhos();
       headers.set('Content-Type', 'application/json');
-      const resposta = await fetch('/api/agenda/google/conectar', {
+      const resposta = await buscarProtegido('/api/agenda/google/conectar', {
         method: 'POST',
         headers,
         body: '{}',
@@ -654,7 +655,7 @@ export function AgendaIndividual({
     try {
       const headers = cabecalhos();
       headers.set('Content-Type', 'application/json');
-      const resposta = await fetch('/api/agenda/google/vinculos/retirar', {
+      const resposta = await buscarProtegido('/api/agenda/google/vinculos/retirar', {
         method: 'POST',
         headers,
         body: JSON.stringify({

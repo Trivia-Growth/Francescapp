@@ -25,7 +25,7 @@ import {
   uuidSchema,
 } from '../packages/contracts/src/comum.ts';
 import { statusErroHttp } from '../packages/contracts/src/erros.ts';
-import { FalhaApi } from './api.ts';
+import { buscarProtegido, FalhaApi } from './api.ts';
 
 type Identidade = { usuario_id: string; session_id: string };
 
@@ -83,7 +83,7 @@ async function enviar(
   if (pedido.chave) headers.set('x-chave-idempotencia', uuidSchema.parse(pedido.chave));
   if (pedido.metodo !== 'GET') headers.set('Content-Type', 'application/json');
   try {
-    const resposta = await fetch(pedido.caminho, {
+    const resposta = await buscarProtegido(pedido.caminho, {
       method: pedido.metodo,
       headers,
       ...(pedido.metodo === 'GET' ? {} : { body: JSON.stringify(pedido.corpo) }),

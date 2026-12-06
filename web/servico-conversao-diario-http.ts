@@ -10,7 +10,7 @@ import {
   type ConverterDiarioTarefa,
 } from '../packages/contracts/src/conversao-diario-tarefa.ts';
 import { statusErroHttp } from '../packages/contracts/src/erros.ts';
-import { FalhaApi } from './api.ts';
+import { buscarProtegido, FalhaApi } from './api.ts';
 
 type Identidade = { usuario_id: string; session_id: string };
 
@@ -51,7 +51,7 @@ export function criarServicoConversaoDiarioHttp(identidadeAtual: () => Identidad
       if ((modo !== 'google' && modo !== 'interno') || !fluxo || !/^[A-Za-z0-9_-]{22}$/.test(fluxo))
         throw new FalhaApi('nao_autenticado', 401);
       const sinal = AbortSignal.any([controle.signal, AbortSignal.timeout(25_000)]);
-      const resposta = await fetch(
+      const resposta = await buscarProtegido(
         `/api/pacientes/${encodeURIComponent(paciente)}/diario/${encodeURIComponent(origem)}/conversao-tarefa`,
         {
           method: corpo ? 'POST' : 'GET',

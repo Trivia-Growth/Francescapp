@@ -118,6 +118,7 @@ import {
 } from '../packages/contracts/src/etapas-caso.js';
 import { mensagensErro, statusErroHttp } from '../packages/contracts/src/erros.js';
 import {
+  renovacaoAcessoSchema,
   sessaoNativaSchema,
   entrarTecnicoSchema,
   entrarFamiliarSchema,
@@ -178,6 +179,53 @@ import {
   marcaPortalFamiliaSchema,
 } from '../packages/contracts/src/portal-familia.js';
 import { substituicaoCaseManagerHttp } from '../packages/contracts/src/substituicao-case-manager-http.js';
+
+import { RenovadorSessao } from './renovacao-sessao.js';
+
+/** Item 32: renovação do token de acesso em segundo plano. Desligada por padrão; `main.ts`
+ * liga por `VITE_FFCM_RENOVACAO_SESSAO`, só junto com `FFCM_TOKEN_LOCAL` na Edge (sem ela
+ * `/api/auth/renovar` responde 503). */
+let renovacaoAtiva = false;
+export function ligarRenovacaoSessao(ligada: boolean): void {
+  renovacaoAtiva = ligada;
+}
+function renovacaoLigada(): boolean {
+  return renovacaoAtiva;
+}
+
+/** Renovador da página (o `ClienteFFCM` de `main.ts`), para os serviços HTTP que chamam a API
+ * fora do cliente. */
+let renovadorDaPagina: RenovadorSessao | null = null;
+
+/**
+ * `fetch` dos serviços protegidos (`servico-*-http.ts`, agenda) com a mesma regra do
+ * `ClienteFFCM` (item 32; decisão de 06/12/2026, ninguém perde o que digitou):
+ * - escrita com o token perto de vencer renova ANTES de sair;
+ * - 401 com a sessão confirmada: uma renovação compartilhada; leitura repete UMA vez;
+ * - escrita repete UMA vez só com `x-chave-idempotencia`; sem chave, não repete e lança
+ *   `sessao_renovada` (a tela mantém o formulário e avisa para enviar de novo);
+ * - renovação recusada devolve o 401 original, e a tela segue o fluxo de nova entrada.
+ * Desligada (`VITE_FFCM_RENOVACAO_SESSAO`), é o `fetch` puro. Só repete corpo reutilizável
+ * (texto, `FormData`, `Blob`), que é o que os serviços enviam.
+ */
+export async function buscarProtegido(entrada: string | URL, init: RequestInit): Promise<Response> {
+  const renovador = renovacaoAtiva ? renovadorDaPagina : null;
+  if (!renovador) return fetch(entrada, init);
+  const metodo = (init.method ?? 'GET').toUpperCase();
+  const escrita = metodo !== 'GET' && metodo !== 'HEAD';
+  if (escrita) await renovador.garantirAntesDeEscrever();
+  init.signal?.throwIfAborted();
+  const enviadoEm = Date.now();
+  const resposta = await fetch(entrada, init);
+  if (resposta.status !== 401) return resposta;
+  const renovacao = await renovador.renovarAoRecusar(enviadoEm);
+  if (renovacao !== 'renovada') return resposta;
+  if (resposta.body) void resposta.body.cancel().catch(() => undefined);
+  // Só chave com valor repete (R3-6): cabeçalho vazio não é idempotência.
+  if (escrita && !new Headers(init.headers).get('x-chave-idempotencia')?.trim())
+    throw new FalhaApi(CODIGO_SESSAO_RENOVADA, 428);
+  return fetch(entrada, init);
+}
 
 export class FalhaApi extends Error {
   constructor(
@@ -296,6 +344,12 @@ const rotas = {
   },
 
   sessaoAtual: { ...contratosRotas.sessaoAtual, saida: sessaoNativaSchema },
+  renovarAcesso: {
+    metodo: 'POST',
+    caminho: '/api/auth/renovar',
+    entrada: z.strictObject({}),
+    saida: renovacaoAcessoSchema,
+  },
   entrarInterno: {
     metodo: 'POST',
     caminho: '/api/auth/interno',
@@ -737,7 +791,14 @@ async function lerJsonLimitado(resposta: Response, sinal: AbortSignal): Promise<
   }
 }
 
+/** Escrita sem chave de idempotência recusada por token vencido, com a sessão já renovada:
+ * nada foi repetido, o formulário continua preenchido e a pessoa envia de novo. Não pede
+ * nova entrada (`exigeNovoAcesso` falso) nem é resultado incerto. */
+export const CODIGO_SESSAO_RENOVADA = 'sessao_renovada';
+
 export function mensagemFalha(erro: unknown): string {
+  if (erro instanceof FalhaApi && erro.codigo === CODIGO_SESSAO_RENOVADA)
+    return 'Sua sessão foi renovada, envie de novo.';
   if (erro instanceof FalhaApi && Object.hasOwn(mensagensErro, erro.codigo)) {
     return mensagensErro[erro.codigo as keyof typeof mensagensErro];
   }
@@ -846,9 +907,32 @@ export class ClienteFFCM {
   #vinculosContato = new Map<string, { pacienteId: string; sessionId: string }>();
   #vinculosAnamnese = new Map<string, { pacienteId: string; sessionId: string }>();
 
-  constructor(private readonly aoConfirmarMudancaDeAcesso?: (pacienteId: string) => void) {}
+  /** Renovação com alvo explícito, para a aba que ainda não confirmou a sessão. Consultas de
+   * sessão simultâneas compartilham a mesma renovação (um giro só do refresh). */
+  #renovacaoAlvo: Promise<boolean> | null = null;
+  #renovarParaAlvo(alvo: string): Promise<boolean> {
+    this.#renovacaoAlvo ??= this.#enviar('renovarAcesso', {}, { protegido: true, sessaoAlvo: alvo })
+      .then((r) => r.renovado)
+      .catch(() => false)
+      .finally(() => {
+        this.#renovacaoAlvo = null;
+      });
+    return this.#renovacaoAlvo;
+  }
+
+  readonly #renovador = new RenovadorSessao(
+    () => this.#enviar('renovarAcesso', {}, { protegido: true }),
+    (erro) =>
+      erro instanceof FalhaApi &&
+      (erro.status === 401 || erro.status === 403 || erro.exigeReautenticacao),
+  );
+
+  constructor(private readonly aoConfirmarMudancaDeAcesso?: (pacienteId: string) => void) {
+    renovadorDaPagina = this.#renovador;
+  }
 
   limpar(): void {
+    this.#renovador.parar();
     descartarSessaoAntecipada();
     this.#sessionId = null;
     this.#usuarioId = null;
@@ -912,6 +996,8 @@ export class ClienteFFCM {
       acessoId?: string;
       parametros?: Readonly<Record<string, string>>;
       fluxoEntrada?: string;
+      /** Só `renovarAcesso` antes da confirmação: o id que a aba guardou. */
+      sessaoAlvo?: string;
       sinal?: AbortSignal | undefined;
       respostaDireta?: boolean;
       aoReceberDataHttp?: (data: string | null) => void;
@@ -946,9 +1032,19 @@ export class ClienteFFCM {
     const antecipada =
       opcoes.protegido && contrato.metodo === 'GET' && !sessaoConfirmada ? this.#presumida : null;
     const confirmacao = antecipada ? this.#confirmacao : null;
-    const sessionId = sessaoConfirmada ?? antecipada;
+    const alvoRenovacao =
+      rota === 'renovarAcesso' &&
+      !sessaoConfirmada &&
+      opcoes.sessaoAlvo &&
+      UUID.test(opcoes.sessaoAlvo)
+        ? opcoes.sessaoAlvo
+        : null;
+    const sessionId = sessaoConfirmada ?? antecipada ?? alvoRenovacao;
     const conferirGeracao = () => {
-      if (revisao !== this.#revisao || (opcoes.protegido && sessionId !== this.#sessionId)) {
+      if (
+        revisao !== this.#revisao ||
+        (opcoes.protegido && !alvoRenovacao && sessionId !== this.#sessionId)
+      ) {
         if (mutacaoProtegida) throw new FalhaApi('servico_indisponivel');
         throw new FalhaApi('nao_autenticado', 401);
       }
@@ -1026,7 +1122,14 @@ export class ClienteFFCM {
         rota === 'marcarPortalFamilia';
       // O tour de primeiro acesso (J13) atende qualquer perfil, inclusive a família.
       const rotaTour = rota === 'consultarTour' || rota === 'marcarTour';
-      if (familiar && !rotaFamiliar && !rotaTour && rota !== 'buscarGlobal')
+      // A renovação do token (item 32) vale para a sessão familiar dedicada também.
+      if (
+        familiar &&
+        !rotaFamiliar &&
+        !rotaTour &&
+        rota !== 'buscarGlobal' &&
+        rota !== 'renovarAcesso'
+      )
         throw new FalhaApi('servico_indisponivel', 503);
       if (
         (!google && !interno && !tecnica && !familiar) ||
@@ -1075,21 +1178,67 @@ export class ClienteFFCM {
       rota === 'sessaoAtual' || rota === 'sessaoFamiliar'
         ? adotarSessaoAntecipada(url.pathname, headers.get('x-fluxo'))
         : undefined;
+    const buscar = () =>
+      fetch(url, {
+        method: contrato.metodo,
+        headers,
+        body: corpo,
+        credentials: 'same-origin',
+        cache: 'no-store',
+        redirect: 'error',
+        referrerPolicy: 'no-referrer',
+        signal: sinal,
+      });
+    const escrita = contrato.metodo !== 'GET' && rota !== 'listarCasos' && rota !== 'buscarGlobal';
+    const escritaRenovavel =
+      escrita &&
+      renovacaoLigada() &&
+      opcoes.protegido &&
+      !opcoes.encerramento &&
+      rota !== 'renovarAcesso' &&
+      sessaoConfirmada !== null;
+    // Item 32 (decisão de 06/12/2026, ninguém perde o que digitou): escrita com o token perto
+    // de vencer espera a renovação antes de sair.
+    if (escritaRenovavel) {
+      await this.#renovador.garantirAntesDeEscrever();
+      opcoes.sinal?.throwIfAborted();
+    }
+    const enviadoEm = Date.now();
     try {
-      resposta = await (sessaoAntecipada ??
-        fetch(url, {
-          method: contrato.metodo,
-          headers,
-          body: corpo,
-          credentials: 'same-origin',
-          cache: 'no-store',
-          redirect: 'error',
-          referrerPolicy: 'no-referrer',
-          signal: sinal,
-        }));
+      resposta = await (sessaoAntecipada ?? buscar());
     } catch {
       opcoes.sinal?.throwIfAborted();
       throw new FalhaApi('servico_indisponivel');
+    }
+    // Item 32: pedido recusado com a sessão confirmada pode ser token vencido. Renova uma vez
+    // (compartilhada entre pedidos). Leitura repete UMA vez. Escrita repete UMA vez só com
+    // chave de idempotência (o servidor devolve o resultado já gravado, sem duplicar); sem
+    // chave, não repete e avisa para enviar de novo, sem tirar a pessoa da tela.
+    if (
+      resposta.status === 401 &&
+      renovacaoLigada() &&
+      opcoes.protegido &&
+      !opcoes.encerramento &&
+      !sessaoAntecipada &&
+      !confirmacao &&
+      sessaoConfirmada !== null &&
+      sessaoConfirmada === this.#sessionId &&
+      rota !== 'renovarAcesso'
+    ) {
+      const renovacao = await this.#renovador.renovarAoRecusar(enviadoEm);
+      if (escrita && renovacao === 'renovada' && revisao === this.#revisao && !opcoes.chave) {
+        if (resposta.body) void resposta.body.cancel().catch(() => undefined);
+        throw new FalhaApi(CODIGO_SESSAO_RENOVADA, 428);
+      }
+      if (renovacao === 'renovada' && revisao === this.#revisao) {
+        if (resposta.body) void resposta.body.cancel().catch(() => undefined);
+        try {
+          resposta = await buscar();
+        } catch {
+          opcoes.sinal?.throwIfAborted();
+          throw new FalhaApi('servico_indisponivel');
+        }
+      }
     }
     // A resposta antecipada espera a sessão: sem confirmação do MESMO id, `conferirGeracao`
     // recusa abaixo, porque `#sessionId` continua vazio ou é outro.
@@ -1273,8 +1422,28 @@ export class ClienteFFCM {
     )
       throw new FalhaApi('nao_autenticado', 401);
     let atual: Dados<'sessaoAtual'>;
+    const consultar = () =>
+      this.#enviar(familiar ? 'sessaoFamiliar' : 'sessaoAtual', {}, { sinal });
     try {
-      atual = await this.#enviar(familiar ? 'sessaoFamiliar' : 'sessaoAtual', {}, { sinal });
+      try {
+        atual = await consultar();
+      } catch (erro) {
+        // Item 32: aba reaberta depois do `exp`. Uma renovação com o id que a aba guardou
+        // e uma nova consulta; o servidor confere o id contra o token do cookie.
+        const alvo = anterior ?? this.sessaoPresumida();
+        if (
+          !(erro instanceof FalhaApi && erro.status === 401) ||
+          !renovacaoLigada() ||
+          entrada ||
+          !alvo ||
+          revisao !== this.#revisao ||
+          this.#saindo ||
+          !(await this.#renovarParaAlvo(alvo)) ||
+          revisao !== this.#revisao
+        )
+          throw erro;
+        atual = await consultar();
+      }
     } catch (erro) {
       if (
         erro instanceof FalhaApi &&
@@ -1320,8 +1489,10 @@ export class ClienteFFCM {
       }
     }
     this.#familiaConta = atual.usuario.perfil === 'familia';
+    const novaSessao = this.#sessionId !== atual.session_id;
     this.#sessionId = atual.session_id;
     this.#usuarioId = atual.usuario.id;
+    if (renovacaoLigada() && (novaSessao || !this.#renovador.ativo)) this.#renovador.iniciar();
     return atual;
   }
 
@@ -2027,11 +2198,38 @@ export class ClienteFFCM {
     this.#saindo = true;
     this.#revisao += 1;
     // Rede incerta preserva somente o alvo para nova tentativa, sem liberar consultas.
-    const resultado = await this.#enviar(
-      familiar ? 'sairFamiliar' : 'sairSessao',
-      {},
-      { protegido: true, encerramento: true },
-    );
+    const enviarSaida = () =>
+      this.#enviar(
+        familiar ? 'sairFamiliar' : 'sairSessao',
+        {},
+        {
+          protegido: true,
+          encerramento: true,
+        },
+      );
+    let resultado: Dados<'sairSessao'>;
+    try {
+      resultado = await enviarSaida();
+    } catch (erro) {
+      // Item 32: com o token já vencido, a saída é recusada (401) sem encerrar nada, e a
+      // sessão ficaria viva no servidor com o refresh no cookie. Renova uma vez e repete.
+      if (
+        !renovacaoLigada() ||
+        !(erro instanceof FalhaApi && (erro.status === 401 || erro.exigeReautenticacao))
+      )
+        throw erro;
+      // O agendamento não pode girar o mesmo refresh ao mesmo tempo.
+      this.#renovador.parar();
+      let renovou = false;
+      try {
+        renovou = (await this.#enviar('renovarAcesso', {}, { protegido: true, encerramento: true }))
+          .renovado;
+      } catch {
+        /* Sessão já encerrada ou serviço fora: devolve a recusa original. */
+      }
+      if (!renovou) throw erro;
+      resultado = await enviarSaida();
+    }
     try {
       sessionStorage.setItem('modo-acesso', 'bloqueada');
       sessionStorage.removeItem('fluxo-google');

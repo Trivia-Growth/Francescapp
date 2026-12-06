@@ -1,7 +1,7 @@
 import { contratosRotas } from '../packages/contracts/src/rotas.ts';
 import type { PaginaAuditoria } from '../packages/contracts/src/auditoria.ts';
 import { erroRespostaSchema, sucessoRespostaSchema } from '../packages/contracts/src/comum.ts';
-import { FalhaApi } from './api.ts';
+import { buscarProtegido, FalhaApi } from './api.ts';
 
 type Identidade = { usuario_id: string; session_id: string };
 export type FiltrosAuditoria = {
@@ -64,7 +64,7 @@ export function criarServicoAuditoriaHttp(
         throw new FalhaApi('nao_autenticado', 401);
       headers.set('x-fluxo', fluxo);
       try {
-        const resposta = await fetch(`${rota.caminho}?${parametros.toString()}`, {
+        const resposta = await buscarProtegido(`${rota.caminho}?${parametros.toString()}`, {
           method: 'GET',
           headers,
           credentials: 'same-origin',

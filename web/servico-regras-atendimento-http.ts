@@ -1,7 +1,7 @@
 import { contratosRotas } from '../packages/contracts/src/rotas.ts';
 import type { ItemComoFunciona } from '../packages/contracts/src/regras-atendimento.ts';
 import { erroRespostaSchema, sucessoRespostaSchema } from '../packages/contracts/src/comum.ts';
-import { FalhaApi } from './api.ts';
+import { buscarProtegido, FalhaApi } from './api.ts';
 
 type Identidade = { usuario_id: string; session_id: string };
 
@@ -52,7 +52,7 @@ export function criarServicoRegrasAtendimentoHttp(
         throw new FalhaApi('nao_autenticado', 401);
       headers.set('x-fluxo', fluxo);
       try {
-        const resposta = await fetch(`${rota.caminho}?acolhimento=1`, {
+        const resposta = await buscarProtegido(`${rota.caminho}?acolhimento=1`, {
           method: 'GET',
           headers,
           credentials: 'same-origin',

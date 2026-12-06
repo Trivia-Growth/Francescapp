@@ -2,6 +2,7 @@ import { sessaoNativaSchema } from '../../../../packages/contracts/src/identidad
 import type { z } from 'zod';
 import { credencialAuthRejeitada, type criarContextoAuthNativo } from './cliente.ts';
 import { rotaDoPedido } from './pedido.ts';
+import { verificarTokenAcessoLocal } from './token-acesso-local.ts';
 
 /** Ponto único da autenticação por pedido (item 32 do plano de arquitetura de 06/12/2026).
  *
@@ -21,14 +22,20 @@ import { rotaDoPedido } from './pedido.ts';
  * (`callback`, `tecnica`, `interno`, `familiar`, `confirmar-email-interno`,
  * `verificar-convite-familiar`), que conferem e-mail e identidades logo depois do login, e a
  * agenda Google (`compor-agenda-google`), que lê o `sub` Google das identidades do usuário.
- * O registro de turno (`supabase/functions/_shared/registro-turno-edge.ts`) já verifica o token
- * localmente com `getClaims` e confere o `session_id` ali mesmo: fica como está até a troca da
- * verificação, que deve trazê-lo para este módulo. */
+ * O registro de turno (`supabase/functions/_shared/registro-turno-edge.ts`) confere o
+ * `session_id` ali mesmo; com `FFCM_TOKEN_LOCAL` usa `verificarTokenAcesso` daqui, e desligado
+ * segue no `getClaims` de antes. */
 
 export type ContextoAuthNativo = Pick<
   ReturnType<typeof criarContextoAuthNativo>,
   'cliente' | 'cookiesAlterados'
->;
+> &
+  Partial<
+    Pick<
+      ReturnType<typeof criarContextoAuthNativo>,
+      'tokenLocal' | 'lerTokensDoPedido' | 'supabaseUrl'
+    >
+  >;
 
 export type SessaoNativa = z.infer<typeof sessaoNativaSchema>;
 
@@ -59,6 +66,19 @@ export async function verificarTokenAcesso(
   contexto: ContextoAuthNativo,
   opcoes: OpcoesToken = {},
 ): Promise<ResultadoToken> {
+  // Item 32, parte 2: com `FFCM_TOKEN_LOCAL`, assinatura conferida pelo JWKS em memória, sem
+  // ida ao Auth. O SDK não vê sessão vencendo (`cliente.ts`), então nenhum cookie muda aqui.
+  if (contexto.tokenLocal) {
+    // Interruptor ligado nunca volta ao `getUser`: contexto incompleto falha fechado.
+    if (!contexto.lerTokensDoPedido || !contexto.supabaseUrl)
+      return { estado: 'servico_indisponivel', erro: new Error('Contexto sem leitura do token.') };
+    const local = await verificarTokenAcessoLocal({
+      lerTokensDoPedido: contexto.lerTokensDoPedido,
+      supabaseUrl: contexto.supabaseUrl,
+    });
+    opcoes.verificarCancelamento?.();
+    return local;
+  }
   const cookies = opcoes.cookiesAlterados ?? 'recusar';
   const recusada = opcoes.credencialRecusada ?? credencialAuthRejeitada;
   const usuario = await contexto.cliente.auth.getUser();

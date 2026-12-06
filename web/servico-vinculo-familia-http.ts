@@ -12,7 +12,7 @@ import {
   type VincularFamilia,
   type VinculoFamilia,
 } from '../packages/contracts/src/vinculo-familia.ts';
-import { FalhaApi } from './api.ts';
+import { buscarProtegido, FalhaApi } from './api.ts';
 
 type Identidade = { usuario_id: string; session_id: string };
 
@@ -62,7 +62,7 @@ export function criarServicoVinculoFamiliaHttp(
     if (metodo === 'POST') headers.set('Content-Type', 'application/json');
     let resposta: Response;
     try {
-      resposta = await fetch(caminho, {
+      resposta = await buscarProtegido(caminho, {
         method: metodo,
         headers,
         ...(metodo === 'GET' ? {} : { body: JSON.stringify(corpo) }),

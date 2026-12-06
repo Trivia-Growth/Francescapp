@@ -11,6 +11,7 @@ import {
   credencialAuthRejeitada,
   fluxoValido,
 } from '../../../netlify/functions/_shared/auth-nativo/cliente.ts';
+import { verificarTokenAcesso } from '../../../netlify/functions/_shared/auth-nativo/autenticacao-pedido.ts';
 import { carregarCofreNativo } from '../../../netlify/functions/_shared/cofre-nativo.ts';
 import { lerJsonAte8KiB } from '../../../netlify/functions/_shared/ler-json-ate-8-kib.ts';
 import type { FonteDeConfiguracao } from './configuracao.ts';
@@ -86,18 +87,31 @@ export function criarRotaRegistroTurno(fonte: FonteDeConfiguracao) {
     const contexto = criarContextoAuthNativo(request, fonte);
     if (escrita && request.headers.get('origin') !== contexto.origem)
       return respostaDeErroEdge('entrada_invalida');
-    const { data, error } = await contexto.cliente.auth.getClaims();
-    if (contexto.cookiesAlterados) return respostaDeErroEdge('nao_autenticado');
-    if (error)
-      return respostaDeErroEdge(
-        credencialAuthRejeitada(error) || error.name === 'AuthInvalidJwtError'
-          ? 'nao_autenticado'
-          : 'servico_indisponivel',
-      );
-    const ator = uuidSchema.safeParse(data?.claims.sub);
     const sessaoId = sessao.data.toLowerCase();
-    if (!ator.success || data?.claims.session_id !== sessaoId)
-      return respostaDeErroEdge('nao_autenticado');
+    let atorId: string;
+    if (contexto.tokenLocal) {
+      // Item 32 (R3-3): com o interruptor ligado, o mesmo verificador estrito do ponto único
+      // (ES256 do JWKS em memória, `iss`/`aud`/papel, sem ida ao Auth nem volta ao `getUser`).
+      const token = await verificarTokenAcesso(contexto);
+      if (token.estado === 'servico_indisponivel')
+        return respostaDeErroEdge('servico_indisponivel');
+      if (token.estado !== 'autenticado' || token.sessionId !== sessaoId)
+        return respostaDeErroEdge('nao_autenticado');
+      atorId = token.usuarioId;
+    } else {
+      const { data, error } = await contexto.cliente.auth.getClaims();
+      if (contexto.cookiesAlterados) return respostaDeErroEdge('nao_autenticado');
+      if (error)
+        return respostaDeErroEdge(
+          credencialAuthRejeitada(error) || error.name === 'AuthInvalidJwtError'
+            ? 'nao_autenticado'
+            : 'servico_indisponivel',
+        );
+      const ator = uuidSchema.safeParse(data?.claims.sub);
+      if (!ator.success || data?.claims.session_id !== sessaoId)
+        return respostaDeErroEdge('nao_autenticado');
+      atorId = ator.data;
+    }
 
     const rpc = async (nome: string, args: Record<string, unknown>) => {
       const resposta = await contexto.cliente.schema('api').rpc(nome, args);
@@ -127,7 +141,7 @@ export function criarRotaRegistroTurno(fonte: FonteDeConfiguracao) {
       const { atestado, entradaCanonica, dadosCanonicos } = await atestador.atestarEntrada(
         {
           key_id: dependencias?.keyIdAtestado,
-          usuario_id: ator.data,
+          usuario_id: atorId,
           session_id: sessaoId,
           request_id: crypto.randomUUID(),
           operacao,

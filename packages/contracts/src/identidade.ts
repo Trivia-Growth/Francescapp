@@ -185,6 +185,16 @@ export const sessaoAtualSchema = z
  * antiga quando os cookies já pertencem a outro login. Autoridade fica no banco. */
 export const sessaoNativaSchema = sessaoAtualSchema.extend({ session_id: uuidSchema }).strict();
 
+/** Resposta de `POST /api/auth/renovar` (item 32). Nunca carrega token: o acesso e a
+ * renovação ficam só no cookie HttpOnly. `expira_em` é o `exp` (segundos Unix) do token
+ * de acesso vigente depois da chamada; serve apenas para a aba agendar a próxima renovação. */
+export const renovacaoAcessoSchema = z
+  .object({
+    expira_em: z.number().int().positive(),
+    renovado: z.boolean(),
+  })
+  .strict();
+
 export const entradaSessaoRespostaSchema = z
   .object({
     sessao: sessaoAtualSchema,

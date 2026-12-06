@@ -8,7 +8,7 @@ import {
   type cancelarPreautorizacaoFamiliarSchema,
 } from '../packages/contracts/src/identidade.ts';
 import { statusErroHttp } from '../packages/contracts/src/erros.ts';
-import { FalhaApi } from './api.ts';
+import { buscarProtegido, FalhaApi } from './api.ts';
 import type { ServicoPreautorizacoes } from './preautorizacoes-familiares.js';
 import type { z } from 'zod';
 
@@ -59,7 +59,7 @@ export function criarServicoPreautorizacoesHttp(
     }
     let resposta: Response;
     try {
-      resposta = await fetch(caminho, {
+      resposta = await buscarProtegido(caminho, {
         method: metodo,
         headers,
         ...(metodo === 'GET' ? {} : { body: JSON.stringify(corpo) }),

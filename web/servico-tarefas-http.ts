@@ -10,7 +10,7 @@ import {
   registroTarefaCuidadoSchema,
   type TarefaCuidado,
 } from '../packages/contracts/src/tarefa-cuidado.ts';
-import { FalhaApi } from './api.ts';
+import { buscarProtegido, FalhaApi } from './api.ts';
 import { disponibilidadeTarefaCuidadoHttp } from '../packages/contracts/src/tarefa-cuidado-http.ts';
 
 type Identidade = { usuario_id: string; session_id: string };
@@ -84,7 +84,7 @@ export function criarServicoTarefasHttp(identidadeAtual: () => Identidade | null
             encodeURIComponent(paciente.data),
           )
         : `/api/pacientes/${encodeURIComponent(paciente.data)}/tarefas`;
-      const resposta = await fetch(caminho, {
+      const resposta = await buscarProtegido(caminho, {
         method: criacao ? 'POST' : 'GET',
         headers: {
           Accept: 'application/json',

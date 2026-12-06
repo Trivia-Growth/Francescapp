@@ -5,7 +5,7 @@ import {
   erroRespostaSchema,
   uuidSchema,
 } from '../packages/contracts/src/comum.ts';
-import { FalhaApi } from './api.ts';
+import { buscarProtegido, FalhaApi } from './api.ts';
 import { statusErroHttp } from '../packages/contracts/src/erros.ts';
 import type { ServicoLinhaTempo } from './linha-tempo.js';
 
@@ -68,7 +68,7 @@ export function criarServicoLinhaTempoHttp(
 
     let resposta: Response;
     try {
-      resposta = await fetch(caminho, {
+      resposta = await buscarProtegido(caminho, {
         method: rota.metodo,
         headers,
         credentials: 'same-origin',

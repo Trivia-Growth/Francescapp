@@ -76,6 +76,11 @@ export function configurarDependenciasComConexao<Conexao extends ConexaoCofrePos
         FFCM_SUPABASE_URL: fonte.FFCM_SUPABASE_URL,
         FFCM_SUPABASE_ANON_KEY: fonte.FFCM_SUPABASE_ANON_KEY,
         FFCM_APP_ORIGIN: fonte.FFCM_APP_ORIGIN,
+        // Item 32: sem ele, as rotas que autenticam por `dependencias.fonte` seguiriam no
+        // `getUser` com o interruptor ligado (achado pela paridade em modo local).
+        ...(fonte.FFCM_TOKEN_LOCAL === undefined
+          ? {}
+          : { FFCM_TOKEN_LOCAL: fonte.FFCM_TOKEN_LOCAL }),
       }),
       pool,
       referencias: {
