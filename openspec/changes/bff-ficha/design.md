@@ -295,6 +295,15 @@ A tarefa 1.1 mostrou que o portão de autorização já está copiado dentro de 
 - **Tempo por etapa:** o `Server-Timing` é o da borda (cronômetro do #275, que mede auth, cofre, config e rpc); a tela não escreve o seu. A janela de 60 s do cofre (#258) vale para ela.
 - **Autenticação:** ainda `getUser` no ponto atual; a troca pela verificação local do token (15 min) é a etapa "autenticação num lugar só".
 
+## Ajustes da implementação (fatia 1, front, 06/12/2026)
+
+- **Adaptador por abertura de ficha** (`web/tela-ficha-cliente.ts`): as fontes da Visão continuam as mesmas (mesmos componentes, mesmos formatos); cada uma pede a sua parte ao adaptador, que lê `/api/telas/ficha/:id` na primeira necessidade (um pedido compartilhado) e junta os blocos de baixo de uma mesma rolagem em `/blocos` (janela de 120 ms). Cada bloco recebe a parte da tela uma vez; releitura (nova tentativa, invalidação, volta à Visão) vai à rota do bloco, com dado novo.
+- **Reserva:** 404 da tela (interruptor sem o perfil) vale para a sessão inteira: rotas por bloco, sem perguntar de novo; com a primeira dobra em voo, `/blocos` espera a resposta dela. Bloco `indisponivel` vai à rota dele (mesmo estado visível da rota); bloco `erro` mostra o erro só nele, e a nova tentativa vai à rota; `sem_permissao` chega como a recusa da rota; 401/403 da tela inteira chegam aos blocos como antes. Outras falhas da tela não caem na reserva (decisão 10).
+- **Retrato** pela tela só quando a ficha abre na Visão; noutra seção, a rota dele (a tela inteira não vale o retrato). A leitura de edição da Administradora continua a da abertura pelo id (#274).
+- **Sem remontar:** o adaptador vive fora da árvore React (por abertura), e a chegada de `meus-casos` (Gestão tardia) não remonta a Visão (teste do #274 mantido).
+- **Plano** na Visão com até 20 objetivos vem da tela; com mais, a rota do Plano (que traz o cursor). **Documentos** na Visão sem o compartilhamento do Drive (`carregando` não entra na Visão; a seção Documentos confere).
+- **Banco:** a prova conectada achou o bloco Plano recusado sem a linha `ffcm.plano.ativo` no catálogo, onde a rota o entrega; a migration `20261214420000` tira essa exigência do bloco (o Andamento continua exigindo, como Etapas).
+
 ## Decisões confirmadas pela coordenação (06/12/2026, dentro do aprovado pelo dono)
 
 1. **Uma admissão de sessão no banco**, dentro da transação da agregadora: dá o contexto da RLS e da auditoria e mantém a revogação imediata. O teto de 15 min vale para o token validado localmente na Edge, sem `getUser`.

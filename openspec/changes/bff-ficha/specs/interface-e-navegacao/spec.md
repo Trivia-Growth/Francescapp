@@ -17,7 +17,7 @@ Quando a tela da ficha estiver ligada para o perfil, a abertura da Visão do cas
 #### Scenario: tela desligada
 
 - **WHEN** o interruptor da tela não inclui o perfil
-- **THEN** a ficha abre pelos pedidos atuais por bloco, sem nenhum pedido à tela
+- **THEN** a tela responde 404 uma vez por sessão e a ficha abre pelos pedidos atuais por bloco, sem novo pedido à tela nessa sessão
 
 #### Scenario: orçamento de pedidos
 

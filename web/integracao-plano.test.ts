@@ -90,6 +90,8 @@ it('invalida a página e o resumo retidos da Carteira após confirmação da rev
     if (caminho === '/api/admin/campo-extra-plano') return envelope([]);
     if (caminho === '/api/plano/reserva/consultar')
       return envelope({ epoca: 1, reserva: null, resultado_pendente: null });
+    // Tela da ficha desligada (interruptor vazio): a Visão usa as rotas por bloco.
+    if (caminho.includes('/api/telas/')) return new Response(null, { status: 404 });
     return new Response(null, { status: 503 });
   });
   await montarCascaParaTeste('#carteira');
@@ -146,6 +148,7 @@ it('abre plano do paciente pela rota HTTP e trata dispatcher inativo sem simular
       });
     if (caminho === '/api/admin/campo-extra-plano') return envelope([]);
     if (caminho === `/api/pacientes/${id}/plano`) return new Response(null, { status: 404 });
+    if (caminho.includes('/api/telas/')) return new Response(null, { status: 404 });
     throw new Error('Rota inesperada');
   });
   await montarCascaParaTeste('#carteira');
@@ -206,6 +209,7 @@ it('encerra acesso e limpa plano quando permissão é revogada após retorno à 
         responder = resolve;
       });
     }
+    if (caminho.includes('/api/telas/')) return new Response(null, { status: 404 });
     throw new Error('Rota inesperada');
   });
   await montarCascaParaTeste('#carteira');
@@ -394,6 +398,8 @@ it('mantém o rascunho de Plano oculto até reconfirmar o caso e a própria áre
     if (caminho === '/api/admin/campo-extra-plano') return envelope([]);
     if (caminho === '/api/plano/reserva/consultar')
       return envelope({ epoca: 1, reserva: null, resultado_pendente: null });
+    // Tela da ficha desligada (interruptor vazio): a Visão usa as rotas por bloco.
+    if (caminho.includes('/api/telas/')) return new Response(null, { status: 404 });
     return new Response(null, { status: 503 });
   });
   await montarCascaParaTeste('#carteira');
