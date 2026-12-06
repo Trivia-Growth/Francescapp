@@ -1,0 +1,62 @@
+#!/bin/sh
+# Uso (pilha descartável, um por vez na VM):
+#   FFCM_MEDIDA_SAIDA=/caminho/absoluto FFCM_PILHA_SUPAVISOR=1 FFCM_PILHA_COFRE=pooler \
+#     FFCM_PROVA_EDGE_FUNCAO=api pnpm run pilha rodar plano -- sh scripts/e2e-conectado/medir-telas.sh
+#
+# Medição local por tela (plano de arquitetura de 06/12/2026, etapa a): Central, Lista e Ficha
+# da Administradora fictícia, com a Edge `api` local cronometrada (FFCM_SERVER_TIMING) e os
+# contadores do banco da pilha. Resultado em $FFCM_MEDIDA_SAIDA (medida.md, medida.json, edge.md).
+# Só pilha local: guarda-local.sh recusa qualquer destino remoto.
+set -eu
+raiz=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
+cd "$raiz"
+local=scripts/local
+case "${FFCM_MEDIDA_SAIDA:-}" in /*) ;; *) echo 'FFCM_MEDIDA_SAIDA exige caminho absoluto.' >&2; exit 64 ;; esac
+[ -n "${FFCM_PILHA_DIR:-}" ] || { echo 'medir-telas: rode dentro de `pnpm run pilha rodar`.' >&2; exit 64; }
+mkdir -p "$FFCM_MEDIDA_SAIDA"
+
+"$local/pilha-edge-local.sh" migrar
+banco=supabase_db_${FFCM_PILHA_PROJETO:-ffcmapp}
+# Fixture fictícia: todos os interruptores do catálogo ligados, como numa operação completa.
+docker exec -i "$banco" psql -Xq -U supabase_admin -d postgres -v ON_ERROR_STOP=1 <<'SQL'
+update identidade.configuracao_sistema set valor = 'true'::jsonb where tipo = 'booleano';
+SQL
+[ -f web/dist/index.html ] || pnpm run -s build:web
+
+interruptores=$(node -e '
+const a = require("./config/ambientes.json");
+console.log(a.variaveis.interruptores.filter((n) => n !== "FFCM_SERVER_TIMING").map((n) => `${n}=true`).join(" "));')
+servidor=
+limpar() {
+  status=$?
+  [ -z "$servidor" ] || { kill "$servidor" 2>/dev/null || :; wait "$servidor" 2>/dev/null || :; }
+  exit "$status"
+}
+trap limpar EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+# shellcheck disable=SC2086
+"$local/pilha.sh" servir api FFCM_SERVER_TIMING=cabecalho,registro $interruptores \
+  >"$FFCM_MEDIDA_SAIDA/servidor.log" 2>&1 &
+servidor=$!
+eval "$("$local/pilha-edge-local.sh" ambiente)"
+porta=${FFCM_SERVIDOR_LOCAL_PORTA:-55427}
+for tentativa in $(seq 1 60); do
+  kill -0 "$servidor"
+  if grep -q 'servidor-local:' "$FFCM_MEDIDA_SAIDA/servidor.log" &&
+    curl -fsS -o /dev/null "http://localhost:$porta/"; then
+    pronto=1
+    break
+  fi
+  sleep 1
+done
+[ "${pronto:-}" = 1 ] || { tail -20 "$FFCM_MEDIDA_SAIDA/servidor.log" >&2; exit 69; }
+
+FFCM_SERVIDOR_LOCAL_PORTA=$porta "$local/com-trava.sh" testes "$local/guarda-local.sh" \
+  node --experimental-transform-types --no-warnings scripts/e2e-conectado/medir-telas.mjs
+
+# Registro da Edge (uma linha por pedido) agregado por rota.
+log=$(ls "$FFCM_PILHA_DIR"/deno-api-*.log 2>/dev/null | head -1)
+[ -z "$log" ] || node "$local/agregar-server-timing.mjs" "$log" >"$FFCM_MEDIDA_SAIDA/edge.md"
+echo "medir-telas: resultado em $FFCM_MEDIDA_SAIDA"
