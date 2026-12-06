@@ -18,4 +18,5 @@
   - prova de `pacote`: só o CM vigente e vinculado; Administradora, Profissional não CM, sem vínculo e Família recusados; vínculo revogado recusa;
   - dupla de eventos por `request_id` em todas as leituras;
   - marcador da prova de concorrência.
-- [ ] 1.4b Ativação e CI verde
+- [x] 1.4b `verificar:ativacao` em `27caef12`: exit 0 (prova de celular: 275 cenários)
+- [ ] 1.4c CI verde fora de draft
