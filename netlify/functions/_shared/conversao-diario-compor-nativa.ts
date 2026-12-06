@@ -4,12 +4,13 @@ import { sessaoNativaSchema } from '../../../packages/contracts/src/identidade.t
 import type { FonteDeConfiguracao } from '../../../supabase/functions/_shared/configuracao.ts';
 import type { ReferenciasCifraCofre } from '../../../supabase/functions/_shared/cofre-vault.ts';
 import { operarConversaoDiarioNativa } from './conversao-diario-nativa.ts';
-import { credencialAuthRejeitada, criarContextoAuthNativo } from './auth-nativo/cliente.ts';
+import { criarContextoAuthNativo } from './auth-nativo/cliente.ts';
 import { rotaDoPedido, umaAutenticacaoPorLeitura } from './auth-nativo/pedido.ts';
 import { carregarCofreNativo } from './cofre-nativo.ts';
 import { metadadosAtestadoNativo } from './compor-pacientes-nativo.ts';
 import { executarConversaoDiarioNativa } from './conversao-diario-executor-nativo.ts';
 import { criarIdempotenciaNativa } from './idempotencia-nativa.ts';
+import { verificarTokenAcesso } from './auth-nativo/autenticacao-pedido.ts';
 
 type Comando = Parameters<typeof operarConversaoDiarioNativa>[1];
 type Resultado = Awaited<ReturnType<typeof operarConversaoDiarioNativa>>;
@@ -86,16 +87,10 @@ export async function comporConversaoDiarioNativa(
         (comando.operacao !== 'consultar' && request.headers.get('origin') !== contexto.origem)
       )
         return { estado: 'nao_autenticado' as const };
-      const usuario = await contexto.cliente.auth.getUser();
-      verificarCancelamento();
-      if (contexto.cookiesAlterados) return { estado: 'nao_autenticado' as const };
-      if (usuario.error)
-        return {
-          estado: credencialAuthRejeitada(usuario.error)
-            ? ('nao_autenticado' as const)
-            : ('servico_indisponivel' as const),
-        };
-      if (!usuario.data.user) return { estado: 'nao_autenticado' as const };
+      const token = await verificarTokenAcesso(contexto, {
+        verificarCancelamento,
+      });
+      if (token.estado !== 'autenticado') return { estado: token.estado };
       const resultado = await contexto.cliente.schema('api').rpc('consultar_sessao_pedido_nativa', {
         p_request_id: crypto.randomUUID(),
         p_rota: rotaDoPedido(request),
@@ -109,7 +104,7 @@ export async function comporConversaoDiarioNativa(
       if (
         !sessao.success ||
         !sessao.data.usuario.ativo ||
-        sessao.data.usuario.id !== usuario.data.user.id ||
+        sessao.data.usuario.id !== token.usuarioId ||
         sessao.data.session_id.toLowerCase() !== alvo.toLowerCase()
       )
         return { estado: 'nao_autenticado' as const };

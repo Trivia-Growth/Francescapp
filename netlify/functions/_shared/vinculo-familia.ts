@@ -14,9 +14,10 @@ import {
   vincularFamiliaSchema,
 } from '../../../packages/contracts/src/vinculo-familia.ts';
 import { calcularHmacEmailConcessao } from '../../../supabase/functions/_shared/hmac-email-concessao.ts';
-import { credencialAuthRejeitada, criarContextoAuthNativo } from './auth-nativo/cliente.ts';
+import { criarContextoAuthNativo } from './auth-nativo/cliente.ts';
 import { carregarCofreNativo } from './cofre-nativo.ts';
 import type { DependenciasNativas } from './configurar-dependencias-nativas.ts';
+import { verificarTokenAcesso } from './auth-nativo/autenticacao-pedido.ts';
 
 /** Orca 27 (FR-037, D3): domínio `vinculo-familia` da agregadora `api` (exceção E12). A rota
  * valida a entrada, calcula o HMAC do e-mail com a chave que o banco confere, cifra o motivo,
@@ -167,14 +168,10 @@ export async function atenderVinculoFamiliaCom(
 
   let enviado = false;
   try {
-    const usuario = await contexto.cliente.auth.getUser();
-    signal.throwIfAborted();
-    if (contexto.cookiesAlterados) return erro('nao_autenticado');
-    if (usuario.error)
-      return erro(
-        credencialAuthRejeitada(usuario.error) ? 'nao_autenticado' : 'servico_indisponivel',
-      );
-    if (!usuario.data.user) return erro('nao_autenticado');
+    const token = await verificarTokenAcesso(contexto, {
+      verificarCancelamento: () => signal.throwIfAborted(),
+    });
+    if (token.estado !== 'autenticado') return erro(token.estado);
 
     const cofre = await portas.carregarCofre(signal);
     let comando: Record<string, unknown>;
@@ -208,7 +205,7 @@ export async function atenderVinculoFamiliaCom(
         emitido_em: new Date(agora).toISOString(),
         expira_em: new Date(agora + 30_000).toISOString(),
         request_id: requestId,
-        usuario_id: usuario.data.user.id,
+        usuario_id: token.usuarioId,
         session_id: sessaoId,
         operacao: 'api.vinculo_familia',
       },

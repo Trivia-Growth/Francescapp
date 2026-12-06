@@ -6,15 +6,13 @@ import {
   validarRedeCuidado,
 } from '../../../packages/contracts/src/rede-cuidado.ts';
 import { campoCifradoSchema } from '../../../packages/contracts/src/rpc.ts';
-import {
-  criarContextoAuthNativo,
-  credencialAuthRejeitada,
-} from '../../../netlify/functions/_shared/auth-nativo/cliente.ts';
+import { criarContextoAuthNativo } from '../../../netlify/functions/_shared/auth-nativo/cliente.ts';
 import { carregarCofreNativo } from '../../../netlify/functions/_shared/cofre-nativo.ts';
 import type { AtenderDominio } from '../_shared/edge/agregadora.ts';
 import type { FonteDeConfiguracao } from '../_shared/configuracao.ts';
 import { configurarDependenciasEdge } from '../_shared/edge/dependencias-edge.ts';
 import { cabecalhosErroEdge, respostaDeErroEdge } from '../_shared/edge/erro-edge.ts';
+import { verificarTokenAcesso } from '../../../netlify/functions/_shared/auth-nativo/autenticacao-pedido.ts';
 
 /** Item 27 (ecomapa) · E12: rede de cuidado vista pela família, domínio exclusivo da `api`.
  *
@@ -67,14 +65,10 @@ export function criarRotaRedeFamilia(
     try {
       const request = new Request(requisicao, { signal });
       const contexto = criarContexto(request, fonte);
-      const usuario = await contexto.cliente.auth.getUser();
-      signal.throwIfAborted();
-      if (contexto.cookiesAlterados) return erro('nao_autenticado');
-      if (usuario.error)
-        return erro(
-          credencialAuthRejeitada(usuario.error) ? 'nao_autenticado' : 'servico_indisponivel',
-        );
-      if (!usuario.data.user) return erro('nao_autenticado');
+      const token = await verificarTokenAcesso(contexto, {
+        verificarCancelamento: () => signal.throwIfAborted(),
+      });
+      if (token.estado !== 'autenticado') return erro(token.estado);
 
       const resposta = await contexto.cliente
         .schema('api')

@@ -24,11 +24,12 @@ import {
   resultadoAtestacaoSchema,
 } from '../../../packages/contracts/src/rpc.ts';
 import { casarCaminho } from '../../../supabase/functions/_shared/edge/caminho-edge.ts';
-import { credencialAuthRejeitada, criarContextoAuthNativo } from './auth-nativo/cliente.ts';
+import { criarContextoAuthNativo } from './auth-nativo/cliente.ts';
 import { carregarCofreNativo } from './cofre-nativo.ts';
 import { comporAndamentoPlanoNativo } from './compor-plano-cuidado-nativo.ts';
 import { criarIdempotenciaNativa } from './idempotencia-nativa.ts';
 import { lerJsonAte8KiB } from './ler-json-ate-8-kib.ts';
+import { verificarTokenAcesso } from './auth-nativo/autenticacao-pedido.ts';
 
 type Dependencias = Parameters<typeof comporAndamentoPlanoNativo>[2];
 
@@ -112,14 +113,10 @@ export async function atenderEtapasCaso(requisicao: Request, dependencias: Depen
     const loteIds = loteEtapasCasoEntradaSchema.safeParse(corpo);
     if ((gravar && !comando.success) || (consultarLote && !loteIds.success))
       return erro('entrada_invalida');
-    const usuario = await contexto.cliente.auth.getUser();
-    signal.throwIfAborted();
-    if (contexto.cookiesAlterados) return erro('nao_autenticado');
-    if (usuario.error)
-      return erro(
-        credencialAuthRejeitada(usuario.error) ? 'nao_autenticado' : 'servico_indisponivel',
-      );
-    if (!usuario.data.user) return erro('nao_autenticado');
+    const token = await verificarTokenAcesso(contexto, {
+      verificarCancelamento: () => signal.throwIfAborted(),
+    });
+    if (token.estado !== 'autenticado') return erro(token.estado);
 
     const operacao = gravar
       ? 'registrar'
@@ -171,7 +168,7 @@ export async function atenderEtapasCaso(requisicao: Request, dependencias: Depen
             emitido_em: new Date(agora).toISOString(),
             expira_em: new Date(agora + 30_000).toISOString(),
             request_id: requestId,
-            usuario_id: usuario.data.user.id,
+            usuario_id: token.usuarioId,
             session_id: sessaoId,
             operacao: 'api.etapas.registrar',
           },

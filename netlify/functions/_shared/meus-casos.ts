@@ -14,9 +14,10 @@ import {
 } from '../../../packages/contracts/src/meus-casos.ts';
 import { pacienteBasicoRpcSaidaSchema } from '../../../packages/contracts/src/rpc.ts';
 import { decifrarNomesEquipe, profissionalRpcSchema } from './agenda-operacao.ts';
-import { credencialAuthRejeitada, criarContextoAuthNativo } from './auth-nativo/cliente.ts';
+import { criarContextoAuthNativo } from './auth-nativo/cliente.ts';
 import { carregarCofreNativo } from './cofre-nativo.ts';
 import type { DependenciasNativas } from './configurar-dependencias-nativas.ts';
+import { verificarTokenAcesso } from './auth-nativo/autenticacao-pedido.ts';
 
 /** J4a (FR-102): domínio `meus-casos` da agregadora `api` (exceção E12, sem função legada). A
  * RPC prova sessão, atestado, alcance e papel do ator em cada caso; aqui só se valida a entrada
@@ -113,14 +114,10 @@ export async function atenderMeusCasosCom(
   const { signal } = request;
 
   try {
-    const usuario = await contexto.cliente.auth.getUser();
-    signal.throwIfAborted();
-    if (contexto.cookiesAlterados) return erro('nao_autenticado');
-    if (usuario.error)
-      return erro(
-        credencialAuthRejeitada(usuario.error) ? 'nao_autenticado' : 'servico_indisponivel',
-      );
-    if (!usuario.data.user) return erro('nao_autenticado');
+    const token = await verificarTokenAcesso(contexto, {
+      verificarCancelamento: () => signal.throwIfAborted(),
+    });
+    if (token.estado !== 'autenticado') return erro(token.estado);
 
     const cofre = await carregarCofre(signal);
     const entrada = { ...consulta.data, request_id: requestId };
@@ -131,7 +128,7 @@ export async function atenderMeusCasosCom(
         emitido_em: new Date(agora).toISOString(),
         expira_em: new Date(agora + 30_000).toISOString(),
         request_id: requestId,
-        usuario_id: usuario.data.user.id,
+        usuario_id: token.usuarioId,
         session_id: sessaoId,
         operacao: 'api.meus_casos',
       },

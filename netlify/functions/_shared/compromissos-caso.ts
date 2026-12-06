@@ -28,10 +28,11 @@ import {
 import { pacienteBasicoRpcSaidaSchema } from '../../../packages/contracts/src/rpc.ts';
 import { casarCaminho } from '../../../supabase/functions/_shared/edge/caminho-edge.ts';
 import { type Cifra, decifrarNomesEquipe, decifrarNomesPacientes } from './agenda-operacao.ts';
-import { credencialAuthRejeitada, criarContextoAuthNativo } from './auth-nativo/cliente.ts';
+import { criarContextoAuthNativo } from './auth-nativo/cliente.ts';
 import { carregarCofreNativo } from './cofre-nativo.ts';
 import type { DependenciasNativas } from './configurar-dependencias-nativas.ts';
 import { lerJsonLimitado } from './ler-json-ate-8-kib.ts';
+import { verificarTokenAcesso } from './auth-nativo/autenticacao-pedido.ts';
 
 const headers = {
   'Cache-Control': 'private, no-store',
@@ -356,14 +357,10 @@ export async function atenderCompromissosCaso(
     const dependencias = obterDependencias();
     const contexto = criarContextoAuthNativo(request, dependencias.fonte);
     if (gravar && request.headers.get('origin') !== contexto.origem) return erro('sem_permissao');
-    const usuario = await contexto.cliente.auth.getUser();
-    signal.throwIfAborted();
-    if (contexto.cookiesAlterados) return erro('nao_autenticado');
-    if (usuario.error)
-      return erro(
-        credencialAuthRejeitada(usuario.error) ? 'nao_autenticado' : 'servico_indisponivel',
-      );
-    if (!usuario.data.user) return erro('nao_autenticado');
+    const token = await verificarTokenAcesso(contexto, {
+      verificarCancelamento: () => signal.throwIfAborted(),
+    });
+    if (token.estado !== 'autenticado') return erro(token.estado);
 
     const corpo = gravar ? await lerJsonLimitado(request, 4096).catch(() => null) : null;
     const cofre = await carregarCofreNativo(
@@ -376,7 +373,7 @@ export async function atenderCompromissosCaso(
       cliente: contexto.cliente,
       cofre,
       keyIdAtestado: dependencias.keyIdAtestado,
-      usuarioId: usuario.data.user.id,
+      usuarioId: token.usuarioId,
       sessaoId: sessao.data.toLowerCase(),
       requestId,
       signal,

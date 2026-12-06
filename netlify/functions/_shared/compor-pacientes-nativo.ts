@@ -3,11 +3,10 @@ import {
   criarErroPublicoSemCampos,
   statusErroHttp,
 } from '../../../packages/contracts/src/erros.ts';
-import { sessaoNativaSchema } from '../../../packages/contracts/src/identidade.ts';
 import type { FonteDeConfiguracao } from '../../../supabase/functions/_shared/configuracao.ts';
 import type { ReferenciasCifraCofre } from '../../../supabase/functions/_shared/cofre-vault.ts';
-import { credencialAuthRejeitada, criarContextoAuthNativo } from './auth-nativo/cliente.ts';
-import { rotaDoPedido, umaAutenticacaoPorLeitura } from './auth-nativo/pedido.ts';
+import { criarContextoAuthNativo } from './auth-nativo/cliente.ts';
+import { umaAutenticacaoPorLeitura } from './auth-nativo/pedido.ts';
 import { processarBarreiraNativa } from './barreira-handler-nativo.ts';
 import { criarPacienteNativo } from './cadastro-handler-nativo.ts';
 import { consultarCarteiraNativa } from './carteira-handler-nativo.ts';
@@ -24,6 +23,7 @@ import { atenderAcompanhamentoFamilia } from './acompanhamento-familia.ts';
 import { atenderFichaEquipe } from './ficha-equipe-leitura.ts';
 import { atenderPortalFamilia } from './portal-familia-handler.ts';
 import { consultarLeiturasCarteira } from './leituras-carteira.ts';
+import { autenticarSessaoPedido } from './auth-nativo/autenticacao-pedido.ts';
 
 type OperacaoBarreira = Parameters<typeof processarBarreiraNativa>[1];
 
@@ -120,38 +120,20 @@ export async function comporPacientesNativo(
       if (!alvo) return { estado: 'entrada_invalida' as const };
       if (request.method !== 'GET' && request.headers.get('origin') !== contexto.origem)
         return { estado: 'entrada_invalida' as const };
-      const usuario = await contexto.cliente.auth.getUser();
-      verificarCancelamento();
-      if (contexto.cookiesAlterados) return { estado: 'nao_autenticado' as const };
-      if (usuario.error)
-        return {
-          estado: credencialAuthRejeitada(usuario.error)
-            ? ('nao_autenticado' as const)
-            : ('servico_indisponivel' as const),
-        };
-      if (!usuario.data.user) return { estado: 'nao_autenticado' as const };
       const rotaFamiliar = rota === 'carteira-familiar' || rota === 'paciente-familiar';
-      const resultado = await contexto.cliente.schema('api').rpc('consultar_sessao_pedido_nativa', {
-        p_request_id: crypto.randomUUID(),
-        p_rota: rotaDoPedido(request),
-        p_aceitar_familiar: rotaFamiliar,
+      const autenticacao = await autenticarSessaoPedido(request, contexto, {
+        alvo,
+        aceitarFamiliar: rotaFamiliar,
+        verificarCancelamento,
       });
-      verificarCancelamento();
-      if (contexto.cookiesAlterados) return { estado: 'nao_autenticado' as const };
-      if (resultado.error) return { estado: 'servico_indisponivel' as const };
-      const sessao = sessaoNativaSchema.safeParse(resultado.data);
-      if (
-        !sessao.success ||
-        !sessao.data.usuario.ativo ||
-        (rotaFamiliar && sessao.data.usuario.perfil !== 'familia') ||
-        sessao.data.usuario.id !== usuario.data.user.id ||
-        sessao.data.session_id.toLowerCase() !== alvo.toLowerCase()
-      )
+      if (autenticacao.estado !== 'autorizado') return { estado: autenticacao.estado };
+      const sessao = autenticacao.sessao;
+      if (rotaFamiliar && sessao.usuario.perfil !== 'familia')
         return { estado: 'nao_autenticado' as const };
       return {
         estado: 'autorizado' as const,
-        identidade: { usuario_id: sessao.data.usuario.id, session_id: sessao.data.session_id },
-        perfil: sessao.data.usuario.perfil,
+        identidade: { usuario_id: sessao.usuario.id, session_id: sessao.session_id },
+        perfil: sessao.usuario.perfil,
       };
     });
     const inicial = await noPrazo(autorizar);
