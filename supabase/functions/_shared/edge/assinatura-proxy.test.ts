@@ -1,7 +1,6 @@
 import { expect, it } from 'vitest';
 import {
   conferirAssinaturaProxy,
-  derivarSegredoDaRegra,
   derivarSegredoDoPrefixo,
   variavelAssinaturaProxy,
 } from './assinatura-proxy.ts';
@@ -90,30 +89,32 @@ it('a chave do prefixo vale para toda rota do prefixo, e só para a função del
   await expect(conferir('/api/financeiro/:id', doFinanceiro, 'auth')).resolves.toBe('invalida');
 });
 
-it('durante a virada aceita a chave antiga por rota, e só para a própria rota', async () => {
-  const regra = { funcao: 'api', padrao: '/api/financeiro/:id' };
-  const legada = await assinarComoNetlify({}, { regra, legada: true });
-  await expect(conferir('/api/financeiro/:id', legada)).resolves.toBe('valida');
-  await expect(conferir('/api/financeiro/:id/historico', legada)).resolves.toBe('invalida');
-  await expect(conferir('/api/agenda/:id', legada)).resolves.toBe('invalida');
-  // Sem a assinatura certa, nenhuma das duas chaves ajuda.
+it('depois da virada recusa a chave antiga por rota, mesmo na própria rota', async () => {
+  // Chave v1 (função + rota) de `/api/financeiro/:id` com a mestra fictícia, calculada com o
+  // código anterior à virada (56d6b7e4). Era aceita até a virada; agora não abre nada.
+  const chavePorRota = '29c6e00271c08139339c64e5025ce7b0d4c58244eb682fc02e82568503065b53';
+  const legada = await assinarComoNetlify({}, { segredo: chavePorRota });
+  await expect(conferir('/api/financeiro/:id', legada)).resolves.toBe('invalida');
+  await expect(conferir('/api/financeiro', legada)).resolves.toBe('invalida');
+  // A chave por prefixo da mesma rota continua valendo.
+  await expect(
+    conferir(
+      '/api/financeiro/:id',
+      await assinarComoNetlify({}, { regra: { funcao: 'api', padrao: '/api/financeiro/:id' } }),
+    ),
+  ).resolves.toBe('valida');
+  expect(await derivarSegredoDoPrefixo(segredoProxyFicticio, 'api', '/api/financeiro')).not.toBe(
+    chavePorRota,
+  );
+  // Sem assinatura ou com token torto, nada passa.
   await expect(conferir('/api/financeiro/:id', 'a.b.c')).resolves.toBe('invalida');
   await expect(
     conferirAssinaturaProxy(
       new Request('https://exemplo.invalid/functions/v1/api/api/financeiro/1'),
       fonteComSegredoProxy,
-      { ...regra, origem: regraFicticia.origem },
+      { funcao: 'api', padrao: '/api/financeiro/:id', origem: regraFicticia.origem },
     ),
   ).resolves.toBe('invalida');
-  // Vetor fixo, calculado com o código da main antes desta mudança (56d6b7e4): a chave por rota
-  // que a produção usa hoje não pode mudar durante a virada.
-  await expect(
-    derivarSegredoDaRegra(segredoProxyFicticio, 'api', '/api/financeiro/:id'),
-  ).resolves.toBe('29c6e00271c08139339c64e5025ce7b0d4c58244eb682fc02e82568503065b53');
-  // O rótulo `v2` separa as chaves: a do prefixo `/api/busca` não é a da rota `/api/busca`.
-  const comoRota = await derivarSegredoDaRegra(segredoProxyFicticio, 'api', '/api/busca');
-  const comoPrefixo = await derivarSegredoDoPrefixo(segredoProxyFicticio, 'api', '/api/busca');
-  expect(comoRota).not.toBe(comoPrefixo);
 });
 
 it('recusa a chave de preview mesmo com os metadados de produção', async () => {
