@@ -8,12 +8,24 @@
 //    a renovação do GoTrue é recusada, a senha não entra mais (aplicação e GoTrue direto).
 // 4. A lista mostra quem, quando e o motivo, sem envelope cifrado; auditoria com motivo cifrado.
 // 5. A Administradora reativa: a mesma senha entra de novo; a sessão antiga continua morta.
+// Com FFCM_TOKEN_LOCAL=true (pilha ES256, validade curta), também a renovação do item 32:
+// 1b. POST /api/auth/renovar gira o refresh da sessão real (cookie HttpOnly) e a sessão segue;
+//     recusa x-sessao alheia e origem alheia sem girar;
+// 3b. depois de revogar_conta_gerenciada (#252), a renovação é recusada e apaga o cookie.
 // Capturas (FFCM_E2E_EVIDENCIAS) da tela Acessos a 390 e 1440 px: linha revogada e diálogo.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium, expect } from '@playwright/test';
+import { createChunks, stringToBase64URL } from '@supabase/ssr';
+import {
+  cabecalhoAssinaturaProxy,
+  derivarSegredoDoPrefixo,
+  prefixoDaAssinatura,
+  variavelAssinaturaProxy,
+} from '../../supabase/functions/_shared/edge/assinatura-proxy.ts';
+import { assinarComoNetlify } from '../../supabase/functions/_shared/edge/assinatura-proxy.teste-apoio.ts';
 import { criarCifraAutenticada } from '../../supabase/functions/_shared/cifra-autenticada.ts';
 import { cookiesDaSessao, criarSessaoFicticia } from '../paridade-edge/sessao-ficticia.ts';
 import { pessoa, sessao } from '../paridade-edge/tipos.ts';
@@ -26,7 +38,12 @@ const {
   FFCM_PILHA_PROJETO: projeto = 'ffcmapp',
   FFCM_SERVIDOR_LOCAL_PORTA: porta = '55427',
   FFCM_E2E_EVIDENCIAS: evidencias,
+  FFCM_TOKEN_LOCAL: tokenLocal,
 } = process.env;
+const renovacaoLocal = tokenLocal === 'true';
+// Token da pilha com menos de 180 s de vida: a renovação gira. Com folga (R3-2), não gira,
+// mas confere a sessão no banco e recusa a revogada do mesmo jeito.
+const tokenCurto = Number(process.env.FFCM_PILHA_JWT_EXPIRY ?? 3600) < 180;
 assert.ok(supabaseUrl && anon && segredoJwt && chaveServico);
 assert.equal(new URL(supabaseUrl).hostname, '127.0.0.1', 'Só contra a pilha local.');
 const origem = `http://localhost:${porta}`;
@@ -135,14 +152,17 @@ const entrar = async () => {
     p_request_id: crypto.randomUUID(),
   });
   if (!admissao.json) return { status: 401, tokens, admissao };
-  const cookies = await cookiesDaSessao(supabaseUrl, anon, tokens.json.access_token, {
-    fluxo: fluxoConta,
-  });
+  // A sessão real do GoTrue, refresh incluído, no formato do `@supabase/ssr`: é o que
+  // `/api/auth/interno` grava e o que a renovação gira.
+  const cookies = createChunks(
+    `ffcm-auth-${fluxoConta}`,
+    `base64-${stringToBase64URL(JSON.stringify(tokens.json))}`,
+  );
   return {
     status: 200,
     tokens,
     headers: {
-      Cookie: [...cookies].map(([n, v]) => `${n}=${v}`).join('; '),
+      Cookie: cookies.map(({ name, value }) => `${name}=${value}`).join('; '),
       'X-Sessao': admissao.json.session_id,
       'X-Fluxo': fluxoConta,
       Origin: origem,
@@ -209,6 +229,84 @@ console.log(
   '1. conta interna entrou (senha no GoTrue + admissão) e a sessão vale em /api/sessao (200)',
 );
 
+/** Aplica os `Set-Cookie` da resposta ao cabeçalho `Cookie` de quem pediu. */
+function aplicarCookies(headers, resposta) {
+  const atuais = new Map(
+    headers.Cookie.split('; ').map((par) => [
+      par.slice(0, par.indexOf('=')),
+      par.slice(par.indexOf('=') + 1),
+    ]),
+  );
+  for (const cookie of resposta.headers.getSetCookie()) {
+    const [par] = cookie.split('; ');
+    const nome = par.slice(0, par.indexOf('='));
+    if (/Max-Age=0/i.test(cookie)) atuais.delete(nome);
+    else atuais.set(nome, par.slice(par.indexOf('=') + 1));
+  }
+  headers.Cookie = [...atuais].map(([n, v]) => `${n}=${v}`).join('; ');
+}
+/** `POST /api/auth/renovar` direto na Edge `auth` (Deno à parte), assinado como a regra
+ *  `/api/auth/*` da Netlify; o servidor local só encaminha à agregadora. */
+async function renovarAcesso(headers) {
+  const base = process.env.FFCM_PROVA_AUTH_BASE;
+  assert.ok(base, 'FFCM_PROVA_AUTH_BASE: rode pelo revogar-conta.sh com FFCM_TOKEN_LOCAL=true');
+  const assinatura = await assinarComoNetlify(
+    { site_url: origem },
+    {
+      segredo: await derivarSegredoDoPrefixo(
+        process.env[variavelAssinaturaProxy],
+        'auth',
+        prefixoDaAssinatura('/api/auth/renovar'),
+      ),
+    },
+  );
+  const resposta = await fetch(`${base}/auth/api/auth/renovar`, {
+    method: 'POST',
+    headers: {
+      ...headers,
+      'Content-Type': 'application/json',
+      [cabecalhoAssinaturaProxy]: assinatura,
+      'x-region': 'sa-east-1',
+    },
+    body: '{}',
+    redirect: 'manual',
+  });
+  const texto = await resposta.text();
+  let json;
+  try {
+    json = JSON.parse(texto);
+  } catch {
+    json = texto;
+  }
+  return { status: resposta.status, json, resposta };
+}
+if (renovacaoLocal) {
+  const alheia = await renovarAcesso({ ...conta, 'X-Sessao': sessao(2) });
+  assert.equal(alheia.status, 401, JSON.stringify(alheia.json));
+  assert.deepEqual(alheia.resposta.headers.getSetCookie(), []);
+  const origemAlheia = await renovarAcesso({ ...conta, Origin: 'https://exemplo.invalid' });
+  assert.equal(origemAlheia.status, 422, JSON.stringify(origemAlheia.json));
+  const renovacao = await renovarAcesso(conta);
+  assert.equal(renovacao.status, 200, JSON.stringify(renovacao.json));
+  assert.equal(renovacao.json.dados.renovado, tokenCurto);
+  assert.equal(JSON.stringify(renovacao.json).includes(tokensDiretos.json.refresh_token), false);
+  const gravados = renovacao.resposta.headers.getSetCookie();
+  assert.equal(gravados.length > 0, tokenCurto);
+  for (const c of gravados) assert.match(c, /HttpOnly/);
+  // A admissão depois do giro deixa o evento de auditoria da rota, permitido.
+  assert.equal(
+    sql(
+      `select count(*) from auditoria.evento where acao='consultar_sessao_pedido' and rota='POST /api/auth/renovar' and resultado='permitido' and ator_usuario_id='${usuarioConta}'`,
+    ),
+    '1',
+  );
+  aplicarCookies(conta, renovacao.resposta);
+  assert.equal((await pedir('/api/sessao', conta)).status, 200);
+  console.log(
+    `1b. renovação (item 32): x-sessao alheia ${alheia.status} e origem alheia ${origemAlheia.status} sem girar; ${tokenCurto ? 'giro 200 com cookie HttpOnly' : 'com folga 200 sem girar, sessão conferida no banco'} e a sessão segue (200)`,
+  );
+}
+
 // 2. Negativos.
 const admin = await equipe(1);
 const cm = await equipe(2);
@@ -260,6 +358,18 @@ assert.equal(readmissao.json, null, JSON.stringify(readmissao));
 console.log(
   `3. revogada (200): sessão ativa 401 na hora, renovação ${renovar.status}, senha no GoTrue ${direta.status} (${direta.json?.error_code ?? direta.json?.code ?? ''}), JWT antigo não readmitido`,
 );
+if (renovacaoLocal) {
+  const depois = await renovarAcesso(conta);
+  assert.equal(depois.status, 401, JSON.stringify(depois.json));
+  const apagados = depois.resposta.headers.getSetCookie();
+  assert.ok(
+    apagados.some((c) => c.startsWith(`ffcm-auth-${fluxoConta}=`) && /Max-Age=0/i.test(c)),
+    JSON.stringify(apagados),
+  );
+  console.log(
+    `3b. depois de revogar_conta_gerenciada: renovação 401 e cookie da sessão apagado (${tokenCurto ? 'ramo que gira' : 'ramo com folga, token ainda vigente'})`,
+  );
+}
 
 // 4. Lista e auditoria.
 const lista = await pedir('/api/acessos', admin.headers);

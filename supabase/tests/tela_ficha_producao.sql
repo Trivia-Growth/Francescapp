@@ -233,6 +233,20 @@ begin
    or (pg_temp.tf_tela('A',caso1,array['plano','plano']))->'r' is distinct from '{"erro":{"codigo":"entrada_invalida"}}' then
   raise exception 'TELA_FICHA_NOMES';
  end if;
+ -- Sem a linha `ffcm.plano.ativo` no catálogo, a rota do Plano entrega (decide na Edge); a
+ -- tela também. O Andamento, como a rota de Etapas, fica indisponível.
+ delete from identidade.configuracao_sistema where chave='ffcm.plano.ativo';
+ t := pg_temp.tf_tela('C',caso1,array['plano']);
+ x := pg_temp.tf_bloco('C','plano',caso1);
+ if t#>>'{r,blocos,plano,estado}' <> 'ok' or t#>'{r,blocos,plano,dados}' is distinct from x#>'{r,dados}' then
+  raise exception 'TELA_FICHA_PLANO_SEM_LINHA: % %',t,x;
+ end if;
+ if (pg_temp.tf_tela('C',caso1))#>'{r,blocos,andamento}' <> '{"estado":"indisponivel"}' then
+  raise exception 'TELA_FICHA_ANDAMENTO_SEM_PLANO';
+ end if;
+ insert into identidade.configuracao_sistema(id,chave,valor,tipo,rotulo,exposicao)
+  values(gen_random_uuid(),'ffcm.plano.ativo','true','booleano','Prova tela ficha','servidor');
+
  -- Interruptor de serviço decidido na Edge: bloco indisponível, sem leitura nem evento.
  perform pg_temp.tf_claims('C');
  declare req uuid := gen_random_uuid(); r jsonb; begin

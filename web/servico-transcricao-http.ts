@@ -7,7 +7,7 @@ import {
 import { statusErroHttp } from '../packages/contracts/src/erros.ts';
 import { transcricaoHttp } from '../packages/contracts/src/transcricao-http.ts';
 import type { Transcricao } from '../packages/contracts/src/transcricao.ts';
-import { FalhaApi } from './api.ts';
+import { buscarProtegido, FalhaApi } from './api.ts';
 import type { ServicoTranscricao } from './transcricao-audio.js';
 
 type Identidade = { usuario_id: string; session_id: string };
@@ -19,7 +19,7 @@ const disponibilidadeTranscricao = sucessoRespostaSchema(
 
 export async function consultarDisponibilidadeTranscricao(sinal: AbortSignal): Promise<boolean> {
   try {
-    const resposta = await fetch('/api/transcricao/disponibilidade', {
+    const resposta = await buscarProtegido('/api/transcricao/disponibilidade', {
       headers: { Accept: 'application/json' },
       credentials: 'same-origin',
       cache: 'no-store',
@@ -88,7 +88,7 @@ export function criarServicoTranscricaoHttp(
     if (temCorpo) headers.set('Content-Type', 'application/json');
     let resposta: Response;
     try {
-      resposta = await fetch(caminho, {
+      resposta = await buscarProtegido(caminho, {
         method: rota.metodo,
         headers,
         ...(temCorpo ? { body: JSON.stringify(corpo) } : {}),

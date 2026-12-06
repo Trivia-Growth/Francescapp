@@ -1,10 +1,23 @@
-import { createServerClient, parseCookieHeader, serializeCookieHeader } from '@supabase/ssr';
+import {
+  createServerClient,
+  DEFAULT_COOKIE_OPTIONS,
+  isChunkLike,
+  parseCookieHeader,
+  serializeCookieHeader,
+} from '@supabase/ssr';
 import { fetchMedido } from '../../../../supabase/functions/_shared/cronometro-pedido.ts';
 import {
   carregarConfiguracao,
   ErroConfiguracaoIndisponivel,
   type FonteDeConfiguracao,
 } from '../../../../supabase/functions/_shared/configuracao.ts';
+import {
+  cookiesDaSessao,
+  lerTokensDoCookie,
+  nomeCookieSessao,
+  sessaoVencendoNoCookie,
+} from './sessao-cookie.ts';
+import { tokenLocalLigado } from './token-acesso-local.ts';
 
 /** Só rejeições de credenciais são 401; falhas desconhecidas permanecem indisponíveis. */
 export function credencialAuthRejeitada(erro: { name: string; status?: number }): boolean {
@@ -91,6 +104,7 @@ export function criarContextoAuthNativo(
     parseCookieHeader(request.headers.get('cookie') ?? '').map(({ name, value }) => [name, value]),
   );
   const alteracoes = new Map<string, string>();
+  const tokenLocal = tokenLocalLigado(fonte);
   const cabecalhosSdk = new Headers();
   const cliente = createServerClient(config.supabaseUrl.href, config.chaveAnonSupabase, {
     auth: { autoRefreshToken: false, detectSessionInUrl: false },
@@ -102,7 +116,15 @@ export function criarContextoAuthNativo(
       path: '/',
     },
     cookies: {
-      getAll: () => Array.from(cookies, ([name, value]) => ({ name, value })),
+      getAll: async () => {
+        const todos = Array.from(cookies, ([name, value]) => ({ name, value }));
+        // Item 32: com a verificação local, só `/api/auth/renovar` gira o refresh. Sessão
+        // vencendo fica invisível ao SDK, que de outro modo a giraria em segundo plano.
+        if (!tokenLocal) return todos;
+        const nome = nomeCookieSessao(config.supabaseUrl, fluxo);
+        if (!(await sessaoVencendoNoCookie(cookies, nome))) return todos;
+        return todos.filter(({ name }) => !isChunkLike(name, nome));
+      },
       setAll(novos, headers) {
         for (const [nome, valor] of Object.entries(headers)) cabecalhosSdk.set(nome, valor);
         for (const { name, value, options } of novos) {
@@ -169,6 +191,32 @@ export function criarContextoAuthNativo(
   return {
     cliente,
     origem: config.origem,
+    supabaseUrl: config.supabaseUrl,
+    /** `FFCM_TOKEN_LOCAL` lido deste pedido (item 32). */
+    tokenLocal,
+    /** Tokens da sessão vigentes neste contexto, sem renovar nem regravar cookie. Leitura
+     * só do servidor (item 32): o acesso vai ao verificador local; o refresh, à renovação. */
+    lerTokensDoPedido: () =>
+      lerTokensDoCookie(cookies, nomeCookieSessao(config.supabaseUrl, fluxo)),
+    /** Grava uma sessão obtida fora deste cliente (renovação), no formato do SDK, antes de
+     * qualquer chamada `auth` deste contexto. O cliente passa a usá-la nas RPCs seguintes. */
+    gravarSessaoNoCookie(sessao: unknown): void {
+      const nome = nomeCookieSessao(config.supabaseUrl, fluxo);
+      for (const { name, value } of cookiesDaSessao(nome, sessao, cookies.keys())) {
+        if (value) cookies.set(name, value);
+        else cookies.delete(name);
+        alteracoes.set(
+          name,
+          serializeCookieHeader(name, value, {
+            maxAge: value ? DEFAULT_COOKIE_OPTIONS.maxAge : 0,
+            httpOnly: true,
+            secure: config.https,
+            sameSite: 'lax',
+            path: '/',
+          }),
+        );
+      }
+    },
     get cookiesAlterados(): boolean {
       return alteracoes.size > 0;
     },

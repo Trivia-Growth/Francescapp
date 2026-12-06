@@ -3,7 +3,8 @@
  * paridade e pelo Playwright `e2e-conectado`. Nunca recebe segredo de projeto remoto: quem chama
  * confere que FFCM_SUPABASE_URL é local. */
 
-import { createHmac } from 'node:crypto';
+import { createHmac, createPrivateKey, sign } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { createServerClient } from '@supabase/ssr';
 
 import { pessoa, sessao } from './tipos.ts';
@@ -15,6 +16,19 @@ export function jws(carga: Record<string, unknown>, segredo: string): string {
   return `${corpo}.${b64(createHmac('sha256', segredo).update(corpo).digest())}`;
 }
 
+/** Pilha com ES256 (`FFCM_PILHA_ES256=1`): assina como o Auth dela, com a chave fictícia gerada
+ * na subida (`FFCM_PROVA_CHAVE_ES256`), para que a verificação local (item 32) aceite. */
+function jwsEs256(carga: Record<string, unknown>, caminhoChave: string): string {
+  const [jwk] = JSON.parse(readFileSync(caminhoChave, 'utf8')) as Array<Record<string, string>>;
+  if (!jwk?.kid || !jwk.d) throw new Error('Chave ES256 da pilha ilegível.');
+  const chave = createPrivateKey({
+    key: { kty: jwk.kty, crv: jwk.crv, x: jwk.x, y: jwk.y, d: jwk.d },
+    format: 'jwk',
+  });
+  const corpo = `${b64(JSON.stringify({ alg: 'ES256', typ: 'JWT', kid: jwk.kid }))}.${b64(JSON.stringify(carga))}`;
+  return `${corpo}.${b64(sign('sha256', Buffer.from(corpo), { key: chave, dsaEncoding: 'ieee-p1363' }))}`;
+}
+
 export function jwtDaPessoa(
   supabaseUrl: string,
   segredoJwt: string,
@@ -22,21 +36,21 @@ export function jwtDaPessoa(
   opcoes: { segredo?: string; exp?: number; metodoAuth?: string } = {},
 ): string {
   const agora = Math.floor(Date.now() / 1000);
-  return jws(
-    {
-      aud: 'authenticated',
-      role: 'authenticated',
-      iss: `${supabaseUrl}/auth/v1`,
-      sub: pessoa(n),
-      session_id: sessao(n),
-      email: `pessoa-ficticia-${n}@example.test`,
-      aal: 'aal1',
-      amr: [{ method: opcoes.metodoAuth ?? 'oauth', timestamp: agora - 60 }],
-      iat: agora - 60,
-      exp: opcoes.exp ?? agora + 600,
-    },
-    opcoes.segredo ?? segredoJwt,
-  );
+  const carga = {
+    aud: 'authenticated',
+    role: 'authenticated',
+    iss: `${supabaseUrl}/auth/v1`,
+    sub: pessoa(n),
+    session_id: sessao(n),
+    email: `pessoa-ficticia-${n}@example.test`,
+    aal: 'aal1',
+    amr: [{ method: opcoes.metodoAuth ?? 'oauth', timestamp: agora - 60 }],
+    iat: agora - 60,
+    exp: opcoes.exp ?? agora + 600,
+  };
+  // `segredo` explícito é o caso forjado de propósito: continua HS256.
+  const chaveEs256 = opcoes.segredo ? undefined : process.env.FFCM_PROVA_CHAVE_ES256;
+  return chaveEs256 ? jwsEs256(carga, chaveEs256) : jws(carga, opcoes.segredo ?? segredoJwt);
 }
 
 export const nomeCookieSessao = (supabaseUrl: string) =>

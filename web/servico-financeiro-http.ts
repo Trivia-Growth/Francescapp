@@ -45,7 +45,7 @@ import {
   uuidSchema,
 } from '../packages/contracts/src/comum.ts';
 import { statusErroHttp } from '../packages/contracts/src/erros.ts';
-import { FalhaApi } from './api.ts';
+import { buscarProtegido, FalhaApi } from './api.ts';
 
 type Identidade = { usuario_id: string; session_id: string };
 
@@ -179,7 +179,7 @@ export function criarServicoFinanceiroHttp(
     }
     // `URL` absoluta na mesma origem, como em `api.ts`: o alvo fica explícito e não depende
     // de resolução relativa.
-    const resposta = await fetch(new URL(caminho, window.location.origin), {
+    const resposta = await buscarProtegido(new URL(caminho, window.location.origin), {
       method: metodo,
       headers,
       ...(corpo === undefined ? {} : { body: JSON.stringify(corpo) }),

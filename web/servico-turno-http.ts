@@ -24,7 +24,7 @@ import {
   reconhecerTurnoSchema,
 } from '../packages/contracts/src/turno-barreira.ts';
 import { statusErroHttp } from '../packages/contracts/src/erros.ts';
-import { FalhaApi } from './api.ts';
+import { buscarProtegido, FalhaApi } from './api.ts';
 import {
   turnoGrupo3Http,
   type CriarEscala,
@@ -82,7 +82,7 @@ export function criarServicoTurnoHttp(identidadeAtual: () => Identidade | null) 
       const prazo = AbortSignal.timeout(20_000);
       const sinal = cancelamento ? AbortSignal.any([cancelamento, prazo]) : prazo;
       enviada = mutacao;
-      const resposta = await fetch(caminho, {
+      const resposta = await buscarProtegido(caminho, {
         method: metodo ?? (mutacao ? 'POST' : 'GET'),
         headers: {
           Accept: 'application/json',

@@ -15,7 +15,7 @@ import {
   uuidSchema,
 } from '../packages/contracts/src/comum.ts';
 import { statusErroHttp } from '../packages/contracts/src/erros.ts';
-import { FalhaApi } from './api.ts';
+import { buscarProtegido, FalhaApi } from './api.ts';
 
 type Identidade = { usuario_id: string; session_id: string };
 type Nome = keyof typeof fichaPlantaoHttp;
@@ -106,7 +106,7 @@ export function criarServicoFichaPlantaoHttp(
     if (rota.metodo !== 'GET') headers.set('Content-Type', 'application/json');
     try {
       // Caminho absoluto: dublês de rede de outras telas já quebraram com caminho relativo.
-      const resposta = await fetch(new URL(caminho, window.location.origin).toString(), {
+      const resposta = await buscarProtegido(new URL(caminho, window.location.origin).toString(), {
         method: rota.metodo,
         headers,
         ...(rota.metodo === 'GET' ? {} : { body: JSON.stringify(corpo) }),

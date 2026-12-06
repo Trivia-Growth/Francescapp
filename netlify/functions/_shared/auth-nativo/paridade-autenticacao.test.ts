@@ -1,4 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs';
+import { exportJWK, generateKeyPair, type JWK, SignJWT } from 'jose';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { dominiosDaApi } from '../../../../supabase/functions/api/dominios.ts';
 import { criarAgregadora } from '../../../../supabase/functions/_shared/edge/agregadora.ts';
@@ -167,7 +168,15 @@ const cenarios: Readonly<Record<string, Cenario>> = {
 const base64Url = (texto: string) =>
   btoa(texto).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
-function tokenFicticio(exp: number) {
+/** Item 32, parte 2: no modo local o token é ES256 de verdade, contra um JWKS do dublê. */
+let modoLocal = false;
+let cenarioAtual: Cenario | undefined;
+type ParDeChaves = Awaited<ReturnType<typeof generateKeyPair>>;
+let chaveLocal: ParDeChaves | undefined;
+let chaveForjada: ParDeChaves | undefined;
+let jwksLocal: { keys: JWK[] } | undefined;
+
+async function tokenFicticio(exp: number) {
   const carga = {
     sub: USUARIO,
     session_id: SESSAO,
@@ -175,7 +184,15 @@ function tokenFicticio(exp: number) {
     role: 'authenticated',
     aud: 'authenticated',
   };
-  return `${base64Url('{"alg":"HS256","typ":"JWT"}')}.${base64Url(JSON.stringify(carga))}.assinatura`;
+  if (!modoLocal || !chaveLocal || !chaveForjada)
+    return `${base64Url('{"alg":"HS256","typ":"JWT"}')}.${base64Url(JSON.stringify(carga))}.assinatura`;
+  // "Auth recusa" no modo local = assinatura de outra chave com o mesmo kid.
+  const chave = cenarioAtual?.auth === 'recusa' ? chaveForjada : chaveLocal;
+  return new SignJWT(carga)
+    .setProtectedHeader({ alg: 'ES256', kid: 'kid-paridade', typ: 'JWT' })
+    .setIssuer(`${SUPABASE}/auth/v1`)
+    .setIssuedAt(exp - 900)
+    .sign(chave.privateKey);
 }
 
 const usuarioAuth = {
@@ -188,9 +205,9 @@ const usuarioAuth = {
   created_at: '2026-01-01T00:00:00Z',
 };
 
-function sessaoAuth(expiraEm: number) {
+async function sessaoAuth(expiraEm: number) {
   return {
-    access_token: tokenFicticio(expiraEm),
+    access_token: await tokenFicticio(expiraEm),
     token_type: 'bearer',
     expires_in: expiraEm - Math.floor(Date.now() / 1000),
     expires_at: expiraEm,
@@ -199,11 +216,12 @@ function sessaoAuth(expiraEm: number) {
   };
 }
 
-function cookieDe(cenario: Cenario): string | undefined {
+async function cookieDe(cenario: Cenario): Promise<string | undefined> {
   if (cenario.cookie === 'nenhum') return undefined;
   const agora = Math.floor(Date.now() / 1000);
-  const expira = cenario.cookie === 'expirado' ? agora - 60 : agora + 3600;
-  return `sb-projeto-ficticio-auth-token=base64-${base64Url(JSON.stringify(sessaoAuth(expira)))}`;
+  // Modo local: 900 s, o `jwt_exp` alvo; o verificador barra vida acima de 3600 s.
+  const expira = cenario.cookie === 'expirado' ? agora - 60 : agora + (modoLocal ? 900 : 3600);
+  return `sb-projeto-ficticio-auth-token=base64-${base64Url(JSON.stringify(await sessaoAuth(expira)))}`;
 }
 
 function sessaoBanco(cenario: Cenario) {
@@ -239,6 +257,10 @@ function criarFetchFicticio(cenario: Cenario, chamadas: string[]): typeof fetch 
       return new Response('{}', { status: 503 });
     }
     const corpo = pedido.method === 'GET' ? '' : await pedido.text();
+    if (url.pathname === '/auth/v1/.well-known/jwks.json') {
+      if (cenario.auth === 'falha') return Response.json({ message: 'falha' }, { status: 500 });
+      return Response.json(jwksLocal ?? { keys: [] });
+    }
     if (url.pathname === '/auth/v1/user') {
       chamadas.push(`auth ${pedido.method} /user`);
       if (cenario.auth === 'recusa')
@@ -248,7 +270,7 @@ function criarFetchFicticio(cenario: Cenario, chamadas: string[]): typeof fetch 
     }
     if (url.pathname === '/auth/v1/token') {
       chamadas.push(`auth ${pedido.method} /token ${url.searchParams.get('grant_type')}`);
-      return Response.json(sessaoAuth(Math.floor(Date.now() / 1000) + 3600));
+      return Response.json(await sessaoAuth(Math.floor(Date.now() / 1000) + 3600));
     }
     if (url.pathname.startsWith('/auth/v1/')) {
       chamadas.push(`auth ${pedido.method} ${url.pathname.slice(8)}`);
@@ -274,25 +296,50 @@ function criarFetchFicticio(cenario: Cenario, chamadas: string[]): typeof fetch 
 const metodos = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const;
 const exemplo = (padrao: string) => padrao.replace(/:[a-z_]+/g, PARAMETRO).replace(/\*$/, 'x');
 
-const { caminhos, atender } = criarAgregadora({
+const { caminhos, atender: atenderGetUser } = criarAgregadora({
   nome: 'api',
   tabela: tabelaEncaminhamentoApi,
   dominios: dominiosDaApi,
   fonte,
 });
+/** Modo local num grafo de módulos novo, como um isolate à parte: os domínios guardam as
+ * dependências (e a `fonte`) em variável de módulo, uma vez por isolate. */
+let atenderLocal: typeof atenderGetUser | undefined;
+let esquecerConfiguracaoLocal: (() => void) | undefined;
+async function prepararModoLocal() {
+  vi.resetModules();
+  const [agregadora, dominios, encaminhamento, configuracao] = await Promise.all([
+    import('../../../../supabase/functions/_shared/edge/agregadora.ts'),
+    import('../../../../supabase/functions/api/dominios.ts'),
+    import('../encaminhamento-api.ts'),
+    import('../configuracao-servidor.ts'),
+  ]);
+  atenderLocal = agregadora.criarAgregadora({
+    nome: 'api',
+    tabela: encaminhamento.tabelaEncaminhamentoApi,
+    dominios: dominios.dominiosDaApi,
+    fonte: { ...fonte, FFCM_TOKEN_LOCAL: 'true' },
+  }).atender;
+  esquecerConfiguracaoLocal = configuracao.esquecerConfiguracaoServidor;
+}
 
-async function pedir(padrao: string, metodo: string, nome: string) {
+async function pedir(padrao: string, metodo: string, nome: string, local = false) {
   const cenario = cenarios[nome];
   if (!cenario) throw new Error(nome);
+  modoLocal = local;
+  cenarioAtual = cenario;
+  const atender = local ? atenderLocal : atenderGetUser;
+  if (!atender) throw new Error('modo local não preparado');
   const chamadas: string[] = [];
   // A janela de 30 s da configuração dependeria do relógio: cada pedido lê de novo.
   esquecerConfiguracaoServidor();
+  esquecerConfiguracaoLocal?.();
   vi.stubGlobal('fetch', criarFetchFicticio(cenario, chamadas));
   const cabecalhos = new Headers({
     [cabecalhoAssinaturaProxy]: await assinarComoNetlify({}, { regra: { funcao: 'api', padrao } }),
     origin: cenario.origem === 'propria' ? origemFicticia : 'https://outro.exemplo.invalid',
   });
-  const cookie = cookieDe(cenario);
+  const cookie = await cookieDe(cenario);
   if (cookie) cabecalhos.set('cookie', cookie);
   if (cenario.xSessao) cabecalhos.set('x-sessao', SESSAO);
   const semCorpo = metodo === 'GET';
@@ -336,7 +383,12 @@ async function pedir(padrao: string, metodo: string, nome: string) {
 }
 
 let consoleErro: ReturnType<typeof vi.spyOn>;
-beforeAll(() => {
+beforeAll(async () => {
+  chaveLocal = await generateKeyPair('ES256', { extractable: true });
+  chaveForjada = await generateKeyPair('ES256', { extractable: true });
+  jwksLocal = {
+    keys: [{ ...(await exportJWK(chaveLocal.publicKey)), kid: 'kid-paridade', alg: 'ES256' }],
+  };
   // Rotas registram falhas do dublê; o retrato é o que importa.
   consoleErro = vi.spyOn(console, 'error').mockImplementation(() => undefined);
   vi.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -380,3 +432,46 @@ it('cada rota da agregadora responde igual em cada cenário de credencial', asyn
   );
   await expect(`${linhas.join('\n')}\n`).toMatchFileSnapshot('./__paridade__/autenticacao.txt');
 }, 600_000);
+
+/** Item 32, parte 2: com `FFCM_TOKEN_LOCAL`, cada rota responde o mesmo status e código em
+ * cada cenário, sem nenhuma ida ao Auth (nem `/user`, nem `/token`: o SDK não gira o refresh
+ * escondido). Diferença aceita: com o Auth fora do ar, o modo local segue pelo JWKS em
+ * memória, e é esse o ganho. */
+it('com o token verificado localmente, cada rota responde igual e sem ida ao Auth', async () => {
+  await prepararModoLocal();
+  const divergencias: string[] = [];
+  const idasAoAuth: string[] = [];
+  let comparados = 0;
+  for (const padrao of caminhos) {
+    for (const metodo of metodos) {
+      const valido = await pedir(padrao, metodo, 'valido');
+      if (valido.status === 405 || (valido.status === 404 && valido.chamadas.length === 0)) {
+        continue;
+      }
+      for (const nome of Object.keys(cenarios)) {
+        const antes = nome === 'valido' ? valido : await pedir(padrao, metodo, nome);
+        const depois = await pedir(padrao, metodo, nome, true);
+        comparados += 1;
+        // A renovação é a única rota que vai ao Auth: gira o refresh.
+        for (const c of depois.chamadas)
+          if (c.startsWith('auth ') && padrao !== '/api/auth/renovar')
+            idasAoAuth.push(`${metodo} ${padrao} ${nome}: ${c}`);
+        if (nome === 'auth_fora') continue;
+        // Rota nova do item 32: só existe com o interruptor (desligado → 503).
+        if (padrao === '/api/auth/renovar') continue;
+        // Saída com token vencido: o SDK girava o refresh escondido e a saída falhava com 503;
+        // no modo local, 401 explícito, e a aba renova uma vez e repete a saída
+        // (`web/api.ts`, `#sair`; teste em `web/renovacao-sessao-cliente.test.ts`).
+        if (nome === 'renovado' && /\/sessao\/sair$/.test(padrao) && depois.status === 401)
+          continue;
+        if (`${antes.status} ${antes.erro ?? '-'}` !== `${depois.status} ${depois.erro ?? '-'}`)
+          divergencias.push(
+            `${metodo} ${padrao} ${nome}: ${antes.status} ${antes.erro ?? '-'} -> ${depois.status} ${depois.erro ?? '-'}`,
+          );
+      }
+    }
+  }
+  expect(comparados).toBeGreaterThan(1000);
+  expect(divergencias).toEqual([]);
+  expect([...new Set(idasAoAuth.map((l) => l.split(' ').slice(0, 2).join(' ')))]).toEqual([]);
+}, 900_000);

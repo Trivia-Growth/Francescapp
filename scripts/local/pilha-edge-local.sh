@@ -135,6 +135,23 @@ case "$modo" in
         1' "$trabalho/supabase/config.toml" > "$trabalho/supabase/config.slot"
       mv "$trabalho/supabase/config.slot" "$trabalho/supabase/config.toml"
     fi
+    if [ "${FFCM_PILHA_ES256:-}" = 1 ]; then
+      # Item 32: o Auth de produção assina com ES256 desde 01/12/2026. Opcional aqui porque as
+      # provas de paridade ainda forjam tokens HS256 com o segredo local. Chave fictícia, gerada
+      # a cada subida, só nesta pasta descartável; nunca versionada.
+      (umask 077; printf '[%s]\n' "$(supabase gen signing-key --algorithm ES256 2>/dev/null | head -n 1)" \
+        > "$trabalho/supabase/signing_keys.json")
+      awk '{ print } /^\[auth\]$/{ print "signing_keys_path = \"./signing_keys.json\"" }' \
+        "$trabalho/supabase/config.toml" > "$trabalho/supabase/config.es256"
+      mv "$trabalho/supabase/config.es256" "$trabalho/supabase/config.toml"
+    fi
+    if [ -n "${FFCM_PILHA_JWT_EXPIRY:-}" ]; then
+      # Item 32: validade curta do token para provar a renovação sem esperar uma hora.
+      case "$FFCM_PILHA_JWT_EXPIRY" in *[!0-9]*) echo 'FFCM_PILHA_JWT_EXPIRY: segundos.' >&2; exit 64 ;; esac
+      awk -v s="$FFCM_PILHA_JWT_EXPIRY" '{ print } /^\[auth\]$/{ print "jwt_expiry = " s }' \
+        "$trabalho/supabase/config.toml" > "$trabalho/supabase/config.exp"
+      mv "$trabalho/supabase/config.exp" "$trabalho/supabase/config.toml"
+    fi
     excluidos=studio,realtime,storage-api,imgproxy,mailpit,postgres-meta,vector,logflare,edge-runtime
     if [ "${FFCM_PILHA_SUPAVISOR:-}" != 1 ]; then excluidos="$excluidos,supavisor"; fi
     (cd "$trabalho" && "$local_dir/com-trava.sh" "$trava" supabase start --ignore-health-check \
@@ -183,10 +200,15 @@ case "$modo" in
   ambiente)
     (cd "$trabalho" && supabase status -o env 2>/dev/null) | awk -F= '
       $1=="ANON_KEY"{gsub(/"/,"",$2); print "export FFCM_SUPABASE_ANON_KEY=" $2}
-      $1=="JWT_SECRET"{gsub(/"/,"",$2); print "export FFCM_PROVA_JWT_SECRET=" $2}'
+      $1=="JWT_SECRET"{gsub(/"/,"",$2); print "export FFCM_PROVA_JWT_SECRET=" $2}
+      $1=="SERVICE_ROLE_KEY"{gsub(/"/,"",$2); print "export FFCM_PROVA_SERVICE_ROLE_KEY=" $2}'
     [ -f "$trabalho/assinatura" ] || (umask 077; head -c 36 /dev/urandom | base64 | tr '+/' '-_' > "$trabalho/assinatura")
     echo "export FFCM_PROXY_ASSINATURA_MESTRA=$(cat "$trabalho/assinatura")"
     echo "export FFCM_SUPABASE_URL=http://127.0.0.1:$porta_api"
+    # Pilha ES256 (FFCM_PILHA_ES256=1): as sessões fictícias das provas assinam com a chave dela.
+    if [ -f "$trabalho/supabase/signing_keys.json" ]; then
+      echo "export FFCM_PROVA_CHAVE_ES256='$trabalho/supabase/signing_keys.json'"
+    fi
     if [ "$slot" != 1 ]; then
       echo "export FFCM_PILHA_SLOT=$slot FFCM_PILHA_PROJETO=$projeto FFCM_PILHA_DIR='$trabalho'"
     fi

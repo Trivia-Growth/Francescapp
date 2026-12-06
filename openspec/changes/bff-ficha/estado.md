@@ -4,26 +4,23 @@
 
 ## Onde está
 
-Fatia 1 do servidor completa: banco (PR #279, na `main`) e rota na Edge (branch `claude/bff-ficha-edge`): `GET /api/telas/ficha/:paciente_id` e `.../blocos?nomes=`, atrás do interruptor `ffcm.telas.ficha.perfis` (vazio). Front (grupo 4) depois do #274. Nada em produção.
+Fatia 1 completa no código: banco (#279), Edge (#282) e front (branch `claude/bff-ficha-front`): a Visão lê a primeira dobra num pedido e os blocos de baixo sob demanda, com as rotas por bloco como reserva quando a tela responde 404. Interruptor `ffcm.telas.ficha.perfis` segue vazio; nada em produção.
 
 ## Última tarefa concluída
 
-- `tasks.md` 3.1 a 3.4 (rota na Edge).
-- Contrato `packages/contracts/src/tela-ficha.ts`; atendimento `netlify/functions/_shared/tela-ficha.ts`; migration `20261214300000_tela_ficha_blocos_documentos.sql` (documentos em `/blocos`, cabeçalho com versão, todos os interruptores da Edge em `desligados`).
-- Refatoração sem mudança de comportamento das decifras das rotas: Vitest relacionado 387 de 387.
-- `tela-ficha.test.ts` 19 de 19 (depois da revisão): decifra real com a cifra do projeto e o AAD de cada rota, isolamento de bloco, `carregando` sem Drive na primeira dobra, Drive só em `/blocos`, `desligados` atestados, recusas 401/403/404/422 sem dado, entrada inválida sem chamar nada, resposta de outro caso recusada, `Server-Timing` deixado para o cronômetro da borda (#275).
-- `verificar:base-producao`: rc=0, `TELA_FICHA_MATRIZ_OK`, `TELA_FICHA_OK` (agora com documentos sob demanda), `TELA_FICHA_GRANTS_OK`.
-- Prova ponta a ponta na pilha (Supavisor, Edge `api` sob Deno, fixture `clinico` com nome, documento e objetivos cifrados pelo cofre local): `TELA_FICHA_PILHA_OK` com 8 negativos (Profissional sem vínculo 403 na tela e nos blocos, sem concessão 401, sessão encerrada 401, usuário inativo 401, sem cookie 401, nomes inválidos 422, interruptor vazio 404), exigindo todos os blocos `ok` com os interruptores ligados. Medição, mediana de 10 aberturas completas depois de 2 de aquecimento, duas rodadas (slot 1 persistente e slot 2 descartável do zero):
-  - Administradora: 11 → 2 pedidos; 181–182 → 137–142 ms; transações no banco 52–126 → 8–11.
-  - Profissional: 11 → 2 pedidos; 155–210 → 133–140 ms; transações 51–99 → 7–17.
-  - As transações contam todas as roles do banco (GoTrue, PostgREST, cofre e o ruído de fundo da pilha); a tela ainda faz `getUser` e a leitura do cofre por pedido. A tela é medida com os 2 pedidos em série (primeira dobra e depois os blocos); as rotas, em paralelo.
-- Revisão independente (subagente, diff `origin/main...7e2ca9e3`): PASS com ressalvas, sem achado importante. Tratado: conferência de `paciente_id` dentro de `abrirObjetivo` e `abrirAnamnese`; com `ffcm.pacientes.ativo` desligado a primeira dobra não abre (404), como a lista; Drive consultado um documento por vez; esquema público conferido por bloco (falha vira `erro` só nele); testes de bloco de outro caso, de anamnese e plano decifrados; prova da pilha exige todos os blocos `ok`; cabeçalhos de segurança na falha de configuração.
-- Achado na prova: a primeira rajada fria das rotas por bloco em paralelo pode responder 503 na pilha local (isolate e cofre frios); fica fora da medida (aquecimento).
+- `tasks.md` 4.1, 4.2, 5.1 e 5.2 (front).
+- `web/tela-ficha-cliente.test.ts` 11 de 11 (resposta de outro caso recusada; recusa da primeira dobra vale para os blocos sem pedir `/blocos`; fechar a ficha cancela a fila; um pedido compartilhado; uma leitura pela tela por bloco; 404 vale para a sessão; `sem_permissao`, `erro` e `indisponivel`; 403 da tela inteira; blocos de uma rolagem num pedido; `/blocos` não sai com a primeira dobra em 404; cancelar um bloco não cancela os outros).
+- `web/integracao-visao-acesso.test.ts`: com a tela ligada, a Visão faz 1 pedido de tela e 1 de blocos e nenhuma rota de bloco antiga; os demais testes de integração da Ficha passam com a tela em 404 (dublês de 5 arquivos ensinados a responder 404 em `/api/telas/*`), inclusive "confirma a Gestão sem remontar a Visão".
+- Medição local (`scripts/e2e-conectado/medir-telas.sh`, Administradora, Ficha, mediana de 5, build do web, Edge `api`, todos os interruptores ligados): antes (`main` `f1189475`) 11 pedidos, 3 níveis, 89 transações, 931 ms; depois (tela ligada) 7 pedidos, 3 níveis, 56 transações, 871 ms; todos 200.
+- Prova conectada (`FFCM_MEDIDA_ROTEIRO=tela-ficha.mjs`, mesma pilha): Administradora e Profissional vinculado em 390 e 1440, abrir a Visão, rolar até o fim e voltar à aba. Ligada: 13–14 pedidos, 1 de tela, 2–3 de blocos, nenhuma rota de bloco antiga, nenhum bloco em erro; desligada: 21 pedidos (inclui o 404 da tela) e as rotas por bloco. Texto da Visão idêntico com e sem a tela nas 4 combinações; capturas das 8 combinações guardadas fora do repositório. Negativos: Profissional em P32 e vínculo revogado voltam à carteira sem o nome nem a Visão. `TELA_FICHA_CONECTADA_OK`.
+- Integração da Visão montada com a tela ligada (`integracao-visao-acesso.test.ts`): 403 da tela derruba a Visão uma vez pela confirmação de vínculo, sem rota de bloco; Documentos `sem_permissao` tira o atalho de anexar sem pedir a rota; bloco `erro` mostra o erro só nele e a nova tentativa vai à rota dele. Suíte web inteira antes da revisão: 199 arquivos, 1339 testes.
+- Revisão independente (subagente, diff `origin/main...5cbef0ab`): PASS com ressalvas, sem vazamento entre casos ou sessões. Tratado: composição atrasada de outra abertura não troca o adaptador; marca de 404 por conta e limpa ao esquecer a sessão; `/blocos` não sai depois de recusa da primeira dobra; temporizador cancelado ao fechar; conferência de `paciente_id` no cliente; testes de integração dos três cenários; negativos da prova esperam a volta à carteira e exigem nenhum 200 da tela; escopo de 4.2, 5.1 e 5.2 descrito nas tarefas. Limitações registradas: CM e Financeiro sem conta conectada nesta rodada (cobertos pela prova SQL); orçamento por etapa na Edge e tamanho da resposta não medidos separadamente; um segundo leitor simultâneo do mesmo bloco vai à rota.
+- Achado e corrigido pela prova: bloco Plano recusado sem a linha `ffcm.plano.ativo` (migration `20261214420000`, renumerada após o #285; caso novo em `tela_ficha_producao.sql`, `verificar:base-producao` rc=0).
 
 ## Próximo passo
 
-- PR #282 pronto, CI verde e aviso à coordenação.
-- Grupo 4 (front), depois do #274: a Visão consome a tela quando o perfil estiver no interruptor.
+- Revisão independente, `verificar:pr` e PR pronto.
+- Ligar o interruptor por perfil em produção só com autorização, depois do release de banco (três migrations da tela).
 
 ## Dívida registrada
 

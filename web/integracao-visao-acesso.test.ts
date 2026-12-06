@@ -71,6 +71,8 @@ function preparar(
     if (pathname.endsWith('/anamnese') || pathname.endsWith('/rede-cuidado')) return envelope(null);
     if (pathname === '/api/documentos/disponibilidade')
       return envelope({ categorias: ['Relatório'] });
+    // Tela da ficha desligada (interruptor vazio): a Visão usa as rotas por bloco.
+    if (pathname.includes('/api/telas/')) return new Response(null, { status: 404 });
     return new Response(null, { status: 503 });
   });
   return chamadas;
@@ -893,4 +895,135 @@ it.each([
     }),
   );
   await painel().findByText(mensagemPendencias);
+});
+
+const telaLigada = (blocos: Record<string, unknown> = {}) => {
+  const corpo = {
+    versao: 1,
+    paciente_id: ana,
+    perfil: 'profissional',
+    gere_caso: false,
+    cabecalho: { nome: 'Ana fictícia', nome_preferencia: null },
+    blocos: {
+      retrato: { estado: 'ok', dados: { foto: null } },
+      etapa: {
+        estado: 'ok',
+        dados: { etapa: 'diagnostico', versao: 1, pode_alterar: false, motivos_atencao: [] },
+      },
+      andamento: { estado: 'ok', dados: { andamento: null } },
+      pendencias: {
+        estado: 'ok',
+        dados: {
+          paciente_id: ana,
+          estado: 'em_dia',
+          acordo: null,
+          ultima_atualizacao_em: null,
+          pendencias: [],
+          perfil_escrita_acordo: false,
+        },
+      },
+      linha_tempo: {
+        estado: 'ok',
+        dados: { paciente_id: ana, papel: 'colaborador', itens: [], proximo_cursor: null },
+      },
+      documentos: { estado: 'ok', dados: [] },
+    },
+    sob_demanda: ['plano', 'rede', 'anamnese', 'relatos', 'documentos', 'tarefas'],
+  };
+  return { ...corpo, blocos: { ...corpo.blocos, ...blocos } };
+};
+const blocosLigados = () => ({
+  versao: 1,
+  paciente_id: ana,
+  blocos: {
+    plano: { estado: 'ok', dados: { itens: [], mais: false } },
+    rede: { estado: 'ok', dados: null },
+    tarefas: { estado: 'ok', dados: [] },
+    anamnese: { estado: 'ok', dados: null },
+    relatos: { estado: 'ok', dados: [] },
+  },
+});
+/** Dublê da tela ligada; `undefined` deixa o pedido com as outras regras. */
+const responderTela = (pathname: string, blocos: Record<string, unknown> = {}) =>
+  pathname === `/api/telas/ficha/${ana}`
+    ? envelope(telaLigada(blocos))
+    : pathname === `/api/telas/ficha/${ana}/blocos`
+      ? envelope(blocosLigados())
+      : undefined;
+
+it('com a tela ligada, a Visão lê a primeira dobra e os blocos de baixo em dois pedidos', async () => {
+  const blocosAntigos = [
+    'retrato-equipe',
+    'pendencias',
+    'linha-tempo',
+    'documentos',
+    'plano',
+    'rede-cuidado',
+    'tarefas',
+    'anamnese',
+    'previa-relatos',
+  ].map((sufixo) => `${base}/${sufixo}`);
+  const chamadas = preparar(`#paciente/${ana}/visao`, ({ pathname }) => responderTela(pathname));
+  await montarCascaParaTeste();
+  await vi.waitFor(() => {
+    expect(chamadas.some(({ pathname }) => pathname === `/api/telas/ficha/${ana}/blocos`)).toBe(
+      true,
+    );
+    expect(painel().getByText('Nenhuma anamnese registrada ainda.')).toBeDefined();
+  });
+  const caminhos = chamadas.map(({ pathname }) => pathname);
+  expect(caminhos.filter((c) => c === `/api/telas/ficha/${ana}`)).toHaveLength(1);
+  expect(caminhos.filter((c) => c === `/api/telas/ficha/${ana}/blocos`)).toHaveLength(1);
+  expect(caminhos.filter((c) => blocosAntigos.includes(c))).toEqual([]);
+  expect(caminhos.some((c) => c.startsWith('/api/casos/'))).toBe(false);
+  expect(titulo()?.textContent).toBe('Ana fictícia');
+});
+
+it('com a tela ligada, a recusa da tela derruba a Visão uma vez, pela confirmação de vínculo', async () => {
+  const chamadas = preparar(`#paciente/${ana}/visao`, ({ pathname }) =>
+    pathname.startsWith('/api/telas/') || pathname === `${base}/vinculo` ? recusa() : undefined,
+  );
+  await montarCascaParaTeste();
+  await vi.waitFor(() => expect(location.hash).toBe('#carteira'));
+  expect(titulo()).toBeNull();
+  const caminhos = chamadas.map(({ pathname }) => pathname);
+  expect(caminhos.filter((c) => c === `${base}/vinculo`)).toHaveLength(1);
+  expect(caminhos.filter((c) => c === `/api/telas/ficha/${ana}`)).toHaveLength(1);
+  expect(
+    caminhos.some((c) => /\/(pendencias|linha-tempo|documentos|plano|anamnese)$/.test(c)),
+  ).toBe(false);
+});
+
+it('com a tela ligada, Documentos sem permissão tira o atalho de anexar, sem pedir a rota', async () => {
+  const chamadas = preparar(`#paciente/${ana}/visao`, ({ pathname }) =>
+    responderTela(pathname, { documentos: { estado: 'sem_permissao' } }),
+  );
+  await montarCascaParaTeste();
+  await vi.waitFor(() =>
+    expect(painel().getByRole('link', { name: 'Ver histórico completo' })).toBeDefined(),
+  );
+  await vi.waitFor(() =>
+    expect(ficha().queryAllByRole('button', { name: 'Anexar documento' })).toHaveLength(0),
+  );
+  expect(titulo()?.textContent).toBe('Ana fictícia');
+  expect(chamadas.some(({ pathname }) => pathname === `${base}/documentos`)).toBe(false);
+});
+
+it('com a tela ligada, bloco com erro mostra o erro só nele e a nova tentativa vai à rota dele', async () => {
+  const chamadas = preparar(`#paciente/${ana}/visao`, ({ pathname }) =>
+    responderTela(pathname, { pendencias: { estado: 'erro' } }),
+  );
+  await montarCascaParaTeste();
+  const bloco = () => document.querySelector<HTMLElement>('[data-bloco="pendencias"]');
+  await vi.waitFor(() => expect(bloco()?.textContent).toContain('Este bloco não foi carregado.'));
+  expect(painel().getByText('Nada registrado neste caso ainda.')).toBeDefined();
+  expect(chamadas.some(({ pathname }) => pathname === `${base}/pendencias`)).toBe(false);
+  within(bloco() as HTMLElement)
+    .getByRole('button', { name: 'Tentar novamente' })
+    .click();
+  await vi.waitFor(() =>
+    expect(bloco()?.textContent).not.toContain('Este bloco não foi carregado.'),
+  );
+  expect(chamadas.filter(({ pathname }) => pathname === `${base}/pendencias`)).toHaveLength(1);
+  expect(chamadas.filter(({ pathname }) => pathname === `/api/telas/ficha/${ana}`)).toHaveLength(1);
 });
