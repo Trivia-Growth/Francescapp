@@ -22,4 +22,6 @@ A revisão do fluxo de edição incluiu diálogos sem elemento `form`, como o pe
 
 `atualizacao-pwa.pw.ts` reproduziu quatro falhas antes do ajuste. Após a correção, passaram os 11 cenários Chromium, incluindo o deploy com remoção real do chunk antigo. `web/casca-offline.test.ts` passou 14 cenários. A prova da página de reversão também foi ampliada para o caso em que o navegador ainda busca o script antigo. Próximo passo: acompanhar o CI do HEAD publicado do PR.
 
-Os workflows da `main` em `17892b21` e do PR em `3382f814` falharam nos mesmos dois testes da Agenda. O início fictício avançava para a segunda-feira enquanto a Agenda ainda mostrava a semana anterior no fuso de São Paulo. A execução local reproduziu as duas falhas. Após fixar apenas a data dos testes, os nove casos de `web/compromissos-caso.test.tsx` passaram. O novo HEAD ainda precisa passar pelo CI.
+Os workflows da `main` em `17892b21` e do PR em `3382f814` falharam nos mesmos dois testes da Agenda. O início fictício avançava para a segunda-feira enquanto a Agenda ainda mostrava a semana anterior no fuso de São Paulo. A execução local reproduziu as duas falhas. Após fixar apenas a data dos testes, os nove casos de `web/compromissos-caso.test.tsx` passaram. O workflow Qualidade em `269a662a` passou com 1.384 Vitest de web e 291 casos Chromium, incluindo as 11 provas da atualização.
+
+A branch incorporou também `224e3161` (#295), que acrescentou a mesma correção de relógio à `main`. A integração preserva o arquivo de testes da `main`. O CI verifica novamente o conjunto após a integração.
