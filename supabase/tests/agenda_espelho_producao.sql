@@ -1,0 +1,245 @@
+\set ON_ERROR_STOP on
+\c - supabase_admin
+begin;
+\ir tela_ficha_fixture.sql
+
+create function pg_temp.espelho_passo() returns jsonb language plpgsql as $$
+declare j jsonb;
+begin
+  set local role ffcmapp_agenda_espelho_executor;
+  j := operacao.agenda_espelho_proximo();
+  if j is not null then
+    perform operacao.agenda_espelho_confirmar(j, case when j->>'acao' = 'criar_agenda'
+      then (j->>'usuario') || '@group.calendar.google.example.test' end);
+  end if;
+  reset role;
+  return j;
+end $$;
+
+create function pg_temp.espelho_esvaziar() returns jsonb language plpgsql as $$
+declare itens jsonb := '[]'; j jsonb;
+begin
+  for n in 1..40 loop
+    j := pg_temp.espelho_passo();
+    if j is null then return itens; end if;
+    itens := itens || jsonb_build_array(j);
+  end loop;
+  raise exception 'FILA_NAO_DRENOU';
+end $$;
+
+do $$
+declare
+  admin uuid; sessao uuid; prof uuid; sessao_prof uuid; substituto uuid; concessao uuid;
+  caso_a uuid := '7f300000-0000-4000-8000-000000000001';
+  caso_b uuid := '7f300000-0000-4000-8000-000000000002';
+  visita uuid := gen_random_uuid(); outro uuid := gen_random_uuid(); historico uuid := gen_random_uuid();
+  escala uuid := gen_random_uuid();
+  envelope jsonb := pg_temp.tf_env();
+  inicio timestamptz := clock_timestamp() + interval '1 day';
+  j jsonb; h jsonb; geracao bigint; p text;
+begin
+  select id,sid into admin,sessao from tf_ator where rotulo = 'A';
+  select id,sid into prof,sessao_prof from tf_ator where rotulo = 'P';
+  select id into substituto from tf_ator where rotulo = 'C';
+  select id into concessao from identidade.concessao_equipe where usuario_id = prof;
+  update identidade.concessao_equipe set metodo = 'interno', subject_google = null where id = concessao;
+  insert into identidade.acesso_gerenciado (operacao_id, usuario_id, nome_cifrado, email_cifrado, motivo_cifrado,
+    email_hmac, funcao, metodo, estado, concessao_id, criado_por_usuario_id, chave_idempotencia, digest_idempotencia)
+  values (concessao, prof, envelope, envelope, envelope, md5('prof-senha'), 'profissional', 'interno',
+    'ativo', concessao, admin, 'fixture', 'fixture');
+
+  -- Emula itens que existiam antes da instalação dos gatilhos, sem dados reais.
+  set local session_replication_role = replica;
+  insert into cadastro.acesso_paciente (id,paciente_id,usuario_id,concedido_por_usuario_id,motivo_concessao_cifrado)
+    values (gen_random_uuid(),caso_b,prof,admin,envelope);
+  insert into cadastro.compromisso_caso (id,paciente_id,criado_por_usuario_id)
+    values (visita,caso_a,admin),(outro,caso_b,admin),(historico,caso_a,admin);
+  insert into cadastro.compromisso_caso_versao (id,compromisso_id,paciente_id,versao,tipo,
+    profissional_usuario_id,inicio,fim,modalidade,audiencia,situacao,autor_usuario_id)
+  values
+    (gen_random_uuid(),visita,caso_a,1,'visita',prof,inicio,inicio + interval '1 hour','presencial','equipe','previsto',admin),
+    (gen_random_uuid(),outro,caso_b,1,'consulta',prof,inicio,inicio + interval '1 hour','online','equipe','previsto',admin),
+    (gen_random_uuid(),historico,caso_a,1,'visita',prof,inicio - interval '3 days',inicio - interval '2 days','telefone','equipe','previsto',admin);
+  insert into cadastro.turno_escala_versao (escala_id,versao,paciente_id,profissional_previsto_usuario_id,
+    inicio_previsto,fim_previsto,tipo,autor_usuario_id)
+  values (escala,1,caso_a,prof,inicio,inicio + interval '8 hours','previsto',admin);
+  set local session_replication_role = origin;
+
+  foreach p in array array['anon','authenticated','service_role'] loop
+    if has_table_privilege(p, 'operacao.agenda_espelho_item', 'SELECT,INSERT,UPDATE,DELETE')
+      or has_table_privilege(p, 'identidade.agenda_espelho_conta', 'SELECT')
+      or has_function_privilege(p,'operacao.agenda_espelho_proximo()','EXECUTE')
+      or has_function_privilege(p,'identidade.agenda_espelho_ler_token()','EXECUTE')
+      or has_function_privilege(p,'identidade.agenda_espelho_registrar_state(uuid,uuid,text,text)','EXECUTE') then
+      raise exception 'ESPELHO_GRANTS';
+    end if;
+  end loop;
+  set local role authenticated;
+  begin
+    perform count(*) from operacao.agenda_espelho_profissional;
+    raise exception 'ESPELHO_LEITURA_DIRETA';
+  exception when insufficient_privilege then null;
+  end;
+  reset role;
+
+  update identidade.configuracao_sistema set valor='true' where chave='ffcm.agenda_google.espelho_ativo';
+  set local role ffcmapp_agenda_espelho_oauth_executor;
+  begin
+    perform identidade.agenda_espelho_registrar_state(prof,sessao_prof,repeat('a',64),'ficticio');
+    raise exception 'ESPELHO_PROF_CONECTOU';
+  exception when insufficient_privilege then null;
+  end;
+  perform identidade.agenda_espelho_registrar_state(admin,sessao,repeat('b',64),'ficticio');
+  begin
+    perform identidade.agenda_espelho_consumir_state(admin,sessao_prof,repeat('b',64));
+    raise exception 'ESPELHO_SESSAO_ALHEIA';
+  exception when insufficient_privilege then null;
+  end;
+  j := identidade.agenda_espelho_consumir_state(admin,sessao,repeat('b',64));
+  if j->>'selado' is distinct from 'ficticio'
+    or identidade.agenda_espelho_consumir_state(admin,sessao,repeat('b',64)) is not null then
+    raise exception 'ESPELHO_STATE';
+  end if;
+  geracao := (j->>'geracao')::bigint;
+  perform identidade.agenda_espelho_salvar_conta(admin,sessao,geracao,'subject-ficticio','agenda@example.test','credencial-ficticia');
+  if not identidade.agenda_espelho_status(admin,sessao) then raise exception 'ESPELHO_STATUS'; end if;
+  begin
+    perform identidade.agenda_espelho_salvar_conta(admin,sessao,geracao,'subject-ficticio','agenda@example.test','credencial-indevida');
+    raise exception 'ESPELHO_REPLAY_GRAVOU';
+  exception when insufficient_privilege then null;
+  end;
+  perform identidade.agenda_espelho_registrar_state(admin,sessao,repeat('c',64),'ficticio');
+  j := identidade.agenda_espelho_consumir_state(admin,sessao,repeat('c',64));
+  geracao := (j->>'geracao')::bigint;
+  begin
+    perform identidade.agenda_espelho_salvar_conta(admin,sessao,geracao,'subject-diferente','agenda@example.test','credencial-indevida');
+    raise exception 'ESPELHO_TROCOU_SUBJECT';
+  exception when insufficient_privilege then null;
+  end;
+  perform identidade.agenda_espelho_salvar_conta(admin,sessao,geracao,'subject-ficticio','agenda@example.test','credencial-renovada');
+  reset role;
+  set local role ffcmapp_agenda_espelho_executor;
+  if identidade.agenda_espelho_ler_token()->>'refresh' is distinct from 'credencial-renovada' then
+    raise exception 'ESPELHO_VAULT';
+  end if;
+  reset role;
+  raise notice 'AGENDA_ESPELHO_AUTORIZACAO_OK';
+
+  h := pg_temp.espelho_esvaziar();
+  if not h @> jsonb_build_array(
+    jsonb_build_object('acao','enviar','item',visita,'usuario',prof,'origem','compromisso'),
+    jsonb_build_object('acao','enviar','item',escala,'usuario',prof,'origem','turno'),
+    jsonb_build_object('acao','compartilhar','usuario',prof,'concessao',concessao))
+    or h @> jsonb_build_array(jsonb_build_object('item',historico))
+    or not h @> jsonb_build_array(jsonb_build_object('acao','compartilhar','usuario',substituto))
+    or h @> jsonb_build_array(jsonb_build_object('acao','enviar','usuario',substituto)) then
+    raise exception 'ESPELHO_CARGA';
+  end if;
+
+  insert into cadastro.turno_escala_versao (escala_id,versao,anterior,paciente_id,profissional_previsto_usuario_id,
+    profissional_assumiu_usuario_id,inicio_previsto,fim_previsto,tipo,motivo_cifrado,autor_usuario_id)
+  values (escala,2,1,caso_a,prof,substituto,inicio,inicio + interval '8 hours','substituicao',envelope,admin);
+  insert into cadastro.compromisso_caso_versao (id,compromisso_id,paciente_id,versao,tipo,
+    profissional_usuario_id,inicio,fim,modalidade,audiencia,situacao,autor_usuario_id)
+  values (gen_random_uuid(),visita,caso_a,2,'visita',prof,inicio,inicio + interval '2 hours','presencial','equipe','previsto',admin);
+  h := pg_temp.espelho_esvaziar();
+  if not h @> jsonb_build_array(
+    jsonb_build_object('acao','remover','item',escala,'usuario',prof),
+    jsonb_build_object('acao','enviar','item',escala,'usuario',substituto,'versao',2),
+    jsonb_build_object('acao','enviar','item',visita,'usuario',prof,'versao',2))
+  then raise exception 'ESPELHO_VERSOES'; end if;
+  raise notice 'AGENDA_ESPELHO_FILA_OK';
+
+  update cadastro.acesso_paciente set revogada_em=clock_timestamp(), revogado_por_usuario_id=admin,
+    motivo_revogacao_cifrado=envelope where usuario_id=prof and paciente_id=caso_a;
+  j := pg_temp.espelho_passo();
+  if j->>'acao' is distinct from 'suspender' or j->>'usuario' is distinct from prof::text then
+    raise exception 'ESPELHO_LIMPOU_ANTES_DE_SUSPENDER';
+  end if;
+  set local role ffcmapp_agenda_espelho_executor;
+  j := operacao.agenda_espelho_proximo();
+  if j->>'acao' is distinct from 'remover' or j->>'item' is distinct from visita::text then
+    raise exception 'ESPELHO_LIMPEZA_SELETIVA';
+  end if;
+  perform operacao.agenda_espelho_falhar(prof);
+  reset role;
+  if pg_temp.espelho_passo() is not null
+    or (select concessao_compartilhada from operacao.agenda_espelho_profissional where usuario_id=prof) is not null then
+    raise exception 'ESPELHO_REABRIU_EM_FALHA';
+  end if;
+  update operacao.agenda_espelho_profissional set pendente_em=clock_timestamp() where usuario_id=prof;
+  h := pg_temp.espelho_esvaziar();
+  if h->0->>'acao' is distinct from 'remover' or h->0->>'item' is distinct from visita::text
+    or h->1->>'acao' is distinct from 'compartilhar'
+    or not exists (select 1 from operacao.agenda_espelho_item where item_id=outro and usuario_id=prof) then
+    raise exception 'ESPELHO_RESTAUROU_SEM_LIMPAR';
+  end if;
+
+  insert into cadastro.compromisso_caso_versao (id,compromisso_id,paciente_id,versao,tipo,
+    profissional_usuario_id,inicio,fim,modalidade,audiencia,situacao,autor_usuario_id)
+  values (gen_random_uuid(),outro,caso_b,2,'consulta',prof,inicio,inicio + interval '1 hour','online','equipe','cancelado',admin);
+  h := pg_temp.espelho_esvaziar();
+  if not h @> jsonb_build_array(jsonb_build_object('acao','remover','item',outro,'usuario',prof)) then
+    raise exception 'ESPELHO_CANCELAMENTO';
+  end if;
+
+  update identidade.acesso_gerenciado set estado='revogado' where usuario_id=prof;
+  update public.usuario set ativo=false where id=prof;
+  h := pg_temp.espelho_esvaziar();
+  if h->0->>'acao' is distinct from 'suspender'
+    or h @> jsonb_build_array(jsonb_build_object('acao','compartilhar','usuario',prof))
+    or (select concessao_compartilhada from operacao.agenda_espelho_profissional where usuario_id=prof) is not null then
+    raise exception 'ESPELHO_REVOGACAO_CONTA';
+  end if;
+  raise notice 'AGENDA_ESPELHO_REVOGACAO_OK';
+end $$;
+
+rollback;
+
+-- Prova por duas conexões no mesmo PostgreSQL descartável. Uma Edge em voo detém a fila
+-- e a revogação concorrente precisa esperar a confirmação da operação que já começou.
+create extension if not exists dblink with schema extensions;
+insert into auth.users (id,email,aud,role)
+values ('7f000000-0000-4000-8000-0000000000ea','agenda-concorrencia@example.test','authenticated','authenticated');
+insert into public.usuario (id,perfil)
+values ('7f000000-0000-4000-8000-0000000000ea','profissional');
+insert into operacao.agenda_espelho_profissional (usuario_id,suspender)
+values ('7f000000-0000-4000-8000-0000000000ea',true);
+select extensions.dblink_connect('agenda_espelho_voo','host=localhost dbname=postgres user=supabase_admin password=ensaio-descartavel');
+select extensions.dblink_exec('agenda_espelho_voo','BEGIN');
+select extensions.dblink_exec('agenda_espelho_voo','SET LOCAL ROLE ffcmapp_agenda_espelho_executor');
+do $$
+declare
+  alvo_concorrente uuid := '7f000000-0000-4000-8000-0000000000ea';
+  trabalho jsonb;
+begin
+  select resultado into trabalho from extensions.dblink('agenda_espelho_voo',
+    'select operacao.agenda_espelho_proximo()') as r(resultado jsonb);
+  if trabalho->>'acao' is distinct from 'suspender' or trabalho->>'usuario' is distinct from alvo_concorrente::text then
+    raise exception 'ESPELHO_TRAVA_FIXTURE';
+  end if;
+  set local role ffcmapp_agenda_espelho_executor;
+  if operacao.agenda_espelho_proximo() is not null then raise exception 'ESPELHO_DUPLA_RESERVA'; end if;
+  reset role;
+  begin
+    set local lock_timeout = '250ms';
+    update public.usuario set ativo=false where id=alvo_concorrente;
+    raise exception 'ESPELHO_REVOGACAO_PASSOU_POR_ENVIO_EM_VOO';
+  exception when lock_not_available then null;
+  end;
+  perform extensions.dblink_exec('agenda_espelho_voo','ROLLBACK');
+  update public.usuario set ativo=false where id=alvo_concorrente;
+  set local role ffcmapp_agenda_espelho_executor;
+  trabalho := operacao.agenda_espelho_proximo();
+  if trabalho->>'acao' is distinct from 'suspender' then raise exception 'ESPELHO_REVOGACAO_PERDIDA'; end if;
+  perform operacao.agenda_espelho_confirmar(trabalho, null);
+  trabalho := operacao.agenda_espelho_proximo();
+  if trabalho->>'acao' is distinct from 'descansar' then raise exception 'ESPELHO_REABRIU'; end if;
+  perform operacao.agenda_espelho_confirmar(trabalho, null);
+  reset role;
+  raise notice 'AGENDA_ESPELHO_CONCORRENCIA_OK';
+end $$;
+select extensions.dblink_disconnect('agenda_espelho_voo');
+delete from operacao.agenda_espelho_profissional where usuario_id='7f000000-0000-4000-8000-0000000000ea';
+delete from public.usuario where id='7f000000-0000-4000-8000-0000000000ea';
+delete from auth.users where id='7f000000-0000-4000-8000-0000000000ea';

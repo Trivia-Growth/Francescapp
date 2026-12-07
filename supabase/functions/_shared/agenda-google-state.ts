@@ -12,6 +12,7 @@ export type RepositorioStateAgenda = Readonly<{
 }>;
 
 const formato = /^[A-Za-z0-9_-]{43}$/;
+const formatoState = /^(?:espelho_)?[A-Za-z0-9_-]{43}$/;
 const codificador = new TextEncoder();
 
 async function hashState(state: string): Promise<string> {
@@ -34,7 +35,8 @@ export function criarStateAgenda(chave: Uint8Array, repositorio: RepositorioStat
       }>,
     ) {
       if (
-        ![dados.state, dados.verificador, dados.nonce].every((valor) => formato.test(valor)) ||
+        !formatoState.test(dados.state) ||
+        ![dados.verificador, dados.nonce].every((valor) => formato.test(valor)) ||
         !dados.usuarioId ||
         !dados.sessaoId
       )
@@ -64,7 +66,7 @@ export function criarStateAgenda(chave: Uint8Array, repositorio: RepositorioStat
       }
     },
     async consumir(dados: Readonly<{ state: string; usuarioId: string; sessaoId: string }>) {
-      if (!formato.test(dados.state) || !dados.usuarioId || !dados.sessaoId)
+      if (!formatoState.test(dados.state) || !dados.usuarioId || !dados.sessaoId)
         throw new Error('Consentimento indisponível.');
       try {
         const resultado = await repositorio.consumir({

@@ -17,10 +17,12 @@ export async function derivarChavesAgendaGoogle(hmac: Uint8Array) {
         256,
       ),
     );
-  const [state, cookie, desconexao] = await Promise.all([
+  const [state, cookie, desconexao, stateEspelho, cookieEspelho] = await Promise.all([
     derivar('state'),
     derivar('cookie'),
     derivar('desconexao'),
+    derivar('state-espelho'),
+    derivar('cookie-espelho'),
   ]);
-  return { state, cookie, desconexao };
+  return { state, cookie, desconexao, stateEspelho, cookieEspelho };
 }

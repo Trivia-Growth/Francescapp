@@ -312,11 +312,65 @@ export function TelaConfiguracaoSistema({
                     await conciliar();
                   }}
                 />
+                {item.chave === 'ffcm.agenda_google.espelho_ativo' &&
+                item.valor === true &&
+                servico.agendaInstitucional ? (
+                  <ConexaoAgendaInstitucional servico={servico.agendaInstitucional} />
+                ) : null}
               </li>
             ))}
           </ul>
         )}
       </MolduraTela>
+    </div>
+  );
+}
+
+function ConexaoAgendaInstitucional({
+  servico,
+}: { servico: NonNullable<ServicoConfiguracaoSistema['agendaInstitucional']> }) {
+  const [status, definirStatus] = useState('Consultando a conexão com o Google Agenda…');
+  const [conectada, definirConectada] = useState(false);
+  const [ocupada, definirOcupada] = useState(true);
+  useEffect(() => {
+    const controle = new AbortController();
+    void servico.consultar(controle.signal).then(
+      (ativa) => {
+        if (controle.signal.aborted) return;
+        definirConectada(ativa);
+        definirStatus(
+          ativa ? 'Consentimento da agenda@ registrado.' : 'Conecte a conta institucional agenda@.',
+        );
+        definirOcupada(false);
+      },
+      () => {
+        if (controle.signal.aborted) return;
+        definirStatus(
+          'Não foi possível consultar a conexão. Recarregue os ajustes ou tente conectar a conta.',
+        );
+        definirOcupada(false);
+      },
+    );
+    return () => controle.abort();
+  }, [servico]);
+
+  async function conectar() {
+    definirOcupada(true);
+    definirStatus('Abrindo o consentimento do Google…');
+    try {
+      window.location.assign(await servico.conectar());
+    } catch {
+      definirStatus('Não foi possível abrir o consentimento. Tente novamente.');
+      definirOcupada(false);
+    }
+  }
+
+  return (
+    <div className="grid justify-items-start gap-2 px-4 pb-4">
+      <output>{status}</output>
+      <Botao disabled={ocupada} aoAtivar={() => void conectar()}>
+        {conectada ? 'Renovar conexão da agenda@' : 'Conectar agenda@'}
+      </Botao>
     </div>
   );
 }

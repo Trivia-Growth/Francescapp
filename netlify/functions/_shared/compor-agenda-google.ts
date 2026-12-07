@@ -26,6 +26,11 @@ import { lerSegredoIntegracao } from './segredo-integracao.ts';
 import { servicoAtivo, textoConfigurado } from './configuracao-servidor.ts';
 import { derivarChavesAgendaGoogle } from './chaves-agenda-google.ts';
 
+import {
+  comporAgendaInstitucional,
+  pedidoAgendaInstitucional,
+} from './agenda-google-institucional.ts';
+
 const jwks = criarInfraGoogleJwks();
 
 /** Disponibilidade pelo catálogo não substitui sessão, atestado ou autorização SQL. */
@@ -37,7 +42,11 @@ export async function comporAgendaGoogle(
   const deps = compartilhadas ?? configurarDependenciasNativas(fonte);
   try {
     const origem = carregarConfiguracaoAuthNativo(fonte).origem;
-    if (!(await servicoAtivo(deps.pool, 'ffcm.agenda_google.ativa', false))) throw new Error();
+    const institucional = pedidoAgendaInstitucional(request);
+    const chaveServico = institucional
+      ? 'ffcm.agenda_google.espelho_ativo'
+      : 'ffcm.agenda_google.ativa';
+    if (!(await servicoAtivo(deps.pool, chaveServico, false))) throw new Error();
     const referencia = deps.referencias.referenciaHmac;
     const [clientId, clientSecret] = await Promise.all([
       lerSegredoIntegracao(deps.pool, 'ffcmapp.integracao.google_calendar_client_id'),
@@ -52,7 +61,9 @@ export async function comporAgendaGoogle(
     )
       throw new Error();
     const [cofre, textoChave] = await Promise.all([
-      carregarCofreNativo(deps.pool, deps.referencias, deps.keyIdAtestado, request.signal),
+      institucional
+        ? undefined
+        : carregarCofreNativo(deps.pool, deps.referencias, deps.keyIdAtestado, request.signal),
       criarExecutorCofrePostgres(deps.pool).executar('identidade.ler_chave_cifra_vault', {
         p_referencia: referencia,
       }),
@@ -64,6 +75,19 @@ export async function comporAgendaGoogle(
     if (chave.length !== 32 || btoa(binario) !== textoChave) throw new Error();
     const chaves = await derivarChavesAgendaGoogle(chave);
     chave.fill(0);
+    const oauth = { clientId, clientSecret, redirectUri: `${origem}/api/agenda/google/callback` };
+    if (institucional)
+      return await comporAgendaInstitucional(
+        request,
+        fonte,
+        deps.pool,
+        oauth,
+        origem,
+        dominio,
+        chaves,
+      );
+
+    if (!cofre) throw new Error();
     const executar = criarExecutorAgendaPostgres(deps.pool);
     let identidade: { usuarioId: string; sessaoId: string; subjectGoogle: string } | undefined;
     const canal = {
@@ -110,7 +134,6 @@ export async function comporAgendaGoogle(
       };
       return identidade;
     };
-    const oauth = { clientId, clientSecret, redirectUri: `${origem}/api/agenda/google/callback` };
     if (
       ['/api/agenda/google/pendencia', '/api/agenda/google/reconciliar'].includes(
         new URL(request.url).pathname,
@@ -200,14 +223,14 @@ export async function comporAgendaGoogle(
       state: criarStateAgenda(chaves.state, repositorio),
       cookie: criarCookieAgenda(chaves.cookie),
       autorizar,
-      async salvar(refresh, geracao, atual) {
+      async salvar(refresh, geracao, atual, subject) {
         if (
           !identidade ||
           identidade.usuarioId !== atual.usuarioId ||
           identidade.sessaoId !== atual.sessaoId
         )
           throw new Error();
-        await repositorio.salvarCredencial(refresh, geracao, atual.subjectGoogle);
+        await repositorio.salvarCredencial(refresh, geracao, subject);
       },
     });
   } finally {

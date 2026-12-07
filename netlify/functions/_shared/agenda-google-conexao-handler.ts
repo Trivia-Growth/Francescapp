@@ -8,7 +8,7 @@ import {
 import type { ConfiguracaoValidacaoIdTokenGoogle } from '../../../supabase/functions/_shared/identidade/google-id-token.ts';
 import type { criarStateAgenda } from '../../../supabase/functions/_shared/agenda-google-state.ts';
 
-type Identidade = Readonly<{ usuarioId: string; sessaoId: string; subjectGoogle: string }>;
+type Identidade = Readonly<{ usuarioId: string; sessaoId: string; subjectGoogle?: string }>;
 type State = ReturnType<typeof criarStateAgenda>;
 type Portas = Readonly<{
   autorizar(request: Request): Promise<Identidade | null>;
@@ -16,7 +16,8 @@ type Portas = Readonly<{
   cookie: ReturnType<typeof criarCookieAgenda>;
   oauth: ConfiguracaoOAuthAgenda;
   validacao(nonce: string): ConfiguracaoValidacaoIdTokenGoogle;
-  salvar(refresh: string, geracao: string, identidade: Identidade): Promise<void>;
+  emailInstitucional?: string;
+  salvar(refresh: string, geracao: string, identidade: Identidade, subject: string): Promise<void>;
   origem: string;
   retorno: string;
 }>;
@@ -95,12 +96,16 @@ export async function processarConexaoAgenda(request: Request, portas: Portas): 
     // A troca também exige este domínio na claim hd do ID token assinado.
     if (dominios[0] !== undefined && dominios[0] !== validacao.dominioWorkspace)
       return indisponivel();
+    const conta = portas.emailInstitucional
+      ? { email: portas.emailInstitucional }
+      : identidade.subjectGoogle;
+    if (!conta) return indisponivel();
     const tokens = await trocarCodigoAgenda(
       portas.oauth,
       codigo,
       desafio.verificador,
       validacao,
-      identidade.subjectGoogle,
+      conta,
     );
     const atual = await portas.autorizar(pedidoAutorizado);
     if (
@@ -110,7 +115,7 @@ export async function processarConexaoAgenda(request: Request, portas: Portas): 
       atual.subjectGoogle !== identidade.subjectGoogle
     )
       return indisponivel();
-    await portas.salvar(tokens.refreshToken, desafio.geracao, atual);
+    await portas.salvar(tokens.refreshToken, desafio.geracao, atual, tokens.subject);
     const retorno = new URL(portas.retorno, portas.origem);
     if (retorno.origin !== portas.origem || retorno.username || retorno.password)
       return indisponivel();
