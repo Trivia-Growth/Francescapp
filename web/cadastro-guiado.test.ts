@@ -1,6 +1,12 @@
+import { lerRoteiroAnamnese } from './anamnese.js';
 import { describe, expect, it } from 'vitest';
 import type { DocumentoCaso } from '../packages/contracts/src/documento-caso.js';
-import { PASSOS_CADASTRO, progressoCadastro, secaoDoPassoCadastro } from './cadastro-guiado.js';
+import {
+  PASSOS_CADASTRO,
+  progressoCadastro,
+  roteiroConfiguradoDoGuia,
+  secaoDoPassoCadastro,
+} from './cadastro-guiado.js';
 import { hashFicha, lerRotaFicha, secaoConhecidaDaFicha } from './ficha-paciente.js';
 
 const caso = '90000000-0000-4000-8000-000000000001';
@@ -114,4 +120,25 @@ it('abre apenas os passos conhecidos pelo endereço canônico da ficha', () => {
   }
   expect(lerRotaFicha(`#paciente/${caso}/cadastro-guiado/${caso}`)).toBeNull();
   expect(lerRotaFicha(`#paciente/${caso}/guia-saude`)).toBeNull();
+});
+
+it('pede os mínimos da Síntese em catálogos antigos e não conta identificação sem confirmação', () => {
+  const roteiro = lerRoteiroAnamnese(roteiroConfiguradoDoGuia(['Motivo e expectativa :: Demanda']));
+  const parcial = {
+    id: 'Síntese e prioridades',
+    camposEsperados: ['Potencialidades'],
+    respostas: [
+      {
+        campo: 'Potencialidades',
+        estado: 'desconhecido' as const,
+        fonte: 'Relato fictício',
+        data: '2026-12-07',
+      },
+    ],
+  };
+  expect(progressoCadastro({ anamnese: { versao: 1, secoes: [parcial] }, roteiro })).toMatchObject({
+    total: 6,
+    concluidos: 0,
+    passos: { identificacao: 'indisponivel', sintese: 'pendente' },
+  });
 });

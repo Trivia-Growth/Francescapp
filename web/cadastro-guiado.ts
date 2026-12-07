@@ -58,6 +58,32 @@ export function secaoAnamneseDoPasso(passo: PassoAnamnese, secao: string): boole
   return secoesAnamnese[passo].includes(nome);
 }
 
+export function roteiroConfiguradoDoGuia(linhas: readonly string[]): readonly string[] {
+  const perguntas = linhas.map((linha) => linha.split('::').map((parte) => parte.trim()));
+  const extras: string[] = [];
+  if (
+    !perguntas.some(
+      ([secao, campo]) =>
+        secao && campo && secaoAnamneseDoPasso('historia', secao) && /encaminh/i.test(campo),
+    )
+  )
+    extras.push('Identificação e contexto :: Quem encaminhou');
+  for (const [campo, termo] of [
+    ['Potencialidades', /potencial|pontos fortes/i],
+    ['Necessidades', /necessidade/i],
+    ['Próximos passos', /pr[oó]xim|passos/i],
+  ] as const) {
+    if (
+      !perguntas.some(
+        ([secao, pergunta]) =>
+          secao && pergunta && secaoAnamneseDoPasso('sintese', secao) && termo.test(pergunta),
+      )
+    )
+      extras.push(`Síntese e prioridades :: ${campo}`);
+  }
+  return [...linhas, ...extras];
+}
+
 function anamneseRespondida(
   passo: PassoAnamnese,
   anamnese: Anamnese | null,
@@ -124,12 +150,16 @@ export function progressoCadastro(dados: EvidenciasCadastro) {
 }
 
 export function resumirProgressoCadastro(passos: Record<PassoCadastro, EstadoPassoCadastro>) {
-  const obrigatorios = PASSOS_CADASTRO.filter(({ id }) => id !== 'saude');
+  const clinicos = PASSOS_CADASTRO.filter(({ id }) => id !== 'saude' && id !== 'identificacao');
+  const identificacaoConfirmada = passos.identificacao === 'concluido';
   return {
     passos,
-    concluidos: obrigatorios.filter(({ id }) => passos[id] === 'concluido').length,
-    total: obrigatorios.length,
-    retomar: obrigatorios.find(({ id }) => passos[id] !== 'concluido')?.id,
+    concluidos:
+      clinicos.filter(({ id }) => passos[id] === 'concluido').length +
+      Number(identificacaoConfirmada),
+    total: clinicos.length + Number(identificacaoConfirmada),
+    identificacaoConfirmada,
+    retomar: clinicos.find(({ id }) => passos[id] !== 'concluido')?.id,
   };
 }
 

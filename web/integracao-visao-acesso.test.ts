@@ -206,7 +206,13 @@ it.each([
       ? envelope({
           motivos_disponiveis: false,
           revisao_disponivel: false,
-          casos: [{ paciente_id: ana, paciente_nome: 'Ana fictícia', papel }],
+          casos: [
+            {
+              paciente_id: ana,
+              paciente_nome: 'Ana fictícia',
+              papel,
+            },
+          ],
         })
       : undefined,
   );
@@ -1057,7 +1063,10 @@ it('com a tela ligada, bloco com erro mostra o erro só nele e a nova tentativa 
   expect(chamadas.filter(({ pathname }) => pathname === `/api/telas/ficha/${ana}`)).toHaveLength(1);
 });
 
-function prepararCadastroGuiado(rota: string, papel: 'titular' | 'atuo') {
+function prepararCadastroGuiado(
+  rota: string,
+  papel: 'titular' | 'atuo' | (() => 'titular' | 'atuo'),
+) {
   return preparar(rota, ({ pathname }) => {
     if (pathname === '/api/sessao')
       return envelope({
@@ -1075,7 +1084,13 @@ function prepararCadastroGuiado(rota: string, papel: 'titular' | 'atuo') {
       return envelope({
         motivos_disponiveis: false,
         revisao_disponivel: false,
-        casos: [{ paciente_id: ana, paciente_nome: 'Ana fictícia', papel }],
+        casos: [
+          {
+            paciente_id: ana,
+            paciente_nome: 'Ana fictícia',
+            papel: typeof papel === 'function' ? papel() : papel,
+          },
+        ],
       });
     if (pathname.endsWith('/contexto-cuidado') || pathname.endsWith('/saude'))
       return envelope(null);
@@ -1101,7 +1116,7 @@ it('pula um passo e retoma a pendência pela Visão em um caso do CM titular', a
     painel().getByRole('link', { name: 'Continuar cadastro' }),
   );
   expect(continuar.getAttribute('href')).toBe(`#paciente/${ana}/cadastro-guiado/responsaveis`);
-  expect(painel().getByRole('progressbar')).toHaveProperty('value', 1);
+  expect(painel().getByRole('progressbar')).toHaveProperty('value', 0);
 });
 
 it('recusa a rota clínica do guia para profissional vinculada sem titularidade', async () => {
@@ -1114,5 +1129,46 @@ it('recusa a rota clínica do guia para profissional vinculada sem titularidade'
   );
   expect(location.hash).toBe(`#paciente/${ana}/visao`);
   expect(painel().queryByRole('button', { name: 'Pular por agora' })).toBeNull();
+  expect(painel().queryByRole('link', { name: 'Continuar cadastro' })).toBeNull();
+});
+
+it('continua navegável após revalidar a sessão e preserva a Visão após perder a titularidade', async () => {
+  let papel: 'titular' | 'atuo' = 'titular';
+  prepararCadastroGuiado(`#paciente/${ana}/cadastro-guiado/responsaveis`, () => papel);
+  onTestFinished(() => {
+    Reflect.deleteProperty(document, 'hidden');
+  });
+  const ocultar = (valor: boolean) => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: valor });
+    document.dispatchEvent(new Event('visibilitychange'));
+  };
+  const area = document.getElementById('patients-view');
+  await montarCascaParaTeste();
+  await vi.waitFor(() =>
+    expect(painel().getByRole('heading', { name: 'Responsáveis e rede próxima' })).toBeDefined(),
+  );
+  ocultar(true);
+  expect(area?.hidden).toBe(true);
+  ocultar(false);
+  await vi.waitFor(() => expect(area?.hidden).toBe(false));
+  const pular = await vi.waitFor(() => painel().getByRole('button', { name: 'Pular por agora' }));
+  fireEvent.click(pular);
+  await vi.waitFor(() =>
+    expect(location.hash).toBe(`#paciente/${ana}/cadastro-guiado/consentimentos`),
+  );
+  await vi.waitFor(() =>
+    expect(painel().getByRole('heading', { name: 'Consentimentos e autorizações' })).toBeDefined(),
+  );
+  papel = 'atuo';
+  ocultar(true);
+  ocultar(false);
+  await vi.waitFor(() => {
+    expect(area?.hidden).toBe(false);
+    expect(location.hash).toBe(`#paciente/${ana}/visao`);
+    expect(painel().getByRole('heading', { name: 'Visão do caso' })).toBeDefined();
+  });
+  expect(document.getElementById('workspace-feedback')?.textContent).toContain(
+    'Você não tem acesso a esta seção.',
+  );
   expect(painel().queryByRole('link', { name: 'Continuar cadastro' })).toBeNull();
 });

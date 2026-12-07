@@ -84,7 +84,9 @@ function usarProgresso(ler: LerProgresso, atualizar: boolean, aoRecusar: (erro: 
 }
 
 function temLeituraIndisponivel(progresso: ProgressoCadastro): boolean {
-  return Object.values(progresso.passos).includes('indisponivel');
+  return PASSOS_CADASTRO.some(
+    ({ id }) => id !== 'identificacao' && progresso.passos[id] === 'indisponivel',
+  );
 }
 
 type PropsProgresso = {
@@ -97,7 +99,8 @@ function MedidorCadastro({ progresso }: { progresso: ProgressoCadastro }) {
   return (
     <div className="grid max-w-texto gap-sistema-2">
       <p className="m-0 text-meta text-sistema-texto-secundario">
-        {progresso.concluidos} de {progresso.total} passos obrigatórios concluídos
+        {progresso.concluidos} de {progresso.total} passos{' '}
+        {progresso.identificacaoConfirmada ? 'obrigatórios' : 'clínicos obrigatórios'} concluídos
       </p>
       <progress
         aria-label="Passos obrigatórios concluídos"
@@ -143,7 +146,11 @@ export function ResumoCadastroGuiado({ pacienteId, ler, aoRecusar }: PropsProgre
               Continuar cadastro
             </a>
           ) : (
-            <p className="m-0 text-meta">Cadastro completo.</p>
+            <p className="m-0 text-meta">
+              {leitura.progresso.identificacaoConfirmada
+                ? 'Cadastro completo.'
+                : 'Cadastro clínico completo.'}
+            </p>
           )}
         </>
       )}

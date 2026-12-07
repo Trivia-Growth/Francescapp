@@ -5,7 +5,7 @@
 
 ## 2. Entrega do cadastro ao CM
 
-- Definir com o solicitante como o vínculo inicial chega ao CM. Depois, registrar a decisão e acrescentar a tarefa de implementação com prova por perfil e replay no banco, antes de alterar a concessão.
+- [x] 2.1 Incluir prazo e confirmação expressa do vínculo no passo 1, criar a tarefa de repasse na transação de cadastro e abrir o guia pelo Hoje (FR-001, FR-017, FR-037, #300). Provar autorização da Administradora, recusa por perfil, transação, replay e revogação no banco.
 
 ## 3. Aceite conectado
 

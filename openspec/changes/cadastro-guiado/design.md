@@ -10,11 +10,11 @@ O cadastro atual confirma o registro por reserva e retorna o identificador. A fi
 
 ## Decisions
 
-- A criação continua pelo protocolo de cadastro. A forma de conceder o vínculo inicial está pendente. A tarefa exige vínculo vigente em qualquer fluxo.
+- A criação continua pelo protocolo de cadastro. A confirmação explícita de acesso no passo 1 autoriza somente o novo vínculo da conta ativa da função Case Manager. A borda sela o motivo e a tarefa cifrados no mesmo comando da admissão. O banco revalida o destinatário, registra o vínculo e as versões da tarefa e da atribuição na transação de cadastro. A reserva confirmada devolve o mesmo caso sem criar outra atribuição. A tarefa inicial usa o UUID do caso como id para identificar o atalho no Hoje.
 - A ficha reutiliza suas seções do caso sob navegação guiada. A Visão abre o primeiro obrigatório pendente. Saúde aparece como facultativa até haver registro e não bloqueia o encerramento. Pular avança sem modificar o registro. Uma leitura indisponível permanece distinta de ausência de dado.
 - Representar a indicação de responsabilidade da própria pessoa com os dois vínculos já existentes, Paciente e Responsável legal, na mesma pessoa da rede. A rede não concede acesso.
 - Usar a categoria institucional Termo na audiência da equipe, pela infraestrutura existente. Progresso considera a listagem confirmada, mesmo depois de recarregar. O guia não registra validade, aprovação ou compartilhamento do termo.
-- Anamnese reutiliza a gravação de respostas por fonte e data. O catálogo vem da configuração corrente e se integra à frente de sete seções no merge.
+- Anamnese reutiliza a gravação de respostas por fonte e data. O guia lê o catálogo corrente e oferece os mínimos de encaminhamento e síntese quando o catálogo anterior não os traz. Em casos legados sem registro de repasse, o indicador mede só os passos clínicos, com a identificação sem confirmação.
 
 ## Risks / Trade-offs
 

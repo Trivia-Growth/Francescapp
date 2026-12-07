@@ -2,6 +2,7 @@ import {
   PASSOS_CADASTRO,
   passoDaAnamnese,
   progressoCadastro,
+  roteiroConfiguradoDoGuia,
   resumirProgressoCadastro,
   secaoDoCadastroGuiado,
   secaoDoPassoCadastro,
@@ -801,6 +802,20 @@ function marcarInvalidezCadastro(input: HTMLInputElement | HTMLSelectElement, in
   else input.removeAttribute('aria-invalid');
 }
 
+const confirmarAcessoDoGuia = elemento<HTMLInputElement>('cadastro-guia-acesso');
+const prazoDoGuia = elemento<HTMLInputElement>('cadastro-guia-prazo');
+const quadroPrazoDoGuia = elemento('cadastro-guia-prazo-quadro');
+function atualizarPrazoDoGuia(): void {
+  quadroPrazoDoGuia.hidden = !confirmarAcessoDoGuia.checked;
+  prazoDoGuia.required = confirmarAcessoDoGuia.checked;
+  prazoDoGuia.removeAttribute('aria-invalid');
+  elemento('cadastro-guia-prazo-erro').textContent = '';
+}
+confirmarAcessoDoGuia.addEventListener('change', () => {
+  atualizarPrazoDoGuia();
+  atualizarEquipeDoCadastro(comandoCasoNovo.current);
+});
+prazoDoGuia.addEventListener('input', atualizarPrazoDoGuia);
 function lerFormularioCadastro() {
   const casoNovo = comandoCasoNovo.current;
   return lerCadastro({
@@ -810,10 +825,14 @@ function lerFormularioCadastro() {
     contatos: casoNovo?.contatos() ?? [],
     situacao: casoNovo?.situacao(),
     responsavelId: casoNovo?.responsavelId(),
+    cadastroGuiado: confirmarAcessoDoGuia.checked
+      ? { conceder_acesso: true, prazo: prazoDoGuia.value }
+      : undefined,
   });
 }
 function reiniciarFormularioCadastro(): void {
   createForm.reset();
+  atualizarPrazoDoGuia();
   comandoCasoNovo.current?.reiniciar();
 }
 const reloadButton = elemento<HTMLButtonElement>('reload-patients');
@@ -2156,6 +2175,12 @@ async function comunicacaoDoPortalAtiva(portal: AcessoPortalFamilia): Promise<bo
   }
 }
 
+class RecusaTitularCadastro extends FalhaApi {
+  constructor() {
+    super('sem_permissao', 403);
+  }
+}
+
 type IntencaoFicha = AtalhoCaso | 'novo-objetivo' | 'abrir-turno-hoje' | EncerrarTurnoDoHoje;
 
 function secoesDaFicha(
@@ -2402,7 +2427,7 @@ function secoesDaFicha(
     const { casos } = await api.consultarMeusCasos({ paciente_id: paciente.id }, sinal);
     sinal.throwIfAborted();
     if (!casos.some(({ paciente_id, papel }) => paciente_id === paciente.id && papel === 'titular'))
-      throw new FalhaApi('sem_permissao', 403);
+      throw new RecusaTitularCadastro();
   }
   async function lerProgressoDoGuia(sinal: AbortSignal, atualizar: boolean) {
     if (progressoDoGuia && !atualizar) return progressoDoGuia;
@@ -2410,7 +2435,10 @@ function secoesDaFicha(
     if (atualizar) await confirmarTitularDoGuia(sinal);
     await confirmarVinculoDaVisao(id, sinal);
     sinal.throwIfAborted();
-    const moduloAnamnese = await import('./anamnese.js');
+    const [moduloAnamnese, moduloTarefas] = await Promise.all([
+      import('./anamnese.js'),
+      import('./servico-tarefas-http.js'),
+    ]);
     sinal.throwIfAborted();
     const leituras = await Promise.allSettled([
       criarServicoDocumentoPacienteHttp(
@@ -2422,6 +2450,7 @@ function secoesDaFicha(
       criarServicoDocumentosHttp(identidadeAtual).consultar(id, sinal),
       api.consultarAnamnese(id, sinal),
       lerCatalogoAnamnese(),
+      moduloTarefas.criarServicoTarefasHttp(identidadeAtual).consultarTarefas(id, sinal),
       criarServicoSaudeHttp(identidadeAtual).consultar(id),
       criarServicoDocumentoPacienteHttp(
         identidadeAtual,
@@ -2439,15 +2468,18 @@ function secoesDaFicha(
       )
         throw resultado.reason;
     }
-    const [rede, documentos, anamnese, roteiro, saude, contexto] = leituras;
+    const [rede, documentos, anamnese, roteiro, tarefas, saude, contexto] = leituras;
     progressoDoGuia = progressoCadastro({
-      identificacao: true,
+      identificacao:
+        tarefas.status === 'fulfilled' && tarefas.value.some((tarefa) => tarefa.tarefa_id === id)
+          ? true
+          : undefined,
       rede: rede.status === 'fulfilled' ? (rede.value?.conteudo ?? []) : undefined,
       documentos: documentos.status === 'fulfilled' ? documentos.value : undefined,
       anamnese: anamnese.status === 'fulfilled' ? anamnese.value : undefined,
       roteiro:
         roteiro.status === 'fulfilled'
-          ? moduloAnamnese.lerRoteiroAnamnese(roteiro.value.roteiro ?? [])
+          ? moduloAnamnese.lerRoteiroAnamnese(roteiroConfiguradoDoGuia(roteiro.value.roteiro ?? []))
           : undefined,
       saude: saude.status === 'fulfilled' ? saude.value : undefined,
       contexto: contexto.status === 'fulfilled' ? (contexto.value?.conteudo ?? []) : undefined,
@@ -2590,7 +2622,11 @@ function secoesDaFicha(
             ? createElement((await import('./cadastro-guiado-painel.js')).ResumoCadastroGuiado, {
                 pacienteId: id,
                 ler: lerProgressoDoGuia,
-                aoRecusar: acessoPerdido,
+                aoRecusar: (erro) => {
+                  if (erro instanceof RecusaTitularCadastro)
+                    negarSecaoDaFicha(secaoInicialCadastroGuiado);
+                  else acessoPerdido(erro);
+                },
               })
             : undefined,
           confirmarVinculoFonte,
@@ -2708,7 +2744,10 @@ function secoesDaFicha(
             ? (anamnese) => {
                 void disponibilidade.then(
                   ({ roteiro }) =>
-                    modoCadastro.aoSalvar({ anamnese, roteiro: lerRoteiroAnamnese(roteiro ?? []) }),
+                    modoCadastro.aoSalvar({
+                      anamnese,
+                      roteiro: lerRoteiroAnamnese(roteiroConfiguradoDoGuia(roteiro ?? [])),
+                    }),
                   () => modoCadastro.aoSalvar({ anamnese }),
                 );
               }
@@ -2717,7 +2756,9 @@ function secoesDaFicha(
             .then((resultado) => resultado.disponivel)
             .catch(() => false),
           roteiroSugerido: disponibilidade
-            .then((resultado) => resultado.roteiro ?? [])
+            .then(({ roteiro = [] }) =>
+              passoCadastro ? roteiroConfiguradoDoGuia(roteiro) : roteiro,
+            )
             .catch(() => []),
         });
       },
@@ -3203,8 +3244,13 @@ function secoesDaFicha(
     const abrirGuia = async (pendente: (valor: boolean) => void, passo?: PassoCadastro) => {
       const abertura = consultaFicha;
       const id = paciente.id;
+      const identidadeDaAbertura = assinaturaSessao(atual);
       const ativa = () =>
-        abertura === consultaFicha && sessao === atual && fichaPaciente?.id === id;
+        abertura === consultaFicha &&
+        fichaPaciente?.id === id &&
+        sessao?.session_id === atual.session_id &&
+        sessao.usuario.id === atual.usuario.id &&
+        assinaturaSessao(sessao) === identidadeDaAbertura;
       const navegar = (secao: string) => {
         if (ativa()) seguirDestino(hashFicha(id, secao));
       };
@@ -4313,6 +4359,26 @@ const equipePorSessao = criarEquipePorSessao((cursor) =>
   cursor ? api.listarProfissionais(cursor) : lerPrimeiraPaginaDaEquipe(),
 );
 
+async function listarCandidatosDoGuia(): Promise<ResponsavelOpcao[]> {
+  const servico = criarServicoAcessosHttp(identidadeAtual);
+  const opcoes: ResponsavelOpcao[] = [];
+  let cursor: string | undefined;
+  try {
+    for (let pagina = 0; pagina < 10; pagina += 1) {
+      const resposta = await servico.listar(cursor);
+      for (const conta of resposta.itens) {
+        if (conta.usuario_id && conta.funcao === 'case_manager' && conta.estado === 'ativo')
+          opcoes.push({ usuario_id: conta.usuario_id, rotulo: conta.nome, ativo: true });
+      }
+      if (!resposta.proximo_cursor) return opcoes;
+      cursor = resposta.proximo_cursor;
+    }
+    throw new Error('Equipe longa demais para listar.');
+  } finally {
+    servico.desmontar();
+  }
+}
+
 function catalogoDaEquipe(atual: Sessao): CatalogoResponsaveis | null {
   if (!atual.capacidades.includes('administrar_concessoes')) return null;
   return equipePorSessao.para({ usuario_id: atual.usuario.id, session_id: atual.session_id });
@@ -4974,6 +5040,7 @@ function painelMinhasTarefas() {
     Suspense,
     { fallback: null },
     createElement(PainelMinhasTarefas, {
+      conduzCadastro: atual.usuario.funcao === 'case_manager',
       lerMinhas: (sinal) => api.consultarMinhasTarefas(sinal),
       lerTarefas: async (pacienteId, sinal) =>
         (await import('./servico-tarefas-http.js'))
@@ -5040,6 +5107,10 @@ function desenharHomeEditorial(): void {
           ...(resumoCarteira ? { resumoCarteira: resumoCarteira.props } : {}),
           ...(agendaEditorial ? { agenda: agendaEditorial } : {}),
           meusCasos,
+          minhasTarefas:
+            homeEditorial.liberarRecortes && sessao?.usuario.funcao === 'case_manager'
+              ? painelMinhasTarefas()
+              : undefined,
         });
   flushSync(() => arvoreHome.render(tela));
 }
@@ -5520,8 +5591,11 @@ function desviarFinanceiro(): boolean {
   if (desviandoFinanceiro) return true;
   desviandoFinanceiro = true;
   try {
+    const rota = lerRotaFicha(window.location.hash);
     trocarRota(ROTA_FINANCEIRO);
     mostrarAdministracao('financeiro');
+    if (rota && secaoDoCadastroGuiado(rota.secao))
+      aviso('workspace-feedback', ACESSO_NEGADO_SECAO, 'error');
   } finally {
     desviandoFinanceiro = false;
   }
@@ -6715,6 +6789,13 @@ async function cadastrar(evento: SubmitEvent): Promise<void> {
           mensagem: 'Escolha quem acompanha o caso.',
         },
       ];
+      const prazoInvalido = cadastro.error.issues.some(
+        (item) => item.path[0] === 'cadastro_guiado',
+      );
+      marcarInvalidezCadastro(prazoDoGuia, prazoInvalido);
+      elemento('cadastro-guia-prazo-erro').textContent = prazoInvalido
+        ? 'Informe uma data válida para completar o cadastro.'
+        : '';
       let primeiro: HTMLElement | undefined;
       for (const campo of campos) {
         const invalido = cadastro.error.issues.some((item) => item.path[0] === campo.chave);
@@ -6730,6 +6811,7 @@ async function cadastrar(evento: SubmitEvent): Promise<void> {
         cadastro.error.issues.some((item) => item.path[0] === 'contatos'),
       );
       primeiro ??= contato;
+      if (prazoInvalido) primeiro ??= prazoDoGuia;
       primeiro?.focus();
       aviso('create-feedback', 'Confira os campos informados antes de cadastrar.', 'error');
       return;
@@ -6756,7 +6838,7 @@ async function cadastrar(evento: SubmitEvent): Promise<void> {
   try {
     cadastroLiberado = false;
     usuariosCadastroSemConfirmacao.add(sessao.usuario.id);
-    await ciclo.criar(pedido.entrada);
+    const criado = await ciclo.criar(pedido.entrada);
     if (versao !== revisao) return;
     if (sessao) usuariosCadastroSemConfirmacao.delete(sessao.usuario.id);
     cadastroPendente = null;
@@ -6767,6 +6849,16 @@ async function cadastrar(evento: SubmitEvent): Promise<void> {
     atualizarResumoCarteira();
     aviso('create-feedback', 'Caso cadastrado.', 'success');
     void consultarCadastro();
+    if (pedido.entrada.cadastro_guiado) {
+      elemento<HTMLDialogElement>('cadastro-dialogo').close();
+      abrirFicha({ ...criado, situacao: pedido.entrada.situacao }, 'visao', true);
+      aviso(
+        'workspace-feedback',
+        'Caso cadastrado. O acesso foi concedido e a tarefa foi enviada ao CM.',
+        'success',
+      );
+      return;
+    }
     const atualizou = await carregarPacientes();
     if (versao !== revisao) return;
     aviso(
@@ -6783,7 +6875,11 @@ async function cadastrar(evento: SubmitEvent): Promise<void> {
     void consultarCadastro();
     aviso(
       'create-feedback',
-      'Cadastro sem confirmação. Consulte a situação antes de tentar novamente.',
+      pedido.entrada.cadastro_guiado &&
+        erro instanceof FalhaApi &&
+        erro.codigo === 'responsavel_invalido'
+        ? 'Escolha uma conta ativa da função Case Manager para encaminhar o cadastro.'
+        : 'Cadastro sem confirmação. Consulte a situação antes de tentar novamente.',
       'error',
     );
   } finally {
@@ -6884,6 +6980,23 @@ async function confirmarAudienciaDaSecao(
   id: string,
   sinal: AbortSignal,
 ): Promise<void> {
+  if (secaoDoCadastroGuiado(secao)) {
+    const atual = sessao;
+    const { casos } = await api.consultarMeusCasos({ paciente_id: id }, sinal);
+    if (
+      atual?.usuario.funcao !== 'case_manager' ||
+      !casos.some(({ paciente_id, papel }) => paciente_id === id && papel === 'titular')
+    ) {
+      if (
+        atual &&
+        sessao?.session_id === atual.session_id &&
+        sessao.usuario.id === atual.usuario.id
+      )
+        registrarGestaoDosCasos(atual, casos, id);
+      throw new FalhaApi('sem_permissao', 403);
+    }
+    return;
+  }
   // O vínculo confirma a ficha. A seção já montada conserva sua própria autorização.
   switch (secao) {
     case 'visao':
@@ -7016,7 +7129,13 @@ async function revalidarAcesso(): Promise<void> {
           } catch (erro) {
             if (!vigente()) return;
             if (semPermissao(erro)) {
-              acessoPerdido(erro);
+              if (secaoDoCadastroGuiado(secao)) {
+                fichaRevalidada.limparSecao();
+                for (const negada of navegacaoDoCaso?.secoes.filter(secaoDoCadastroGuiado) ?? [])
+                  negarSecaoDaFicha(negada);
+                anunciarSecaoNegada(secao, 'visao');
+                trocarRota(hashFicha(id, 'visao'));
+              } else acessoPerdido(erro);
               secaoNegada = true;
             } else if (acessoPerdido(erro)) return;
             else {
@@ -7550,7 +7669,11 @@ const casca = iniciarCasca(
       },
       comando: comandoCasoNovo,
       listarResponsaveis: () =>
-        catalogoCasoNovo ? catalogoCasoNovo() : Promise.reject(new Error('Sem sessão')),
+        !catalogoCasoNovo
+          ? Promise.reject(new Error('Sem sessão'))
+          : confirmarAcessoDoGuia.checked
+            ? listarCandidatosDoGuia()
+            : catalogoCasoNovo(),
       aoMontar: () => {
         const controle = comandoCasoNovo.current;
         const identidade = equipeCasoNovoPara;

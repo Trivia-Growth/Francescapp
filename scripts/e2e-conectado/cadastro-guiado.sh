@@ -12,6 +12,8 @@ pnpm run -s build:web >/dev/null
 
 log=$(mktemp)
 servidor=
+drive=
+log_drive=$(mktemp)
 limpar() {
   status=$?
   if [ -n "$servidor" ]; then
@@ -20,18 +22,34 @@ limpar() {
   fi
   if [ "$status" != 0 ]; then
     tail -n 45 "$log" >&2
+    tail -n 25 "$log_drive" >&2
+    docker logs "supabase_db_$FFCM_PILHA_PROJETO" 2>&1 | grep 'ERROR:' | tail -12 >&2 || :
     for deno in "$FFCM_PILHA_DIR"/deno-*.log; do [ ! -f "$deno" ] || tail -n 30 "$deno" >&2; done
   fi
-  rm -f -- "$log"
+  if [ -n "$drive" ]; then
+    kill "$drive" 2>/dev/null || :
+    wait "$drive" 2>/dev/null || :
+  fi
+  rm -f -- "$log" "$log_drive"
   exit "$status"
 }
 trap limpar EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
+node scripts/e2e-conectado/cadastro-guiado-drive.mjs >"$log_drive" 2>&1 9>&- &
+drive=$!
+for _ in $(seq 1 30); do
+  grep -q '^http://127.0.0.1:' "$log_drive" && break
+  kill -0 "$drive" 2>/dev/null || exit 69
+  sleep 1
+done
+endereco_drive=$(sed -n 's|^\(http://127\.0\.0\.1:[0-9][0-9]*\)$|\1|p' "$log_drive")
+[ -n "$endereco_drive" ] || { echo 'cadastro guiado: Drive fictício não subiu.' >&2; exit 69; }
 FFCM_PROVA_EDGE_FUNCAO=api FFCM_PILHA_COFRE=pooler "$local/pilha.sh" servir api \
-  FFCM_AUTH_ATIVADO=true FFCM_PACIENTES_ATIVADO=true FFCM_REDE_CUIDADO_ATIVADA=true \
+  FFCM_AUTH_ATIVADO=true FFCM_PACIENTES_ATIVADO=true FFCM_CONSULTA_EQUIPE_ATIVA=true FFCM_ACESSOS_ATIVADOS=true \
+  FFCM_REDE_CUIDADO_ATIVADA=true \
   FFCM_ANAMNESE_ATIVADA=true FFCM_CONTEXTO_CUIDADO_ATIVADO=true FFCM_SAUDE_ATIVADA=true \
-  FFCM_TAREFAS_ATIVADAS=true >"$log" 2>&1 9>&- &
+  FFCM_TAREFAS_ATIVADAS=true FFCM_INTEGRACOES_STUB_URL="$endereco_drive" >"$log" 2>&1 9>&- &
 servidor=$!
 for _ in $(seq 1 60); do
   grep -q 'servidor-local:' "$log" && break

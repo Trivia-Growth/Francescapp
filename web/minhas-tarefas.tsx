@@ -1,3 +1,4 @@
+import { secaoInicialCadastroGuiado } from './cadastro-guiado.js';
 import { ClipboardList } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { MeusCasos } from '../packages/contracts/src/meus-casos.js';
@@ -14,13 +15,14 @@ import { hashFicha } from './ficha-paciente.js';
  * e em andamento, por prazo. Sem aviso fora do app (decisão 2). */
 
 export type PropsMinhasTarefas = {
+  conduzCadastro?: boolean;
   lerMinhas(sinal: AbortSignal): Promise<MinhasTarefas>;
   lerTarefas(pacienteId: string, sinal: AbortSignal): Promise<RegistroTarefaCuidado[]>;
   lerCasos(sinal: AbortSignal): Promise<MeusCasos>;
   acessoPerdido(erro: unknown): void;
 };
 
-type Item = { pacienteId: string; caso: string; registro: RegistroTarefaCuidado };
+type Item = { pacienteId: string; caso: string; registro: RegistroTarefaCuidado; titular: boolean };
 type Leitura =
   | { estado: 'carregando' }
   | { estado: 'erro'; erro: unknown }
@@ -35,6 +37,7 @@ function dataCivil(data: string): string {
 }
 
 export function PainelMinhasTarefas({
+  conduzCadastro,
   lerMinhas,
   lerTarefas,
   lerCasos,
@@ -62,8 +65,8 @@ export function PainelMinhasTarefas({
       if (!casos.length) return { itens: [], parcial: false };
       const [nomes, ...leituras] = await Promise.all([
         portas.current.lerCasos(signal).then(
-          (dados) => new Map(dados.casos.map((caso) => [caso.paciente_id, caso.paciente_nome])),
-          () => new Map<string, string>(),
+          (dados) => new Map(dados.casos.map((caso) => [caso.paciente_id, caso])),
+          () => new Map<string, MeusCasos['casos'][number]>(),
         ),
         ...casos.map((id) =>
           portas.current.lerTarefas(id, signal).then(
@@ -83,7 +86,12 @@ export function PainelMinhasTarefas({
             atribuidas?.has(registro.tarefa_id) &&
             (registro.tarefa.estado === 'pendente' || registro.tarefa.estado === 'em_andamento')
           )
-            itens.push({ pacienteId: id, caso: nomes.get(id) ?? 'Caso', registro });
+            itens.push({
+              pacienteId: id,
+              caso: nomes.get(id)?.paciente_nome ?? 'Caso',
+              titular: nomes.get(id)?.papel === 'titular',
+              registro,
+            });
       }
       itens.sort((a, b) => a.registro.tarefa.prazo.localeCompare(b.registro.tarefa.prazo));
       return {
@@ -135,9 +143,17 @@ export function PainelMinhasTarefas({
         </p>
       ) : (
         <ul className="m-0 grid list-none gap-sistema-2 p-0">
-          {leitura.itens.map(({ pacienteId, caso, registro }) => (
+          {leitura.itens.map(({ pacienteId, caso, registro, titular }) => (
             <li key={registro.tarefa_id} className="grid min-w-0 gap-1 wrap-anywhere">
-              <a href={hashFicha(pacienteId, 'tarefas')} data-paciente-id={pacienteId}>
+              <a
+                href={hashFicha(
+                  pacienteId,
+                  conduzCadastro && titular && registro.tarefa_id === pacienteId
+                    ? secaoInicialCadastroGuiado
+                    : 'tarefas',
+                )}
+                data-paciente-id={pacienteId}
+              >
                 <strong>{registro.tarefa.descricao}</strong>
               </a>
               <small className="text-texto-suave">
