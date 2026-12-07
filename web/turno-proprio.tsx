@@ -50,6 +50,20 @@ type OpcoesTurnoProprio = {
  * montado para preservar o rascunho até que o próprio turno seja confirmado. */
 type Conteudo = { tipo: 'nenhum' } | { tipo: 'vazio' } | { tipo: 'turno'; turno: Turno };
 
+type Barreira = Awaited<ReturnType<ServicoTurnoHttp['consultarBarreira']>>;
+
+/** Tentativa cancelada de OUTRO caso, sem reserva aberta: nenhum turno nasceu dela, então não
+ *  é pendência deste caso (item 35, A6). Reconhecê-la daqui é seguro. */
+function canceladaDeOutroCaso(barreira: Barreira, pacienteId: string): boolean {
+  const resultado = barreira.resultado_pendente;
+  return Boolean(
+    !barreira.reserva &&
+      resultado &&
+      resultado.resultado === 'cancelada' &&
+      resultado.paciente_id.toLowerCase() !== pacienteId.toLowerCase(),
+  );
+}
+
 const dataDoTurno = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'long' });
 const horaDoTurno = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
@@ -146,6 +160,7 @@ export function TelaTurnoProprio({
   const [permiteAbrir, marcarPermiteAbrir] = useState(false);
   const pendenteRef = useRef(false);
   const [pendente, marcarPendente] = useState(false);
+  const [casoDaPendencia, definirCasoDaPendencia] = useState<string | null>(null);
   const [marcado, marcarConfirmacao] = useState(false);
 
   const execucaoPendenteRef = useRef(false);
@@ -329,7 +344,7 @@ export function TelaTurnoProprio({
       sinal?.throwIfAborted();
       const pendencia = Boolean(
         barreira.reserva ||
-          barreira.resultado_pendente ||
+          (barreira.resultado_pendente && !canceladaDeOutroCaso(barreira, pacienteId)) ||
           (tentativaTurnoRef.current && !recuperado),
       );
       definirPendente(pendencia);
@@ -389,12 +404,18 @@ export function TelaTurnoProprio({
     if (barreira.reserva) throw new Error('Operação ainda pendente');
     resolucaoRef.current = null;
     const resultado = barreira.resultado_pendente;
+    definirCasoDaPendencia(null);
     if (resultado) {
-      if (resultado.paciente_id.toLowerCase() !== pacienteId.toLowerCase()) {
+      const outroCaso = resultado.paciente_id.toLowerCase() !== pacienteId.toLowerCase();
+      // Item 35, A6: tentativa CANCELADA de outro caso não tem efeito clínico a recuperar
+      // (nenhum turno nasceu); reconhecê-la aqui libera este caso. Só a CONFIRMADA precisa da
+      // ficha de origem, e então a tela diz qual é.
+      if (outroCaso && resultado.resultado !== 'cancelada') {
         definirPendente(true);
         definirPermiteAbrir(false);
+        definirCasoDaPendencia(resultado.paciente_id.toLowerCase());
         definirStatus(
-          'A operação pendente pertence a outro caso. Abra a ficha de origem e recupere por lá.',
+          'A operação pendente é do turno de outro caso. Abra o turno daquele caso e recupere por lá.',
         );
         return;
       }
@@ -406,7 +427,7 @@ export function TelaTurnoProprio({
           await registrarLocalizacaoPendente();
         // Não reconhecer antes de consultar: uma falha mantém IDs recuperáveis no servidor.
       }
-      if (resultado.resultado === 'cancelada') localizacaoPendenteRef.current = null;
+      if (resultado.resultado === 'cancelada' && !outroCaso) localizacaoPendenteRef.current = null;
       sinal?.throwIfAborted();
       const reconhecimento = await servico.reconhecer({ comando_id: resultado.recibo_id });
       sinal?.throwIfAborted();
@@ -573,8 +594,14 @@ export function TelaTurnoProprio({
       definirOcupada(true);
       definirStatus('Encerrando seu turno…');
       try {
-        const barreira = await servico.consultarBarreira(sinal);
+        let barreira = await servico.consultarBarreira(sinal);
         sinal?.throwIfAborted();
+        if (canceladaDeOutroCaso(barreira, pacienteId)) {
+          // Item 35, A6: a abertura recusada em outro caso não trava este encerramento.
+          await reconciliar();
+          barreira = await servico.consultarBarreira(sinal);
+          sinal?.throwIfAborted();
+        }
         if (barreira.reserva || barreira.resultado_pendente) {
           definirPendente(true);
           throw new Error('Recupere operação pendente');
@@ -665,8 +692,13 @@ export function TelaTurnoProprio({
     solicitarRetornoDeFoco();
     void executar('Abrindo seu turno…', async () => {
       const sinal = controladorRef.current?.signal;
-      const barreira = await servico.consultarBarreira(sinal);
+      let barreira = await servico.consultarBarreira(sinal);
       sinal?.throwIfAborted();
+      if (canceladaDeOutroCaso(barreira, pacienteId)) {
+        await reconciliar();
+        barreira = await servico.consultarBarreira(sinal);
+        sinal?.throwIfAborted();
+      }
       if (barreira.reserva || barreira.resultado_pendente) {
         definirPendente(true);
         definirStatus('Existe uma operação pendente. Recupere antes de abrir outro turno.');
@@ -688,11 +720,30 @@ export function TelaTurnoProprio({
       if (reserva.estado !== 'aberta') throw new Error('Reserva não confirmada');
       if (opcoes.localizacao) localizacaoPendenteRef.current = { turnoId, momento: 'abertura' };
       // Geração é a época recebida do servidor, conferida na reserva e no SQL de abertura.
-      await servico.abrir(
-        pacienteId,
-        { turno_id: turnoId, reserva_id: reservaId, geracao_reserva: barreira.epoca },
-        crypto.randomUUID(),
-      );
+      try {
+        await servico.abrir(
+          pacienteId,
+          { turno_id: turnoId, reserva_id: reservaId, geracao_reserva: barreira.epoca },
+          crypto.randomUUID(),
+        );
+      } catch (erro) {
+        // Item 35, A6: abertura RECUSADA (conflito) não pode deixar a barreira presa e
+        // travar o encerramento em outro caso. Reconcilia já, aqui no caso de origem.
+        const codigo =
+          erro && typeof erro === 'object' && 'codigo' in erro ? String(erro.codigo) : '';
+        if (codigo !== 'conflito_versao' && codigo !== 'conflito_idempotencia') throw erro;
+        sinal?.throwIfAborted();
+        try {
+          await reconciliar();
+        } catch {
+          throw erro;
+        }
+        if (pendenteRef.current) return;
+        definirStatus(
+          'A abertura foi recusada e nada ficou pendente. Se você tem um turno aberto em outro caso, encerre-o antes de abrir este.',
+        );
+        return;
+      }
       sinal?.throwIfAborted();
       await reconciliar();
     });
@@ -770,6 +821,9 @@ export function TelaTurnoProprio({
           >
             Recuperar operação pendente
           </Botao>
+          {casoDaPendencia && casoDaPendencia !== pacienteId.toLowerCase() ? (
+            <a href={`#paciente/${casoDaPendencia}/meu-turno`}>Abrir o turno do caso de origem</a>
+          ) : null}
         </div>
         <Formulario className="meu-turno-abertura" hidden={escondeAbertura} aoEnviar={enviar}>
           <label

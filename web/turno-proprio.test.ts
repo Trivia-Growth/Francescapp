@@ -164,7 +164,63 @@ it('pendência de outro caso preserva recibo e não consulta conteúdo', async (
   await aguardar();
   expect(servico.consultar).not.toHaveBeenCalled();
   expect(servico.reconhecer).not.toHaveBeenCalled();
-  expect(raiz.textContent).toContain('ficha de origem');
+  // Item 35, A6: a tela diz qual caso, com o caminho até o turno dele.
+  expect(raiz.textContent).toContain('turno de outro caso');
+  expect(raiz.querySelector('a')?.getAttribute('href')).toBe(`#paciente/${usuario}/meu-turno`);
+});
+
+// Item 35, A6 (caderno v2, PRO-02/PRO-05): a abertura recusada no caso B deixava a barreira
+// do usuário com uma tentativa cancelada e travava o encerramento no caso A.
+it('tentativa cancelada de outro caso não trava este caso e é reconhecida ao agir', async () => {
+  const { raiz, servico, acessoPerdido } = preparar();
+  const outroCaso = '20000000-0000-4000-8000-000000000002';
+  const cancelada = {
+    ...barreira,
+    resultado_pendente: { ...recibo, resultado: 'cancelada' as const, paciente_id: outroCaso },
+  };
+  servico.consultarBarreira
+    .mockResolvedValueOnce(cancelada)
+    .mockResolvedValueOnce(cancelada)
+    .mockResolvedValueOnce(cancelada)
+    .mockResolvedValue(barreira);
+  renderizarTurno(raiz, paciente, servico, { acessoPerdido });
+  await aguardar();
+  expect(raiz.textContent).not.toContain('Confirmação pendente');
+  const caixa = raiz.querySelector<HTMLInputElement>('input');
+  if (!caixa) throw new Error('Confirmação de abertura ausente no teste');
+  caixa.checked = true;
+  caixa.dispatchEvent(new Event('change'));
+  botao(raiz, 'Abrir meu turno').click();
+  await aguardar();
+  expect(servico.reconhecer).toHaveBeenCalledWith({ comando_id: recibo.recibo_id });
+  expect(servico.reservar).toHaveBeenCalledTimes(1);
+  expect(servico.abrir).toHaveBeenCalledTimes(1);
+});
+
+it('abertura recusada reconcilia na hora e não deixa operação pendente', async () => {
+  const { raiz, servico, acessoPerdido } = preparar();
+  servico.abrir.mockRejectedValueOnce(new FalhaApi('conflito_versao', 409));
+  servico.encerrarBarreira.mockResolvedValue({ estado: 'cancelada' });
+  servico.consultarBarreira
+    .mockResolvedValueOnce(barreira) // montagem
+    .mockResolvedValueOnce(barreira) // abertura
+    .mockResolvedValueOnce({ ...barreira, reserva: { id: usuario, estado: 'aberta' } })
+    .mockResolvedValueOnce({
+      ...barreira,
+      resultado_pendente: { ...recibo, resultado: 'cancelada' as const },
+    })
+    .mockResolvedValue(barreira);
+  renderizarTurno(raiz, paciente, servico, { acessoPerdido });
+  await aguardar();
+  const caixa = raiz.querySelector<HTMLInputElement>('input');
+  if (!caixa) throw new Error('Confirmação de abertura ausente no teste');
+  caixa.checked = true;
+  caixa.dispatchEvent(new Event('change'));
+  botao(raiz, 'Abrir meu turno').click();
+  await aguardar();
+  expect(servico.reconhecer).toHaveBeenCalledTimes(1);
+  expect(raiz.textContent).toContain('A abertura foi recusada e nada ficou pendente');
+  expect(raiz.textContent).not.toContain('Confirmação pendente');
 });
 it('consulta turno próprio real e mantém encerramento indisponível', async () => {
   const { raiz, servico, acessoPerdido } = preparar();
