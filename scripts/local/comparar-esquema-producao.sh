@@ -14,7 +14,9 @@ if [ "${FFCM_BANCO_TRAVADO:-}" != 1 ]; then
   FFCM_BANCO_TRAVADO=1 exec "$local_dir/com-trava.sh" banco "$0" "$@"
 fi
 trabalho=$(mktemp -d)
-trap 'rm -rf -- "$trabalho"; docker rm -f ffcm-ensaio-producao >/dev/null 2>&1 || :' EXIT
+conteiner=ffcm-ensaio-comparar-$$
+export CONTEINER=$conteiner
+trap 'rm -rf -- "$trabalho"; docker rm -f "$conteiner" >/dev/null 2>&1 || :' EXIT
 saida=${1:-/dev/stdout}
 
 FFCM_CADEIA_ORDEM=producao FFCM_CADEIA_INVENTARIO="$trabalho/cadeia.txt" \
@@ -22,7 +24,7 @@ FFCM_CADEIA_ORDEM=producao FFCM_CADEIA_INVENTARIO="$trabalho/cadeia.txt" \
   { tail -5 "$trabalho/cadeia.log"; echo "comparar: a cadeia não aplicou." >&2; exit 1; }
 MANTER=1 "$local_dir/guarda-local.sh" bash scripts/ensaiar-esquema-producao-local.sh ensaiar supabase/referencia/producao >"$trabalho/base.log" 2>&1 ||
   { tail -5 "$trabalho/base.log"; echo "comparar: a base de produção não restaurou." >&2; exit 1; }
-docker exec ffcm-ensaio-producao psql -X -U supabase_admin -h localhost -d postgres -At -v ON_ERROR_STOP=1 \
+docker exec "$conteiner" psql -X -U supabase_admin -h localhost -d postgres -At -v ON_ERROR_STOP=1 \
   -f /repo/supabase/tests/inventario_esquema_local.sql >"$trabalho/producao.txt"
 
 LC_ALL=C sort "$trabalho/cadeia.txt" >"$trabalho/c"
