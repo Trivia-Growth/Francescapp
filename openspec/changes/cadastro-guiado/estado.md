@@ -16,17 +16,17 @@ A checagem `FFCM_BANCO_SEM_PULO=1 pnpm run verificar:banco --todos` encerrou com
 
 ## Próximo passo
 
-Concluir os gates locais de ativação, publicar o selo do HEAD e acompanhar a CI do PR. Revisões independentes de padrões e especificação concluídas com correções de identificação sem prova, Anamnese, troca de titular, sessão renovada e destinos de tarefas.
+Concluir os gates locais de ativação, publicar o selo do HEAD, encaminhar o SHA à coordenação para a revisão solicitada e acompanhar a CI do PR. Revisões independentes de padrões e especificação concluídas com correções de identificação sem prova, Anamnese, troca de titular, sessão renovada e destinos de tarefas.
 
 ## Bloqueadores
 
-- A ativação ainda depende dos gates locais e da CI. O Deploy Preview antigo do Netlify falhou no #330 e também no #318.
+- A prova conectada foi repetida com sucesso após a paginação. A ativação integral parou por timeout de 5 s no teste preexistente de filtro da demonstração. Esse cenário passou isoladamente em 1,74 s e a rodada integral precisa ser repetida. O Deploy Preview antigo do Netlify falhou no #330 e também no #318.
 - O roteiro usa um dublê local de Google Drive. Uma chamada ao Google real exigiria autorização própria.
 
 ## Decisões vigentes nesta mudança
 
 - Item 37 F2 de 07/12. A Administradora identifica e indica o CM que conduz a parte clínica. Ela informa o prazo, com prioridade média. Consentimento usa a categoria institucional Termo, com audiência interna, e só conta com disponibilidade confirmada.
-- A coordenação delegou a escolha do vínculo inicial em 07/12. O fluxo guiado exige concessão explícita, auditada e restrita ao novo caso, na mesma transação da tarefa. A indicação administrativa comum continua disponível.
+- Lucas confirmou em 07/12 o acesso no cadastro, com auditoria. O fluxo guiado exige confirmação explícita da concessão para a conta ativa do CM indicado e para o novo caso. O vínculo é gravado antes da tarefa na mesma transação. A indicação administrativa comum continua disponível.
 - Continuação em Codex autorizada pelo Lucas. A execução usa somente o checkout isolado.
 
 ## Pendente de confirmação do solicitante
