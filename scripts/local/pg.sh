@@ -22,6 +22,11 @@ local_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 if [ "${FFCM_PG_NATIVO:-}" != 1 ] && { [ "${FFCM_PG_NATIVO:-}" = 0 ] || ! command -v initdb >/dev/null 2>&1; }; then
   imagem=${FFCM_PG_IMAGEM:-public.ecr.aws/supabase/postgres:17.12.0.002}
   conteiner=${FFCM_PG_CONTEINER:-ffcm-pg}
+  # Teto de memória do contêiner compartilhado: com 3g, duas rodadas simultâneas (ou uma rodada
+  # com várias suítes pesadas) estouravam o limite e o OOM killer matava clusters de outras
+  # suítes ("server closed the connection", "terminated by signal 9"). Só ocupa RAM enquanto há
+  # clusters de pé.
+  memoria=${FFCM_PG_MEMORIA:-8g}
   # Suítes em paralelo chegam aqui juntas: só uma cria o contêiner.
   exec 8>>"${XDG_RUNTIME_DIR:-/tmp}/ffcm-pg-conteiner.lock"
   flock 8
@@ -34,13 +39,15 @@ if [ "${FFCM_PG_NATIVO:-}" != 1 ] && { [ "${FFCM_PG_NATIVO:-}" = 0 ] || ! comman
     docker rm -f "$conteiner" >/dev/null 2>&1 || :
     # shellcheck disable=SC2046
     docker run -d --name "$conteiner" --init --network none --user 0 \
-      --memory 3g --cpus 6 --shm-size 1g --label "ffcm.tmpdir=$extra" \
+      --memory "$memoria" --memory-swap "$memoria" --cpus 6 --shm-size 1g --label "ffcm.tmpdir=$extra" \
       -v "$HOME:$HOME:ro" -v /tmp:/tmp $( [ -z "$extra" ] || printf -- '-v %s:%s' "$extra" "$extra") \
       --entrypoint sleep "$imagem" infinity >/dev/null
     # O grupo 0 do contêiner é o grupo do usuário no host: com ele o servidor atravessa $HOME
     # (0750) e lê os SQL do projeto em pg_read_file, como um PostgreSQL nativo leria.
     docker exec -u 0 "$conteiner" usermod -aG root postgres
   fi
+  # Contêiner já de pé com outro teto: ajusta sem recriar (recriar mataria clusters de quem roda).
+  docker update --memory "$memoria" --memory-swap "$memoria" "$conteiner" >/dev/null 2>&1 || :
   exec 8>&-
   PATH="$local_dir/bin:$PATH"
   export PATH FFCM_PG_CONTEINER="$conteiner"

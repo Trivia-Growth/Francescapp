@@ -42,13 +42,17 @@ limpar() {
       awk -v t="${TMPDIR:-/tmp}/ffcm-" '
         function ok(p) { return index($0, p) == 1 && substr($0, length(p) + 1) ~ /^[A-Za-z0-9_][A-Za-z0-9_.-]*$/ }
         ok("/tmp/ffcm-") || ok(t)' |
-      grep -v "^$resultados\$" >"$resultados/novos" || :
+      grep -v "^$resultados\$" | grep -v '/ffcm-banco\.' >"$resultados/novos" || :
+    # Outra rodada em paralelo também cria diretórios ffcm-* "novos": o das suas pastas de resultado
+    # (ffcm-banco.*, cada rodada apaga a sua) e o de clusters de pé (data/postmaster.pid, conferido
+    # abaixo por quem enxerga o dono do diretório). Apagá-los
+    # derrubava a rodada vizinha no meio ("Directory nonexistent", "connection lost").
     if [ -s "$resultados/novos" ]; then
       # Dados do cluster pertencem ao postgres do contêiner (Docker rootless): o root dele apaga.
       if docker inspect -f '{{.State.Running}}' "${FFCM_PG_CONTEINER:-ffcm-pg}" 2>/dev/null | grep -q true; then
-        docker exec -i -u 0 "${FFCM_PG_CONTEINER:-ffcm-pg}" xargs rm -rf -- <"$resultados/novos" || :
+        docker exec -i -u 0 "${FFCM_PG_CONTEINER:-ffcm-pg}" xargs sh -c 'for d; do [ -e "$d/data/postmaster.pid" ] || rm -rf -- "$d"; done' sh <"$resultados/novos" || :
       else
-        xargs rm -rf -- <"$resultados/novos" 2>/dev/null || :
+        xargs sh -c 'for d; do [ -e "$d/data/postmaster.pid" ] || rm -rf -- "$d"; done' sh <"$resultados/novos" 2>/dev/null || :
       fi
     fi
   fi
