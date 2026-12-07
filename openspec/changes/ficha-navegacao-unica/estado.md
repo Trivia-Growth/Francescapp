@@ -4,7 +4,7 @@ Fatia do item 34, problema 8, iniciada de `origin/main` em `3c763186`. Esboço a
 
 ## Onde está
 
-As tarefas 1.1 e 1.2 estão concluídas. Próximo passo: aceite do solicitante no PR. Na ativação, rodar uma vez `pnpm run verificar:ativacao` e `scripts/pr-pronto.sh`. Nada foi para produção.
+As tarefas 1.1 a 1.4 estão concluídas e o PR #310 foi ativado com `scripts/pr-pronto.sh`. Próximo passo: o teste do solicitante e o merge por squash, que depende de autorização. Nada foi para produção.
 
 ## Evidências
 
@@ -49,3 +49,11 @@ As tarefas 1.1 e 1.2 estão concluídas. Próximo passo: aceite do solicitante n
 - **Ajustes da coordenação (tarefa 1.3):** a família lê "Relatório do mês" na lateral e na ficha (teste em `navegacao-casca.test.tsx`). As abas fixas por perfil foram para `destinosPrimarios` em `web/ficha-paciente.ts`, com teste por perfil: profissional; Administradora com e sem Tarefas; família sem abas fixas.
 - **#300 integrado:** a `main` em `51b9c551` foi mesclada sem conflito. A Administradora agora tem a aba Tarefas logo depois de Pendências, e `web/ficha-integrada.test.ts` foi atualizado (17 testes passaram). A prova conectada repetida na fase "depois" sobre a `main` com o #300, com a migration `20261215200000` aplicada na pilha descartável, registrou `falhas: []`. Nela, a aba Tarefas é exigida da Administradora, do case manager e do profissional, e a lateral da família mostra "Relatório do mês". As capturas "depois" e `prova-depois.json` foram atualizadas.
 - **Limitação observada:** a 390 px cabem cerca de três abas antes do esmaecido. As demais aparecem pela rolagem lateral.
+
+## Ativação (tarefa 1.4), 07/12/2026, sobre a `main` com o #300
+
+- **`pnpm run verificar:ativacao`** no HEAD `3e0240f2`: saída 0, com 293 aprovados e 14 pulados na prova de celular. Os pulados já são pulados na suíte e não estão ligados a esta mudança.
+- **`pnpm run verificar:pr`**: saída 0, nenhuma suíte de banco afetada pelo diff e selo gravado.
+- **`pnpm run verificar:banco --todos`**: saída 0. Três suítes aparecem como PULADAS porque exigem a pilha Supabase ou o Deno: `testar-conexao-supavisor-local.sh`, `testar-conexao-supavisor-pooler-local.sh` e `testar-regras-atendimento-supabase-local.sh`. Ficam registradas como bloqueio, não como aprovação. Nenhuma toca esta mudança, que não tem migration nem altera banco. A falha esperada da cadeia de migrations segue a dívida já registrada em `docs/processo/divida-cadeia-migrations.md`.
+- **Autorização pela interface:** os casos positivos e negativos estão na prova conectada acima. O profissional não vê Cadastro, Equipe com acesso nem Relatório à família, e o Cadastro aberto pelo endereço é recusado.
+
