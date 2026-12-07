@@ -297,7 +297,7 @@ As revisões independentes de Padrões e Spec aprovaram a J9, e Padrões aprovou
 
 ### Onde está
 
-- 19.4 implementada e verificada localmente; falta revisão independente, `verificar:pr`, ativação e CI. Migration `20261215400000_modelos_plano_situacao_inicial.sql` (main até `20261215300100`; conferir de novo no merge).
+- 19.4 implementada, revisada e ativada (PR #312 fora de draft em 07/12/2026); falta CI verde e o teste/merge do solicitante. Migration `20261215400000_modelos_plano_situacao_inicial.sql` (main até `20261215300100`; conferir de novo no merge).
 - Objetivos do caso: envelope cifrado pela aplicação (AAD com registro e versão), o banco não lê o texto. A junção é feita na leitura, em `objetivoGravadoSchema` (packages/contracts/src/plano-cuidado.ts), usado por `conteudoPlanoSchema` (rota do plano, ficha, lista, painel de progresso) e pelo PDF: `situação inicial + " · Linha de base: " + linha de base`; a medida perde a chave e some se ficar vazia. Idempotente. Nenhuma versão é reescrita nem criada; a próxima revisão do objetivo grava já unificado. `objetivoSchema` (escrita) recusa `linhaBase`.
 - Modelos de plano (texto em claro): cada modelo cuja última versão tem `medida.linhaBase` ganha uma versão nova com `situacaoInicial` (arquivamento e revisão preservados); a tela da Administradora passa a "Situação inicial sugerida" e o rascunho do CM preenche a situação inicial.
 - Painel de progresso (equipe e família) mostra "Situação inicial" ao lado de resultado esperado e prazo; o rótulo "Linha de base" sai de formulário, detalhe, painel e PDF.
@@ -310,6 +310,8 @@ As revisões independentes de Padrões e Spec aprovaram a J9, e Padrões aprovou
 - Prova conectada `scripts/prova-celular/progresso-objetivos-conectada.sh` (pilha local, versão legada gravada cifrada com linha de base) → ok: painel da equipe e da família, API da família (`situacaoInicial` unida, sem `linhaBase`) e formulário de revisão com a situação inicial unida e sem campo "Linha de base", a 390 e 1440 px; negativas HTTP de B4 mantidas. A primeira rodada esgotou 5 s na primeira carga (swap 91%); a espera inicial passou a 30 s. Capturas em `francescapp-jornadas-2026-12/evidencias/situacao-inicial-unica/`.
 
 - Revisão independente (07/12/2026, commit `15d64468`): nada bloqueante. Corrigido: a conferência final da migration roda antes de religar a RLS forçada (sem BYPASSRLS ela não enxergaria as linhas); OpenSpec antigo marcado como substituído. Registrados abaixo: publicação conjunta, versões sem auditoria e crescimento de 6 bytes por objetivo no modelo.
+
+- **Ativação (07/12/2026):** `pnpm run verificar:pr` selou `ab02afc9` (Vitest 1.886, Playwright 299, provas de banco afetadas). `pnpm run verificar:banco --todos` → 183/184 ok e 1 falha esperada já registrada (cadeia sem superusuário). `pnpm run verificar:ativacao` (com `~/.deno/bin` no PATH): lint, typecheck, Deno, contratos, cadastro, funções, proxy, web, build, PWA, configuração, migrations e ambiente passaram; no Playwright 298 passaram e 1 falhou por tempo sob load 20 (`roteamento-casca.pw.ts` › "fila de Seu dia…", arquivo fora do diff), que repetido sozinho passou em 7,7 s. Roteiro "Como testar" exercido pela prova conectada B4. `scripts/pr-pronto.sh 312` ativou o PR.
 
 ### Limitações e publicação
 
