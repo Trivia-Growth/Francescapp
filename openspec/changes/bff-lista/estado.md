@@ -4,15 +4,15 @@
 
 ## Onde está
 
-A especificação está escrita. O código não começou.
+Especificação validada. O banco está pronto e provado (grupo 1). Faltam a Edge e o front.
 
 ## Última tarefa concluída
 
-- `tasks.md` 0.2 (escopo confirmado; spec válida no `openspec validate --strict`).
+- `tasks.md` 1.3: `tela_lista_producao.sql` com exit 0 (`TL_PERFIS_E_PARIDADE_OK`, `TL_NEGATIVOS_OK`, `TL_PRIVILEGIOS_OK`).
 
 ## Próximo passo
 
-- Grupo 1 (banco).
+- Grupo 2 (Edge e contrato).
 
 ## Bloqueadores
 

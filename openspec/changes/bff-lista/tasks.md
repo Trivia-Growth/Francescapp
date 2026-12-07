@@ -7,9 +7,18 @@
 
 Skills: `supabase-postgres-best-practices`, `security-best-practices`, `security-threat-model`, `tdd`.
 
-- [ ] 1.1 Extração das regras de leitura que vivem no corpo das RPCs (página, enriquecimento, resumo, Etapas) para funções internas chamadas pelas RPCs atuais, sem mudar resposta, grants ou auditoria. Evidência: as provas existentes passam sem alteração.
-- [ ] 1.2 `api.tela_lista` com owner `ffcmapp_tela_lista_owner`: admissão D2, atestado único com consumo, subbloco por leitura, auditoria por paridade, interruptor `ffcm.telas.lista.perfis`, plano genérico.
-- [ ] 1.3 Prova `tela_lista_producao.sql`, positiva e negativa por perfil, com paridade de dados e eventos.
+- [x] 1.1 (ajustada, ver design) Extração do miolo do enriquecimento para `identidade.casos_enriquecidos`, chamada pela rota rica e pela tela. Página, etapas, resumo e distribuição pelas RPCs existentes na mesma transação.
+- [x] 1.2 Migration `20261214800000_tela_lista.sql`: `api.tela_lista` com owner `ffcmapp_tela_lista_owner` sem BYPASSRLS, atestado da tela, recorte da carteira conferido, perfil por D2, interruptor `ffcm.telas.lista.perfis` vazio, subbloco por leitura e plano genérico.
+- [x] 1.3 Prova `tela_lista_producao.sql`, sobre o esquema de produção, exit 0:
+  - interruptor;
+  - A, C, P e S com página, resumo, enriquecimento, etapas e distribuição **iguais às RPCs separadas** (inclusive o enriquecimento da rota rica sobre o miolo extraído);
+  - alcance;
+  - eventos no mesmo `request_id`;
+  - F e M recusados sem leitura;
+  - atestado de outra operação, ausente e recorte divergente recusados com evento `api.tela_lista` negado;
+  - sessão revogada; vínculo revogado entre pedidos;
+  - sem FOR UPDATE, com contraprova;
+  - privilégios.
 
 ## 2. Edge e contrato
 

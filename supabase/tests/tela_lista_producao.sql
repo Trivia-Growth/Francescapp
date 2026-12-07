@@ -1,0 +1,163 @@
+-- Tela da Lista em um pedido (migration 20261214800000), sobre o esquema de produção:
+--   1. interruptor vazio → indisponivel;
+--   2. perfis: Administradora (dois casos, distribuição), CM e Profissional com vínculo (caso 1,
+--      sem distribuição), sem vínculo (página vazia), Financeiro e Família recusados;
+--   3. paridade bloco a bloco com as RPCs separadas (página, enriquecimento, etapas, resumo,
+--      distribuição) e o enriquecimento da rota rica sobre o miolo extraído;
+--   4. auditoria por pedido: os eventos de negócio das leituras, no mesmo request_id;
+--   5. negativos de atestado, de recorte divergente da carteira, de sessão revogada; sem FOR UPDATE.
+\set ON_ERROR_STOP on
+\c - supabase_admin
+begin;
+\ir tela_ficha_fixture.sql
+insert into identidade.configuracao_sistema(id,chave,valor,tipo,rotulo,exposicao)
+select gen_random_uuid(),'ffcm.etapas_caso.ativo','true','booleano','Prova tela lista','servidor'
+on conflict (chave) do update set valor='true';
+
+create extension if not exists pgrowlocks with schema extensions;
+create function pg_temp.tl_modos(rot text) returns text language sql as $$
+ select coalesce(string_agg(distinct m, ','), '') from (
+  select unnest(l.modes) m from extensions.pgrowlocks('identidade.concessao_equipe') l
+  join identidade.concessao_equipe c on c.ctid = l.locked_row join tf_ator a on a.id = c.usuario_id and a.rotulo = rot) x $$;
+
+-- Comando da tela: entrada atestada da tela + transporte assinado da carteira (mesmo recorte).
+create function pg_temp.tl_comando(req uuid, limite int default 20, filtros jsonb default null,
+  operacao text default 'api.tela_lista', limite_carteira int default null) returns jsonb language plpgsql as $$
+declare e jsonb; c jsonb;
+begin
+ e := jsonb_build_object('limite', limite, 'request_id', req) || case when filtros is null then '{}'::jsonb else jsonb_build_object('filtros', filtros) end;
+ c := jsonb_build_object('limite', coalesce(limite_carteira, limite), 'request_id', req) || case when filtros is null then '{}'::jsonb else jsonb_build_object('filtros', filtros) end;
+ return pg_temp.tf_assinar(e, operacao) || jsonb_build_object('carteira', pg_temp.tf_assinar(c, 'api.listar_pacientes'));
+end $$;
+create function pg_temp.tl_ler(rot text, comando_fn text default null) returns jsonb language plpgsql as $$
+declare req uuid := gen_random_uuid(); sid uuid; r jsonb; ev jsonb; cmd jsonb;
+begin
+ perform pg_temp.tf_claims(rot);
+ select a.sid into sid from tf_ator a where a.rotulo = rot;
+ cmd := case comando_fn
+   when 'outra_operacao' then pg_temp.tl_comando(req, 20, null, 'api.listar_pacientes')
+   when 'recorte_divergente' then pg_temp.tl_comando(req, 20, null, 'api.tela_lista', 10)
+   when 'sem_atestado' then pg_temp.tl_comando(req) #- '{entrada,atestado}'
+   else pg_temp.tl_comando(req) end;
+ begin
+  set local role authenticated;
+  r := api.tela_lista(sid, req, cmd);
+  reset role;
+ exception when others then
+  reset role;
+  r := jsonb_build_object('excecao', sqlstate, 'mensagem', sqlerrm);
+ end;
+ select coalesce(jsonb_agg(jsonb_build_array(x.acao, x.resultado) order by x.acao, x.resultado), '[]') into ev
+   from auditoria.evento x where x.request_id = req;
+ return jsonb_build_object('r', r, 'ev', ev, 'req', req);
+end $$;
+
+-- Leituras separadas, como as rotas atuais, para a paridade.
+create function pg_temp.tl_separado(rot text, ids jsonb) returns jsonb language plpgsql as $$
+declare sid uuid; req uuid := gen_random_uuid(); r jsonb := '{}';
+begin
+ perform pg_temp.tf_claims(rot);
+ select a.sid into sid from tf_ator a where a.rotulo = rot;
+ set local role authenticated;
+ r := r || jsonb_build_object('pagina', api.listar_pacientes(pg_temp.tf_assinar(jsonb_build_object('limite', 20, 'request_id', req), 'api.listar_pacientes')));
+ r := r || jsonb_build_object('resumo', api.consultar_resumo_carteira(sid, gen_random_uuid()));
+ if jsonb_array_length(ids) > 0 then
+  r := r || jsonb_build_object('enriquecimento', api.enriquecer_lista_casos(pg_temp.tf_assinar(
+    jsonb_build_object('pacientes', ids, 'detalhar', true, 'request_id', gen_random_uuid()), 'api.enriquecer_lista_casos')));
+  r := r || jsonb_build_object('etapas', api.etapas_caso(sid, gen_random_uuid(), 'lote', jsonb_build_object('paciente_ids', ids)));
+ end if;
+ r := r || jsonb_build_object('distribuicao', api.etapas_caso(sid, gen_random_uuid(), 'distribuicao', '{}'::jsonb));
+ reset role;
+ return r;
+end $$;
+
+do $$
+declare r jsonb; s jsonb; rot text; ids jsonb; caso1 text := '7f300000-0000-4000-8000-000000000001';
+begin
+ -- (1) Interruptor vazio.
+ r := pg_temp.tl_ler('A');
+ if r#>>'{r,erro,codigo}' is distinct from 'indisponivel' then raise exception 'TL_INTERRUPTOR %', r; end if;
+ update identidade.configuracao_sistema set valor = '["administrador","profissional"]' where chave = 'ffcm.telas.lista.perfis';
+
+ -- (2) e (3) Perfis e paridade.
+ foreach rot in array array['A','C','P','S'] loop
+  r := pg_temp.tl_ler(rot);
+  if r->'r' ? 'erro' or r->'r' ? 'excecao' or r#>>'{r,pagina,estado}' <> 'ok' or r#>>'{r,resumo,estado}' <> 'ok' then
+   raise exception 'TL_POSITIVO_% %', rot, r; end if;
+  if pg_temp.tl_modos(rot) ~ 'Update' then raise exception 'TL_TRAVOU_% %', rot, pg_temp.tl_modos(rot); end if;
+  select coalesce(jsonb_agg(i->'paciente_id' order by n), '[]') into ids
+    from jsonb_array_elements(r#>'{r,pagina,dados,itens}') with ordinality x(i, n);
+  s := pg_temp.tl_separado(rot, ids);
+  if r#>'{r,pagina,dados}' is distinct from s#>'{pagina,dados}' then raise exception 'TL_PARIDADE_PAGINA_% tela=% rota=%', rot, r#>'{r,pagina}', s->'pagina'; end if;
+  if (r#>'{r,resumo,dados}') - 'request_id' is distinct from (s->'resumo') - 'request_id' then raise exception 'TL_PARIDADE_RESUMO_% tela=% rota=%', rot, r#>'{r,resumo}', s->'resumo'; end if;
+  if jsonb_array_length(ids) > 0 then
+   if r#>>'{r,enriquecimento,estado}' <> 'ok' or r#>'{r,enriquecimento,dados}' is distinct from s#>'{enriquecimento,dados}' then
+    raise exception 'TL_PARIDADE_ENRIQUECIMENTO_% tela=% rota=%', rot, r#>'{r,enriquecimento}', s->'enriquecimento'; end if;
+   if r#>>'{r,etapas,estado}' <> 'ok' or r#>'{r,etapas,dados}' is distinct from s->'etapas' then
+    raise exception 'TL_PARIDADE_ETAPAS_% tela=% rota=%', rot, r#>'{r,etapas}', s->'etapas'; end if;
+  elsif r#>>'{r,enriquecimento,estado}' <> 'indisponivel' then raise exception 'TL_SEM_CASOS_ENRIQUECEU_% %', rot, r; end if;
+  if rot = 'A' then
+   if r#>>'{r,distribuicao_etapas,estado}' <> 'ok' or r#>'{r,distribuicao_etapas,dados}' is distinct from s->'distribuicao' then
+    raise exception 'TL_PARIDADE_DISTRIBUICAO tela=% rota=%', r#>'{r,distribuicao_etapas}', s->'distribuicao'; end if;
+  elsif r#>>'{r,distribuicao_etapas,estado}' <> 'sem_permissao' then raise exception 'TL_DISTRIBUICAO_FORA_% %', rot, r; end if;
+  -- Alcance.
+  if rot in ('C','P') and (jsonb_array_length(ids) <> 1 or ids->>0 <> caso1) then raise exception 'TL_ALCANCE_% %', rot, ids; end if;
+  if rot = 'S' and jsonb_array_length(ids) <> 0 then raise exception 'TL_SEM_VINCULO_VE %', ids; end if;
+  if rot = 'A' and (position(caso1 in ids::text) = 0 or position('7f300000-0000-4000-8000-000000000002' in ids::text) = 0) then
+   raise exception 'TL_ADMIN %', ids; end if;
+  -- (4) Auditoria no mesmo request_id.
+  if not (r->'ev') @> '[["api.listar_pacientes","permitido"],["api.consultar_resumo_carteira","permitido"]]'
+    or (jsonb_array_length(ids) > 0 and not (r->'ev') @> '[["api.enriquecer_lista_casos","permitido"],["api.etapas.lote","permitido"]]')
+    or (rot = 'A' and not (r->'ev') @> '[["api.etapas.distribuicao","permitido"]]')
+    or (r->'ev') @> '[["api.tela_lista"]]' then
+   raise exception 'TL_EVENTOS_% %', rot, r->'ev'; end if;
+ end loop;
+ raise notice 'TL_PERFIS_E_PARIDADE_OK';
+
+ -- Financeiro e Família.
+ foreach rot in array array['F','M'] loop
+  r := pg_temp.tl_ler(rot);
+  if coalesce(r#>>'{r,erro,codigo}', '') not in ('sem_permissao','nao_autenticado') or r->'r' ? 'pagina' then
+   raise exception 'TL_FORA_DA_EQUIPE_% %', rot, r; end if;
+  if (r->'ev') @> '[["api.listar_pacientes"]]' then raise exception 'TL_FORA_DA_EQUIPE_LEU_% %', rot, r->'ev'; end if;
+ end loop;
+
+ -- (5) Atestado e recorte.
+ foreach rot in array array['outra_operacao','recorte_divergente','sem_atestado'] loop
+  r := pg_temp.tl_ler('A', rot);
+  if r#>>'{r,erro,codigo}' is distinct from 'sem_permissao' or not (r->'ev') @> '[["api.tela_lista","negado"]]'
+    or (r->'ev') @> '[["api.listar_pacientes"]]' then raise exception 'TL_ATESTADO_% %', rot, r; end if;
+ end loop;
+ -- Sessão revogada; vínculo revogado entre dois pedidos.
+ update identidade.sessao set revogada_em=clock_timestamp(),revogada_por_usuario_id='7f000000-0000-4000-8000-00000000000a',
+   motivo_revogacao_cifrado=pg_temp.tf_env() where session_id='7f100000-0000-4000-8000-00000000000c';
+ r := pg_temp.tl_ler('C');
+ if r#>>'{r,erro,codigo}' is distinct from 'nao_autenticado' then raise exception 'TL_SESSAO_REVOGADA %', r; end if;
+ update identidade.sessao set revogada_em=null,revogada_por_usuario_id=null,motivo_revogacao_cifrado=null
+   where session_id='7f100000-0000-4000-8000-00000000000c';
+ update cadastro.acesso_paciente set revogada_em=clock_timestamp(),revogado_por_usuario_id='7f000000-0000-4000-8000-00000000000a',
+   motivo_revogacao_cifrado=pg_temp.tf_env() where usuario_id='7f000000-0000-4000-8000-00000000000b' and revogada_em is null;
+ r := pg_temp.tl_ler('P');
+ if r#>>'{r,pagina,estado}' <> 'ok' or position(caso1 in (r#>'{r,pagina}')::text) > 0 then raise exception 'TL_VINCULO_REVOGADO %', r; end if;
+ raise notice 'TL_NEGATIVOS_OK';
+
+ -- Contraprova da detecção de trava.
+ perform pg_temp.tf_claims('A');
+ set local role authenticated;
+ perform api.consultar_sessao_nativa(gen_random_uuid());
+ reset role;
+ if pg_temp.tl_modos('A') !~ 'Update' then raise exception 'TL_CONTRAPROVA'; end if;
+end $$;
+
+do $$
+begin
+ if has_function_privilege('authenticated', 'identidade.casos_enriquecidos(uuid,text,uuid[],boolean,text[])', 'execute')
+   or has_function_privilege('anon', 'api.tela_lista(uuid,uuid,jsonb)', 'execute')
+   or not has_function_privilege('authenticated', 'api.tela_lista(uuid,uuid,jsonb)', 'execute')
+   or (select rolbypassrls from pg_roles where rolname = 'ffcmapp_tela_lista_owner') then
+  raise exception 'TL_PRIVILEGIOS'; end if;
+ raise notice 'TL_PRIVILEGIOS_OK';
+end $$;
+
+select 'tela_lista_producao: ok' as resultado;
+rollback;

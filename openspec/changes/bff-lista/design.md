@@ -88,3 +88,11 @@ Os mesmos eventos de negócio das rotas separadas: `api.listar_pacientes`, `api.
 ## Virada e reversão
 
 Migration aditiva, ensaiada sobre o esquema de produção. Edge publicada com o interruptor vazio. Ligar por perfil só com autorização. Reverter é esvaziar o interruptor, com efeito no pedido seguinte.
+
+## Ajustes da implementação (grupo 1, banco, 06/12/2026, comunicados à coordenação)
+
+- **Enriquecimento:** é o único miolo extraído. `identidade.casos_enriquecidos(p_ator, p_perfil, p_ids, p_detalhar, p_eventos)` tem owner `ffcmapp_carteira_owner` e é chamada por `api.enriquecer_lista_casos`, que mantém atestado, consumo, admissão, auditoria e o plano genérico do #292, e pela tela. A Edge não consegue pré-assinar o enriquecimento, porque os ids vêm da página. A função confere `p_ator = uid`, o perfil e, para Profissional, o vínculo vigente com todos os casos. O `EXECUTE` é só do owner e da tela.
+- **Página, etapas, resumo e distribuição:** a tela chama as **mesmas RPCs** de hoje, na mesma transação e cada uma num subbloco. A página usa `api.listar_pacientes`, com o transporte assinado pela Edge no mesmo recorte da tela, o que a tela confere. Não há regra copiada, e a auditoria é idêntica à das rotas separadas, no mesmo `request_id`.
+- **Custo aceito:** cada RPC chamada faz a própria conferência de sessão, pela porta sem trava D2, então são até 5 admissões dentro da transação, não uma. Se a medição mostrar peso, extrair as demais.
+- **Recusa da página = recusa do pedido** (403/401/422). Sem a página, a Lista não tem conteúdo.
+- **Sem consumo próprio do atestado da tela:** o atestado vale 30 s, para a mesma sessão e o mesmo `request_id`, como na ficha. A página e as demais leituras seguem as regras das RPCs chamadas.
