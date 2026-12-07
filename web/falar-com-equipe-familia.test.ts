@@ -20,11 +20,11 @@ afterEach(() => {
 });
 
 it.each([
-  { portal: 'desligado', destino: 'diario', marcado: false },
-  { portal: 'ligado', destino: 'falar-com-equipe', marcado: true },
+  { portal: 'desligado', destino: 'diario' },
+  { portal: 'ligado', destino: 'falar-com-equipe' },
 ] as const)(
   'endereço salvo de Falar com a equipe com o Portal $portal abre $destino',
-  async ({ portal, destino, marcado }) => {
+  async ({ portal, destino }) => {
     document.documentElement.innerHTML = readFileSync('web/index.html', 'utf8');
     window.history.replaceState(null, '', `#paciente/${casoId}/falar-com-equipe`);
     sessionStorage.setItem('modo-acesso', 'familiar');
@@ -61,19 +61,29 @@ it.each([
     });
 
     await montarCascaParaTeste();
-    const retorno = await vi.waitFor(
+    await vi.waitFor(
       () => {
-        const campo = Array.from(document.querySelectorAll<HTMLInputElement>('input')).find(
-          (input) =>
-            input.labels?.[0]?.textContent?.includes('Gostaria de um retorno da coordenação'),
+        expect(window.location.hash).toBe(`#paciente/${casoId}/${destino}`);
+        const retorno = Array.from(
+          document.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'),
+        ).find((input) =>
+          input.labels?.[0]?.textContent?.includes('Gostaria de um retorno da coordenação'),
         );
-        if (!campo) throw new Error('Relato ainda não montado.');
-        return campo;
+        if (portal === 'ligado') {
+          const campo = Array.from(document.querySelectorAll('textarea')).find(
+            (textarea) => textarea.labels?.[0]?.textContent?.trim() === 'Sua mensagem',
+          );
+          expect(campo).toBeDefined();
+          expect(campo?.form?.querySelector('button[type="submit"]')?.textContent?.trim()).toBe(
+            'Enviar mensagem',
+          );
+          expect(retorno).toBeUndefined();
+        } else {
+          expect(retorno?.checked).toBe(false);
+        }
       },
       { timeout: 4000 },
     );
-    expect(window.location.hash).toBe(`#paciente/${casoId}/${destino}`);
-    expect(retorno.checked).toBe(marcado);
     // A capacidade é a mesma leitura do feed da página inicial, sem consulta extra ao Diário.
     expect(pedidos.filter((p) => p.endsWith('/portal'))).toHaveLength(1);
   },
