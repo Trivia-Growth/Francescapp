@@ -232,6 +232,9 @@ function FormularioRelatoFamiliar({
   const origemConteudoRef = useRef<OrigemConteudoDiario>(
     rascunhoExistente?.origem_conteudo ?? 'texto',
   );
+  const mensagem = solicitarRetorno && !rascunhoExistente;
+  const [erroMensagem, definirErroMensagem] = useState('');
+  const [erroData, definirErroData] = useState('');
   const [aviso, definirAviso] = useState('');
   const [enviando, definirEnviando] = useState<'rascunho' | 'publicado' | null>(null);
 
@@ -252,6 +255,8 @@ function FormularioRelatoFamiliar({
       onAlterar(true);
       onAlterarTopoFamiliar(true);
       definirAviso('');
+      definirErroMensagem('');
+      definirErroData('');
     };
     no.addEventListener('input', aoEditar);
     return () => no.removeEventListener('input', aoEditar);
@@ -274,8 +279,24 @@ function FormularioRelatoFamiliar({
     const contextoEl = no?.querySelector<HTMLTextAreaElement>(`[id="${idContexto}"]`);
     const acaoEl = no?.querySelector<HTMLTextAreaElement>(`[id="${idAcao}"]`);
     const retornoEl = no?.querySelector<HTMLInputElement>(`[id="${idRetorno}"]`);
+    if (mensagem && !descricaoEl?.value.trim()) {
+      definirErroMensagem('Escreva uma mensagem para enviar.');
+      descricaoEl?.focus();
+      return;
+    }
+    const dataVisivel = mensagem
+      ? no?.querySelector<HTMLInputElement>(`[id="${idData}-texto"]`)
+      : undefined;
+    if (dataVisivel?.value && !dataEl?.value) {
+      const detalhes = dataVisivel.closest('details');
+      if (detalhes) detalhes.open = true;
+      definirErroData('Informe uma data válida ou deixe em branco.');
+      dataVisivel.focus();
+      return;
+    }
+    const dataPadrao = mensagem ? new Date().toLocaleDateString('sv-SE') : '';
     const resultado = relatoTextualSchema.safeParse({
-      dataAcontecimento: dataEl?.value ?? '',
+      dataAcontecimento: dataEl?.value || dataPadrao,
       descricao: descricaoEl?.value ?? '',
       ...(categoriaEl?.value.trim() ? { categoria: categoriaEl.value.trim() } : {}),
       ...(contextoEl?.value.trim() ? { contexto: contextoEl.value.trim() } : {}),
@@ -288,7 +309,9 @@ function FormularioRelatoFamiliar({
     }
     definirEnviando(estado);
     onEstadoEnviandoMudar(true);
-    definirAviso(estado === 'rascunho' ? 'Salvando rascunho…' : 'Publicando…');
+    definirAviso(
+      estado === 'rascunho' ? 'Salvando rascunho…' : mensagem ? 'Enviando…' : 'Publicando…',
+    );
     try {
       await gravar({
         ...(rascunhoExistente ? { diario_registro_id: rascunhoExistente.diario_registro_id } : {}),
@@ -297,7 +320,7 @@ function FormularioRelatoFamiliar({
         estado,
         audiencia: 'equipe',
         atencao: false,
-        retorno_solicitado: retornoEl?.checked ?? false,
+        retorno_solicitado: mensagem || (retornoEl?.checked ?? false),
         origem_conteudo: origemConteudoRef.current,
         conteudo: resultado.data,
       });
@@ -306,7 +329,9 @@ function FormularioRelatoFamiliar({
       aoConcluir(
         estado === 'rascunho'
           ? 'Rascunho guardado. Você pode continuar depois.'
-          : 'Recebemos seu relato. A coordenação vai ler.',
+          : mensagem
+            ? 'Mensagem enviada. A equipe vai ver e responder aqui.'
+            : 'Recebemos seu relato. A coordenação vai ler.',
       );
     } catch (erro) {
       if (descartarAcesso(erro)) return;
@@ -318,6 +343,48 @@ function FormularioRelatoFamiliar({
     definirEnviando(null);
     onEstadoEnviandoMudar(false);
   }
+
+  if (mensagem)
+    return (
+      <div ref={envelope}>
+        <Formulario
+          noValidate
+          className={classeFormulario}
+          aoEnviar={() => void enviar('publicado')}
+        >
+          <h3 className="m-0 font-sans text-item">Falar com a equipe</h3>
+          <fieldset disabled={enviando !== null} className={classeCampos}>
+            <AreaTexto
+              id={idDescricao}
+              rotulo="Sua mensagem"
+              placeholder="Ex.: Olá, como foi a semana?"
+              required
+              erro={erroMensagem}
+            />
+            {montarEntradaPorAudio ? (
+              <AudioOuAtalho montar={montarEntradaPorAudio} onTexto={aoReceberDitado} />
+            ) : null}
+            <details>
+              <summary className="w-fit cursor-pointer text-controle text-sistema-texto-secundario">
+                Informar data (opcional)
+              </summary>
+              <CampoData
+                id={idData}
+                rotulo="Data do acontecimento"
+                dica="Em branco, fica a data de hoje."
+                erro={erroData}
+              />
+            </details>
+          </fieldset>
+          <output aria-live="polite">{aviso}</output>
+          <div className={classeAcoes}>
+            <Botao peso="principal" tipo="submit" disabled={enviando !== null}>
+              {enviando ? 'Enviando…' : 'Enviar mensagem'}
+            </Botao>
+          </div>
+        </Formulario>
+      </div>
+    );
 
   return (
     <div ref={envelope}>

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render } from '@testing-library/react';
+import { fireEvent, render, within } from '@testing-library/react';
 import { createElement, type ComponentProps } from 'react';
 import { expect, it, vi } from 'vitest';
 import type { RegistroDiario } from '../packages/contracts/src/diario.ts';
@@ -132,6 +132,64 @@ it('relato da família grava tipo relato_familiar com audiência equipe, nunca a
   });
   // Nunca o vocabulário/estrutura da evolução profissional.
   expect(entrada.tipo).not.toBe('evolucao_profissional');
+});
+
+it.each([false, true])('Falar com a equipe envia com data informada: %s', async (informaData) => {
+  const salvar = vi
+    .fn<ServicoDiarioTela['salvar']>()
+    .mockResolvedValue(
+      registro({ tipo: 'relato_familiar', autor_usuario_id: familiaId, audiencia: 'equipe' }),
+    );
+  const raiz = document.createElement('div');
+  render(
+    createElement(TelaDiario, {
+      pacienteId,
+      usuarioId: familiaId,
+      servico: servico(undefined, salvar),
+      obterAreas: () => [],
+      acessoPerdido: vi.fn(),
+      alteracaoPendente: vi.fn(),
+      ehFamilia: true,
+      solicitarRetorno: true,
+    }),
+    { container: raiz },
+  );
+  const tela = within(raiz);
+  const formulario = tela.getByRole('button', { name: 'Enviar mensagem' }).closest('form');
+  if (!formulario) throw new Error('Formulário da mensagem indisponível.');
+  const campoMensagem = tela.getByLabelText('Sua mensagem');
+  fireEvent.submit(formulario);
+  expect(tela.getByText('Escreva uma mensagem para enviar.')).toBeDefined();
+  expect(salvar).not.toHaveBeenCalled();
+
+  fireEvent.input(campoMensagem, { target: { value: 'Olá, como foi a semana?' } });
+  const hoje = new Date().toLocaleDateString('sv-SE');
+  if (informaData) {
+    fireEvent.click(tela.getByText('Informar data (opcional)'));
+    const data = tela.getByLabelText('Data do acontecimento');
+    fireEvent.change(data, { target: { value: '31/02/2026' } });
+    fireEvent.submit(formulario);
+    expect(tela.getByText('Informe uma data válida ou deixe em branco.')).toBeDefined();
+    expect(salvar).not.toHaveBeenCalled();
+    fireEvent.change(data, { target: { value: '05/11/2026' } });
+  }
+  fireEvent.submit(formulario);
+
+  await tela.findByText('Mensagem enviada. A equipe vai ver e responder aqui.');
+  expect(salvar).toHaveBeenCalledTimes(1);
+  expect(salvar).toHaveBeenCalledWith(
+    pacienteId,
+    expect.objectContaining({
+      tipo: 'relato_familiar',
+      estado: 'publicado',
+      audiencia: 'equipe',
+      retorno_solicitado: true,
+      conteudo: {
+        descricao: 'Olá, como foi a semana?',
+        dataAcontecimento: informaData ? '2026-11-05' : hoje,
+      },
+    }),
+  );
 });
 
 it('família não vê "Responder" numa evolução profissional compartilhada com ela', async () => {
