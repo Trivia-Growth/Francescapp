@@ -92,7 +92,7 @@ declare
   relato uuid := gen_random_uuid(); resposta uuid := gen_random_uuid(); interna uuid := gen_random_uuid();
   relato_atencao uuid := gen_random_uuid();
   relatorio uuid := gen_random_uuid(); compromisso uuid := gen_random_uuid(); so_equipe uuid := gen_random_uuid();
-  relato_b uuid := gen_random_uuid(); tarefa uuid := gen_random_uuid(); versao_tarefa integer := 3; vencidas uuid[];
+  relato_b uuid := gen_random_uuid(); tarefa_b uuid := gen_random_uuid(); sid_novo uuid; tarefa uuid := gen_random_uuid(); versao_tarefa integer := 3; vencidas uuid[];
   auditoria uuid; r jsonb; item jsonb; tabela text;
 begin
   select usuario_id into strict cm from acessos_contas_fixture where funcao = 'case_manager' and metodo = 'interno';
@@ -212,6 +212,12 @@ begin
   reset role;
   if not exists (select 1 from identidade.inscricao_aparelho where endpoint = e_cm) then
     raise exception 'RLS_APAGOU_ALHEIA'; end if;
+  -- Mesma conta, sessão nova no mesmo aparelho: consultar passa a inscrição para a sessão atual.
+  sid_novo := pg_temp.entrar(outra_familia, 'oauth');
+  r := pg_temp.aparelho(outra_familia, sid_novo, 'consultar', jsonb_build_object('endpoint', e_outra));
+  if r->>'inscrito' is distinct from 'true'
+    or (select sessao_id from identidade.inscricao_aparelho where endpoint = e_outra) <> sid_novo
+  then raise exception 'CONSULTA_NAO_RENOVOU_SESSAO'; end if;
   -- RLS da API: o aparelho de outra pessoa não aparece nem sai.
   if pg_temp.aparelho(cm, sid_cm, 'consultar', jsonb_build_object('endpoint', e_familia))->>'inscrito' <> 'false'
     or pg_temp.aparelho(cm, sid_cm, 'remover', jsonb_build_object('endpoint', e_familia))->>'inscrito' <> 'false'
@@ -307,11 +313,18 @@ begin
     (gen_random_uuid(), tarefa, caso, 2, cm, cm, auditoria);
   if pg_temp.fila(prof) <> array['tarefa_atribuida'] or 'tarefa_atribuida' = any (pg_temp.fila(cm)) then
     raise exception 'ATRIBUICAO_DESTINO'; end if;
-  -- Tarefa atribuída à Administradora: perfil sem esse tipo, não entra na fila.
+  -- Tarefa do caso A atribuída à Administradora: ela não é CM de A, não entra na fila.
   insert into cadastro.tarefa_atribuicao
     (id, tarefa_id, paciente_id, versao, responsavel_usuario_id, ator_usuario_id, auditoria_id)
     values (gen_random_uuid(), tarefa, caso, 3, admin, cm, auditoria);
   if pg_temp.fila(admin) <> array['familia_relatou'] then raise exception 'ADMIN_RECEBEU_TAREFA'; end if;
+  -- Tarefa do caso B, de que ela é CM: entra.
+  insert into cadastro.tarefa_cuidado (id, paciente_id) values (tarefa_b, caso_b);
+  insert into cadastro.tarefa_atribuicao
+    (id, tarefa_id, paciente_id, versao, responsavel_usuario_id, ator_usuario_id, auditoria_id)
+    values (gen_random_uuid(), tarefa_b, caso_b, 1, admin, cm, auditoria);
+  if pg_temp.fila(admin) <> array['familia_relatou', 'tarefa_atribuida'] then
+    raise exception 'ADMIN_CM_SEM_TAREFA: %', pg_temp.fila(admin); end if;
 
   -- Turno não encerrado: duração e tolerância gravadas no turno na abertura. Aberto há 10 h com
   -- 12 h + 30 min previstas ainda não avisa.
@@ -356,8 +369,16 @@ begin
   -- Resumo diário: só a Administradora, um por dia.
   perform operacao.avisos_aparelho_resumo_diario();
   perform operacao.avisos_aparelho_resumo_diario();
-  if pg_temp.fila(admin) <> array['familia_relatou', 'resumo_atencao'] or 'resumo_atencao' = any (pg_temp.fila(cm)) then
+  if pg_temp.fila(admin) <> array['familia_relatou', 'resumo_atencao', 'tarefa_atribuida'] or 'resumo_atencao' = any (pg_temp.fila(cm)) then
     raise exception 'RESUMO_DESTINO'; end if;
+  -- Desligar e religar recomeça do estado atual: sem novo aviso à CM nem resumo do acumulado.
+  update identidade.configuracao_sistema set valor = 'false' where chave = 'ffcm.avisos_aparelho.ativo';
+  perform operacao.avisos_aparelho_varrer();
+  update identidade.configuracao_sistema set valor = 'true' where chave = 'ffcm.avisos_aparelho.ativo';
+  perform operacao.avisos_aparelho_varrer();
+  if (select count(*) from operacao.aviso_aparelho_fila where tipo = 'caso_atencao') <> 1
+    or exists (select 1 from operacao.aviso_aparelho_atencao where mudou_em <> '-infinity')
+  then raise exception 'RELIGAR_DISPAROU'; end if;
 
   -- Fila sem dado sensível: só tipo, rota do app e chave técnica.
   if exists (select 1 from operacao.aviso_aparelho_fila where rota !~ '^#(home|paciente/[0-9a-f-]{36}/[a-z-]+(/[0-9a-f-]{36})?)$') then
@@ -381,7 +402,7 @@ begin
     or (select array_agg(i->>'tipo' order by i->>'tipo') from jsonb_array_elements(r) i where i->>'endpoint' = e_prof)
       is distinct from array['tarefa_atribuida', 'turno_aberto']
     or (select array_agg(i->>'tipo' order by i->>'tipo') from jsonb_array_elements(r) i where i->>'endpoint' = e_admin)
-      is distinct from array['familia_relatou', 'resumo_atencao']
+      is distinct from array['familia_relatou', 'resumo_atencao', 'tarefa_atribuida']
   then raise exception 'RESERVA_DESTINO: %', r; end if;
   -- Reservado sai da fila: a segunda reserva vem vazia.
   if pg_temp.reservar() <> '[]'::jsonb then raise exception 'RESERVA_REPETIU'; end if;
@@ -395,6 +416,18 @@ begin
   r := pg_temp.reservar();
   update auth.sessions set not_after = null where id = sid_cm;
   if r <> '[]'::jsonb or pg_temp.fila(cm) <> '{}' then raise exception 'SESSAO_VENCIDA_RECEBEU: %', r; end if;
+  -- Sessão encerrada no app (Sair, revogação), com o Auth ainda vivo: também não recebe.
+  if not exists (select 1 from identidade.sessao where session_id = sid_cm) then
+    raise exception 'FIXTURE_SEM_SESSAO_APP'; end if;
+  insert into cadastro.diario_registro (id, paciente_id, tipo, autor_usuario_id) values
+    (gen_random_uuid(), caso, 'relato_familiar', familia) returning id into relato;
+  insert into cadastro.diario_registro_versao
+    (id, diario_registro_id, versao, estado, audiencia, conteudo_cifrado, criado_por_usuario_id)
+    values (gen_random_uuid(), relato, 1, 'publicado', 'equipe', envelope, familia);
+  update identidade.sessao set encerrada_em = clock_timestamp() where session_id = sid_cm;
+  r := pg_temp.reservar();
+  update identidade.sessao set encerrada_em = null where session_id = sid_cm;
+  if r <> '[]'::jsonb then raise exception 'SESSAO_ENCERRADA_RECEBEU: %', r; end if;
   -- O executor não lê a fila nem as inscrições por fora das funções.
   begin
     set local role ffcmapp_avisos_aparelho_executor;
@@ -432,7 +465,7 @@ begin
     or exists (select 1 from identidade.inscricao_aparelho where endpoint = e_familia)
   then raise exception 'REMOVER_FALHOU'; end if;
 
-  -- Sessão encerrada: a varredura tira a inscrição feita por ela.
+  -- Sessão vencida: a varredura tira a inscrição feita por ela.
   update auth.sessions set not_after = clock_timestamp() - interval '1 minute' where id = sid_admin;
   perform operacao.avisos_aparelho_varrer();
   update auth.sessions set not_after = null where id = sid_admin;

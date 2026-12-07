@@ -79,7 +79,19 @@ export async function situacaoConvite(
     sinal,
   );
   if (!estado.ativo || !estado.chave_publica) return 'indisponivel';
-  if (inscricao && estado.inscrito && notificacao.permission === 'granted') return 'ligado';
+  if (inscricao && estado.inscrito && notificacao.permission === 'granted') {
+    // Par VAPID trocado no servidor: a inscrição antiga não recebe mais. É a mesma conta, já
+    // inscrita e com permissão dada, então reinscreve sem perguntar de novo.
+    const anterior = inscricao.options?.applicationServerKey;
+    if (!anterior || mesmosBytes(new Uint8Array(anterior), chaveDoServidor(estado.chave_publica)))
+      return 'ligado';
+    try {
+      await inscrever(servico, estado.chave_publica, registro, sinal);
+      return 'ligado';
+    } catch {
+      return 'convidar';
+    }
+  }
   // Permissão dada antes (talvez por outra conta neste navegador) não inscreve ninguém sozinha:
   // cada conta aceita o convite.
   return lerDispensa(ambiente) ? 'dispensado' : 'convidar';

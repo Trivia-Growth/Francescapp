@@ -30,7 +30,15 @@ Revisor: subagente sem a conclusão do autor, sobre `git diff 68b1d217..HEAD`.
 - Playwright `scripts/prova-celular/avisos-aparelho.pw.ts` → 6/6 (convite e axe a 390 e 1440 px, "Agora não" e recusa no navegador sem retorno, Financeiro sem convite, push simulado no service worker real com texto por tipo e conteúdo forjado virando genérico/`#home`, clique abrindo a rota, sair removendo e cancelando). O Chromium sem interface recusa `showNotification` mesmo com permissão: a prova registra a chamada no worker, sem exibir notificação de verdade. Capturas em `test-results/avisos-aparelho/convite-avisos-{390,1440}.png` (fora do git).
 - Depois das correções: prova SQL ok, `verificar:banco` + `base-producao` código 0, Vitest push 8/8, `deno check` da função de envio e da agregadora limpo, pre-push (lint, typecheck, ambiente) verde.
 
-## Próximo passo
+## Reconferência das correções (06/12/2026)
+
+Segundo revisor independente, sobre `git diff 52641c2f..HEAD`: itens 1, 2, 3, 6 e 7 confirmados; 4 e 5 parciais. Defeitos novos, todos funcionais ou de prova, nenhum de privacidade, corrigidos:
+- Sessão nova no mesmo aparelho: `consultar` com o endpoint da própria conta passa a inscrição para a sessão atual (antes a tela dizia "ligado" e nada chegava).
+- Primeira observação de atenção grava `mudou_em = -infinity`: nem a CM nem o resumo diário recebem o acumulado ao implantar ou religar.
+- Troca do par VAPID também detectada na consulta, para quem já estava inscrito.
+- Prova SQL: sessão encerrada em `identidade.sessao`, consulta com sessão nova, desligar/religar sem rajada, tarefa da Administradora-CM. Ela pegou um grant faltante (DELETE no estado de atenção), corrigido.
+
+
 
 - 4.2 Na ativação: `pnpm run verificar:ativacao` e o roteiro "Como testar" do PR #301.
 

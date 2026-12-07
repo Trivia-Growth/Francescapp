@@ -109,7 +109,8 @@ revoke all on operacao.aviso_aparelho_atencao from public, anon, authenticated, 
 grant select, insert, update (p256dh, segredo), delete on identidade.inscricao_aparelho
   to ffcmapp_avisos_aparelho_owner;
 grant select, insert, update (enviado_em), delete on operacao.aviso_aparelho_fila to ffcmapp_avisos_aparelho_owner;
-grant select, insert, update (em_atencao, mudou_em) on operacao.aviso_aparelho_atencao to ffcmapp_avisos_aparelho_owner;
+grant select, insert, update (em_atencao, mudou_em), delete on operacao.aviso_aparelho_atencao
+  to ffcmapp_avisos_aparelho_owner;
 grant select (id, perfil, ativo) on public.usuario to ffcmapp_avisos_aparelho_owner;
 grant select (paciente_id, usuario_id, revogada_em) on cadastro.acesso_paciente to ffcmapp_avisos_aparelho_owner;
 grant select (paciente_id, versao, situacao) on cadastro.acompanhamento_caso to ffcmapp_avisos_aparelho_owner;
@@ -498,7 +499,8 @@ begin
     where s.situacao not in ('encerrado', 'transferido') or e.em_atencao
   loop
     if caso.antes is null then
-      insert into operacao.aviso_aparelho_atencao values (caso.paciente_id, caso.agora, clock_timestamp());
+      -- Primeira observação não é transição: não avisa a CM nem entra no resumo do dia.
+      insert into operacao.aviso_aparelho_atencao values (caso.paciente_id, caso.agora, '-infinity');
     elsif caso.antes is distinct from caso.agora then
       update operacao.aviso_aparelho_atencao set em_atencao = caso.agora, mudou_em = clock_timestamp()
         where paciente_id = caso.paciente_id;
@@ -634,6 +636,12 @@ begin
     elsif p_acao = 'remover' then
       delete from identidade.inscricao_aparelho i where i.usuario_id = ator and i.endpoint = destino;
       gravou := found;
+    end if;
+    -- Mesma conta, sessão nova, mesmo aparelho (o endpoint prova o aparelho): a inscrição passa
+    -- a valer pela sessão atual. Sem isso, a tela diria "ligado" e a reserva não entregaria.
+    if p_acao = 'consultar' and destino is not null then
+      update identidade.inscricao_aparelho i set sessao_id = p_sessao_id
+        where i.usuario_id = ator and i.endpoint = destino and i.sessao_id <> p_sessao_id;
     end if;
     inscrito := destino is not null and exists (select 1 from identidade.inscricao_aparelho i
       where i.usuario_id = ator and i.endpoint = destino);
