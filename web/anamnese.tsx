@@ -253,14 +253,25 @@ export function TelaAnamnese({
   const respostaDe = useCallback((entrada: Entrada) => {
     const estado = leitura(envelope.current, `${PREFIXO_ESTADO}${entrada.id}`);
     if (estado === 'pendente') return { campo: entrada.campo, estado: 'pendente' };
+    const fonte = leitura(envelope.current, `anamnese-fonte-${entrada.id}`);
+    const data = leitura(envelope.current, `anamnese-data-${entrada.id}`);
+    if (estado !== 'informado') return { campo: entrada.campo, estado, fonte, data };
+    const valor = leitura(envelope.current, `anamnese-valor-${entrada.id}`);
+    const inicial = entrada.inicial;
+    const origem =
+      inicial?.estado === 'informado' &&
+      inicial.valor === valor &&
+      inicial.fonte === fonte &&
+      inicial.data === data
+        ? inicial.origem_pre_anamnese
+        : undefined;
     return {
       campo: entrada.campo,
       estado,
-      fonte: leitura(envelope.current, `anamnese-fonte-${entrada.id}`),
-      data: leitura(envelope.current, `anamnese-data-${entrada.id}`),
-      ...(estado === 'informado'
-        ? { valor: leitura(envelope.current, `anamnese-valor-${entrada.id}`) }
-        : {}),
+      valor,
+      fonte,
+      data,
+      ...(origem ? { origem_pre_anamnese: origem } : {}),
     };
   }, []);
 

@@ -29,6 +29,37 @@ const formatarData = new Intl.DateTimeFormat('pt-BR', {
 });
 const data = (instante: string) => formatarData.format(new Date(instante));
 
+// Perguntas equivalentes do roteiro vigente e dos roteiros anteriores. O nome de uma
+// seção não estabelece correspondência, pois pode conter respostas de assuntos distintos.
+const perguntasEquivalentes: Readonly<Record<CampoPreAnamnese, readonly string[]>> = {
+  identificacao: ['Identificação da pessoa atendida', 'Nome da pessoa atendida'],
+  motivo: ['O que trouxe a família', 'Demanda', 'Demanda principal'],
+  encaminhamento: ['Encaminhamento', 'Origem do encaminhamento'],
+  historia: ['Percurso até aqui', 'História da demanda até aqui'],
+  potencialidades: ['Potencialidades', 'Pontos fortes e interesses', 'O que funciona bem'],
+  rotina: ['Como é um dia típico', 'Rotina e autonomia', 'Rotina diária'],
+  saude: ['História clínica', 'Acompanhamentos médicos em curso', 'Acompanhamentos anteriores'],
+  relacoes: ['Vínculos familiares', 'Com quem se vincula'],
+  rede: ['Rede de cuidado', 'Rede de apoio e serviços'],
+  expectativas: ['O que esperam do acompanhamento', 'Expectativas'],
+};
+const normalizarPergunta = (texto: string) =>
+  texto.normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase();
+
+function respostaProfissional(secoes: readonly SecaoAnamnese[], campo: CampoPreAnamnese) {
+  const respostas = secoes
+    .filter((secao) => secao.id !== secaoRelatoFamiliar)
+    .flatMap((secao) => secao.respostas)
+    .filter((resposta) => resposta.estado !== 'pendente');
+  for (const pergunta of [rotulosPreAnamnese[campo], ...perguntasEquivalentes[campo]]) {
+    const correspondente = respostas.find(
+      (resposta) => normalizarPergunta(resposta.campo) === normalizarPergunta(pergunta),
+    );
+    if (correspondente) return correspondente;
+  }
+  return undefined;
+}
+
 export function PainelPreAnamnese({
   operar,
   versao,
@@ -89,11 +120,19 @@ export function PainelPreAnamnese({
   );
   const recebidos = links?.filter((link) => link.recebido_em !== null) ?? [];
   const original = relato?.relato.respostas[campo];
-  const profissional = secoes
+  const profissional = relato ? respostaProfissional(secoes, campo) : undefined;
+  const vigente = secoes
     .find((secao) => secao.id === secaoRelatoFamiliar)
     ?.respostas.find((resposta) => resposta.campo === rotulosPreAnamnese[campo]);
   const campos = camposPreAnamnese.filter((item) => relato?.relato.respostas[item] !== undefined);
   const incorporado = relato?.campos_revisados.includes(campo);
+  const incorporacaoDesteRelato =
+    relato &&
+    vigente?.estado === 'informado' &&
+    vigente.origem_pre_anamnese?.relato_id === relato.id &&
+    vigente.origem_pre_anamnese?.versao === relato.versao
+      ? vigente
+      : undefined;
 
   async function agir(pedido: PedidoPreAnamneseCm) {
     if (controlePedido.current) return;
@@ -312,11 +351,39 @@ export function PainelPreAnamnese({
             </div>
             <div className="grid min-w-0 gap-sistema-2">
               <p className="m-0 text-item">Anamnese</p>
-              <p className="m-0 whitespace-pre-wrap wrap-anywhere">
-                {profissional?.estado === 'informado'
-                  ? profissional.valor
-                  : 'Sem relato incorporado neste campo.'}
-              </p>
+              {profissional ? (
+                <div className="grid gap-sistema-1">
+                  <p className="m-0 text-meta">{profissional.campo}</p>
+                  <p className="m-0 whitespace-pre-wrap wrap-anywhere">
+                    {profissional.estado === 'informado'
+                      ? profissional.valor
+                      : profissional.estado === 'desconhecido'
+                        ? 'Desconhecido'
+                        : 'Não se aplica'}
+                  </p>
+                  <p className="m-0 text-meta">
+                    {profissional.fonte} · {profissional.data.split('-').reverse().join('/')}
+                  </p>
+                </div>
+              ) : (
+                <p className="m-0">Sem resposta profissional correspondente.</p>
+              )}
+              {incorporado ? (
+                incorporacaoDesteRelato ? (
+                  <div className="grid gap-sistema-1">
+                    <p className="m-0 text-meta">Incorporação deste relato</p>
+                    <p className="m-0 whitespace-pre-wrap wrap-anywhere">
+                      {incorporacaoDesteRelato.valor}
+                    </p>
+                  </div>
+                ) : (
+                  <p className="m-0 text-meta">
+                    {vigente?.estado === 'informado'
+                      ? 'A incorporação deste relato foi substituída na Anamnese.'
+                      : 'A incorporação deste relato já não está na Anamnese vigente.'}
+                  </p>
+                )
+              ) : null}
               {incorporado ? null : (
                 <AreaTexto
                   id="texto-a-incorporar"

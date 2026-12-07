@@ -204,6 +204,7 @@ declare
   codigo text;
   campo text;
   dados_anamnese jsonb;
+  leitura boolean := acao in ('ler','listar');
 begin
   if ator is null or sessao_id is null or acao is null
     or acao not in ('listar','ler','emitir','revogar','revisar')
@@ -216,7 +217,7 @@ begin
   paciente := (entrada->>'paciente_id')::uuid;
   alvo := (entrada->>'id')::uuid;
 
-  if acao in ('emitir','revogar','revisar') and bloqueios_auth.travar(ator,sessao_id) is distinct from true then
+  if bloqueios_auth.travar(ator,sessao_id) is distinct from true then
     return '{"erro":{"codigo":"nao_autenticado"}}';
   end if;
   sessao := api.consultar_sessao_nativa(req);
@@ -227,18 +228,21 @@ begin
   end if;
   if sessao#>>'{usuario,perfil}' is distinct from 'profissional' then
     codigo := 'sem_permissao';
-  elsif acao in ('emitir','revogar','revisar') then
+  else
+    -- Travas na ordem da Anamnese. O vínculo e a titularidade ficam estáveis até a projeção.
     perform 1 from cadastro.acesso_paciente a
       where a.usuario_id = ator and a.paciente_id = paciente and a.revogada_em is null for share;
     if not found then
       codigo := 'sem_permissao';
     else
-      -- Mesmo caso e ordem de travas da Anamnese. A alteração do responsável usa esta linha.
-      perform 1 from cadastro.paciente p where p.id = paciente for update;
+      -- A alteração do responsável trava esta linha antes de acrescentar o retrato de acompanhamento.
+      if leitura then
+        perform 1 from cadastro.paciente p where p.id = paciente for share;
+      else
+        perform 1 from cadastro.paciente p where p.id = paciente for update;
+      end if;
       if not found then codigo := 'sem_permissao'; end if;
     end if;
-  elsif not exists (select 1 from cadastro.paciente p where p.id = paciente) then
-    codigo := 'sem_permissao';
   end if;
   if codigo is null and not exists (
     select 1 from cadastro.case_manager_atual(paciente) c where c.usuario_id = ator and c.papel = 'titular'

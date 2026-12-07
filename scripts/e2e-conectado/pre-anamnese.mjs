@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { createInterface } from 'node:readline';
+import { setTimeout as esperar } from 'node:timers/promises';
 import { chromium, expect } from '@playwright/test';
 import {
   caminhoPreAnamneseCm,
@@ -68,11 +71,40 @@ const nome = await cifra.cifrar('Lara Exemplo', {
   campo: 'nome',
   formato: 1,
 });
+const idAnamnese = '40000000-0000-4000-8000-000000000131';
+const registroProfissional = 'A equipe já acompanha a transição para a rotina em casa.';
+const anamneseInicial = await cifra.cifrar(
+  JSON.stringify([
+    {
+      id: 'Motivo e expectativa',
+      camposEsperados: ['O que trouxe a família'],
+      respostas: [
+        {
+          campo: 'O que trouxe a família',
+          estado: 'informado',
+          valor: registroProfissional,
+          fonte: 'Entrevista inicial da equipe',
+          data: '2026-12-07',
+        },
+      ],
+    },
+  ]),
+  {
+    tabela: 'cadastro.anamnese_versao',
+    paciente_id: caso,
+    registro_id: idAnamnese,
+    campo: 'conteudo',
+    formato: 1,
+    versao: 1,
+  },
+);
 sql(`
   begin;
   set local session_replication_role = replica;
   update cadastro.paciente set nome_cifrado='${JSON.stringify(nome)}' where id='${caso}';
   set local session_replication_role = origin;
+  insert into cadastro.anamnese_versao(id,paciente_id,versao,conteudo_cifrado,criado_por_usuario_id)
+    values('${idAnamnese}','${caso}',1,'${JSON.stringify(anamneseInicial)}','${pessoa(cm)}');
   with ev as (
     insert into auditoria.evento(id,ator_usuario_id,acao,tipo_objeto,objeto_id,resultado,request_id)
     values(gen_random_uuid(),'${pessoa(cm)}','fixture','acompanhamento_caso','${caso}','permitido',gen_random_uuid())
@@ -89,6 +121,22 @@ sql(`
 const contaCm = await criarSessaoFicticia({ supabaseUrl, anon, segredoJwt }, cm, { fluxo });
 const contaAdm = await criarSessaoFicticia({ supabaseUrl, anon, segredoJwt }, 1, { fluxo });
 const rotaCm = (id) => caminhoPreAnamneseCm.replace(':paciente_id', id);
+async function aguardarAnamnese(status) {
+  // O catálogo de configuração é compartilhado entre as rotas, com janela de 30 s por isolate.
+  await expect
+    .poll(
+      async () => {
+        const resposta = await fetch(`${origem}/api/pacientes/${caso}/anamnese`, {
+          headers: { Cookie: contaCm.cabecalhoCookie, 'X-Sessao': sessao(cm), 'X-Fluxo': fluxo },
+          signal: AbortSignal.timeout(5000),
+        });
+        await resposta.body?.cancel();
+        return resposta.status;
+      },
+      { timeout: 36_000, intervals: [1000, 2000, 4000] },
+    )
+    .toBe(status);
+}
 const post = (caminho, corpo, headers = {}) =>
   fetch(`${origem}${caminho}`, {
     method: 'POST',
@@ -104,6 +152,7 @@ const agir = (acao, atributos = {}, id = caso, conta = contaCm, n = cm) =>
       Cookie: conta.cabecalhoCookie,
       'X-Sessao': sessao(n),
       'X-Fluxo': fluxo,
+      ...(acao === 'revisar' ? { 'X-Chave-Idempotencia': crypto.randomUUID() } : {}),
     },
   );
 async function sucesso(resposta, rotulo) {
@@ -111,14 +160,77 @@ async function sucesso(resposta, rotulo) {
   assert.equal(resposta.status, 200, `${rotulo}: ${json.erro?.codigo ?? resposta.status}`);
   return json.dados;
 }
-const corpoFormulario = (token) => ({
+const corpoFormulario = (token, motivo = 'Apoio para a adaptação em casa.') => ({
   acao: 'enviar',
   token,
   relato: {
     informante: { nome: 'Marta Exemplo', vinculo: 'familiar' },
-    respostas: { identificacao: 'Lara Exemplo', motivo: 'Apoio para a adaptação em casa.' },
+    respostas: { identificacao: 'Lara Exemplo', motivo },
   },
 });
+
+async function negarLeituraConcorrente(id, alteracao) {
+  const gravador = spawn(
+    'docker',
+    [
+      'exec',
+      '-i',
+      `supabase_db_${projeto}`,
+      'psql',
+      '-XAtq',
+      '-U',
+      'supabase_admin',
+      '-d',
+      'postgres',
+      '-v',
+      'ON_ERROR_STOP=1',
+    ],
+    { stdio: ['pipe', 'pipe', 'inherit'] },
+  );
+  const fim = once(gravador, 'close');
+  const linhas = createInterface({ input: gravador.stdout });
+  gravador.stdin.write(`begin; ${alteracao}\nselect pg_backend_pid();\n`);
+  try {
+    const linha = await Promise.race([
+      once(linhas, 'line').then(([valor]) => valor),
+      fim.then(() => null),
+      esperar(5000, null, { ref: false }),
+    ]);
+    assert.match(linha ?? '', /^\d+$/, 'transação de revogação pronta');
+    const leitura = agir('ler', { id });
+    try {
+      let esperou = false;
+      for (let tentativa = 0; tentativa < 30; tentativa++) {
+        if (
+          sql(
+            `select exists(select 1 from pg_stat_activity where ${linha} = any(pg_blocking_pids(pid)))`,
+          ) === 't'
+        ) {
+          esperou = true;
+          break;
+        }
+        await esperar(50);
+      }
+      assert.equal(esperou, true, 'a leitura aguarda a transação que revoga a permissão');
+      gravador.stdin.end('commit;\n');
+      assert.equal((await fim)[0], 0);
+      const resposta = await leitura;
+      assert.equal(resposta.status, 403);
+      const json = await resposta.json();
+      assert.equal(json.erro.codigo, 'sem_permissao');
+      assert.equal(json.dados, undefined);
+    } finally {
+      if (!gravador.stdin.destroyed && !gravador.stdin.writableEnded)
+        gravador.stdin.end('rollback;\n');
+      await leitura.catch(() => undefined);
+    }
+  } finally {
+    linhas.close();
+    if (!gravador.stdin.destroyed && !gravador.stdin.writableEnded)
+      gravador.stdin.end('rollback;\n');
+    await fim;
+  }
+}
 
 const descartado = await sucesso(await agir('emitir'), 'emissão para revogação');
 assert.equal((await agir('revogar', { id: descartado.id })).status, 200);
@@ -215,8 +327,9 @@ try {
     .getByRole('paragraph')
     .filter({ hasText: 'Apoio para a adaptação em casa.' });
   await expect(relatoOriginal).toBeVisible();
+  await expect(painel.getByText(registroProfissional, { exact: true })).toBeVisible();
   await painel.getByLabel('Texto a incorporar').fill('Apoio para organizar a adaptação em casa.');
-  await painel.screenshot({ path: join(evidencias, 'cm-1440.png') });
+  await anamnese.screenshot({ path: join(evidencias, 'cm-1440.png') });
 
   const cmCelular = await contexto(390, contaCm);
   const anamneseCelular = await cmCelular.newPage();
@@ -224,7 +337,7 @@ try {
   const painelCelular = anamneseCelular.getByRole('region', { name: 'Pré-anamnese', exact: true });
   await painelCelular.getByRole('button', { name: /^Relato de/ }).click();
   await painelCelular.getByLabel('Resposta para revisar').selectOption('motivo');
-  await painelCelular.screenshot({ path: join(evidencias, 'cm-390.png') });
+  await anamneseCelular.screenshot({ path: join(evidencias, 'cm-390.png') });
   await cmCelular.close();
 
   await painel.getByRole('button', { name: 'Salvar edição na Anamnese' }).click();
@@ -238,14 +351,82 @@ try {
   await painel.getByLabel('Resposta para revisar').selectOption('identificacao');
   await painel.getByRole('button', { name: 'Aceitar resposta' }).click();
   await expect(painel.getByRole('option', { name: 'Identificação (incorporada)' })).toHaveCount(1);
-  await telaCm.close();
 
+  const [primeiro] = (await sucesso(await agir('listar'), 'lista dos relatos')).links;
+  assert.ok(primeiro?.recebido_em);
+  sql("update identidade.configuracao_sistema set valor='false' where chave='ffcm.anamnese.ativa'");
+  await sucesso(await agir('listar'), 'gestão do link com Anamnese desligada');
   const segundo = await sucesso(await agir('emitir'), 'nova emissão');
+  const segundoTexto = 'Apoio para retomar as atividades na escola.';
   const duplicatas = await Promise.all([
-    post(caminhoPreAnamnesePublica, corpoFormulario(segundo.token)),
-    post(caminhoPreAnamnesePublica, corpoFormulario(segundo.token)),
+    post(caminhoPreAnamnesePublica, corpoFormulario(segundo.token, segundoTexto)),
+    post(caminhoPreAnamnesePublica, corpoFormulario(segundo.token, segundoTexto)),
   ]);
   assert.deepEqual(duplicatas.map((item) => item.status).sort(), [200, 404]);
+  await aguardarAnamnese(503);
+  for (const acao of ['ler', 'revisar']) {
+    const bloqueada = await agir(
+      acao,
+      acao === 'ler'
+        ? { id: primeiro.id }
+        : {
+            id: segundo.id,
+            campo: 'motivo',
+            versao_esperada: 3,
+          },
+    );
+    const json = await bloqueada.json();
+    assert.equal(bloqueada.status, 503, acao);
+    assert.equal(json.erro.codigo, 'servico_indisponivel', acao);
+    assert.equal(json.dados, undefined, acao);
+  }
+  assert.equal(
+    sql(`select count(*) from cadastro.anamnese_versao where paciente_id='${caso}'`),
+    '3',
+  );
+  sql("update identidade.configuracao_sistema set valor='true' where chave='ffcm.anamnese.ativa'");
+  await aguardarAnamnese(200);
+  await painel.getByRole('button', { name: 'Atualizar relatos' }).click();
+  const relatosRecebidos = painel.getByRole('button', { name: /^Relato de/ });
+  await expect(relatosRecebidos).toHaveCount(2);
+  await relatosRecebidos.first().click();
+  await painel.getByLabel('Resposta para revisar').selectOption('motivo');
+  await expect(painel.getByText(registroProfissional, { exact: true })).toBeVisible();
+  await expect(painel.getByRole('paragraph').filter({ hasText: segundoTexto })).toBeVisible();
+  await painel.getByRole('button', { name: 'Aceitar resposta' }).click();
+  await expect(painel.getByText('Incorporação deste relato', { exact: true })).toBeVisible();
+  await expect(painel.getByText(segundoTexto, { exact: true })).toHaveCount(2);
+  await relatosRecebidos.last().click();
+  await painel.getByLabel('Resposta para revisar').selectOption('motivo');
+  await expect(
+    painel.getByText('A incorporação deste relato foi substituída na Anamnese.'),
+  ).toBeVisible();
+  await expect(painel.getByText(segundoTexto, { exact: true })).toHaveCount(0);
+  await expect(relatoOriginal).toBeVisible();
+  await expect(painel.getByText(registroProfissional, { exact: true })).toBeVisible();
+  await telaCm.close();
+
+  const transferirTitularidade = (novo, versao) => `
+    do $$ begin perform 1 from cadastro.paciente where id='${caso}' for update; end $$;
+    with ev as (
+      insert into auditoria.evento(id,ator_usuario_id,acao,tipo_objeto,objeto_id,resultado,request_id)
+      values(gen_random_uuid(),'${pessoa(1)}','fixture','acompanhamento_caso','${caso}','permitido',gen_random_uuid())
+      returning id
+    )
+    insert into cadastro.acompanhamento_caso(id,paciente_id,versao,situacao,responsavel_usuario_id,auditoria_id,ator_usuario_id)
+      select gen_random_uuid(),'${caso}',${versao},'ativo','${pessoa(novo)}',id,'${pessoa(1)}' from ev;
+  `;
+  await negarLeituraConcorrente(segundo.id, transferirTitularidade(6, 2));
+  sql(`begin; ${transferirTitularidade(cm, 3)} commit;`);
+  await sucesso(await agir('ler', { id: segundo.id }), 'titularidade restabelecida');
+  await negarLeituraConcorrente(
+    segundo.id,
+    `
+    update cadastro.acesso_paciente set revogada_em=clock_timestamp(),
+      revogado_por_usuario_id='${pessoa(1)}', motivo_revogacao_cifrado=motivo_concessao_cifrado
+      where paciente_id='${caso}' and usuario_id='${pessoa(cm)}' and revogada_em is null;
+  `,
+  );
   assert.equal(
     sql(
       `select count(*) from cadastro.pre_anamnese_link where paciente_id='${caso}' and recebido_em is not null`,
@@ -254,7 +435,7 @@ try {
   );
   assert.equal(
     sql(`select count(*) from cadastro.anamnese_versao where paciente_id='${caso}'`),
-    '2',
+    '4',
   );
   assert.equal(
     sql(

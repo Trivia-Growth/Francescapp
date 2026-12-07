@@ -21,13 +21,21 @@ Na fase Inicial, o produto SHALL permitir que o CM responsável do caso, com ses
 
 - **WHEN** o CM responsável vinculado abre a Anamnese
 - **THEN** vê as respostas da família ao lado do campo a revisar e pode aceitar o texto ou editar antes de incorporar explicitamente
+- **AND** vê a resposta profissional correspondente quando já registrada
 - **AND** a incorporação usa o histórico da Anamnese, identifica fonte Família, data e versão de origem, preserva o relato original cifrado e não produz fato clínico ou diagnóstico automático
+- **AND** a tela identifica a incorporação pelo relato que a originou e sinaliza uma substituição ao reabrir o relato anterior
 - **AND** uma edição concorrente da Anamnese exige revisão sobre a versão atual.
+
+#### Scenario: Anamnese indisponível e pré-anamnese disponível
+
+- **WHEN** o interruptor vigente da Anamnese está desligado e a pré-anamnese continua disponível
+- **THEN** a consulta clínica e a incorporação ficam suspensas, enquanto a gestão dos links e o formulário continuam sujeitos aos próprios controles de acesso.
 
 #### Scenario: Acesso de outro perfil ou caso
 
 - **WHEN** uma pessoa sem sessão e alçada vigentes ou sem vínculo com o caso tenta emitir, revogar, consultar ou incorporar
 - **THEN** servidor e banco recusam a operação, inclusive por chamada direta.
+- **AND** quando a perda de vínculo ou titularidade é confirmada antes da seleção transacional do relato, a chamada fica sem conteúdo clínico.
 
 #### Scenario: Trilha sem conteúdo de saúde
 

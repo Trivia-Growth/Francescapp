@@ -2,9 +2,23 @@ import { z } from 'zod';
 import { uuidSchema } from './comum.ts';
 import { campoCifradoSchema } from './rpc.ts';
 
+const origemPreAnamneseSchema = z
+  .object({
+    relato_id: uuidSchema,
+    versao: z.literal(1),
+  })
+  .strict();
+
 /** Fonte e data são preservadas como fornecidas; validação ocorre na fronteira de entrada. */
 export type RespostaAnamnese =
-  | { campo: string; estado: 'informado'; valor: string; fonte: string; data: string }
+  | {
+      campo: string;
+      estado: 'informado';
+      valor: string;
+      fonte: string;
+      data: string;
+      origem_pre_anamnese?: z.infer<typeof origemPreAnamneseSchema>;
+    }
   | { campo: string; estado: 'desconhecido' | 'nao_se_aplica'; fonte: string; data: string }
   | { campo: string; estado: 'pendente' };
 
@@ -59,6 +73,11 @@ export function validarSecoesAnamnese(entrada: unknown): SecaoAnamnese[] {
             valor: texto(resposta.valor),
             fonte: texto(resposta.fonte),
             data: data(resposta.data),
+            ...(resposta.origem_pre_anamnese === undefined
+              ? {}
+              : {
+                  origem_pre_anamnese: origemPreAnamneseSchema.parse(resposta.origem_pre_anamnese),
+                }),
           };
         case 'desconhecido':
         case 'nao_se_aplica':

@@ -6,6 +6,7 @@ import {
 import { verificarTokenAcesso } from '../../../netlify/functions/_shared/auth-nativo/autenticacao-pedido.ts';
 import { carregarCofreNativo } from '../../../netlify/functions/_shared/cofre-nativo.ts';
 import { comporAnamneseNativa } from '../../../netlify/functions/_shared/compor-anamnese-nativa.ts';
+import { anamneseAtiva } from '../../../netlify/functions/_shared/disponibilidade-anamnese.ts';
 import { lerJsonLimitado } from '../../../netlify/functions/_shared/ler-json-ate-8-kib.ts';
 import type { Anamnese, SecaoAnamnese } from '../../../packages/contracts/src/anamnese.ts';
 import { chaveIdempotenciaSchema, uuidSchema } from '../../../packages/contracts/src/comum.ts';
@@ -94,7 +95,14 @@ export function prepararIncorporacao(
     camposEsperados: existente?.camposEsperados ?? [],
     respostas: [
       ...(existente?.respostas.filter((item) => item.campo !== rotulo) ?? []),
-      { campo: rotulo, estado: 'informado', valor: revisado ?? original, fonte, data },
+      {
+        campo: rotulo,
+        estado: 'informado',
+        valor: revisado ?? original,
+        fonte,
+        data,
+        origem_pre_anamnese: { relato_id: origem.id, versao: origem.versao },
+      },
     ],
   };
   return existente
@@ -224,6 +232,12 @@ export function criarRotaPreAnamnese(fonte: FonteDeConfiguracao) {
         verificarCancelamento: () => signal.throwIfAborted(),
       });
       if (token.estado !== 'autenticado') return erro(token.estado);
+      const comando = pedido.data;
+      if (
+        (comando.acao === 'ler' || comando.acao === 'revisar') &&
+        !(await anamneseAtiva(deps.pool, fonte))
+      )
+        return erro('servico_indisponivel');
       const cofre = await abrirCofre();
       const executar = async (entrada: Record<string, unknown> & { acao: string }) => {
         const transporte = await atestar(cofre, token.usuarioId, sessaoId, {
@@ -241,7 +255,6 @@ export function criarRotaPreAnamnese(fonte: FonteDeConfiguracao) {
         if (resposta.error) throw new Error();
         return resposta.data as unknown;
       };
-      const comando = pedido.data;
       if (comando.acao === 'emitir') {
         const tokenNovo = hex(crypto.getRandomValues(new Uint8Array(32)));
         const resultado = await executar({

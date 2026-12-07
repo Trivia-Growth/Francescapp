@@ -108,6 +108,60 @@ it('não apresenta dados ou sucesso quando consulta falha', async () => {
   expect(raiz.querySelector('form')).toBeNull();
 });
 
+it.each([false, true])(
+  'mantém a referência familiar só se o campo estiver intacto (edição: %s)',
+  async (editar) => {
+    const raiz = document.createElement('div');
+    const origem = { relato_id: 'c5700000-0000-4000-8000-000000000001', versao: 1 };
+    const salvarAnamnese = vi.fn().mockResolvedValue({ versao: 2, secoes: [] });
+    const desmontar = montarAnamnese(
+      raiz,
+      'paciente',
+      {
+        consultarAnamnese: vi.fn().mockResolvedValue({
+          versao: 1,
+          secoes: [
+            {
+              id: 'Relatos da família',
+              camposEsperados: [],
+              respostas: [
+                {
+                  campo: 'Motivo da procura',
+                  estado: 'informado',
+                  valor: 'Relato incorporado',
+                  fonte: 'Família',
+                  data: '2026-12-07',
+                  origem_pre_anamnese: origem,
+                },
+              ],
+            },
+          ],
+        }),
+        salvarAnamnese,
+      },
+      vi.fn(),
+    );
+    try {
+      await vi.waitFor(() =>
+        expect(raiz.querySelector('textarea')?.value).toBe('Relato incorporado'),
+      );
+      const resposta = raiz.querySelector('textarea');
+      if (!resposta) throw new Error('Resposta ausente');
+      if (editar) {
+        resposta.value = 'Texto alterado na Anamnese';
+        resposta.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      raiz.querySelector('form')?.requestSubmit();
+      await vi.waitFor(() => expect(salvarAnamnese).toHaveBeenCalledOnce());
+      expect(salvarAnamnese.mock.calls[0]?.[1].secoes[0].respostas[0].origem_pre_anamnese).toEqual(
+        editar ? undefined : origem,
+      );
+    } finally {
+      desmontar();
+    }
+  },
+);
+
 it('repete somente por ação explícita e preserva chave e conteúdo após resposta perdida', async () => {
   const raiz = document.createElement('div');
   const salvarAnamnese = vi

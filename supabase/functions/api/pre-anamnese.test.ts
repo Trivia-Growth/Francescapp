@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { validarSecoesAnamnese } from '../../../packages/contracts/src/anamnese.ts';
 import {
   pedidoPreAnamnesePublicaSchema,
   secaoRelatoFamiliar,
@@ -59,8 +60,21 @@ describe('pré-anamnese por link', () => {
             valor: 'Apoio na rotina.',
             fonte: 'Família · Marta Exemplo (familiar, autodeclarado) · relato v1',
             data: '2026-12-06',
+            origem_pre_anamnese: { relato_id: original.id, versao: 1 },
           },
         ],
+      },
+    ]);
+    expect(validarSecoesAnamnese(resultado)).toEqual(resultado);
+    const posterior = prepararIncorporacao(
+      { versao: 9, secoes: validarSecoesAnamnese(resultado) },
+      { ...original, id: 'c5700000-0000-4000-8000-000000000002' },
+      'motivo',
+    );
+    expect(posterior?.[1]?.respostas).toMatchObject([
+      {
+        valor: relato.respostas.motivo,
+        origem_pre_anamnese: { relato_id: 'c5700000-0000-4000-8000-000000000002', versao: 1 },
       },
     ]);
     expect(original.relato.respostas.motivo).toBe('Apoio na rotina em casa.');
