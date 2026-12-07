@@ -63,5 +63,6 @@ Skills: `supabase-postgres-best-practices`, `security-best-practices`, `security
   - `nao_autenticado` de Etapas, resumo ou distribuição recusa o pedido inteiro com 401, e a recusa da distribuição fica `sem_permissao`; prova `TL_RECUSAS_INTERNAS_OK`, com dublês das RPCs na transação;
   - resumo recusado na tela não cai na rota do resumo (integração);
   - chave da promessa e da marca de 404 com o `session_id` (`web/tela-lista-chave.ts` e teste).
-- [ ] 4.2c Nova reconferência, `verificar:ativacao`, `verificar:pr`, PR pronto e CI verde, com o interruptor vazio.
+- [x] 4.2c Reconferência final aprovada (06/12/2026). `verificar:ativacao` em `45c8aeff` (com a `main` #295): exit 0 (Vitest 1.390; Playwright 280). Selo do `verificar:pr` gravado.
+- [x] 4.2d PR #298 fora de draft, com `verificar-ativacao` e `verificar-banco` verdes na CI, e mergeado em `41242baa` (07/12/2026). Interruptor `ffcm.telas.lista.perfis` vazio.
 - [ ] 4.3 Virada em produção só com autorização.
