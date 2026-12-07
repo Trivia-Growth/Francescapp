@@ -39,6 +39,17 @@ Skills: `supabase-postgres-best-practices`, `security-best-practices`, `security
 
 ## 4. Ativação
 
-- [ ] 4.1 Medição de antes e depois (`medir-telas`) e prova conectada com contas fictícias.
+- [x] 4.1 Medição local (`medir-telas`, Administradora fictícia no navegador, mediana de 3, pilha `plano`; `FFCM_MEDIDA_TELA_LISTA_PERFIS` liga a tela):
+
+  | Lista | Pedidos | Níveis | Transações | Tempo |
+  |---|---|---|---|---|
+  | `main` (antes) | 9 | 3 | 72 | 1.050 ms |
+  | tela desligada | 10 | 4 | 61 | 1.180 ms |
+  | tela ligada | **7** | **2** | **37** | 1.144 ms |
+
+  - A tela substitui `casos` (p50 246 ms), `resumo` (108 ms) e `distribuicao-etapas` (32 ms) por um pedido (p50 154 ms). A Lista renderiza pela tela, com todos os pedidos 2xx.
+  - O tempo total local quase não muda, porque a moldura domina e a pilha local não tem swap. O ganho esperado na Nano vem de 3 pedidos e 2 níveis a menos e ~40% menos transações.
+  - Com a tela desligada há 1 a 2 pedidos 404 da tela por recarga: a memória do 404 é da sessão em memória, como na ficha. Fica para uma mudança futura guardá-la por aba nas duas telas.
+  - Limite: o Profissional não foi medido no navegador nesta rodada; está coberto pela prova SQL e pelos testes.
 - [ ] 4.2 Revisão independente, `verificar:ativacao`, `verificar:pr`, PR pronto e CI verde.
 - [ ] 4.3 Virada em produção só com autorização.

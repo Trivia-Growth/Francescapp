@@ -4,7 +4,7 @@
 
 ## Onde está
 
-Especificação validada. Banco, Edge e front prontos e testados. Faltam a medição, a prova conectada e a revisão.
+Especificação validada. Banco, Edge e front prontos e testados. Medição feita. Falta a revisão independente.
 
 ## Última tarefa concluída
 
@@ -12,7 +12,7 @@ Especificação validada. Banco, Edge e front prontos e testados. Faltam a medi�
 
 ## Próximo passo
 
-- 4.1: medição de antes e depois e prova conectada; depois, a revisão independente.
+- 4.2: revisão independente, ativação e CI.
 
 ## Bloqueadores
 
