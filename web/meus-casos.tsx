@@ -39,7 +39,7 @@ type Leitura =
   | { estado: 'pronto'; dados: MeusCasos };
 
 export const avisoRegraAtencao =
-  'Regra operacional combinada pela coordenação. Não é avaliação clínica nem indica ausência de risco.';
+  'A coordenação define esta regra de acompanhamento. A avaliação clínica é feita pela equipe de saúde.';
 
 const fusoOperacao = 'America/Sao_Paulo';
 const hojeSaoPaulo = () =>
@@ -107,7 +107,9 @@ function Atencao({ caso, disponivel }: { caso: MeuCaso; disponivel: boolean }) {
 function Revisao({ caso, disponivel }: { caso: MeuCaso; disponivel: boolean }) {
   const gere = caso.papel !== 'atuo';
   if (!disponivel)
-    return <small className="meus-casos-sem-dado">Cadência ainda não disponível</small>;
+    return (
+      <small className="meus-casos-sem-dado">Não foi possível consultar a próxima revisão</small>
+    );
   const revisao = caso.proxima_revisao;
   return (
     <div className="meus-casos-revisao">
@@ -127,7 +129,7 @@ function Revisao({ caso, disponivel }: { caso: MeuCaso; disponivel: boolean }) {
           href={hashFicha(caso.paciente_id, 'plano')}
           data-paciente-id={caso.paciente_id}
         >
-          <CalendarCog size={15} aria-hidden="true" /> Acordar periodicidade
+          <CalendarCog size={15} aria-hidden="true" /> Combinar intervalo de revisão
           <span className="sr-only"> de {caso.paciente_nome}</span>
         </a>
       ) : null}

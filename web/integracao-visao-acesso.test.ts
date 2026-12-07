@@ -476,7 +476,7 @@ it('mantém o andamento no erro incerto do Plano e o invalida só após o recibo
       )?.state.data;
   expect(retido()).toBeDefined();
   ficha().getByRole('link', { name: 'Ver plano completo' }).click();
-  const conferir = await ficha().findByRole('button', { name: 'Conferir e liberar' });
+  const conferir = await ficha().findByRole('button', { name: 'Continuar' });
   conferir.click();
   await ficha().findByText('Não foi possível conferir agora. Tente novamente.');
   expect(retido()).toBeDefined();

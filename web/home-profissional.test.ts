@@ -30,7 +30,7 @@ const pagina = (itens: PacienteLista[], proximo_cursor: string | null = null): P
   proximo_cursor,
 });
 const fila = () => within(screen.getByRole('region', { name: 'Casos que precisam de atenção' }));
-const casos = () => within(screen.getByRole('region', { name: 'Pessoas acompanhadas' }));
+const casos = () => within(screen.getByRole('region', { name: 'Casos' }));
 
 const servico =
   (pendencias: () => Promise<PaginaCarteira>, pessoas: () => Promise<PaginaCarteira>) =>
@@ -54,7 +54,7 @@ it('torna a fila acionável enquanto o resumo e a agenda continuam carregando', 
   const link = await fila().findByRole('link', { name: /Lia/ });
   expect(link.getAttribute('href')).toBe(`#paciente/${caso.id}/pendencias`);
   expect(link.textContent).toContain('Revisão acordada em atraso.');
-  expect(fila().getByText(avisoSinalOperacional)).toBeTruthy();
+  expect(screen.getByText(avisoSinalOperacional)).toBeTruthy();
   expect(screen.getByText('Primeira página da fila de pendências abertas.')).toBeTruthy();
   expect(screen.getByText('Carregando compromissos…')).toBeTruthy();
   expect(screen.getByText('Carregando indicadores da carteira…')).toBeTruthy();
@@ -77,8 +77,8 @@ it('confirma zero de pendências sem deduzir agenda nem descartar a fila sem per
   expect(
     await screen.findByText('Nenhum caso com pendência aberta na página consultada.'),
   ).toBeTruthy();
-  const bloco = await screen.findByRole('region', { name: 'Esperando combinar' });
-  expect(within(bloco).getByText('Periodicidade ainda não acordada.')).toBeTruthy();
+  const bloco = await screen.findByRole('region', { name: 'Frequência de atualização a combinar' });
+  expect(within(bloco).getByText('Combinar frequência de atualização')).toBeTruthy();
   expect(screen.queryByRole('region', { name: 'Próximos compromissos' })).toBeNull();
   expect(screen.queryByRole('button', { name: /Novo caso|Abrir agenda/ })).toBeNull();
 });
@@ -196,7 +196,7 @@ it('exibe pessoas e andamento da página geral na ordem recebida, com situação
   montar(listar);
 
   const tabela = await casos().findByRole('table');
-  expect(casos().getByText('Primeira página da carteira.')).toBeTruthy();
+  expect(casos().getByText('Primeira página de casos.')).toBeTruthy();
   const [, lia, beto] = within(tabela).getAllByRole('row');
   expect(within(lia).getByRole('link').getAttribute('href')).toBe(`#paciente/${caso.id}/visao`);
   expect(within(lia).queryByText(/Situação/)).toBeNull();
@@ -214,7 +214,7 @@ it('liga só os comandos próprios do Seu dia, sem atalhos "Escolher caso para�
     aoVerPendencias: pendencias,
     aoAbrirComoFunciona: funcionamento,
   });
-  await casos().findByText('Nenhuma pessoa disponível na carteira.');
+  await casos().findByText('Nenhum caso disponível.');
 
   const acoes = [
     [/Verificar disponibilidade para agendar/, agendar],
@@ -252,7 +252,7 @@ it('ordena a prévia da agenda incluindo dia inteiro e encaminha ao período com
       },
     },
   });
-  await casos().findByText('Nenhuma pessoa disponível na carteira.');
+  await casos().findByText('Nenhum caso disponível.');
   const agenda = within(screen.getByRole('region', { name: 'Próximos compromissos' }));
   const itens = agenda.getAllByRole('listitem').map((item) => item.textContent);
   expect(itens).toEqual([
@@ -264,4 +264,16 @@ it('ordena a prévia da agenda incluindo dia inteiro e encaminha ao período com
   expect(agenda.getByText('Exibindo 4 de 5 compromissos do período.')).toBeTruthy();
   fireEvent.click(agenda.getByRole('button', { name: 'Ver agenda' }));
   expect(aoAbrir).toHaveBeenCalledTimes(1);
+});
+
+it('oferece a conexão quando a agenda ainda não está configurada', () => {
+  const aoConectar = vi.fn();
+  montar(() => new Promise<PaginaCarteira>(() => {}), {
+    agenda: { leitura: { estado: 'sem-conexao', aoConectar } },
+  });
+  const agenda = within(screen.getByRole('region', { name: 'Próximos compromissos' }));
+  expect(agenda.getByText(/Agenda ainda não configurada/)).toBeTruthy();
+  expect(agenda.queryByRole('alert')).toBeNull();
+  fireEvent.click(agenda.getByRole('button', { name: 'Conectar agenda' }));
+  expect(aoConectar).toHaveBeenCalledOnce();
 });

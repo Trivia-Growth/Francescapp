@@ -528,7 +528,7 @@ export async function provarTurno({
           .fill(data);
         const caminhoPassagem = `${caminho()}/${aberto.turno_id}/passagem`;
         const botaoPublicar = turno(pagina).getByRole('button', {
-          name: 'Publicar síntese de passagem',
+          name: 'Publicar resumo para o próximo turno',
         });
         const publicacao = post(pagina, `${aberto.turno_id}/passagem`);
         const releitura = pagina.waitForResponse(

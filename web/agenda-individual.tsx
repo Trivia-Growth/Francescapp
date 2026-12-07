@@ -353,7 +353,9 @@ export function AgendaIndividual({
       aoAlterarConexao?.(dados.estado);
       aplicarConexao(dados.estado, dados.versao, dados.operacao_id, dados.autorizacao);
       if (dados.estado === 'desconectado')
-        definirStatus('Agenda desconectada. Autorize a conexão para consultá-la.');
+        definirStatus(
+          'Agenda ainda não configurada. Conecte sua agenda Google para ver os compromissos.',
+        );
     } catch {
       definirStatus(
         'Não foi possível verificar a conexão. Recarregue a página para tentar novamente.',

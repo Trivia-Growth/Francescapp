@@ -145,7 +145,7 @@ async function confirmarFolha(pagina: Page) {
      ter o raio do campo e a fonte do corpo, o que só acontece com as utilitárias carregadas. */
   const campo = pagina.getByRole('textbox').and(pagina.locator('input:visible')).first();
   await expect(campo).toHaveCSS('border-top-left-radius', '10px');
-  await expect(campo).toHaveCSS('font-size', '15px');
+  await expect(campo).toHaveCSS('font-size', '16px');
 }
 
 async function capturar(pagina: Page, nome: string, alvo: Locator) {

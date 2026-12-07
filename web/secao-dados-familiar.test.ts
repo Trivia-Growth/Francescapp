@@ -267,7 +267,7 @@ describe('quem alcança a seção de dados da família', () => {
         }
       });
       const abas = [...document.querySelectorAll('[role="tab"]')].map((aba) => aba.textContent);
-      expect(abas).toContain('Dados do paciente');
+      expect(abas).toContain('Dados da pessoa acompanhada');
       expect(abas).not.toContain('Visão do caso');
       expect(abas).not.toContain('Cadastro');
       expect(abas).not.toContain('Acesso da família');

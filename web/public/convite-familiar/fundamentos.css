@@ -4,8 +4,8 @@
   --font-body: "DM Sans", Arial, sans-serif;
 
   /* Metadados, corpo, títulos de item, seção, página e saudação. */
-  --texto-1: 0.8125rem;
-  --texto-2: 0.9375rem;
+  --texto-1: 0.875rem;
+  --texto-2: 1rem;
   --texto-3: 1.125rem;
   --texto-4: 1.5rem;
   --texto-5: 2rem;

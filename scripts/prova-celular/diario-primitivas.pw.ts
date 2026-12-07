@@ -177,3 +177,52 @@ test('campo e calendário do Diário ficam no mesmo eixo vertical no desktop', a
     page.locator('[data-secao=diario] [data-aprimorada=data]:visible'),
   );
 });
+
+for (const largura of [390, 1440]) {
+  test.describe(`Primeiro uso a ${largura} px`, () => {
+    test.use({ viewport: { width: largura, height: 900 }, hasTouch: largura === 390 });
+
+    test('erro do Diário e ajuda junto aos campos', async ({ page }) => {
+      const captura = process.env.FFCM_CAPTURAS_ITEM_34;
+      const base = captura === 'antes';
+      await page.clock.setFixedTime(new Date('2026-12-06T15:00:00Z'));
+      await preparar(page, 'profissional');
+      const diario = page.locator('[data-secao=diario]');
+      const area = diario.getByRole('textbox', { name: 'Área (obrigatória)' });
+      const data = diario.getByRole('textbox', { name: 'Data do atendimento (obrigatória)' });
+      await expect(area).toBeVisible();
+      await expect(data).toHaveValue(base ? '' : '06/12/2026');
+      await diario.getByRole('button', { name: 'Publicar', exact: true }).click();
+      if (base) {
+        await expect(diario.getByText('Informe a data do atendimento e a área.')).toBeVisible();
+      } else {
+        await expect(area).toBeFocused();
+        await expect(area).toHaveAttribute('aria-invalid', 'true');
+        await expect(area).toHaveAccessibleDescription(/Informe a área do atendimento/);
+      }
+
+      if (captura) {
+        await diario
+          .getByRole('heading', { name: 'Registrar evolução profissional' })
+          .evaluate((no) => no.scrollIntoView({ block: 'start' }));
+        await page.screenshot({
+          path: `docs/auditoria-visual-2026-12/evidencias-usabilidade-34/diario-${captura}-${largura}.png`,
+        });
+      }
+      if (base) return;
+
+      const ajuda = diario.getByRole('button', { name: 'Ajuda sobre Quem verá este registro' });
+      expect((await ajuda.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+      if (largura === 390) await ajuda.tap();
+      else await ajuda.press('Enter');
+
+      const dica = page.getByRole('dialog', { name: 'Ajuda sobre Quem verá este registro' });
+      await expect(dica).toBeVisible();
+      await expect(dica).toHaveAccessibleDescription(/só a equipe lê/);
+      await page.keyboard.press('Escape');
+      await expect(dica).toBeHidden();
+      await expect(ajuda).toBeFocused();
+      expect(await page.locator('html').evaluate((no) => no.scrollWidth)).toBe(largura);
+    });
+  });
+}

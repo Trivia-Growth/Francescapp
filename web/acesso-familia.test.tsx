@@ -89,7 +89,8 @@ describe('Acesso da família', () => {
     const { servico } = montar({});
     await screen.findByText('Nenhuma conta da família acompanha este caso ainda.');
     await conceder('helena@example.test', '  ');
-    expect(screen.getByText('Informe o e-mail da conta da família e o motivo.')).toBeTruthy();
+    expect(screen.getByLabelText('Motivo').getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByText('Informe por que a pessoa precisa de acesso.')).toBeTruthy();
     expect(servico.vincular).not.toHaveBeenCalled();
   });
 
@@ -100,7 +101,17 @@ describe('Acesso da família', () => {
       .mockResolvedValueOnce([vinculo])
       .mockResolvedValue([{ ...vinculo, revogada_em: '2026-12-06T13:00:00.000Z' }]);
     montar({ revogar, listar });
-    const campo = await screen.findByLabelText('Motivo do encerramento');
+    const abrir = await screen.findByRole('button', { name: 'Encerrar acesso de Helena Fictícia' });
+    expect(screen.queryByLabelText('Motivo do encerramento')).toBeNull();
+    fireEvent.click(abrir);
+    fireEvent.click(screen.getByRole('button', { name: 'Manter acesso' }));
+    expect(revogar).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Encerrar acesso de Helena Fictícia' }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Encerrar acesso de Helena Fictícia' }));
+    const campo = screen.getByLabelText('Motivo do encerramento');
+    expect(document.activeElement).toBe(campo);
     fireEvent.change(campo, { target: { value: 'Pedido da família' } });
     await act(async () => {
       screen.getByRole('button', { name: 'Encerrar acesso' }).closest('form')?.requestSubmit();
@@ -111,7 +122,7 @@ describe('Acesso da família', () => {
       acesso_id: vinculo.acesso_id,
       motivo: 'Pedido da família',
     });
-    expect(screen.queryByRole('button', { name: 'Encerrar acesso' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Encerrar acesso/ })).toBeNull();
     expect(screen.getByText('Acesso encerrado')).toBeTruthy();
   });
 

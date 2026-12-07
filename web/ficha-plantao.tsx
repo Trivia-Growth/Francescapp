@@ -91,7 +91,7 @@ const CANONICOS: ReadonlySet<CampoDeFabrica> = new Set([
 
 const FONTES: readonly { valor: FonteInformacao; rotulo: string }[] = [
   { valor: 'observacao_direta', rotulo: 'Observei diretamente' },
-  { valor: 'relato_paciente', rotulo: 'Relato do paciente' },
+  { valor: 'relato_paciente', rotulo: 'Relato da pessoa acompanhada' },
   { valor: 'relato_familiar', rotulo: 'Relato de familiar' },
   { valor: 'documento', rotulo: 'Documento' },
 ];

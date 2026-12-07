@@ -212,7 +212,7 @@ test('link antigo, consulta da URL, histórico e foco da gaveta', async ({ page 
   await page.mouse.click(ponto.x, ponto.y);
   await expect(gaveta).toHaveCount(0);
   await expect(atalho).toBeFocused();
-  await page.getByRole('link', { name: 'Pessoas acompanhadas' }).click();
+  await page.getByRole('link', { name: 'Casos', exact: true }).click();
   await expect(carteira).toBeFocused();
   await expect(page).toHaveURL(/\?agenda=conectada#carteira$/);
   await page.goBack();
@@ -413,7 +413,7 @@ test('volta da ficha devolve foco à linha da Carteira', async ({ page }) => {
   await expect(linha).toBeFocused();
   await page.goForward();
   await expect(page.locator('#ficha-title')).toBeVisible();
-  await page.getByRole('link', { name: 'Pessoas acompanhadas' }).click();
+  await page.getByRole('link', { name: 'Casos', exact: true }).click();
   await expect(linha).toBeFocused();
 
   const pendencias = page.locator(`[data-pendencias-paciente-id="${PACIENTE_IDS[0]}"]`);
@@ -531,7 +531,7 @@ test('trilho revela rótulo e preserva foco ao cruzar 1024 px', async ({ page })
   const titulo = page.getByRole('heading', { name: 'Casos', exact: true });
   await expect(titulo).toBeFocused();
   await page.getByRole('button', { name: 'Compactar navegação' }).click();
-  const link = page.getByRole('link', { name: 'Pessoas acompanhadas' });
+  const link = page.getByRole('link', { name: 'Casos', exact: true });
   const rotulo = link.locator('.casca-rotulo-trilho');
   await link.hover();
   await expect(rotulo).toBeVisible();

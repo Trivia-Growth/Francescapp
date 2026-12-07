@@ -1,3 +1,4 @@
+import { DicaContextual } from './componentes/ui/dica-contextual.js';
 import {
   type FormEvent,
   type ReactNode,
@@ -568,14 +569,17 @@ export function EtapaEAndamento({
                       {historico ? 'Fechar histórico' : 'Ver histórico de etapas'}
                     </Botao>
                     {podeEditarEtapa(atual) && !editando && resultado !== 'recusada' ? (
-                      <Botao
-                        aoAtivar={() => {
-                          definirResultado(undefined);
-                          definirEditando(true);
-                        }}
-                      >
-                        Alterar etapa
-                      </Botao>
+                      <>
+                        <Botao
+                          aoAtivar={() => {
+                            definirResultado(undefined);
+                            definirEditando(true);
+                          }}
+                        >
+                          Alterar etapa
+                        </Botao>
+                        <DicaContextual dica="alterarEtapa" rotulo="Alterar etapa" />
+                      </>
                     ) : null}
                   </div>
                 ) : null}

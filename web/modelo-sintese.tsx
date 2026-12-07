@@ -15,6 +15,7 @@ import {
   type ConteudoEvolucaoDiario,
   conteudoEvolucaoDiarioSchema,
 } from '../packages/contracts/src/diario.ts';
+import type { DicaDeUso } from './dicas-de-uso.js';
 import { AreaTexto } from './componentes/ui/area-texto.js';
 import { CampoData } from './componentes/ui/campo-data.js';
 import { Campo } from './componentes/ui/campo.js';
@@ -49,18 +50,22 @@ export function CamposSintese({
   prefixo,
   iniciais = {},
   desabilitado = false,
+  erros = {},
 }: {
   areas: readonly string[];
   prefixo: string;
   /** Valor com que cada controle nasce. Trocar exige remontar (chave nova). */
   iniciais?: ValoresSintese;
   desabilitado?: boolean;
+  erros?: ValoresSintese;
 }) {
   const id = (campo: CampoSintese) => idDe(prefixo, campo);
-  const texto = (campo: CampoSintese, rotulo: string) => (
+  const texto = (campo: CampoSintese, rotulo: string, dicaContextual?: DicaDeUso) => (
     <AreaTexto
       id={id(campo)}
       rotulo={rotulo}
+      dicaContextual={dicaContextual}
+      erro={erros[campo]}
       defaultValue={iniciais[campo] ?? ''}
       disabled={desabilitado}
     />
@@ -71,6 +76,7 @@ export function CamposSintese({
         <SelecaoAprimorada
           id={id('area')}
           rotulo="Área (obrigatória)"
+          erro={erros.area}
           defaultValue={
             iniciais.area !== undefined && areas.includes(iniciais.area) ? iniciais.area : areas[0]
           }
@@ -86,6 +92,9 @@ export function CamposSintese({
         <Campo
           id={id('area')}
           rotulo="Área (obrigatória)"
+          erro={erros.area}
+          dica="Escreva a área do atendimento, como Fisioterapia."
+          maxLength={120}
           defaultValue={iniciais.area ?? ''}
           disabled={desabilitado}
         />
@@ -93,11 +102,12 @@ export function CamposSintese({
       <CampoData
         id={id('data')}
         rotulo="Data do atendimento (obrigatória)"
+        erro={erros.data}
         defaultValue={iniciais.data ?? ''}
         disabled={desabilitado}
       />
       {texto('atividade', 'Atividade (obrigatória para publicar)')}
-      {texto('observacoes', 'Observações compartilháveis')}
+      {texto('observacoes', 'Observações compartilháveis', 'observacoesDiario')}
       {texto('progresso', 'Progresso')}
       {texto('orientacao', 'Orientação')}
       {texto('proximo', 'Próximo passo')}

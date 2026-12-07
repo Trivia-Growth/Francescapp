@@ -72,10 +72,8 @@ it.each([390, 1440])(
     expect(document.activeElement).toBe(topo);
 
     atualizar({ destino: 'carteira' });
-    expect(screen.getByRole('banner', { name: 'Pessoas acompanhadas' })).toBe(topo);
-    expect(within(topo).getByRole('heading', { name: 'Pessoas acompanhadas' }).className).toBe(
-      'sr-only',
-    );
+    expect(screen.getByRole('banner', { name: 'Casos' })).toBe(topo);
+    expect(within(topo).getByRole('heading', { name: 'Casos' }).className).toBe('sr-only');
   },
 );
 
@@ -255,14 +253,7 @@ it.each([390, 1440])(
     );
     expect(links).toContain('Valor por turno');
     // Nem com um caso no estado a lateral oferece seção do caso, Gestão do caso ou atalho clínico.
-    for (const clinico of [
-      'Seu dia',
-      'Pessoas acompanhadas',
-      'Diário',
-      'Meu turno',
-      'Novo caso',
-      'Cadastro',
-    ])
+    for (const clinico of ['Seu dia', 'Casos', 'Diário', 'Meu turno', 'Novo caso', 'Cadastro'])
       expect(links).not.toContain(clinico);
     const valores = document.querySelector('#nav-financeiro-valores');
     expect(valores?.getAttribute('href')).toBe('#administracao/financeiro/valores');
@@ -321,39 +312,36 @@ it('abre e fecha a busca no celular e descarta a consulta na mudança de rota ou
   expect(busca.getByRole('button', { name: 'Buscar destinos' })).toBeDefined();
 });
 
-it.each([390, 1440])(
-  'conserva Pessoas acompanhadas como área global da Ficha a %s px',
-  (largura) => {
-    const rota = `#paciente/${id}/diario`;
-    const { atualizar } = montar(
-      {
-        rota,
-        administracao: false,
-        pessoa: 'Pessoa fictícia',
-        caso: { id, secao: 'diario', secoes: ['diario'] },
-      },
-      largura,
-    );
-    const nav = screen.getByRole('navigation', {
-      name: largura === 390 ? 'Área de trabalho' : 'Navegação principal',
-    });
-    const carteira = within(nav).getByRole('link', { name: 'Pessoas acompanhadas' });
-    expect(carteira.getAttribute('aria-current')).toBe('page');
-    expect(nav.querySelectorAll('[aria-current="page"]')).toHaveLength(1);
-    const mais = within(nav).queryByRole('button', { name: 'Mais' });
-    if (mais) {
-      expect(mais.hasAttribute('data-ativo')).toBe(false);
-      fireEvent.click(mais);
-    }
-    const local = mais ? screen.getByRole('dialog', { name: 'Mais' }) : nav;
-    expect(within(local).getByRole('link', { name: 'Diário' }).getAttribute('aria-current')).toBe(
-      'location',
-    );
-    atualizar({ rota: '#carteira', pessoa: '', caso: null });
-    expect(carteira.getAttribute('aria-current')).toBe('page');
-    expect(within(local).queryByRole('link', { name: 'Diário' })).toBeNull();
-  },
-);
+it.each([390, 1440])('conserva Casos como área global da Ficha a %s px', (largura) => {
+  const rota = `#paciente/${id}/diario`;
+  const { atualizar } = montar(
+    {
+      rota,
+      administracao: false,
+      pessoa: 'Pessoa fictícia',
+      caso: { id, secao: 'diario', secoes: ['diario'] },
+    },
+    largura,
+  );
+  const nav = screen.getByRole('navigation', {
+    name: largura === 390 ? 'Área de trabalho' : 'Navegação principal',
+  });
+  const carteira = within(nav).getByRole('link', { name: 'Casos' });
+  expect(carteira.getAttribute('aria-current')).toBe('page');
+  expect(nav.querySelectorAll('[aria-current="page"]')).toHaveLength(1);
+  const mais = within(nav).queryByRole('button', { name: 'Mais' });
+  if (mais) {
+    expect(mais.hasAttribute('data-ativo')).toBe(false);
+    fireEvent.click(mais);
+  }
+  const local = mais ? screen.getByRole('dialog', { name: 'Mais' }) : nav;
+  expect(within(local).getByRole('link', { name: 'Diário' }).getAttribute('aria-current')).toBe(
+    'location',
+  );
+  atualizar({ rota: '#carteira', pessoa: '', caso: null });
+  expect(carteira.getAttribute('aria-current')).toBe('page');
+  expect(within(local).queryByRole('link', { name: 'Diário' })).toBeNull();
+});
 
 it('oferece Mais na barra e o atalho no topo para a mesma gaveta', () => {
   montar({ destino: 'administracao' });
@@ -419,7 +407,7 @@ it('só apresenta atalhos familiares liberados para o caso validado e retira os 
   expect(mais.getByRole('link', { name: 'Plano de cuidado' }).getAttribute('href')).toBe(
     `#paciente/${outroId}/plano`,
   );
-  expect(mais.getByRole('link', { name: 'Escolher pessoa' }).getAttribute('href')).toBe(
+  expect(mais.getByRole('link', { name: 'Escolher pessoa acompanhada' }).getAttribute('href')).toBe(
     '#carteira',
   );
   expect(mais.queryByRole('link', { name: 'Administração' })).toBeNull();
@@ -440,7 +428,7 @@ it('não oferece Administração ou Equipe a profissional fora da audiência e m
   fireEvent.click(controle);
   expect(document.activeElement).toBe(controle);
   expect(controle.getAttribute('aria-expanded')).toBe('false');
-  const link = screen.getByRole('link', { name: 'Pessoas acompanhadas' });
+  const link = screen.getByRole('link', { name: 'Casos' });
   link.focus();
   expect(link.querySelector('.casca-rotulo-trilho')).not.toBeNull();
   fireEvent.keyDown(link, { key: 'Escape' });
@@ -477,7 +465,7 @@ it('a conta do Financeiro tem lateral própria, sem caso, prontuário nem Seu di
   expect(
     within(lateral).getByRole('link', { name: 'Despesas do caso' }).getAttribute('aria-current'),
   ).toBe('page');
-  for (const nome of ['Seu dia', 'Pessoas acompanhadas', 'Administração', 'Ver pendências'])
+  for (const nome of ['Seu dia', 'Casos', 'Administração', 'Ver pendências'])
     expect(screen.queryByRole('link', { name: nome })).toBeNull();
   fireEvent.click(within(lateral).getByRole('link', { name: 'Apuração' }), { button: 0 });
   expect(aoNavegar).toHaveBeenCalledWith('#administracao/financeiro/apuracao');

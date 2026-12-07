@@ -1,3 +1,4 @@
+import { DicaContextual } from './componentes/ui/dica-contextual.js';
 import { ArrowRight, CalendarDays, Clock3, Folder, NotebookPen } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import type {
@@ -226,9 +227,12 @@ export function HojeProfissional({
                       : 'Abrir turno'}
                 </Botao>
                 {principal.tipo === 'aberto' ? (
-                  <Botao disabled={abrindo} aoAtivar={abrirRegistroNoTurno}>
-                    Registrar neste turno
-                  </Botao>
+                  <span className="inline-flex items-center">
+                    <Botao disabled={abrindo} aoAtivar={abrirRegistroNoTurno}>
+                      Registrar neste turno
+                    </Botao>
+                    <DicaContextual dica="registroTurno" rotulo="Registrar neste turno" />
+                  </span>
                 ) : null}
               </div>
             </div>

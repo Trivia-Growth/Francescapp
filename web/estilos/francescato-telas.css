@@ -1121,13 +1121,13 @@
 .francescato-caso-situacao[data-tom="suave"] {
   border-color: transparent;
   background: color-mix(in srgb, var(--color-francescato-areia) 50%, var(--color-francescato-papel));
-  color: var(--francescato-texto-suave);
+  color: var(--color-sistema-texto-secundario);
 }
 
 .francescato-caso-motivo [data-tom],
 .francescato-caso-motivo [data-estado] > span,
 .francescato-caso-situacao {
-  font-size: 0.8125rem;
+  font-size: var(--texto-1);
 }
 
 .francescato-caso-pendencias {

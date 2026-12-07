@@ -369,7 +369,7 @@ describe('envio completo', () => {
     ]);
 
     await vi.waitFor(() =>
-      expect(el('workspace-feedback').textContent).toBe('Paciente cadastrado. Lista atualizada.'),
+      expect(el('workspace-feedback').textContent).toBe('Caso cadastrado. Lista atualizada.'),
     );
     expect(el<HTMLInputElement>('patient-name').value).toBe('');
     expect(el<HTMLInputElement>('preferred-name').value).toBe('');

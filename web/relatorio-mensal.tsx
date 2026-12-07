@@ -1,3 +1,4 @@
+import { DicaContextual } from './componentes/ui/dica-contextual.js';
 import { ChevronRight, FileText, Send, Sparkles } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
@@ -110,15 +111,8 @@ export function RelatorioMensalEquipe({
       (dados) => {
         if (controle.signal.aborted) return;
         definirLista(dados);
-        // Abre no relatório com trabalho pendente (o que o lembrete acabou de gerar), depois no
-        // mais recente e, sem nenhum, no mês corrente.
-        definirMes(
-          (atual) =>
-            atual ??
-            dados.relatorios.find((r) => r.estado !== 'publicado')?.competencia ??
-            dados.relatorios[0]?.competencia ??
-            dados.competencia_atual,
-        );
+        // A referência do servidor usa o mesmo fuso do lembrete.
+        definirMes((atual) => atual ?? mesesRecentes(dados.competencia_atual, 2)[1]);
       },
       (erro: unknown) => {
         if (controle.signal.aborted) return;
@@ -261,6 +255,17 @@ export function RelatorioMensalEquipe({
             ) : null}
           </div>
 
+          {mes === lista.competencia_atual ? (
+            <p className="m-0 rounded-campo bg-superficie-2 p-sistema-3 text-corpo font-semibold">
+              O mês de {nomeDoMes(mes)} ainda está em andamento. Você pode escolher o mês anterior.
+            </p>
+          ) : null}
+          {atual?.itens === 0 && atual.estado !== 'publicado' ? (
+            <p className="m-0 rounded-campo bg-superficie-2 p-sistema-3 text-corpo font-semibold">
+              Nenhum registro foi compartilhado com a família neste mês. Confira o mês antes de
+              publicar.
+            </p>
+          ) : null}
           {!atual ? (
             <EstadoVazio
               titulo={`Ainda não há relatório de ${nomeDoMes(mes)}`}
@@ -328,6 +333,9 @@ export function RelatorioMensalEquipe({
                   >
                     {atual.estado === 'rascunho' ? 'Marcar como revisado' : 'Salvar revisão'}
                   </Botao>
+                  {atual.estado === 'rascunho' ? (
+                    <DicaContextual dica="revisarRelatorio" rotulo="Marcar como revisado" />
+                  ) : null}
                   {atual.estado === 'revisado' && !alterado ? (
                     <Botao
                       peso="principal"

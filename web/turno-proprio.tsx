@@ -1,3 +1,4 @@
+import { DicaContextual } from './componentes/ui/dica-contextual.js';
 /** Meu turno compõe a execução e a passagem com uma chave por consulta do turno.
  * O protocolo reserva, confirma e reconhece na época devolvida pelo servidor.
  * A reconciliação precede o encerramento e a consulta precede o reconhecimento. */
@@ -864,9 +865,12 @@ export function TelaTurnoProprio({
             {turnoAberto ? 'Passagem e encerramento' : 'Ver passagem do turno'}
           </Botao>
         ) : null}
+        {turnoAberto && turnoVisivel ? (
+          <DicaContextual dica="passagemTurno" rotulo="Passagem e encerramento" />
+        ) : null}
         {turnoAberto ? (
           <p className="meu-turno-nota">
-            Encerrar exige síntese de passagem publicada e vinculada ao turno.
+            Publique o resumo para o próximo turno antes de encerrar.
           </p>
         ) : null}
       </div>

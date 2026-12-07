@@ -238,3 +238,48 @@
     }
   }
 }
+
+.dica-contextual {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pilula);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  vertical-align: middle;
+}
+
+.dica-contextual span {
+  display: grid;
+  place-items: center;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-size: .875rem;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.dica-contextual:hover,
+.dica-contextual[data-state="open"] {
+  color: var(--color-sistema-texto);
+}
+
+.dica-contextual-painel {
+  width: min(18rem, var(--radix-popover-content-available-width));
+  max-height: var(--radix-popover-content-available-height);
+  padding: .75rem 1rem;
+  font-size: 1rem;
+  line-height: 1.4;
+}
+
+.dica-contextual-painel p {
+  margin: 0;
+}

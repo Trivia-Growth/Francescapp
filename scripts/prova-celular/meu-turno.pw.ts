@@ -326,7 +326,7 @@ test('carteira, turno confirmado, passagem anterior, ciência e rascunho', async
   await expect(atividade).toHaveValue(textoPassagem);
   const data = tela.getByRole('textbox', { name: /Data do atendimento/ });
   await data.fill('01/12/2026');
-  await tela.getByRole('button', { name: 'Publicar síntese de passagem' }).click();
+  await tela.getByRole('button', { name: 'Publicar resumo para o próximo turno' }).click();
   await expect(tela.getByRole('button', { name: 'Encerrar meu turno' })).toBeDisabled();
   expect(
     pedidos.filter(({ metodo, caminho }) => metodo === 'POST' && caminho.endsWith('/passagem')),
@@ -898,7 +898,9 @@ test('composição de turno em andamento com editor textual', async ({ page }) =
   await passagem.click();
   await tela.getByRole('textbox', { name: /Data do atendimento/ }).fill('01/12/2026');
   await tela.getByRole('textbox', { name: /Atividade \(obrigatória/ }).fill(textoPassagem);
-  await expect(tela.getByRole('button', { name: 'Publicar síntese de passagem' })).toBeEnabled();
+  await expect(
+    tela.getByRole('button', { name: 'Publicar resumo para o próximo turno' }),
+  ).toBeEnabled();
   if (capturas) {
     for (const largura of [390, 1440]) {
       await page.setViewportSize({ width: largura, height: largura === 390 ? 844 : 900 });

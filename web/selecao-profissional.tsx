@@ -558,7 +558,7 @@ export function TelaSelecaoProfissional({
               !nome ||
               !(await confirmar(
                 {
-                  titulo: `${pendente.acao === 'revogar' ? 'Revogação' : 'Concessão'} anterior para ${nome}: ${encontrado.revogado ? 'revogada' : 'ativa'}. Confere?`,
+                  titulo: `${pendente.acao === 'revogar' ? 'Encerramento de acesso' : 'Acesso'} anterior para ${nome}: ${encontrado.revogado ? 'revogada' : 'ativa'}. Confere?`,
                   detalhe:
                     'Confirmar encerra a conferência e libera novas alterações de vínculo. Cancelar mantém tudo como está.',
                   acao: 'Confere, pode seguir',
@@ -623,7 +623,7 @@ export function TelaSelecaoProfissional({
             e.pendenciaConcessao = false;
             informarPendencia();
           }
-          e.explicacao = 'Concessão enviada. Confira o resultado antes de continuar.';
+          e.explicacao = 'Pedido de acesso enviado. Confira o resultado antes de continuar.';
           void atualizarVinculos().catch(() => {});
         })
         .catch((erro) => {
@@ -805,7 +805,7 @@ export function TelaSelecaoProfissional({
         >
           Tentar consultar vínculos novamente
         </Botao>
-        <p>Conclua a conferência acima antes de alterar vínculos.</p>
+        <p>Confira se há um pedido anterior pendente para voltar a editar os acessos.</p>
       </section>
       {/* biome-ignore lint/a11y/useSemanticElements: idem. */}
       <p className={classeStatus} role="status" aria-live="polite">
@@ -845,7 +845,7 @@ export function TelaSelecaoProfissional({
         Tentar novamente
       </Botao>
       <label className="grid grid-cols-[minmax(0,1fr)] gap-[7px]">
-        Motivo da concessão
+        Por que esta pessoa precisa de acesso?
         <textarea ref={motivoRef} required maxLength={4000} className="min-h-[100px] resize-y" />
       </label>
       <p>{e.explicacao}</p>

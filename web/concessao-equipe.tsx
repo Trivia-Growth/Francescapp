@@ -45,6 +45,7 @@ function textoDaContagem(total: number): string {
 const perfisEquipe: Record<string, string> = {
   profissional: 'Profissional',
   administrador: 'Administrador',
+  financeiro: 'Financeiro',
 };
 const estadosEquipe: Record<string, string> = {
   pendente: 'Convite pendente',
@@ -112,7 +113,7 @@ const colunasEquipe = {
       ),
   },
   estado: {
-    titulo: 'Concessão',
+    titulo: 'Acesso',
     largura: 'w-[22%]',
     celula: (item) => (
       <MarcaEstado data-situacao={item.estado}>
@@ -294,10 +295,7 @@ export function TelaConcessaoEquipe({ api }: { api: ClienteFFCM }) {
       <header className="administracao-cabecalho">
         <div>
           <h2 id={idTitulo}>Equipe</h2>
-          <p>
-            Contas e concessões de quem acessa o sistema. O acesso a cada caso é concedido na Ficha;
-            conceder e revogar continua sendo decidido no servidor.
-          </p>
+          <p>Veja quem tem uma conta. Para dar ou encerrar acesso a um caso, abra a ficha.</p>
         </div>
         {/* Convidar é página própria (fatia 7): o link só navega; quem concede é o servidor. */}
         <a href="#administracao/convidar-equipe" className={classesBotao({ peso: 'principal' })}>

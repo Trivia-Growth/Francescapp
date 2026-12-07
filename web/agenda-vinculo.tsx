@@ -178,11 +178,11 @@ export function VinculoAgenda({ cabecalhos, listar, atualizado, registrar }: Pro
         tabIndex={-1}
         className="m-0 wrap-anywhere text-secao focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sistema-foco"
       >
-        Vincular compromisso a paciente
+        Vincular compromisso ao caso
       </h3>
       <p className="m-0">
-        Selecione um paciente disponível para seu acesso. Nenhum dado do paciente será enviado ao
-        Google.
+        Selecione um caso disponível para seu acesso. Nenhum dado da pessoa acompanhada será enviado
+        ao Google.
       </p>
       <p className="m-0">{evento}</p>
       {/* biome-ignore lint/a11y/useSemanticElements: `role="status"` é o gancho que as telas e as provas já usam. */}

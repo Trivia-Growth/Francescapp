@@ -55,6 +55,7 @@ export function CampoData({
   rotulo,
   marcaRotulo,
   dica,
+  dicaContextual,
   erro,
   classeEnvelope,
   disabled,
@@ -333,6 +334,7 @@ export function CampoData({
       rotulo={rotulo}
       marcaRotulo={marcaRotulo}
       dica={dica}
+      dicaContextual={dicaContextual}
       erro={erro}
       className={classeEnvelope}
     >

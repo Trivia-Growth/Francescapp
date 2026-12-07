@@ -413,7 +413,7 @@ export function GestaoExecucaoTurno({
         <div key={geracao} className="grid min-w-0 gap-4">
           <div className={classeCartao}>
             <fieldset disabled={travado} className={classeGrupo}>
-              <legend className={classeLegenda}>Concessão de registro de medicação</legend>
+              <legend className={classeLegenda}>Acesso ao registro de medicação</legend>
               <p className="m-0 max-w-[68ch]">
                 A concessão não comprova habilitação profissional. O servidor confere vínculo e
                 permissão vigentes em cada ato.

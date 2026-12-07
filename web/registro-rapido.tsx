@@ -1,3 +1,4 @@
+import { DicaContextual } from './componentes/ui/dica-contextual.js';
 import { Mic, PencilLine } from 'lucide-react';
 import { areaContatoCoordenacao } from '../packages/contracts/src/contato-coordenacao.js';
 import type { PortasContato } from './contato-coordenacao.js';
@@ -308,6 +309,18 @@ function Editor({
     });
   };
 
+  const motivoBloqueio = ocupada
+    ? 'Aguarde a confirmação do envio.'
+    : !pessoa
+      ? 'Escolha a pessoa acompanhada.'
+      : !disponibilidade?.disponivel
+        ? 'Aguarde o Diário ficar disponível para registrar.'
+        : !(escolhido?.area ?? area).trim()
+          ? 'Escolha ou informe a área do atendimento.'
+          : !texto.trim()
+            ? 'Descreva a atividade realizada.'
+            : '';
+
   return (
     <Dialogo
       aberto
@@ -319,6 +332,7 @@ function Editor({
           ? (pessoa?.nome_preferencia ?? pessoa?.nome ?? '')
           : 'Registre o atendimento de hoje no Diário do caso.'
       }
+      avisoAcoes={semVinculo || registrandoContato ? undefined : motivoBloqueio}
       acoes={
         semVinculo || registrandoContato
           ? []
@@ -331,12 +345,7 @@ function Editor({
                     : 'Registrar atendimento',
                 peso: 'principal',
                 marca: 'registrar-atendimento',
-                desligada:
-                  !disponibilidade?.disponivel ||
-                  !pessoa ||
-                  !texto.trim() ||
-                  ocupada ||
-                  !(escolhido?.area ?? area),
+                desligada: Boolean(motivoBloqueio),
                 fecha: false,
                 aoAtivar: () => void salvar(),
               },
@@ -386,13 +395,16 @@ function Editor({
                 ))}
               </SelecaoAprimorada>
               {aoAbrirNoTurno ? (
-                <Botao
-                  peso="discreto"
-                  disabled={carregando || bloquearContexto}
-                  aoAtivar={aoAbrirNoTurno}
-                >
-                  Registrar neste turno
-                </Botao>
+                <div className="flex flex-wrap items-center">
+                  <Botao
+                    peso="discreto"
+                    disabled={carregando || bloquearContexto}
+                    aoAtivar={aoAbrirNoTurno}
+                  >
+                    Registrar neste turno
+                  </Botao>
+                  <DicaContextual dica="registroTurno" rotulo="Registrar neste turno" />
+                </div>
               ) : null}
               {avisoContexto ? <output aria-live="polite">{avisoContexto}</output> : null}
               {carregando ? <output>Consultando pessoas acompanhadas…</output> : null}
@@ -414,12 +426,13 @@ function Editor({
                   {disponibilidade.modelos.length ? (
                     <SelecaoAprimorada
                       id="rapido-modelo"
-                      rotulo="Tipo de atendimento"
+                      rotulo="Modelo de atendimento"
+                      dica="Use um modelo para preencher a área ou escolha a área abaixo."
                       value={modelo}
                       disabled={Boolean(texto.trim()) || Boolean(transcricao)}
                       onChange={({ currentTarget }) => definirModelo(currentTarget.value)}
                     >
-                      <option value="">Escolher área sem modelo</option>
+                      <option value="">Sem modelo</option>
                       {disponibilidade.modelos
                         .filter(({ area }) => contato || area !== areaContatoCoordenacao)
                         .map(({ tipo }) => (
@@ -432,6 +445,7 @@ function Editor({
                       <SelecaoAprimorada
                         id="rapido-area"
                         rotulo="Área"
+                        dica="Informe a área do atendimento, como Fisioterapia."
                         value={area}
                         onChange={({ currentTarget }) => definirArea(currentTarget.value)}
                       >
@@ -446,18 +460,22 @@ function Editor({
                       <Campo
                         id="rapido-area"
                         rotulo="Área"
+                        dica="Informe a área do atendimento, como Fisioterapia."
                         maxLength={120}
                         value={area}
                         onChange={({ currentTarget }) => definirArea(currentTarget.value)}
                       />
                     ))}
                   {vozDisponivel && !transcricao ? (
-                    <Botao
-                      peso="secundario"
-                      aoAtivar={() => definirTranscricao(() => criarTranscricao())}
-                    >
-                      <Mic size={17} aria-hidden /> Ditar registro
-                    </Botao>
+                    <div className="flex flex-wrap items-center">
+                      <Botao
+                        peso="secundario"
+                        aoAtivar={() => definirTranscricao(() => criarTranscricao())}
+                      >
+                        <Mic size={17} aria-hidden /> Ditar registro
+                      </Botao>
+                      <DicaContextual dica="ditarRegistro" rotulo="Ditar registro" />
+                    </div>
                   ) : null}
                   {transcricao ? (
                     <Suspense fallback={<output>Abrindo gravação…</output>}>

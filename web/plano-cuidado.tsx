@@ -1098,7 +1098,7 @@ function BarreiraPlano({
 }) {
   const [fase, definirFase] = useState<FaseBarreira>('inicial');
   const [aviso, definirAviso] = useState(
-    'Antes de criar um objetivo, confira se já existe algum envio aguardando resposta.',
+    'Continue para conferir se um objetivo anterior ainda está aguardando confirmação.',
   );
   const reconhecidoRef = useRef(false);
 
@@ -1193,7 +1193,7 @@ function BarreiraPlano({
           aria-busy={ocupado || undefined}
           aoAtivar={fase === 'pendente-mesmo' ? reconhecerPendente : conferirPrimeiraVez}
         >
-          {fase === 'pendente-mesmo' ? 'Entendi, liberar novo objetivo' : 'Conferir e liberar'}
+          Continuar
           {ocupado ? <Indicador /> : null}
         </Botao>
       </div>

@@ -82,6 +82,16 @@ function ItemAcessoFamilia({
   desabilitado: boolean;
   aoEncerrar: (formulario: HTMLFormElement, item: VinculoFamilia) => void;
 }) {
+  const [confirmando, definirConfirmando] = useState(false);
+  const [erroMotivo, definirErroMotivo] = useState('');
+  const gatilho = useRef<HTMLButtonElement>(null);
+  const motivo = useRef<HTMLInputElement>(null);
+  const identificacao = item.nome ?? item.email ?? 'Conta da família sem identificação';
+  const cancelar = () => {
+    flushSync(() => definirConfirmando(false));
+    definirErroMotivo('');
+    gatilho.current?.focus();
+  };
   const encerrado = item.revogada_em !== null;
   const desde = formatarData(item.concedido_em);
   const descricao = encerrado
@@ -94,30 +104,62 @@ function ItemAcessoFamilia({
           {encerrado ? 'Acesso encerrado' : 'Acompanha o caso'}
         </MarcaEstado>
         <p className="m-0 min-w-0 max-w-texto break-words text-corpo text-sistema-texto">
-          {item.nome ?? 'Conta da família'}
-          {item.email ? (
+          {identificacao}
+          {item.nome && item.email ? (
             <span className="block text-meta text-sistema-texto-secundario">{item.email}</span>
           ) : null}
         </p>
         <p className="m-0 max-w-texto text-meta text-sistema-texto-secundario">{descricao}</p>
       </div>
-      {encerrado ? null : (
+      {encerrado ? null : !confirmando ? (
+        <div>
+          <Botao
+            ref={gatilho}
+            peso="discreto"
+            disabled={desabilitado}
+            aria-label={`Encerrar acesso de ${identificacao}`}
+            aoAtivar={() => {
+              flushSync(() => definirConfirmando(true));
+              motivo.current?.focus();
+            }}
+          >
+            Encerrar…
+          </Botao>
+        </div>
+      ) : (
         <Formulario
-          aoEnviar={(formulario) => aoEncerrar(formulario, item)}
+          aria-label={`Confirmar encerramento de ${identificacao}`}
+          aoEnviar={(formulario) => {
+            if (!valorDe(formulario, 'motivo').trim()) {
+              flushSync(() => definirErroMotivo('Informe o motivo para encerrar o acesso.'));
+              motivo.current?.focus();
+              return;
+            }
+            aoEncerrar(formulario, item);
+          }}
           noValidate
           className="m-0 grid min-w-0 max-w-none gap-sistema-3 rounded-none bg-transparent p-0"
         >
+          <p className="m-0 text-corpo">
+            Confirma o encerramento? Esta conta deixará de ver o caso ao entrar.
+          </p>
           <fieldset disabled={desabilitado} className="m-0 grid min-w-0 gap-sistema-3 border-0 p-0">
             <Campo
               id={`acesso-familia-motivo-${item.acesso_id}`}
               name="motivo"
+              ref={motivo}
+              erro={erroMotivo}
+              onChange={() => definirErroMotivo('')}
               rotulo="Motivo do encerramento"
               placeholder="Por que está encerrando"
               required
               maxLength={500}
               classeEnvelope="mb-0 max-w-formulario"
             />
-            <div>
+            <div className="flex flex-wrap gap-sistema-2">
+              <Botao className="m-0" peso="discreto" aoAtivar={cancelar}>
+                Manter acesso
+              </Botao>
               <Botao className="m-0" peso="perigo" tipo="submit">
                 Encerrar acesso
               </Botao>
@@ -144,6 +186,7 @@ export function TelaAcessoFamilia({
   const [carregando, definirCarregando] = useState(true);
   const [ocupado, definirOcupado] = useState<string | null>(null);
   const [erroConcessao, definirErroConcessao] = useState('');
+  const [erroMotivo, definirErroMotivo] = useState('');
 
   const servicoAtual = useRef(servico);
   servicoAtual.current = servico;
@@ -202,10 +245,14 @@ export function TelaAcessoFamilia({
       if (trava.current) return;
       const email = valorDe(formulario, 'email').trim().toLowerCase();
       const motivo = valorDe(formulario, 'motivo').trim();
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || motivo.length === 0) {
-        definirErroConcessao('Informe o e-mail da conta da família e o motivo.');
+      const emailValido = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+      if (!emailValido || !motivo) {
+        flushSync(() => {
+          definirErroConcessao(emailValido ? '' : 'Informe um e-mail válido.');
+          definirErroMotivo(motivo ? '' : 'Informe por que a pessoa precisa de acesso.');
+        });
         formulario
-          .querySelector<HTMLInputElement>(email ? '[name="motivo"]' : '[name="email"]')
+          .querySelector<HTMLInputElement>(emailValido ? '[name="motivo"]' : '[name="email"]')
           ?.focus();
         return;
       }
@@ -217,6 +264,7 @@ export function TelaAcessoFamilia({
       flushSync(() => {
         definirOcupado('concessao');
         definirErroConcessao('');
+        definirErroMotivo('');
         definirStatus('Dando acesso ao caso…');
       });
       servicoAtual.current
@@ -293,7 +341,7 @@ export function TelaAcessoFamilia({
           Dar acesso a uma conta da família
         </h3>
         <fieldset
-          disabled={ocupado === 'concessao'}
+          disabled={ocupado !== null}
           className="m-0 grid min-w-0 gap-sistema-3 border-0 p-0"
         >
           <Campo
@@ -301,18 +349,23 @@ export function TelaAcessoFamilia({
             name="email"
             tipo="email"
             rotulo="E-mail da conta da família"
-            dica="A conta precisa ter sido criada em Acessos, com a função Família, e confirmada pelo código."
+            dicaContextual="emailFamilia"
+            dica="Crie a conta com o perfil Família em Administração › Acessos."
             autoComplete="off"
             inputMode="email"
             required
             maxLength={254}
             erro={erroConcessao}
+            onChange={() => definirErroConcessao('')}
             classeEnvelope="mb-0 max-w-formulario"
           />
           <Campo
             id="acesso-familia-motivo"
             name="motivo"
             rotulo="Motivo"
+            dicaContextual="motivoAcesso"
+            erro={erroMotivo}
+            onChange={() => definirErroMotivo('')}
             placeholder="Por exemplo: filha responsável pelo acompanhamento"
             required
             maxLength={500}
@@ -339,7 +392,7 @@ export function TelaAcessoFamilia({
             <ItemAcessoFamilia
               key={item.acesso_id}
               item={item}
-              desabilitado={ocupado === item.acesso_id}
+              desabilitado={ocupado !== null}
               aoEncerrar={encerrar}
             />
           ))}

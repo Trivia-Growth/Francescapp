@@ -330,6 +330,7 @@ export function AgendaOperacao({
           <div className="agenda-operacao-navegar">
             <Botao
               peso="secundario"
+              className="min-h-alvo-toque min-w-alvo-toque"
               aria-label="Período anterior"
               onClick={() => definirDia(somarDias(dia, -quantidade))}
             >
@@ -340,6 +341,7 @@ export function AgendaOperacao({
             </Botao>
             <Botao
               peso="secundario"
+              className="min-h-alvo-toque min-w-alvo-toque"
               aria-label="Próximo período"
               onClick={() => definirDia(somarDias(dia, quantidade))}
             >

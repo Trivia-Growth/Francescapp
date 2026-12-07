@@ -1,3 +1,4 @@
+import { DicaContextual } from './componentes/ui/dica-contextual.js';
 /* Diário e evolução na ficha (FR-008, FR-009, FR-012, FR-013 e FR-014).
  *
  * Leituras antigas são descartadas ao trocar de caso ou iniciar outra consulta.
@@ -62,7 +63,12 @@ import { MarcaEstado } from './componentes/ui/marca-estado.js';
 import { SelecaoAprimorada } from './componentes/ui/selecao-aprimorada.js';
 import { confirmar, confirmarDescarte } from './confirmacao.js';
 import type { ComandoConversaoDiario } from './conversao-diario.js';
-import { CamposSintese, controleSintese, lerSintese } from './modelo-sintese.js';
+import {
+  CamposSintese,
+  type ValoresSintese,
+  controleSintese,
+  lerSintese,
+} from './modelo-sintese.js';
 import { CaixaDeMarcacao } from './telas/caixa-de-marcacao.js';
 import { Formulario } from './telas/formulario.js';
 
@@ -433,6 +439,10 @@ function FormularioEvolucao({
   const [enviando, definirEnviando] = useState<'rascunho' | 'publicado' | null>(null);
 
   const idAudiencia = `${idBase}-audiencia`;
+  const [erros, definirErros] = useState<ValoresSintese>({});
+  const [hoje] = useState(() =>
+    new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(new Date()),
+  );
   const idAtencao = `${idBase}-atencao`;
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `onAlterar` é callback fixo desta montagem; `idAudiencia` é derivado de `idBase`, estável.
@@ -472,17 +482,27 @@ function FormularioEvolucao({
   async function enviar(estado: 'rascunho' | 'publicado') {
     const no = envelope.current;
     const conteudo = lerSintese(no, idBase);
+    const data = controleSintese(no, idBase, 'data');
+    const area = controleSintese(no, idBase, 'area');
+    const atividade = controleSintese(no, idBase, 'atividade');
+    const novosErros: ValoresSintese = {
+      data: data?.value ? undefined : 'Informe a data do atendimento.',
+      area: area?.value.trim() ? undefined : 'Informe a área do atendimento.',
+      atividade:
+        estado === 'publicado' && !atividade?.value.trim()
+          ? 'Descreva a atividade realizada.'
+          : undefined,
+    };
+    if (novosErros.data || novosErros.area || novosErros.atividade) {
+      flushSync(() => definirErros(novosErros));
+      (novosErros.area ? area : novosErros.data ? data : atividade)?.focus();
+      return;
+    }
     if (!conteudo) {
-      definirAviso('Informe a data do atendimento e a área.');
-      const data = controleSintese(no, idBase, 'data');
-      (data?.value ? controleSintese(no, idBase, 'area') : data)?.focus();
+      definirAviso('Confira os campos do atendimento antes de salvar.');
       return;
     }
-    if (estado === 'publicado' && !conteudo.atividade) {
-      definirAviso('Para publicar, descreva a atividade realizada.');
-      controleSintese(no, idBase, 'atividade')?.focus();
-      return;
-    }
+    definirErros({});
     const audienciaEl = no?.querySelector<HTMLSelectElement>(`[id="${idAudiencia}"]`);
     const atencaoEl = no?.querySelector<HTMLInputElement>(`[id="${idAtencao}"]`);
     definirEnviando(estado);
@@ -524,14 +544,27 @@ function FormularioEvolucao({
         <h3 className="m-0 font-sans text-item">
           {responde ? 'Responder ao relato da família' : 'Registrar evolução profissional'}
         </h3>
-        <fieldset disabled={enviando !== null} className={classeCampos}>
-          <CamposSintese areas={areas} prefixo={idBase} />
+        <fieldset
+          disabled={enviando !== null}
+          className={classeCampos}
+          onChange={(evento) => {
+            const id = (evento.target as HTMLElement).id;
+            if (id.startsWith(idBase)) {
+              const campo = id
+                .slice(idBase.length + 1)
+                .replace(/-texto$/, '') as keyof ValoresSintese;
+              if (erros[campo]) definirErros({ ...erros, [campo]: undefined });
+            }
+          }}
+        >
+          <CamposSintese areas={areas} prefixo={idBase} iniciais={{ data: hoje }} erros={erros} />
           {montarEntradaPorAudio ? (
             <AudioOuAtalho montar={montarEntradaPorAudio} onTexto={aoReceberDitado} />
           ) : null}
           <SelecaoAprimorada
             id={idAudiencia}
             rotulo="Quem verá este registro"
+            dicaContextual="audienciaDiario"
             disabled={audienciaForcada}
             defaultValue={audienciaInicial}
           >
@@ -548,11 +581,10 @@ function FormularioEvolucao({
           <p role="status" ref={destinatariosRef}>
             {`Ao publicar, este registro ficará visível para: ${rotuloAudiencia[audienciaInicial]}.`}
           </p>
-          <CaixaDeMarcacao
-            id={idAtencao}
-            className="min-h-0"
-            rotulo="Indicar necessidade de atenção"
-          />
+          <div className="flex flex-wrap items-center">
+            <CaixaDeMarcacao id={idAtencao} rotulo="Indicar necessidade de atenção" />
+            <DicaContextual dica="indicarAtencao" rotulo="Indicar necessidade de atenção" />
+          </div>
         </fieldset>
         {/* biome-ignore lint/a11y/useSemanticElements: idem. */}
         <p role="status" aria-live="polite">

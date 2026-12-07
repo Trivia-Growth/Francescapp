@@ -178,7 +178,7 @@ it('mantém criação bloqueada após consulta quando salvamento pode concluir d
     vi.fn(),
   );
   await vi.waitFor(() => expect(raiz.textContent).toContain('Adicionar objetivo'));
-  [...raiz.querySelectorAll('button')].find((b) => b.textContent === 'Conferir e liberar')?.click();
+  [...raiz.querySelectorAll('button')].find((b) => b.textContent === 'Continuar')?.click();
   await vi.waitFor(() =>
     expect(
       [...raiz.querySelectorAll('button')].find((b) => b.textContent === 'Adicionar objetivo')
@@ -254,10 +254,8 @@ it('impede reconhecimento de resultado de criação de outro paciente', async ()
     } as unknown as ServicoPlanoCuidado,
     vi.fn(),
   );
-  await vi.waitFor(() => expect(raiz.textContent).toContain('Conferir e liberar'));
-  const recuperar = [...raiz.querySelectorAll('button')].find(
-    (b) => b.textContent === 'Conferir e liberar',
-  );
+  await vi.waitFor(() => expect(raiz.textContent).toContain('Continuar'));
+  const recuperar = [...raiz.querySelectorAll('button')].find((b) => b.textContent === 'Continuar');
   recuperar?.click();
   await vi.waitFor(() => expect(raiz.textContent).toContain('outro paciente'));
   expect(raiz.textContent).not.toContain(outro);
@@ -364,8 +362,8 @@ it('mantém criação bloqueada após recarga quando confirmação da barreira f
     },
     vi.fn(),
   );
-  await vi.waitFor(() => expect(raiz.textContent).toContain('Conferir e liberar'));
-  [...raiz.querySelectorAll('button')].find((b) => b.textContent === 'Conferir e liberar')?.click();
+  await vi.waitFor(() => expect(raiz.textContent).toContain('Continuar'));
+  [...raiz.querySelectorAll('button')].find((b) => b.textContent === 'Continuar')?.click();
   await vi.waitFor(() => expect(raiz.textContent).toContain('Não foi possível conferir agora'));
   expect(
     [...raiz.querySelectorAll('button')].find((b) => b.textContent === 'Adicionar objetivo')
@@ -383,7 +381,7 @@ it('mantém criação bloqueada após recarga quando confirmação da barreira f
     },
     vi.fn(),
   );
-  await vi.waitFor(() => expect(raiz.textContent).toContain('Conferir e liberar'));
+  await vi.waitFor(() => expect(raiz.textContent).toContain('Continuar'));
   expect(
     [...raiz.querySelectorAll('button')].find((b) => b.textContent === 'Adicionar objetivo')
       ?.disabled,
@@ -430,12 +428,12 @@ it('preserva rascunho de revisão e impede abertura durante reconciliação', as
   )?.control;
   if (!(motivo instanceof HTMLTextAreaElement)) throw new Error('Motivo ausente');
   motivo.value = 'Rascunho';
-  expect(botao('Conferir e liberar')?.disabled).toBe(true);
-  botao('Conferir e liberar')?.click();
+  expect(botao('Continuar')?.disabled).toBe(true);
+  botao('Continuar')?.click();
   expect(ciclo.consultar).not.toHaveBeenCalled();
   expect(motivo.value).toBe('Rascunho');
   botao('Cancelar')?.click();
-  botao('Conferir e liberar')?.click();
+  botao('Continuar')?.click();
   botao('Revisar objetivo')?.click();
   expect(raiz.querySelector('form')).toBeNull();
   concluir({ epoca: 1, reserva: null, resultado_pendente: null });

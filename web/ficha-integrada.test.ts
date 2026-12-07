@@ -351,7 +351,7 @@ it('mostra à família só os dados do paciente vinculado', async () => {
   // Orientações (sem Mais seções — `destinosPrimarios` exige "visao" para dividir e família
   // não tem).
   expect([...document.querySelectorAll('[role="tab"]')].map((aba) => aba.textContent)).toEqual([
-    'Dados do paciente',
+    'Dados da pessoa acompanhada',
     'Diário',
     'Relatórios do cuidado',
     'Relatório do mês',

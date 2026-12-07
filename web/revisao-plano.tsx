@@ -308,7 +308,7 @@ export function RevisaoDoPlano({
                 onChange={(evento) => definirDias(evento.currentTarget.value)}
               />
               <Botao tipo="submit" aria-disabled={ocupada || Number(dias) === dados.intervalo_dias}>
-                Salvar cadência
+                Salvar intervalo
               </Botao>
             </form>
           ) : null}

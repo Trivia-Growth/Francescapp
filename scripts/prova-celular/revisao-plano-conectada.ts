@@ -301,7 +301,7 @@ try {
       await plano.getByLabel('Intervalo em dias').fill('31');
       const [ajuste] = await Promise.all([
         aguardarGravacao(),
-        plano.getByRole('button', { name: 'Salvar cadência' }).click(),
+        plano.getByRole('button', { name: 'Salvar intervalo' }).click(),
       ]);
       assert.equal(ajuste.status(), 200, await ajuste.text());
       await expect(plano.getByText('Cadência atualizada.')).toBeVisible();

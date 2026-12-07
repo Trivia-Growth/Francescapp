@@ -87,7 +87,7 @@ test('agenda do profissional Ã© removida da casca ao mudar o perfil na revalidaÃ
 
   profissional = false;
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-  await expect(page.getByRole('heading', { name: 'Pessoas acompanhadas', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Casos', level: 1 })).toBeVisible();
   await expect(agenda).toBeHidden();
   await expect(agenda).toBeEmpty();
   await expect(page.locator('.francescato-agenda')).toHaveCount(0);

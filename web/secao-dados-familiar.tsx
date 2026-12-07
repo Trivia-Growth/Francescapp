@@ -1,4 +1,4 @@
-/* Dados do paciente vistos pela conta de família, reconstruído em React sobre a ilha
+/* Dados da pessoa acompanhada vistos pela conta de família, reconstruído em React sobre a ilha
  * (`web/ponte/ilha.ts`).
  *
  * O contrato exportado não muda: `montarDadosFamiliar(raiz, pacienteId, servico,
@@ -78,7 +78,7 @@ export function TelaDadosFamiliar({
 
   return (
     <div className="grid min-w-0 gap-sistema-4">
-      <h2 className="m-0 font-sans text-secao">Dados do paciente</h2>
+      <h2 className="m-0 font-sans text-secao">Dados da pessoa acompanhada</h2>
       {/* biome-ignore lint/a11y/useSemanticElements: `role="status"` em `<p>` é o gancho que as telas e as provas já usam. */}
       <p
         role="status"

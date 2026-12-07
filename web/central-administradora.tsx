@@ -1,3 +1,5 @@
+import { dicasDeUso } from './dicas-de-uso.js';
+import { DicaContextual } from './componentes/ui/dica-contextual.js';
 import { NumeroContado } from './componentes/ui/numero-contado.js';
 import {
   ArrowRight,
@@ -165,9 +167,21 @@ function PainelAtencao({
             </span>
           ) : null}
         </Titulo>
-        <a className="francescato-link" href="#administracao/configuracao">
-          <SlidersHorizontal size={16} aria-hidden="true" /> Ajustar regra
-        </a>
+        <DicaContextual
+          dica="pedemAtencao"
+          rotulo="Pedem atenção"
+          texto={
+            dados
+              ? dicasDeUso.pedemAtencao.replace('7 dias', `${dados.dias_sem_registro} dias`)
+              : undefined
+          }
+        />
+        <span className="inline-flex flex-wrap items-center">
+          <a className="francescato-link" href="#administracao/configuracao">
+            <SlidersHorizontal size={16} aria-hidden="true" /> Ajustar regra
+          </a>
+          <DicaContextual dica="ajustarRegra" rotulo="Ajustar regra" />
+        </span>
       </header>
       {dados ? (
         <p className="francescato-escopo">
@@ -264,7 +278,7 @@ function LinhaCarga({
       <td data-rotulo="Casos">{casos}</td>
       <td data-rotulo="Em atenção">{emAtencao}</td>
       <td data-rotulo="Pendência vencida">{pendencias ?? '—'}</td>
-      <td data-rotulo="Carga ponderada">{carga?.toLocaleString('pt-BR') ?? '—'}</td>
+      <td data-rotulo="Peso dos casos">{carga?.toLocaleString('pt-BR') ?? '—'}</td>
     </tr>
   );
 }
@@ -288,6 +302,18 @@ function CargaPorResponsavel({
         <Titulo id="central-carga">
           <Users size={20} aria-hidden="true" /> Carga por Case Manager
         </Titulo>
+        <DicaContextual
+          dica="cargaResponsavel"
+          rotulo="Carga por Case Manager"
+          texto={
+            pesos
+              ? dicasDeUso.cargaResponsavel.replace(
+                  'leve 1, moderado 2, intenso 3',
+                  `baixa ${pesos.baixa}, moderada ${pesos.moderada}, intensiva ${pesos.intensiva}`,
+                )
+              : undefined
+          }
+        />
       </header>
       {pesos ? (
         <p className="text-meta text-sistema-texto-secundario">
@@ -307,7 +333,7 @@ function CargaPorResponsavel({
               <th scope="col">Casos</th>
               <th scope="col">Em atenção</th>
               <th scope="col">Pendência vencida</th>
-              <th scope="col">Carga ponderada</th>
+              <th scope="col">Peso dos casos</th>
             </tr>
           </thead>
           <tbody>
@@ -364,6 +390,10 @@ function PainelOperacao({
         quantidade: dados.casos.por_etapa?.[etapa] ?? 0,
       }))
     : null;
+  const semEtapa =
+    dados && etapas
+      ? dados.casos.total - etapas.reduce((soma, item) => soma + item.quantidade, 0)
+      : 0;
   const maiorEtapa = etapas ? Math.max(1, ...etapas.map((e) => e.quantidade)) : 1;
   const Detalhe = Titulo === 'h2' ? 'h3' : 'h4';
   return (
@@ -447,9 +477,12 @@ function PainelOperacao({
         <div className="central-detalhes" data-com-etapas={etapas ? '' : undefined}>
           {etapas ? (
             <section className="francescato-painel central-etapas" aria-labelledby="central-etapas">
-              <Detalhe id="central-etapas">
-                <ClipboardList size={20} aria-hidden="true" /> Casos por etapa
-              </Detalhe>
+              <div className="flex flex-wrap items-center">
+                <Detalhe id="central-etapas">
+                  <ClipboardList size={20} aria-hidden="true" /> Casos por etapa
+                </Detalhe>
+                <DicaContextual dica="casosPorEtapa" rotulo="Casos por etapa" />
+              </div>
               <ul>
                 {etapas.map(({ etapa, quantidade }) => (
                   <li key={etapa}>
@@ -463,6 +496,13 @@ function PainelOperacao({
                     <strong>{quantidade}</strong>
                   </li>
                 ))}
+                {semEtapa > 0 ? (
+                  <li>
+                    <span>Sem etapa</span>
+                    <span />
+                    <strong>{semEtapa}</strong>
+                  </li>
+                ) : null}
               </ul>
             </section>
           ) : null}
