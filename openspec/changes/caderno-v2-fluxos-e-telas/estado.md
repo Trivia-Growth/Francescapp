@@ -11,7 +11,7 @@
 - #314: Vitest `financeiro-fechar-mes` 6/6 + `financeiro-receita` 8/8; capturas `fin04-*`.
 - #317: Vitest 17/17; capturas `adm04-*`.
 - #318: Vitest 17/17 e 35/35; **prova conectada** `equipe-caso-conectada.sh` → ok (recarga em `#paciente/<id>/equipe` como CM abre a seção; concessão sem diálogo; negativas Família/caso alheio 403 auditadas); capturas `cm04-depois-*`.
-- #322: Vitest das telas afetadas (diário 14/14, fechar-mes 14/14, listas 33/33, demais 110/110); capturas `tra09-*`.
+- #322: Vitest das telas afetadas (diário 14/14, fechar-mes 14/14, listas 33/33, demais 110/110); capturas `tra09-*`. Após integrar a main, a prova da Carteira passou 8/8 com Node 22 ao restringir a asserção de estado vazio à tela React. A redação nova também coincidia com um elemento oculto da casca antiga.
 - #325: Vitest `ficha-paciente` 29/29, `componentes/ui` 106/106; Playwright família 15/15 (bancada dev); capturas `fam01-*`, `i21-*`.
 - #326: Vitest `diario` 15/15; capturas `diario-*`.
 - #327: Vitest 52/52 (teste com `requestSubmit` falha no `index.html` anterior); sem captura (depende da casca com sessão).

@@ -61,7 +61,8 @@ const erroDaLista = () =>
   casos()
     .queryAllByRole('alert')
     .find((alerta) => alerta.textContent?.startsWith('Não foi possível consultar os casos.'));
-const vazio = () => casos().queryByText(/^Nenhum caso nesta página/);
+const vazio = () =>
+  casos().queryByText(/^Nenhum caso nesta página/, { selector: '.francescato-casos-resultados p' });
 
 function irPara(hash: string) {
   window.history.pushState(null, '', hash);
