@@ -9,6 +9,7 @@ import {
   conteudoDiarioSchema,
   conteudoEvolucaoDiarioSchema,
   conteudoRelatoDiarioSchema,
+  dataDoDiarioNoFuturo,
   justificativaDiarioSchema,
   registroDiarioSchema,
   respostaDiarioPrivadaSchema,
@@ -112,6 +113,8 @@ export async function operarDiarioNativo(
       const validado = salvarRegistroDiarioSchema.safeParse(corpo);
       if (!validado.success) return erro('entrada_invalida');
       salvar = validado.data;
+      // A1: data futura é recusada antes da autorização, como as demais validações.
+      if (dataDoDiarioNoFuturo(salvar.conteudo)) return erro('entrada_invalida');
       // Criar e revisar são caminhos distintos: versão zero sem identificador, revisão com ele.
       diarioId =
         salvar.versao_esperada === 0

@@ -50,6 +50,7 @@ import type {
   RegistroDiario,
   SalvarRegistroDiario,
 } from '../packages/contracts/src/diario.ts';
+import { limiteDataAcontecimentoDiario } from '../packages/contracts/src/diario.ts';
 import { relatoTextualSchema } from '../packages/contracts/src/relato-textual.ts';
 import { exigeNovoAcesso, mensagemFalha } from './api.js';
 import { mensagemFalhaFamilia } from './tom-familia.js';
@@ -305,6 +306,12 @@ function FormularioRelatoFamiliar({
       (dataEl?.value ? descricaoEl : dataEl)?.focus();
       return;
     }
+    if (resultado.data.dataAcontecimento > limiteDataAcontecimentoDiario()) {
+      if (detalhesData.current) detalhesData.current.open = true;
+      definirErroData('A data não pode ser depois de hoje.');
+      dataEl?.focus();
+      return;
+    }
     definirEnviando(estado);
     onEstadoEnviandoMudar(true);
     definirAviso(
@@ -402,6 +409,7 @@ function FormularioRelatoFamiliar({
             placeholder="ex.: dd/mm/aaaa"
             required
             defaultValue={conteudoExistente?.dataAcontecimento}
+            erro={erroData}
           />
           <AreaTexto
             id={idDescricao}
@@ -559,7 +567,11 @@ function FormularioEvolucao({
     const area = controleSintese(no, idBase, 'area');
     const atividade = controleSintese(no, idBase, 'atividade');
     const novosErros: ValoresSintese = {
-      data: data?.value ? undefined : 'Informe a data do atendimento.',
+      data: !data?.value
+        ? 'Informe a data do atendimento.'
+        : data.value > limiteDataAcontecimentoDiario()
+          ? 'A data do atendimento não pode ser depois de hoje.'
+          : undefined,
       area: area?.value.trim() ? undefined : 'Informe a área do atendimento.',
       atividade:
         estado === 'publicado' && !atividade?.value.trim()
