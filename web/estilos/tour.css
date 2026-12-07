@@ -1,43 +1,53 @@
-/* J13 (FR-111): tour de primeiro acesso. Só o conteúdo dos passos; a moldura é o `Dialogo`.
-   Tokens do sistema, sem literal de cor. Animação sutil de entrada do passo, desligada sob
-   `prefers-reduced-motion`. */
-.tour-corpo {
-  display: grid;
-  gap: var(--espaco-3);
+/* Dá espaço para erguer o último bloco acima do balão mesmo no fim da tela. */
+body:has(.tour-balao)::after {
+  display: block;
+  block-size: 45vh;
+  content: "";
 }
 
-.tour-contagem {
-  margin: 0;
-  color: var(--muted);
-  font-family: var(--font-sans, "DM Sans", system-ui, sans-serif);
-  font-size: 0.8125rem;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+/* O alvo precisa estar pintado quando o recorte aparece. */
+body:has(.tour-balao) :is(#ficha-view, #lista-view, #home-view):not([hidden]) {
+  animation: none;
 }
 
-.tour-pontos {
-  display: flex;
-  gap: var(--espaco-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
+.tour-fundo {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  overflow: hidden;
+  pointer-events: auto;
 }
 
-.tour-pontos li {
-  inline-size: 1.5rem;
-  block-size: 3px;
-  border-radius: 2px;
-  background: var(--line);
-  transition: background-color var(--movimento-controle, 180ms) ease-out;
+.tour-recorte {
+  position: absolute;
+  border-radius: var(--radius-dialogo);
+  box-shadow: 0 0 0 2px var(--ouro-fosco), 0 0 0 200vmax
+    color-mix(in srgb, var(--color-francescato-tinta) 62%, transparent);
 }
 
-.tour-pontos li[data-estado="feito"],
-.tour-pontos li[data-estado="atual"] {
-  background: var(--ouro-fosco);
+.tour-seta {
+  position: fixed;
+  z-index: 92;
+  width: 12px;
+  height: 12px;
+  background: var(--color-francescato-papel);
+  transform: translate(-50%, -50%) rotate(45deg);
+  pointer-events: none;
 }
 
-.tour-pontos li[data-estado="atual"] {
-  background: var(--primary);
+.tour-balao {
+  position: fixed;
+  z-index: 91;
+  box-sizing: border-box;
+  width: min(24rem, calc(100% - 24px));
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--espaco-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-dialogo);
+  background: var(--color-francescato-papel);
+  color: var(--ink);
+  box-shadow: var(--sombra-modal);
 }
 
 .tour-passo {
@@ -45,41 +55,44 @@
   gap: var(--espaco-2);
 }
 
-.tour-titulo {
+.tour-contagem,
+.tour-titulo,
+.tour-texto {
   margin: 0;
-  color: var(--ink);
-  font-family: "Cormorant Garamond", Georgia, serif;
+}
+
+.tour-contagem {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.tour-titulo {
+  font-family: var(--font-serifada);
   font-size: 1.5rem;
   font-weight: 600;
   line-height: 1.2;
 }
 
-.tour-titulo:focus-visible {
-  outline: var(--espessura-foco, 2px) solid var(--foco);
-  outline-offset: var(--recuo-foco, 2px);
-  border-radius: 2px;
-}
-
 .tour-texto {
-  margin: 0;
-  color: var(--ink);
-  font-size: 0.9375rem;
-  line-height: 1.55;
+  font-size: 1rem;
+  line-height: 1.5;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .tour-passo {
-    animation: tour-entrada 220ms ease-out both;
-  }
+.tour-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--espaco-2);
+  margin-top: var(--espaco-3);
 }
 
-@keyframes tour-entrada {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
+.tour-acoes > :first-child {
+  margin-inline-end: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tour-acoes button {
+    transition: none;
   }
 }

@@ -2,20 +2,26 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { chromium, expect, type Page } from '@playwright/test';
+import { criarCifraAutenticada } from '../../supabase/functions/_shared/cifra-autenticada.ts';
 import { criarSessaoFicticia } from '../paridade-edge/sessao-ficticia.ts';
 import { pessoa, sessao } from '../paridade-edge/tipos.ts';
 
 // J13 (FR-111): tour de primeiro acesso na pilha local real, por perfil, com o servidor
 // escolhendo o tour, a marca valendo por pessoa (outro aparelho não vê de novo) e as negativas.
-const supabaseUrl = 'http://127.0.0.1:55421';
-const origem = 'http://localhost:55427';
-assert.equal(process.env.FFCM_SUPABASE_URL, supabaseUrl);
+const supabaseUrl = process.env.FFCM_SUPABASE_URL;
+const porta = process.env.FFCM_SERVIDOR_LOCAL_PORTA;
+const projeto = process.env.FFCM_PILHA_PROJETO;
+assert.ok(supabaseUrl && porta && projeto);
+assert.match(supabaseUrl, /^http:\/\/127\.0\.0\.1:554\d\d$/);
+assert.match(projeto, /^ffcmapp(?:-[a-z0-9-]+)?$/);
+const origem = `http://localhost:${porta}`;
 const anon = process.env.FFCM_SUPABASE_ANON_KEY;
 const segredoJwt = process.env.FFCM_PROVA_JWT_SECRET;
 const saida = process.env.FFCM_TOUR_CAPTURAS;
 assert.ok(anon && segredoJwt && saida);
 const fluxo = 'AAAAAAAAAAAAAAAAAAAAAA';
 const p31 = '40000000-0000-4000-8000-000000000031';
+const p32 = '40000000-0000-4000-8000-000000000032';
 const admin = pessoa(1);
 const sql = (entrada: string) =>
   execFileSync(
@@ -23,7 +29,7 @@ const sql = (entrada: string) =>
     [
       'exec',
       '-i',
-      'supabase_db_ffcmapp',
+      `supabase_db_${projeto}`,
       'psql',
       '-XAtq',
       '-U',
@@ -40,6 +46,45 @@ const marca = (n: number) =>
     `select chave || ':' || valor from identidade.preferencia_usuario where usuario_id='${pessoa(n)}' order by chave`,
   );
 
+async function prepararAcompanhamentoFicticio() {
+  const chave = (sufixo: 'fixture-v1' | 'fixture-hmac') =>
+    new Uint8Array(
+      Buffer.from(
+        sql(
+          `select decrypted_secret from vault.decrypted_secrets where name='ffcmapp.cifra.${sufixo}'`,
+        ),
+        'base64',
+      ),
+    );
+  const cifra = criarCifraAutenticada({
+    keyIdAtiva: 'fixture-v1',
+    chavesDeCifra: { 'fixture-v1': chave('fixture-v1') },
+    chaveHmac: chave('fixture-hmac'),
+  });
+  const cifrar = async (registro_id: string, campo: string, valor: string) =>
+    JSON.stringify(
+      await cifra.cifrar(valor, { tabela: 'cadastro.paciente', registro_id, campo, formato: 1 }),
+    ).replaceAll("'", "''");
+  const [nomeA, nomeB, nascimento] = await Promise.all([
+    cifrar(p31, 'nome', 'Gabriel Fictício'),
+    cifrar(p32, 'nome', 'Marina Fictícia'),
+    cifrar(p31, 'data_nascimento', '1948-03-12'),
+  ]);
+  sql(`
+    begin;
+    set local session_replication_role = replica;
+    update cadastro.paciente set nome_cifrado='${nomeA}', data_nascimento_cifrada='${nascimento}' where id='${p31}';
+    update cadastro.paciente set nome_cifrado='${nomeB}' where id='${p32}';
+    set local session_replication_role = origin;
+    insert into identidade.configuracao_sistema (id, chave, valor, tipo, rotulo, exposicao)
+      select gen_random_uuid(), chave, 'true', 'booleano', 'Fixture J13', 'servidor'
+      from unnest(array['ffcm.portal_familia.ativo', 'ffcm.diario.ativo', 'ffcm.documentos.ativo',
+        'ffcm.agenda_caso.ativo', 'ffcm.plano.ativo', 'ffcm.financeiro.ativo']) chave
+      on conflict (chave) do update set valor=excluded.valor;
+    commit;
+  `);
+}
+
 const navegador = await chromium.launch();
 type Modo = 'google' | 'interno';
 
@@ -55,6 +100,7 @@ async function abrir(n: number, modo: Modo, largura: number) {
   const contexto = await navegador.newContext({
     serviceWorkers: 'block',
     viewport: { width: largura, height: largura === 390 ? 844 : 900 },
+    reducedMotion: largura === 390 ? 'reduce' : 'no-preference',
     locale: 'pt-BR',
     timezoneId: 'America/Sao_Paulo',
   });
@@ -97,11 +143,11 @@ async function semRolagemLateral(pagina: Page) {
 }
 
 const rotulos = {
-  administrador: { id: 'administradora', passos: 4, titulo: 'Primeiros passos na coordenação' },
-  case_manager: { id: 'case-manager', passos: 3, titulo: 'Primeiros passos como Case Manager' },
-  profissional: { id: 'profissional', passos: 3, titulo: 'Primeiros passos no plantão' },
-  financeiro: { id: 'financeiro', passos: 3, titulo: 'Primeiros passos no financeiro' },
-  familia: { id: 'familia', passos: 4, titulo: 'Boas-vindas ao acompanhamento' },
+  administrador: { id: 'administradora', titulo: 'Primeiros passos na coordenação' },
+  case_manager: { id: 'case-manager', titulo: 'Primeiros passos como Case Manager' },
+  profissional: { id: 'profissional', titulo: 'Primeiros passos no plantão' },
+  financeiro: { id: 'financeiro', titulo: 'Primeiros passos no financeiro' },
+  familia: { id: 'familia', titulo: 'Boas-vindas ao acompanhamento' },
 } as const;
 
 /** Passa pelo tour inteiro pelo teclado, captura o primeiro e o último passo e encerra. */
@@ -112,7 +158,7 @@ async function percorrer(
   como: 'concluir' | 'pular',
   capturar: boolean,
 ) {
-  const { id, passos, titulo } = rotulos[tour];
+  const { id, titulo } = rotulos[tour];
   const dialogo = pagina.getByRole('dialog', { name: titulo });
   await expect(dialogo).toBeVisible();
   // O Radix esconde o resto da página aos leitores de tela enquanto o diálogo está aberto.
@@ -121,7 +167,71 @@ async function percorrer(
       [...document.body.children].some((no) => no.getAttribute('aria-hidden') === 'true'),
     ),
   );
-  await expect(pagina.getByText(`Passo 1 de ${passos}`)).toBeVisible();
+  const contagem = dialogo.locator('.tour-contagem');
+  await expect(
+    contagem,
+    `${tour} ${largura}px deve ter pelo menos cinco alvos na fixture`,
+  ).toHaveText(/de [5-8]$/);
+  async function conferirDestaque() {
+    await expect
+      .poll(() =>
+        pagina.evaluate(() => {
+          const recorte = document.querySelector<HTMLElement>('.tour-recorte');
+          const balao = document.querySelector<HTMLElement>('.tour-balao');
+          const seletor = recorte?.dataset.alvo;
+          if (!seletor || !recorte || !balao) return false;
+          const alvo = [...document.querySelectorAll<HTMLElement>(seletor)].find((elemento) =>
+            elemento.checkVisibility({ visibilityProperty: true }),
+          );
+          if (!alvo) return false;
+          const a = alvo.getBoundingClientRect();
+          const b = balao.getBoundingClientRect();
+          const r = recorte.getBoundingClientRect();
+          const seta = document.querySelector<HTMLElement>('.tour-seta');
+          const cobre =
+            r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top;
+          const alvoInferior = Boolean(alvo.closest('.casca-barra-movel'));
+          const topoFixo =
+            innerWidth <= 760
+              ? (document.querySelector('.casca-topbar')?.getBoundingClientRect().bottom ?? 0)
+              : 0;
+          const cabeAcima = a.height + 32 <= b.top - topoFixo;
+          const cobreAlvo =
+            a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+          const faixa =
+            innerWidth <= 760
+              ? document.querySelector('.casca-barra-movel')?.getBoundingClientRect().top ||
+                innerHeight
+              : innerHeight;
+          const valido =
+            !cobre &&
+            r.width >= Math.min(a.width, innerWidth) - 1 &&
+            r.height > 0 &&
+            r.top < innerHeight &&
+            (!alvo.matches('section[aria-labelledby="central-atencao"]') ||
+              r.height >= a.height - 1) &&
+            b.top >= 0 &&
+            b.bottom <= innerHeight &&
+            (!cobreAlvo || (!alvoInferior && !cabeAcima)) &&
+            Boolean(seta?.dataset.lado) &&
+            getComputedStyle(recorte).boxShadow !== 'none' &&
+            (innerWidth > 760 || Math.abs(faixa - b.bottom - 12) < 2);
+          return valido
+            ? 'ok'
+            : JSON.stringify({
+                seletor,
+                a: a.toJSON(),
+                b: b.toJSON(),
+                r: r.toJSON(),
+                cabeAcima,
+                faixa,
+                lado: seta?.dataset.lado,
+              });
+        }),
+      )
+      .toBe('ok');
+  }
+  await conferirDestaque();
   // Foco inicial no "Próximo", dentro do diálogo; o fundo fica inerte.
   await expect(pagina.getByRole('button', { name: 'Próximo' })).toBeFocused();
   assert.ok(
@@ -142,9 +252,18 @@ async function percorrer(
       path: join(saida ?? '', `tour-${id}-passo1-${largura}.png`),
       animations: 'disabled',
     });
-  for (let i = 1; i < passos; i++) {
-    await pagina.keyboard.press('Enter');
-    await expect(pagina.getByText(`Passo ${i + 1} de ${passos}`)).toBeVisible();
+  const tituloPasso = dialogo.locator('.tour-titulo');
+  for (let i = 1; (await dialogo.locator('[data-acao="tour-proximo"]').count()) > 0; i++) {
+    assert.ok(i < 8, `Roteiro de ${tour} não chegou ao botão de conclusão`);
+    const anterior = await tituloPasso.innerText();
+    await pagina.keyboard.press('ArrowRight');
+    await expect(tituloPasso).not.toHaveText(anterior);
+    if (i === 1 && tour === 'administrador') {
+      const salvo = await tituloPasso.innerText();
+      await pagina.reload();
+      await expect(tituloPasso).toHaveText(salvo);
+    }
+    await conferirDestaque();
   }
   if (capturar)
     await pagina.screenshot({
@@ -152,11 +271,7 @@ async function percorrer(
       animations: 'disabled',
     });
   if (como === 'pular') await pagina.keyboard.press('Escape');
-  else
-    await pagina
-      .getByRole('button', { name: /^(?!Voltar|Pular).*/ })
-      .last()
-      .click();
+  else await dialogo.locator('[data-acao="tour-concluir"]').click();
   await expect(dialogo).toHaveCount(0);
 }
 
@@ -173,18 +288,6 @@ try {
     await expect(pagina.getByRole('dialog')).toHaveCount(0);
     assert.equal(marca(1), '');
     assert.deepEqual(falhas, []);
-    await contexto.close();
-  }
-  // Com o interruptor desligado, a Família já mostra o aviso de serviço ao fundo: é da bancada
-  // (conta fictícia sem caso vinculado), não do tour.
-  {
-    const { contexto, pagina, direto } = await abrir(6, 'interno', 1440);
-    const lista = await direto('/api/familiar/pacientes');
-    assert.ok(lista.status() >= 400, `lista familiar ${lista.status()}`);
-    await pagina.goto(`${origem}/`);
-    await expect(pagina.getByText('Serviço temporariamente indisponível')).toBeVisible();
-    await expect(pagina.getByRole('dialog')).toHaveCount(0);
-    console.log(`FUNDO_FAMILIA_SEM_TOUR status=${lista.status()}`);
     await contexto.close();
   }
   sql(`update identidade.configuracao_sistema set valor='true' where chave='ffcm.tour.ativo'`);
@@ -243,6 +346,8 @@ try {
     await pagina.goto(`${origem}/#regras`);
     await pagina.getByRole('button', { name: 'Rever o tour' }).click();
     await expect(pagina.getByRole('dialog', { name: rotulos.administrador.titulo })).toBeVisible();
+    await expect(pagina.locator('html')).not.toHaveAttribute('data-transicao', '');
+    await expect(pagina.locator('#central-atencao .central-contagem')).toBeVisible();
     if (largura === 1440)
       await pagina.screenshot({
         path: join(saida, 'tour-administradora-revisao-1440.png'),
@@ -250,6 +355,7 @@ try {
       });
     await pagina.getByRole('button', { name: 'Fechar' }).click();
     await expect(pagina.getByRole('dialog')).toHaveCount(0);
+    await expect(pagina).toHaveURL(/#regras$/);
     assert.equal(marca(1), 'tour.administrador:concluido');
     assert.deepEqual(falhas, []);
     await contexto.close();
@@ -298,10 +404,12 @@ try {
   }
 
   // Família: tom acolhedor, conclui sem navegar.
+  await prepararAcompanhamentoFicticio();
   for (const largura of [390, 1440]) {
     sql(`delete from identidade.preferencia_usuario where usuario_id='${pessoa(6)}'`);
     const { contexto, pagina, falhas, direto } = await abrir(6, 'interno', largura);
     assert.equal((await (await direto('/api/tour')).json()).dados.tour, 'familia');
+    assert.equal((await direto('/api/familiar/pacientes')).status(), 200);
     await pagina.goto(`${origem}/`);
     await percorrer(pagina, 'familia', largura, 'concluir', true);
     await expect.poll(() => marca(6)).toBe('tour.familia:concluido');
@@ -322,7 +430,7 @@ try {
     assert.equal((await (await direto('/api/tour')).json()).dados.tour, 'financeiro');
     await pagina.goto(`${origem}/#administracao/financeiro/valores`);
     await percorrer(pagina, 'financeiro', largura, 'concluir', true);
-    await expect(pagina).toHaveURL(/#administracao\/financeiro\/valores$/);
+    await expect(pagina).toHaveURL(/#administracao\/financeiro\/mensal$/);
     assert.match(marca(2), /tour\.financeiro:concluido/);
     assert.deepEqual(falhas, []);
     await contexto.close();

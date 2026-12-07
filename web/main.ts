@@ -159,6 +159,7 @@ function iniciarTour(atual: { session_id: string; usuario: { id: string } }): vo
   controleTour ??= import('./tour-montagem.js').then((m) => m.criarControleTourNoCorpo());
   void controleTour.then((controle) =>
     controle.iniciar(`${atual.usuario.id}|${atual.session_id}`, {
+      usuario: atual.usuario.id,
       servico: {
         consultar: (sinal) => api.consultarTour(sinal),
         marcar: (acao, sinal) => api.marcarTour(acao, sinal),
