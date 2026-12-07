@@ -26,7 +26,13 @@ type Item = { pacienteId: string; caso: string; registro: RegistroTarefaCuidado;
 type Leitura =
   | { estado: 'carregando' }
   | { estado: 'erro'; erro: unknown }
-  | { estado: 'pronto'; itens: Item[]; parcial: boolean };
+  | {
+      estado: 'pronto';
+      itens: Item[];
+      parcial: boolean;
+      pagina: number;
+      temSeguinte: boolean;
+    };
 
 /** Casos com tarefa atribuída lidos por vez; a lista do servidor já vem limitada. */
 const LIMITE_CASOS = 12;
@@ -45,8 +51,15 @@ export function PainelMinhasTarefas({
 }: PropsMinhasTarefas) {
   const [leitura, definirLeitura] = useState<Leitura>({ estado: 'carregando' });
   const [tentativa, definirTentativa] = useState(0);
+  const [paginaPedida, definirPagina] = useState(0);
+  const titulo = useRef<HTMLHeadingElement>(null);
   const portas = useRef({ lerMinhas, lerTarefas, lerCasos, acessoPerdido });
   portas.current = { lerMinhas, lerTarefas, lerCasos, acessoPerdido };
+
+  function trocarPagina(pagina: number) {
+    titulo.current?.focus();
+    definirPagina(pagina);
+  }
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `tentativa` é o gatilho de recarga.
   useEffect(() => {
@@ -61,8 +74,18 @@ export function PainelMinhasTarefas({
         ids.add(tarefa_id);
         porCaso.set(paciente_id, ids);
       }
-      const casos = [...porCaso.keys()].slice(0, LIMITE_CASOS);
-      if (!casos.length) return { itens: [], parcial: false };
+      const todosOsCasos = [...porCaso.keys()];
+      // O repasse tem ID de tarefa igual ao caso. Coloque esses casos antes do corte de leitura.
+      if (conduzCadastro)
+        todosOsCasos.sort(
+          (a, b) => Number(porCaso.get(b)?.has(b)) - Number(porCaso.get(a)?.has(a)),
+        );
+      const ultimaPagina = Math.max(0, Math.ceil(todosOsCasos.length / LIMITE_CASOS) - 1);
+      const pagina = Math.min(paginaPedida, ultimaPagina);
+      const inicio = pagina * LIMITE_CASOS;
+      const casos = todosOsCasos.slice(inicio, inicio + LIMITE_CASOS);
+      const temSeguinte = pagina < ultimaPagina;
+      if (!casos.length) return { itens: [], parcial: false, pagina, temSeguinte };
       const [nomes, ...leituras] = await Promise.all([
         portas.current.lerCasos(signal).then(
           (dados) => new Map(dados.casos.map((caso) => [caso.paciente_id, caso])),
@@ -96,7 +119,9 @@ export function PainelMinhasTarefas({
       itens.sort((a, b) => a.registro.tarefa.prazo.localeCompare(b.registro.tarefa.prazo));
       return {
         itens,
-        parcial: porCaso.size > casos.length || leituras.some(({ falhou }) => falhou),
+        parcial: leituras.some(({ falhou }) => falhou),
+        pagina,
+        temSeguinte,
       };
     })().then(
       (dados) => {
@@ -112,11 +137,16 @@ export function PainelMinhasTarefas({
       },
     );
     return () => controle.abort();
-  }, [tentativa]);
+  }, [conduzCadastro, paginaPedida, tentativa]);
 
   return (
     <section className="grid min-w-0 gap-sistema-3" aria-labelledby="minhas-tarefas-titulo">
-      <h3 id="minhas-tarefas-titulo" className="m-0 flex items-center gap-sistema-2 text-item">
+      <h3
+        id="minhas-tarefas-titulo"
+        ref={titulo}
+        tabIndex={-1}
+        className="m-0 flex items-center gap-sistema-2 text-item"
+      >
         <ClipboardList size={18} aria-hidden="true" /> Minhas tarefas
       </h3>
       {leitura.estado === 'carregando' ? (
@@ -136,10 +166,17 @@ export function PainelMinhasTarefas({
           <Botao peso="secundario" aoAtivar={() => definirTentativa((valor) => valor + 1)}>
             Tentar novamente
           </Botao>
+          {paginaPedida > 0 ? (
+            <Botao peso="discreto" aoAtivar={() => trocarPagina(0)}>
+              Primeiras tarefas
+            </Botao>
+          ) : null}
         </div>
       ) : !leitura.itens.length ? (
         <p className="m-0 text-(length:--texto-1) text-texto-suave">
-          Nenhuma tarefa em aberto atribuída a você.
+          {leitura.pagina > 0 || leitura.temSeguinte || leitura.parcial
+            ? 'Nenhuma tarefa em aberto nesta página.'
+            : 'Nenhuma tarefa em aberto atribuída a você.'}
         </p>
       ) : (
         <ul className="m-0 grid list-none gap-sistema-2 p-0">
@@ -165,6 +202,20 @@ export function PainelMinhasTarefas({
           ))}
         </ul>
       )}
+      {leitura.estado === 'pronto' && (leitura.pagina > 0 || leitura.temSeguinte) ? (
+        <div className="flex flex-wrap gap-sistema-2">
+          {leitura.pagina > 0 ? (
+            <Botao peso="discreto" aoAtivar={() => trocarPagina(leitura.pagina - 1)}>
+              Tarefas anteriores
+            </Botao>
+          ) : null}
+          {leitura.temSeguinte ? (
+            <Botao peso="secundario" aoAtivar={() => trocarPagina(leitura.pagina + 1)}>
+              Mais tarefas
+            </Botao>
+          ) : null}
+        </div>
+      ) : null}
       {leitura.estado === 'pronto' && leitura.parcial ? (
         <p className="m-0 text-(length:--texto-1) text-texto-suave">
           Parte das suas tarefas não pôde ser mostrada agora. Veja a seção Tarefas de cada caso.

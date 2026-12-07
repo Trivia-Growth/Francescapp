@@ -205,6 +205,42 @@ it('Minhas tarefas lista só as atribuídas em aberto, por prazo, com link para 
   ).toBe(`#paciente/${caso}/tarefas`);
 });
 
+it('o repasse do CM aparece na primeira página mesmo quando vem após o limite de casos', async () => {
+  const comuns = Array.from({ length: 13 }, (_, indice) => ({
+    paciente_id: `20000000-0000-4000-8000-${String(indice + 1).padStart(12, '0')}`,
+    tarefa_id: `30000000-0000-4000-8000-${String(indice + 1).padStart(12, '0')}`,
+  }));
+  const novoCaso = '40000000-0000-4000-8000-000000000037';
+  const repasse = { paciente_id: novoCaso, tarefa_id: novoCaso };
+  const titulo = 'Completar o cadastro do caso';
+  const lerTarefas = vi.fn(async (id: string) => {
+    if (id === novoCaso) return [registro(id, { descricao: titulo })];
+    const comum = comuns.find(({ paciente_id }) => paciente_id === id);
+    return comum ? [registro(comum.tarefa_id, { descricao: `Tarefa de ${id}` })] : [];
+  });
+  render(
+    <PainelMinhasTarefas
+      conduzCadastro
+      lerMinhas={vi.fn().mockResolvedValue({ tarefas: [...comuns, repasse] })}
+      lerTarefas={lerTarefas}
+      lerCasos={vi.fn().mockResolvedValue({
+        casos: [{ paciente_id: novoCaso, paciente_nome: 'Caso fictício F2', papel: 'titular' }],
+      })}
+      acessoPerdido={vi.fn()}
+    />,
+  );
+
+  expect((await screen.findByRole('link', { name: titulo })).getAttribute('href')).toBe(
+    `#paciente/${novoCaso}/cadastro-guiado`,
+  );
+  expect(lerTarefas).toHaveBeenCalledTimes(12);
+  fireEvent.click(screen.getByRole('button', { name: 'Mais tarefas' }));
+  await screen.findByRole('link', { name: `Tarefa de ${comuns[12]?.paciente_id}` });
+  expect(lerTarefas).toHaveBeenCalledTimes(14);
+  fireEvent.click(screen.getByRole('button', { name: 'Tarefas anteriores' }));
+  await screen.findByRole('link', { name: titulo });
+});
+
 it('Minhas tarefas vazio não lê tarefas de caso nenhum', async () => {
   const lerTarefas = vi.fn();
   render(
