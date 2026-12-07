@@ -1,4 +1,11 @@
 import {
+  caminhoAvisosAparelho,
+  type EstadoAvisosAparelho,
+  estadoAvisosAparelhoSchema,
+  type PedidoAvisosAparelho,
+  pedidoAvisosAparelhoSchema,
+} from '../packages/contracts/src/avisos-aparelho.js';
+import {
   blocosFichaSchema,
   caminhosTelaFicha,
   type NomeBlocoSobDemanda,
@@ -620,6 +627,12 @@ const rotas = {
     entrada: z.object({ cursor: z.string().min(1).max(400).optional() }).strict(),
     saida: feedPortalFamiliaSchema,
   },
+  avisosAparelho: {
+    metodo: 'POST',
+    caminho: caminhoAvisosAparelho,
+    entrada: pedidoAvisosAparelhoSchema,
+    saida: estadoAvisosAparelhoSchema,
+  },
   consultarTour: {
     metodo: 'GET',
     caminho: caminhoTour,
@@ -1167,7 +1180,9 @@ export class ClienteFFCM {
         rota === 'consultarUltimoTurnoCompartilhado' ||
         rota === 'marcarPortalFamilia';
       // O tour de primeiro acesso (J13) atende qualquer perfil, inclusive a família.
-      const rotaTour = rota === 'consultarTour' || rota === 'marcarTour';
+      // Os avisos no aparelho (item 36) também, para a família inscrever e sair do aparelho.
+      const rotaTour =
+        rota === 'consultarTour' || rota === 'marcarTour' || rota === 'avisosAparelho';
       // A renovação do token (item 32) vale para a sessão familiar dedicada também.
       if (
         familiar &&
@@ -1847,6 +1862,10 @@ export class ClienteFFCM {
     );
     if (marca.paciente_id !== pacienteId) throw new FalhaApi('servico_indisponivel');
     return marca;
+  }
+
+  avisosAparelho(pedido: PedidoAvisosAparelho, sinal?: AbortSignal): Promise<EstadoAvisosAparelho> {
+    return this.#enviar('avisosAparelho', pedido, { protegido: true, sinal });
   }
 
   consultarTour(sinal?: AbortSignal): Promise<EstadoTour> {

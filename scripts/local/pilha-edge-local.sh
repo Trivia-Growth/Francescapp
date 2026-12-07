@@ -104,7 +104,8 @@ set client_min_messages = warning;
 do $$ declare papel text; begin
   foreach papel in array array['ffcmapp_vault_executor', 'ffcmapp_atestado_vault_executor',
     'ffcmapp_configuracao_leitor_executor', 'ffcmapp_admissao_executor',
-    'ffcmapp_segredo_integracao_executor', 'ffcmapp_agenda_google_executor'] loop
+    'ffcmapp_segredo_integracao_executor', 'ffcmapp_agenda_google_executor',
+    'ffcmapp_avisos_aparelho_executor'] loop
     if exists (select 1 from pg_roles where rolname = papel) then
       execute format('grant %I to ffcmapp_vault_login with inherit false, set true', papel);
     end if;

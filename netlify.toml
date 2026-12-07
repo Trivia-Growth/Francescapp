@@ -42,6 +42,11 @@
     Cache-Control = "no-cache"
 
 [[headers]]
+  for = "/avisos-aparelho-sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
   for = "/"
   [headers.values]
     Cache-Control = "no-cache"

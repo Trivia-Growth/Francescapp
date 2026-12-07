@@ -1,3 +1,4 @@
+import { caminhoAvisosAparelho } from '../../../packages/contracts/src/avisos-aparelho.ts';
 import { caminhoContatoCoordenacao } from '../../../packages/contracts/src/contato-coordenacao.ts';
 import { caminhoComplexidadeCaso } from '../../../packages/contracts/src/complexidade-caso.ts';
 import {
@@ -54,6 +55,7 @@ import { prefixoDaAssinatura } from '../../../supabase/functions/_shared/edge/as
 // E12: domínios novos sem uma função legada para reversão por caminho.
 export const dominiosExclusivosDaApi: readonly string[] = [
   'agenda',
+  'avisos-aparelho',
   'avisos-familia',
   'busca',
   'complexidade-caso',
@@ -557,6 +559,7 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
   { padrao: '/api/acessos/operacoes/:id', funcao: 'acessos', destino: 'api' },
   { padrao: '/api/avisos', funcao: 'avisos', destino: 'api' },
   { padrao: '/api/tour', funcao: 'tour', destino: 'api' },
+  { padrao: caminhoAvisosAparelho, funcao: 'avisos-aparelho', destino: 'api' },
   {
     padrao: '/api/familiar/pacientes/:paciente_id/avisos',
     funcao: 'avisos-familia',

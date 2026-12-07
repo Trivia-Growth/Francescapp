@@ -213,7 +213,12 @@ it.each([caminhoRegistroTurno, caminhoUltimoTurnoCompartilhado])(
 
 it('cobre toda função de domínio publicada, e cada padrão chega ao domínio que o atende hoje', () => {
   const publicadas = readdirSync(new URL('../../', import.meta.url), { withFileTypes: true })
-    .filter((entrada) => entrada.isDirectory() && !['_shared', 'api'].includes(entrada.name))
+    // `avisos-aparelho-envio` não atende caminho de `/api`: é chamada pelo pg_net (item 36).
+    .filter(
+      (entrada) =>
+        entrada.isDirectory() &&
+        !['_shared', 'api', 'avisos-aparelho-envio'].includes(entrada.name),
+    )
     .map((entrada) => entrada.name)
     .sort();
   // Função de domínio nova entra na agregadora, ou a falta dela é decisão explícita aqui.

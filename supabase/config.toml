@@ -240,3 +240,8 @@ verify_jwt = false
 # conferência de `x-nf-sign` (chave derivada de `api` + padrão) antes de importar o domínio. ──
 [functions.api]
 verify_jwt = false
+
+# ── Item 36: envio dos avisos no aparelho. Não é rota de `/api` nem passa pela Netlify: quem
+# chama é o pg_net (pg_cron) com a chave `FFCM_PUSH_DESPACHO_CHAVE` em `x-ffcm-despacho`. ──
+[functions.avisos-aparelho-envio]
+verify_jwt = false

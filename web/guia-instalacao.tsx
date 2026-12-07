@@ -74,6 +74,11 @@ const instrucoes = {
         <strong>Abrir como App da Web</strong>, deixe essa opção ligada. Depois, toque em{' '}
         <strong>Adicionar</strong>.
       </li>
+      <li>
+        Para receber avisos no iPhone ou iPad, abra o FFCMApp pelo ícone da Tela de Início e toque
+        em <strong>Ativar</strong> no convite. Os avisos só funcionam com o app instalado, no iOS
+        16.4 ou mais recente.
+      </li>
     </>
   ),
   android: (

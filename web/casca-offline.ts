@@ -13,6 +13,8 @@ export const ENDERECO_WORKER = '/sw.js';
 
 /** Preferência do navegador, sem identificação nem conteúdo de sessão (FR-071). */
 export const PREFERENCIA_AVISO_INSTALACAO = 'ffcm:instalacao:dispensado';
+/** "Agora não" no convite dos avisos no aparelho (item 36): não reaparece neste navegador. */
+export const PREFERENCIA_CONVITE_AVISOS = 'ffcm:avisos-aparelho:dispensado';
 
 /**
  * Chaves que sobrevivem ao encerramento de sessão em `localStorage`.
@@ -196,6 +198,7 @@ export async function limparAparelho(
       for (const chave of chavesDe(local)) {
         if (
           chave === PREFERENCIA_AVISO_INSTALACAO ||
+          chave === PREFERENCIA_CONVITE_AVISOS ||
           PREFIXOS_PRESERVADOS.some((prefixo) => chave.startsWith(prefixo))
         )
           relatorio.preservadas.push(chave);
