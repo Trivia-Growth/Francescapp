@@ -1,7 +1,7 @@
 ## 0. Especificação
 
-- [x] 0.1 Proposta, design, spec e tarefas. Limitação: o CLI `openspec` não está instalado nesta VM, então `openspec validate --strict` não foi executado.
-- [ ] 0.2 Revisão da coordenação do escopo: o que fica na rota rica (busca, cursor, agenda) e o que fica fora (lembretes).
+- [x] 0.1 Proposta, design, spec e tarefas; `npx -y @fission-ai/openspec validate bff-lista --strict`: válido.
+- [x] 0.2 Escopo confirmado pela coordenação (06/12/2026): busca, motivo e cursor na rota rica; agenda Google com `consultar`; lembretes fora; migrations a partir de `20261214800000`.
 
 ## 1. Banco
 

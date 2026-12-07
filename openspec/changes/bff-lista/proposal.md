@@ -42,7 +42,7 @@ Metas, medidas antes e depois na pilha local, por abertura da Lista sem busca:
 
 ## Impacto
 
-- **Banco:** migration aditiva a partir de `20261214700000`, com `api.tela_lista`, owner exclusivo, interruptor no catálogo e prova SQL de paridade por perfil sobre o esquema de produção.
+- **Banco:** migration aditiva a partir de `20261214800000`, com `api.tela_lista`, owner exclusivo, interruptor no catálogo e prova SQL de paridade por perfil sobre o esquema de produção.
 - **Edge `api`:** rota no domínio `telas`, já sob o prefixo `/api/telas/*` (sem regra nova na Netlify), reaproveitando a projeção e a decifra da rota rica.
 - **Front:** a Lista consome a tela quando o interruptor inclui o perfil e cai para as rotas atuais com 404 (uma vez por sessão, como na ficha).
 - **Contratos:** esquema em `packages/contracts`, reaproveitando `paginaListaCasosSchema`, o resumo e a distribuição de Etapas.

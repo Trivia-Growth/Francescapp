@@ -8,11 +8,11 @@ A especificação está escrita. O código não começou.
 
 ## Última tarefa concluída
 
-- `tasks.md` 0.1.
+- `tasks.md` 0.2 (escopo confirmado; spec válida no `openspec validate --strict`).
 
 ## Próximo passo
 
-- 0.2: revisão do escopo pela coordenação. Depois, o grupo 1 (banco).
+- Grupo 1 (banco).
 
 ## Bloqueadores
 
@@ -20,8 +20,8 @@ A especificação está escrita. O código não começou.
 
 ## Decisões vigentes nesta mudança
 
-- Coordenação, 06/12/2026: B depois de A e A2; migrations a partir de `20261214700000`; interruptor `ffcm.telas.lista.perfis` vazio; rota `/api/telas/lista`; front com reserva; prova de paridade por perfil; medição local.
+- Coordenação, 06/12/2026: B depois de A e A2; migrations a partir de `20261214800000`; interruptor `ffcm.telas.lista.perfis` vazio; rota `/api/telas/lista`; front com reserva; prova de paridade por perfil; medição local.
 
 ## Pendente de confirmação do solicitante
 
-- Escopo da tela: busca, cursor e agenda Google ficam na rota rica, e os lembretes ficam fora (design, decisões 1 e 4).
+- Nenhuma. O escopo foi confirmado em 06/12/2026.
