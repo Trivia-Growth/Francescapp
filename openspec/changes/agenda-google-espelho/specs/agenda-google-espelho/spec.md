@@ -29,6 +29,17 @@ O sistema SHALL registrar trabalho pendente na transação da alteração e proc
 - **WHEN** o mesmo item é reenviado, alterado, cancelado ou passa a outro profissional
 - **THEN** o calendário converge sem duplicação, removendo o evento cancelado ou o do responsável anterior e atualizando o evento elegível.
 
+#### Scenario: Recuperar intenção comprovadamente preparada
+
+- **WHEN** o despacho anterior caiu e a intenção durável ainda não registra início de envio
+- **THEN** a fila descarta a intenção preparada e seleciona o próximo trabalho após validar conta, concessão e vínculos atuais.
+
+#### Scenario: Provisão inicial sem resultado conclusivo
+
+- **WHEN** a primeira criação enviada de um calendário secundário permanece indeterminada e a geração nunca recebeu itens ou compartilhamento
+- **THEN** o sistema pode isolá-la uma vez, preserva sua marca e usa uma marca diferente se a provisão continuar elegível
+- **AND** se a agenda já foi materializada ou a primeira tentativa já foi isolada, o sistema conserva a pendência para reconciliação.
+
 ### Requirement: Isolamento e revogação do espelho
 
 O servidor e o banco SHALL impedir leitura da fila, credenciais e mapeamentos por usuários comuns. A sincronização SHALL usar apenas o vínculo vigente com o caso e a conta profissional ativa.
@@ -44,3 +55,12 @@ O servidor e o banco SHALL impedir leitura da fila, credenciais e mapeamentos po
 
 - **WHEN** a conta profissional é revogada
 - **THEN** o compartilhamento é removido e envios ou retentativas não o recuperam enquanto vigorar a revogação.
+
+
+#### Scenario: Evidência de revogação em condição de falha
+
+- **WHEN** uma leitura ou retirada no Google dá resultado indeterminado durante a limpeza
+- **THEN** a fila preserva a suspensão e a evidência confirmada da ACL mesmo após a queda do despacho
+- **AND** confirma ausência de evento somente com acesso verificável à agenda da conta institucional
+- **AND** usa a versão para condicionar a limpeza e impedir que uma retirada atrasada alcance um evento restaurado
+- **AND** evita restaurar a ACL enquanto uma retirada dessa regra permanece indeterminada.

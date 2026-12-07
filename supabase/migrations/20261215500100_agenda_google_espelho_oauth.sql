@@ -96,9 +96,10 @@ begin
   perform identidade.agenda_espelho_autorizar_admin(p_usuario, p_sessao, false);
   with pendencias as (
     select p.ultimo_resultado,
-      least(p.revogacao_desde, m.iniciada_em) desde
+      least(p.revogacao_desde, m.preparada_em, r.iniciada_em) desde
     from operacao.agenda_espelho_profissional p left join operacao.agenda_espelho_mutacao m using (usuario_id)
-    where p.revogacao_desde is not null or m.tentativa is not null
+    left join operacao.agenda_espelho_retirada_acl r using (usuario_id)
+    where p.revogacao_desde is not null or m.tentativa is not null or r.tentativa is not null
   ), contagens as (
     select ultimo_resultado, count(*) quantidade, min(desde) desde from pendencias group by ultimo_resultado
   )

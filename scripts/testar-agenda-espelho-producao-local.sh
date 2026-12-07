@@ -15,6 +15,6 @@ rc=0
 saida=$(CONTEINER=ffcm-ensaio-espelho-$$ PAPEL_ENSAIO=postgres bash scripts/ensaiar-esquema-producao-local.sh ensaiar supabase/referencia/producao "$@") || rc=$?
 printf '%s\n' "$saida"
 [ "$rc" = 0 ] || exit "$rc"
-for marca in AGENDA_ESPELHO_AUTORIZACAO_OK AGENDA_ESPELHO_FILA_OK AGENDA_ESPELHO_REVOGACAO_OK AGENDA_ESPELHO_CONCORRENCIA_OK; do
+for marca in AGENDA_ESPELHO_AUTORIZACAO_OK AGENDA_ESPELHO_FILA_OK AGENDA_ESPELHO_REVOGACAO_OK AGENDA_ESPELHO_CONCORRENCIA_OK AGENDA_ESPELHO_OBSERVACAO_DURAVEL_OK AGENDA_ESPELHO_PROVISAO_ISOLADA_OK; do
   printf '%s\n' "$saida" | grep -q "$marca" || { echo "MARCA_AUSENTE: $marca"; exit 1; }
 done

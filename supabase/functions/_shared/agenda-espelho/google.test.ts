@@ -4,6 +4,7 @@ import { criarGoogleEspelho, idEspelhoGoogle } from './google.ts';
 
 const usuario = '00000000-0000-4000-8000-000000000001';
 const registro = '00000000-0000-4000-8000-000000000002';
+const tentativa = '00000000-0000-4000-8000-000000000003';
 const agenda = 'calendario-ficticio@group.calendar.google.test';
 const proprietario = 'agenda@example.test';
 const origem = 'https://app.example.test';
@@ -22,12 +23,12 @@ describe('Edge do espelho com Google simulado', () => {
     let criada: { description: string; id: string } | undefined;
     const buscar = vi.fn<typeof fetch>(async (_url, init) => {
       if (init?.method === 'GET') return Response.json({ items: criada ? [criada] : [] });
-      criada = { ...JSON.parse(String(init?.body)), id: agenda };
+      criada = { ...JSON.parse(String(init?.body)), id: agenda, dataOwner: proprietario };
       throw new Error('Resposta perdida.');
     });
     const google = criarGoogleEspelho('token-ficticio', new AbortController().signal, buscar);
-    await expect(google.criarAgenda(usuario)).rejects.toThrow();
-    await expect(google.criarAgenda(usuario)).resolves.toBe(agenda);
+    await expect(google.criarAgenda(usuario, tentativa, proprietario)).rejects.toThrow();
+    await expect(google.criarAgenda(usuario, tentativa, proprietario)).resolves.toBe(agenda);
     expect(buscar.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(1);
   });
 
@@ -38,6 +39,7 @@ describe('Edge do espelho com Google simulado', () => {
       const metodo = init?.method ?? 'GET';
       metodos.push(metodo);
       const id = new URL(String(url)).pathname.split('/').at(-1) ?? '';
+      if (metodo === 'GET') return Response.json(eventos.get(id));
       if (metodo === 'DELETE') {
         eventos.delete(id);
         return new Response(null, { status: 204 });
@@ -48,7 +50,11 @@ describe('Edge do espelho com Google simulado', () => {
         eventos.set(corpo.id, corpo);
         throw new Error('Resposta perdida.');
       }
-      const resultado = { ...eventos.get(id), ...corpo };
+      const resultado = {
+        ...eventos.get(id),
+        ...corpo,
+        etag: metodo === 'PATCH' ? '"limpa"' : '"editada"',
+      };
       eventos.set(id, resultado);
       return Response.json(resultado);
     });
@@ -97,7 +103,7 @@ describe('Edge do espelho com Google simulado', () => {
       proprietario,
       origem,
     );
-    expect(metodos.slice(-2)).toEqual(['PATCH', 'DELETE']);
+    expect(metodos.slice(-3)).toEqual(['GET', 'PATCH', 'DELETE']);
     expect(eventos.size).toBe(0);
   });
 
@@ -105,6 +111,7 @@ describe('Edge do espelho com Google simulado', () => {
     const dono = { id: 'owner', role: 'owner', scope: { type: 'user', value: proprietario } };
     const outro = {
       id: 'other',
+      etag: '"other-v1"',
       role: 'reader',
       scope: { type: 'user', value: 'outro@example.test' },
     };
@@ -145,13 +152,27 @@ describe('Edge do espelho com Google simulado', () => {
       ['dono', { id: 'dono', role: 'owner', scope: { type: 'user', value: proprietario } }],
       [
         'extra',
-        { id: 'extra', role: 'owner', scope: { type: 'user', value: 'extra@example.test' } },
+        {
+          id: 'extra',
+          etag: '"extra-v1"',
+          role: 'owner',
+          scope: { type: 'user', value: 'extra@example.test' },
+        },
       ],
-      ['prof', { id: 'prof', role: 'reader', scope: { type: 'user', value: 'prof@example.test' } }],
+      [
+        'prof',
+        {
+          id: 'prof',
+          etag: '"prof-v1"',
+          role: 'reader',
+          scope: { type: 'user', value: 'prof@example.test' },
+        },
+      ],
     ]);
     const buscar = vi.fn<typeof fetch>(async (url, init) => {
       if (init?.method === 'GET') return Response.json({ items: [...regras.values()] });
       const id = new URL(String(url)).pathname.split('/').at(-1) ?? '';
+      expect(new Headers(init?.headers).get('If-Match')).toBe(regras.get(id)?.etag);
       if (id === 'extra') return new Response(null, { status: 403 });
       regras.delete(id);
       return new Response(null, { status: 204 });
@@ -160,4 +181,90 @@ describe('Edge do espelho com Google simulado', () => {
     await expect(google.suspender(agenda, proprietario)).rejects.toThrow();
     expect([...regras.keys()]).toEqual(['dono', 'extra']);
   });
+});
+
+it.each([
+  'sem agenda',
+  'outro dono',
+  'sem eventos',
+  'só disponibilidade',
+  'evento ainda existe',
+  'acesso válido',
+])('só confirma o 404 do evento com acesso à agenda institucional (%s)', async (situacao) => {
+  let leiturasEvento = 0;
+  const buscar = vi.fn<typeof fetch>(async (url, init) => {
+    expect(init?.method).toBe('GET');
+    const caminho = new URL(String(url));
+    if (caminho.pathname.endsWith('/evento')) {
+      leiturasEvento++;
+      return situacao === 'evento ainda existe' && leiturasEvento === 2
+        ? Response.json({ etag: '"original"', status: 'confirmed' })
+        : new Response(null, { status: 404 });
+    }
+    if (caminho.pathname.endsWith('/events')) {
+      expect(caminho.searchParams.get('fields')).toBe('kind,accessRole');
+      return situacao === 'sem eventos'
+        ? new Response(null, { status: 403 })
+        : Response.json({
+            kind: 'calendar#events',
+            accessRole: situacao === 'só disponibilidade' ? 'freeBusyReader' : 'owner',
+          });
+    }
+    return situacao === 'sem agenda'
+      ? new Response(null, { status: 404 })
+      : Response.json({
+          id: agenda,
+          dataOwner: situacao === 'outro dono' ? 'outro@example.test' : proprietario,
+        });
+  });
+  const google = criarGoogleEspelho('token-ficticio', new AbortController().signal, buscar);
+  const remover = google.remover(agenda, 'evento', proprietario);
+  if (situacao === 'acesso válido') await expect(remover).resolves.toBeUndefined();
+  else await expect(remover).rejects.toThrow();
+});
+
+it('impede o DELETE atrasado de remover o evento restaurado com nova versão', async () => {
+  let evento = { etag: '"original"', status: 'confirmed', summary: 'Pessoa Fictícia' };
+  let entregar: (() => number) | undefined;
+  const buscar = vi.fn<typeof fetch>(async (url, init) => {
+    const versao = new Headers(init?.headers).get('If-Match');
+    const destino = new URL(String(url)).pathname;
+    if (init?.method === 'PATCH') {
+      expect(versao).toBe(evento.etag);
+      evento = { ...evento, ...JSON.parse(String(init.body)), etag: '"limpa"' };
+      return Response.json(evento);
+    }
+    if (init?.method === 'DELETE' && !entregar) {
+      expect(versao).toBe('"limpa"');
+      entregar = () => (versao === evento.etag ? 204 : 412);
+      throw new Error('DELETE ainda em trânsito.');
+    }
+    if (init?.method === 'DELETE') {
+      expect(versao).toBe(evento.etag);
+      evento = { ...evento, status: 'cancelled' };
+      return new Response(null, { status: 204 });
+    }
+    if (init?.method === 'PUT') {
+      evento = { ...JSON.parse(String(init.body)), etag: '"restaurada"' };
+      return Response.json(evento);
+    }
+    expect(destino).toMatch(/\/events\/evento$/);
+    return Response.json(evento);
+  });
+  const google = criarGoogleEspelho('token-ficticio', new AbortController().signal, buscar);
+  await expect(google.remover(agenda, 'evento', proprietario)).rejects.toThrow();
+  await google.remover(agenda, 'evento', proprietario);
+  await google.enviar(
+    agenda,
+    'evento',
+    {
+      summary: 'Pessoa Fictícia',
+      description: '',
+      start: { dateTime: '2026-12-21T17:00:00Z' },
+      end: { dateTime: '2026-12-21T18:00:00Z' },
+    },
+    tentativa,
+  );
+  expect(entregar?.()).toBe(412);
+  expect(evento).toMatchObject({ etag: '"restaurada"', status: 'confirmed' });
 });

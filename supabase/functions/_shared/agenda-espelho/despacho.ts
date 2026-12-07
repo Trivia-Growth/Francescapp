@@ -9,7 +9,9 @@ import type { ConexaoCofrePostgres } from '../cofre-vault-postgres.ts';
 import {
   agendaGoogleSecundaria,
   type criarGoogleEspelho,
+  GoogleAclDivergente,
   GoogleResultadoIndeterminado,
+  GoogleRetiradaAclIndeterminada,
   idEspelhoGoogle,
 } from './google.ts';
 import { transacaoEspelho } from './postgres.ts';
@@ -27,8 +29,16 @@ const tipos = {
 const destinatario = { concessao: z.uuid(), email: campoCifradoSchema };
 const unidade = z.discriminatedUnion('acao', [
   base.extend({ acao: z.enum(['preparar', 'descansar']) }),
-  base.extend({ acao: z.literal('suspender'), ...z.object(destinatario).partial().shape }),
-  base.extend({ acao: z.literal('reconciliar_agenda') }),
+  base.extend({
+    acao: z.literal('suspender'),
+    ...z.object(destinatario).partial().shape,
+    retirada_incerta: z.boolean().optional(),
+  }),
+  base.extend({
+    acao: z.literal('reconciliar_agenda'),
+    tentativa: z.uuid(),
+    pode_abandonar: z.boolean(),
+  }),
   base.extend({
     acao: z.literal('reconciliar_evento'),
     agenda: agendaGoogleSecundaria,
@@ -41,6 +51,8 @@ const unidade = z.discriminatedUnion('acao', [
     agenda: agendaGoogleSecundaria,
     ...destinatario,
     observada: z.boolean(),
+    tentativa: z.uuid(),
+    retirada_incerta: z.boolean().optional(),
   }),
   base.extend({ acao: z.literal('criar_agenda'), agenda: z.null() }),
   base.extend({ acao: z.literal('remover'), ...item.shape }),
@@ -63,6 +75,7 @@ const unidade = z.discriminatedUnion('acao', [
 ]);
 type Execucao = z.infer<typeof unidade>;
 const papel = 'ffcmapp_agenda_espelho_executor';
+const abandonarCriacao = Symbol('abandonar criação nunca utilizada');
 
 export async function lerTokenEspelho(pool: ConexaoCofrePostgres) {
   return transacaoEspelho(pool, papel, async (db) => {
@@ -90,15 +103,21 @@ export async function executarEspelho(
   proprietario: string,
   origemApp: string,
   tentativa?: string,
-  aoObservar?: () => Promise<void>,
-): Promise<string | null> {
+  efeitos: Readonly<{
+    aoEnviar?: () => Promise<void>;
+    aoObservar?: () => Promise<void>;
+    antesDeRetirar?: () => Promise<void>;
+  }> = {},
+): Promise<string | null | typeof abandonarCriacao> {
   switch (tarefa.acao) {
     case 'criar_agenda':
-      return google.criarAgenda(tarefa.usuario);
+      if (!tentativa) throw new Error('Tentativa da agenda indisponível.');
+      return google.criarAgenda(tarefa.usuario, tentativa, proprietario, efeitos.aoEnviar);
     case 'reconciliar_agenda': {
-      const agenda = await google.buscarAgenda(tarefa.usuario);
-      if (!agenda) throw new GoogleResultadoIndeterminado();
-      return agenda;
+      const agenda = await google.buscarAgenda(tarefa.usuario, tarefa.tentativa, proprietario);
+      if (agenda) return agenda;
+      if (tarefa.pode_abandonar) return abandonarCriacao;
+      throw new GoogleResultadoIndeterminado();
     }
     case 'reconciliar_evento': {
       const id = await idEspelhoGoogle(tarefa.origem, tarefa.item);
@@ -123,7 +142,14 @@ export async function executarEspelho(
                 () => undefined,
               )
           : undefined;
-      const observada = await google.suspender(tarefa.agenda, proprietario, alvo, aoObservar);
+      const observada = await google.suspender(
+        tarefa.agenda,
+        proprietario,
+        alvo,
+        efeitos.aoObservar,
+        efeitos.antesDeRetirar,
+      );
+      if (tarefa.retirada_incerta) throw new GoogleRetiradaAclIndeterminada();
       if (tarefa.acao === 'reconciliar_acl' && !tarefa.observada && !observada)
         throw new GoogleResultadoIndeterminado();
       return null;
@@ -135,12 +161,16 @@ export async function executarEspelho(
         registro_id: tarefa.concessao,
         formato: 1,
       });
-      await google.compartilhar(tarefa.agenda, proprietario, email);
+      await google.compartilhar(tarefa.agenda, proprietario, email, efeitos.aoEnviar);
       return null;
     }
     case 'remover':
       if (tarefa.agenda)
-        await google.remover(tarefa.agenda, await idEspelhoGoogle(tarefa.origem, tarefa.item));
+        await google.remover(
+          tarefa.agenda,
+          await idEspelhoGoogle(tarefa.origem, tarefa.item),
+          proprietario,
+        );
       return null;
     case 'enviar': {
       const pessoa = await projetarPacienteBasicoExperimental(tarefa.pessoa, cifra);
@@ -165,6 +195,7 @@ export async function executarEspelho(
           end: { dateTime: fim.toISOString() },
         },
         tentativa,
+        efeitos.aoEnviar,
       );
       return null;
     }
@@ -192,12 +223,12 @@ export async function despacharEspelho(
       const falhar = (
         resultado: 'payload_invalido' | 'resultado_incerto' | 'provedor_indisponivel',
         confirmarSemEnvio = false,
+        suspender = false,
       ) =>
-        db.query('select operacao.agenda_espelho_falhar($1::uuid,$2::text,$3::boolean)', [
-          identificacao.usuario,
-          resultado,
-          confirmarSemEnvio,
-        ]);
+        db.query(
+          'select operacao.agenda_espelho_falhar($1::uuid,$2::text,$3::boolean,$4::boolean)',
+          [identificacao.usuario, resultado, confirmarSemEnvio, suspender],
+        );
       if (!entrada.success) {
         await falhar('payload_invalido');
         return 'falha';
@@ -209,6 +240,7 @@ export async function despacharEspelho(
         ...('origem' in tarefa ? { origem: tarefa.origem, item: tarefa.item } : {}),
         ...('versao' in tarefa ? { versao: tarefa.versao } : {}),
         ...('concessao' in tarefa ? { concessao: tarefa.concessao } : {}),
+        ...('tentativa' in tarefa ? { tentativa: tarefa.tentativa } : {}),
       };
       const mutacao =
         tarefa.acao === 'criar_agenda' ||
@@ -228,33 +260,69 @@ export async function despacharEspelho(
           ]),
         );
       }
-      let agenda: string | null;
+      const confirmarEmOutraTransacao = (sql: string, parametros: unknown[]) =>
+        transacaoEspelho(pool, papel, (diario) => diario.query(sql, parametros));
+      let iniciada = false;
+      let retirada: string | undefined;
+      const fecharRetirada = async () => {
+        if (retirada)
+          await db.query(
+            'select operacao.agenda_espelho_concluir_retirada_acl($1::uuid,$2::uuid)',
+            [tarefa.usuario, retirada],
+          );
+      };
+      let agenda: Awaited<ReturnType<typeof executarEspelho>>;
       try {
-        const observar =
-          tarefa.acao === 'reconciliar_acl'
+        agenda = await executarEspelho(tarefa, google, cifra, proprietario, origem, tentativa, {
+          aoEnviar: tentativa
             ? async () => {
-                await db.query('select operacao.agenda_espelho_observar_acl($1::uuid)', [
-                  tarefa.usuario,
-                ]);
+                if (iniciada) return;
+                await confirmarEmOutraTransacao(
+                  'select operacao.agenda_espelho_marcar_envio($1::uuid,$2::uuid)',
+                  [tarefa.usuario, tentativa],
+                );
+                iniciada = true;
               }
-            : undefined;
-        agenda = await executarEspelho(
-          tarefa,
-          google,
-          cifra,
-          proprietario,
-          origem,
-          tentativa,
-          observar,
-        );
+            : undefined,
+          aoObservar:
+            tarefa.acao === 'reconciliar_acl' && !tarefa.observada
+              ? async () => {
+                  await confirmarEmOutraTransacao(
+                    'select operacao.agenda_espelho_observar_acl($1::uuid,$2::uuid)',
+                    [tarefa.usuario, tarefa.tentativa],
+                  );
+                }
+              : undefined,
+          antesDeRetirar:
+            (tarefa.acao === 'suspender' || tarefa.acao === 'reconciliar_acl') &&
+            !tarefa.retirada_incerta
+              ? async () => {
+                  if (retirada) return;
+                  const id = crypto.randomUUID();
+                  await confirmarEmOutraTransacao(
+                    'select operacao.agenda_espelho_iniciar_retirada_acl($1::uuid,$2::uuid)',
+                    [tarefa.usuario, id],
+                  );
+                  retirada = id;
+                }
+              : undefined,
+        });
       } catch (erro) {
+        if (!(erro instanceof GoogleRetiradaAclIndeterminada)) await fecharRetirada();
         const incerto = erro instanceof GoogleResultadoIndeterminado;
-        await falhar(incerto ? 'resultado_incerto' : 'provedor_indisponivel', mutacao && !incerto);
+        await falhar(
+          incerto ? 'resultado_incerto' : 'provedor_indisponivel',
+          mutacao && !incerto,
+          erro instanceof GoogleAclDivergente,
+        );
         return 'falha';
       }
+      await fecharRetirada();
       await db.query('select operacao.agenda_espelho_confirmar($1::jsonb,$2::text)', [
-        JSON.stringify(recibo),
-        agenda,
+        JSON.stringify(
+          agenda === abandonarCriacao ? { ...recibo, acao: 'abandonar_criacao' } : recibo,
+        ),
+        agenda === abandonarCriacao ? null : agenda,
       ]);
       return 'confirmada';
     });

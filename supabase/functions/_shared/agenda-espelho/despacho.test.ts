@@ -5,6 +5,7 @@ import { criarGoogleEspelho } from './google.ts';
 
 const usuario = '00000000-0000-4000-8000-000000000001';
 const concessao = '00000000-0000-4000-8000-000000000002';
+const tentativa = '00000000-0000-4000-8000-000000000009';
 const agenda = 'agenda-ficticia@group.calendar.google.test';
 const dono = 'agenda@example.test';
 const profissional = 'prof@example.test';
@@ -21,18 +22,35 @@ function bancada() {
   const fila: unknown[] = [];
   const confirmadas: Array<Record<string, unknown>> = [];
   const falhas: unknown[][] = [];
+  const agendasCriadas: unknown[] = [];
+  let ultimaTentativa: unknown;
   let confirmadaAntesDoGoogle = false;
   let observadaAntesDeExcluir = false;
+  let retiradaPendente = false;
   const pool = {
     async connect() {
       let registrouMutacao = false;
+      let observouAcl = false;
+      let registrouRetirada = false;
+      let concluiuRetirada = false;
       return {
         async query(sql: string, args: unknown[] = []) {
-          if (sql.includes('agenda_espelho_reservar')) registrouMutacao = true;
-          if (sql === 'COMMIT' && registrouMutacao) confirmadaAntesDoGoogle = true;
-          if (sql.includes('agenda_espelho_observar_acl')) observadaAntesDeExcluir = true;
-          if (sql.includes('agenda_espelho_confirmar'))
+          if (sql.includes('agenda_espelho_marcar_envio')) {
+            ultimaTentativa = args[1];
+            registrouMutacao = true;
+          }
+          if (sql.includes('agenda_espelho_observar_acl')) observouAcl = true;
+          if (sql.includes('agenda_espelho_iniciar_retirada_acl')) registrouRetirada = true;
+          if (sql.includes('agenda_espelho_concluir_retirada_acl')) concluiuRetirada = true;
+          if (sql === 'COMMIT') {
+            if (registrouMutacao) confirmadaAntesDoGoogle = true;
+            if (observouAcl) observadaAntesDeExcluir = true;
+            if (registrouRetirada || concluiuRetirada) retiradaPendente = !concluiuRetirada;
+          }
+          if (sql.includes('agenda_espelho_confirmar')) {
             confirmadas.push(JSON.parse(String(args[0])));
+            if (args[1]) agendasCriadas.push(args[1]);
+          }
           if (sql.includes('agenda_espelho_falhar')) falhas.push(args);
           return {
             rows: [
@@ -49,8 +67,15 @@ function bancada() {
     pool,
     confirmadas,
     falhas,
+    agendasCriadas,
+    get tentativa() {
+      return ultimaTentativa;
+    },
     get duravel() {
       return confirmadaAntesDoGoogle;
+    },
+    get retiradaPendente() {
+      return retiradaPendente;
     },
     get testemunhou() {
       return observadaAntesDeExcluir;
@@ -61,7 +86,12 @@ function bancada() {
 it('não confirma o compartilhamento indeterminado e compensa sua conclusão tardia', async () => {
   const prova = bancada();
   const donoAcl = { id: 'dono', role: 'owner', scope: { type: 'user', value: dono } };
-  const leitor = { id: 'leitor', role: 'reader', scope: { type: 'user', value: profissional } };
+  const leitor = {
+    id: 'leitor',
+    etag: '"leitor-v1"',
+    role: 'reader',
+    scope: { type: 'user', value: profissional },
+  };
   let regra: typeof leitor | undefined;
   let concluirNoGoogle: (() => void) | undefined;
   const buscar = vi.fn<typeof fetch>(async (_url, init) => {
@@ -74,6 +104,7 @@ it('não confirma o compartilhamento indeterminado e compensa sua conclusão tar
     }
     if (init?.method === 'DELETE') {
       expect(prova.testemunhou).toBe(true);
+      expect(prova.retiradaPendente).toBe(true);
       regra = undefined;
       return new Response(null, { status: 204 });
     }
@@ -86,11 +117,11 @@ it('não confirma o compartilhamento indeterminado e compensa sua conclusão tar
   const tarefa = { usuario, agenda, concessao, email: envelope };
   prova.fila.push({ ...tarefa, acao: 'compartilhar' });
   await expect(despachar()).resolves.toEqual({ confirmadas: 0, falhas: 1 });
-  expect(prova.falhas).toEqual([[usuario, 'resultado_incerto', false]]);
+  expect(prova.falhas).toEqual([[usuario, 'resultado_incerto', false, false]]);
   expect(concluirNoGoogle).toBeTypeOf('function');
 
   // Uma revogação chega enquanto o provedor ainda pode concluir o POST.
-  const reconciliar = { ...tarefa, acao: 'reconciliar_acl', observada: false };
+  const reconciliar = { ...tarefa, acao: 'reconciliar_acl', tentativa, observada: false };
   prova.fila.push(reconciliar);
   await expect(despachar()).resolves.toEqual({ confirmadas: 0, falhas: 1 });
   expect(prova.confirmadas).toEqual([]);
@@ -98,7 +129,7 @@ it('não confirma o compartilhamento indeterminado e compensa sua conclusão tar
   prova.fila.push(reconciliar);
   await expect(despachar()).resolves.toEqual({ confirmadas: 1, falhas: 0 });
   expect(regra).toBeUndefined();
-  expect(prova.confirmadas).toEqual([{ acao: 'reconciliar_acl', usuario, concessao }]);
+  expect(prova.confirmadas).toEqual([{ acao: 'reconciliar_acl', usuario, concessao, tentativa }]);
   expect(buscar.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(1);
 });
 
@@ -118,7 +149,7 @@ it('isola item com payload inválido e ainda retira o acesso da outra agenda', a
   await expect(
     despacharEspelho(prova.pool, google, cifra, dono, 'https://app.example.test', sinal),
   ).resolves.toEqual({ confirmadas: 1, falhas: 1 });
-  expect(prova.falhas).toEqual([[usuario, 'payload_invalido', false]]);
+  expect(prova.falhas).toEqual([[usuario, 'payload_invalido', false, false]]);
   expect(prova.confirmadas).toEqual([{ acao: 'suspender', usuario: outro }]);
 });
 
@@ -136,12 +167,12 @@ it('distingue a versão anterior de uma escrita de evento concluída depois do t
         const corpo = JSON.parse(String(init.body));
         escritaPendente = corpo.extendedProperties.private.tentativa;
         concluirNoGoogle = () => {
-          evento = corpo;
+          evento = { ...corpo, etag: '"publicada"' };
         };
         throw new Error('Resposta não chegou.');
       }
       case 'PATCH':
-        return Response.json({});
+        return Response.json({ etag: '"limpa"' });
       case 'DELETE':
         evento = undefined;
         return new Response(null, { status: 204 });
@@ -187,7 +218,106 @@ it('distingue a versão anterior de uma escrita de evento concluída depois do t
     'PUT',
     'GET',
     'GET',
+    'GET',
     'PATCH',
     'DELETE',
   ]);
+});
+
+it('mantém a fila de limpeza pendente se o 404 do evento ocultar a perda de acesso', async () => {
+  const prova = bancada();
+  prova.fila.push({ usuario, agenda, acao: 'remover', origem: 'compromisso', item: tentativa });
+  const sinal = new AbortController().signal;
+  const buscar = vi.fn<typeof fetch>(async () => new Response(null, { status: 404 }));
+  const google = criarGoogleEspelho('token-ficticio', sinal, buscar);
+  await expect(
+    despacharEspelho(prova.pool, google, cifra, dono, 'https://app.example.test', sinal),
+  ).resolves.toEqual({ confirmadas: 0, falhas: 1 });
+  expect(buscar).toHaveBeenCalledTimes(2);
+  expect(prova.confirmadas).toEqual([]);
+});
+
+it('retenta a suspensão sem restaurar a ACL quando uma retirada antiga pode chegar tarde', async () => {
+  const prova = bancada();
+  const donoAcl = { id: 'dono', role: 'owner', scope: { type: 'user', value: dono } };
+  const leitor = {
+    id: 'leitor',
+    etag: '"leitor-v1"',
+    role: 'reader',
+    scope: { type: 'user', value: profissional },
+  };
+  let regra = true;
+  let tentativas = 0;
+  let retirarDepois: (() => void) | undefined;
+  const buscar = vi.fn<typeof fetch>(async (_url, init) => {
+    if (init?.method === 'DELETE') {
+      expect(prova.retiradaPendente).toBe(true);
+      expect(new Headers(init.headers).get('If-Match')).toBe(leitor.etag);
+      if (++tentativas === 1) {
+        retirarDepois = () => {
+          regra = false;
+        };
+        throw new Error('Resposta perdida.');
+      }
+      regra = false;
+      return new Response(null, { status: 204 });
+    }
+    expect(init?.method).toBe('GET');
+    return Response.json({ items: regra ? [donoAcl, leitor] : [donoAcl] });
+  });
+  const sinal = new AbortController().signal;
+  const google = criarGoogleEspelho('token-ficticio', sinal, buscar);
+  const despachar = () =>
+    despacharEspelho(prova.pool, google, cifra, dono, 'https://app.example.test', sinal);
+  const suspensao = { usuario, agenda, acao: 'suspender' };
+
+  prova.fila.push(suspensao);
+  await expect(despachar()).resolves.toEqual({ confirmadas: 0, falhas: 1 });
+  expect(prova.retiradaPendente).toBe(true);
+  prova.fila.push({ ...suspensao, retirada_incerta: true });
+  await expect(despachar()).resolves.toEqual({ confirmadas: 0, falhas: 1 });
+  expect(regra).toBe(false);
+  retirarDepois?.();
+  expect(prova.retiradaPendente).toBe(true);
+  expect(prova.confirmadas).toEqual([]);
+});
+
+it('segrega a criação inicial sem dados e ignora a conclusão atrasada da geração antiga', async () => {
+  const prova = bancada();
+  const agendas: Array<{ description: string; id: string; dataOwner: string }> = [];
+  const marcas: string[] = [];
+  const primeira = 'atrasada@group.calendar.google.test';
+  const nova = 'nova@group.calendar.google.test';
+  let concluirDepois: (() => void) | undefined;
+  const buscar = vi.fn<typeof fetch>(async (_url, init) => {
+    if (init?.method === 'GET') return Response.json({ items: agendas });
+    expect(init?.method).toBe('POST');
+    const dados = JSON.parse(String(init?.body));
+    marcas.push(dados.description);
+    if (marcas.length === 1) {
+      concluirDepois = () => agendas.push({ ...dados, id: primeira, dataOwner: dono });
+      throw new Error('Criação em trânsito.');
+    }
+    return Response.json({ ...dados, id: nova, dataOwner: dono });
+  });
+  const sinal = new AbortController().signal;
+  const google = criarGoogleEspelho('token-ficticio', sinal, buscar);
+  const despachar = () =>
+    despacharEspelho(prova.pool, google, cifra, dono, 'https://app.example.test', sinal);
+  const criar = { usuario, agenda: null, acao: 'criar_agenda' };
+  prova.fila.push(criar);
+  await expect(despachar()).resolves.toEqual({ confirmadas: 0, falhas: 1 });
+  const antiga = { ...criar, acao: 'reconciliar_agenda', tentativa: prova.tentativa };
+  prova.fila.push({ ...antiga, pode_abandonar: false });
+  await expect(despachar()).resolves.toEqual({ confirmadas: 0, falhas: 1 });
+  prova.fila.push({ ...antiga, pode_abandonar: true });
+  await expect(despachar()).resolves.toEqual({ confirmadas: 1, falhas: 0 });
+  expect(prova.confirmadas).toEqual([
+    { usuario, acao: 'abandonar_criacao', tentativa: antiga.tentativa },
+  ]);
+  concluirDepois?.();
+  prova.fila.push(criar);
+  await expect(despachar()).resolves.toEqual({ confirmadas: 1, falhas: 0 });
+  expect(new Set(marcas).size).toBe(2);
+  expect(prova.agendasCriadas).toEqual([nova]);
 });
