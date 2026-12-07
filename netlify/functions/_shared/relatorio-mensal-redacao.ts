@@ -35,8 +35,11 @@ export const MODELOS_RELATORIO_ACEITOS = Object.freeze([
 
 export type ItemPublicavel = Readonly<{
   tipo: 'objetivo' | 'evolucao' | 'turno' | 'recado' | 'compromisso';
-  /** Data civil de São Paulo, AAAA-MM-DD. */
+  /** Data civil de São Paulo, AAAA-MM-DD. Na evolução é o dia do ATENDIMENTO. */
   data: string;
+  /** Evolução: dia (São Paulo) em que foi registrada. É ele que põe o item no mês, para que
+   *  um registro atrasado depois de publicado o mês não suma do relatório (item 35, A3). */
+  registrado?: string;
   texto: string;
 }>;
 
@@ -109,9 +112,10 @@ export function itensDaCompetencia(
 ): ItemPublicavel[] {
   const inicio = `${competencia.slice(0, 7)}-01`;
   const fim = proximoMes(inicio);
-  return itens.filter(
-    (item) => item.data < fim && (item.tipo === 'objetivo' || item.data >= inicio),
-  );
+  return itens.filter((item) => {
+    const doMes = item.registrado ?? item.data;
+    return doMes < fim && (item.tipo === 'objetivo' || doMes >= inicio);
+  });
 }
 
 function dataCurta(data: string): string {
