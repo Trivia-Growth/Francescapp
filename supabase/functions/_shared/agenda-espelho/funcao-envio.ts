@@ -7,6 +7,7 @@ import { lerSegredoIntegracao } from '../../../../netlify/functions/_shared/segr
 import { renovarAcessoAgenda } from '../agenda-google-oauth.ts';
 import { despacharEspelho, lerTokenEspelho } from './despacho.ts';
 import { criarGoogleEspelho } from './google.ts';
+import { transacaoEspelho } from './postgres.ts';
 
 const headers = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
 
@@ -23,10 +24,23 @@ export async function atenderDespachoAgenda(
   )
     return new Response(null, { status: 404, headers });
 
+  let deps: ReturnType<typeof configurarDependenciasEdge>;
   try {
-    const deps = configurarDependenciasEdge(fonte);
+    deps = configurarDependenciasEdge(fonte);
+  } catch {
+    return new Response(null, { status: 503, headers });
+  }
+  const registrar = (resultado: string) =>
+    transacaoEspelho(deps.pool, 'ffcmapp_agenda_espelho_executor', (db) =>
+      db.query('select operacao.agenda_espelho_resultado_despacho($1::text)', [resultado]),
+    );
+
+  try {
     const conta = await lerTokenEspelho(deps.pool);
-    if (!conta) return new Response(null, { status: 204, headers });
+    if (!conta) {
+      await registrar('sem_credencial');
+      return new Response(null, { status: 503, headers });
+    }
     const origem = carregarConfiguracaoAuthNativo(fonte).origem;
     const sinal = AbortSignal.timeout(22_000);
     const [clientId, clientSecret, cofre] = await Promise.all([
@@ -34,24 +48,29 @@ export async function atenderDespachoAgenda(
       lerSegredoIntegracao(deps.pool, 'ffcmapp.integracao.google_calendar_client_secret'),
       carregarCofreNativo(deps.pool, deps.referencias, deps.keyIdAtestado, sinal),
     ]);
-    const accessToken = await renovarAcessoAgenda(
-      {
-        clientId,
-        clientSecret,
-        redirectUri: `${origem}/api/agenda/google/callback`,
-      },
-      conta.refresh,
-    );
+    let acesso: string;
+    try {
+      acesso = await renovarAcessoAgenda(
+        { clientId, clientSecret, redirectUri: `${origem}/api/agenda/google/callback` },
+        conta.refresh,
+      );
+    } catch {
+      await registrar('refresh_falhou');
+      return new Response(null, { status: 503, headers });
+    }
     const resumo = await despacharEspelho(
       deps.pool,
-      criarGoogleEspelho(accessToken, sinal),
+      criarGoogleEspelho(acesso, sinal),
       cofre.cifra,
       conta.proprietario,
       origem,
       sinal,
     );
+    await registrar(resumo.falhas ? 'falhas_na_fila' : 'ok');
     return Response.json(resumo, { headers });
   } catch {
+    // Se o banco inteiro estiver indisponível, o Cron observa a falha HTTP.
+    await registrar('edge_falhou').catch(() => undefined);
     return new Response(null, { status: 503, headers });
   }
 }

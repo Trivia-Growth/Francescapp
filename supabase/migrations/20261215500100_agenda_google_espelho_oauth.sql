@@ -19,7 +19,9 @@ create policy agenda_espelho_sessao_lock on identidade.sessao for update to ffcm
 create policy agenda_espelho_admin_lock on public.usuario for update to ffcmapp_agenda_espelho_owner using (true) with check (false);
 create policy agenda_espelho_admin_lock on identidade.concessao_equipe for update to ffcmapp_agenda_espelho_owner using (true) with check (false);
 create policy agenda_espelho_sessao on identidade.sessao for select to ffcmapp_agenda_espelho_owner using (true);
-grant select (chave, valor) on identidade.configuracao_sistema to ffcmapp_agenda_espelho_owner;
+grant update (valor) on identidade.configuracao_sistema to ffcmapp_agenda_espelho_owner;
+create policy agenda_espelho_config_lock on identidade.configuracao_sistema for update to ffcmapp_agenda_espelho_owner using (true) with check (false);
+grant select (chave, valor, exposicao, tipo) on identidade.configuracao_sistema to ffcmapp_agenda_espelho_owner;
 create policy agenda_espelho_config on identidade.configuracao_sistema for select to ffcmapp_agenda_espelho_owner using (true);
 
 -- Helpers com nome fixo no Vault. Seu papel executor não tem grants de acesso direto ao Vault.
@@ -66,7 +68,7 @@ create policy agenda_espelho_dono on identidade.agenda_espelho_conta to ffcmapp_
 revoke all on identidade.agenda_espelho_state, identidade.agenda_espelho_conta from public, anon, authenticated, service_role;
 revoke all on sequence identidade.agenda_espelho_state_geracao_seq from public, anon, authenticated, service_role;
 
-create function identidade.agenda_espelho_autorizar_admin(p_usuario uuid, p_sessao uuid) returns void
+create function identidade.agenda_espelho_autorizar_admin(p_usuario uuid, p_sessao uuid, p_exigir_ativo boolean default true) returns void
 language plpgsql set search_path = '' as $$
 begin
   perform 1 from identidade.sessao s join public.usuario u on u.id = s.usuario_id
@@ -75,19 +77,40 @@ begin
       and u.ativo and u.perfil = 'administrador' and c.perfil = u.perfil and c.estado = 'vinculada'
       and not exists (select 1 from identidade.acesso_gerenciado a where a.usuario_id = u.id and a.estado = 'revogado')
     for share of s, u, c;
-  if not found or not exists (
-    select 1 from identidade.configuracao_sistema c where c.chave = 'ffcm.agenda_google.espelho_ativo'
-      and c.valor = 'true'::jsonb
-  ) then
+  if not found then
+    raise exception using errcode = '42501', message = 'CONSENTIMENTO_ESPELHO_RECUSADO';
+  end if;
+  if not p_exigir_ativo then return; end if;
+  perform 1 from identidade.configuracao_sistema c
+    where c.chave = 'ffcm.agenda_google.espelho_ativo' and c.exposicao = 'administracao'
+      and c.tipo = 'booleano' and c.valor = 'true'::jsonb for share;
+  if not found then
     raise exception using errcode = '42501', message = 'CONSENTIMENTO_ESPELHO_RECUSADO';
   end if;
 end $$;
 
 create function identidade.agenda_espelho_status(p_usuario uuid, p_sessao uuid)
-returns boolean language plpgsql security definer set search_path = '' as $$
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare resumo jsonb;
 begin
-  perform identidade.agenda_espelho_autorizar_admin(p_usuario, p_sessao);
-  return exists (select 1 from identidade.agenda_espelho_conta);
+  perform identidade.agenda_espelho_autorizar_admin(p_usuario, p_sessao, false);
+  with pendencias as (
+    select p.ultimo_resultado,
+      least(p.revogacao_desde, m.iniciada_em) desde
+    from operacao.agenda_espelho_profissional p left join operacao.agenda_espelho_mutacao m using (usuario_id)
+    where p.revogacao_desde is not null or m.tentativa is not null
+  ), contagens as (
+    select ultimo_resultado, count(*) quantidade, min(desde) desde from pendencias group by ultimo_resultado
+  )
+  select jsonb_build_object(
+    'pendentes', coalesce(sum(quantidade), 0),
+    'mais_antiga_em', min(desde),
+    'resultados', coalesce(jsonb_object_agg(ultimo_resultado, quantidade), '{}'::jsonb))
+  into resumo from contagens;
+  return resumo || jsonb_build_object(
+    'conectada', exists (select 1 from identidade.agenda_espelho_conta),
+    'despacho', (select d.resultado from operacao.agenda_espelho_despacho d),
+    'despacho_em', (select d.resultado_em from operacao.agenda_espelho_despacho d));
 end $$;
 
 create function identidade.agenda_espelho_registrar_state(p_usuario uuid, p_sessao uuid, p_hash text, p_selado text)
@@ -133,7 +156,7 @@ begin
   perform operacao.agenda_espelho_iniciar();
 end $$;
 
-revoke all on function identidade.agenda_espelho_autorizar_admin(uuid,uuid), identidade.agenda_espelho_status(uuid,uuid),
+revoke all on function identidade.agenda_espelho_autorizar_admin(uuid,uuid,boolean), identidade.agenda_espelho_status(uuid,uuid),
   identidade.agenda_espelho_registrar_state(uuid,uuid,text,text), identidade.agenda_espelho_consumir_state(uuid,uuid,text),
   identidade.agenda_espelho_salvar_conta(uuid,uuid,bigint,text,text,text) from public, anon, authenticated, service_role;
 grant execute on function identidade.agenda_espelho_status(uuid,uuid), identidade.agenda_espelho_registrar_state(uuid,uuid,text,text),

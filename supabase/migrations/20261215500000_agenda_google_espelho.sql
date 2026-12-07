@@ -12,7 +12,7 @@ grant usage on schema operacao to ffcmapp_agenda_espelho_executor;
 grant select (id, ativo, perfil) on public.usuario to ffcmapp_agenda_espelho_owner;
 grant select (id, estado, usuario_id, email_cifrado, perfil, metodo) on identidade.concessao_equipe
   to ffcmapp_agenda_espelho_owner;
-grant select (usuario_id, estado) on identidade.acesso_gerenciado to ffcmapp_agenda_espelho_owner;
+grant select (usuario_id, estado, concessao_id, funcao, metodo) on identidade.acesso_gerenciado to ffcmapp_agenda_espelho_owner;
 grant select (usuario_id, paciente_id, revogada_em) on cadastro.acesso_paciente to ffcmapp_agenda_espelho_owner;
 grant select (id, nome_cifrado, nome_preferencia_cifrado, versao) on cadastro.paciente to ffcmapp_agenda_espelho_owner;
 grant select (compromisso_id, paciente_id, versao, profissional_usuario_id, inicio, fim, tipo, modalidade, situacao)
@@ -36,7 +36,10 @@ create table operacao.agenda_espelho_profissional (
   concessao_compartilhada uuid,
   suspender boolean not null default false,
   pendente_em timestamptz default clock_timestamp(),
-  tentativas integer not null default 0 check (tentativas between 0 and 20)
+  tentativas integer not null default 0 check (tentativas between 0 and 20),
+  revogacao_desde timestamptz,
+  ultimo_resultado text not null default 'pendente' check (ultimo_resultado in
+    ('pendente','confirmado','provedor_indisponivel','resultado_incerto','payload_invalido'))
 );
 create index agenda_espelho_pendentes_idx on operacao.agenda_espelho_profissional (suspender desc, pendente_em, usuario_id)
   where pendente_em is not null;
@@ -60,6 +63,19 @@ create table operacao.agenda_espelho_limpeza (
   primary key (usuario_id, paciente_id)
 );
 
+-- Sem FK para a fila: o executor confirma esta intenção em outra transação enquanto
+-- o trabalho detém FOR UPDATE na linha do profissional. Nada clínico passa por este registro.
+create table operacao.agenda_espelho_mutacao (
+  usuario_id uuid primary key,
+  tentativa uuid unique not null,
+  tarefa jsonb not null check (tarefa->>'acao' in ('criar_agenda', 'enviar', 'compartilhar')),
+  observada boolean not null default false,
+  iniciada_em timestamptz not null default clock_timestamp()
+);
+alter table operacao.agenda_espelho_mutacao enable row level security;
+alter table operacao.agenda_espelho_mutacao force row level security;
+create policy agenda_espelho_dono on operacao.agenda_espelho_mutacao to ffcmapp_agenda_espelho_owner using (true);
+
 alter table operacao.agenda_espelho_profissional enable row level security;
 alter table operacao.agenda_espelho_profissional force row level security;
 alter table operacao.agenda_espelho_item enable row level security;
@@ -76,7 +92,9 @@ from identidade.concessao_equipe c
 join public.usuario u on u.id = c.usuario_id
 where c.estado = 'vinculada' and c.perfil = 'profissional' and u.ativo and u.perfil = c.perfil
   and (c.metodo = 'google_workspace' or (c.metodo = 'interno' and exists (
-    select 1 from identidade.acesso_gerenciado a where a.usuario_id = u.id and a.estado = 'ativo'
+    select 1 from identidade.acesso_gerenciado a
+    where a.usuario_id = u.id and a.concessao_id = c.id and a.estado = 'ativo'
+      and a.metodo = 'interno' and a.funcao in ('case_manager', 'profissional')
   )))
   and not exists (
     select 1 from identidade.acesso_gerenciado a where a.usuario_id = u.id and a.estado = 'revogado'
@@ -102,10 +120,11 @@ from (
 
 create function operacao.agenda_espelho_enfileirar(p_usuario uuid, p_suspender boolean default false)
 returns void language sql set search_path = '' as $$
-  insert into operacao.agenda_espelho_profissional as d (usuario_id, suspender)
-    values (p_usuario, p_suspender)
+  insert into operacao.agenda_espelho_profissional as d (usuario_id, suspender, revogacao_desde)
+    values (p_usuario, p_suspender, case when p_suspender then clock_timestamp() end)
   on conflict (usuario_id) do update set
     suspender = d.suspender or excluded.suspender,
+    revogacao_desde = coalesce(d.revogacao_desde, excluded.revogacao_desde),
     pendente_em = clock_timestamp(), tentativas = 0
 $$;
 
@@ -196,22 +215,37 @@ declare
   i operacao.agenda_espelho_item;
   o operacao.agenda_espelho_origens;
   pessoa jsonb;
+  m operacao.agenda_espelho_mutacao;
+  destino_acl jsonb;
   acao text;
   alterados integer;
 begin
   select * into d from operacao.agenda_espelho_profissional p
   where p.pendente_em <= clock_timestamp()
-  order by p.suspender desc, p.pendente_em, p.usuario_id
+  order by (p.revogacao_desde is not null or exists (
+    select 1 from operacao.agenda_espelho_mutacao x where x.usuario_id = p.usuario_id
+  )) desc, p.pendente_em, p.usuario_id
   limit 1 for update skip locked;
   if not found then return null; end if;
 
   select * into c from operacao.agenda_espelho_concessoes g where g.usuario_id = d.usuario_id;
 
-  if d.suspender or (d.concessao_compartilhada is not null and d.concessao_compartilhada is distinct from c.id) then
+  select * into m from operacao.agenda_espelho_mutacao x where x.usuario_id = d.usuario_id;
+  if m.tarefa->>'acao' = 'compartilhar' then
+    return m.tarefa || jsonb_build_object('usuario', d.usuario_id, 'agenda', d.agenda_id,
+      'acao', 'reconciliar_acl', 'observada', m.observada);
+  end if;
+  if d.suspender or (d.concessao_compartilhada is not null and
+      (d.concessao_compartilhada is distinct from c.id or m.tentativa is not null)) then
     acao := 'suspender';
+    select jsonb_build_object('concessao', x.id, 'email', x.email_cifrado)
+    into destino_acl from identidade.concessao_equipe x where x.id = d.concessao_compartilhada;
   else
     select x.* into i from operacao.agenda_espelho_item x
-    where x.usuario_id = d.usuario_id and (
+    where x.usuario_id = d.usuario_id
+      and (m.tarefa->>'acao' is distinct from 'enviar' or
+        (x.origem,x.item_id) is distinct from (m.tarefa->>'origem',(m.tarefa->>'item')::uuid))
+      and (
       exists (select 1 from operacao.agenda_espelho_limpeza l
         where l.usuario_id = x.usuario_id and l.paciente_id = x.paciente_id)
       or not exists (select 1 from cadastro.acesso_paciente a
@@ -224,6 +258,10 @@ begin
     order by x.origem, x.item_id limit 1;
     if found then
       acao := 'remover';
+    elsif m.tentativa is not null then
+      return m.tarefa || jsonb_build_object('usuario', d.usuario_id, 'agenda', d.agenda_id,
+        'tentativa', m.tentativa, 'acao', case m.tarefa->>'acao'
+          when 'enviar' then 'reconciliar_evento' else 'reconciliar_agenda' end);
     elsif c.id is null then
       acao := 'descansar';
     else
@@ -267,6 +305,7 @@ begin
 
   return jsonb_build_object('usuario', d.usuario_id, 'agenda', d.agenda_id, 'acao', acao)
     || case acao
+      when 'suspender' then coalesce(destino_acl, '{}'::jsonb)
       when 'remover' then jsonb_build_object('origem', i.origem, 'item', i.item_id)
       when 'enviar' then jsonb_build_object('origem', o.origem, 'item', o.item_id, 'versao', o.versao,
         'inicio', o.inicio, 'fim', o.fim, 'tipo', o.tipo, 'modalidade', o.modalidade, 'pessoa', pessoa)
@@ -275,6 +314,18 @@ begin
     end;
 end $$;
 
+create function operacao.agenda_espelho_reservar(p_usuario uuid, p_tentativa uuid, p_tarefa jsonb)
+returns void language sql security definer set search_path = '' as $$
+  insert into operacao.agenda_espelho_mutacao (usuario_id, tentativa, tarefa)
+  values (p_usuario, p_tentativa, p_tarefa)
+$$;
+
+create function operacao.agenda_espelho_observar_acl(p_usuario uuid)
+returns void language sql security definer set search_path = '' as $$
+  update operacao.agenda_espelho_mutacao set observada = true
+    where usuario_id = p_usuario and tarefa->>'acao' = 'compartilhar'
+$$;
+
 create function operacao.agenda_espelho_confirmar(p_tarefa jsonb, p_agenda_criada text)
 returns void language plpgsql security definer set search_path = '' as $$
 declare
@@ -282,16 +333,16 @@ declare
   acao text := p_tarefa->>'acao';
 begin
   case acao
-    when 'suspender' then
+    when 'suspender', 'reconciliar_acl' then
       update operacao.agenda_espelho_profissional
         set suspender = false, concessao_compartilhada = null where usuario_id = usuario;
     when 'remover' then
       delete from operacao.agenda_espelho_item
         where usuario_id = usuario and origem = p_tarefa->>'origem' and item_id = (p_tarefa->>'item')::uuid;
-    when 'criar_agenda' then
+    when 'criar_agenda', 'reconciliar_agenda' then
       update operacao.agenda_espelho_profissional set agenda_id = p_agenda_criada, suspender = true
         where usuario_id = usuario and agenda_id is null;
-    when 'enviar' then
+    when 'enviar', 'reconciliar_evento' then
       update operacao.agenda_espelho_item set versao_enviada = (p_tarefa->>'versao')::integer
         where usuario_id = usuario and origem = p_tarefa->>'origem' and item_id = (p_tarefa->>'item')::uuid;
     when 'compartilhar' then
@@ -301,28 +352,42 @@ begin
     when 'preparar' then null;
     else raise exception using errcode = '22023', message = 'ACAO_ESPELHO_INVALIDA';
   end case;
+  if acao in ('criar_agenda','enviar','compartilhar','reconciliar_agenda','reconciliar_evento','reconciliar_acl') then
+    delete from operacao.agenda_espelho_mutacao where usuario_id = usuario;
+  end if;
   -- Reinsere no fim da fila para que uma agenda com muitos eventos não monopolize o lote.
   update operacao.agenda_espelho_profissional
-    set pendente_em = case when acao = 'descansar' then null else clock_timestamp() end, tentativas = 0
+    set pendente_em = case when acao = 'descansar' then null else clock_timestamp() end, tentativas = 0,
+      revogacao_desde = case when acao in ('descansar', 'compartilhar') then null else revogacao_desde end,
+      ultimo_resultado = case when exists (select 1 from operacao.agenda_espelho_mutacao m
+        where m.usuario_id = usuario) then 'resultado_incerto' else 'confirmado' end
     where usuario_id = usuario;
 end $$;
 
-create function operacao.agenda_espelho_falhar(p_usuario uuid)
-returns void language sql security definer set search_path = '' as $$
+create function operacao.agenda_espelho_falhar(p_usuario uuid, p_resultado text default 'provedor_indisponivel',
+  p_confirmou_sem_envio boolean default false) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if p_confirmou_sem_envio then
+    delete from operacao.agenda_espelho_mutacao where usuario_id = p_usuario;
+  end if;
   update operacao.agenda_espelho_profissional
     set pendente_em = clock_timestamp() + make_interval(secs => least(3600, 30 * (1 << least(tentativas, 7)))),
-      tentativas = least(tentativas + 1, 20)
-    where usuario_id = p_usuario
-$$;
+      tentativas = least(tentativas + 1, 20),
+      ultimo_resultado = p_resultado
+    where usuario_id = p_usuario;
+end $$;
 
 revoke all on operacao.agenda_espelho_profissional, operacao.agenda_espelho_item, operacao.agenda_espelho_limpeza,
-  operacao.agenda_espelho_origens, operacao.agenda_espelho_concessoes from public, anon, authenticated, service_role;
+  operacao.agenda_espelho_origens, operacao.agenda_espelho_concessoes, operacao.agenda_espelho_mutacao from public, anon, authenticated, service_role;
 revoke all on function operacao.agenda_espelho_enfileirar(uuid,boolean), operacao.agenda_espelho_origem_alterada(),
   operacao.agenda_espelho_vinculo_alterado(), operacao.agenda_espelho_conta_alterada(),
   operacao.agenda_espelho_iniciar(), operacao.agenda_espelho_proximo(), operacao.agenda_espelho_confirmar(jsonb,text),
-  operacao.agenda_espelho_falhar(uuid) from public, anon, authenticated, service_role;
+  operacao.agenda_espelho_falhar(uuid,text,boolean), operacao.agenda_espelho_reservar(uuid,uuid,jsonb),
+  operacao.agenda_espelho_observar_acl(uuid) from public, anon, authenticated, service_role;
 grant execute on function operacao.agenda_espelho_proximo(), operacao.agenda_espelho_confirmar(jsonb,text),
-  operacao.agenda_espelho_falhar(uuid) to ffcmapp_agenda_espelho_executor;
+  operacao.agenda_espelho_falhar(uuid,text,boolean), operacao.agenda_espelho_reservar(uuid,uuid,jsonb),
+  operacao.agenda_espelho_observar_acl(uuid) to ffcmapp_agenda_espelho_executor;
 
 do $$
 begin
@@ -341,8 +406,9 @@ create trigger agenda_espelho_usuario after update of ativo, perfil on public.us
   execute function operacao.agenda_espelho_conta_alterada();
 create trigger agenda_espelho_concessao after insert or update of estado, email_cifrado or delete on identidade.concessao_equipe
   for each row execute function operacao.agenda_espelho_conta_alterada();
-create trigger agenda_espelho_acesso after update of estado on identidade.acesso_gerenciado
-  for each row when (old.estado is distinct from new.estado) execute function operacao.agenda_espelho_conta_alterada();
+create trigger agenda_espelho_acesso after update of estado, concessao_id, metodo, funcao on identidade.acesso_gerenciado
+  for each row when ((old.estado,old.concessao_id,old.metodo,old.funcao) is distinct from
+    (new.estado,new.concessao_id,new.metodo,new.funcao)) execute function operacao.agenda_espelho_conta_alterada();
 
 set local role ffcmapp_agenda_espelho_owner;
 do $$

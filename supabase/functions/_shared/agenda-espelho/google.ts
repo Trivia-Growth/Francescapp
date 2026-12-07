@@ -19,6 +19,12 @@ const confirmar = (r: Response) => {
   if (!r.ok) throw new Error('Google Agenda indisponível.');
 };
 
+export class GoogleResultadoIndeterminado extends Error {
+  constructor() {
+    super('Google Agenda não confirmou a mutação.');
+  }
+}
+
 async function digest(valor: string): Promise<string> {
   const dados = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(valor));
   return Array.from(new Uint8Array(dados), (byte) => byte.toString(16).padStart(2, '0')).join('');
@@ -52,6 +58,18 @@ export function criarGoogleEspelho(
       signal: AbortSignal.any([sinal, AbortSignal.timeout(3500)]),
     });
 
+  const mutar = async (
+    caminho: string,
+    metodo: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+    dados?: object,
+  ) => {
+    const resposta = await chamar(caminho, metodo, dados).catch(() => {
+      throw new GoogleResultadoIndeterminado();
+    });
+    if (resposta.status === 408 || resposta.status >= 500) throw new GoogleResultadoIndeterminado();
+    return resposta;
+  };
+
   const listar = async <T>(
     caminho: string,
     schema: z.ZodType<T>,
@@ -78,108 +96,163 @@ export function criarGoogleEspelho(
   const recurso = (agenda: string, colecao: 'events' | 'acl') =>
     `/calendars/${encodeURIComponent(agendaGoogleSecundaria.parse(agenda))}/${colecao}`;
 
-  const reconciliarAcl = async (agenda: string, dono: string, alvo?: string) => {
-    const caminho = recurso(agenda, 'acl');
-    const regras = await listar(caminho, regraAcl);
-    const regraDoDestinatario = (regra: RegraAcl) =>
-      alvo !== undefined &&
-      regra.scope.type === 'user' &&
-      regra.scope.value?.toLowerCase() === alvo &&
-      regra.role === 'reader';
-
-    for (const regra of regras) {
-      // O proprietário de dados do calendário não tem regra removível.
-      if (regra.role === 'owner') {
-        if (regra.scope.type === 'user' && regra.scope.value?.toLowerCase() === dono) continue;
-        throw new Error('Proprietário inesperado no Google Agenda.');
-      }
-      if (!regraDoDestinatario(regra)) {
-        const retirada = await chamar(`${caminho}/${encodeURIComponent(regra.id)}`, 'DELETE');
-        if (!ausente(retirada)) confirmar(retirada);
+  const daConta = (regra: RegraAcl, email: string) =>
+    regra.scope.type === 'user' && regra.scope.value?.toLowerCase() === email;
+  const listarAcl = (caminho: string) => listar(caminho, regraAcl);
+  const limparAcl = async (
+    caminho: string,
+    dono: string,
+    regras: RegraAcl[],
+    manter?: string,
+    preferir?: string,
+  ) => {
+    const proprietario = (r: RegraAcl) => r.role === 'owner' && daConta(r, dono);
+    const leitor = (r: RegraAcl) =>
+      manter !== undefined && r.role === 'reader' && daConta(r, manter);
+    const retirar = regras.filter((r) => !proprietario(r) && !leitor(r));
+    // A conta do profissional vem primeiro. Uma regra extra com falha não impede as outras retiradas.
+    retirar.sort((a, b) => Number(daConta(b, preferir ?? '')) - Number(daConta(a, preferir ?? '')));
+    let incerta = false;
+    for (const regra of retirar) {
+      try {
+        const resposta = await mutar(`${caminho}/${encodeURIComponent(regra.id)}`, 'DELETE');
+        if (!ausente(resposta)) confirmar(resposta);
+      } catch (erro) {
+        // A lista final decide se ainda há acesso. Não interromper a retirada de outras regras.
+        incerta ||= erro instanceof GoogleResultadoIndeterminado;
       }
     }
-    if (alvo !== undefined && !regras.some(regraDoDestinatario)) {
-      const criada = await chamar(`${caminho}?sendNotifications=true`, 'POST', {
-        role: 'reader',
-        scope: { type: 'user', value: alvo },
-      });
-      // Se uma resposta anterior se perdeu, a consulta seguinte confirma a regra e o papel.
-      if (criada.status !== 409) confirmar(criada);
+    const atuais = await listarAcl(caminho).catch(() => {
+      if (incerta) throw new GoogleResultadoIndeterminado();
+      throw new Error('Suspensão Google Agenda pendente.');
+    });
+    if (!atuais.some(proprietario) || atuais.some((r) => !proprietario(r) && !leitor(r))) {
+      if (incerta) throw new GoogleResultadoIndeterminado();
+      throw new Error('Suspensão Google Agenda pendente.');
     }
-    const atuais = await listar(caminho, regraAcl);
-    const naoDonos = atuais.filter(
-      (r) => r.role !== 'owner' || r.scope.type !== 'user' || r.scope.value?.toLowerCase() !== dono,
-    );
-    if (
-      alvo === undefined
-        ? naoDonos.length !== 0
-        : naoDonos.length !== 1 || !naoDonos.every(regraDoDestinatario)
-    )
-      throw new Error('Compartilhamento Google Agenda não confirmado.');
+    return atuais;
   };
 
-  const dono = '';
+  const buscarAgenda = async (marca: string) => {
+    const candidatas = await listar(
+      '/users/me/calendarList',
+      z.object({
+        id: idGoogle,
+        description: z.string().optional(),
+        primary: z.boolean().optional(),
+      }),
+      { minAccessRole: 'owner', showHidden: 'true' },
+    );
+    const existentes = candidatas.filter((c) => !c.primary && c.description === marca);
+    if (existentes.length > 1) throw new Error('Agenda institucional ambígua.');
+    return existentes.length === 1 ? agendaGoogleSecundaria.parse(existentes[0]?.id) : null;
+  };
+
+  const marcaAgenda = async (usuario: string) => `ffcmapp:agenda:${await digest(usuario)}`;
+
   return {
+    async buscarAgenda(usuario: string) {
+      return buscarAgenda(await marcaAgenda(usuario));
+    },
     async criarAgenda(usuario: string) {
-      // A descrição recupera uma criação bem-sucedida cuja resposta não chegou à Edge.
-      const marca = `ffcmapp:agenda:${await digest(usuario)}`;
-      const candidatas = await listar(
-        '/users/me/calendarList',
-        z.object({
-          id: idGoogle,
-          description: z.string().optional(),
-          primary: z.boolean().optional(),
-        }),
-        { minAccessRole: 'owner', showHidden: 'true' },
-      );
-      const existentes = candidatas.filter((c) => !c.primary && c.description === marca);
-      if (existentes.length > 1) throw new Error('Agenda institucional ambígua.');
-      if (existentes.length === 1) return agendaGoogleSecundaria.parse(existentes[0]?.id);
-      const resposta = await chamar('/calendars', 'POST', {
+      const marca = await marcaAgenda(usuario);
+      const existente = await buscarAgenda(marca);
+      if (existente) return existente;
+      const resposta = await mutar('/calendars', 'POST', {
         summary: 'Agenda Francescato',
         description: marca,
         timeZone: 'America/Sao_Paulo',
       });
       confirmar(resposta);
-      return z.object({ id: agendaGoogleSecundaria }).parse(await resposta.json()).id;
+      try {
+        return z.object({ id: agendaGoogleSecundaria }).parse(await resposta.json()).id;
+      } catch {
+        throw new GoogleResultadoIndeterminado();
+      }
     },
-    suspender(agenda: string, proprietario: string) {
-      return reconciliarAcl(agenda, proprietario);
+    async suspender(agenda: string, dono: string, alvo?: string, aoObservar?: () => Promise<void>) {
+      const caminho = recurso(agenda, 'acl');
+      const regras = await listarAcl(caminho);
+      const observada =
+        alvo !== undefined && regras.some((r) => r.role === 'reader' && daConta(r, alvo));
+      try {
+        if (observada) await aoObservar?.();
+      } finally {
+        await limparAcl(caminho, dono, regras, undefined, alvo);
+      }
+      return observada;
     },
-    compartilhar(agenda: string, proprietario: string, email: string) {
+    async compartilhar(agenda: string, proprietario: string, email: string) {
       const alvo = z.email().max(254).parse(email.toLowerCase());
       if (alvo === proprietario) throw new Error('Destinatário inválido.');
-      return reconciliarAcl(agenda, proprietario, alvo);
+      const caminho = recurso(agenda, 'acl');
+      const leitor = (r: RegraAcl) => r.role === 'reader' && daConta(r, alvo);
+      const regras = await limparAcl(caminho, proprietario, await listarAcl(caminho), alvo);
+      if (regras.some(leitor)) return;
+      const criada = await mutar(`${caminho}?sendNotifications=true`, 'POST', {
+        role: 'reader',
+        scope: { type: 'user', value: alvo },
+      });
+      if (criada.status !== 409) confirmar(criada);
+      try {
+        const atuais = await listarAcl(caminho);
+        if (
+          atuais.filter(leitor).length !== 1 ||
+          !atuais.some((r) => r.role === 'owner' && daConta(r, proprietario)) ||
+          atuais.some((r) => !leitor(r) && !(r.role === 'owner' && daConta(r, proprietario)))
+        )
+          throw new Error();
+      } catch {
+        throw new GoogleResultadoIndeterminado();
+      }
+    },
+    async eventoObservado(agenda: string, id: string, tentativa: string) {
+      const resposta = await chamar(
+        `${recurso(agenda, 'events')}/${encodeURIComponent(id)}`,
+        'GET',
+      );
+      if (ausente(resposta)) return false;
+      confirmar(resposta);
+      const evento = z
+        .object({
+          extendedProperties: z
+            .object({
+              private: z.object({ tentativa: z.string().optional() }).optional(),
+            })
+            .optional(),
+        })
+        .parse(await resposta.json());
+      return evento.extendedProperties?.private?.tentativa === tentativa;
     },
     async remover(agenda: string, id: string) {
       const caminho = `${recurso(agenda, 'events')}/${encodeURIComponent(id)}`;
       // O Google pode reter o detalhe cancelado na lixeira do organizador.
-      const limpo = await chamar(`${caminho}?sendUpdates=none`, 'PATCH', {
+      const limpo = await mutar(`${caminho}?sendUpdates=none`, 'PATCH', {
         summary: 'Compromisso removido',
         description: '',
         location: '',
       });
       if (!ausente(limpo)) confirmar(limpo);
-      const resposta = await chamar(`${caminho}?sendUpdates=none`, 'DELETE');
+      const resposta = await mutar(`${caminho}?sendUpdates=none`, 'DELETE');
       if (!ausente(resposta)) confirmar(resposta);
     },
-    async enviar(agenda: string, id: string, evento: EventoEspelho) {
+    async enviar(agenda: string, id: string, evento: EventoEspelho, tentativa?: string) {
       const caminho = recurso(agenda, 'events');
       const item = {
         ...evento,
         id,
         status: 'confirmed',
         visibility: 'default',
-        extendedProperties: { private: { origem: 'ffcmapp-espelho' } },
+        extendedProperties: { private: { origem: 'ffcmapp-espelho', tentativa } },
         reminders: { useDefault: false },
       };
-      const atualizar = () => chamar(`${caminho}/${id}?sendUpdates=none`, 'PUT', item);
+      const atualizar = () => mutar(`${caminho}/${id}?sendUpdates=none`, 'PUT', item);
       const alterada = await atualizar();
       if (!ausente(alterada)) {
         confirmar(alterada);
         return;
       }
-      const criada = await chamar(`${caminho}?sendUpdates=none`, 'POST', item);
+      const criada = await mutar(`${caminho}?sendUpdates=none`, 'POST', item);
       if (criada.status === 409) confirmar(await atualizar());
       else confirmar(criada);
     },

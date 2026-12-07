@@ -1,3 +1,4 @@
+import { estadoAgendaEspelhoSchema } from '../../../packages/contracts/src/agenda-operacao.ts';
 import { z } from 'zod';
 import type { FonteDeConfiguracao } from '../../../supabase/functions/_shared/configuracao.ts';
 import type { ConexaoCofrePostgres } from '../../../supabase/functions/_shared/cofre-vault-postgres.ts';
@@ -24,6 +25,32 @@ export function pedidoAgendaInstitucional(request: Request): boolean {
   );
 }
 
+async function autorizarAgendaInstitucional(request: Request, fonte: FonteDeConfiguracao) {
+  const atual = await autorizarOperacaoNativa(request, fonte);
+  if (atual.estado !== 'autorizado' || atual.sessao.usuario.perfil !== 'administrador') return null;
+  return { usuarioId: atual.sessao.usuario.id, sessaoId: atual.sessao.session_id };
+}
+
+export async function consultarAgendaInstitucional(
+  request: Request,
+  fonte: FonteDeConfiguracao,
+  pool: ConexaoCofrePostgres,
+) {
+  const headers = { 'Cache-Control': 'private, no-store' };
+  if (request.method !== 'GET' || new URL(request.url).search)
+    return new Response(null, { status: 405, headers });
+  const admin = await autorizarAgendaInstitucional(request, fonte);
+  if (!admin) return new Response(null, { status: 401, headers });
+  const resumo = await transacaoEspelho(pool, papel, async (db) => {
+    const resposta = await db.query(
+      'select identidade.agenda_espelho_status($1::uuid,$2::uuid) as resultado',
+      [admin.usuarioId, admin.sessaoId],
+    );
+    return estadoAgendaEspelhoSchema.parse(resposta.rows[0]?.resultado);
+  });
+  return Response.json(resumo, { headers });
+}
+
 export async function comporAgendaInstitucional(
   request: Request,
   fonte: FonteDeConfiguracao,
@@ -39,28 +66,6 @@ export async function comporAgendaInstitucional(
       papel,
       async (db) => (await db.query(consulta, args)).rows[0]?.resultado,
     );
-  const autorizar = async (pedido: Request) => {
-    const atual = await autorizarOperacaoNativa(pedido, fonte);
-    if (atual.estado !== 'autorizado' || atual.sessao.usuario.perfil !== 'administrador')
-      return null;
-    return { usuarioId: atual.sessao.usuario.id, sessaoId: atual.sessao.session_id };
-  };
-  if (new URL(request.url).pathname === '/api/agenda/google/conexao') {
-    const headers = { 'Cache-Control': 'private, no-store' };
-    if (request.method !== 'GET' || new URL(request.url).search)
-      return new Response(null, { status: 405, headers });
-    const admin = await autorizar(request);
-    if (!admin) return new Response(null, { status: 401, headers });
-    const conectada = z
-      .boolean()
-      .parse(
-        await executar('select identidade.agenda_espelho_status($1::uuid,$2::uuid) as resultado', [
-          admin.usuarioId,
-          admin.sessaoId,
-        ]),
-      );
-    return Response.json({ conectada }, { headers });
-  }
   const emailInstitucional = `agenda@${dominio}`;
   return await processarConexaoAgenda(request, {
     origem,
@@ -93,7 +98,7 @@ export async function comporAgendaInstitucional(
       },
     }),
     cookie: criarCookieAgenda(chaves.cookieEspelho, true),
-    autorizar,
+    autorizar: (pedido) => autorizarAgendaInstitucional(pedido, fonte),
     async salvar(refresh, geracao, admin, subject) {
       await executar(
         'select identidade.agenda_espelho_salvar_conta($1::uuid,$2::uuid,$3::bigint,$4::text,$5::text,$6::text)',

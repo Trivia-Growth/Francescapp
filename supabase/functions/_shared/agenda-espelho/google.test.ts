@@ -140,4 +140,24 @@ describe('Edge do espelho com Google simulado', () => {
       google.compartilhar('primary', proprietario, 'prof@example.test'),
     ).rejects.toThrow();
   });
+  it('remove a leitura do profissional mesmo se outra ACL não puder ser removida', async () => {
+    const regras = new Map([
+      ['dono', { id: 'dono', role: 'owner', scope: { type: 'user', value: proprietario } }],
+      [
+        'extra',
+        { id: 'extra', role: 'owner', scope: { type: 'user', value: 'extra@example.test' } },
+      ],
+      ['prof', { id: 'prof', role: 'reader', scope: { type: 'user', value: 'prof@example.test' } }],
+    ]);
+    const buscar = vi.fn<typeof fetch>(async (url, init) => {
+      if (init?.method === 'GET') return Response.json({ items: [...regras.values()] });
+      const id = new URL(String(url)).pathname.split('/').at(-1) ?? '';
+      if (id === 'extra') return new Response(null, { status: 403 });
+      regras.delete(id);
+      return new Response(null, { status: 204 });
+    });
+    const google = criarGoogleEspelho('token-ficticio', new AbortController().signal, buscar);
+    await expect(google.suspender(agenda, proprietario)).rejects.toThrow();
+    expect([...regras.keys()]).toEqual(['dono', 'extra']);
+  });
 });

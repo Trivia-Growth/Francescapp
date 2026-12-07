@@ -28,6 +28,7 @@ import { derivarChavesAgendaGoogle } from './chaves-agenda-google.ts';
 
 import {
   comporAgendaInstitucional,
+  consultarAgendaInstitucional,
   pedidoAgendaInstitucional,
 } from './agenda-google-institucional.ts';
 
@@ -43,10 +44,12 @@ export async function comporAgendaGoogle(
   try {
     const origem = carregarConfiguracaoAuthNativo(fonte).origem;
     const institucional = pedidoAgendaInstitucional(request);
-    const chaveServico = institucional
-      ? 'ffcm.agenda_google.espelho_ativo'
-      : 'ffcm.agenda_google.ativa';
-    if (!(await servicoAtivo(deps.pool, chaveServico, false))) throw new Error();
+    if (institucional && new URL(request.url).pathname === '/api/agenda/google/conexao')
+      return await consultarAgendaInstitucional(request, fonte, deps.pool);
+    // O ajuste institucional é administrativo. As operações do OAuth o leem no
+    // catálogo privado, na mesma transação que autoriza ou consome o consentimento.
+    if (!institucional && !(await servicoAtivo(deps.pool, 'ffcm.agenda_google.ativa', false)))
+      throw new Error();
     const referencia = deps.referencias.referenciaHmac;
     const [clientId, clientSecret] = await Promise.all([
       lerSegredoIntegracao(deps.pool, 'ffcmapp.integracao.google_calendar_client_id'),

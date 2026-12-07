@@ -1,3 +1,7 @@
+import {
+  estadoAgendaEspelhoSchema,
+  type EstadoAgendaEspelho,
+} from '../packages/contracts/src/agenda-operacao.ts';
 import { z } from 'zod';
 import { contratosRotas } from '../packages/contracts/src/rotas.ts';
 import type {
@@ -17,7 +21,7 @@ type Identidade = { usuario_id: string; session_id: string };
 export type ServicoConfiguracaoSistema = {
   listar(): Promise<ConfiguracaoSistema[]>;
   agendaInstitucional?: Readonly<{
-    consultar(sinal: AbortSignal): Promise<boolean>;
+    consultar(sinal: AbortSignal): Promise<EstadoAgendaEspelho>;
     conectar(): Promise<string>;
   }>;
   gravar(entrada: {
@@ -138,8 +142,7 @@ export function criarServicoConfiguracaoSistemaHttp(
   return {
     agendaInstitucional: {
       consultar: async (sinal) =>
-        z.object({ conectada: z.boolean() }).parse(await agendaInstitucional('GET', sinal))
-          .conectada,
+        estadoAgendaEspelhoSchema.parse(await agendaInstitucional('GET', sinal)),
       conectar: async () => {
         const destino = new URL(
           z.object({ url: z.string() }).parse(await agendaInstitucional('POST')).url,
