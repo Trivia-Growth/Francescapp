@@ -6,7 +6,7 @@ import {
   ChevronRight,
   FolderHeart,
 } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import {
   type MeuCaso,
   type MeusCasos,
@@ -31,6 +31,9 @@ export type PropsMeusCasos = {
   sempreVisivel?: boolean;
   /** Avisa a casca do papel confirmado em cada caso (libera a Gestão do caso na Ficha). */
   aoConfirmar?: (dados: MeusCasos) => void;
+  /** FR-125: ação de gestão sobre os casos geridos ("Dar acesso a alguém"). Só é desenhada
+   *  com caso gerido confirmado; a alçada é conferida de novo no banco em cada envio. */
+  acaoGestao?: (casos: readonly { id: string; nome: string }[]) => ReactNode;
 };
 
 type Leitura =
@@ -225,6 +228,7 @@ export function PainelMeusCasos({
   nivelTitulo = 2,
   sempreVisivel = false,
   aoConfirmar,
+  acaoGestao,
 }: PropsMeusCasos) {
   const [leitura, definirLeitura] = useState<Leitura>({ estado: 'carregando' });
   const [tentativa, definirTentativa] = useState(0);
@@ -286,6 +290,13 @@ export function PainelMeusCasos({
           Ver carteira <ArrowRight size={16} aria-hidden="true" />
         </a>
       </header>
+      {acaoGestao && responsaveis.length ? (
+        <div className="meus-casos-acoes">
+          {acaoGestao(
+            responsaveis.map((caso) => ({ id: caso.paciente_id, nome: caso.paciente_nome })),
+          )}
+        </div>
+      ) : null}
       {leitura.estado === 'carregando' ? (
         <>
           <output className="sr-only">Carregando seus casos…</output>

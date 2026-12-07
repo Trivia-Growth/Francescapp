@@ -1,0 +1,1267 @@
+/* "Dar acesso a alguém" (FR-125, item 34 da avaliação de usabilidade, problema 2).
+ *
+ * Um lugar só para o que antes pedia três telas: a conta (Acessos), o convite (Equipe) e o
+ * vínculo com o caso (Ficha). A Administradora percorre quatro passos; o CM responsável,
+ * pelo botão em "Meus casos", três (decisão D3: só equipe e família dos casos que ele gere,
+ * com contas que já existem).
+ *
+ * A tela não autoriza nada: ela só monta o plano e o entrega a `executarPlano`, que chama as
+ * rotas de sempre. Esconder um perfil ou um caso aqui é conforto, não controle.
+ *
+ * Problema 1, versão G: não há botão "Conferir e liberar". A operação de conta pendente é
+ * conferida sozinha ao abrir, e as barreiras, sozinhas, na hora de confirmar.
+ */
+import { CheckCircle2, CircleAlert, CircleDashed, CircleHelp } from 'lucide-react';
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { flushSync } from 'react-dom';
+import type { ClienteFFCM } from './api.js';
+import { exigeNovoAcesso } from './api.js';
+import { invalidarCatalogoDaEquipe } from './catalogo-equipe.js';
+import { criarCicloAcesso } from './ciclo-acesso.js';
+import { criarCicloConcessaoEquipe } from './ciclo-concessao-equipe.js';
+import { AreaTexto } from './componentes/ui/area-texto.js';
+import { Botao } from './componentes/ui/botao.js';
+import { Campo } from './componentes/ui/campo.js';
+import { SelecaoAprimorada } from './componentes/ui/selecao-aprimorada.js';
+import { Superficie } from './componentes/ui/superficie.js';
+import { confirmar } from './confirmacao.js';
+import { descartarLeitura, RECURSO_EQUIPE } from './consultas.js';
+import {
+  type CasoEscolhido,
+  type ContaExistente,
+  casosLigaveisNaCriacao,
+  conferirOperacaoGuardada,
+  criarPortaConta,
+  type EntradaAcesso,
+  executarPlano,
+  type PassoExecutado,
+  type PerfilAcesso,
+  type PlanoAcesso,
+  passosDoPlano,
+  procurarConta,
+  type ResultadoExecucao,
+} from './dar-acesso-execucao.js';
+import './estilos/tema.css';
+import type { ServicoAcessos } from './servico-acessos-http.js';
+import type { ServicoVinculoFamilia } from './servico-vinculo-familia-http.js';
+import { CaixaDeMarcacao } from './telas/caixa-de-marcacao.js';
+
+type Identidade = { usuario_id: string; session_id: string };
+
+type PropsComuns = {
+  api: ClienteFFCM;
+  vinculoFamilia: ServicoVinculoFamilia;
+  acessoPerdido(erro: unknown): void;
+};
+export type PropsDarAcesso =
+  | (PropsComuns & { modo: 'administracao'; acessos: ServicoAcessos })
+  | (PropsComuns & {
+      modo: 'case_manager';
+      /** Casos que o CM gere, já confirmados por `meus-casos` (titular ou substituto). */
+      casosGeridos: readonly CasoEscolhido[];
+      derivarId: (partes: readonly string[]) => Promise<string>;
+      /** Dentro de um diálogo que já tem título: o cabeçalho próprio não é desenhado. */
+      embutido?: boolean;
+      aoFechar?(): void;
+    });
+
+/* ------------------------------------------------------------------------------------------
+ * Textos dos perfis: linguagem de quem usa, sem "concessão" nem "perfil de sistema".
+ * ---------------------------------------------------------------------------------------- */
+const PERFIS: ReadonlyArray<{ valor: PerfilAcesso; titulo: string; texto: string }> = [
+  {
+    valor: 'profissional',
+    titulo: 'Profissional',
+    texto:
+      'Atende casos: abre turno, registra a evolução e o diário dos casos que você escolher. O Case Manager também é um Profissional: ele é escolhido como responsável dentro do caso.',
+  },
+  {
+    valor: 'financeiro',
+    titulo: 'Financeiro',
+    texto:
+      'Cuida só dos valores: cobranças, recebimentos e repasses de todos os casos. Não vê nada clínico e não é ligado a casos.',
+  },
+  {
+    valor: 'familia',
+    titulo: 'Família',
+    texto:
+      'Acompanha uma pessoa pelo aplicativo: vê o que a equipe compartilha e conta à equipe o que observou.',
+  },
+];
+const ENTRADAS: ReadonlyArray<{ valor: EntradaAcesso; titulo: string; texto: string }> = [
+  {
+    valor: 'google_workspace',
+    titulo: 'Google da empresa',
+    texto: 'Entra com a conta Google da empresa, sem senha nova. Serve só para e-mails da empresa.',
+  },
+  {
+    valor: 'interno',
+    titulo: 'E-mail e senha',
+    texto:
+      'Você cria uma senha inicial e a entrega pessoalmente. No primeiro acesso a pessoa confirma um código que chega no e-mail.',
+  },
+];
+const ROTULO_PERFIL: Record<PerfilAcesso, string> = {
+  profissional: 'Profissional',
+  financeiro: 'Financeiro',
+  familia: 'Família',
+};
+
+const emailValido = (valor: string) =>
+  /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(valor) && valor.length <= 254;
+const listaDeCasos = (casos: readonly CasoEscolhido[]) =>
+  casos.length <= 1
+    ? (casos[0]?.nome ?? '')
+    : `${casos
+        .slice(0, -1)
+        .map((caso) => caso.nome)
+        .join(', ')} e ${casos.at(-1)?.nome}`;
+
+/** Cartão de escolha única: rádio nativo dentro do rótulo inteiro, que é o alvo de toque. */
+function Opcao({
+  nome,
+  valor,
+  titulo,
+  texto,
+  marcado,
+  aoEscolher,
+}: {
+  nome: string;
+  valor: string;
+  titulo: string;
+  texto: string;
+  marcado: boolean;
+  aoEscolher(valor: string): void;
+}) {
+  const id = `${nome}-${valor}`;
+  return (
+    <label
+      htmlFor={id}
+      data-opcao={valor}
+      className="dar-acesso-opcao flex cursor-pointer gap-3 rounded-[12px] border border-sistema-contorno bg-sistema-superficie p-4 has-[:checked]:border-sistema-acao has-[:checked]:bg-sistema-hoje has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-sistema-foco"
+    >
+      <input
+        id={id}
+        type="radio"
+        name={nome}
+        value={valor}
+        checked={marcado}
+        onChange={() => aoEscolher(valor)}
+        aria-describedby={`${id}-texto`}
+        className="mt-1 h-5 w-5 flex-none accent-sistema-acao"
+      />
+      <span className="grid gap-1">
+        <span className="text-(length:--texto-3) font-semibold leading-[1.3]">{titulo}</span>
+        <span
+          id={`${id}-texto`}
+          className="text-(length:--texto-2) leading-[1.45] text-texto-suave"
+        >
+          {texto}
+        </span>
+      </span>
+    </label>
+  );
+}
+
+function GrupoOpcoes({
+  legenda,
+  erro,
+  id,
+  children,
+}: {
+  legenda: string;
+  erro?: string;
+  id: string;
+  children: ReactNode;
+}) {
+  return (
+    <fieldset
+      id={id}
+      tabIndex={-1}
+      aria-invalid={erro ? true : undefined}
+      aria-describedby={erro ? `${id}-erro` : undefined}
+      className="m-0 grid min-w-0 gap-3 border-0 p-0"
+    >
+      <legend className="mb-2 p-0 text-(length:--texto-3) font-semibold">{legenda}</legend>
+      {children}
+      {erro ? (
+        <p
+          id={`${id}-erro`}
+          className="m-0 text-(length:--texto-2) font-semibold text-sistema-erro"
+        >
+          {erro}
+        </p>
+      ) : null}
+    </fieldset>
+  );
+}
+
+/** Indicador dos passos: lista ordenada, o atual com `aria-current="step"`. */
+function Passos({ rotulos, atual }: { rotulos: readonly string[]; atual: number }) {
+  return (
+    <ol
+      className="dar-acesso-passos m-0 mb-6 flex list-none flex-wrap gap-2 p-0"
+      aria-label="Passos"
+    >
+      {rotulos.map((rotulo, indice) => (
+        <li
+          key={rotulo}
+          aria-current={indice === atual ? 'step' : undefined}
+          data-feito={indice < atual || undefined}
+          className="flex min-h-[44px] items-center gap-2 rounded-full border border-sistema-contorno px-3 text-(length:--texto-2) aria-[current=step]:border-sistema-acao aria-[current=step]:bg-sistema-acao aria-[current=step]:text-sistema-superficie data-[feito]:text-texto-suave"
+        >
+          <span aria-hidden="true" className="font-semibold">
+            {indice + 1}
+          </span>
+          <span>
+            <span className="sr-only">
+              Passo {indice + 1} de {rotulos.length}:{' '}
+            </span>
+            {rotulo}
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+const ICONE_SITUACAO = {
+  feito: CheckCircle2,
+  incerto: CircleHelp,
+  recusado: CircleAlert,
+  nao_feito: CircleDashed,
+} as const;
+const TEXTO_SITUACAO = {
+  feito: 'Feito',
+  incerto: 'Sem confirmação',
+  recusado: 'Recusado',
+  nao_feito: 'Não enviado',
+} as const;
+
+function ListaPassos({ passos }: { passos: readonly PassoExecutado[] }) {
+  return (
+    <ul className="m-0 grid list-none gap-2 p-0" aria-label="O que foi enviado">
+      {passos.map((passo) => {
+        const Icone = ICONE_SITUACAO[passo.situacao];
+        return (
+          <li
+            key={passo.id}
+            data-passo={passo.id}
+            data-situacao={passo.situacao}
+            className="flex gap-2"
+          >
+            <Icone size={20} aria-hidden="true" className="mt-[2px] flex-none" />
+            <span className="grid gap-1">
+              <span className="text-(length:--texto-2)">
+                {passo.rotulo}{' '}
+                <span className="font-semibold">— {TEXTO_SITUACAO[passo.situacao]}</span>
+              </span>
+              {passo.detalhe ? (
+                <span className="text-(length:--texto-2) text-texto-suave">{passo.detalhe}</span>
+              ) : null}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/* ------------------------------------------------------------------------------------------
+ * Mensagem final: o que a pessoa recebe e o que ainda falta.
+ * ---------------------------------------------------------------------------------------- */
+const PRIMEIRA_ENTRADA_INTERNA = (email: string) =>
+  `Nenhuma mensagem automática é enviada além do código de confirmação. Entregue a senha inicial pessoalmente (não mande por mensagem). No primeiro acesso, a pessoa abre o aplicativo, escolhe "Entrar com e-mail e senha", pede o código de confirmação (chega em ${email}), confirma e então entra com a senha.`;
+
+export function mensagemFinal(plano: PlanoAcesso, resultado: ResultadoExecucao): string[] {
+  const feitos = plano.casos.filter((caso) =>
+    resultado.passos.some((passo) => passo.id === `caso:${caso.id}` && passo.situacao === 'feito'),
+  );
+  const frases: string[] = [];
+  if (plano.tipo === 'nova') {
+    const conta = resultado.passos.find((passo) => passo.id === 'conta');
+    if (conta?.situacao !== 'feito') return frases;
+    const google = plano.entrada === 'google_workspace';
+    if (google)
+      frases.push(
+        `${plano.nome} entra com a conta Google da empresa (${plano.email}), sem senha nova. Nenhum e-mail é enviado pelo sistema: avise a pessoa.`,
+      );
+    else frases.push(PRIMEIRA_ENTRADA_INTERNA(plano.email));
+    if (plano.perfil === 'financeiro')
+      frases.push(
+        'Ao entrar, a pessoa vê só o financeiro (cobranças, recebimentos e repasses de todos os casos), sem nada clínico.',
+      );
+    if (feitos.length)
+      frases.push(
+        `A pessoa já tem acesso a ${listaDeCasos(feitos)} e vê ${feitos.length === 1 ? 'o caso' : 'os casos'} ao entrar.`,
+      );
+    if (resultado.casosAdiados.length)
+      frases.push(
+        `Ainda falta ligar ${listaDeCasos(resultado.casosAdiados)}: isso só é possível depois que a pessoa ${google ? 'entrar pela primeira vez com o Google' : 'confirmar o código no primeiro acesso'}. Depois disso, abra "Dar acesso a alguém" de novo com o mesmo e-mail: o assistente reconhece a conta e só pede os casos.`,
+      );
+    return frases;
+  }
+  if (feitos.length)
+    frases.push(
+      plano.tipo === 'familia_existente'
+        ? `${plano.rotulo} já vê ${listaDeCasos(feitos)} no aplicativo da família, no próximo acesso.`
+        : `${plano.rotulo} já vê ${listaDeCasos(feitos)} na lista de casos, no próximo acesso.`,
+    );
+  return frases;
+}
+
+/* ------------------------------------------------------------------------------------------
+ * O assistente.
+ * ---------------------------------------------------------------------------------------- */
+type Erros = Partial<
+  Record<
+    'nome' | 'email' | 'perfil' | 'entrada' | 'senha' | 'casos' | 'motivo' | 'quem' | 'membro',
+    string
+  >
+>;
+
+export function AssistenteDarAcesso(props: PropsDarAcesso) {
+  const { api, vinculoFamilia, acessoPerdido } = props;
+  const administracao = props.modo === 'administracao';
+  const embutido = props.modo === 'case_manager' && props.embutido === true;
+  const base = useId().replace(/:/g, '');
+  const ROTULOS = administracao
+    ? ['Quem é', 'O que vai fazer', 'Casos e entrada', 'Revisar e confirmar']
+    : ['Quem é', 'Casos', 'Revisar e confirmar'];
+
+  /* A identidade da montagem: troca de conta sem recarregar invalida tudo daqui. */
+  const identidadeRef = useRef<Identidade | null>(null);
+  identidadeRef.current ??= api.identidadeAtual();
+  const mesmaSessao = useCallback(() => {
+    const inicial = identidadeRef.current;
+    const atual = api.identidadeAtual();
+    return Boolean(
+      inicial &&
+        atual?.usuario_id === inicial.usuario_id &&
+        atual.session_id === inicial.session_id,
+    );
+  }, [api]);
+
+  const [passo, definirPasso] = useState(0);
+  const [erros, definirErros] = useState<Erros>({});
+  const [status, definirStatus] = useState('');
+  const [ocupado, definirOcupado] = useState(false);
+  const ocupadoRef = useRef(false);
+  const ocupar = useCallback((valor: boolean) => {
+    ocupadoRef.current = valor;
+    definirOcupado(valor);
+  }, []);
+
+  // Passo 1 (Administradora)
+  const [nome, definirNome] = useState('');
+  const [email, definirEmail] = useState('');
+  const [existente, definirExistente] = useState<ContaExistente | null>(null);
+  // Passo 1 (CM)
+  const [quem, definirQuem] = useState<'equipe' | 'familia' | ''>('');
+  const [membro, definirMembro] = useState('');
+  const [equipe, definirEquipe] = useState<
+    | { estado: 'carregando' }
+    | { estado: 'erro' }
+    | { estado: 'pronto'; itens: { id: string; nome: string }[] }
+  >({ estado: 'carregando' });
+  // Passo 2 e 3
+  const [perfil, definirPerfil] = useState<PerfilAcesso | ''>('');
+  const [entrada, definirEntrada] = useState<EntradaAcesso | ''>('');
+  const [senha, definirSenha] = useState('');
+  const [escolhidos, definirEscolhidos] = useState<ReadonlySet<string>>(new Set());
+  const [filtro, definirFiltro] = useState('');
+  const [casos, definirCasos] = useState<
+    { estado: 'carregando' } | { estado: 'erro' } | { estado: 'pronto'; itens: CasoEscolhido[] }
+  >(
+    props.modo === 'case_manager'
+      ? { estado: 'pronto', itens: [...props.casosGeridos] }
+      : { estado: 'carregando' },
+  );
+  // Passo 4
+  const [motivo, definirMotivo] = useState('');
+  const [resultado, definirResultado] = useState<{
+    plano: PlanoAcesso;
+    execucao: ResultadoExecucao;
+  } | null>(null);
+  // Operação de conta guardada (versão G: conferida sozinha ao abrir).
+  const [contaBloqueada, definirContaBloqueada] = useState<
+    'livre' | 'pendente' | 'conferindo' | 'erro'
+  >(administracao ? 'conferindo' : 'livre');
+
+  const tituloRef = useRef<HTMLHeadingElement>(null);
+  const controlador = useRef<AbortController | null>(null);
+  controlador.current ??= new AbortController();
+
+  const perdeu = useCallback(
+    (erro: unknown): boolean => {
+      if (!exigeNovoAcesso(erro)) return false;
+      flushSync(() => definirSenha(''));
+      acessoPerdido(erro);
+      return true;
+    },
+    [acessoPerdido],
+  );
+
+  /* Ao abrir: a operação de conta guardada pela tela Acessos (ou por este assistente). */
+  const servicoAcessos = props.modo === 'administracao' ? props.acessos : null;
+  const conferirConta = useCallback(async () => {
+    const identidade = identidadeRef.current;
+    if (!servicoAcessos || !identidade) return;
+    definirContaBloqueada('conferindo');
+    try {
+      const situacao = await conferirOperacaoGuardada(servicoAcessos, sessionStorage, identidade);
+      if (mesmaSessao()) definirContaBloqueada(situacao);
+    } catch (erro) {
+      if (!perdeu(erro) && mesmaSessao()) definirContaBloqueada('erro');
+    }
+  }, [servicoAcessos, mesmaSessao, perdeu]);
+  useEffect(() => {
+    void conferirConta();
+  }, [conferirConta]);
+  useLayoutEffect(() => {
+    const controle = controlador.current;
+    return () => {
+      controle?.abort();
+      servicoAcessos?.desmontar();
+    };
+  }, [servicoAcessos]);
+
+  /* Casos da Administradora: todas as páginas, uma vez, quando o passo 3 aparece. */
+  const precisaCasos = administracao && passo === 2 && casos.estado === 'carregando';
+  useEffect(() => {
+    if (!precisaCasos) return;
+    let vivo = true;
+    void (async () => {
+      try {
+        const itens: CasoEscolhido[] = [];
+        let cursor: string | undefined;
+        const vistos = new Set<string>();
+        for (let pagina = 0; pagina < 40; pagina += 1) {
+          const lida = await api.listarPacientes(cursor);
+          for (const item of lida.itens)
+            itens.push({ id: item.id, nome: item.nome_preferencia ?? item.nome });
+          if (!lida.proximo_cursor || vistos.has(lida.proximo_cursor)) break;
+          vistos.add(lida.proximo_cursor);
+          cursor = lida.proximo_cursor;
+        }
+        itens.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+        if (vivo && mesmaSessao()) definirCasos({ estado: 'pronto', itens });
+      } catch (erro) {
+        if (vivo && !perdeu(erro)) definirCasos({ estado: 'erro' });
+      }
+    })();
+    return () => {
+      vivo = false;
+    };
+  }, [precisaCasos, api, mesmaSessao, perdeu]);
+
+  /* Catálogo da equipe do CM: o mesmo da Ficha (alçada conferida no banco). */
+  const primeiroCaso = props.modo === 'case_manager' ? props.casosGeridos[0]?.id : undefined;
+  const [tentativaEquipe, definirTentativaEquipe] = useState(0);
+  useEffect(() => {
+    if (administracao || !primeiroCaso || quem !== 'equipe') return;
+    let vivo = true;
+    definirEquipe({ estado: 'carregando' });
+    void tentativaEquipe;
+    api.listarEquipeCatalogo(primeiroCaso).then(
+      ({ profissionais }) => {
+        if (!vivo || !mesmaSessao()) return;
+        const eu = identidadeRef.current?.usuario_id;
+        definirEquipe({
+          estado: 'pronto',
+          itens: profissionais
+            .filter((item) => item.nome && item.elegivel && item.id !== eu)
+            .map((item) => ({ id: item.id, nome: item.nome ?? '' }))
+            .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')),
+        });
+      },
+      (erro: unknown) => {
+        if (vivo && !perdeu(erro)) definirEquipe({ estado: 'erro' });
+      },
+    );
+    return () => {
+      vivo = false;
+    };
+  }, [administracao, primeiroCaso, quem, api, mesmaSessao, perdeu, tentativaEquipe]);
+
+  /* O que o plano vai ser, derivado das escolhas. */
+  const ligaCasosAgora = existente
+    ? existente.tipo !== 'sem_casos'
+    : administracao
+      ? perfil !== '' && entrada !== '' && casosLigaveisNaCriacao(perfil, entrada)
+      : true;
+  const escolheCasos = existente ? existente.tipo !== 'sem_casos' : perfil !== 'financeiro';
+  const casosEscolhidos = useMemo(
+    () => (casos.estado === 'pronto' ? casos.itens.filter((caso) => escolhidos.has(caso.id)) : []),
+    [casos, escolhidos],
+  );
+
+  function montarPlano(): PlanoAcesso | null {
+    const motivoLimpo = motivo.trim();
+    if (!administracao) {
+      if (quem === 'equipe') {
+        const pessoa =
+          equipe.estado === 'pronto' ? equipe.itens.find((item) => item.id === membro) : undefined;
+        if (!pessoa) return null;
+        return {
+          tipo: 'profissional_existente',
+          usuarioId: pessoa.id,
+          rotulo: pessoa.nome,
+          casos: casosEscolhidos,
+          motivo: motivoLimpo,
+        };
+      }
+      return {
+        tipo: 'familia_existente',
+        email: email.trim().toLowerCase(),
+        rotulo: email.trim().toLowerCase(),
+        casos: casosEscolhidos,
+        motivo: motivoLimpo,
+      };
+    }
+    if (existente?.tipo === 'profissional')
+      return {
+        tipo: 'profissional_existente',
+        usuarioId: existente.usuarioId,
+        rotulo: existente.rotulo,
+        casos: casosEscolhidos,
+        motivo: motivoLimpo,
+      };
+    if (existente?.tipo === 'familia')
+      return {
+        tipo: 'familia_existente',
+        email: existente.email,
+        rotulo: existente.rotulo,
+        casos: casosEscolhidos,
+        motivo: motivoLimpo,
+      };
+    if (existente || !perfil || !entrada) return null;
+    return {
+      tipo: 'nova',
+      nome: nome.trim(),
+      email: email.trim().toLowerCase(),
+      perfil,
+      entrada,
+      ...(entrada === 'interno' ? { senha } : {}),
+      casos: perfil === 'financeiro' ? [] : casosEscolhidos,
+      motivo: motivoLimpo,
+    };
+  }
+
+  /** Mostra os erros e leva o foco ao primeiro, na ordem da tela. */
+  function recusar(novos: Erros, ordem: readonly (keyof Erros)[]): boolean {
+    definirErros(novos);
+    const primeiro = ordem.find((campo) => novos[campo]);
+    if (!primeiro) return false;
+    definirStatus('');
+    requestAnimationFrame(() => {
+      const alvo = document.getElementById(`${base}-${primeiro}`);
+      const foco = alvo?.matches('fieldset')
+        ? (alvo.querySelector<HTMLInputElement>('input') ?? alvo)
+        : alvo;
+      foco?.focus();
+    });
+    return true;
+  }
+
+  function irPara(novo: number) {
+    definirErros({});
+    definirStatus('');
+    definirPasso(novo);
+    requestAnimationFrame(() => tituloRef.current?.focus());
+  }
+
+  async function continuar() {
+    if (ocupadoRef.current) return;
+    const indiceRevisao = ROTULOS.length - 1;
+    if (administracao && passo === 0) {
+      const novos: Erros = {};
+      if (!nome.trim() || nome.trim().length > 200) novos.nome = 'Escreva o nome da pessoa.';
+      if (!emailValido(email.trim()))
+        novos.email = 'Escreva um e-mail válido, como nome@exemplo.com.br.';
+      if (recusar(novos, ['nome', 'email']) || !servicoAcessos) return;
+      ocupar(true);
+      definirStatus('Conferindo se esta pessoa já tem conta…');
+      try {
+        const achada = await procurarConta(email, {
+          listarAcessos: (cursor) => servicoAcessos.listar(cursor),
+          listarEquipe: (cursor) => api.listarProfissionais(cursor),
+        });
+        if (!mesmaSessao()) return;
+        definirExistente(achada);
+        definirEscolhidos(new Set());
+        irPara(1);
+      } catch (erro) {
+        if (!perdeu(erro))
+          definirStatus(
+            'Não deu para conferir se esta pessoa já tem conta. Tente de novo em instantes.',
+          );
+      } finally {
+        ocupar(false);
+      }
+      return;
+    }
+    if (administracao && passo === 1) {
+      if (existente?.tipo === 'sem_casos') return;
+      if (
+        !existente &&
+        recusar(perfil ? {} : { perfil: 'Escolha o que a pessoa vai fazer.' }, ['perfil'])
+      )
+        return;
+      if (perfil === 'familia') definirEntrada('interno');
+      // A leitura dos casos que falhou é refeita ao voltar a este passo.
+      if (casos.estado === 'erro') definirCasos({ estado: 'carregando' });
+      irPara(2);
+      return;
+    }
+    if ((administracao && passo === 2) || (!administracao && passo === 1)) {
+      const novos: Erros = {};
+      if (administracao && !existente) {
+        if (!entrada) novos.entrada = 'Escolha como a pessoa vai entrar.';
+        if (entrada === 'interno' && senha.length < 12)
+          novos.senha = 'A senha inicial precisa de pelo menos 12 caracteres.';
+      }
+      if (escolheCasos && ligaCasosAgora && escolhidos.size === 0)
+        novos.casos = 'Escolha pelo menos um caso.';
+      if (recusar(novos, ['entrada', 'senha', 'casos'])) return;
+      irPara(indiceRevisao);
+      return;
+    }
+    if (!administracao && passo === 0) {
+      const novos: Erros = {};
+      if (!quem) novos.quem = 'Escolha quem vai receber o acesso.';
+      if (quem === 'equipe' && !membro) novos.membro = 'Escolha a pessoa da equipe.';
+      if (quem === 'familia' && !emailValido(email.trim()))
+        novos.email = 'Escreva o e-mail da conta da família, como nome@exemplo.com.br.';
+      if (recusar(novos, ['quem', 'membro', 'email'])) return;
+      irPara(1);
+    }
+  }
+
+  async function confirmarEnvio() {
+    if (ocupadoRef.current || !mesmaSessao()) return;
+    const motivoLimpo = motivo.trim();
+    if (
+      recusar(
+        motivoLimpo && motivoLimpo.length <= 500
+          ? {}
+          : { motivo: 'Escreva por que esta pessoa precisa de acesso (até 500 caracteres).' },
+        ['motivo'],
+      )
+    )
+      return;
+    const plano = montarPlano();
+    if (!plano) return;
+    // A senha sai do estado ANTES de a chamada partir; o plano a leva só até o envio.
+    flushSync(() => {
+      definirSenha('');
+      ocupar(true);
+      definirStatus('Enviando… Não feche esta página.');
+    });
+    const identidade = identidadeRef.current;
+    try {
+      if (!identidade) throw new Error();
+      const execucao = await executarPlano(
+        plano,
+        {
+          perguntar: (pergunta, sinal) => confirmar(pergunta, sinal),
+          ...(servicoAcessos
+            ? { criarConta: criarPortaConta(servicoAcessos, sessionStorage, identidade) }
+            : {}),
+          ...(administracao
+            ? {
+                cicloEquipe: criarCicloConcessaoEquipe({
+                  identidadeAtual: () => api.identidadeAtual(),
+                  consultar: () => api.consultarBarreiraEquipe(),
+                  reservar: async (e) => (await api.reservarBarreiraEquipe(e)).estado,
+                  criar: ({ entrada: e, chave, reserva_id, geracao_reserva }) =>
+                    api.criarConcessaoEquipe(e, chave, { reserva_id, geracao_reserva }),
+                  encerrar: async (e) => (await api.encerrarBarreiraEquipe(e)).estado,
+                  reconhecer: async (e) => (await api.reconhecerBarreiraEquipe(e)).estado,
+                }),
+              }
+            : {}),
+          cicloAcesso: criarCicloAcesso({
+            identidadeAtual: () => api.identidadeAtual(),
+            consultar: () => api.consultarBarreiraAcesso(),
+            reservar: async (e) => (await api.reservarBarreiraAcesso(e)).estado,
+            criar: ({ entrada: e, paciente_id, chave, reserva_id, geracao_reserva }) =>
+              api.criarAcessoPaciente(paciente_id, e, chave, { reserva_id, geracao_reserva }),
+            revogar: ({ paciente_id, acesso_id, entrada: e, chave, reserva_id, geracao_reserva }) =>
+              api.revogarAcessoPaciente(paciente_id, acesso_id, e, chave, {
+                reserva_id,
+                geracao_reserva,
+              }),
+            encerrar: async (e) => (await api.encerrarBarreiraAcesso(e)).estado,
+            reconhecer: async (e) => (await api.reconhecerBarreiraAcesso(e)).estado,
+            ...(props.modo === 'case_manager' ? { derivarId: props.derivarId } : {}),
+          }),
+          vincularFamilia: (e) => vinculoFamilia.vincular(e),
+        },
+        controlador.current?.signal,
+      );
+      if (!mesmaSessao()) return;
+      definirResultado({ plano, execucao });
+      definirStatus('');
+      requestAnimationFrame(() => tituloRef.current?.focus());
+    } catch (erro) {
+      if (!perdeu(erro))
+        definirStatus(
+          'Não foi possível enviar agora. Nada foi confirmado; confira a Equipe antes de tentar de novo.',
+        );
+    } finally {
+      // Listas guardadas da Equipe podem ter envelhecido, com qualquer resultado.
+      if (identidade) descartarLeitura(identidade, ...RECURSO_EQUIPE);
+      invalidarCatalogoDaEquipe();
+      ocupar(false);
+      if (administracao) void conferirConta();
+    }
+  }
+
+  function recomecar() {
+    definirResultado(null);
+    definirNome('');
+    definirEmail('');
+    definirExistente(null);
+    definirQuem('');
+    definirMembro('');
+    definirPerfil('');
+    definirEntrada('');
+    definirSenha('');
+    definirEscolhidos(new Set());
+    definirFiltro('');
+    definirMotivo('');
+    irPara(0);
+  }
+
+  /* ---------------------------------------------------------------------------------------- */
+
+  const titulo = 'Dar acesso a alguém';
+  if (resultado) {
+    const { plano, execucao } = resultado;
+    const tudo = execucao.passos.every((p) => p.situacao === 'feito');
+    const nada = execucao.passos.every((p) => p.situacao !== 'feito');
+    const frases = mensagemFinal(plano, execucao);
+    return (
+      <section
+        data-tela="dar-acesso"
+        data-resultado={tudo ? 'feito' : nada ? 'nada' : 'parcial'}
+        className="francescato-tela dar-acesso"
+      >
+        <header className="administracao-cabecalho">
+          <div>
+            <h2 ref={tituloRef} tabIndex={-1}>
+              {tudo ? 'Acesso dado' : nada ? 'O acesso não foi dado' : 'Acesso dado em parte'}
+            </h2>
+          </div>
+        </header>
+        <Superficie titulo="O que foi feito">
+          <ListaPassos passos={execucao.passos} />
+        </Superficie>
+        {frases.length ? (
+          <Superficie titulo="O que a pessoa recebe">
+            <div className="grid max-w-[68ch] gap-3 text-(length:--texto-2) leading-[1.5]">
+              {frases.map((frase) => (
+                <p key={frase} className="m-0">
+                  {frase}
+                </p>
+              ))}
+            </div>
+          </Superficie>
+        ) : null}
+        <div className="mt-6 flex flex-wrap gap-3">
+          <Botao peso="principal" aoAtivar={recomecar}>
+            Dar acesso a outra pessoa
+          </Botao>
+          {props.modo === 'case_manager' && props.aoFechar ? (
+            <Botao peso="secundario" aoAtivar={props.aoFechar}>
+              Fechar
+            </Botao>
+          ) : null}
+        </div>
+      </section>
+    );
+  }
+
+  const revisao = passo === ROTULOS.length - 1;
+  const planoRevisao = revisao ? montarPlano() : null;
+  const casosVisiveis =
+    casos.estado === 'pronto'
+      ? casos.itens.filter((caso) =>
+          caso.nome.toLocaleLowerCase('pt-BR').includes(filtro.trim().toLocaleLowerCase('pt-BR')),
+        )
+      : [];
+  const bloqueioConta =
+    administracao && !existente && (contaBloqueada === 'pendente' || contaBloqueada === 'erro');
+
+  const seletorCasos = (
+    <GrupoOpcoes legenda="A quais casos?" id={`${base}-casos`} erro={erros.casos}>
+      {casos.estado === 'carregando' ? (
+        <output className="text-(length:--texto-2) text-texto-suave">Carregando os casos…</output>
+      ) : casos.estado === 'erro' ? (
+        <p role="alert" className="m-0 text-(length:--texto-2)">
+          Não deu para carregar os casos. Volte e continue de novo para tentar outra vez.
+        </p>
+      ) : casos.itens.length === 0 ? (
+        <p className="m-0 text-(length:--texto-2)">
+          {administracao
+            ? 'Ainda não há casos cadastrados.'
+            : 'Você não é responsável por nenhum caso agora.'}
+        </p>
+      ) : (
+        <>
+          {casos.itens.length > 8 ? (
+            <Campo
+              id={`${base}-filtro`}
+              rotulo="Procurar caso pelo nome"
+              placeholder="Ex.: Gabriel"
+              value={filtro}
+              onChange={(evento) => definirFiltro(evento.currentTarget.value)}
+              autoComplete="off"
+              classeEnvelope="mb-0"
+            />
+          ) : null}
+          <div className="grid gap-1">
+            {casosVisiveis.map((caso) => (
+              <CaixaDeMarcacao
+                key={caso.id}
+                id={`${base}-caso-${caso.id}`}
+                rotulo={caso.nome}
+                checked={escolhidos.has(caso.id)}
+                onChange={(evento) => {
+                  const marcado = evento.currentTarget.checked;
+                  definirEscolhidos((anterior) => {
+                    const novo = new Set(anterior);
+                    if (marcado) novo.add(caso.id);
+                    else novo.delete(caso.id);
+                    return novo;
+                  });
+                }}
+              />
+            ))}
+            {casosVisiveis.length === 0 ? (
+              <p className="m-0 text-(length:--texto-2) text-texto-suave">
+                Nenhum caso com esse nome.
+              </p>
+            ) : null}
+          </div>
+          <p className="m-0 text-(length:--texto-2) text-texto-suave" aria-live="polite">
+            {escolhidos.size === 0
+              ? 'Nenhum caso escolhido.'
+              : `${escolhidos.size} ${escolhidos.size === 1 ? 'caso escolhido' : 'casos escolhidos'}.`}
+          </p>
+        </>
+      )}
+    </GrupoOpcoes>
+  );
+
+  let conteudo: ReactNode = null;
+  if (administracao && passo === 0) {
+    conteudo = (
+      <div className="grid max-w-[560px] gap-4">
+        <Campo
+          id={`${base}-nome`}
+          rotulo="Nome"
+          placeholder="Ex.: Ana Souza"
+          marcaRotulo="obrigatório"
+          autoComplete="off"
+          maxLength={200}
+          value={nome}
+          erro={erros.nome}
+          onChange={(evento) => definirNome(evento.currentTarget.value)}
+          classeEnvelope="mb-0"
+        />
+        <Campo
+          id={`${base}-email`}
+          rotulo="E-mail"
+          tipo="email"
+          placeholder="Ex.: ana.souza@exemplo.com.br"
+          marcaRotulo="obrigatório"
+          dica="É com este e-mail que a pessoa vai entrar. Se ela já tiver conta, o assistente reconhece."
+          autoComplete="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          maxLength={254}
+          value={email}
+          erro={erros.email}
+          onChange={(evento) => definirEmail(evento.currentTarget.value)}
+          classeEnvelope="mb-0"
+        />
+      </div>
+    );
+  } else if (administracao && passo === 1) {
+    conteudo = existente ? (
+      <div
+        className="grid max-w-[68ch] gap-3 text-(length:--texto-2)"
+        data-conta-existente={existente.tipo}
+      >
+        <p className="m-0">
+          <strong>{existente.rotulo}</strong> já tem conta
+          {existente.tipo === 'sem_casos'
+            ? ` (${existente.perfil}).`
+            : existente.tipo === 'familia'
+              ? ' da Família.'
+              : ' de Profissional.'}
+        </p>
+        <p className="m-0">
+          {existente.tipo === 'sem_casos'
+            ? existente.motivo
+            : 'Nenhuma conta nova será criada. No próximo passo, escolha os casos.'}
+        </p>
+      </div>
+    ) : (
+      <GrupoOpcoes legenda="O que esta pessoa vai fazer?" id={`${base}-perfil`} erro={erros.perfil}>
+        {PERFIS.map((opcao) => (
+          <Opcao
+            key={opcao.valor}
+            nome={`${base}-perfil-opcao`}
+            valor={opcao.valor}
+            titulo={opcao.titulo}
+            texto={opcao.texto}
+            marcado={perfil === opcao.valor}
+            aoEscolher={(valor) => {
+              definirPerfil(valor as PerfilAcesso);
+              definirErros({});
+            }}
+          />
+        ))}
+      </GrupoOpcoes>
+    );
+  } else if (administracao && passo === 2) {
+    conteudo = (
+      <div className="grid gap-6">
+        {!existente ? (
+          perfil === 'familia' ? (
+            <div className="grid max-w-[68ch] gap-1 text-(length:--texto-2)">
+              <p className="m-0 font-semibold">Como entra: e-mail e senha</p>
+              <p className="m-0 text-texto-suave">
+                O Google da empresa serve só para a equipe. Você cria uma senha inicial e a entrega
+                pessoalmente.
+              </p>
+            </div>
+          ) : (
+            <GrupoOpcoes
+              legenda="Como a pessoa vai entrar?"
+              id={`${base}-entrada`}
+              erro={erros.entrada}
+            >
+              {ENTRADAS.map((opcao) => (
+                <Opcao
+                  key={opcao.valor}
+                  nome={`${base}-entrada-opcao`}
+                  valor={opcao.valor}
+                  titulo={opcao.titulo}
+                  texto={opcao.texto}
+                  marcado={entrada === opcao.valor}
+                  aoEscolher={(valor) => {
+                    // Trocar de método descarta a senha: ela só vale para e-mail e senha.
+                    definirSenha('');
+                    definirEntrada(valor as EntradaAcesso);
+                    definirErros({});
+                  }}
+                />
+              ))}
+            </GrupoOpcoes>
+          )
+        ) : null}
+        {!existente && entrada === 'interno' ? (
+          <div className="max-w-[560px]">
+            <Campo
+              id={`${base}-senha`}
+              rotulo="Senha inicial"
+              placeholder="Pelo menos 12 caracteres"
+              tipo="password"
+              marcaRotulo="obrigatório"
+              dica="Pelo menos 12 caracteres. Ela não fica guardada: anote para entregar pessoalmente."
+              autoComplete="new-password"
+              minLength={12}
+              maxLength={1024}
+              value={senha}
+              erro={erros.senha}
+              onChange={(evento) => definirSenha(evento.currentTarget.value)}
+              classeEnvelope="mb-0"
+            />
+          </div>
+        ) : null}
+        {!escolheCasos ? (
+          <p className="m-0 max-w-[68ch] text-(length:--texto-2)">
+            O Financeiro vê os valores de todos os casos e não é ligado a nenhum: não há casos a
+            escolher.
+          </p>
+        ) : ligaCasosAgora ? (
+          seletorCasos
+        ) : (
+          <div className="grid max-w-[68ch] gap-1 text-(length:--texto-2)" data-casos-adiados="">
+            <p className="m-0 font-semibold">Os casos ficam para depois</p>
+            <p className="m-0 text-texto-suave">
+              {perfil === 'familia'
+                ? 'A família só pode ser ligada a um caso depois de confirmar o código no primeiro acesso. Quando isso acontecer, abra este assistente de novo com o mesmo e-mail e escolha os casos.'
+                : entrada === 'google_workspace'
+                  ? 'Quem entra pelo Google da empresa só pode ser ligado a um caso depois da primeira entrada. Quando isso acontecer, abra este assistente de novo com o mesmo e-mail e escolha os casos.'
+                  : 'Escolha primeiro como a pessoa vai entrar.'}
+            </p>
+          </div>
+        )}
+      </div>
+    );
+  } else if (!administracao && passo === 0) {
+    conteudo = (
+      <div className="grid gap-6">
+        <GrupoOpcoes legenda="Quem vai receber o acesso?" id={`${base}-quem`} erro={erros.quem}>
+          <Opcao
+            nome={`${base}-quem-opcao`}
+            valor="equipe"
+            titulo="Alguém da equipe"
+            texto="Um profissional que já tem conta. Ele passa a atender os casos que você escolher."
+            marcado={quem === 'equipe'}
+            aoEscolher={() => {
+              definirQuem('equipe');
+              definirErros({});
+            }}
+          />
+          <Opcao
+            nome={`${base}-quem-opcao`}
+            valor="familia"
+            titulo="Um familiar"
+            texto="Uma conta da família já criada pela Administradora e confirmada pelo código. Ela passa a acompanhar os casos que você escolher."
+            marcado={quem === 'familia'}
+            aoEscolher={() => {
+              definirQuem('familia');
+              definirErros({});
+            }}
+          />
+        </GrupoOpcoes>
+        {quem === 'equipe' ? (
+          <div className="max-w-[560px]">
+            {equipe.estado === 'carregando' ? (
+              <output className="text-(length:--texto-2) text-texto-suave">
+                Carregando a equipe…
+              </output>
+            ) : equipe.estado === 'erro' ? (
+              <div className="grid justify-items-start gap-2">
+                <p role="alert" className="m-0 text-(length:--texto-2)">
+                  Não deu para carregar a equipe.
+                </p>
+                <Botao peso="secundario" aoAtivar={() => definirTentativaEquipe((n) => n + 1)}>
+                  Tentar de novo
+                </Botao>
+              </div>
+            ) : (
+              <SelecaoAprimorada
+                id={`${base}-membro`}
+                rotulo="Pessoa da equipe"
+                marcaRotulo="obrigatório"
+                dica={
+                  equipe.itens.length
+                    ? 'Só aparecem pessoas que já entraram no sistema. Para alguém novo, peça à Administradora.'
+                    : 'Ninguém da equipe pode receber acesso agora. Para alguém novo, peça à Administradora.'
+                }
+                value={membro}
+                erro={erros.membro}
+                onChange={(evento) => definirMembro(evento.currentTarget.value)}
+                classeEnvelope="mb-0"
+              >
+                <option value="">Escolha a pessoa</option>
+                {equipe.itens.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.nome}
+                  </option>
+                ))}
+              </SelecaoAprimorada>
+            )}
+          </div>
+        ) : null}
+        {quem === 'familia' ? (
+          <div className="max-w-[560px]">
+            <Campo
+              id={`${base}-email`}
+              rotulo="E-mail da conta da família"
+              placeholder="Ex.: familiar@exemplo.com.br"
+              tipo="email"
+              marcaRotulo="obrigatório"
+              dica="O e-mail com que o familiar entra no aplicativo. Se a conta ainda não existe, peça à Administradora."
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              maxLength={254}
+              value={email}
+              erro={erros.email}
+              onChange={(evento) => definirEmail(evento.currentTarget.value)}
+              classeEnvelope="mb-0"
+            />
+          </div>
+        ) : null}
+      </div>
+    );
+  } else if (!administracao && passo === 1) {
+    conteudo = seletorCasos;
+  } else if (revisao) {
+    const passosPlano = planoRevisao ? passosDoPlano(planoRevisao) : [];
+    const entradaTexto = ENTRADAS.find((opcao) => opcao.valor === entrada)?.titulo;
+    conteudo = (
+      <div className="grid gap-6">
+        <dl className="dar-acesso-resumo m-0 grid max-w-[68ch] gap-3 text-(length:--texto-2)">
+          <div>
+            <dt className="font-semibold">Pessoa</dt>
+            <dd className="m-0">
+              {planoRevisao?.tipo === 'nova'
+                ? `${planoRevisao.nome} (${planoRevisao.email})`
+                : planoRevisao?.rotulo}
+            </dd>
+          </div>
+          <div>
+            <dt className="font-semibold">Vai fazer</dt>
+            <dd className="m-0">
+              {planoRevisao?.tipo === 'nova'
+                ? ROTULO_PERFIL[planoRevisao.perfil]
+                : planoRevisao?.tipo === 'familia_existente'
+                  ? 'Família (conta que já existe)'
+                  : 'Profissional (conta que já existe)'}
+            </dd>
+          </div>
+          {planoRevisao?.tipo === 'nova' ? (
+            <div>
+              <dt className="font-semibold">Como entra</dt>
+              <dd className="m-0">{entradaTexto}</dd>
+            </div>
+          ) : null}
+          <div>
+            <dt className="font-semibold">Casos</dt>
+            <dd className="m-0">
+              {planoRevisao?.tipo === 'nova' && planoRevisao.perfil === 'financeiro'
+                ? 'Nenhum (o Financeiro não é ligado a casos)'
+                : !ligaCasosAgora
+                  ? 'Ficam para depois (veja o passo anterior)'
+                  : listaDeCasos(casosEscolhidos)}
+            </dd>
+          </div>
+        </dl>
+        <div className="grid gap-2">
+          <p className="m-0 text-(length:--texto-2) font-semibold">Ao confirmar, o sistema vai:</p>
+          <ol className="m-0 grid gap-1 pl-6 text-(length:--texto-2)">
+            {passosPlano.map((item) => (
+              <li key={item.id}>{item.rotulo}</li>
+            ))}
+          </ol>
+        </div>
+        <div className="max-w-[560px]">
+          <AreaTexto
+            id={`${base}-motivo`}
+            rotulo="Por que esta pessoa precisa de acesso?"
+            placeholder="Ex.: Vai atender o Gabriel nos plantões de sábado."
+            marcaRotulo="obrigatório"
+            dica="Fica guardado no histórico, junto com quem deu o acesso e quando."
+            maxLength={500}
+            value={motivo}
+            erro={erros.motivo}
+            onChange={(evento) => definirMotivo(evento.currentTarget.value)}
+            classeEnvelope="mb-0"
+          />
+        </div>
+        {bloqueioConta ? (
+          <div
+            role="alert"
+            className="grid max-w-[68ch] justify-items-start gap-2 text-(length:--texto-2)"
+          >
+            <p className="m-0">
+              {contaBloqueada === 'pendente'
+                ? 'Um cadastro de conta começado antes ainda não foi confirmado pelo servidor. Para não criar a mesma conta duas vezes, a criação espera essa confirmação.'
+                : 'Não deu para conferir se há um cadastro anterior pendente.'}
+            </p>
+            <Botao peso="secundario" aoAtivar={() => void conferirConta()}>
+              Ver se já foi confirmado
+            </Botao>
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+
+  const tituloPasso = ROTULOS[passo] ?? '';
+  const ultimo = revisao;
+  const semSaida = administracao && passo === 1 && existente?.tipo === 'sem_casos';
+
+  return (
+    <section
+      data-tela="dar-acesso"
+      data-passo={passo + 1}
+      aria-busy={ocupado || undefined}
+      className="francescato-tela dar-acesso"
+    >
+      <header className="administracao-cabecalho" hidden={embutido}>
+        <div>
+          <h2>{titulo}</h2>
+          <p>
+            {administracao
+              ? 'Em quatro passos: quem é, o que vai fazer, a quais casos e como entra, e a revisão. Nada é enviado antes da confirmação.'
+              : 'Para alguém da equipe ou da família acompanhar os casos de que você é responsável. Nada é enviado antes da confirmação.'}
+          </p>
+        </div>
+      </header>
+      <Passos rotulos={ROTULOS} atual={passo} />
+      <Superficie
+        titulo={
+          <span ref={tituloRef} tabIndex={-1} className="outline-none focus-visible:outline">
+            {tituloPasso}
+          </span>
+        }
+      >
+        <form
+          noValidate
+          className="m-0 max-w-none rounded-none border-0 bg-transparent p-0"
+          onSubmit={(evento) => {
+            evento.preventDefault();
+            if (ultimo) void confirmarEnvio();
+            else void continuar();
+          }}
+        >
+          <fieldset disabled={ocupado} className="m-0 grid min-w-0 gap-6 border-0 p-0">
+            {conteudo}
+            <div className="flex flex-wrap gap-3">
+              {passo > 0 ? (
+                <Botao peso="secundario" aoAtivar={() => irPara(passo - 1)}>
+                  Voltar
+                </Botao>
+              ) : null}
+              {semSaida ? (
+                <Botao peso="principal" aoAtivar={recomecar}>
+                  Começar de novo
+                </Botao>
+              ) : (
+                <Botao
+                  peso="principal"
+                  tipo="submit"
+                  aria-busy={ocupado || undefined}
+                  marca={ultimo ? 'dar-acesso-confirmar' : 'dar-acesso-continuar'}
+                  disabled={ultimo && bloqueioConta}
+                >
+                  {ultimo ? 'Dar acesso' : 'Continuar'}
+                </Botao>
+              )}
+              {props.modo === 'case_manager' && props.aoFechar ? (
+                <Botao peso="discreto" aoAtivar={props.aoFechar}>
+                  Cancelar
+                </Botao>
+              ) : null}
+            </div>
+          </fieldset>
+        </form>
+        <output
+          className="mt-4 block text-(length:--texto-2) text-texto-suave empty:hidden"
+          aria-live="polite"
+        >
+          {status}
+        </output>
+      </Superficie>
+    </section>
+  );
+}

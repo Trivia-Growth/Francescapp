@@ -111,6 +111,7 @@ import {
 } from './home-profissional.js';
 import type { PropsHoje } from './hoje-profissional-vinculo.js';
 import { PainelMeusCasos } from './meus-casos.js';
+import { BotaoDarAcessoCm } from './dar-acesso-cm.js';
 import { gereOCaso, type MeusCasos } from '../packages/contracts/src/meus-casos.js';
 import { type ServicoCentral, TelaCentralAdministradora } from './central-administradora.js';
 import type { OrigemFocoCarteira } from './telas/lista-pacientes.js';
@@ -4075,6 +4076,27 @@ const areasAdministracao: AreaAdministracao[] = [
     },
   },
   {
+    // FR-125: um lugar só para conta, convite e casos. Quem decide cada envio é o servidor.
+    id: 'dar-acesso',
+    rotulo: 'Dar acesso a alguém',
+    disponivel: (atual) =>
+      atual.usuario.perfil === 'administrador' &&
+      atual.capacidades.includes('administrar_concessoes'),
+    carregar: async () => {
+      const [{ AssistenteDarAcesso }, { criarServicoVinculoFamiliaHttp }] = await Promise.all([
+        import('./dar-acesso.js'),
+        import('./servico-vinculo-familia-http.js'),
+      ]);
+      return createElement(AssistenteDarAcesso, {
+        modo: 'administracao',
+        api,
+        acessos: criarServicoAcessosHttp(identidadeAtual),
+        vinculoFamilia: criarServicoVinculoFamiliaHttp(identidadeAtual),
+        acessoPerdido,
+      });
+    },
+  },
+  {
     id: 'equipe',
     rotulo: 'Equipe',
     disponivel: (atual) =>
@@ -4466,6 +4488,18 @@ function painelMeusCasos() {
     aoConfirmar: (dados) => {
       if (sessao === atual) registrarGestaoDosCasos(atual, dados.casos);
     },
+    // FR-125 (D3): o CM responsável dá acesso à equipe e à família dos casos que gere.
+    acaoGestao: (casos) =>
+      createElement(BotaoDarAcessoCm, {
+        casosGeridos: casos,
+        api,
+        vinculoFamilia: async () =>
+          (await import('./servico-vinculo-familia-http.js')).criarServicoVinculoFamiliaHttp(
+            identidadeAtual,
+          ),
+        derivarId: async () => (await import('./id-equipe-caso.js')).derivarIdEquipeCaso,
+        acessoPerdido: perdeuAcesso,
+      }),
   });
 }
 
