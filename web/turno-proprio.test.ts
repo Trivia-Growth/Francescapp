@@ -176,6 +176,16 @@ it('consulta turno próprio real e mantém encerramento indisponível', async ()
   expect(raiz.textContent).toContain('Publique o resumo para o próximo turno antes de encerrar.');
   expect(botao(raiz, 'Abrir meu turno').hidden).toBe(true);
 });
+it('um atalho do Hoje desatualizado não inicia o encerramento de outro turno', async () => {
+  const { raiz, servico, acessoPerdido } = preparar();
+  servico.consultarAtual.mockResolvedValue(turno);
+  renderizarTurno(raiz, paciente, servico, { acessoPerdido, turnoParaEncerrar: usuario });
+  await aguardar();
+  expect(raiz.textContent).toContain('O turno selecionado mudou.');
+  expect(raiz.querySelector('#meu-turno-passagem')).toHaveProperty('hidden', true);
+  expect(servico.publicarPassagem).not.toHaveBeenCalled();
+  expect(servico.encerrar).not.toHaveBeenCalled();
+});
 it('recuperação confirmada consulta antes de reconhecer e recarrega turno atual', async () => {
   const { raiz, servico, acessoPerdido } = preparar();
   const ordem: string[] = [];

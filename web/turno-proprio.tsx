@@ -43,6 +43,7 @@ type OpcoesTurnoProprio = {
   };
   painelLocalizacao?: ReactNode;
   confirmarAberturaNoBotao?: boolean;
+  turnoParaEncerrar?: string;
 };
 
 /** A última leitura confirmada deste acesso. Falha e recuperação ocultam o conteúdo
@@ -543,7 +544,9 @@ export function TelaTurnoProprio({
     [servico, pacienteId, chaveContexto, mostrar],
   );
   const execucaoAberta = chaveContexto === execucaoAbertaPara;
-  const passagemAberta = chaveContexto === passagemAbertaPara;
+  const encerramentoGuiado =
+    opcoes.turnoParaEncerrar === turnoVisivel?.turno_id && Boolean(turnoVisivel);
+  const passagemAberta = chaveContexto === passagemAbertaPara || encerramentoGuiado;
   const turnoAberto = turnoVisivel?.situacao === 'aberto';
   const pendenciaDeCiencia = turnoAberto && leituraPassagem.estado === 'pendente';
   const passagemVisivel = passagemAberta || pendenciaDeCiencia;
@@ -629,9 +632,16 @@ export function TelaTurnoProprio({
     ],
   );
 
-  if (perdido) return null;
-
   const turnoConfirmado = !consultaFalhou && !pendente && conteudo.tipo !== 'nenhum';
+  const focouEncerramento = useRef(false);
+  useEffect(() => {
+    if (!encerramentoGuiado || !turnoConfirmado || !turnoAberto || focouEncerramento.current)
+      return;
+    focouEncerramento.current = true;
+    alvoPassagem.current?.focus();
+  }, [encerramentoGuiado, turnoConfirmado, turnoAberto]);
+
+  if (perdido) return null;
   const confirmacaoDesabilitada =
     ocupada ||
     !permiteAbrir ||
@@ -722,6 +732,9 @@ export function TelaTurnoProprio({
             </MarcaEstado>
           ) : null}
         </div>
+        {turnoConfirmado && opcoes.turnoParaEncerrar && !encerramentoGuiado ? (
+          <p role="alert">O turno selecionado mudou. Confira o turno atual antes de encerrar.</p>
+        ) : null}
         <Esqueleto ocupado={ocupada} className="meu-turno-confirmado">
           {turnoConfirmado && turnoVisivel ? <HorasDoTurno turno={turnoVisivel} /> : null}
           {turnoConfirmado && conteudo.tipo === 'vazio' ? (
@@ -960,6 +973,7 @@ export function TelaTurnoProprio({
               pacienteId={pacienteId}
               turno={turnoVisivel}
               servico={servico}
+              encerramentoGuiado={encerramentoGuiado}
               opcoes={{
                 acessoPerdido: (erro) => fora((alvo) => alvo.acessoPerdido(erro)),
                 alteracaoPendente: alteracaoPassagem,

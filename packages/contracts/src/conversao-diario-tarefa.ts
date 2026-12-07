@@ -12,7 +12,6 @@ export const converterDiarioTarefaSchema = z
     motivo: texto,
     data_atencao: z.iso.date(),
     encaminhamento: texto,
-    responsavel: texto,
     prazo: z.iso.date(),
     prioridade: z.enum(['baixa', 'media', 'alta']),
     area: z.string().trim().min(1).max(120),

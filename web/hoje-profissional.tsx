@@ -33,12 +33,13 @@ type Turnos = { itens: ItemAgendaOperacao[] } | { erro: unknown };
 // J5 fornece a projeção autorizada. O título da linha deve ser o tipo do compromisso.
 type CompromissoDoCaso = { id: string; tipo: string; inicio: string };
 export type AberturaRegistro = { pacienteId?: string };
+export type EncerrarTurnoDoHoje = { turnoParaEncerrar: string };
 
 export type PropsHojeProfissional = {
   usuarioId: string;
   nome?: string;
   lerAgenda(filtros: FiltrosAgendaOperacao, sinal: AbortSignal): Promise<ItemAgendaOperacao[]>;
-  aoTurno(item: ItemAgendaOperacao): Promise<void>;
+  aoTurno(item: ItemAgendaOperacao, acao?: 'encerrar'): Promise<void>;
   acessoPerdido(erro: unknown): void;
   registro(controle: {
     abertura: AberturaRegistro | null;
@@ -49,6 +50,8 @@ export type PropsHojeProfissional = {
   }): ReactNode;
   compromissos?: readonly CompromissoDoCaso[];
   meusCasos?: ReactNode;
+  /** Tarefas atribuídas a esta conta (06/12/2026). */
+  minhasTarefas?: ReactNode;
   lembretesDeRevisao?: ReactNode;
 };
 
@@ -75,6 +78,7 @@ export function HojeProfissional({
   registro,
   compromissos,
   meusCasos,
+  minhasTarefas,
   lembretesDeRevisao,
 }: PropsHojeProfissional) {
   const [agora, definirAgora] = useState(() => new Date());
@@ -133,11 +137,11 @@ export function HojeProfissional({
       ),
   );
 
-  async function abrirTurno(item: ItemAgendaOperacao) {
+  async function abrirTurno(item: ItemAgendaOperacao, acao?: 'encerrar') {
     definirFalhaTurno('');
     definirAbrindo(true);
     try {
-      await aoTurno(item);
+      await aoTurno(item, acao);
     } catch (erro) {
       const perdeuAcesso = exigeNovoAcesso(erro) && !semPermissao(erro);
       if (perdeuAcesso) acessoPerdido(erro);
@@ -227,12 +231,20 @@ export function HojeProfissional({
                       : 'Abrir turno'}
                 </Botao>
                 {principal.tipo === 'aberto' ? (
-                  <span className="inline-flex items-center">
-                    <Botao disabled={abrindo} aoAtivar={abrirRegistroNoTurno}>
-                      Registrar neste turno
+                  <>
+                    <Botao
+                      disabled={abrindo}
+                      aoAtivar={() => void abrirTurno(principal, 'encerrar')}
+                    >
+                      Encerrar turno
                     </Botao>
-                    <DicaContextual dica="registroTurno" rotulo="Registrar neste turno" />
-                  </span>
+                    <span className="inline-flex items-center">
+                      <Botao disabled={abrindo} aoAtivar={abrirRegistroNoTurno}>
+                        Registrar neste turno
+                      </Botao>
+                      <DicaContextual dica="registroTurno" rotulo="Registrar neste turno" />
+                    </span>
+                  </>
                 ) : null}
               </div>
             </div>
@@ -294,6 +306,7 @@ export function HojeProfissional({
           ) : null}
         </div>
       </div>
+      {minhasTarefas}
       {meusCasos}
       {lembretesDeRevisao}
     </section>

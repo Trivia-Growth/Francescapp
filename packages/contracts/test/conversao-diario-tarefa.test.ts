@@ -12,22 +12,13 @@ const entrada = {
   motivo: 'Motivo fictício',
   data_atencao: '2026-11-18',
   encaminhamento: 'Encaminhamento fictício',
-  responsavel: 'Pessoa fictícia',
   prazo: '2026-11-19',
   prioridade: 'media',
   area: 'Área fictícia',
 };
 it('exige todos os campos humanos e rejeita autoridade/conteúdo de origem forjados', () => {
   expect(converterDiarioTarefaSchema.safeParse(entrada).success).toBe(true);
-  for (const campo of [
-    'motivo',
-    'data_atencao',
-    'encaminhamento',
-    'responsavel',
-    'prazo',
-    'prioridade',
-    'area',
-  ]) {
+  for (const campo of ['motivo', 'data_atencao', 'encaminhamento', 'prazo', 'prioridade', 'area']) {
     expect(converterDiarioTarefaSchema.safeParse({ ...entrada, [campo]: undefined }).success).toBe(
       false,
     );

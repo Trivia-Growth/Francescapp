@@ -1,6 +1,10 @@
 import { caminhoAvisosAparelho } from '../../../packages/contracts/src/avisos-aparelho.ts';
 import { caminhoContatoCoordenacao } from '../../../packages/contracts/src/contato-coordenacao.ts';
 import { caminhoComplexidadeCaso } from '../../../packages/contracts/src/complexidade-caso.ts';
+import {
+  caminhoMinhasTarefas,
+  caminhoResponsaveisTarefas,
+} from '../../../packages/contracts/src/tarefa-atribuicao.ts';
 import { caminhosModelosPlano } from '../../../packages/contracts/src/modelos-plano.ts';
 import { caminhoBuscaGlobal } from '../../../packages/contracts/src/busca-global.ts';
 import { caminhoRedeFamilia } from '../../../packages/contracts/src/rede-cuidado.ts';
@@ -378,6 +382,8 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
     funcao: 'tarefas-cuidado',
     destino: 'api',
   },
+  // Tarefas por conta (06/12/2026): mesma função e mesmo prefixo, sem variável de assinatura nova.
+  { padrao: caminhoResponsaveisTarefas, funcao: 'tarefas-cuidado', destino: 'api' },
 
   // ── Lote 4 — paciente, vínculos e concessões ────────────────────────────────────────────────
   // A consulta individual familiar (`/api/familiar/pacientes/:paciente_id`) continua só no
@@ -796,6 +802,7 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
   { padrao: caminhoContatoCoordenacao, funcao: 'contatos-coordenacao', destino: 'api' },
   { padrao: caminhoComplexidadeCaso, funcao: 'complexidade-caso', destino: 'api' },
   { padrao: caminhoMeusCasos, funcao: 'meus-casos', destino: 'api' },
+  { padrao: caminhoMinhasTarefas, funcao: 'meus-casos', destino: 'api' },
   // ── Jornadas — J4b (Equipe do caso pelo CM) ───────────────────────────────────────────────
   { padrao: caminhoEquipeCatalogo, funcao: 'equipe-caso', destino: 'api' },
   // ── Orca 27 (Acesso da família pela equipe) ───────────────────────────────────────────────

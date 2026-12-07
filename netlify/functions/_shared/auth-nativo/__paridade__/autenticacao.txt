@@ -1,4 +1,4 @@
-# 227 padrões, 476 pares método+padrão, 144 chegam ao Auth
+# 229 padrões, 479 pares método+padrão, 147 chegam ao Auth
 ## GET /api/modelos-plano
 valido: 503 servico_indisponivel corpo={erro,request_id}
 cookies=[]
@@ -6204,6 +6204,99 @@ etapas=[borda;desc="1",auth;desc="1",sessao;desc="1",cofre;desc="1",rpc;desc="1"
   > auth GET /user
   > POST rpc consultar_sessao_pedido_nativa api {p_request_id,p_rota} []
   > POST rpc ler_tarefas_cuidado_privado api {p_transporte} [USUARIO,SESSAO,PARAMETRO]
+## GET /api/pacientes/:paciente_id/tarefas/responsaveis
+valido: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",config;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc tarefa_atribuicao api {p_comando,p_operacao,p_request_id,p_sessao_id} [USUARIO,SESSAO,PARAMETRO]
+anonimo: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+sem_x_sessao: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+token_recusado: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",config;desc="1"]
+  > auth GET /user
+auth_fora: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",config;desc="1"]
+  > auth GET /user
+sessao_fora: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",config;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc tarefa_atribuicao api {p_comando,p_operacao,p_request_id,p_sessao_id} [USUARIO,SESSAO,PARAMETRO]
+outra_sessao: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",config;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc tarefa_atribuicao api {p_comando,p_operacao,p_request_id,p_sessao_id} [USUARIO,SESSAO,PARAMETRO]
+outro_usuario: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",config;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc tarefa_atribuicao api {p_comando,p_operacao,p_request_id,p_sessao_id} [USUARIO,SESSAO,PARAMETRO]
+inativo: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",config;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc tarefa_atribuicao api {p_comando,p_operacao,p_request_id,p_sessao_id} [USUARIO,SESSAO,PARAMETRO]
+familia: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",config;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc tarefa_atribuicao api {p_comando,p_operacao,p_request_id,p_sessao_id} [USUARIO,SESSAO,PARAMETRO]
+renovado: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="2",config;desc="1"]
+  > auth POST /token refresh_token
+  > auth GET /user
+origem_outra: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",config;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc tarefa_atribuicao api {p_comando,p_operacao,p_request_id,p_sessao_id} [USUARIO,SESSAO,PARAMETRO]
+## POST /api/pacientes/:paciente_id/tarefas/responsaveis
+valido: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",config;desc="1"]
+anonimo: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+sem_x_sessao: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+token_recusado: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",config;desc="1"]
+auth_fora: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",config;desc="1"]
+sessao_fora: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",config;desc="1"]
+outra_sessao: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",config;desc="1"]
+outro_usuario: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",config;desc="1"]
+inativo: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",config;desc="1"]
+familia: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",config;desc="1"]
+renovado: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",config;desc="1"]
+  > auth POST /token refresh_token
+origem_outra: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",config;desc="1"]
 ## GET /api/pacientes
 valido: 503 servico_indisponivel corpo={erro,request_id}
 cookies=[]
@@ -19815,6 +19908,61 @@ cookies=[]
 etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",rpc;desc="1"]
   > auth GET /user
   > POST rpc meus_casos api {p_comando,p_request_id,p_sessao_id} [USUARIO,SESSAO]
+## GET /api/meus-casos/tarefas
+valido: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",config;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc tarefa_atribuicao api {p_comando,p_operacao,p_request_id,p_sessao_id} [USUARIO,SESSAO]
+anonimo: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+sem_x_sessao: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+token_recusado: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",config;desc="1"]
+  > auth GET /user
+auth_fora: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",config;desc="1"]
+  > auth GET /user
+sessao_fora: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",config;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc tarefa_atribuicao api {p_comando,p_operacao,p_request_id,p_sessao_id} [USUARIO,SESSAO]
+outra_sessao: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",config;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc tarefa_atribuicao api {p_comando,p_operacao,p_request_id,p_sessao_id} [USUARIO,SESSAO]
+outro_usuario: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",config;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc tarefa_atribuicao api {p_comando,p_operacao,p_request_id,p_sessao_id} [USUARIO,SESSAO]
+inativo: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",config;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc tarefa_atribuicao api {p_comando,p_operacao,p_request_id,p_sessao_id} [USUARIO,SESSAO]
+familia: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",config;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc tarefa_atribuicao api {p_comando,p_operacao,p_request_id,p_sessao_id} [USUARIO,SESSAO]
+renovado: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="2",config;desc="1"]
+  > auth POST /token refresh_token
+  > auth GET /user
+origem_outra: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",config;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc tarefa_atribuicao api {p_comando,p_operacao,p_request_id,p_sessao_id} [USUARIO,SESSAO]
 ## GET /api/pacientes/:paciente_id/equipe-catalogo
 valido: 503 servico_indisponivel corpo={erro,request_id}
 cookies=[]

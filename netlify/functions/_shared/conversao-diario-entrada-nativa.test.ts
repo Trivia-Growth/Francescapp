@@ -9,7 +9,6 @@ const entrada = {
   motivo: 'Motivo fictício',
   data_atencao: '2026-11-18',
   encaminhamento: 'Encaminhamento fictício',
-  responsavel: 'Pessoa fictícia',
   prazo: '2026-11-19',
   prioridade: 'media',
   area: 'Área fictícia',

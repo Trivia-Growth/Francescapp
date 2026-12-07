@@ -211,7 +211,9 @@ for (const { width, height, modo } of larguras) {
       await page.getByRole('tab', { name: 'Dados da pessoa acompanhada' }).click();
       await falar.click();
       await expect(page).toHaveURL(/falar-com-equipe$/);
-      await expect(retorno).toBeChecked();
+      await expect(page.getByRole('textbox', { name: 'Sua mensagem' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Enviar mensagem' })).toBeVisible();
+      await expect(retorno).toHaveCount(0);
     } finally {
       await contexto.close();
       servidor?.httpServer.close();

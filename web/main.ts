@@ -1,3 +1,4 @@
+import type { EncerrarTurnoDoHoje } from './hoje-profissional.js';
 import { assinaturaTelaLista, chaveTelaLista } from './tela-lista-chave.js';
 import type { AcessoPortalFamilia } from './portal-familia.js';
 import { RevisaoPlanoAssincrona } from './revisao-plano-assincrona.js';
@@ -1409,6 +1410,7 @@ function comporConversaoDaFicha(
       atual: () => identidadeDaConversao() !== null,
       acessoPerdido,
       consultar: () => servico.consultar(pacienteId, origem.diario_registro_id),
+      responsaveis: portasResponsavelConversao(pacienteId),
       converter: (entrada, chave) =>
         servico.converter(pacienteId, origem.diario_registro_id, entrada, chave),
       contexto: async () => {
@@ -1438,11 +1440,27 @@ function comporConversaoDaFicha(
   });
 }
 
+/** Responsável por conta na conversão em tarefa (06/12/2026): a RPC só devolve contas
+ * elegíveis a quem gere o caso e confere a alçada de novo ao atribuir. */
+function portasResponsavelConversao(pacienteId: string) {
+  return {
+    consultar: () => api.consultarResponsaveisTarefas(pacienteId),
+    atribuir: (tarefaId: string, responsavelId: string) =>
+      api.atribuirTarefa(pacienteId, {
+        tarefa_id: tarefaId,
+        versao: 0,
+        responsavel_usuario_id: responsavelId,
+      }),
+  };
+}
+
 async function comporSecaoTarefas(
   pacienteId: string,
   pendente: (valor: boolean) => void,
   acessoPerdido: (erro: unknown) => boolean,
   sugestao?: import('./tarefas-cuidado.js').TarefaSugerida,
+  /** Administradora (06/12/2026): lê e atribui responsável, sem criar nem editar conteúdo. */
+  somenteLeitura = false,
 ): Promise<ReactElement> {
   const [
     { TarefasComDisponibilidade },
@@ -1461,47 +1479,55 @@ async function comporSecaoTarefas(
     portas: {
       identidadeAtual,
       casoAtual: () => fichaPaciente?.id ?? null,
-      consultarDisponibilidade: servicoTarefas.consultarDisponibilidade,
+      consultarDisponibilidade: somenteLeitura
+        ? async () => ({ escrita_disponivel: false })
+        : servicoTarefas.consultarDisponibilidade,
       acessoPerdido,
       compor: (escritaDisponivel, identidadeDaSecao) => {
-        const cicloTarefas = escritaDisponivel
-          ? criarCicloTarefaCuidado({
-              identidadeAtual: identidadeDaSecao,
-              ...portasBarreiraTarefa(),
-              gravar: aoConfirmarGravacaoNaCarteira(
-                async ({
-                  paciente_id,
-                  tarefa_id,
-                  versao_esperada,
-                  tarefa,
-                  chave,
-                  reserva_id,
-                  epoca,
-                }) => {
-                  const reserva = { reserva_id, geracao_reserva: epoca };
-                  if (versao_esperada === 0)
-                    await servicoTarefas.criarTarefa(
-                      paciente_id,
-                      tarefa_id,
-                      chave,
-                      tarefa,
-                      reserva,
-                    );
-                  else
-                    await servicoTarefas.atualizarTarefa(
-                      paciente_id,
-                      tarefa_id,
-                      versao_esperada,
-                      chave,
-                      tarefa,
-                      reserva,
-                    );
-                },
-              ),
-            })
-          : null;
+        const cicloTarefas =
+          escritaDisponivel && !somenteLeitura
+            ? criarCicloTarefaCuidado({
+                identidadeAtual: identidadeDaSecao,
+                ...portasBarreiraTarefa(),
+                gravar: aoConfirmarGravacaoNaCarteira(
+                  async ({
+                    paciente_id,
+                    tarefa_id,
+                    versao_esperada,
+                    tarefa,
+                    chave,
+                    reserva_id,
+                    epoca,
+                  }) => {
+                    const reserva = { reserva_id, geracao_reserva: epoca };
+                    if (versao_esperada === 0)
+                      await servicoTarefas.criarTarefa(
+                        paciente_id,
+                        tarefa_id,
+                        chave,
+                        tarefa,
+                        reserva,
+                      );
+                    else
+                      await servicoTarefas.atualizarTarefa(
+                        paciente_id,
+                        tarefa_id,
+                        versao_esperada,
+                        chave,
+                        tarefa,
+                        reserva,
+                      );
+                  },
+                ),
+              })
+            : null;
         const servico: ServicoTarefasCuidado = {
           consultarTarefas: servicoTarefas.consultarTarefas,
+          // Responsável por conta: a alçada de atribuir é conferida no banco a cada pedido.
+          responsaveis: {
+            consultar: (id, sinal) => api.consultarResponsaveisTarefas(id, sinal),
+            atribuir: (id, entrada) => api.atribuirTarefa(id, entrada),
+          },
         };
         if (cicloTarefas) {
           servico.ciclo = cicloTarefas;
@@ -1664,6 +1690,7 @@ function SecaoExecucaoTurno({
   pendente,
   comTurno,
   confirmarAberturaNoBotao,
+  turnoParaEncerrar,
   m,
 }: {
   pacienteId: string;
@@ -1672,6 +1699,7 @@ function SecaoExecucaoTurno({
   pendente: (valor: boolean) => void;
   comTurno: boolean;
   confirmarAberturaNoBotao?: boolean;
+  turnoParaEncerrar?: string;
   m: ModulosTurno;
 }) {
   const [tela, definirTela] = useState<ReactElement | null>(null);
@@ -1696,6 +1724,7 @@ function SecaoExecucaoTurno({
     const servico = m.criarServicoTurnoExecucaoHttp(pacienteId, identidadeDaSecao);
     const tarefas = m.criarServicoTarefasHttp(identidadeDaSecao);
     const conversao = {
+      responsaveis: portasResponsavelConversao(pacienteId),
       consultar: (registroId: string) =>
         servico.consultarConversaoOcorrencia({ registro_id: registroId }),
       contexto: async () => {
@@ -1731,6 +1760,7 @@ function SecaoExecucaoTurno({
       },
       conversao,
       confirmarAberturaNoBotao,
+      turnoParaEncerrar,
       exportaCaso:
         atual.usuario.perfil === 'administrador' || gestaoDoCaso(atual, pacienteId) === true,
       // FR-073/FR-078/FR-079. Criados sob demanda: a seção da ficha não faz pedido nenhum
@@ -1758,7 +1788,16 @@ function SecaoExecucaoTurno({
       ativa = false;
       servico.desmontar();
     };
-  }, [pacienteId, nomeCaso, atual, pendente, comTurno, confirmarAberturaNoBotao, m]);
+  }, [
+    pacienteId,
+    nomeCaso,
+    atual,
+    pendente,
+    comTurno,
+    confirmarAberturaNoBotao,
+    turnoParaEncerrar,
+    m,
+  ]);
 
   return tela;
 }
@@ -2073,7 +2112,7 @@ function acessoPortalFamiliar(pacienteId: string, atual: Sessao): AcessoPortalFa
   };
 }
 
-/** Falar com a equipe só pré-marca o retorno com o Portal confirmado no feed (mesma leitura
+/** Falar com a equipe abre o formulário de mensagem com o Portal confirmado no feed (mesma leitura
  * guardada da página inicial). 404, recusa ou falha devolvem o Diário comum. */
 async function comunicacaoDoPortalAtiva(portal: AcessoPortalFamilia): Promise<boolean> {
   try {
@@ -2084,11 +2123,13 @@ async function comunicacaoDoPortalAtiva(portal: AcessoPortalFamilia): Promise<bo
   }
 }
 
+type IntencaoFicha = AtalhoCaso | 'novo-objetivo' | 'abrir-turno-hoje' | EncerrarTurnoDoHoje;
+
 function secoesDaFicha(
   paciente: PacienteFicha,
   atual: Sessao,
   acessoPerdido: (erro: unknown) => boolean,
-  intencao: { atual: AtalhoCaso | 'novo-objetivo' | 'abrir-turno-hoje' | undefined },
+  intencao: { atual?: IntencaoFicha },
   comandosEquipe: ComandosDetalheEquipe,
 ): SecaoFicha[] {
   const acessoPerdidoDocumentos = (erro: unknown) => {
@@ -2652,12 +2693,21 @@ function secoesDaFicha(
         }),
     },
   ];
-  if (atual.usuario.perfil === 'profissional')
+  // 06/12/2026: a Administradora consulta as tarefas de qualquer caso (como a D5) e atribui o
+  // responsável; criar e editar o conteúdo segue com a profissional do caso.
+  if (atual.usuario.perfil === 'profissional' || atual.usuario.perfil === 'administrador')
     secoes.push({
       id: 'tarefas',
       rotulo: 'Tarefas',
       descarte: descarteTarefa,
-      compor: async (pendente) => comporSecaoTarefas(paciente.id, pendente, acessoPerdido),
+      compor: async (pendente) =>
+        comporSecaoTarefas(
+          paciente.id,
+          pendente,
+          acessoPerdido,
+          undefined,
+          atual.usuario.perfil === 'administrador',
+        ),
     });
   if (atual.usuario.perfil === 'profissional')
     secoes.push({
@@ -2666,7 +2716,9 @@ function secoesDaFicha(
       // Visibilidade organiza a ficha; autorização continua no servidor e banco.
       compor: async (pendente) => {
         const confirmarAberturaNoBotao = intencao.atual === 'abrir-turno-hoje';
-        if (confirmarAberturaNoBotao) intencao.atual = undefined;
+        const turnoParaEncerrar =
+          typeof intencao.atual === 'object' ? intencao.atual.turnoParaEncerrar : undefined;
+        if (confirmarAberturaNoBotao || turnoParaEncerrar) intencao.atual = undefined;
         return createElement(SecaoExecucaoTurno, {
           pacienteId: paciente.id,
           nomeCaso: paciente.nome_preferencia ?? paciente.nome,
@@ -2674,6 +2726,7 @@ function secoesDaFicha(
           pendente,
           comTurno: true,
           confirmarAberturaNoBotao,
+          turnoParaEncerrar,
           m: await carregarTurno(),
         });
       },
@@ -3047,7 +3100,7 @@ function abrirFicha(
   paciente: PacienteFicha,
   secao: string | undefined,
   empilhar: boolean,
-  atalhoInicial?: AtalhoCaso | 'abrir-turno-hoje',
+  atalhoInicial?: IntencaoFicha,
   edicaoInicial?: PacienteEdicao,
 ): void {
   encerrarResumoCarteira();
@@ -3069,9 +3122,7 @@ function abrirFicha(
   casca.atualizarNavegacao({ pessoa: paciente.nome });
   let primeira = empilhar;
   const abertura = consultaFicha;
-  const intencao = {
-    atual: atalhoInicial as AtalhoCaso | 'novo-objetivo' | 'abrir-turno-hoje' | undefined,
-  };
+  const intencao: { atual?: IntencaoFicha } = { atual: atalhoInicial };
   const modo = modoDeAcessoAtual();
   const acoesEquipe: AcaoFichaEquipe[] =
     atual.usuario.perfil !== 'familia' && (modo === 'google' || modo === 'interno')
@@ -3272,6 +3323,11 @@ let catalogoCarteiraRecusado = false;
 let erroCarteira: { mensagem: string; paginaConfirmada: boolean } | undefined;
 let carregandoCarteira = false;
 let atualizandoCarteira = false;
+const PainelMinhasTarefas = lazy(() =>
+  import('./minhas-tarefas.js').then(({ PainelMinhasTarefas }) => ({
+    default: PainelMinhasTarefas,
+  })),
+);
 const TelaHoje = lazy(() =>
   import('./hoje-profissional-vinculo.js').then(({ TelaHoje }) => ({ default: TelaHoje })),
 );
@@ -4684,6 +4740,25 @@ function painelMeusCasos() {
   });
 }
 
+function painelMinhasTarefas() {
+  const atual = sessao;
+  if (!atual || atual.usuario.perfil !== 'profissional' || !homeEditorial) return undefined;
+  const { acessoPerdido: perdeuAcesso } = homeEditorial;
+  return createElement(
+    Suspense,
+    { fallback: null },
+    createElement(PainelMinhasTarefas, {
+      lerMinhas: (sinal) => api.consultarMinhasTarefas(sinal),
+      lerTarefas: async (pacienteId, sinal) =>
+        (await import('./servico-tarefas-http.js'))
+          .criarServicoTarefasHttp(identidadeAtual)
+          .consultarTarefas(pacienteId, sinal),
+      lerCasos: (sinal) => api.consultarMeusCasos({}, sinal),
+      acessoPerdido: perdeuAcesso,
+    }),
+  );
+}
+
 function desenharHomeEditorial(): void {
   if (!homeEditorial) return;
   const hoje = homeEditorial.hoje;
@@ -4709,6 +4784,7 @@ function desenharHomeEditorial(): void {
           createElement(TelaHoje, {
             ...hoje,
             meusCasos,
+            minhasTarefas: homeEditorial?.liberarRecortes ? painelMinhasTarefas() : undefined,
             lembretesDeRevisao,
           }),
         ),
@@ -5301,7 +5377,7 @@ function mostrarHome(): void {
         const diario = destino === 'registrar-evolucao';
         abrirFicha(
           pessoa,
-          diario ? 'diario' : destino,
+          diario ? 'diario' : 'meu-turno',
           true,
           confirmarAbertura ? 'abrir-turno-hoje' : destino,
         );

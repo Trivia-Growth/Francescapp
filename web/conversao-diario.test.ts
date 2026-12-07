@@ -80,7 +80,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function preparar() {
+function preparar(responsaveis?: PortasConversaoDiario['responsaveis']) {
   let atual = true;
   let resultado: ReciboConversaoDiarioTarefa | null = null;
   let situacao: ReturnType<typeof consultaBarreiraTarefaSchema.parse> = {
@@ -111,6 +111,7 @@ function preparar() {
     converter,
     acessoPerdido: vi.fn(),
     desmontar: vi.fn(),
+    ...(responsaveis ? { responsaveis } : {}),
     criarCiclo: (gravar) =>
       criarCicloTarefaCuidado({
         identidadeAtual: () => (atual ? { usuario_id: usuario, session_id: sessao } : null),
@@ -187,7 +188,6 @@ function preencher(raiz: HTMLElement) {
     ['Motivo', 'Motivo fictício'],
     ['Data da atenção', '2026-11-18'],
     ['Encaminhamento', 'Ação fictícia'],
-    ['Responsável', 'Profissional fictício'],
     ['Prazo', '2026-11-20'],
     ['Prioridade', 'media'],
     ['Área', 'Área fictícia'],
@@ -217,7 +217,6 @@ it('exige campos explícitos, sem prioridade/área padrão, e chama só porta at
     motivo: 'Motivo fictício',
     data_atencao: '2026-11-18',
     encaminhamento: 'Ação fictícia',
-    responsavel: 'Profissional fictício',
     prioridade: 'media',
     area: 'Área fictícia',
     origem_versao: 1,
@@ -365,4 +364,45 @@ it('fechar formulário sujo exige confirmação e preserva texto quando recusada
   expect(campo(p.raiz, 'Motivo').value).toBe('');
   expect(p.pendente).toHaveBeenLastCalledWith(false);
   confirmacoes.encerrar();
+});
+
+// Decisão de 06/12/2026: nada de responsável em texto em tarefas novas. Quem gere o caso pode
+// escolher a conta já na conversão; os demais convertem sem responsável.
+it('quem gere o caso escolhe a conta na conversão e a tarefa criada é atribuída a ela', async () => {
+  const conta = '70000000-0000-4000-8000-00000000000b';
+  const atribuir = vi.fn(async () => ({}));
+  const p = preparar({
+    consultar: async () => ({
+      pode_atribuir: true,
+      atribuicoes: [],
+      contas: [{ id: conta, nome: 'Bia fictícia', elegivel: true }],
+    }),
+    atribuir,
+  });
+  await abrir(p.raiz);
+  preencher(p.raiz);
+  await vi.waitFor(() =>
+    expect(p.raiz.querySelector('[id="conversao-responsavel-conta"]')).not.toBeNull(),
+  );
+  const seletor = p.raiz.querySelector<HTMLSelectElement>('[id="conversao-responsavel-conta"]');
+  if (!seletor) throw new Error('Seletor ausente');
+  seletor.value = conta;
+  botao(p.raiz, 'Criar ação e evolução interna').click();
+  await vi.waitFor(() => expect(p.concluido).toHaveBeenCalledTimes(1));
+  expect(p.converter.mock.calls[0]?.[0]).not.toHaveProperty('responsavel');
+  expect(atribuir).toHaveBeenCalledWith(recibo.tarefa_id, conta);
+});
+
+it('quem não gere o caso converte sem seletor e sem atribuição', async () => {
+  const atribuir = vi.fn();
+  const p = preparar({
+    consultar: async () => ({ pode_atribuir: false, atribuicoes: [], contas: [] }),
+    atribuir,
+  });
+  await abrir(p.raiz);
+  preencher(p.raiz);
+  botao(p.raiz, 'Criar ação e evolução interna').click();
+  await vi.waitFor(() => expect(p.concluido).toHaveBeenCalledTimes(1));
+  expect(p.raiz.querySelector('[id="conversao-responsavel-conta"]')).toBeNull();
+  expect(atribuir).not.toHaveBeenCalled();
 });
