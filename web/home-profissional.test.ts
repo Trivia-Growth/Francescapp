@@ -153,9 +153,9 @@ it('usa indicadores agregados no topo em vez de contar as páginas', async () =>
     },
   });
   expect(await fila().findByRole('link', { name: /Lia/ })).toBeTruthy();
-  const resumo = within(screen.getByRole('region', { name: 'Carteira autorizada' }));
+  const resumo = within(screen.getByRole('region', { name: 'Casos disponíveis para sua conta' }));
   const contagem = (rotulo: string) => resumo.getByText(rotulo).nextElementSibling?.textContent;
-  expect(contagem('Total de casos na carteira')).toBe('32');
+  expect(contagem('Total de casos')).toBe('32');
   expect(contagem('Casos com pendência aberta')).toBe('9');
   expect(contagem('Cadastros na semana')).toMatch(/^0.*28.*dez.*2026.*3.*jan.*2027/);
   expect(resumo.queryByText(/aguardando retorno/)).toBeNull();

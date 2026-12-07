@@ -588,9 +588,7 @@ test('fila de Seu dia abre o caso sem nova identificação e volta à mesma aç�
       : rota.fulfill({ status: 404, json: { codigo: 'nao_encontrado' } });
   });
   await page.goto('/web/index.html#home');
-  const resumoPronto = page
-    .locator('#home-view')
-    .getByText('Total de casos na carteira', { exact: true });
+  const resumoPronto = page.locator('#home-view').getByText('Total de casos', { exact: true });
   await expect(resumoPronto).toBeVisible();
   const link = page.locator(`#home-view a[data-paciente-id="${PACIENTE_IDS[0]}"]`).first();
   await link.focus();

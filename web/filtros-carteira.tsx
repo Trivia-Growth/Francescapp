@@ -13,7 +13,6 @@ import type { output } from 'zod';
 import type { FiltrosCarteira } from '../packages/contracts/src/cadastro.js';
 import type { consultaListaCasosSchema } from '../packages/contracts/src/lista-casos.js';
 import {
-  avisoSinalOperacional,
   rotulosEstadoSinal,
   type SinalCarteira as SinalCarteiraDoCaso,
 } from '../packages/contracts/src/pendencia.js';
@@ -250,8 +249,8 @@ export function BarraFiltrosCarteira({
                 ? `Filtros (${ativos.length})`
                 : 'Filtros'
               : ativos.length
-                ? `Filtrar pessoas (${ativos.length} ${ativos.length === 1 ? 'filtro ativo' : 'filtros ativos'})`
-                : 'Filtrar pessoas'}
+                ? `Filtrar casos (${ativos.length} ${ativos.length === 1 ? 'filtro ativo' : 'filtros ativos'})`
+                : 'Filtrar casos'}
           </span>
           {editorial && ativos.length ? (
             <span className="francescato-filtros-recorte">
@@ -284,7 +283,7 @@ export function BarraFiltrosCarteira({
               editorial ? 'sr-only' : 'm-0 font-sans text-controle font-semibold lg:col-span-2'
             }
           >
-            Filtrar carteira
+            Filtrar casos
           </h2>
           {campos.map((campo) => (
             <SelecaoSimples
@@ -328,16 +327,12 @@ export function filtroRapidoDeAtencao(nome: string, valor: unknown): boolean {
   );
 }
 
-/** Selo do sinal operacional em um item da lista (FR-028).
- *
- * O aviso de que isto não é avaliação clínica fica no `title` e num texto lido por leitor
- * de tela — não pode depender de o motivo caber visualmente na linha da lista. */
+/** Situação de acompanhamento na lista de casos (FR-028). */
 export function SinalCarteira({ sinal }: { sinal: SinalCarteiraDoCaso }) {
   return (
     <span
       className="flex min-w-0 max-w-full flex-wrap items-baseline gap-x-sistema-2 gap-y-sistema-1 wrap-anywhere whitespace-normal"
       data-estado={sinal.estado}
-      title={avisoSinalOperacional}
     >
       <MarcaEstado
         tom={sinal.estado === 'informacao_insuficiente' ? 'contorno' : 'padrao'}
@@ -347,12 +342,15 @@ export function SinalCarteira({ sinal }: { sinal: SinalCarteiraDoCaso }) {
             : 'text-meta font-semibold'
         }
       >
-        {rotulosEstadoSinal[sinal.estado]}
+        {sinal.estado === 'informacao_insuficiente'
+          ? 'Frequência de atualização a combinar'
+          : rotulosEstadoSinal[sinal.estado]}
       </MarcaEstado>
-      <span className="min-w-0 text-meta font-normal text-sistema-texto-secundario">
-        {sinal.motivos.join(' · ')}
-      </span>
-      <span className="sr-only">{avisoSinalOperacional}</span>
+      {sinal.estado !== 'informacao_insuficiente' ? (
+        <span className="min-w-0 text-meta font-normal text-sistema-texto-secundario">
+          {sinal.motivos.join(' · ')}
+        </span>
+      ) : null}
     </span>
   );
 }

@@ -172,7 +172,7 @@ function BuscaIntegralCarteira({
   const idEscopo = useId();
   return (
     <form
-      aria-label="Busca na carteira"
+      aria-label="Busca de casos"
       className="francescato-busca francescato-casos-busca-integral"
       onSubmit={(evento) => {
         evento.preventDefault();
@@ -187,7 +187,7 @@ function BuscaIntegralCarteira({
           autoComplete="off"
           maxLength={120}
           aria-describedby={idEscopo}
-          placeholder="Nome ou código"
+          placeholder="Helena ou CAS-123"
           value={texto}
           onChange={(evento) => aoEditar(evento.currentTarget.value)}
         />
@@ -195,7 +195,7 @@ function BuscaIntegralCarteira({
       <Botao tipo="submit" peso="secundario">
         Buscar
       </Botao>
-      <small id={idEscopo}>Busca em toda a carteira autorizada.</small>
+      <small id={idEscopo}>Busca em todos os casos disponíveis para sua conta.</small>
     </form>
   );
 }
@@ -221,7 +221,7 @@ function PainelDistribuicaoEtapas({
           <Layers3 size={22} aria-hidden="true" /> Distribuição por etapa
         </Titulo>
       </header>
-      <p className="francescato-escopo">Carteira autorizada</p>
+      <p className="francescato-escopo">Casos disponíveis para sua conta</p>
       {leitura.estado === 'carregando' || atualizando ? (
         <output className="sr-only">
           {atualizando
@@ -264,7 +264,7 @@ function PainelDistribuicaoEtapas({
                   ))}
                 </dl>
               ) : (
-                <p className="francescato-escopo">Nenhum caso na carteira autorizada.</p>
+                <p className="francescato-escopo">Nenhum caso disponível para sua conta.</p>
               )}
             </>
           ) : null}
@@ -390,7 +390,7 @@ export function TelaListaPacientes({
           <Titulo id={idTitulo} ref={tituloCarteira} tabIndex={-1} data-titulo-carteira="">
             {seletor ? `Escolher caso para ${seletor.acao}` : 'Casos'}
           </Titulo>
-          {seletor ? null : <p>Consulte e acompanhe os casos da sua carteira.</p>}
+          {seletor ? null : <p>Consulte e acompanhe os casos disponíveis para sua conta.</p>}
         </div>
         {seletor ? (
           <Botao peso="secundario" aoAtivar={seletor.aoVoltar}>
@@ -496,7 +496,7 @@ export function TelaListaPacientes({
                     aoCadastrar &&
                     !paginacao?.aoAnterior &&
                     !paginacao?.aoProxima ? (
-                      <p>Cadastre o primeiro paciente informando todos os campos exigidos.</p>
+                      <p>Selecione Novo caso para fazer o primeiro cadastro.</p>
                     ) : null}
                     {!modoRico && buscaAtiva && paginacao?.aoProxima ? (
                       <p>Avance para as próximas páginas para continuar procurando.</p>
@@ -581,7 +581,7 @@ export function TelaListaPacientes({
                 <Esqueleto ocupado={listaOcupada}>
                   {casosComAtencao.length ? (
                     <>
-                      <p className="francescato-escopo">Até 3 casos do recorte desta página.</p>
+                      <p className="francescato-escopo">Até 3 casos desta página.</p>
                       <ul className="francescato-fila">
                         {casosComAtencao.map((paciente) => (
                           <li key={paciente.id}>
@@ -591,9 +591,6 @@ export function TelaListaPacientes({
                           </li>
                         ))}
                       </ul>
-                      <p className="francescato-escopo francescato-atencao-aviso">
-                        {avisoSinalOperacional}
-                      </p>
                     </>
                   ) : paginaDisponivel ? (
                     <p className="francescato-escopo">
@@ -606,6 +603,9 @@ export function TelaListaPacientes({
           </div>
         ) : null}
       </div>
+      {visiveis.some(({ sinal }) => sinal) ? (
+        <p className="francescato-escopo francescato-atencao-aviso">{avisoSinalOperacional}</p>
+      ) : null}
     </section>
   );
 }

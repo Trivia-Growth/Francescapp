@@ -5560,17 +5560,17 @@ function aplicarSessao(atual: Sessao): void {
   registration.hidden = !podeCadastrar;
   newPatientLink.hidden = !podeCadastrar;
   const familia = atual.usuario.perfil === 'familia';
-  patientsView.setAttribute('aria-label', familia ? 'Acompanhamento familiar' : 'Pacientes');
-  elemento('list-title').textContent = familia ? 'Quem você acompanha' : 'Lista de pacientes';
+  patientsView.setAttribute('aria-label', familia ? 'Acompanhamento familiar' : 'Área de casos');
+  elemento('list-title').textContent = familia ? 'Quem você acompanha' : 'Lista de casos';
   elemento('list-empty-title').textContent = familia
     ? 'Nenhum acompanhamento por enquanto'
-    : 'Nenhum paciente nesta lista';
-  pagination.setAttribute('aria-label', familia ? 'Páginas da lista' : 'Páginas de pacientes');
+    : 'Nenhum caso nesta lista';
+  pagination.setAttribute('aria-label', familia ? 'Páginas da lista' : 'Páginas de casos');
   elemento('scope-description').textContent = familia
     ? 'Veja o que a equipe compartilha sobre quem você acompanha.'
     : atual.capacidades.includes('consultar_carteira_integral')
-      ? 'Consulte os pacientes e mantenha o cadastro organizado.'
-      : 'Pacientes disponíveis conforme seus vínculos de acesso.';
+      ? 'Consulte os casos e mantenha os cadastros atualizados.'
+      : 'Casos disponíveis para sua conta.';
 }
 
 async function entrar(evento: SubmitEvent): Promise<void> {
@@ -6000,7 +6000,7 @@ async function carregarPacientes(): Promise<boolean> {
       listEmpty.hidden = true;
       aviso(
         'list-status',
-        sessao.usuario.perfil === 'familia' ? 'Carregando a lista…' : 'Consultando pacientes…',
+        sessao.usuario.perfil === 'familia' ? 'Carregando a lista…' : 'Consultando casos…',
       );
     }
     const resultado = await pedido;
@@ -6595,12 +6595,12 @@ function buscarNaCarteira(texto: string): void {
   if (buscaTexto.trim())
     aviso(
       'list-status',
-      `${pacientesFiltrados().length} de ${pacientesDaPagina.length} pacientes desta página correspondem à busca.`,
+      `${pacientesFiltrados().length} de ${pacientesDaPagina.length} casos desta página correspondem à busca.`,
     );
   else
     aviso(
       'list-status',
-      `${pacientesDaPagina.length} ${pacientesDaPagina.length === 1 ? 'paciente nesta página' : 'pacientes nesta página'}.`,
+      `${pacientesDaPagina.length} ${pacientesDaPagina.length === 1 ? 'caso nesta página' : 'casos nesta página'}.`,
     );
 }
 buscaCampo.addEventListener('input', () => buscarNaCarteira(buscaCampo.value));

@@ -30,7 +30,7 @@ function periodoDaSemana({ inicio, fim_exclusivo }: ResumoCarteira['semana']) {
 function Indicadores({ dados }: { dados: ResumoCarteira }) {
   const indicadores = [
     {
-      rotulo: dados.casos_ativos === null ? 'Total de casos na carteira' : 'Casos ativos',
+      rotulo: dados.casos_ativos === null ? 'Total de casos' : 'Casos ativos',
       quantidade: dados.casos_ativos ?? dados.total_casos,
       icone: Folder,
     },
@@ -94,9 +94,9 @@ export function PainelResumoCarteira({
     >
       <header>
         <Titulo id={id} ref={titulo} tabIndex={-1}>
-          {destaques ? 'Destaques' : 'Carteira autorizada'}
+          {destaques ? 'Destaques' : 'Casos disponíveis para sua conta'}
         </Titulo>
-        {destaques ? <p>Carteira autorizada</p> : null}
+        {destaques ? <p>Casos disponíveis para sua conta</p> : null}
       </header>
       {leitura.estado === 'pronto' ? <Indicadores dados={leitura.dados} /> : null}
       {leitura.estado === 'carregando' ? (
@@ -139,7 +139,7 @@ export function DistribuicaoCarteira({
           <Layers3 size={22} aria-hidden="true" /> Distribuição por situação
         </Titulo>
       </header>
-      <p className="francescato-escopo">Carteira autorizada</p>
+      <p className="francescato-escopo">Casos disponíveis para sua conta</p>
       <div className="francescato-distribuicao-corpo">
         <div className="francescato-distribuicao-total">
           <svg viewBox="0 0 100 100" aria-hidden="true">

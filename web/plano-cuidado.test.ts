@@ -218,7 +218,9 @@ it('mantém criação bloqueada após consulta quando salvamento pode concluir d
     (b) => b.textContent === 'Adicionar objetivo',
   );
   expect(adicionar?.disabled).toBe(true);
-  expect(raiz.textContent).toContain('confira se já existe algum envio aguardando resposta');
+  expect(raiz.textContent).toContain(
+    'Continue para conferir se um objetivo anterior ainda está aguardando confirmação',
+  );
   expect(criarObjetivo).toHaveBeenCalledTimes(1);
 });
 

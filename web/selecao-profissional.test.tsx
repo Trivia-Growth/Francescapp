@@ -300,7 +300,7 @@ it('resposta tardia não apaga motivo editado depois do envio', async () => {
   motivo.value = 'Motivo revisado';
   motivo.dispatchEvent(new Event('input'));
   resolver({ id, versao: 1 });
-  await vi.waitFor(() => expect(raiz.textContent).toContain('Concessão enviada.'));
+  await vi.waitFor(() => expect(raiz.textContent).toContain('Pedido de acesso enviado.'));
   expect(motivo.value).toBe('Motivo revisado');
   expect(pendente).toHaveBeenLastCalledWith(true);
 });

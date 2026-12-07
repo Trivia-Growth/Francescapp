@@ -131,7 +131,7 @@ describe('orientação ao Administrador', () => {
     await abrir();
     await vi.waitFor(() =>
       expect(el('lista-view').textContent).toContain(
-        'Cadastre o primeiro paciente informando todos os campos exigidos.',
+        'Selecione Novo caso para fazer o primeiro cadastro.',
       ),
     );
     expect(el('cadastro').textContent).toContain('Todos os campos são obrigatórios');

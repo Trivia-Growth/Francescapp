@@ -1,3 +1,4 @@
+import { DicaContextual } from './componentes/ui/dica-contextual.js';
 import {
   CalendarClock,
   ClipboardList,
@@ -572,9 +573,16 @@ export function TelaVisaoCaso({
                 return {
                   conteudo: (
                     <>
-                      <MarcaEstado className="justify-self-start" data-estado={sinal.estado}>
-                        {rotulosEstadoSinal[sinal.estado]}
-                      </MarcaEstado>
+                      <div className="flex flex-wrap items-center">
+                        <MarcaEstado data-estado={sinal.estado}>
+                          {sinal.estado === 'informacao_insuficiente'
+                            ? 'Frequência de atualização a combinar'
+                            : rotulosEstadoSinal[sinal.estado]}
+                        </MarcaEstado>
+                        {sinal.estado === 'informacao_insuficiente' ? (
+                          <DicaContextual dica="periodicidade" rotulo="Frequência de atualização" />
+                        ) : null}
+                      </div>
                       <p className="m-0 max-w-texto text-meta text-sistema-texto-secundario">
                         {avisoSinalOperacional}
                       </p>
@@ -583,8 +591,8 @@ export function TelaVisaoCaso({
                       ) : (
                         <p className="m-0 text-corpo">
                           {sinal.estado === 'informacao_insuficiente'
-                            ? 'Periodicidade do acompanhamento ainda não acordada: não há como apurar pendências.'
-                            : 'Nenhuma pendência operacional em aberto.'}
+                            ? 'Combine a frequência na seção Pendências.'
+                            : 'Nenhuma pendência em aberto.'}
                         </p>
                       )}
                     </>
@@ -636,7 +644,10 @@ export function TelaVisaoCaso({
                 if (!atual)
                   return {
                     conteudo: (
-                      <EstadoVazio titulo="A completar: situação do caso e responsável ainda não indicados." />
+                      <div className="flex flex-wrap items-center">
+                        <EstadoVazio titulo="A completar: situação do caso e responsável ainda não indicados." />
+                        <DicaContextual dica="aCompletar" rotulo="A completar" />
+                      </div>
                     ),
                   };
                 return {
@@ -903,14 +914,16 @@ export function TelaVisaoCaso({
                 <Bloco<Anamnese | null>
                   {...comum}
                   id="anamnese"
-                  titulo="Resumo da anamnese"
+                  titulo="História do cuidado"
                   origem={{ secao: 'anamnese', rotulo: 'Anamnese' }}
                   confirmarRecusaIsolada={anamnese.confirmarRecusaIsolada}
                   consultar={(sinal) => anamnese.consultarAnamnese(paciente.id, sinal)}
                   desenhar={(registro) => {
                     if (!registro)
                       return {
-                        conteudo: <EstadoVazio titulo="Nenhuma anamnese registrada ainda." />,
+                        conteudo: (
+                          <EstadoVazio titulo="A equipe ainda não registrou a história do cuidado." />
+                        ),
                       };
                     const incompletas = registro.secoes
                       .filter((secao) =>

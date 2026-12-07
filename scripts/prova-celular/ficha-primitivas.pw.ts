@@ -257,9 +257,19 @@ for (const largura of [320, 1440]) {
     const ficha = page.locator('#ficha-view');
     await conferirLarguraDaMarca(ficha.locator('[data-situacao=ativo]'));
     const painel = ficha.getByRole('tabpanel');
-    await conferirLarguraDaMarca(painel.getByText('Informação insuficiente', { exact: true }));
+    await conferirLarguraDaMarca(
+      painel.getByText('Frequência de atualização a combinar', { exact: true }),
+    );
+    const ajuda = painel.getByRole('button', { name: 'Ajuda sobre Frequência de atualização' });
+    await ajuda.press('Enter');
+    await expect(
+      page.getByRole('dialog', { name: 'Ajuda sobre Frequência de atualização' }),
+    ).toHaveAccessibleDescription(/Ainda não foi combinado/);
+    await page.keyboard.press('Escape');
     await ficha.getByRole('tab', { name: 'Pendências' }).click();
     await expect(painel.getByRole('heading', { name: 'Pendências do caso' })).toBeVisible();
-    await conferirLarguraDaMarca(painel.getByText('Informação insuficiente', { exact: true }));
+    await conferirLarguraDaMarca(
+      painel.getByText('Frequência de atualização a combinar', { exact: true }),
+    );
   });
 }

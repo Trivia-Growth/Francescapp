@@ -969,7 +969,7 @@ it('com a tela ligada, a Visão lê a primeira dobra e os blocos de baixo em doi
     expect(chamadas.some(({ pathname }) => pathname === `/api/telas/ficha/${ana}/blocos`)).toBe(
       true,
     );
-    expect(painel().getByText('Nenhuma anamnese registrada ainda.')).toBeDefined();
+    expect(painel().getByText('A equipe ainda não registrou a história do cuidado.')).toBeDefined();
   });
   const caminhos = chamadas.map(({ pathname }) => pathname);
   expect(caminhos.filter((c) => c === `/api/telas/ficha/${ana}`)).toHaveLength(1);
