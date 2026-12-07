@@ -92,6 +92,11 @@ import {
 import { criarServicoPendenciasHttp } from './servico-pendencias-http.js';
 import { limparAparelho, registrarCascaOffline } from './casca-offline.js';
 import {
+  escutarAberturaDeAviso,
+  type ServicoAvisosAparelho,
+  sairDoAparelho,
+} from './avisos-aparelho.js';
+import {
   anteciparDnsGoogle,
   consumirTemposLoginGoogle,
   marcarCliqueGoogle,
@@ -171,6 +176,33 @@ function iniciarTour(atual: { session_id: string; usuario: { id: string } }): vo
 }
 function encerrarTour(): void {
   void controleTour?.then((controle) => controle.encerrar());
+}
+
+/** Item 36: convite para receber avisos neste aparelho. Carregado sob demanda, depois da entrada. */
+let controleConviteAvisos: Promise<
+  import('./convite-avisos-aparelho.js').ControleConviteAvisos
+> | null = null;
+const servicoAvisosAparelho: ServicoAvisosAparelho = (pedido, sinal) =>
+  api.avisosAparelho(pedido, sinal);
+function iniciarConviteAvisos(atual: {
+  session_id: string;
+  usuario: { id: string; perfil: string };
+}): void {
+  const destino = document.getElementById('casca-convite-avisos');
+  if (!destino) return;
+  controleConviteAvisos ??= import('./convite-avisos-aparelho.js').then((m) =>
+    m.criarControleConviteAvisos(destino),
+  );
+  void controleConviteAvisos.then((controle) =>
+    controle.iniciar(
+      `${atual.usuario.id}|${atual.session_id}`,
+      atual.usuario.perfil,
+      servicoAvisosAparelho,
+    ),
+  );
+}
+function encerrarConviteAvisos(): void {
+  void controleConviteAvisos?.then((controle) => controle.encerrar());
 }
 
 const centralDaApi: ServicoCentral = {
@@ -718,6 +750,7 @@ function atualizarEquipeDoCadastro(controle: ComandoCamposCasoNovo | null): void
 
 export function desmontarCamposDeCadastro(): void {
   encerrarTour();
+  encerrarConviteAvisos();
   sessao = null;
   cancelarTransicao();
   esquecerContagens();
@@ -3712,6 +3745,7 @@ function mostrarAcesso(mensagem = '', tom: 'error' | 'success' | 'neutral' = 'ne
   audienciaFinanceira.esquecer();
   esquecerRetomada();
   encerrarTour();
+  encerrarConviteAvisos();
   sessao = null;
   cancelarTransicao();
   esquecerContagens();
@@ -5472,6 +5506,7 @@ function aplicarSessao(atual: Sessao): void {
   }
   sessao = atual;
   iniciarTour(atual);
+  iniciarConviteAvisos(atual);
   lembrarPerfilDaSessao(atual);
   // Com o Financeiro aberto, cada revalidação confere a audiência de novo: ela é concessão
   // e pode ser revogada sem mudar a sessão.
@@ -6286,6 +6321,7 @@ async function sair(): Promise<void> {
   audienciaFinanceira.esquecer();
   esquecerRetomada();
   encerrarTour();
+  encerrarConviteAvisos();
   sessao = null;
   cancelarTransicao();
   esquecerContagens();
@@ -6303,6 +6339,8 @@ async function sair(): Promise<void> {
   elemento('logout-title').focus();
   aviso('logout-feedback', 'Encerrando sessão no serviço…');
   try {
+    // Sair do aparelho desliga os avisos nele (item 36), enquanto a sessão ainda vale.
+    await sairDoAparelho(servicoAvisosAparelho);
     const resultado = await api.sair();
     // Só depois do encerramento confirmado: `api.sair()` e a nova tentativa dependem das marcas
     // de sessão. Sem `await` de propósito — a parte síncrona (armazenamentos) já terminou aqui, e
@@ -6919,6 +6957,9 @@ window.addEventListener('pageshow', (evento) => {
 // anterior porque nenhuma resposta de API é guardada no aparelho. O registro do worker não
 // bloqueia nada: sem suporte ou com falha, o produto segue igual pelo navegador.
 void registrarCascaOffline();
+escutarAberturaDeAviso((rota) => {
+  window.location.hash = rota;
+});
 
 const casca = iniciarCasca(
   elemento('raiz-react'),

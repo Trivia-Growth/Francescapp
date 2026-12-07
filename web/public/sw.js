@@ -6,9 +6,10 @@
  * Nada aqui guarda resposta autenticada: quando a decisão é `ignorar`, `respondWith` não é
  * chamado e o pedido segue para a rede sem passar pelo worker.
  */
-importScripts('./casca-regras.js');
+importScripts('./casca-regras.js', './avisos-aparelho-sw.js');
 
 const regras = self.CascaRegras;
+const avisos = self.AvisosAparelho;
 
 self.addEventListener('install', (evento) => {
   evento.waitUntil(regras.instalar(self));
@@ -20,4 +21,13 @@ self.addEventListener('activate', (evento) => {
 
 self.addEventListener('fetch', (evento) => {
   regras.tratarFetch(self, evento);
+});
+
+// Avisos no aparelho (item 36): só mostrar e abrir. Nenhuma decisão de cache passa por aqui.
+self.addEventListener('push', (evento) => {
+  evento.waitUntil(avisos.mostrar(self, evento.data));
+});
+
+self.addEventListener('notificationclick', (evento) => {
+  evento.waitUntil(avisos.abrir(self, evento.notification));
 });
