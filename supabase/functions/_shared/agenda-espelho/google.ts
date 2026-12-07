@@ -29,6 +29,11 @@ export class GoogleResultadoIndeterminado extends Error {
 
 export class GoogleRetiradaAclIndeterminada extends GoogleResultadoIndeterminado {}
 export class GoogleAclDivergente extends Error {}
+export class GooglePrazoAntesDoEnvio extends Error {
+  constructor() {
+    super('Prazo do despacho esgotado antes do envio.');
+  }
+}
 
 type AntesDeEnviar = () => Promise<void>;
 
@@ -71,8 +76,10 @@ export function criarGoogleEspelho(
     metodo: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
     opcoes: { dados?: object; etag?: string; aoEnviar?: AntesDeEnviar } = {},
   ) => {
-    sinal.throwIfAborted();
+    if (sinal.aborted) throw new GooglePrazoAntesDoEnvio();
     await opcoes.aoEnviar?.();
+    // O commit do diário pode terminar depois do prazo. Daqui até o fetch não há outro await.
+    if (sinal.aborted) throw new GooglePrazoAntesDoEnvio();
     const resposta = await chamar(caminho, metodo, opcoes.dados, opcoes.etag).catch(() => {
       throw new GoogleResultadoIndeterminado();
     });
@@ -83,19 +90,24 @@ export function criarGoogleEspelho(
   const listar = async <T>(
     caminho: string,
     schema: z.ZodType<T>,
-    filtros?: Record<string, string>,
+    opcoes: {
+      filtros?: Record<string, string>;
+      maxPorPagina?: number;
+      metadados?: z.ZodRawShape;
+    } = {},
   ) => {
+    const { filtros, maxPorPagina = 100, metadados } = opcoes;
+    const paginaGoogle = z.object({
+      ...metadados,
+      items: z.array(schema).max(maxPorPagina).default([]),
+      nextPageToken: z.string().min(1).max(4096).optional(),
+    });
     const itens: T[] = [];
-    const consulta = new URLSearchParams({ maxResults: '100', ...filtros });
+    const consulta = new URLSearchParams({ ...filtros, maxResults: String(maxPorPagina) });
     for (let pagina = 0; pagina < 10; pagina++) {
       const resposta = await chamar(`${caminho}?${consulta}`, 'GET');
       confirmar(resposta);
-      const dados = z
-        .object({
-          items: z.array(schema).max(100).default([]),
-          nextPageToken: z.string().min(1).max(4096).optional(),
-        })
-        .parse(await resposta.json());
+      const dados = paginaGoogle.parse(await resposta.json());
       itens.push(...dados.items);
       if (!dados.nextPageToken) return itens;
       consulta.set('pageToken', dados.nextPageToken);
@@ -106,7 +118,7 @@ export function criarGoogleEspelho(
   const calendario = (agenda: string) =>
     `/calendars/${encodeURIComponent(agendaGoogleSecundaria.parse(agenda))}`;
   const recurso = (agenda: string, colecao: 'events' | 'acl') => `${calendario(agenda)}/${colecao}`;
-  const provarAcessoAosEventos = async (agenda: string, dono: string) => {
+  const confirmarAusenciaDoEvento = async (agenda: string, dono: string, id: string) => {
     const resposta = await chamar(calendario(agenda), 'GET');
     confirmar(resposta);
     const dados = z
@@ -114,14 +126,22 @@ export function criarGoogleEspelho(
       .parse(await resposta.json());
     if (dados.id !== agenda || dados.dataOwner.toLowerCase() !== dono)
       throw new Error('Proprietário de dados Google Agenda não confirmado.');
-    const acesso = await chamar(
-      `${recurso(agenda, 'events')}?maxResults=1&fields=kind,accessRole`,
-      'GET',
+    // A leitura que prova a ausência também precisa provar acesso em todas as páginas.
+    // Não filtre por data ou marca do espelho: um evento ativo pode ter sido alterado.
+    const eventos = await listar(
+      recurso(agenda, 'events'),
+      z.object({ id: idGoogle, status: z.string().optional() }),
+      {
+        maxPorPagina: 2500,
+        filtros: {
+          fields: 'kind,accessRole,nextPageToken,items(id,status)',
+          showDeleted: 'true',
+        },
+        metadados: { kind: z.literal('calendar#events'), accessRole: z.literal('owner') },
+      },
     );
-    confirmar(acesso);
-    z.object({ kind: z.literal('calendar#events'), accessRole: z.literal('owner') }).parse(
-      await acesso.json(),
-    );
+    if (eventos.some((evento) => evento.id === id && evento.status !== 'cancelled'))
+      throw new Error('Ausência do evento no Google Agenda não confirmada.');
   };
 
   const daConta = (regra: RegraAcl, email: string) =>
@@ -141,7 +161,7 @@ export function criarGoogleEspelho(
         primary: z.boolean().optional(),
         dataOwner: z.string().optional(),
       }),
-      { minAccessRole: 'owner', showHidden: 'true' },
+      { filtros: { minAccessRole: 'owner', showHidden: 'true' } },
     );
     const existentes = candidatas.filter((c) => !c.primary && c.description === marca);
     if (existentes.length > 1 || (existentes[0] && existentes[0].dataOwner?.toLowerCase() !== dono))
@@ -263,14 +283,7 @@ export function criarGoogleEspelho(
       const caminhoDeEscrita = `${caminho}?sendUpdates=none`;
       const versao = z.object({ etag: z.unknown(), status: z.string().optional() });
       const lerEvento = () => chamar(`${caminho}?fields=etag,status`, 'GET');
-      const confirmarAusencia = async () => {
-        await provarAcessoAosEventos(agenda, dono);
-        const evento = await lerEvento();
-        if (ausente(evento)) return;
-        confirmar(evento);
-        if (versao.parse(await evento.json()).status !== 'cancelled')
-          throw new Error('Ausência do evento no Google Agenda não confirmada.');
-      };
+      const confirmarAusencia = () => confirmarAusenciaDoEvento(agenda, dono, id);
       const atual = await lerEvento();
       if (ausente(atual)) return confirmarAusencia();
       confirmar(atual);

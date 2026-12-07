@@ -18,7 +18,7 @@ const envelope = {
 };
 const cifra = { decifrar: async () => profissional };
 
-function bancada() {
+function bancada(aoConfirmarInicio?: () => void) {
   const fila: unknown[] = [];
   const confirmadas: Array<Record<string, unknown>> = [];
   const falhas: unknown[][] = [];
@@ -43,7 +43,10 @@ function bancada() {
           if (sql.includes('agenda_espelho_iniciar_retirada_acl')) registrouRetirada = true;
           if (sql.includes('agenda_espelho_concluir_retirada_acl')) concluiuRetirada = true;
           if (sql === 'COMMIT') {
-            if (registrouMutacao) confirmadaAntesDoGoogle = true;
+            if (registrouMutacao) {
+              confirmadaAntesDoGoogle = true;
+              aoConfirmarInicio?.();
+            }
             if (observouAcl) observadaAntesDeExcluir = true;
             if (registrouRetirada || concluiuRetirada) retiradaPendente = !concluiuRetirada;
           }
@@ -82,6 +85,35 @@ function bancada() {
     },
   };
 }
+
+it.each([true, false])(
+  'distingue expiração no commit de início da expiração no transporte (durante o commit: %s)',
+  async (duranteOCommit) => {
+    const controle = new AbortController();
+    const expirar = () => controle.abort(new DOMException('Prazo esgotado.', 'TimeoutError'));
+    const prova = bancada(duranteOCommit ? expirar : undefined);
+    const buscar = vi.fn<typeof fetch>(async (_url, init) => {
+      if (init?.method === 'GET') return Response.json({ items: [] });
+      expect(prova.duravel).toBe(true);
+      expect(init?.method).toBe('POST');
+      expirar();
+      throw controle.signal.reason;
+    });
+    prova.fila.push({ usuario, agenda: null, acao: 'criar_agenda' });
+    const sinal = controle.signal;
+    const google = criarGoogleEspelho('token-ficticio', sinal, buscar);
+    await expect(
+      despacharEspelho(prova.pool, google, cifra, dono, 'https://app.example.test', sinal),
+    ).resolves.toEqual({ confirmadas: 0, falhas: 1 });
+    expect(prova.duravel).toBe(true);
+    const metodos = buscar.mock.calls.map(([, init]) => init?.method);
+    expect(metodos).toEqual(duranteOCommit ? ['GET'] : ['GET', 'POST']);
+    expect(prova.falhas).toEqual([
+      [usuario, duranteOCommit ? 'prazo_antes_envio' : 'resultado_incerto', duranteOCommit, false],
+    ]);
+    expect(prova.confirmadas).toEqual([]);
+  },
+);
 
 it('não confirma o compartilhamento indeterminado e compensa sua conclusão tardia', async () => {
   const prova = bancada();
@@ -224,16 +256,25 @@ it('distingue a versão anterior de uma escrita de evento concluída depois do t
   ]);
 });
 
-it('mantém a fila de limpeza pendente se o 404 do evento ocultar a perda de acesso', async () => {
+it('mantém a fila de limpeza pendente se o acesso for perdido na segunda página', async () => {
   const prova = bancada();
   prova.fila.push({ usuario, agenda, acao: 'remover', origem: 'compromisso', item: tentativa });
   const sinal = new AbortController().signal;
-  const buscar = vi.fn<typeof fetch>(async () => new Response(null, { status: 404 }));
+  const buscar = vi.fn<typeof fetch>(async (url) => {
+    const caminho = new URL(String(url));
+    if (caminho.pathname.endsWith('/events')) {
+      if (caminho.searchParams.has('pageToken')) return new Response(null, { status: 404 });
+      return Response.json({ kind: 'calendar#events', accessRole: 'owner', nextPageToken: '2' });
+    }
+    return caminho.pathname.includes('/events/')
+      ? new Response(null, { status: 404 })
+      : Response.json({ id: agenda, dataOwner: dono });
+  });
   const google = criarGoogleEspelho('token-ficticio', sinal, buscar);
   await expect(
     despacharEspelho(prova.pool, google, cifra, dono, 'https://app.example.test', sinal),
   ).resolves.toEqual({ confirmadas: 0, falhas: 1 });
-  expect(buscar).toHaveBeenCalledTimes(2);
+  expect(buscar).toHaveBeenCalledTimes(4);
   expect(prova.confirmadas).toEqual([]);
 });
 

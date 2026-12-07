@@ -34,6 +34,12 @@ O sistema SHALL registrar trabalho pendente na transação da alteração e proc
 - **WHEN** o despacho anterior caiu e a intenção durável ainda não registra início de envio
 - **THEN** a fila descarta a intenção preparada e seleciona o próximo trabalho após validar conta, concessão e vínculos atuais.
 
+#### Scenario: Prazo expira antes de chamar o transporte
+
+- **WHEN** o prazo expira entre a confirmação durável do início do envio e a chamada ao transporte
+- **THEN** a fila registra que a requisição ficou sem envio e seleciona novamente o trabalho após revalidar conta, concessão e vínculos atuais
+- **AND** se o transporte foi chamado e o desfecho externo continua incerto, a fila preserva a reconciliação.
+
 #### Scenario: Provisão inicial sem resultado conclusivo
 
 - **WHEN** a primeira criação enviada de um calendário secundário permanece indeterminada e a geração nunca recebeu itens ou compartilhamento
@@ -61,6 +67,6 @@ O servidor e o banco SHALL impedir leitura da fila, credenciais e mapeamentos po
 
 - **WHEN** uma leitura ou retirada no Google dá resultado indeterminado durante a limpeza
 - **THEN** a fila preserva a suspensão e a evidência confirmada da ACL mesmo após a queda do despacho
-- **AND** confirma ausência de evento somente com acesso verificável à agenda da conta institucional
+- **AND** confirma ausência de evento ativo somente após consultar a coleção completa, com acesso de proprietário em cada página e comprovação de que a agenda é da conta institucional
 - **AND** usa a versão para condicionar a limpeza e impedir que uma retirada atrasada alcance um evento restaurado
 - **AND** evita restaurar a ACL enquanto uma retirada dessa regra permanece indeterminada.

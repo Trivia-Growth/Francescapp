@@ -10,6 +10,7 @@ import {
   agendaGoogleSecundaria,
   type criarGoogleEspelho,
   GoogleAclDivergente,
+  GooglePrazoAntesDoEnvio,
   GoogleResultadoIndeterminado,
   GoogleRetiradaAclIndeterminada,
   idEspelhoGoogle,
@@ -221,7 +222,11 @@ export async function despacharEspelho(
       const identificacao = base.pick({ usuario: true }).parse(r.rows[0]?.resultado);
       const entrada = unidade.safeParse(r.rows[0]?.resultado);
       const falhar = (
-        resultado: 'payload_invalido' | 'resultado_incerto' | 'provedor_indisponivel',
+        resultado:
+          | 'payload_invalido'
+          | 'resultado_incerto'
+          | 'provedor_indisponivel'
+          | 'prazo_antes_envio',
         confirmarSemEnvio = false,
         suspender = false,
       ) =>
@@ -310,11 +315,13 @@ export async function despacharEspelho(
       } catch (erro) {
         if (!(erro instanceof GoogleRetiradaAclIndeterminada)) await fecharRetirada();
         const incerto = erro instanceof GoogleResultadoIndeterminado;
-        await falhar(
-          incerto ? 'resultado_incerto' : 'provedor_indisponivel',
-          mutacao && !incerto,
-          erro instanceof GoogleAclDivergente,
-        );
+        const resultado =
+          erro instanceof GooglePrazoAntesDoEnvio
+            ? 'prazo_antes_envio'
+            : incerto
+              ? 'resultado_incerto'
+              : 'provedor_indisponivel';
+        await falhar(resultado, mutacao && !incerto, erro instanceof GoogleAclDivergente);
         return 'falha';
       }
       await fecharRetirada();

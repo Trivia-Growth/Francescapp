@@ -39,7 +39,7 @@ create table operacao.agenda_espelho_profissional (
   tentativas integer not null default 0 check (tentativas between 0 and 20),
   revogacao_desde timestamptz,
   ultimo_resultado text not null default 'pendente' check (ultimo_resultado in
-    ('pendente','confirmado','provedor_indisponivel','resultado_incerto','payload_invalido'))
+    ('pendente','confirmado','provedor_indisponivel','resultado_incerto','payload_invalido','prazo_antes_envio'))
 );
 create index agenda_espelho_pendentes_idx on operacao.agenda_espelho_profissional (suspender desc, pendente_em, usuario_id)
   where pendente_em is not null;

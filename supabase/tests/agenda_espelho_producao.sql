@@ -209,6 +209,20 @@ begin
     jsonb_build_object('acao','enviar','item',escala,'usuario',prof,'versao',3)) then
     raise exception 'ESPELHO_COBERTURA';
   end if;
+
+  -- A Edge confirmou o início, mas o prazo esgotou antes de chamar o transporte.
+  set local role ffcmapp_agenda_espelho_executor;
+  perform operacao.agenda_espelho_reservar(prof,tentativa,jsonb_build_object('acao','compartilhar',
+    'usuario',prof,'concessao',concessao,'email',envelope));
+  perform operacao.agenda_espelho_marcar_envio(prof,tentativa);
+  perform operacao.agenda_espelho_falhar(prof,'prazo_antes_envio',true);
+  reset role;
+  if exists (select 1 from operacao.agenda_espelho_mutacao where usuario_id=prof)
+    or not exists (select 1 from operacao.agenda_espelho_profissional
+      where usuario_id=prof and ultimo_resultado='prazo_antes_envio' and pendente_em > clock_timestamp()) then
+    raise exception 'ESPELHO_PRAZO_NAO_LIBEROU_RECUPERACAO';
+  end if;
+  -- A recuperação usa a elegibilidade atual, depois da divergência na concessão.
   update identidade.acesso_gerenciado set concessao_id=null where usuario_id=prof;
   h := pg_temp.espelho_esvaziar();
   if h @> jsonb_build_array(jsonb_build_object('acao','compartilhar','usuario',prof))
@@ -218,6 +232,7 @@ begin
   update identidade.acesso_gerenciado set concessao_id=concessao where usuario_id=prof;
   update operacao.agenda_espelho_profissional set pendente_em=clock_timestamp() where usuario_id=prof;
   perform pg_temp.espelho_esvaziar();
+  raise notice 'AGENDA_ESPELHO_PRAZO_SEM_ENVIO_OK';
   raise notice 'AGENDA_ESPELHO_FILA_OK';
 
   set local role ffcmapp_agenda_espelho_executor;

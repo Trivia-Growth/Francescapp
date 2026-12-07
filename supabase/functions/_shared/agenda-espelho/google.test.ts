@@ -189,26 +189,37 @@ it.each([
   'sem eventos',
   'só disponibilidade',
   'evento ainda existe',
+  'evento cancelado',
   'acesso válido',
+  'coleção incompleta',
 ])('só confirma o 404 do evento com acesso à agenda institucional (%s)', async (situacao) => {
-  let leiturasEvento = 0;
+  const paginas: Array<string | null> = [];
   const buscar = vi.fn<typeof fetch>(async (url, init) => {
     expect(init?.method).toBe('GET');
     const caminho = new URL(String(url));
-    if (caminho.pathname.endsWith('/evento')) {
-      leiturasEvento++;
-      return situacao === 'evento ainda existe' && leiturasEvento === 2
-        ? Response.json({ etag: '"original"', status: 'confirmed' })
-        : new Response(null, { status: 404 });
-    }
+    if (caminho.pathname.endsWith('/evento')) return new Response(null, { status: 404 });
     if (caminho.pathname.endsWith('/events')) {
-      expect(caminho.searchParams.get('fields')).toBe('kind,accessRole');
-      return situacao === 'sem eventos'
-        ? new Response(null, { status: 403 })
-        : Response.json({
-            kind: 'calendar#events',
-            accessRole: situacao === 'só disponibilidade' ? 'freeBusyReader' : 'owner',
-          });
+      const { searchParams } = caminho;
+      expect(searchParams.get('fields')).toBe('kind,accessRole,nextPageToken,items(id,status)');
+      expect(searchParams.get('showDeleted')).toBe('true');
+      expect(searchParams.has('timeMin') || searchParams.has('privateExtendedProperty')).toBe(
+        false,
+      );
+      const pagina = searchParams.get('pageToken');
+      paginas.push(pagina);
+      if (situacao === 'sem eventos') return new Response(null, { status: 403 });
+      return Response.json({
+        kind: 'calendar#events',
+        accessRole: situacao === 'só disponibilidade' ? 'freeBusyReader' : 'owner',
+        // A primeira página pode vir vazia mesmo existindo outros resultados.
+        nextPageToken: !pagina || situacao === 'coleção incompleta' ? '2' : undefined,
+        items:
+          pagina && situacao === 'evento ainda existe'
+            ? [{ id: 'evento', status: 'confirmed' }]
+            : pagina && situacao === 'evento cancelado'
+              ? [{ id: 'evento', status: 'cancelled' }]
+              : [],
+      });
     }
     return situacao === 'sem agenda'
       ? new Response(null, { status: 404 })
@@ -219,8 +230,14 @@ it.each([
   });
   const google = criarGoogleEspelho('token-ficticio', new AbortController().signal, buscar);
   const remover = google.remover(agenda, 'evento', proprietario);
-  if (situacao === 'acesso válido') await expect(remover).resolves.toBeUndefined();
+  if (situacao === 'acesso válido' || situacao === 'evento cancelado')
+    await expect(remover).resolves.toBeUndefined();
   else await expect(remover).rejects.toThrow();
+  if (['acesso válido', 'evento ainda existe', 'evento cancelado'].includes(situacao))
+    expect(paginas).toEqual([null, '2']);
+  expect(
+    buscar.mock.calls.filter(([url]) => new URL(String(url)).pathname.endsWith('/evento')),
+  ).toHaveLength(1);
 });
 
 it('impede o DELETE atrasado de remover o evento restaurado com nova versão', async () => {
