@@ -293,6 +293,11 @@ export const dominiosDaApi: CatalogoDeDominios = Object.freeze({
   // E12: domínio novo (J13), servido somente pela agregadora.
   tour: async (fonte) =>
     (await import('../../../netlify/functions/_shared/rota-tour.ts')).criarRotaTour(fonte),
+  // E12: domínio novo (item 36), servido somente pela agregadora.
+  'avisos-aparelho': async (fonte) =>
+    (
+      await import('../../../netlify/functions/_shared/rota-avisos-aparelho.ts')
+    ).criarRotaAvisosAparelho(fonte),
   'conversao-diario-tarefa': (fonte) =>
     comRota(
       fonte,
