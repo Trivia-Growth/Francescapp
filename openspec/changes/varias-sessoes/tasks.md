@@ -4,7 +4,7 @@
 - [x] 1.2 Migration `20261215500000_varias_sessoes.sql`: teto de 5 sessões vigentes por conta, auditado
 - [x] 1.3 Prova SQL sobre o esquema de produção (`scripts/testar-varias-sessoes-producao-local.sh`): duas convivem; saída de uma; teto; perfil; revogação; vínculo; acesso direto
 - [x] 1.4 Navegador: `responderSessaoNova` mantém outras abas dentro do orçamento de bytes; Vitest `cookie-sessao-acumulada.test.ts`
-- [ ] 1.5 Prova conectada com dois contextos de navegador (`scripts/e2e-conectado/varias-sessoes.sh`)
+- [x] 1.5 Prova conectada com dois contextos de navegador (`scripts/e2e-conectado/varias-sessoes.sh`)
 - [ ] 1.6 Revisão independente (autenticação)
 - [ ] 1.7 Ativação: `verificar:ativacao`, `verificar:banco --todos` e roteiro "Como testar"
 
