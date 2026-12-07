@@ -16,20 +16,20 @@ decisão aqui.
 
 ## D1 — Atomicidade: a ficha grava em várias tabelas numa só transação de banco
 
-**Decisão.** A submissão da ficha é **uma** chamada a uma operação privada nova,
-`operacao.ficha_plantao_operacao_privada`, sob owner dedicado
-`ffcmapp_ficha_plantao_owner`. Essa operação executa, na mesma transação, as gravações
-em `turno_execucao_registro` e nas tabelas `turno_*_versao` correspondentes, mais os
-campos novos do plantão. O servidor não faz N chamadas. Vale a atomicidade nativa do
-PostgreSQL: ou tudo comita, ou nada comita. A auditoria obrigatória entra na mesma
-transação, no padrão já usado em `*_auditoria_obrigatoria.sql`.
+**Decisão F3 (07/12/2026).** A submissão grava em uma transação o diário narrativo cifrado,
+sua autoria, as pendências e a auditoria. Rotina, Alimentação, Medicação, Intercorrências e
+Encaminhamentos usam as respostas cifradas e versionadas do modelo. Os eventos canônicos
+anteriores permanecem em seus contratos próprios. A seleção emocional continua ligada à
+observação canônica correspondente.
 
-**Se uma parte falhar:** a transação inteira é revertida, a interface informa a falha
-sem sucesso falso, e o rascunho permanece recuperável para nova tentativa (FR-073,
-cenário "Falha parcial não deixa meia-ficha"; FR-074). A idempotência segue o par
-`chave`/`digest` já existente em `operacao.turno_execucao_recibo`: reenvio da mesma
-chave com o mesmo digest devolve o mesmo resultado; com digest diferente devolve
-`conflito_idempotencia`.
+A publicação revalida o retrato completo do catálogo e confere a versão da ficha e a revisão
+do rascunho que será consumido. A gravação automática também confere versão e revisão.
+Quando duas abas gravam a partir da mesma revisão, a segunda recebe conflito. A recarga
+atualiza o retrato e mantém a edição local em memória para conferência.
+
+A idempotência usa a chave e o digest do recibo da ficha. Em caso de resposta incerta, o
+reenvio do mesmo pedido verifica o próprio recibo. Se qualquer parte falhar, o banco reverte
+a publicação e mantém o rascunho.
 
 **Alternativa descartada — o servidor orquestra as chamadas existentes uma a uma.**
 Reaproveitaria handlers prontos, mas cada chamada é sua própria transação: uma falha no
@@ -254,10 +254,10 @@ consolidado, exportação ou audiência familiar alcança a tabela — o grant s
 existe para os owners de relatório. A linha é removida na publicação bem-sucedida da
 ficha, dentro da mesma transação de D1.
 
-O rascunho **não** é versionado e **não** entra na trilha de versões: ele não é registro,
-é trabalho em andamento. O histórico de edição exigido pela seção 12 é o das versões
-publicadas (FR-074, cenários de edição com motivo), que já é o padrão append-only do
-produto.
+Cada gravação substitui a linha do rascunho e sua revisão. A revisão é o identificador
+opaco que também vincula o envelope cifrado à gravação vigente. O histórico de edição
+exigido pela seção 12 é o das versões publicadas (FR-074, cenários de edição com motivo),
+seguindo o padrão append-only do produto.
 
 **SUPOSIÇÃO CONSERVADORA (S2):** o rascunho não tem prazo de expiração automática. Apagar
 trabalho de alguém por tempo decorrido é perda de dado silenciosa, e nenhum requisito pede

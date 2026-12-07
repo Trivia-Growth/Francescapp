@@ -6,6 +6,7 @@ import type {
   ItemAgendaOperacao,
 } from '../packages/contracts/src/agenda-operacao.js';
 import { exigeNovoAcesso, mensagemFalha, semPermissao } from './api.js';
+import { rotaSeletor } from './atalhos-caso.js';
 import { Botao } from './componentes/ui/botao.js';
 import { EsperaComForma } from './componentes/ui/espera-com-forma.js';
 import { PainelAgendaEditorial } from './home-profissional.js';
@@ -205,12 +206,15 @@ export function HojeProfissional({
             </div>
           ) : null}
           {turnos && 'itens' in turnos && !principal ? (
-            <div>
-              <p>Nenhum turno previsto para hoje.</p>
-              <a href="#carteira" className="inline-flex min-h-11 items-center underline">
-                Escolher caso para abrir plantão
-              </a>
-            </div>
+            <p>Nenhum turno previsto para hoje.</p>
+          ) : null}
+          {!principal ? (
+            <a
+              href={rotaSeletor('meu-turno')}
+              className="inline-flex min-h-11 items-center underline"
+            >
+              Escolher caso para abrir plantão
+            </a>
           ) : null}
           {principal ? (
             <div className="hoje-profissional-turno-principal">

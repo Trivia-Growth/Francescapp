@@ -342,20 +342,80 @@ it('salva automaticamente duas pendências, a anotação livre e o chip selecion
     target: { value: 'Segunda' },
   });
   await tela.findByText('Rascunho salvo.');
-  expect(api.ficha.salvarRascunho).toHaveBeenCalledExactlyOnceWith(paciente, turnoId, {
-    respostas: [
-      {
-        campo_id: '7f1c0001-0000-4000-8000-000000000005',
-        texto: 'Anotação fictícia da manhã.',
-        fonte: 'observacao_direta',
-        visibilidade: 'interna',
-      },
-    ],
-    estado_emocional: { estado: 'Tranquilo', instante_ocorrencia: expect.any(String) },
-    pendencias: ['Primeira', 'Segunda'].map((texto) => ({
-      pendencia_id: expect.any(String),
-      conteudo: { texto, fonte: 'observacao_direta', visibilidade: 'interna' },
-    })),
-  });
+  expect(api.ficha.salvarRascunho).toHaveBeenCalledExactlyOnceWith(
+    paciente,
+    turnoId,
+    {
+      respostas: [
+        {
+          campo_id: '7f1c0001-0000-4000-8000-000000000005',
+          texto: 'Anotação fictícia da manhã.',
+          fonte: 'observacao_direta',
+          visibilidade: 'interna',
+        },
+      ],
+      estado_emocional: { estado: 'Tranquilo', instante_ocorrencia: expect.any(String) },
+      pendencias: ['Primeira', 'Segunda'].map((texto) => ({
+        pendencia_id: expect.any(String),
+        conteudo: { texto, fonte: 'observacao_direta', visibilidade: 'interna' },
+      })),
+    },
+    { revisao: null, versaoFicha: 0 },
+  );
   expect(api.ficha.publicar).not.toHaveBeenCalled();
+});
+
+it('mantém a edição recusada e atualiza o modelo completo ao recarregar', async () => {
+  const publicar = vi.fn().mockRejectedValueOnce(new FalhaApi('conflito_versao', 409));
+  const api = servicos({ publicar, salvarRascunho: vi.fn().mockResolvedValue(null) });
+  const tela = render(
+    createElement(FichaPlantao, {
+      servicos: api,
+      pacienteId: paciente,
+      turno,
+      acessoPerdido: vi.fn(),
+    }),
+  );
+  const medicacao = await tela.findByRole('textbox', { name: 'Medicação' });
+  fireEvent.input(medicacao, { target: { value: 'Última edição fictícia.' } });
+  fireEvent.submit(medicacao.closest('form') as HTMLFormElement);
+  await tela.findByText(/O modelo da ficha ou a versão publicada mudou/);
+  expect(api.ficha.salvarRascunho).toHaveBeenCalledOnce();
+  expect(publicar.mock.calls[0]?.[1].campos_extras_catalogo).toEqual(
+    Object.fromEntries(modelo.map((campo) => [campo.campo_id, campo.versao])),
+  );
+  vi.mocked(api.modelo.consultar).mockResolvedValue(
+    modelo.map((campo) => ({ ...campo, versao: 2 })),
+  );
+  fireEvent.click(tela.getByRole('button', { name: 'Recarregar a ficha' }));
+  await tela.findByText(/Versão e modelo atualizados/);
+  const atual = tela.getByRole('textbox', { name: 'Medicação' }) as HTMLTextAreaElement;
+  expect(atual.value).toBe('Última edição fictícia.');
+  fireEvent.submit(atual.closest('form') as HTMLFormElement);
+  await vi.waitFor(() => expect(publicar).toHaveBeenCalledTimes(2));
+  expect(publicar.mock.calls[1]?.[1].campos_extras_catalogo).toEqual(
+    Object.fromEntries(modelo.map((campo) => [campo.campo_id, 2])),
+  );
+});
+
+it('abre a ficha com autor resolvido e texto disponível quando o catálogo emocional falha', async () => {
+  const api = servicos({
+    consultar: vi.fn().mockResolvedValue({
+      ficha: null,
+      pendencias: [],
+      autor_nome: 'Profissional fictícia',
+    }),
+  });
+  vi.mocked(api.estados.consultar).mockRejectedValue(new FalhaApi('servico_indisponivel', 503));
+  const tela = render(
+    createElement(FichaPlantao, {
+      servicos: api,
+      pacienteId: paciente,
+      turno,
+      acessoPerdido: vi.fn(),
+    }),
+  );
+  await tela.findByText(/Catálogo de estado emocional indisponível/);
+  expect(tela.getByText('Profissional fictícia')).toBeDefined();
+  expect(tela.getByRole('textbox', { name: 'Medicação' })).toBeDefined();
 });

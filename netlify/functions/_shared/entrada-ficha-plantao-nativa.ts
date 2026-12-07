@@ -164,6 +164,7 @@ export function criarEntradaFichaPlantaoNativa(dependencias: Dependencias) {
                 })
               : fichaPlantaoHttp.consultar.saida.parse({
                   ficha: resultado.dados.ficha,
+                  autor_nome: resultado.dados.autor_nome,
                   pendencias: resultado.dados.pendencias,
                 });
         return Response.json({ dados, request_id: resultado.request_id }, { headers });

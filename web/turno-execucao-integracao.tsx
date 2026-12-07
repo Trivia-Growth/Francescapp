@@ -23,7 +23,6 @@ type Opcoes = {
   usuarioId: string;
   administrador: boolean;
   diarioNoTurno?: boolean;
-  nomeProfissional?: string;
   acessoPerdido(erro?: unknown): void;
   alteracaoPendente(valor: boolean): void;
   acompanharRevalidacao?(revalidar: (sinal: AbortSignal) => Promise<void>): () => void;
@@ -104,7 +103,11 @@ export function TurnoComExecucao({
         ),
         ...(opcoes.diarioNoTurno && opcoes.criarServicosFicha
           ? {
-              renderizarDiario: (atual: Turno, alteracaoPendente: (valor: boolean) => void) => {
+              renderizarDiario: (
+                atual: Turno,
+                alteracaoPendente: (valor: boolean) => void,
+                aoPublicar: () => Promise<unknown>,
+              ) => {
                 servicosFicha.current ??= opcoesRef.current.criarServicosFicha?.() ?? null;
                 return servicosFicha.current ? (
                   <FichaPlantao
@@ -112,7 +115,7 @@ export function TurnoComExecucao({
                     servicos={servicosFicha.current}
                     pacienteId={pacienteId}
                     nomeCaso={nomeCaso}
-                    nomeProfissional={opcoes.nomeProfissional}
+                    aoPublicar={aoPublicar}
                     turno={atual}
                     acessoPerdido={opcoes.acessoPerdido}
                     alteracaoPendente={alteracaoPendente}

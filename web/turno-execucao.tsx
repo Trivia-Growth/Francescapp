@@ -70,7 +70,6 @@ type Opcoes = {
   criarServicosFicha?(): ServicosFichaPlantao;
   diarioNoTurno?: boolean;
   nomeCaso?: string;
-  nomeProfissional?: string;
   /** Decisão do dono de 06/12/2026: a exportação do caso é só do CM responsável vigente e da
    * Administradora. Esconder a opção não autoriza nada — o banco recusa os demais. */
   exportaCaso?: boolean;
@@ -963,8 +962,7 @@ export function ExecucaoTurno({
               servicos={servicosFicha.current}
               pacienteId={pacienteId}
               nomeCaso={opcoes.nomeCaso}
-              nomeProfissional={opcoes.nomeProfissional}
-              turno={turnoAberto ? turno : null}
+              turno={turno}
               acessoPerdido={acessoPerdidoFilho}
               alteracaoPendente={pendente('ficha-plantao')}
             />

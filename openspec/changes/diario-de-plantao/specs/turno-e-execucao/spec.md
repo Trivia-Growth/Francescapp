@@ -58,6 +58,15 @@ sem sobrescrever nem apagar.
 - **WHEN** o profissional salva a ficha incompleta e volta à tela depois
 - **THEN** o conteúdo salvo é recuperado, identificado como rascunho não publicado, e nenhum registro publicado foi criado nesse intervalo
 
+#### Scenario: Duas abas editam a mesma ficha
+- **WHEN** uma aba tenta guardar ou publicar a partir de um rascunho que outra aba já alterou
+- **THEN** o servidor recusa a revisão desatualizada e a recarga atualiza a ficha e o modelo preservando a edição local para conferência
+- **AND** uma gravação antiga não recria o rascunho consumido pela publicação
+
+#### Scenario: Resposta da publicação se perde
+- **WHEN** a AT pede confirmação após o envio da ficha ficar sem resposta
+- **THEN** o mesmo pedido verifica o próprio recibo e confirma somente aquela tentativa
+
 #### Scenario: Rascunho não é visível a terceiros
 - **WHEN** outro profissional do caso, familiar autorizado ou consulta de relatório alcança o período do rascunho
 - **THEN** o rascunho não é apresentado em nenhuma superfície nem exportação, e sua existência não é revelada

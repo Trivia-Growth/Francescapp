@@ -258,6 +258,7 @@ end $$;
 -- F3. Instalação e prova conectada às mesmas RPCs de produção, com identidade sintética.
 set role turno_core_migrador_fixture;
 \ir ../migrations/20261216090000_diario_at.sql
+\ir ../migrations/20261216100000_diario_at_concorrencia.sql
 reset role;
 
 create function public.provar_abertura_diario_fixture(com_escala boolean) returns uuid
@@ -344,6 +345,9 @@ declare
   e jsonb;
   r jsonb;
   respostas jsonb;
+  rascunho uuid := gen_random_uuid();
+  gravar_rascunho jsonb;
+  rascunho_tardio jsonb;
   retrato jsonb;
 begin
   select * into strict x from turno_core_estado;
@@ -355,13 +359,53 @@ begin
     '7f1c0001-0000-4000-8000-000000000005', '7f1c0001-0000-4000-8000-000000000006',
     '7f1c0001-0000-4000-8000-000000000009'
   );
+  select jsonb_object_agg(id,versao) into retrato
+    from cadastro.campo_extra_plano_catalogo where escopo='ficha_plantao';
+  r := public.ficha_pedir_fixture(jsonb_build_object('request_id',gen_random_uuid(),
+    'paciente_id',x.paciente,'turno_id',alvo,'registro_id',alvo),'api.consultar_ficha_plantao');
+  if r#>>'{dados,identidade_autor,operacao_id}' is distinct from (
+    select g.operacao_id::text from identidade.acesso_gerenciado g where g.usuario_id=x.profissional and g.estado='ativo'
+  ) or r#>'{dados,identidade_autor,nome_cifrado}' is null
+     or has_column_privilege('authenticated','identidade.acesso_gerenciado','nome_cifrado','SELECT') then
+    raise exception 'NOME_DO_AUTOR_FORA_DA_PROJECAO_AUTORIZADA';
+  end if;
+  gravar_rascunho := jsonb_build_object('request_id',gen_random_uuid(),'paciente_id',x.paciente,'turno_id',alvo,
+    'id',rascunho,'conteudo',public.acessos_envelope_fixture(),'rascunho_esperado',null,
+    'versao_ficha_esperada',0,
+    'aad',jsonb_build_object('conteudo',public.ficha_aad_fixture(rascunho,'cadastro.ficha_plantao_rascunho','conteudo')));
+  r := public.ficha_pedir_fixture(gravar_rascunho,'api.salvar_rascunho_ficha_plantao');
+  if r#>>'{dados,rascunho,rascunho_id}' is distinct from rascunho::text then
+    raise exception 'RASCUNHO_NAO_GUARDADO: %',r;
+  end if;
+  r := public.ficha_pedir_fixture(gravar_rascunho||jsonb_build_object('request_id',gen_random_uuid()),'api.salvar_rascunho_ficha_plantao');
+  if r#>>'{erro,codigo}' is distinct from 'conflito' then
+    raise exception 'OUTRA_ABA_SOBRESCREVEU_RASCUNHO: %',r;
+  end if;
+  rascunho_tardio := gravar_rascunho || jsonb_build_object('request_id',gen_random_uuid());
   e := jsonb_build_object('request_id',gen_random_uuid(),'paciente_id',x.paciente,'turno_id',alvo,
     'registro_id',alvo,'id',gen_random_uuid(),'versao',1,'versao_esperada',0,
-    'conteudo',jsonb_build_object('respostas',respostas),'campos_extras_catalogo',retrato,
+    'conteudo',jsonb_build_object('respostas',respostas),'campos_extras_catalogo',retrato,'rascunho_esperado',rascunho,
     'aad','{}'::jsonb,'chave_idempotencia',gen_random_uuid()::text,'digest_idempotencia',repeat('s',43));
+  r := public.ficha_pedir_fixture(e || jsonb_build_object('campos_extras_catalogo',
+    retrato - '7f1c0001-0000-4000-8000-000000000007'),'api.gravar_ficha_plantao');
+  if r#>>'{erro,codigo}' is distinct from 'conflito' then
+    raise exception 'MODELO_OMITIU_CAMPO_NATIVO_VAZIO: %',r;
+  end if;
+  r := public.ficha_pedir_fixture(e || jsonb_build_object('rascunho_esperado',null),'api.gravar_ficha_plantao');
+  if r#>>'{erro,codigo}' is distinct from 'conflito' then
+    raise exception 'PUBLICOU_COM_RASCUNHO_DESATUALIZADO: %',r;
+  end if;
   r := public.ficha_pedir_fixture(e,'api.gravar_ficha_plantao');
   if r->>'ok' is distinct from 'true' or jsonb_array_length(r#>'{dados,ficha,respostas}') is distinct from 5 then
     raise exception 'DIARIO_TEXTUAL_NAO_PUBLICADO: %',r;
+  end if;
+  r := public.ficha_pedir_fixture(rascunho_tardio,'api.salvar_rascunho_ficha_plantao');
+  if r#>>'{erro,codigo}' is distinct from 'conflito' then
+    raise exception 'RASCUNHO_RECRIADO_APOS_PUBLICACAO: %',r;
+  end if;
+  r := public.ficha_pedir_fixture(e || jsonb_build_object('request_id',gen_random_uuid()),'api.gravar_ficha_plantao');
+  if r->>'repeticao' is distinct from 'true' then
+    raise exception 'RECIBO_NAO_RECONCILIADO: %',r;
   end if;
   if exists(select 1 from cadastro.turno_execucao_registro where turno_id=alvo) then
     raise exception 'TEXTO_GEROU_EVENTO_ESTRUTURADO';

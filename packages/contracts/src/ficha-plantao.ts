@@ -157,9 +157,10 @@ export const submissaoFichaPlantaoSchema = z
     registro_id: uuidSchema,
     versao_esperada: z.number().int().min(0).max(2147483646),
     conteudo: conteudoFichaPlantaoSchema,
-    /** Obrigatório sempre que houver resposta do modelo: é contra ele que o
-     * banco revalida o modelo sob lock, e sem ele a gravação da resposta é recusada. */
+    /** A publicação revalida no banco o retrato inteiro do modelo, inclusive campos
+     * nativos, desativados e sem resposta. */
     campos_extras_catalogo: snapshotModeloFichaSchema.optional(),
+    rascunho_esperado: uuidSchema.nullable().optional(),
     motivo: texto.optional(),
   })
   .strict()
@@ -181,7 +182,12 @@ export type SubmissaoFichaPlantao = z.infer<typeof submissaoFichaPlantaoSchema>;
 /** FR-074, D6. Rascunho no servidor, cifrado, uma linha por (turno, autor). `localStorage`
  * foi descartado: deixaria conteúdo clínico em claro no aparelho de plantão compartilhado. */
 export const rascunhoFichaPlantaoSchema = z
-  .object({ turno_id: uuidSchema, conteudo: conteudoFichaPlantaoSchema })
+  .object({
+    turno_id: uuidSchema,
+    conteudo: conteudoFichaPlantaoSchema,
+    rascunho_esperado: uuidSchema.nullable().optional(),
+    versao_ficha_esperada: z.number().int().nonnegative().max(2147483647).optional(),
+  })
   .strict();
 export type RascunhoFichaPlantao = z.infer<typeof rascunhoFichaPlantaoSchema>;
 
@@ -272,6 +278,11 @@ export const respostaFichaPlantaoPrivadaSchema = z.discriminatedUnion('ok', [
           ficha: registroPlantaoSchema.nullable(),
           pendencias: z.array(pendenciaPlantaoProjetadaSchema),
           rascunho: rascunhoProjetadoSchema.nullable(),
+          identidade_autor: z
+            .object({ operacao_id: uuidSchema, nome_cifrado: campoCifradoSchema.nullable() })
+            .strict()
+            .nullable()
+            .optional(),
         })
         .strict(),
       request_id: uuidSchema,

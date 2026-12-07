@@ -30,6 +30,7 @@ export type ServicoFichaPlantao = {
     paciente: string,
     turno: string,
     conteudo: ConteudoFichaPlantao,
+    esperado: { revisao: string | null; versaoFicha: number },
   ): Promise<RascunhoFichaPlantaoProjetado>;
   publicar(
     paciente: string,
@@ -176,10 +177,15 @@ export function criarServicoFichaPlantaoHttp(
       ).pendencias,
     consultarRascunho: async (paciente, turno) =>
       (await enviar('consultarRascunho', {}, { paciente, turno })) as RascunhoFichaPlantaoProjetado,
-    salvarRascunho: async (paciente, turno, conteudo) =>
+    salvarRascunho: async (paciente, turno, conteudo, esperado) =>
       (await enviar(
         'salvarRascunho',
-        { turno_id: turno, conteudo },
+        {
+          turno_id: turno,
+          conteudo,
+          rascunho_esperado: esperado.revisao,
+          versao_ficha_esperada: esperado.versaoFicha,
+        },
         { paciente, turno },
         crypto.randomUUID(),
       )) as RascunhoFichaPlantaoProjetado,

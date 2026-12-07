@@ -87,7 +87,7 @@ export type ServicosFichaPlantao = {
 type Opcoes = {
   pacienteId: string;
   nomeCaso?: string;
-  nomeProfissional?: string;
+  aoPublicar?(): Promise<unknown>;
   turno: Turno | null;
   acessoPerdido(erro: unknown): void;
   alteracaoPendente?(valor: boolean): void;
@@ -102,12 +102,16 @@ const LIMITE_ROTULO = 80;
 type Carregada = {
   modelo: CampoExtraCatalogoGeneralizado[];
   estados: string[];
+  autorNome: string | null;
+  revisaoRascunho: string | null;
+  motivo: string;
+  catalogoEstadosDisponivel: boolean;
   papeis: PapelDeclarado[];
   publicada: FichaPlantaoProjetada | null;
   pendencias: PendenciaPlantaoHttp[];
   rascunho: ConteudoFichaPlantao | null;
 };
-type Tentativa = { entrada: SubmissaoFichaPlantao; chave: string; consultada: boolean };
+type Tentativa = { entrada: SubmissaoFichaPlantao; chave: string };
 
 const chaveDe = (campo: CampoExtraCatalogoGeneralizado): CampoDeFabrica | null =>
   CAMPOS_FICHA_PLANTAO[campo.campo_id as keyof typeof CAMPOS_FICHA_PLANTAO] ?? null;
@@ -136,6 +140,7 @@ function respostaInicial(
 /** Leitura única do formulário, usada pelo rascunho e pela publicação. */
 function coletar(formulario: HTMLFormElement, dados: Carregada, publicar = false) {
   const { modelo, rascunho } = dados;
+  const ativos = modelo.filter((campo) => campo.ativo);
   const conteudo: ConteudoFichaPlantao = {};
   const periodo = valorDe(formulario, 'periodo');
   if (periodo === 'diurno' || periodo === 'noturno') conteudo.periodo = periodo;
@@ -151,8 +156,21 @@ function coletar(formulario: HTMLFormElement, dados: Carregada, publicar = false
   }
   const escritas: NonNullable<ConteudoFichaPlantao['pendencias']> = [];
   const acrescentadas: NonNullable<ConteudoFichaPlantao['respostas']> = [];
-  for (const campo of modelo) {
-    if (!campo.ativo) continue;
+  if (!publicar && rascunho) {
+    const campos = new Set(ativos.map(({ campo_id }) => campo_id));
+    const nativos = new Set(ativos.map(chaveDe));
+    acrescentadas.push(
+      ...(rascunho.respostas ?? []).filter(({ campo_id }) => !campos.has(campo_id)),
+    );
+    if (!nativos.has('atividades') && rascunho.atividades)
+      conteudo.atividades = rascunho.atividades;
+    if (!nativos.has('observacoes') && rascunho.observacoes)
+      conteudo.observacoes = rascunho.observacoes;
+    if (!nativos.has('estado_emocional') && rascunho.estado_emocional)
+      conteudo.estado_emocional = rascunho.estado_emocional;
+    if (!nativos.has('pendencias')) escritas.push(...(rascunho.pendencias ?? []));
+  }
+  for (const campo of ativos) {
     const chave = chaveDe(campo);
     const ler = (id: string) => ({
       texto: valorDe(formulario, `texto-${id}`).trim(),
@@ -172,9 +190,9 @@ function coletar(formulario: HTMLFormElement, dados: Carregada, publicar = false
       continue;
     }
     if (chave === 'estado_emocional') {
-      const estado = formulario.querySelector<HTMLInputElement>(
-        'input[name="estado-emocional"]:checked',
-      )?.value;
+      const estado =
+        formulario.querySelector<HTMLInputElement>('input[name="estado-emocional"]:checked')
+          ?.value ?? valorDe(formulario, 'estado-anterior');
       if (publicar && campo.obrigatorio && !estado)
         throw new Error(`Preencha o campo obrigatório: ${campo.nome}.`);
       if (estado && (!publicar || estado !== dados.publicada?.estado_emocional)) {
@@ -268,7 +286,7 @@ export function FichaPlantao({
   servicos,
   pacienteId,
   nomeCaso,
-  nomeProfissional,
+  aoPublicar,
   turno,
   acessoPerdido,
   alteracaoPendente,
@@ -276,6 +294,7 @@ export function FichaPlantao({
   const { viva, ocupadaRef, ocupada, definirOcupada, perdida, falha, status, definirStatus } =
     usarProtocoloTurno('Carregando a ficha do plantão…', acessoPerdido);
   const turnoId = turno?.turno_id;
+  const turnoAberto = turno?.situacao === 'aberto';
   const pendente = useRef(alteracaoPendente);
   pendente.current = alteracaoPendente;
   const [dados, definirDados] = useState<Carregada | null>(null);
@@ -290,25 +309,20 @@ export function FichaPlantao({
   const confirmada = useRef(0);
   const tentativaRef = useRef<Tentativa | null>(null);
   const [tentativa, espelharTentativa] = useState<Tentativa | null>(null);
-  /** Retrato id->versão do modelo que esta tela está mostrando. Vai junto da publicação e o
-   * banco o revalida sob lock: se o Administrador mexeu no modelo enquanto a ficha era
-   * preenchida, a publicação é recusada com conflito em vez de gravar contra outro modelo. */
-  const retratoRef = useRef<SnapshotModeloFicha>({});
-
   const definirTentativa = useCallback((valor: Tentativa | null) => {
     tentativaRef.current = valor;
     espelharTentativa(valor ? { ...valor } : null);
   }, []);
 
   const carregar = useCallback(async () => {
-    if (
-      !viva() ||
-      ocupadaRef.current ||
-      salvando.current ||
-      (edicao.current !== confirmada.current && !tentativaRef.current) ||
-      !turno
-    )
-      return;
+    if (!viva() || ocupadaRef.current || tentativaRef.current || !turnoId) return;
+    await salvando.current;
+    if (!viva() || ocupadaRef.current || tentativaRef.current) return;
+    const atuais = dadosRef.current;
+    const alvo = formularioRef.current?.querySelector('form');
+    const preservarEdicao = Boolean(atuais && alvo && edicao.current !== confirmada.current);
+    const edicaoLocal = atuais && alvo && preservarEdicao ? coletar(alvo, atuais) : null;
+    const motivo = alvo && preservarEdicao ? valorDe(alvo, 'motivo') : '';
     definirOcupada(true);
     definirCarregando(true);
     definirStatus('Carregando a ficha do plantão…');
@@ -316,40 +330,44 @@ export function FichaPlantao({
       const [modelo, papeis, estados, resultado, rascunho] = await Promise.all([
         servicos.modelo.consultar(),
         servicos.papeis.consultar(),
-        servicos.estados.consultar(),
-        servicos.ficha.consultar(pacienteId, turno.turno_id),
-        servicos.ficha.consultarRascunho(pacienteId, turno.turno_id),
+        servicos.estados.consultar().catch((erro: unknown) => {
+          if (erro instanceof FalhaApi && erro.codigo === 'nao_autenticado') throw erro;
+          return null;
+        }),
+        servicos.ficha.consultar(pacienteId, turnoId),
+        turnoAberto ? servicos.ficha.consultarRascunho(pacienteId, turnoId) : null,
       ]);
       if (!viva()) return;
-      const atual = tentativaRef.current;
-      if (atual && resultado.ficha && resultado.ficha.versao > atual.entrada.versao_esperada)
-        definirTentativa(null);
-      else if (atual) definirTentativa({ ...atual, consultada: true });
-      retratoRef.current = Object.fromEntries(
-        modelo.map((campo) => [campo.campo_id.toLowerCase(), campo.versao]),
-      );
       const carregada: Carregada = {
         modelo,
         papeis,
-        estados: estados.filter((item) => item.ativo).map((item) => item.estado),
+        estados: estados?.filter((item) => item.ativo).map((item) => item.estado) ?? [],
+        catalogoEstadosDisponivel: estados !== null,
+        autorNome: resultado.autor_nome ?? null,
         publicada: resultado.ficha,
         pendencias: resultado.pendencias,
-        rascunho: rascunho?.conteudo ?? null,
+        revisaoRascunho: rascunho?.revisao ?? null,
+        rascunho: edicaoLocal ?? rascunho?.conteudo ?? null,
+        motivo,
       };
       dadosRef.current = carregada;
       definirDados(carregada);
-      definirRetro(Boolean(rascunho?.conteudo.janela_declarada));
+      definirRetro(Boolean(carregada.rascunho?.janela_declarada));
       definirGeracao((anterior) => anterior + 1);
       definirStatus(
-        rascunho
-          ? `Rascunho não publicado recuperado, guardado em ${new Date(rascunho.atualizado_em).toLocaleString('pt-BR')}. Nada foi publicado nesse intervalo.`
-          : resultado.ficha
-            ? 'Ficha publicada carregada. Qualquer correção cria uma versão nova com motivo.'
-            : 'Ficha em branco. Nada foi publicado neste plantão ainda.',
+        preservarEdicao
+          ? 'Versão e modelo atualizados. Suas edições continuam na ficha. Confira os campos e guarde o rascunho.'
+          : rascunho
+            ? `Rascunho não publicado recuperado, guardado em ${new Date(rascunho.atualizado_em).toLocaleString('pt-BR')}. Nada foi publicado nesse intervalo.`
+            : resultado.ficha
+              ? turnoAberto
+                ? 'Ficha publicada carregada. Qualquer correção cria uma versão nova com motivo.'
+                : 'Ficha publicada neste plantão. Consulta somente leitura.'
+              : turnoAberto
+                ? 'Ficha em branco. Nada foi publicado neste plantão ainda.'
+                : 'Nenhuma ficha publicada neste plantão.',
       );
     } catch (erro) {
-      dadosRef.current = null;
-      definirDados(null);
       falha(erro);
     } finally {
       definirCarregando(false);
@@ -358,12 +376,12 @@ export function FichaPlantao({
   }, [
     viva,
     ocupadaRef,
-    turno,
+    turnoId,
+    turnoAberto,
     definirOcupada,
     definirStatus,
     servicos,
     pacienteId,
-    definirTentativa,
     falha,
   ]);
 
@@ -385,13 +403,22 @@ export function FichaPlantao({
       definirStatus('Salvando rascunho…');
       const pedido = (async () => {
         try {
-          await servicos.ficha.salvarRascunho(pacienteId, turnoId, conteudo);
+          const salvo = await servicos.ficha.salvarRascunho(pacienteId, turnoId, conteudo, {
+            revisao: atuais.revisaoRascunho,
+            versaoFicha: atuais.publicada?.versao ?? 0,
+          });
+          atuais.revisaoRascunho = salvo?.revisao ?? null;
+
           if (!viva() || revisao !== edicao.current) return;
           confirmada.current = revisao;
           pendente.current?.(false);
           definirStatus('Rascunho salvo.');
         } catch (erro) {
           falha(erro);
+          if (erro instanceof FalhaApi && erro.codigo === 'conflito_versao')
+            definirStatus(
+              'O rascunho mudou em outra aba. Recarregue a ficha para atualizar a versão e manter suas edições nesta aba.',
+            );
         }
       })();
       salvando.current = pedido;
@@ -428,62 +455,85 @@ export function FichaPlantao({
     if (!viva() || ocupadaRef.current || !turno || !atuais) return;
     if (!repetindo && tentativaRef.current) return;
     let enviada = tentativaRef.current;
+    let conteudoLocal: ConteudoFichaPlantao | undefined;
+    let publicacaoEnviada = false;
     if (!repetindo) {
       if (!alvo) return;
-      let conteudo: ConteudoFichaPlantao;
       try {
-        conteudo = coletar(alvo, atuais, true);
+        conteudoLocal = coletar(alvo, atuais);
+        const conteudo = coletar(alvo, atuais, true);
+        const versaoEsperada = atuais.publicada?.versao ?? 0;
+        const motivo = valorDe(alvo, 'motivo').trim();
+        if (versaoEsperada > 0 && !motivo) {
+          definirStatus('A correção de ficha publicada exige motivo. Nada foi alterado.');
+          return;
+        }
+        enviada = {
+          chave: crypto.randomUUID(),
+          entrada: {
+            turno_id: turno.turno_id,
+            registro_id: turno.turno_id,
+            versao_esperada: versaoEsperada,
+            conteudo,
+            campos_extras_catalogo: Object.fromEntries(
+              atuais.modelo.map((campo) => [campo.campo_id.toLowerCase(), campo.versao]),
+            ),
+            rascunho_esperado: atuais.revisaoRascunho,
+            ...(versaoEsperada > 0 ? { motivo } : {}),
+          },
+        };
       } catch (erro) {
         definirStatus(erro instanceof Error ? erro.message : 'Confira os campos da ficha.');
         return;
       }
-      const retrato: SnapshotModeloFicha = {};
-      for (const { campo_id } of conteudo.respostas ?? []) {
-        const versaoCampo = retratoRef.current[campo_id.toLowerCase()];
-        if (versaoCampo === undefined) {
-          definirStatus('O modelo da ficha mudou. Recarregue a ficha antes de publicar.');
-          return;
-        }
-        retrato[campo_id.toLowerCase()] = versaoCampo;
-      }
-      const versaoEsperada = atuais.publicada?.versao ?? 0;
-      const motivo = valorDe(alvo, 'motivo').trim();
-      if (versaoEsperada > 0 && !motivo) {
-        definirStatus('A correção de ficha publicada exige motivo. Nada foi alterado.');
-        return;
-      }
-      enviada = {
-        chave: crypto.randomUUID(),
-        consultada: false,
-        entrada: {
-          turno_id: turno.turno_id,
-          registro_id: turno.turno_id,
-          versao_esperada: versaoEsperada,
-          conteudo,
-          ...(conteudo.respostas?.length ? { campos_extras_catalogo: retrato } : {}),
-          ...(versaoEsperada > 0 ? { motivo } : {}),
-        },
-      };
     }
     if (!enviada) return;
-    definirTentativa(enviada);
     definirOcupada(true);
     clearTimeout(timerRascunho.current);
     definirStatus('Publicando a ficha…');
     try {
       await salvando.current;
       if (!viva()) return;
+      if (conteudoLocal && edicao.current !== confirmada.current) {
+        const salvo = await servicos.ficha.salvarRascunho(
+          pacienteId,
+          turno.turno_id,
+          conteudoLocal,
+          {
+            revisao: atuais.revisaoRascunho,
+            versaoFicha: atuais.publicada?.versao ?? 0,
+          },
+        );
+        if (!viva()) return;
+        atuais.revisaoRascunho = salvo?.revisao ?? null;
+        // Uma recusa posterior deve manter estas edições ao atualizar o modelo.
+        pendente.current?.(false);
+      }
+      if (!repetindo) enviada.entrada.rascunho_esperado = atuais.revisaoRascunho;
+      definirTentativa(enviada);
+      pendente.current?.(true);
+      publicacaoEnviada = true;
       await servicos.ficha.publicar(pacienteId, enviada.entrada, enviada.chave);
       if (!viva()) return;
       definirTentativa(null);
       confirmada.current = edicao.current;
       pendente.current?.(false);
-      definirStatus('Ficha publicada. Cada conteúdo foi gravado no seu lugar próprio.');
+      definirStatus('Ficha publicada.');
       definirOcupada(false);
       await carregar();
+      await aoPublicar?.().catch(falha);
       return;
     } catch (erro) {
-      if (!resultadoIncerto(erro)) definirTentativa(null);
+      if (!publicacaoEnviada || !resultadoIncerto(erro)) {
+        definirTentativa(null);
+        if (
+          erro instanceof FalhaApi &&
+          erro.codigo === 'conflito_versao' &&
+          edicao.current === confirmada.current
+        )
+          edicao.current += 1;
+        pendente.current?.(edicao.current !== confirmada.current);
+      }
       falha(erro);
       // A submissão é atômica: ou toda a ficha grava, ou nada grava. Quando o servidor
       // recusa, dizer o que provavelmente causou a recusa vale mais do que repetir o
@@ -547,26 +597,22 @@ export function FichaPlantao({
         Ficha do plantão
       </h3>
       <EstadoTurno>{turno ? status : 'Nenhum turno aberto para este caso.'}</EstadoTurno>
-      <div>
-        <Botao disabled={ocupada} aoAtivar={() => void carregar()}>
-          Recarregar a ficha
-        </Botao>
-      </div>
+      {turno ? (
+        <div>
+          <Botao disabled={ocupada || Boolean(tentativa)} aoAtivar={() => void carregar()}>
+            Recarregar a ficha
+          </Botao>
+        </div>
+      ) : null}
       {tentativa ? (
         <div className="grid min-w-0 gap-2">
           <p className={classeTexto}>
-            O resultado da publicação anterior não foi confirmado. Consulte a ficha e, se precisar,
-            repita exatamente o mesmo envio.
+            O resultado ainda precisa ser confirmado. O reenvio consulta o recibo usando a mesma
+            chave e os mesmos dados.
           </p>
-          <div className="flex min-w-0 flex-wrap gap-3">
-            <Botao aoAtivar={() => void carregar()}>Conferir a ficha publicada</Botao>
-            <Botao
-              disabled={ocupada || !tentativa.consultada}
-              aoAtivar={() => {
-                if (tentativaRef.current?.consultada) void publicarFicha(null, true);
-              }}
-            >
-              Repetir exatamente o mesmo envio
+          <div>
+            <Botao disabled={ocupada} aoAtivar={() => void publicarFicha(null, true)}>
+              Confirmar publicação
             </Botao>
           </div>
         </div>
@@ -574,7 +620,7 @@ export function FichaPlantao({
       {/* Sem `aria-busy` o corpo ficava em branco até a consulta responder, sem aviso. */}
       <div
         ref={formularioRef}
-        inert={ocupada}
+        inert={ocupada || Boolean(tentativa)}
         aria-busy={carregando || undefined}
         className="grid min-w-0 gap-4"
       >
@@ -595,7 +641,8 @@ export function FichaPlantao({
             key={geracao}
             turno={turno}
             nomeCaso={nomeCaso}
-            nomeProfissional={nomeProfissional}
+            nomeProfissional={dados.autorNome ?? undefined}
+            leitura={!turnoAberto}
             dados={dados}
             retro={retro}
             aoMudarRetro={definirRetro}
@@ -614,6 +661,7 @@ function CorpoFicha({
   turno,
   nomeCaso,
   nomeProfissional,
+  leitura,
   dados,
   retro,
   aoMudarRetro,
@@ -625,6 +673,7 @@ function CorpoFicha({
   turno: Turno;
   nomeCaso?: string;
   nomeProfissional?: string;
+  leitura: boolean;
   dados: Carregada;
   retro: boolean;
   aoMudarRetro(valor: boolean): void;
@@ -656,216 +705,237 @@ function CorpoFicha({
 
   return (
     <>
-      <Formulario className="grid min-w-0 gap-4" aoEnviar={aoPublicar} onInput={aoDigitar}>
-        <Grupo legenda="Identificação">
-          <dl className="m-0 grid grid-cols-2 gap-sistema-3">
-            <div className="min-w-0">
-              <dt className="text-texto-suave">Paciente</dt>
-              <dd className="m-0">{nomeCaso ?? 'Caso aberto'}</dd>
-            </div>
-            <div className="min-w-0">
-              <dt className="text-texto-suave">Data</dt>
-              <dd className="m-0">
-                <time dateTime={turno.aberto_em}>
-                  {new Date(turno.aberto_em).toLocaleDateString('pt-BR', {
-                    timeZone: 'America/Sao_Paulo',
-                  })}
-                </time>
-              </dd>
-            </div>
-            <div className="col-span-full min-w-0">
-              <dt className="text-texto-suave">Profissional</dt>
-              <dd className="m-0">{nomeProfissional ?? 'Você'}</dd>
-            </div>
-          </dl>
-          <SelecaoOpcional
-            rotulo="Seu papel neste plantão"
-            nome="papel"
-            opcoes={papeisOferecidos.map((item) => ({ valor: item.nome, rotulo: item.nome }))}
-            valor={(rascunho ? rascunho.papel_declarado : publicada?.papel_declarado) ?? undefined}
-          />
-          <SelecaoOpcional
-            rotulo="Plantão"
-            nome="periodo"
-            opcoes={PERIODOS}
-            valor={(rascunho ? rascunho.periodo : publicada?.periodo) ?? undefined}
-          />
-          {turno.sem_escala ? <p className="m-0 text-texto-suave">Aberto sem escala</p> : null}
-          {papeisLongos.length ? (
-            <p className={classeTexto}>
-              Há papéis no catálogo com nomes que precisam ser encurtados pela administração.
-            </p>
-          ) : null}
-        </Grupo>
-        {ativos.map((campo) => {
-          const chave = chaveDe(campo);
-          if (chave === 'estado_emocional')
-            return (
-              <Grupo key={campo.campo_id} legenda="Estado emocional">
-                <div className="flex flex-wrap gap-sistema-2">
-                  {estados.map((estado) => (
-                    <label key={estado} className="relative inline-flex min-h-11 cursor-pointer">
-                      <input
-                        type="radio"
-                        className="peer absolute inset-0 m-0 size-full cursor-pointer appearance-none rounded-full focus-visible:outline-2 focus-visible:outline-offset-2"
-                        name="estado-emocional"
-                        value={estado}
-                        defaultChecked={estado === estadoInicial}
-                        required={campo.obrigatorio}
-                      />
-                      <span className="pointer-events-none relative z-10 inline-flex min-h-11 items-center rounded-full border border-sistema-divisor px-4 peer-checked:border-current peer-checked:bg-sistema-hoje peer-checked:font-semibold">
-                        {estado}
-                      </span>
-                    </label>
-                  ))}
-                </div>
-                {!estados.length ? (
-                  <p className={classeTexto}>Nenhum estado ativo no catálogo.</p>
-                ) : null}
-                {estadoInicial && !estados.includes(estadoInicial) ? (
-                  <p className={classeTexto}>Estado registrado anteriormente: {estadoInicial}</p>
-                ) : null}
-              </Grupo>
-            );
-          if (chave === 'pendencias')
-            return (
-              <Grupo key={campo.campo_id} legenda={campo.nome}>
-                {linhas.map((id, indice) => (
-                  <div key={id} className="grid min-w-0 gap-1">
-                    <input type="hidden" name="pendencia-id" value={id} />
-                    <Resposta
-                      campo={campo}
-                      id={id}
-                      rotulo={`Pendência ${indice + 1}`}
-                      placeholder="Ex.: Confirmar a visita de amanhã."
-                      valor={
-                        rascunho?.pendencias?.find((item) => item.pendencia_id === id)?.conteudo ??
-                        null
-                      }
-                      longo
-                    />
-                    <div>
-                      <Botao
-                        aoAtivar={() => {
-                          definirLinhas((lista) => lista.filter((item) => item !== id));
-                          aoDigitar();
-                        }}
-                      >
-                        Remover pendência {indice + 1}
-                      </Botao>
-                    </div>
-                  </div>
-                ))}
-                <div>
-                  <Botao
-                    disabled={linhas.length >= LIMITE_PENDENCIAS}
-                    aoAtivar={() => {
-                      const id = crypto.randomUUID();
-                      definirLinhas((lista) => [...lista, id]);
-                    }}
-                  >
-                    Adicionar pendência
-                  </Botao>
-                </div>
-              </Grupo>
-            );
-          return (
-            <Resposta
-              key={campo.campo_id}
-              campo={campo}
-              valor={respostaInicial(campo, chave, dados)}
-              longo={chave !== null || campo.tipo === 'texto_longo'}
-              placeholder={chave ? EXEMPLOS[chave] : undefined}
-            />
-          );
-        })}
-        <details className="min-w-0">
-          <summary className="min-h-11 cursor-pointer py-3">Preenchimento fora do horário</summary>
-          <Grupo legenda="Janela do plantão">
-            {/* Seleção em vez de caixa de marcação: a caixa nativa fica em 24px e não alcança o
-              alvo de toque de 44px do projeto, medido em navegador real na prova de celular. */}
+      <Formulario
+        className="grid min-w-0 gap-4"
+        aoEnviar={leitura ? () => undefined : aoPublicar}
+        onInput={aoDigitar}
+      >
+        <fieldset className={classeGrupo} disabled={leitura}>
+          <Grupo legenda="Identificação">
+            <dl className="m-0 grid grid-cols-2 gap-sistema-3">
+              <div className="min-w-0">
+                <dt className="text-texto-suave">Paciente</dt>
+                <dd className="m-0">{nomeCaso ?? 'Caso aberto'}</dd>
+              </div>
+              <div className="min-w-0">
+                <dt className="text-texto-suave">Data</dt>
+                <dd className="m-0">
+                  <time dateTime={turno.aberto_em}>
+                    {new Date(turno.aberto_em).toLocaleDateString('pt-BR', {
+                      timeZone: 'America/Sao_Paulo',
+                    })}
+                  </time>
+                </dd>
+              </div>
+              <div className="col-span-full min-w-0">
+                <dt className="text-texto-suave">Profissional</dt>
+                <dd className="m-0">{nomeProfissional ?? 'Você'}</dd>
+              </div>
+            </dl>
             <SelecaoOpcional
-              rotulo="Preenchi fora do horário do plantão"
-              nome="declarar"
-              opcoes={DECLARACAO}
-              valor={retro ? 'sim' : 'nao'}
-              aoMudar={(valor) => aoMudarRetro(valor === 'sim')}
-            />
-            <CampoTurno
-              rotulo="Início real do plantão"
-              nome="janela_inicio"
-              tipo="datetime-local"
-              obrigatorio={false}
-              disabled={!retro}
-              valor={dataLocalTurno(rascunho?.janela_declarada?.inicio ?? turno.aberto_em)}
-            />
-            <CampoTurno
-              rotulo="Fim real do plantão"
-              nome="janela_fim"
-              tipo="datetime-local"
-              obrigatorio={false}
-              disabled={!retro}
+              rotulo="Seu papel neste plantão"
+              nome="papel"
+              opcoes={papeisOferecidos.map((item) => ({ valor: item.nome, rotulo: item.nome }))}
               valor={
-                rascunho?.janela_declarada
-                  ? dataLocalTurno(rascunho.janela_declarada.fim)
-                  : undefined
+                (rascunho ? rascunho.papel_declarado : publicada?.papel_declarado) ?? undefined
               }
             />
-            <p className={classeTexto}>
-              O instante registrado pelo servidor continua gravado ao lado do que você declarar, e o
-              relatório mostra que a ficha foi retroativa. A tolerância é a administrada do turno.
-            </p>
-          </Grupo>
-        </details>
-        {desativados.length ? (
-          <Grupo legenda="Campos desativados">
-            <p className={classeTexto}>
-              Não são oferecidos em ficha nova. As respostas já gravadas continuam legíveis nas
-              fichas antigas.
-            </p>
-            {desativados.map((campo) => {
-              const antiga = publicada?.respostas.find((item) => item.campo_id === campo.campo_id);
-              return (
-                <div key={campo.campo_id} className="grid min-w-0 gap-1">
-                  <p className={classeTexto}>{campo.nome}</p>
-                  {antiga ? (
-                    <>
-                      <p className={classeTexto}>{antiga.texto}</p>
-                      <p className={classeTexto}>{rotuloVisibilidade(antiga.visibilidade)}</p>
-                    </>
-                  ) : null}
-                </div>
-              );
-            })}
-            {/* Resposta de campo que saiu do modelo continua legível mesmo quando o catálogo
-                já não devolve a definição: ela não depende do estado corrente do modelo. */}
-            {orfas.map((antiga) => (
-              <p key={antiga.campo_id} className={classeTexto}>
-                {`${antiga.campo_nome ?? 'Campo removido do modelo'}: ${antiga.texto}`}
-              </p>
-            ))}
-          </Grupo>
-        ) : null}
-        {publicada ? (
-          <Grupo legenda="Correção de ficha já publicada">
-            <p className={classeTexto}>
-              {`Versão vigente: ${publicada.versao}. A correção cria uma versão nova e preserva a anterior.`}
-            </p>
-            <CampoTurno
-              rotulo="Motivo da correção"
-              placeholder="O horário do almoço foi digitado errado"
-              nome="motivo"
-              longo
-              ajuda="Sem motivo a correção é recusada e nada muda."
+            <SelecaoOpcional
+              rotulo="Plantão"
+              nome="periodo"
+              opcoes={PERIODOS}
+              valor={(rascunho ? rascunho.periodo : publicada?.periodo) ?? undefined}
             />
+            {turno.sem_escala ? <p className="m-0 text-texto-suave">Aberto sem escala</p> : null}
+            {papeisLongos.length ? (
+              <p className={classeTexto}>
+                Há papéis no catálogo com nomes que precisam ser encurtados pela administração.
+              </p>
+            ) : null}
           </Grupo>
-        ) : null}
-        <div className="flex min-w-0 flex-wrap items-center gap-sistema-3">
-          <Botao aoAtivar={aoGuardar}>Guardar rascunho</Botao>
-          <Botao tipo="submit" peso="principal">
-            {publicada ? 'Publicar correção' : 'Publicar ficha do plantão'}
-          </Botao>
-        </div>
+          {ativos.map((campo) => {
+            const chave = chaveDe(campo);
+            if (chave === 'estado_emocional')
+              return (
+                <Grupo key={campo.campo_id} legenda="Estado emocional">
+                  <div className="flex flex-wrap gap-sistema-2">
+                    {estados.map((estado) => (
+                      <label key={estado} className="relative inline-flex min-h-11 cursor-pointer">
+                        <input
+                          type="radio"
+                          className="peer absolute inset-0 m-0 size-full cursor-pointer appearance-none rounded-full focus-visible:outline-2 focus-visible:outline-offset-2"
+                          name="estado-emocional"
+                          value={estado}
+                          defaultChecked={estado === estadoInicial}
+                          required={campo.obrigatorio}
+                        />
+                        <span className="pointer-events-none relative z-10 inline-flex min-h-11 items-center rounded-full border border-sistema-divisor px-4 peer-checked:border-current peer-checked:bg-sistema-hoje peer-checked:font-semibold">
+                          {estado}
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                  {!estados.length ? (
+                    <p className={classeTexto}>
+                      {dados.catalogoEstadosDisponivel
+                        ? 'Nenhum estado ativo no catálogo.'
+                        : 'Catálogo de estado emocional indisponível. Os demais campos podem ser preenchidos.'}
+                    </p>
+                  ) : null}
+                  {estadoInicial && !estados.includes(estadoInicial) ? (
+                    <input type="hidden" name="estado-anterior" value={estadoInicial} />
+                  ) : null}
+                  {estadoInicial && !estados.includes(estadoInicial) ? (
+                    <p className={classeTexto}>Estado registrado anteriormente: {estadoInicial}</p>
+                  ) : null}
+                </Grupo>
+              );
+            if (chave === 'pendencias')
+              return (
+                <Grupo key={campo.campo_id} legenda={campo.nome}>
+                  {linhas.map((id, indice) => (
+                    <div key={id} className="grid min-w-0 gap-1">
+                      <input type="hidden" name="pendencia-id" value={id} />
+                      <Resposta
+                        campo={campo}
+                        id={id}
+                        rotulo={`Pendência ${indice + 1}`}
+                        placeholder="Ex.: Confirmar a visita de amanhã."
+                        valor={
+                          rascunho?.pendencias?.find((item) => item.pendencia_id === id)
+                            ?.conteudo ?? null
+                        }
+                        longo
+                      />
+                      <div>
+                        <Botao
+                          aoAtivar={() => {
+                            definirLinhas((lista) => lista.filter((item) => item !== id));
+                            aoDigitar();
+                          }}
+                        >
+                          Remover pendência {indice + 1}
+                        </Botao>
+                      </div>
+                    </div>
+                  ))}
+                  <div>
+                    <Botao
+                      disabled={linhas.length >= LIMITE_PENDENCIAS}
+                      aoAtivar={() => {
+                        const id = crypto.randomUUID();
+                        definirLinhas((lista) => [...lista, id]);
+                      }}
+                    >
+                      Adicionar pendência
+                    </Botao>
+                  </div>
+                </Grupo>
+              );
+            return (
+              <Resposta
+                key={campo.campo_id}
+                campo={campo}
+                valor={respostaInicial(campo, chave, dados)}
+                longo={chave !== null || campo.tipo === 'texto_longo'}
+                placeholder={chave ? EXEMPLOS[chave] : undefined}
+              />
+            );
+          })}
+          <details className="min-w-0">
+            <summary className="min-h-11 cursor-pointer py-3">
+              Preenchimento fora do horário
+            </summary>
+            <Grupo legenda="Janela do plantão">
+              {/* Seleção em vez de caixa de marcação: a caixa nativa fica em 24px e não alcança o
+              alvo de toque de 44px do projeto, medido em navegador real na prova de celular. */}
+              <SelecaoOpcional
+                rotulo="Preenchi fora do horário do plantão"
+                nome="declarar"
+                opcoes={DECLARACAO}
+                valor={retro ? 'sim' : 'nao'}
+                aoMudar={(valor) => aoMudarRetro(valor === 'sim')}
+              />
+              <CampoTurno
+                rotulo="Início real do plantão"
+                nome="janela_inicio"
+                tipo="datetime-local"
+                obrigatorio={false}
+                disabled={!retro}
+                valor={dataLocalTurno(rascunho?.janela_declarada?.inicio ?? turno.aberto_em)}
+              />
+              <CampoTurno
+                rotulo="Fim real do plantão"
+                nome="janela_fim"
+                tipo="datetime-local"
+                obrigatorio={false}
+                disabled={!retro}
+                valor={
+                  rascunho?.janela_declarada
+                    ? dataLocalTurno(rascunho.janela_declarada.fim)
+                    : undefined
+                }
+              />
+              <p className={classeTexto}>
+                O instante registrado pelo servidor continua gravado ao lado do que você declarar, e
+                o relatório mostra que a ficha foi retroativa. A tolerância é a administrada do
+                turno.
+              </p>
+            </Grupo>
+          </details>
+          {desativados.length ? (
+            <Grupo legenda="Campos desativados">
+              <p className={classeTexto}>
+                Não são oferecidos em ficha nova. As respostas já gravadas continuam legíveis nas
+                fichas antigas.
+              </p>
+              {desativados.map((campo) => {
+                const antiga = respostaInicial(campo, chaveDe(campo), dados);
+                return (
+                  <div key={campo.campo_id} className="grid min-w-0 gap-1">
+                    <p className={classeTexto}>{campo.nome}</p>
+                    {antiga ? (
+                      <>
+                        <p className={classeTexto}>{antiga.texto}</p>
+                        <p className={classeTexto}>{rotuloVisibilidade(antiga.visibilidade)}</p>
+                      </>
+                    ) : null}
+                  </div>
+                );
+              })}
+              {/* Resposta de campo que saiu do modelo continua legível mesmo quando o catálogo
+                já não devolve a definição: ela não depende do estado corrente do modelo. */}
+              {orfas.map((antiga) => (
+                <p key={antiga.campo_id} className={classeTexto}>
+                  {`${antiga.campo_nome ?? 'Campo removido do modelo'}: ${antiga.texto}`}
+                </p>
+              ))}
+            </Grupo>
+          ) : null}
+          {publicada ? (
+            <Grupo legenda="Correção de ficha já publicada">
+              <p className={classeTexto}>
+                {`Versão vigente: ${publicada.versao}. A correção cria uma versão nova e preserva a anterior.`}
+              </p>
+              <CampoTurno
+                rotulo="Motivo da correção"
+                placeholder="O horário do almoço foi digitado errado"
+                nome="motivo"
+                valor={dados.motivo}
+                longo
+                ajuda="Sem motivo a correção é recusada e nada muda."
+              />
+            </Grupo>
+          ) : null}
+          {leitura ? null : (
+            <div className="flex min-w-0 flex-wrap items-center gap-sistema-3">
+              <Botao aoAtivar={aoGuardar}>Guardar rascunho</Botao>
+              <Botao tipo="submit" peso="principal">
+                {publicada ? 'Publicar correção' : 'Publicar ficha do plantão'}
+              </Botao>
+            </div>
+          )}
+        </fieldset>
       </Formulario>
       {modelo.length ? null : (
         <p className={classeTexto}>
@@ -893,7 +963,7 @@ function CorpoFicha({
               {`Registrada em ${new Date(item.registrado_em).toLocaleString('pt-BR')}.`}
             </p>
             <p className={classeTexto}>{rotuloVisibilidade(item.visibilidade)}</p>
-            {item.situacao === 'aberta' ? (
+            {item.situacao === 'aberta' && !leitura ? (
               <Formulario
                 className="grid min-w-0 gap-2"
                 aoEnviar={(alvo) => aoResolver(item, alvo)}

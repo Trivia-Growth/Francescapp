@@ -70,7 +70,25 @@ const nomeCifrado = async (id) =>
       }),
     ),
   );
-const [nome, nomeOutro] = await Promise.all([nomeCifrado(caso), nomeCifrado(outro)]);
+const operacaoAutora = crypto.randomUUID();
+const nomeAutora = 'Profissional fictícia da AT';
+const concessaoAutora = pessoa(2).replace('10000000-', '30000000-');
+const [nome, nomeOutro, nomeGerenciado, emailConcessao] = await Promise.all([
+  nomeCifrado(caso),
+  nomeCifrado(outro),
+  cifra.cifrar(nomeAutora, {
+    tabela: 'identidade.acesso_gerenciado',
+    registro_id: operacaoAutora,
+    campo: 'nome',
+    formato: 1,
+  }),
+  cifra.cifrar('pessoa-ficticia-2@example.test', {
+    tabela: 'identidade.concessao_equipe',
+    registro_id: concessaoAutora,
+    campo: 'email',
+    formato: 1,
+  }),
+]);
 const catalogo = [
   'Estado emocional observado',
   'Rotina',
@@ -95,10 +113,26 @@ insert into cadastro.paciente(id,nome_cifrado,criado_por_usuario_id)
 values ('${caso}',${nome},'${pessoa(1)}'), ('${outro}',${nomeOutro},'${pessoa(1)}');
 set local session_replication_role=origin;
 insert into cadastro.acesso_paciente(id,paciente_id,usuario_id,concedido_por_usuario_id,motivo_concessao_cifrado)
-select gen_random_uuid(),'${caso}','${pessoa(2)}','${pessoa(1)}',${nome}::jsonb;
+select gen_random_uuid(),'${caso}',usuario,'${pessoa(1)}',${nome}::jsonb
+from (values ('${pessoa(1)}'::uuid),('${pessoa(2)}'::uuid)) vinculo(usuario);
+-- A passagem de plantão consulta também o rótulo cifrado da concessão.
+update identidade.concessao_equipe set email_cifrado=${literal(JSON.stringify(emailConcessao))}
+where id='${concessaoAutora}';
+set local request.jwt.claim.sub = '${pessoa(2)}';
+set local request.jwt.claims = '{"sub":"${pessoa(2)}","role":"authenticated"}';
+insert into identidade.acesso_gerenciado(operacao_id,usuario_id,nome_cifrado,email_cifrado,motivo_cifrado,
+  email_hmac,funcao,metodo,estado,subject_google,concessao_id,criado_por_usuario_id,chave_idempotencia,digest_idempotencia)
+select '${operacaoAutora}',usuario_id,${literal(JSON.stringify(nomeGerenciado))},email_cifrado,motivo_cifrado,
+  identidade.email_google_hmac_nativo(),'profissional',metodo,'ativo',subject_google,id,'${pessoa(1)}',
+  '${operacaoAutora}',repeat('x',43)
+from identidade.concessao_equipe where usuario_id='${pessoa(2)}' and estado='vinculada';
 insert into identidade.configuracao_sistema(id,chave,valor,tipo,rotulo,exposicao)
 select gen_random_uuid(),chave,valor::jsonb,tipo,'Prova fictícia do Diário','servidor' from (values
   ('ffcm.turno.ativo','true','booleano'),
+  ('ffcm.ficha_plantao.ativo','false','booleano'),
+  ('ffcm.diario.ativo','true','booleano'),
+  ('ffcm.diario.areas_sintese','["Área fictícia"]','lista'),
+  ('ffcm.turno.area_passagem','"Área fictícia"','texto'),
   ('ffcm.turno.duracao_padrao_minutos','"480"','texto'),
   ('ffcm.turno.tolerancia_atraso_minutos','"15"','texto'),
   ('ffcm.turno.tratamento_nao_encerrado','"sinalizar_pendencia"','texto')
@@ -119,15 +153,15 @@ commit;
 `);
 
 const fluxo = 'E2eConectadoFluxoLocal';
-const { cookies } = await criarSessaoFicticia(
-  {
-    supabaseUrl,
-    anon: process.env.FFCM_SUPABASE_ANON_KEY,
-    segredoJwt: process.env.FFCM_PROVA_JWT_SECRET,
-  },
-  2,
-  { fluxo },
-);
+const ambiente = {
+  supabaseUrl,
+  anon: process.env.FFCM_SUPABASE_ANON_KEY,
+  segredoJwt: process.env.FFCM_PROVA_JWT_SECRET,
+};
+const [{ cookies }, { cabecalhoCookie: cookieAdmin }] = await Promise.all([
+  criarSessaoFicticia(ambiente, 2, { fluxo }),
+  criarSessaoFicticia(ambiente, 1, { fluxo }),
+]);
 
 const browser = await chromium.launch();
 const pastaCapturas = process.argv[2];
@@ -153,11 +187,18 @@ try {
   pagina.on('response', (resposta) => {
     const caminho = new URL(resposta.url()).pathname;
     if (resposta.status() >= 400 && caminho.startsWith('/api/'))
-      console.error(resposta.status(), caminho.replace(/[\da-f-]{36}/gi, ':id'));
+      console.error(
+        resposta.request().method(),
+        resposta.status(),
+        caminho.replace(/[\da-f-]{36}/gi, ':id'),
+      );
   });
   const rota = `${origem}/#paciente/${caso}/meu-turno`;
-  await pagina.goto(rota);
-  const abrir = pagina.getByRole('button', { name: 'Abrir plantão', exact: true });
+  await pagina.goto(origem);
+  await pagina.getByRole('link', { name: 'Escolher caso para abrir plantão' }).click();
+  await pagina.locator(`#lista-view [data-paciente-id="${caso}"]:visible`).first().click();
+  await expect(pagina).toHaveURL(rota);
+  const abrir = pagina.getByRole('button', { name: 'Abrir meu turno', exact: true });
   try {
     await pagina.getByRole('checkbox', { name: /Confirmo que desejo abrir/ }).check();
   } catch (erro) {
@@ -168,8 +209,88 @@ try {
   }
   await abrir.click();
   const diario = pagina.getByRole('button', { name: 'Preencher diário do plantão' });
+  await expect(diario).toBeVisible();
+  const turnoId = sql(`select id from cadastro.turno where paciente_id='${caso}';`);
+  const cabecalhos = {
+    origin: origem,
+    'x-fluxo': fluxo,
+    'x-sessao': sessao(2),
+  };
+  const fichaHttp = `${origem}/api/pacientes/${caso}/turnos/${turnoId}/ficha-plantao`;
+  const rascunhoHttp = `${fichaHttp}/rascunho`;
   await diario.click();
-  await expect(pagina.getByText('Aberto sem escala')).toBeVisible();
+  await expect(pagina.getByText(/serviço (temporariamente )?indisponível/i)).toBeVisible();
+  assert.equal((await contexto.request.get(fichaHttp, { headers: cabecalhos })).status(), 503);
+  await pagina.getByRole('button', { name: 'Registrar turno', exact: true }).click();
+  const registroLegado = pagina.getByRole('region', { name: 'Registro de turno' });
+  await registroLegado.getByLabel('Tipo de atividade').selectOption('atendimento');
+  const textoLegado = 'Descrição fictícia compartilhada pelo registro legado.';
+  await registroLegado.getByRole('textbox', { name: 'Descrição' }).fill(textoLegado);
+  await registroLegado.getByRole('checkbox', { name: 'Compartilhar com a família' }).check();
+  await registroLegado.getByRole('button', { name: 'Salvar registro' }).click();
+  await expect(
+    registroLegado.getByText('Registro salvo e compartilhado com a família.'),
+  ).toBeVisible();
+  const versaoAntesDaFicha = Number(
+    sql(`select versao from cadastro.turno where id='${turnoId}';`),
+  );
+  sql(
+    "update identidade.configuracao_sistema set valor='true' where chave='ffcm.ficha_plantao.ativo';",
+  );
+  await expect
+    .poll(async () => (await contexto.request.get(fichaHttp, { headers: cabecalhos })).status(), {
+      timeout: 45_000,
+      intervals: [1000, 2500, 5000],
+    })
+    .toBe(200);
+  await pagina.getByRole('button', { name: 'Recarregar a ficha' }).click();
+  const secaoDiario = pagina.getByRole('region', { name: 'Diário do plantão' });
+  await expect(secaoDiario.getByText('Aberto sem escala')).toBeVisible();
+  const fichaLida = await contexto.request.get(fichaHttp, { headers: cabecalhos });
+  assert.equal(fichaLida.status(), 200);
+  assert.equal((await fichaLida.json()).dados.autor_nome, nomeAutora);
+  await expect(secaoDiario.getByText(nomeAutora, { exact: true })).toBeVisible();
+
+  const admin = { ...cabecalhos, cookie: cookieAdmin, 'x-sessao': sessao(1) };
+  const sessaoAdmin = await fetch(`${origem}/api/sessao`, { headers: admin });
+  assert.equal(sessaoAdmin.status, 200);
+  assert.equal((await sessaoAdmin.json()).dados.usuario.perfil, 'administrador');
+  const entradaAbertura = () => ({
+    turno_id: crypto.randomUUID(),
+    reserva_id: crypto.randomUUID(),
+    geracao_reserva: 1,
+  });
+  const abrirAdmin = await fetch(`${origem}/api/pacientes/${caso}/turnos/abrir`, {
+    method: 'POST',
+    headers: {
+      ...admin,
+      'content-type': 'application/json',
+      'x-chave-idempotencia': crypto.randomUUID(),
+    },
+    body: JSON.stringify(entradaAbertura()),
+  });
+  assert.equal(abrirAdmin.status, 403);
+  const rascunhoAdmin = await fetch(rascunhoHttp, {
+    method: 'PUT',
+    headers: {
+      ...admin,
+      'content-type': 'application/json',
+      'x-chave-idempotencia': crypto.randomUUID(),
+    },
+    body: JSON.stringify({
+      turno_id: turnoId,
+      rascunho_esperado: null,
+      versao_ficha_esperada: 0,
+      conteudo: {},
+    }),
+  });
+  assert.equal(rascunhoAdmin.status, 403);
+  const abrirAlheio = await contexto.request.post(`${origem}/api/pacientes/${outro}/turnos/abrir`, {
+    headers: { ...cabecalhos, 'x-chave-idempotencia': crypto.randomUUID() },
+    data: entradaAbertura(),
+  });
+  assert.equal(abrirAlheio.status(), 403);
+
   assert.equal(sql(`select sem_escala from cadastro.turno where paciente_id='${caso}';`), 't');
   await pagina.getByRole('combobox', { name: 'Seu papel neste plantão', exact: true }).click();
   await pagina.getByRole('option', { name: 'Acompanhante terapêutico', exact: true }).click();
@@ -180,7 +301,6 @@ try {
     Alimentação: 'Almoçou bem e bebeu água.',
     Medicação: 'Relatou ter tomado a medicação habitual.',
     Intercorrências: 'Relatou desconforto depois do almoço.',
-    Encaminhamentos: 'Comuniquei à coordenação perto do almoço.',
   };
   for (const [rotulo, texto] of Object.entries(sentinelas)) {
     await pagina.getByRole('textbox', { name: rotulo, exact: true }).fill(texto);
@@ -193,6 +313,31 @@ try {
     await pagina.getByRole('button', { name: 'Adicionar pendência' }).click();
     await pagina.getByRole('textbox', { name: `Pendência ${n + 1}` }).fill(texto);
   }
+  await expect(pagina.getByText('Rascunho salvo.', { exact: true })).toBeVisible();
+  const antesDaOutraAba = (
+    await (await contexto.request.get(rascunhoHttp, { headers: cabecalhos })).json()
+  ).dados;
+  assert.ok(antesDaOutraAba.revisao);
+  const outraAba = await contexto.request.put(rascunhoHttp, {
+    headers: { ...cabecalhos, 'x-chave-idempotencia': crypto.randomUUID() },
+    data: {
+      turno_id: turnoId,
+      rascunho_esperado: antesDaOutraAba.revisao,
+      versao_ficha_esperada: 0,
+      conteudo: antesDaOutraAba.conteudo,
+    },
+  });
+  assert.equal(outraAba.status(), 200);
+  await pagina
+    .getByRole('textbox', { name: 'Observações', exact: true })
+    .fill('Edição local depois da outra aba.');
+  await expect(pagina.getByText(/O rascunho mudou em outra aba/)).toBeVisible();
+  await pagina.getByRole('button', { name: 'Recarregar a ficha' }).click();
+  await expect(pagina.getByText(/Versão e modelo atualizados/)).toBeVisible();
+  await expect(pagina.getByRole('textbox', { name: 'Observações', exact: true })).toHaveValue(
+    'Edição local depois da outra aba.',
+  );
+  await pagina.getByRole('button', { name: 'Guardar rascunho' }).click();
   await expect(pagina.getByText('Rascunho salvo.', { exact: true })).toBeVisible();
   await pagina.reload();
   await diario.click();
@@ -211,21 +356,58 @@ try {
     expect(await pagina.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       largura,
     );
+    // Na imagem de página inteira, a barra fixa cobriria o status do rascunho.
+    const barra = pagina.locator('.casca-barra-movel');
+    if (largura === 390) await barra.evaluate((nav) => nav.setAttribute('hidden', ''));
     await pagina.screenshot({
       fullPage: true,
-      // A barra fixa da viewport cobriria o meio da imagem de página inteira.
-      style: '.casca-barra-movel { visibility: hidden; }',
       path: join(pastaCapturas, `diario-at-${largura}.png`),
     });
+    if (largura === 390) await barra.evaluate((nav) => nav.removeAttribute('hidden'));
   }
+  await pagina.setViewportSize({ width: 390, height: 844 });
+  await expect(pagina.getByRole('textbox', { name: 'Encaminhamentos', exact: true })).toHaveValue(
+    '',
+  );
+  const publicarAlheio = await contexto.request.post(
+    `${origem}/api/pacientes/${outro}/ficha-plantao`,
+    {
+      headers: { ...cabecalhos, 'x-chave-idempotencia': crypto.randomUUID() },
+      data: {
+        turno_id: turnoId,
+        registro_id: turnoId,
+        versao_esperada: 0,
+        conteudo: {},
+        campos_extras_catalogo: {},
+        rascunho_esperado: null,
+      },
+    },
+  );
+  assert.equal(publicarAlheio.status(), 403);
+  console.log(
+    'HTTP 403: abertura e rascunho pela conta administrativa vinculada, abertura e publicação no caso sem vínculo.',
+  );
+  const enderecoPublicar = `${origem}/api/pacientes/${caso}/ficha-plantao`;
+  await pagina.route(
+    enderecoPublicar,
+    async (interceptada) => {
+      assert.equal((await interceptada.fetch()).status(), 200);
+      await interceptada.abort();
+    },
+    { times: 1 },
+  );
   await pagina.getByRole('button', { name: 'Publicar ficha do plantão' }).click();
+  await pagina.getByRole('button', { name: 'Confirmar publicação' }).click();
   await expect(pagina.getByText(/Ficha publicada carregada/)).toBeVisible();
+  await expect(pagina.getByRole('textbox', { name: 'Observações', exact: true })).toHaveValue(
+    'Edição local depois da outra aba.',
+  );
   for (const [rotulo, texto] of Object.entries(sentinelas)) {
     await expect(pagina.getByRole('textbox', { name: rotulo, exact: true })).toHaveValue(texto);
   }
   assert.equal(
     sql(`select count(*) from cadastro.turno_plantao_resposta_versao where paciente_id='${caso}';`),
-    '5',
+    '4',
   );
   assert.equal(
     sql(
@@ -237,7 +419,6 @@ try {
     sql(`select count(*) from cadastro.ficha_plantao_rascunho where paciente_id='${caso}';`),
     '0',
   );
-  const turnoId = sql(`select id from cadastro.turno where paciente_id='${caso}';`);
   const negada = await contexto.request.get(
     `${origem}/api/pacientes/${outro}/turnos/${turnoId}/ficha-plantao`,
     {
@@ -245,8 +426,60 @@ try {
     },
   );
   assert.equal(negada.status(), 403);
+  const salvarTardio = await contexto.request.put(rascunhoHttp, {
+    headers: { ...cabecalhos, 'x-chave-idempotencia': crypto.randomUUID() },
+    data: { turno_id: turnoId, rascunho_esperado: null, versao_ficha_esperada: 0, conteudo: {} },
+  });
+  assert.equal(salvarTardio.status(), 409);
+  assert.equal(
+    sql(`select count(*) from cadastro.turno_plantao_versao where turno_id='${turnoId}';`),
+    '1',
+  );
+
+  await pagina.getByRole('button', { name: 'Passagem e encerramento', exact: true }).click();
+  await pagina
+    .getByRole('textbox', { name: /Atividade \(obrigatória/ })
+    .fill('Resumo fictício após o diário da AT.');
+  await pagina
+    .getByRole('textbox', { name: /Data do atendimento/ })
+    .fill(new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo' }).format(new Date()));
+  const resumo = pagina.waitForResponse(
+    (resposta) =>
+      resposta.request().method() === 'POST' &&
+      new URL(resposta.url()).pathname.endsWith('/passagem'),
+  );
+  await pagina.getByRole('button', { name: 'Publicar resumo para o próximo turno' }).click();
+  assert.equal((await resumo).status(), 200);
+  await pagina.getByRole('checkbox', { name: /Confirmo o encerramento/ }).check();
+  const turnoPai = pagina.waitForResponse(
+    (resposta) =>
+      resposta.request().method() === 'GET' &&
+      new URL(resposta.url()).pathname === `/api/pacientes/${caso}/turnos/${turnoId}`,
+  );
+  await pagina.getByRole('button', { name: 'Encerrar meu turno' }).click();
+  const turnoRevalidado = await turnoPai;
+  assert.equal(turnoRevalidado.status(), 200);
+  assert.equal((await turnoRevalidado.json()).dados.versao, versaoAntesDaFicha + 1);
+  await expect(
+    pagina.getByRole('button', { name: 'Ver registro do turno', exact: true }),
+  ).toBeVisible();
+  await pagina.reload();
+  await pagina.getByRole('button', { name: 'Ver registro do turno', exact: true }).click();
+  await expect(registroLegado.getByRole('textbox', { name: 'Descrição' })).toHaveValue(textoLegado);
+  await expect(
+    registroLegado.getByRole('checkbox', { name: 'Compartilhar com a família' }),
+  ).toBeChecked();
+  await pagina.getByRole('button', { name: 'Ver ficha do plantão', exact: true }).click();
+  await expect(pagina.getByRole('textbox', { name: 'Medicação', exact: true })).toHaveValue(
+    sentinelas.Medicação,
+  );
+  assert.equal(sql(`select situacao from cadastro.turno where id='${turnoId}';`), 'encerrado');
+  assert.equal(
+    Number(sql(`select versao from cadastro.turno where id='${turnoId}';`)),
+    versaoAntesDaFicha + 2,
+  );
   console.log(
-    'DIARIO_AT_CONECTADO_OK: abertura sem escala, rascunho, recuperação, duas pendências, publicação e outro caso negado.',
+    'DIARIO_AT_CONECTADO_OK: abertura sem escala, duas abas, publicação reconciliada, encerramento, ficha histórica e outro caso negado.',
   );
 } finally {
   await browser.close();

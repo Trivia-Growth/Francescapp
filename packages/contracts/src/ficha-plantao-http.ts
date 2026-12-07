@@ -76,6 +76,7 @@ export type PendenciaPlantaoHttp = z.infer<typeof pendenciaPlantaoHttpSchema>;
 export const resultadoFichaPlantaoSchema = z
   .object({
     ficha: fichaPlantaoProjetadaSchema.nullable(),
+    autor_nome: z.string().nullable().optional(),
     pendencias: z.array(pendenciaPlantaoHttpSchema).max(200),
   })
   .strict();
@@ -86,6 +87,7 @@ export const rascunhoFichaPlantaoProjetadoSchema = z
     turno_id: uuidSchema,
     conteudo: conteudoFichaPlantaoSchema,
     atualizado_em: instante,
+    revisao: uuidSchema.optional(),
     publicado: z.literal(false),
   })
   .strict()

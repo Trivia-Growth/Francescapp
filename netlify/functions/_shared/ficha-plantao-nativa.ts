@@ -55,7 +55,13 @@ type AadRascunho = {
   campo: 'conteudo';
   formato: 1;
 };
-type Aad = AadFicha | AadPendencia | AadResposta | AadRascunho;
+type AadNomeAutor = {
+  tabela: 'identidade.acesso_gerenciado';
+  registro_id: string;
+  campo: 'nome';
+  formato: 1;
+};
+type Aad = AadFicha | AadPendencia | AadResposta | AadRascunho | AadNomeAutor;
 
 type Identidade = { usuario_id: string; session_id: string };
 type Autorizacao =
@@ -204,6 +210,12 @@ export async function operarFichaPlantaoNativa(
       Object.assign(entrada, {
         turno_id: turnoId,
         id: linha,
+        ...(corpo.data.rascunho_esperado !== undefined
+          ? { rascunho_esperado: corpo.data.rascunho_esperado }
+          : {}),
+        ...(corpo.data.versao_ficha_esperada !== undefined
+          ? { versao_ficha_esperada: corpo.data.versao_ficha_esperada }
+          : {}),
         conteudo: campoCifradoSchema.parse(await portas.cifra.cifrar(texto, aad)),
         aad: { conteudo: aad },
       });
@@ -320,6 +332,7 @@ export async function operarFichaPlantaoNativa(
           versao_esperada: dados.versao_esperada,
           conteudo: dados.conteudo,
           campos_extras_catalogo: dados.campos_extras_catalogo ?? null,
+          rascunho_esperado: dados.rascunho_esperado ?? null,
           motivo: dados.motivo ?? null,
         }),
       );
@@ -334,7 +347,10 @@ export async function operarFichaPlantaoNativa(
         ...(pendencias.length ? { pendencias } : {}),
         // Retrato id->versão do modelo: o banco o revalida sob `for share` e recusa com
         // conflito quando o catálogo mudou. Vai só quando há resposta a revalidar.
-        ...(respostas.length
+        ...(dados.rascunho_esperado !== undefined
+          ? { rascunho_esperado: dados.rascunho_esperado }
+          : {}),
+        ...(dados.campos_extras_catalogo !== undefined
           ? {
               campos_extras_catalogo: Object.fromEntries(
                 Object.entries(dados.campos_extras_catalogo ?? {}).map(([id, v]) => [
@@ -552,10 +568,22 @@ export async function operarFichaPlantaoNativa(
         turno_id: r.turno_id,
         conteudo,
         atualizado_em: r.atualizado_em,
+        revisao: r.rascunho_id,
         publicado: false,
       };
     }
 
+    const autor = bruto.identidade_autor;
+    const autorNome = autor?.nome_cifrado
+      ? await portas.cifra
+          .decifrar(autor.nome_cifrado, {
+            tabela: 'identidade.acesso_gerenciado',
+            registro_id: autor.operacao_id,
+            campo: 'nome',
+            formato: 1,
+          })
+          .catch(() => null)
+      : null;
     const atual = await portas.revalidar(request);
     if (
       request.signal.aborted ||
@@ -568,6 +596,7 @@ export async function operarFichaPlantaoNativa(
       ficha,
       pendencias,
       rascunho,
+      ...(autorNome ? { autor_nome: autorNome } : {}),
     };
     return { ok: true as const, dados: resultado, request_id: requestId };
   } catch {

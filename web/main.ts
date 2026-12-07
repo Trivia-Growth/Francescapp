@@ -1752,7 +1752,6 @@ function SecaoExecucaoTurno({
       usuarioId: atual.usuario.id,
       diarioNoTurno:
         atual.usuario.perfil === 'profissional' && atual.usuario.funcao !== 'case_manager',
-      nomeProfissional: equipePorSessao.nome(atual.usuario.id),
       administrador: atual.usuario.perfil === 'administrador',
       acessoPerdido: (erro?: unknown) => {
         if (ativa) acessoPerdido(erro ?? new FalhaApi('nao_autenticado', 401));
@@ -1801,7 +1800,7 @@ function SecaoExecucaoTurno({
             pacienteId,
             turno: null,
             servico,
-            opcoes: { ...opcoes, nomeCaso },
+            opcoes: { ...opcoes, diarioNoTurno: false, nomeCaso },
           }),
     );
     return () => {
