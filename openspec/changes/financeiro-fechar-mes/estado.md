@@ -1,6 +1,6 @@
 # Estado — financeiro-fechar-mes
 
-**Atualizado em:** 07/12/2026 · **Branch:** `claude/fechar-mes-financeiro` · **PR:** #307 (draft) · **Por:** Claude (worker Orca, item 34)
+**Atualizado em:** 07/12/2026 · **Branch:** `claude/fechar-mes-financeiro` · **PR:** #307 (merge feito pelo dono em 07/12/2026) · **Por:** Claude (worker Orca, item 34)
 
 ## Onde está
 
@@ -25,12 +25,12 @@ Tarefas 1–4 concluídas. Roteiro "Fechar o mês" implementado, revisado (revis
 ## Limitações e pendências de confirmação
 
 - **Negativa clínica do Financeiro nesta prova:** a ficha do caso respondeu 503 também para a Administradora (controle positivo) nesta pilha, então o 503 do Financeiro não prova recusa. O roteiro não chama rota clínica (conferido nas requisições da página); a negativa clínica do perfil segue provada em SQL pela fase B de `financeiro-perfil-proprio`.
-- **Auditoria por leitura (decisão do dono):** uma abertura grava um evento por caso e por profissional (design, Ameaças). Alternativa: RPC de resumo com um evento.
+- **Auditoria por leitura — decidido pelo dono em 07/12/2026:** aceitos, por ora, um evento auditado por caso e um por profissional a cada abertura (carteira pequena). A RPC de resumo com um evento só entra se a medição em produção mostrar peso.
 - Despesas acima de 500 versões por caso e notas acima de 50 na competência: limites das rotas existentes; as notas avisam quando há mais páginas.
 
 ## Próximo passo
 
-Selo `verificar:pr` e `scripts/pr-pronto.sh` no PR #307; depois, teste do solicitante e merge com autorização.
+Medir em produção, depois do release, o volume de eventos de auditoria por abertura do roteiro; se pesar, propor a RPC de resumo. Sincronizar e arquivar a mudança.
 
 ## Decisões vigentes
 
@@ -38,4 +38,4 @@ D1–D6 do `design.md`.
 
 ## Bloqueadores
 
-Nenhum. Merge e release dependem de autorização do solicitante.
+Nenhum. Release depende de autorização do solicitante.
