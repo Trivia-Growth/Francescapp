@@ -193,7 +193,8 @@ export async function decifrarPacote(
         ].filter(Boolean);
         return {
           tipo: 'evolucao' as const,
-          data: dataCivilSaoPaulo(e.instante),
+          // Dia do atendimento, não o do registro (item 35, A3): "4/12" registrado em 5/12.
+          data: claro.data,
           texto: `${claro.area}: ${partes.join(' ') || 'registro da equipe.'}`,
         };
       }),

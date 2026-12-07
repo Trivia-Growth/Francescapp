@@ -10,6 +10,7 @@
 \ir ../migrations/20261208200000_avisos_familia.sql
 \ir ../migrations/20261213200000_relatorio_mensal_familia.sql
 \ir ../migrations/20261214100000_relatorio_mensal_objetivo_vigente_no_mes.sql
+\ir ../migrations/20261215500000_relatorio_mensal_data_do_atendimento.sql
 
 begin;
 create function pg_temp.pedir(sid uuid, operacao text, entrada jsonb)
@@ -64,6 +65,8 @@ declare
   evo_rascunho uuid := gen_random_uuid();
   evo_outro_caso uuid := gen_random_uuid();
   evo_mes_anterior uuid := gen_random_uuid();
+  evo_registrada_no_mes_seguinte uuid := gen_random_uuid();
+  evo_atendida_no_mes_anterior uuid := gen_random_uuid();
   relato_da_mae uuid := gen_random_uuid();
   retorno_a_mae uuid := gen_random_uuid();
   turno_compartilhado uuid := gen_random_uuid();
@@ -239,6 +242,32 @@ begin
     or position(obj_retirado::text in ids) > 0 or position(obj_interno::text in ids) > 0
     or position(obj_outro_caso::text in ids) > 0 then
     raise exception 'PACOTE_FORA_DO_PUBLICAVEL: %', pacote;
+  end if;
+  -- Item 35, A3: a evolução pertence ao mês pelo DIA DO ATENDIMENTO (`aconteceu_em`), não
+  -- pelo dia em que foi registrada. Atendimento do último dia registrado no mês seguinte entra;
+  -- atendimento do mês anterior registrado no mês não entra (vai para o mês dele).
+  insert into cadastro.diario_registro (id, paciente_id, tipo, autor_usuario_id, criado_em) values
+    (evo_registrada_no_mes_seguinte, caso_a, 'evolucao_profissional', cm,
+      ((mes + interval '1 month')::timestamp + interval '9 hours') at time zone 'America/Sao_Paulo'),
+    (evo_atendida_no_mes_anterior, caso_a, 'evolucao_profissional', cm,
+      (mes::timestamp + interval '9 hours') at time zone 'America/Sao_Paulo');
+  insert into cadastro.diario_registro_versao
+    (id, diario_registro_id, versao, estado, audiencia, aconteceu_em, conteudo_cifrado, criado_por_usuario_id) values
+    (gen_random_uuid(), evo_registrada_no_mes_seguinte, 1, 'publicado', 'equipe_e_familia',
+      (mes + interval '1 month' - interval '1 day')::date, envelope, cm),
+    (gen_random_uuid(), evo_atendida_no_mes_anterior, 1, 'publicado', 'equipe_e_familia',
+      (mes - interval '1 day')::date, envelope, cm);
+  ids := pg_temp.pedir(sid_cm, 'pacote', alvo)#>>'{evolucoes}';
+  if position(evo_registrada_no_mes_seguinte::text in ids) = 0
+    or position(evo_atendida_no_mes_anterior::text in ids) > 0
+    or position(evo_familia::text in ids) = 0 then
+    raise exception 'EVOLUCAO_NO_MES_DO_REGISTRO: %', ids;
+  end if;
+  ids := pg_temp.pedir(sid_cm, 'pacote',
+    jsonb_build_object('paciente_id', caso_a, 'competencia', mes_anterior))#>>'{evolucoes}';
+  if position(evo_atendida_no_mes_anterior::text in ids) = 0
+    or position(evo_registrada_no_mes_seguinte::text in ids) > 0 then
+    raise exception 'EVOLUCAO_FORA_DO_MES_DO_ATENDIMENTO: %', ids;
   end if;
   -- Objetivo vigente no FIM do mês de competência (São Paulo), não a versão mais recente.
   fim_mes_anterior := mes::timestamp at time zone 'America/Sao_Paulo';
