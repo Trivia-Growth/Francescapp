@@ -5,6 +5,10 @@ import type {
 } from '../packages/contracts/src/campo-extra-catalogo.ts';
 import {
   CAMPOS_FICHA_PLANTAO,
+  excedeLimiteConteudoFicha,
+  LIMITE_PENDENCIAS_FICHA as LIMITE_PENDENCIAS,
+  LIMITE_TEXTO_FICHA as LIMITE_TEXTO,
+  MENSAGEM_LIMITE_FICHA,
   type CampoDeFabrica,
   type ConteudoFichaPlantao,
   type FonteInformacao,
@@ -47,7 +51,6 @@ const EXEMPLOS: Partial<Record<CampoDeFabrica, string>> = {
   observacoes: 'Ex.: Preferiu ficar em um local mais silencioso.',
   encaminhamentos: 'Ex.: Informei à coordenação sobre a queixa.',
 };
-const LIMITE_PENDENCIAS = 20;
 
 const FONTES: readonly { valor: FonteInformacao; rotulo: string }[] = [
   { valor: 'observacao_direta', rotulo: 'Observei diretamente' },
@@ -58,7 +61,7 @@ const FONTES: readonly { valor: FonteInformacao; rotulo: string }[] = [
 
 const VISIBILIDADES: readonly { valor: RespostaPlantao['visibilidade']; rotulo: string }[] = [
   { valor: 'interna', rotulo: 'Nota interna da equipe' },
-  { valor: 'compartilhavel', rotulo: 'A família autorizada pode ler' },
+  { valor: 'compartilhavel', rotulo: 'Marcada para compartilhar com a família' },
 ];
 
 const PERIODOS = [
@@ -73,7 +76,7 @@ const DECLARACAO = [
 
 function rotuloVisibilidade(valor: VisibilidadeCampoExtra): string {
   return valor === 'compartilhavel'
-    ? 'A família autorizada pode ler este campo.'
+    ? 'Marcada como compartilhável com a família.'
     : 'Nota interna da equipe. A família não lê este campo.';
 }
 
@@ -96,7 +99,6 @@ type Opcoes = {
 /** Limites do contrato, aplicados no próprio controle: a tela não pode aceitar — nem
  * oferecer — valor que ela mesma vai recusar depois, porque a recusa chegaria à pessoa como
  * um "serviço indisponível" enganoso em vez de um erro legível. */
-const LIMITE_TEXTO = 4000;
 const LIMITE_ROTULO = 80;
 
 type Carregada = {
@@ -112,6 +114,46 @@ type Carregada = {
   rascunho: ConteudoFichaPlantao | null;
 };
 type Tentativa = { entrada: SubmissaoFichaPlantao; chave: string };
+type ConflitoDeEdicao = { remoto: Carregada; local: ConteudoFichaPlantao; motivo: string };
+
+function itensParaComparar(dados: Carregada, conteudo: ConteudoFichaPlantao | null) {
+  const mostraResposta = (resposta?: RespostaPlantao | null) =>
+    resposta
+      ? `${resposta.texto}
+${FONTES.find(({ valor }) => valor === resposta.fonte)?.rotulo} · ${rotuloVisibilidade(resposta.visibilidade)}`
+      : '';
+  const mapa = new Map<string, { rotulo: string; texto: string }>();
+  const item = (id: string, rotulo: string, texto?: string) => {
+    if (texto) mapa.set(id, { rotulo, texto });
+  };
+  const ficha = dados.publicada;
+  const c = conteudo ?? ficha;
+  item('periodo', 'Plantão', PERIODOS.find(({ valor }) => valor === c?.periodo)?.rotulo);
+  item('papel', 'Papel declarado', c?.papel_declarado ?? undefined);
+  item(
+    'estado',
+    'Estado emocional',
+    conteudo ? conteudo.estado_emocional?.estado : (ficha?.estado_emocional ?? undefined),
+  );
+  if (conteudo?.janela_declarada) {
+    const { inicio, fim } = conteudo.janela_declarada;
+    item(
+      'janela',
+      'Janela real',
+      `${new Date(inicio).toLocaleString('pt-BR')} a ${new Date(fim).toLocaleString('pt-BR')}`,
+    );
+  }
+  item('atividades', 'Atividades', mostraResposta(c?.atividades));
+  item('observacoes', 'Observações', mostraResposta(c?.observacoes));
+  for (const resposta of c?.respostas ?? []) {
+    const rotulo = dados.modelo.find(({ campo_id }) => campo_id === resposta.campo_id)?.nome;
+    item(resposta.campo_id, rotulo ?? 'Campo removido do modelo', mostraResposta(resposta));
+  }
+  for (const [indice, pendencia] of (conteudo?.pendencias ?? []).entries()) {
+    item(pendencia.pendencia_id, `Pendência ${indice + 1}`, mostraResposta(pendencia.conteudo));
+  }
+  return mapa;
+}
 
 const chaveDe = (campo: CampoExtraCatalogoGeneralizado): CampoDeFabrica | null =>
   CAMPOS_FICHA_PLANTAO[campo.campo_id as keyof typeof CAMPOS_FICHA_PLANTAO] ?? null;
@@ -302,6 +344,13 @@ export function FichaPlantao({
   const [geracao, definirGeracao] = useState(0);
   const [carregando, definirCarregando] = useState(false);
   const [retro, definirRetro] = useState(false);
+  const [historica, definirHistorica] = useState<Carregada | null>(null);
+  const conflitoRef = useRef<ConflitoDeEdicao | null>(null);
+  const [conflito, mostrarConflito] = useState<ConflitoDeEdicao | null>(null);
+  const definirConflito = useCallback((valor: ConflitoDeEdicao | null) => {
+    conflitoRef.current = valor;
+    mostrarConflito(valor);
+  }, []);
   const formularioRef = useRef<HTMLDivElement>(null);
   const timerRascunho = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const salvando = useRef<Promise<void> | null>(null);
@@ -314,13 +363,23 @@ export function FichaPlantao({
     espelharTentativa(valor ? { ...valor } : null);
   }, []);
 
+  const aplicarFicha = useCallback((carregada: Carregada) => {
+    dadosRef.current = carregada;
+    definirDados(carregada);
+    definirHistorica(null);
+    definirRetro(Boolean(carregada.rascunho?.janela_declarada));
+    definirGeracao((anterior) => anterior + 1);
+  }, []);
+
   const carregar = useCallback(async () => {
-    if (!viva() || ocupadaRef.current || tentativaRef.current || !turnoId) return;
+    if (!viva() || ocupadaRef.current || tentativaRef.current || conflitoRef.current || !turnoId)
+      return;
     await salvando.current;
     if (!viva() || ocupadaRef.current || tentativaRef.current) return;
     const atuais = dadosRef.current;
     const alvo = formularioRef.current?.querySelector('form');
     const preservarEdicao = Boolean(atuais && alvo && edicao.current !== confirmada.current);
+    clearTimeout(timerRascunho.current);
     const edicaoLocal = atuais && alvo && preservarEdicao ? coletar(alvo, atuais) : null;
     const motivo = alvo && preservarEdicao ? valorDe(alvo, 'motivo') : '';
     definirOcupada(true);
@@ -329,13 +388,16 @@ export function FichaPlantao({
     try {
       const [modelo, papeis, estados, resultado, rascunho] = await Promise.all([
         servicos.modelo.consultar(),
-        servicos.papeis.consultar(),
+        servicos.papeis.consultar().catch((erro: unknown) => {
+          if (erro instanceof FalhaApi && erro.codigo === 'nao_autenticado') throw erro;
+          return [];
+        }),
         servicos.estados.consultar().catch((erro: unknown) => {
           if (erro instanceof FalhaApi && erro.codigo === 'nao_autenticado') throw erro;
           return null;
         }),
         servicos.ficha.consultar(pacienteId, turnoId),
-        turnoAberto ? servicos.ficha.consultarRascunho(pacienteId, turnoId) : null,
+        servicos.ficha.consultarRascunho(pacienteId, turnoId),
       ]);
       if (!viva()) return;
       const carregada: Carregada = {
@@ -347,13 +409,20 @@ export function FichaPlantao({
         publicada: resultado.ficha,
         pendencias: resultado.pendencias,
         revisaoRascunho: rascunho?.revisao ?? null,
-        rascunho: edicaoLocal ?? rascunho?.conteudo ?? null,
-        motivo,
+        rascunho: rascunho?.conteudo ?? null,
+        motivo: '',
       };
-      dadosRef.current = carregada;
-      definirDados(carregada);
-      definirRetro(Boolean(carregada.rascunho?.janela_declarada));
-      definirGeracao((anterior) => anterior + 1);
+      if (
+        atuais &&
+        edicaoLocal &&
+        (carregada.revisaoRascunho !== atuais.revisaoRascunho ||
+          carregada.publicada?.versao !== atuais.publicada?.versao)
+      ) {
+        definirConflito({ remoto: carregada, local: edicaoLocal, motivo });
+        definirStatus('Há duas versões da ficha. Compare e escolha antes de continuar.');
+        return;
+      }
+      aplicarFicha(edicaoLocal ? { ...carregada, rascunho: edicaoLocal, motivo } : carregada);
       definirStatus(
         preservarEdicao
           ? 'Versão e modelo atualizados. Suas edições continuam na ficha. Confira os campos e guarde o rascunho.'
@@ -380,6 +449,8 @@ export function FichaPlantao({
     turnoAberto,
     definirOcupada,
     definirStatus,
+    definirConflito,
+    aplicarFicha,
     servicos,
     pacienteId,
     falha,
@@ -395,11 +466,24 @@ export function FichaPlantao({
       }
       const atuais = dadosRef.current;
       const alvo = formularioRef.current?.querySelector('form');
-      if (!viva() || ocupadaRef.current || tentativaRef.current || !turnoId || !atuais || !alvo)
+      if (
+        !viva() ||
+        ocupadaRef.current ||
+        tentativaRef.current ||
+        conflitoRef.current ||
+        !turnoAberto ||
+        !turnoId ||
+        !atuais ||
+        !alvo
+      )
         return;
       const revisao = edicao.current;
       if (!forcar && confirmada.current === revisao) return;
       const conteudo = coletar(alvo, atuais);
+      if (excedeLimiteConteudoFicha(conteudo)) {
+        definirStatus(MENSAGEM_LIMITE_FICHA);
+        return;
+      }
       definirStatus('Salvando rascunho…');
       const pedido = (async () => {
         try {
@@ -428,7 +512,7 @@ export function FichaPlantao({
         salvando.current = null;
       }
     },
-    [definirStatus, falha, ocupadaRef, pacienteId, servicos, turnoId, viva],
+    [definirStatus, falha, ocupadaRef, pacienteId, servicos, turnoId, turnoAberto, viva],
   );
 
   function agendarRascunho() {
@@ -452,7 +536,8 @@ export function FichaPlantao({
 
   async function publicarFicha(alvo: HTMLFormElement | null, repetindo = false) {
     const atuais = dadosRef.current;
-    if (!viva() || ocupadaRef.current || !turno || !atuais) return;
+    if (!viva() || ocupadaRef.current || conflitoRef.current || !turnoAberto || !turno || !atuais)
+      return;
     if (!repetindo && tentativaRef.current) return;
     let enviada = tentativaRef.current;
     let conteudoLocal: ConteudoFichaPlantao | undefined;
@@ -462,6 +547,10 @@ export function FichaPlantao({
       try {
         conteudoLocal = coletar(alvo, atuais);
         const conteudo = coletar(alvo, atuais, true);
+        if (excedeLimiteConteudoFicha(conteudo) || excedeLimiteConteudoFicha(conteudoLocal)) {
+          definirStatus(MENSAGEM_LIMITE_FICHA);
+          return;
+        }
         const versaoEsperada = atuais.publicada?.versao ?? 0;
         const motivo = valorDe(alvo, 'motivo').trim();
         if (versaoEsperada > 0 && !motivo) {
@@ -555,8 +644,67 @@ export function FichaPlantao({
     }
   }
 
+  function escolherEdicao(manterLocal: boolean) {
+    const escolha = conflitoRef.current;
+    if (!escolha || ocupadaRef.current) return;
+    aplicarFicha(
+      manterLocal
+        ? { ...escolha.remoto, rascunho: escolha.local, motivo: escolha.motivo }
+        : escolha.remoto,
+    );
+    definirConflito(null);
+    if (!manterLocal) confirmada.current = edicao.current;
+    pendente.current?.(manterLocal);
+    definirStatus(
+      manterLocal
+        ? 'Versão e modelo atualizados. Sua edição está na ficha. Use Guardar rascunho para substituir a outra versão.'
+        : 'Versão da outra aba carregada.',
+    );
+  }
+
+  async function consultarVersao(versao: number) {
+    const atuais = dadosRef.current;
+    if (
+      !turnoId ||
+      !atuais ||
+      ocupadaRef.current ||
+      conflitoRef.current ||
+      tentativaRef.current ||
+      edicao.current !== confirmada.current
+    )
+      return;
+    definirOcupada(true);
+    try {
+      const resultado = await servicos.ficha.consultar(pacienteId, turnoId, versao);
+      if (!viva()) return;
+      if (!resultado.ficha) {
+        definirStatus('Esta versão não está disponível.');
+        return;
+      }
+      definirHistorica({
+        ...atuais,
+        publicada: resultado.ficha,
+        pendencias: resultado.pendencias,
+        rascunho: null,
+        motivo: '',
+      });
+      definirGeracao((anterior) => anterior + 1);
+      definirStatus(`Versão ${versao} da ficha. Consulta somente leitura.`);
+    } catch (erro) {
+      falha(erro);
+    } finally {
+      definirOcupada(false);
+    }
+  }
+
   async function resolverPendencia(item: PendenciaPlantaoHttp, alvo: HTMLFormElement) {
-    if (!viva() || ocupadaRef.current || salvando.current || edicao.current !== confirmada.current)
+    if (
+      !viva() ||
+      ocupadaRef.current ||
+      conflitoRef.current ||
+      salvando.current ||
+      edicao.current !== confirmada.current
+    )
       return;
     const texto = valorDe(alvo, 'motivo').trim();
     if (!texto) {
@@ -590,6 +738,8 @@ export function FichaPlantao({
   }, []);
 
   if (perdida) return null;
+  const exibida = historica ?? dados;
+  const versaoAnterior = (exibida?.publicada?.versao ?? 0) - 1;
 
   return (
     <section className="grid min-w-0 gap-sistema-4 wrap-anywhere">
@@ -599,9 +749,34 @@ export function FichaPlantao({
       <EstadoTurno>{turno ? status : 'Nenhum turno aberto para este caso.'}</EstadoTurno>
       {turno ? (
         <div>
-          <Botao disabled={ocupada || Boolean(tentativa)} aoAtivar={() => void carregar()}>
+          <Botao
+            disabled={ocupada || Boolean(tentativa) || Boolean(conflito)}
+            aoAtivar={() => void carregar()}
+          >
             Recarregar a ficha
           </Botao>
+        </div>
+      ) : null}
+      {conflito ? <CompararEdicoes conflito={conflito} aoEscolher={escolherEdicao} /> : null}
+      {!conflito && !tentativa && dados?.publicada && edicao.current === confirmada.current ? (
+        <div className="flex flex-wrap gap-2">
+          {historica ? (
+            <Botao disabled={ocupada} aoAtivar={() => void carregar()}>
+              Voltar à ficha atual
+            </Botao>
+          ) : !turnoAberto && dados.rascunho ? (
+            <Botao
+              disabled={ocupada}
+              aoAtivar={() => void consultarVersao(dados.publicada?.versao ?? 1)}
+            >
+              Ver ficha publicada
+            </Botao>
+          ) : null}
+          {versaoAnterior >= 1 ? (
+            <Botao disabled={ocupada} aoAtivar={() => void consultarVersao(versaoAnterior)}>
+              Ver versão {versaoAnterior}
+            </Botao>
+          ) : null}
         </div>
       ) : null}
       {tentativa ? (
@@ -620,7 +795,7 @@ export function FichaPlantao({
       {/* Sem `aria-busy` o corpo ficava em branco até a consulta responder, sem aviso. */}
       <div
         ref={formularioRef}
-        inert={ocupada || Boolean(tentativa)}
+        inert={ocupada || Boolean(tentativa) || Boolean(conflito)}
         aria-busy={carregando || undefined}
         className="grid min-w-0 gap-4"
       >
@@ -636,14 +811,14 @@ export function FichaPlantao({
               o relatório vê que a abertura foi retroativa.
             </p>
           </>
-        ) : dados ? (
+        ) : exibida ? (
           <CorpoFicha
             key={geracao}
             turno={turno}
             nomeCaso={nomeCaso}
-            nomeProfissional={dados.autorNome ?? undefined}
-            leitura={!turnoAberto}
-            dados={dados}
+            nomeProfissional={exibida.autorNome ?? undefined}
+            leitura={!turnoAberto || Boolean(historica)}
+            dados={exibida}
             retro={retro}
             aoMudarRetro={definirRetro}
             aoPublicar={(alvo) => void publicarFicha(alvo)}
@@ -654,6 +829,53 @@ export function FichaPlantao({
         ) : null}
       </div>
     </section>
+  );
+}
+
+function CompararEdicoes({
+  conflito,
+  aoEscolher,
+}: {
+  conflito: ConflitoDeEdicao;
+  aoEscolher(manterLocal: boolean): void;
+}) {
+  const local = itensParaComparar(conflito.remoto, conflito.local);
+  const remoto = itensParaComparar(conflito.remoto, conflito.remoto.rascunho);
+  const ids = new Set([...local.keys(), ...remoto.keys()]);
+  return (
+    <Grupo legenda="Comparar edições da ficha">
+      <p className={classeTexto}>
+        A ficha mudou em outra aba. Compare as diferenças e escolha qual versão usar.
+      </p>
+      {[...ids].map((id) => {
+        const minha = local.get(id);
+        const outra = remoto.get(id);
+        if (minha?.texto === outra?.texto) return null;
+        return (
+          <div key={id} className="min-w-0 border-t border-sistema-divisor py-2">
+            <strong>{minha?.rotulo ?? outra?.rotulo}</strong>
+            <dl className="grid gap-2 sm:grid-cols-2">
+              <div className="min-w-0">
+                <dt>Nesta aba</dt>
+                <dd className="m-0 whitespace-pre-wrap wrap-anywhere">
+                  {minha?.texto ?? 'Em branco'}
+                </dd>
+              </div>
+              <div className="min-w-0">
+                <dt>No servidor</dt>
+                <dd className="m-0 whitespace-pre-wrap wrap-anywhere">
+                  {outra?.texto ?? 'Em branco'}
+                </dd>
+              </div>
+            </dl>
+          </div>
+        );
+      })}
+      <div className="flex flex-wrap gap-2">
+        <Botao aoAtivar={() => aoEscolher(false)}>Usar versão do servidor</Botao>
+        <Botao aoAtivar={() => aoEscolher(true)}>Manter minha edição</Botao>
+      </div>
+    </Grupo>
   );
 }
 
@@ -705,6 +927,9 @@ function CorpoFicha({
 
   return (
     <>
+      {leitura && rascunho ? (
+        <p className={classeTexto}>Rascunho não publicado · Consulta somente leitura.</p>
+      ) : null}
       <Formulario
         className="grid min-w-0 gap-4"
         aoEnviar={leitura ? () => undefined : aoPublicar}
@@ -732,14 +957,22 @@ function CorpoFicha({
                 <dd className="m-0">{nomeProfissional ?? 'Você'}</dd>
               </div>
             </dl>
-            <SelecaoOpcional
-              rotulo="Seu papel neste plantão"
-              nome="papel"
-              opcoes={papeisOferecidos.map((item) => ({ valor: item.nome, rotulo: item.nome }))}
-              valor={
-                (rascunho ? rascunho.papel_declarado : publicada?.papel_declarado) ?? undefined
-              }
-            />
+            {leitura ? (
+              <p>
+                Papel declarado:{' '}
+                {(rascunho ? rascunho.papel_declarado : publicada?.papel_declarado) ??
+                  'Não informado'}
+              </p>
+            ) : (
+              <SelecaoOpcional
+                rotulo="Seu papel neste plantão"
+                nome="papel"
+                opcoes={papeisOferecidos.map((item) => ({ valor: item.nome, rotulo: item.nome }))}
+                valor={
+                  (rascunho ? rascunho.papel_declarado : publicada?.papel_declarado) ?? undefined
+                }
+              />
+            )}
             <SelecaoOpcional
               rotulo="Plantão"
               nome="periodo"
@@ -747,7 +980,7 @@ function CorpoFicha({
               valor={(rascunho ? rascunho.periodo : publicada?.periodo) ?? undefined}
             />
             {turno.sem_escala ? <p className="m-0 text-texto-suave">Aberto sem escala</p> : null}
-            {papeisLongos.length ? (
+            {!leitura && papeisLongos.length ? (
               <p className={classeTexto}>
                 Há papéis no catálogo com nomes que precisam ser encurtados pela administração.
               </p>
@@ -912,7 +1145,7 @@ function CorpoFicha({
               ))}
             </Grupo>
           ) : null}
-          {publicada ? (
+          {publicada && !leitura ? (
             <Grupo legenda="Correção de ficha já publicada">
               <p className={classeTexto}>
                 {`Versão vigente: ${publicada.versao}. A correção cria uma versão nova e preserva a anterior.`}
@@ -928,12 +1161,17 @@ function CorpoFicha({
             </Grupo>
           ) : null}
           {leitura ? null : (
-            <div className="flex min-w-0 flex-wrap items-center gap-sistema-3">
-              <Botao aoAtivar={aoGuardar}>Guardar rascunho</Botao>
-              <Botao tipo="submit" peso="principal">
-                {publicada ? 'Publicar correção' : 'Publicar ficha do plantão'}
-              </Botao>
-            </div>
+            <>
+              <p className="m-0 text-(length:--texto-1) text-texto-suave">
+                Até 4.000 caracteres por texto e 64 KiB no total da ficha.
+              </p>
+              <div className="flex min-w-0 flex-wrap items-center gap-sistema-3">
+                <Botao aoAtivar={aoGuardar}>Guardar rascunho</Botao>
+                <Botao tipo="submit" peso="principal">
+                  {publicada ? 'Publicar correção' : 'Publicar ficha do plantão'}
+                </Botao>
+              </div>
+            </>
           )}
         </fieldset>
       </Formulario>
@@ -963,7 +1201,7 @@ function CorpoFicha({
               {`Registrada em ${new Date(item.registrado_em).toLocaleString('pt-BR')}.`}
             </p>
             <p className={classeTexto}>{rotuloVisibilidade(item.visibilidade)}</p>
-            {item.situacao === 'aberta' && !leitura ? (
+            {item.situacao === 'aberta' ? (
               <Formulario
                 className="grid min-w-0 gap-2"
                 aoEnviar={(alvo) => aoResolver(item, alvo)}
@@ -973,6 +1211,7 @@ function CorpoFicha({
                     rotulo="O que foi feito"
                     nome="motivo"
                     placeholder="Revisei o registro com a equipe"
+                    maxLength={LIMITE_TEXTO}
                     longo
                   />
                   <div>

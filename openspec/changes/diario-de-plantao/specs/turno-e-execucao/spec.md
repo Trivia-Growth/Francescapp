@@ -57,10 +57,12 @@ sem sobrescrever nem apagar.
 #### Scenario: Rascunho recuperado pelo autor
 - **WHEN** o profissional salva a ficha incompleta e volta à tela depois
 - **THEN** o conteúdo salvo é recuperado, identificado como rascunho não publicado, e nenhum registro publicado foi criado nesse intervalo
+- **AND** após o encerramento, o autor ainda pode consultar o próprio rascunho em somente leitura
 
 #### Scenario: Duas abas editam a mesma ficha
 - **WHEN** uma aba tenta guardar ou publicar a partir de um rascunho que outra aba já alterou
-- **THEN** o servidor recusa a revisão desatualizada e a recarga atualiza a ficha e o modelo preservando a edição local para conferência
+- **THEN** o servidor recusa a revisão desatualizada e a recarga preserva as duas edições e mostra suas diferenças
+- **AND** o salvamento automático aguarda a escolha explícita antes de adotar a revisão atual do servidor
 - **AND** uma gravação antiga não recria o rascunho consumido pela publicação
 
 #### Scenario: Resposta da publicação se perde
@@ -183,7 +185,8 @@ envio SHALL ser recusada com conflito, nunca ajustada em silêncio.
 
 #### Scenario: Obrigatoriedade vale para a frente
 - **WHEN** um campo passa a ser obrigatório
-- **THEN** fichas novas sem ele são recusadas e fichas antigas sem resposta permanecem válidas, sem serem marcadas como incompletas ou corrigidas
+- **THEN** publicações novas sem ele são recusadas sob o modelo vigente e fichas antigas sem resposta permanecem válidas, sem serem marcadas como incompletas ou corrigidas
+- **AND** rascunhos incompletos continuam disponíveis para edição
 
 #### Scenario: Modelo alterado durante o preenchimento gera conflito
 - **WHEN** a ficha é enviada sob um retrato do modelo que deixou de ser o vigente

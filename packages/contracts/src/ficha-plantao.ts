@@ -43,7 +43,15 @@ export type FonteInformacao = z.infer<typeof fonteInformacaoSchema>;
 export const visibilidadeRespostaSchema = z.enum(['interna', 'compartilhavel']);
 export type VisibilidadeResposta = z.infer<typeof visibilidadeRespostaSchema>;
 
-const texto = z.string().trim().min(1).max(4000);
+export const LIMITE_TEXTO_FICHA = 4000;
+export const LIMITE_PENDENCIAS_FICHA = 20;
+export const LIMITE_BYTES_CONTEUDO_FICHA = 65_536;
+export const LIMITE_BASE64_RASCUNHO_FICHA = Math.ceil((LIMITE_BYTES_CONTEUDO_FICHA * 4) / 3);
+export const LIMITE_BYTES_PEDIDO_FICHA = 131_072;
+export const MENSAGEM_LIMITE_FICHA =
+  'A ficha excedeu o limite total de 64 KiB. Encurte os textos para guardar ou publicar.';
+
+const texto = z.string().trim().min(1).max(LIMITE_TEXTO_FICHA);
 const instante = z.iso.datetime({ offset: true });
 
 /** FR-079: rótulo de registro, jamais permissão. Enviar um papel de maior alcance aparente
@@ -75,8 +83,7 @@ export const respostaCampoPlantaoSchema = z
 export type RespostaCampoPlantao = z.infer<typeof respostaCampoPlantaoSchema>;
 
 /** Retrato id->versão do modelo que o cliente tinha na tela. O banco o revalida sob
- * `for share` e recusa com `conflito` quando o modelo mudou — nunca ajusta em silêncio.
- * É o mesmo mecanismo já provado no catálogo de campos extras do Plano de cuidado. */
+ * lock do escopo e recusa com `conflito` quando o modelo integral mudou. */
 export const snapshotModeloFichaSchema = z.record(
   uuidSchema,
   z.number().int().min(1).max(2147483647),
@@ -135,7 +142,7 @@ export const conteudoFichaPlantaoSchema = z
     observacoes: respostaPlantaoSchema.optional(),
     estado_emocional: estadoEmocionalObservadoSchema.optional(),
     respostas: z.array(respostaCampoPlantaoSchema).max(50).optional(),
-    pendencias: z.array(pendenciaEscritaSchema).max(20).optional(),
+    pendencias: z.array(pendenciaEscritaSchema).max(LIMITE_PENDENCIAS_FICHA).optional(),
   })
   .strict()
   .refine(
@@ -145,6 +152,16 @@ export const conteudoFichaPlantaoSchema = z
     { message: 'Há mais de uma resposta para o mesmo campo do modelo.' },
   );
 export type ConteudoFichaPlantao = z.infer<typeof conteudoFichaPlantaoSchema>;
+export function excedeLimiteConteudoFicha(conteudo: ConteudoFichaPlantao): boolean {
+  return (
+    new TextEncoder().encode(JSON.stringify(conteudo)).byteLength > LIMITE_BYTES_CONTEUDO_FICHA
+  );
+}
+
+const conteudoParaGravar = conteudoFichaPlantaoSchema.refine(
+  (conteudo) => !excedeLimiteConteudoFicha(conteudo),
+  { message: MENSAGEM_LIMITE_FICHA },
+);
 
 /** Submissão única (FR-073). As gravações canônicas — refeição, hidratação, administração
  * de medicação, intercorrência — NÃO entram neste contrato como conteúdo: elas seguem pelo
@@ -156,18 +173,18 @@ export const submissaoFichaPlantaoSchema = z
     turno_id: uuidSchema,
     registro_id: uuidSchema,
     versao_esperada: z.number().int().min(0).max(2147483646),
-    conteudo: conteudoFichaPlantaoSchema,
+    conteudo: conteudoParaGravar,
     /** A publicação revalida no banco o retrato inteiro do modelo, inclusive campos
      * nativos, desativados e sem resposta. */
-    campos_extras_catalogo: snapshotModeloFichaSchema.optional(),
-    rascunho_esperado: uuidSchema.nullable().optional(),
+    campos_extras_catalogo: snapshotModeloFichaSchema,
+    rascunho_esperado: uuidSchema.nullable(),
     motivo: texto.optional(),
   })
   .strict()
   .refine(
     ({ conteudo, campos_extras_catalogo: snapshot }) =>
       (conteudo.respostas ?? []).every(
-        ({ campo_id }) => snapshot?.[campo_id.toLowerCase()] !== undefined,
+        ({ campo_id }) => snapshot[campo_id.toLowerCase()] !== undefined,
       ),
     { message: 'Toda resposta do modelo exige o retrato do catálogo.' },
   )
@@ -184,9 +201,9 @@ export type SubmissaoFichaPlantao = z.infer<typeof submissaoFichaPlantaoSchema>;
 export const rascunhoFichaPlantaoSchema = z
   .object({
     turno_id: uuidSchema,
-    conteudo: conteudoFichaPlantaoSchema,
-    rascunho_esperado: uuidSchema.nullable().optional(),
-    versao_ficha_esperada: z.number().int().nonnegative().max(2147483647).optional(),
+    conteudo: conteudoParaGravar,
+    rascunho_esperado: uuidSchema.nullable(),
+    versao_ficha_esperada: z.number().int().nonnegative().max(2147483647),
   })
   .strict();
 export type RascunhoFichaPlantao = z.infer<typeof rascunhoFichaPlantaoSchema>;
@@ -257,12 +274,20 @@ export const pendenciaPlantaoProjetadaSchema = z
   .strict();
 export type PendenciaPlantaoProjetada = z.infer<typeof pendenciaPlantaoProjetadaSchema>;
 
+export const cifraRascunhoFichaSchema = campoCifradoSchema.extend({
+  ciphertext: z
+    .string()
+    .min(1)
+    .max(LIMITE_BASE64_RASCUNHO_FICHA)
+    .regex(/^[A-Za-z0-9_-]+$/),
+});
+
 const rascunhoProjetadoSchema = z
   .object({
     rascunho_id: uuidSchema,
     turno_id: uuidSchema,
     paciente_id: uuidSchema,
-    conteudo: campoCifradoSchema,
+    conteudo: cifraRascunhoFichaSchema,
     atualizado_em: instante,
   })
   .strict();

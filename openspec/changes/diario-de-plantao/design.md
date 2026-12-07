@@ -56,13 +56,13 @@ aditivos, em vez de criar um catálogo próprio:
    `api.gravar_campo_extra_plano` ganham irmãs com escopo no corpo do pedido. As
    literais antigas continuam existindo e continuam significando `plano_cuidado`;
    nenhuma chamada em produção muda de significado.
-3. **Revalidação do snapshot extraída para função chamável**. Hoje a revalidação do
-   retrato id→versão sob `for share` está **injetada no corpo de
-   `api.plano_cuidado_operacao_privada` por substituição de âncora textual**. Essa
-   injeção é o ponto frágil: um segundo consumidor repetiria a substituição e a
-   divergência entre as duas cópias seria silenciosa. A revalidação vira
-   `operacao.campo_extra_revalidar_snapshot(escopo, snapshot)`, chamada pelos dois
-   caminhos, com o mesmo `for share` e a mesma recusa com `conflito`.
+3. **Revalidação no escopo da ficha**. A F3 usa um lock transacional do escopo,
+   compartilhado com as alterações administrativas do catálogo, inclusive inclusões.
+   A publicação compara todos os pares campo e versão, incluindo campos nativos,
+   vazios e desativados. Sob o mesmo lock, o banco exige respostas para os campos
+   ativos e obrigatórios. O Plano mantém sua revisão anterior com
+   `operacao.campo_extra_revalidar_snapshot(escopo, snapshot)`, que trava com
+   `for share` as linhas referidas no retrato.
 
 **Colunas novas do catálogo**, as quatro lacunas levantadas: `ordem integer`
 (apresentação determinística, hoje a listagem é por `criado_em`), `obrigatorio boolean

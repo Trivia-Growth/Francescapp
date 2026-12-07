@@ -4,6 +4,7 @@ import {
   statusErroHttp,
   type CodigoErro,
 } from '../../../packages/contracts/src/erros.ts';
+import { LIMITE_BYTES_PEDIDO_FICHA } from '../../../packages/contracts/src/ficha-plantao.ts';
 import { fichaPlantaoHttp } from '../../../packages/contracts/src/ficha-plantao-http.ts';
 import { comporFichaPlantaoNativo } from './compor-ficha-plantao-nativo.ts';
 import { registrarFalhaDeResposta } from './falha-operacional.ts';
@@ -43,7 +44,7 @@ async function lerCorpo(request: Request): Promise<unknown> {
       }
       if (parte.done) break;
       tamanho += parte.value.byteLength;
-      if (tamanho > 65_536) throw new Error();
+      if (tamanho > LIMITE_BYTES_PEDIDO_FICHA) throw new Error();
       partes.push(parte.value);
     }
     const bytes = new Uint8Array(tamanho);
@@ -75,7 +76,7 @@ export function criarEntradaFichaPlantaoNativa(dependencias: Dependencias) {
           headers,
         });
       const url = new URL(request.url);
-      if (url.hash || url.search) return erro('entrada_invalida');
+      if (url.hash) return erro('entrada_invalida');
       const porTurno =
         /^\/api\/pacientes\/([^/]+)\/turnos\/([^/]+)\/ficha-plantao(\/rascunho)?$/.exec(
           url.pathname,
@@ -103,6 +104,19 @@ export function criarEntradaFichaPlantaoNativa(dependencias: Dependencias) {
       else if (metodo === 'POST' && porCaso?.[2] !== '/pendencias')
         tipo = porCaso?.[2] === undefined ? 'submeter' : 'resolver';
       if (!tipo) return erro('nao_encontrado');
+      const parametros = [...url.searchParams];
+      const consulta = fichaPlantaoHttp.consultar.entrada.safeParse(
+        parametros.length === 1 &&
+          parametros[0]?.[0] === 'versao' &&
+          /^[1-9][0-9]{0,9}$/.test(parametros[0][1])
+          ? { versao: Number(parametros[0][1]) }
+          : {},
+      );
+      if (
+        !consulta.success ||
+        (parametros.length > 0 && (tipo !== 'consultar' || consulta.data.versao === undefined))
+      )
+        return erro('entrada_invalida');
       const saida: 'resultado' | 'rascunho' | 'pendencias' =
         tipo === 'rascunho_ler' || tipo === 'rascunho_salvar'
           ? 'rascunho'
@@ -141,7 +155,12 @@ export function criarEntradaFichaPlantaoNativa(dependencias: Dependencias) {
       }
       const comando: Parameters<typeof comporFichaPlantaoNativo>[1] =
         tipo === 'consultar' || tipo === 'rascunho_ler'
-          ? { operacao: tipo, paciente_id: paciente.data, turno_id: turnoId ?? '' }
+          ? {
+              operacao: tipo,
+              paciente_id: paciente.data,
+              turno_id: turnoId ?? '',
+              ...(tipo === 'consultar' ? consulta.data : {}),
+            }
           : tipo === 'pendencias'
             ? { operacao: tipo, paciente_id: paciente.data }
             : { operacao: tipo, paciente_id: paciente.data, corpo };

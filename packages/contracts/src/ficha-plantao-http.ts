@@ -29,6 +29,9 @@ export const respostaCampoPlantaoProjetadaSchema = z
 export type RespostaCampoPlantaoProjetada = z.infer<typeof respostaCampoPlantaoProjetadaSchema>;
 
 const vazio = z.object({}).strict();
+export const consultaFichaPlantaoSchema = z
+  .object({ versao: z.number().int().min(1).max(2147483647).optional() })
+  .strict();
 const instante = z.iso.datetime({ offset: true });
 
 /** Projeção já decifrada no servidor. A segregação de FR-081 é aplicada ANTES: o conteúdo
@@ -105,7 +108,7 @@ export const fichaPlantaoHttp = {
   consultar: {
     metodo: 'GET',
     caminho: '/api/pacientes/:paciente_id/turnos/:turno_id/ficha-plantao',
-    entrada: vazio,
+    entrada: consultaFichaPlantaoSchema,
     saida: resultadoFichaPlantaoSchema,
   },
   submeter: {

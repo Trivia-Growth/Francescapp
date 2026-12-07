@@ -259,6 +259,7 @@ end $$;
 set role turno_core_migrador_fixture;
 \ir ../migrations/20261216090000_diario_at.sql
 \ir ../migrations/20261216100000_diario_at_concorrencia.sql
+\ir ../migrations/20261216110000_diario_at_leitura_e_limites.sql
 reset role;
 
 create function public.provar_abertura_diario_fixture(com_escala boolean) returns uuid
@@ -359,6 +360,8 @@ begin
     '7f1c0001-0000-4000-8000-000000000005', '7f1c0001-0000-4000-8000-000000000006',
     '7f1c0001-0000-4000-8000-000000000009'
   );
+  update cadastro.campo_extra_plano_catalogo set obrigatorio=true,versao=versao+1
+    where id='7f1c0001-0000-4000-8000-000000000002';
   select jsonb_object_agg(id,versao) into retrato
     from cadastro.campo_extra_plano_catalogo where escopo='ficha_plantao';
   r := public.ficha_pedir_fixture(jsonb_build_object('request_id',gen_random_uuid(),
@@ -395,6 +398,11 @@ begin
   if r#>>'{erro,codigo}' is distinct from 'conflito' then
     raise exception 'PUBLICOU_COM_RASCUNHO_DESATUALIZADO: %',r;
   end if;
+  r := public.ficha_pedir_fixture(e || jsonb_build_object('conteudo','{}'::jsonb),'api.gravar_ficha_plantao');
+  if r#>>'{erro,codigo}' is distinct from 'entrada_invalida'
+     or exists(select 1 from cadastro.turno_plantao_versao where turno_id=alvo) then
+    raise exception 'CAMPO_OBRIGATORIO_OMITIDO_NA_PUBLICACAO: %',r;
+  end if;
   r := public.ficha_pedir_fixture(e,'api.gravar_ficha_plantao');
   if r->>'ok' is distinct from 'true' or jsonb_array_length(r#>'{dados,ficha,respostas}') is distinct from 5 then
     raise exception 'DIARIO_TEXTUAL_NAO_PUBLICADO: %',r;
@@ -406,6 +414,23 @@ begin
   r := public.ficha_pedir_fixture(e || jsonb_build_object('request_id',gen_random_uuid()),'api.gravar_ficha_plantao');
   if r->>'repeticao' is distinct from 'true' then
     raise exception 'RECIBO_NAO_RECONCILIADO: %',r;
+  end if;
+  r := public.ficha_pedir_fixture(jsonb_build_object('request_id',gen_random_uuid(),
+    'paciente_id',x.paciente,'turno_id',alvo,'registro_id',alvo,'versao',1),'api.consultar_ficha_plantao');
+  if r#>>'{dados,ficha,versao}' is distinct from '1' then
+    raise exception 'VERSAO_PUBLICADA_NAO_PROJETADA: %',r;
+  end if;
+  if has_function_privilege('authenticated',
+       'operacao.projetar_ficha_plantao(uuid,uuid,uuid,integer)','EXECUTE')
+     or has_function_privilege('anon',
+       'operacao.projetar_ficha_plantao(uuid,uuid,uuid,integer)','EXECUTE') then
+    raise exception 'PROJECAO_HISTORICA_COM_ACESSO_DIRETO';
+  end if;
+  perform public.acessos_claims_fixture(x.familiar,x.familiar_sid,'password');
+  r := public.ficha_pedir_fixture(jsonb_build_object('request_id',gen_random_uuid(),
+    'paciente_id',x.paciente,'turno_id',alvo,'registro_id',alvo,'versao',1),'api.consultar_ficha_plantao');
+  if r#>>'{erro,codigo}' is distinct from 'sem_permissao' or r ? 'dados' then
+    raise exception 'HISTORICO_EXPOSTO_A_FAMILIA: %',r;
   end if;
   if exists(select 1 from cadastro.turno_execucao_registro where turno_id=alvo) then
     raise exception 'TEXTO_GEROU_EVENTO_ESTRUTURADO';

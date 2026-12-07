@@ -1,5 +1,6 @@
 import { chaveIdempotenciaSchema, uuidSchema } from '../../../packages/contracts/src/comum.ts';
 import {
+  cifraRascunhoFichaSchema,
   conteudoFichaPlantaoSchema,
   respostaFichaPlantaoPrivadaSchema,
   submissaoFichaPlantaoSchema,
@@ -7,6 +8,7 @@ import {
   rascunhoFichaPlantaoSchema,
   type ConteudoFichaPlantao,
 } from '../../../packages/contracts/src/ficha-plantao.ts';
+import { consultaFichaPlantaoSchema } from '../../../packages/contracts/src/ficha-plantao-http.ts';
 import type {
   FichaPlantaoProjetada,
   PendenciaPlantaoHttp,
@@ -69,7 +71,7 @@ type Autorizacao =
   | { estado: 'nao_autenticado' | 'sem_permissao' | 'servico_indisponivel' };
 
 export type ComandoFichaPlantao =
-  | { operacao: 'consultar'; paciente_id: string; turno_id: string }
+  | { operacao: 'consultar'; paciente_id: string; turno_id: string; versao?: number }
   | { operacao: 'pendencias'; paciente_id: string }
   | { operacao: 'rascunho_ler'; paciente_id: string; turno_id: string }
   | { operacao: 'rascunho_salvar'; paciente_id: string; corpo: unknown }
@@ -191,7 +193,13 @@ export async function operarFichaPlantaoNativa(
       // A ficha é uma por plantão: o registro dela é o próprio turno.
       if (comando.operacao === 'consultar') {
         registroId = turnoId;
-        Object.assign(entrada, { registro_id: registroId });
+        const consulta = consultaFichaPlantaoSchema.safeParse({ versao: comando.versao });
+        if (!consulta.success) return erro('entrada_invalida');
+        Object.assign(
+          entrada,
+          { registro_id: registroId },
+          consulta.data.versao === undefined ? {} : consulta.data,
+        );
       }
     } else if (comando.operacao === 'rascunho_salvar') {
       const corpo = rascunhoFichaPlantaoSchema.safeParse(comando.corpo);
@@ -206,17 +214,12 @@ export async function operarFichaPlantaoNativa(
         formato: 1,
       };
       const texto = JSON.stringify(corpo.data.conteudo);
-      if (new TextEncoder().encode(texto).length > 20_000) return erro('entrada_invalida');
       Object.assign(entrada, {
         turno_id: turnoId,
         id: linha,
-        ...(corpo.data.rascunho_esperado !== undefined
-          ? { rascunho_esperado: corpo.data.rascunho_esperado }
-          : {}),
-        ...(corpo.data.versao_ficha_esperada !== undefined
-          ? { versao_ficha_esperada: corpo.data.versao_ficha_esperada }
-          : {}),
-        conteudo: campoCifradoSchema.parse(await portas.cifra.cifrar(texto, aad)),
+        rascunho_esperado: corpo.data.rascunho_esperado,
+        versao_ficha_esperada: corpo.data.versao_ficha_esperada,
+        conteudo: cifraRascunhoFichaSchema.parse(await portas.cifra.cifrar(texto, aad)),
         aad: { conteudo: aad },
       });
     } else if (comando.operacao === 'submeter') {
@@ -331,8 +334,8 @@ export async function operarFichaPlantaoNativa(
           registro_id: registroId,
           versao_esperada: dados.versao_esperada,
           conteudo: dados.conteudo,
-          campos_extras_catalogo: dados.campos_extras_catalogo ?? null,
-          rascunho_esperado: dados.rascunho_esperado ?? null,
+          campos_extras_catalogo: dados.campos_extras_catalogo,
+          rascunho_esperado: dados.rascunho_esperado,
           motivo: dados.motivo ?? null,
         }),
       );
@@ -345,21 +348,10 @@ export async function operarFichaPlantaoNativa(
         versao_esperada: dados.versao_esperada,
         conteudo,
         ...(pendencias.length ? { pendencias } : {}),
-        // Retrato id->versão do modelo: o banco o revalida sob `for share` e recusa com
-        // conflito quando o catálogo mudou. Vai só quando há resposta a revalidar.
-        ...(dados.rascunho_esperado !== undefined
-          ? { rascunho_esperado: dados.rascunho_esperado }
-          : {}),
-        ...(dados.campos_extras_catalogo !== undefined
-          ? {
-              campos_extras_catalogo: Object.fromEntries(
-                Object.entries(dados.campos_extras_catalogo ?? {}).map(([id, v]) => [
-                  id.toLowerCase(),
-                  v,
-                ]),
-              ),
-            }
-          : {}),
+        rascunho_esperado: dados.rascunho_esperado,
+        campos_extras_catalogo: Object.fromEntries(
+          Object.entries(dados.campos_extras_catalogo).map(([id, v]) => [id.toLowerCase(), v]),
+        ),
         ...(dados.motivo === undefined
           ? {}
           : {
@@ -457,7 +449,10 @@ export async function operarFichaPlantaoNativa(
       if (
         f.paciente_id.toLowerCase() !== pacienteId ||
         (registroId !== undefined && f.registro_id.toLowerCase() !== registroId) ||
-        (turnoId !== undefined && f.turno_id.toLowerCase() !== turnoId)
+        (turnoId !== undefined && f.turno_id.toLowerCase() !== turnoId) ||
+        (comando.operacao === 'consultar' &&
+          comando.versao !== undefined &&
+          comando.versao !== f.versao)
       )
         throw new Error('Ficha incompatível com o pedido.');
       const linha = await idLinhaFichaPlantao(TABELA_FICHA, f.registro_id, f.versao);

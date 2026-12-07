@@ -100,6 +100,7 @@ const submissao = (respostas: unknown, snapshot: Record<string, number> | undefi
     turno_id: turno,
     registro_id: turno,
     versao_esperada: 0,
+    rascunho_esperado: null,
     conteudo: { respostas },
     ...(snapshot === undefined ? {} : { campos_extras_catalogo: snapshot }),
   },

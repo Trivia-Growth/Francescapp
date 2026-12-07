@@ -40,6 +40,39 @@ recebeu 403 ao abrir, publicar ou consultar a ficha pelo caso sem vínculo. A ca
 o rascunho recuperado. As rotas auxiliares de financeiro, avisos e lembretes retornaram
 503 ou 404 na fixture.
 
+## Correções da revisão de `75dc52a5`
+
+Rascunho e publicação usam o mesmo limite de 64 KiB de conteúdo serializado e 4.000
+caracteres por texto. O limite de cifra ampliado vale somente para o rascunho da ficha.
+A recarga compara os campos divergentes sem adotar a revisão remota até a escolha.
+O salvamento fica suspenso durante a comparação. A publicação exige os campos ativos e
+obrigatórios sob o mesmo lock do modelo. O servidor devolve a recusa da transação como
+HTTP 422. Rascunhos incompletos continuam permitidos.
+
+A autora pode consultar o próprio rascunho após encerrar o turno. O histórico usa o papel
+gravado e conserva período e indicação de abertura retroativa nas novas versões.
+O período histórico pode estar indisponível em versões anteriores à migração. O botão
+de resolução continua disponível após o encerramento e respeita a autorização vigente.
+
+A repetição de `DIARIO_AT_CONECTADO_OK` (saída 0) usou Chromium e a pilha descartável com
+Auth, PostgREST, Edge Deno e Supavisor. A jornada em 390 px gravou quatro narrativas e duas
+pendências acima dos antigos 20 kB e mostrou o aviso ao exceder 64 KiB. Uma publicação
+direta sem campos obrigatórios recebeu 422 antes de criar versão. Duas abas do Chromium
+gravaram conteúdo divergente. Depois do 409, a comparação mostrou os dois textos e
+o rascunho remoto continuou íntegro até a escolha. A publicação
+com Encaminhamentos vazio e a confirmação pelo recibo passaram. Depois de corrigir e
+encerrar, a AT recuperou o rascunho ainda inédito, abriu a versão 1 com o papel desativado
+e resolveu uma pendência. O perfil administrativo vinculado recebeu 403 na resolução e
+a AT sem vínculo recebeu 403 na consulta histórica. Largura conferida e capturas atualizadas
+em [390 px](capturas/diario-at-390.png) e [1440 px](capturas/diario-at-1440.png).
+
+A suíte SQL verificou diretamente leitura autorizada de uma versão, recusa ao familiar,
+recusa de publicação incompleta, rascunho parcial e os controles anteriores de perfil,
+vínculo e revogação. Familiar e revogação foram exercitados no banco nesta matriz.
+`FFCM_BANCO_PARALELO=1 pnpm run verificar:banco` passou a suíte afetada (1/1) e aplicou as
+três migrações da F3 no esquema de produção restaurado localmente. O Vitest passou
+67 testes afetados em sete arquivos. A validação OpenSpec e `pnpm run verificar:rapido` passaram.
+
 Para repetir na worktree, com Node e dependências do projeto:
 
 ```bash
@@ -59,5 +92,5 @@ scripts/local/com-trava.sh testes scripts/local/guarda-local.sh node --experimen
 ```
 
 A bancada usa a pessoa fictícia 2 do lote `sessao` como AT, a pessoa fictícia 1 como
-Administradora e encerra o slot descartável ao sair. A segunda revisão independente,
+Administradora e encerra o slot descartável ao sair. A reverificação das correções,
 o selo e a ativação seguem pendentes no PR #331. Nenhuma operação em produção.
