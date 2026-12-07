@@ -22,6 +22,7 @@ export type PropsHoje = Pick<
   | 'acessoPerdido'
   | 'compromissos'
   | 'meusCasos'
+  | 'minhasTarefas'
   | 'lembretesDeRevisao'
 > & {
   contato?: PortasContato;

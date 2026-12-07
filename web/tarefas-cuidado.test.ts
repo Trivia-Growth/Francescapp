@@ -34,10 +34,9 @@ it.each([401, 403])('remove rascunho antes de informar perda de acesso %s', asyn
   );
   await vi.waitFor(() => expect(raiz.querySelector('form')).not.toBeNull());
   const inputs = raiz.querySelectorAll('form input');
-  const [descricao, responsavel, prazo] = inputs;
-  if (!descricao || !responsavel || !prazo) throw new Error('Campos ausentes');
+  const [descricao, prazo] = inputs;
+  if (!descricao || !prazo) throw new Error('Campos ausentes');
   descricao.value = 'Dado fictício';
-  responsavel.value = 'Equipe';
   prazo.value = '2026-12-01';
   raiz.querySelector('form')?.requestSubmit();
   await vi.waitFor(() => expect(acessoPerdido).toHaveBeenCalledOnce());

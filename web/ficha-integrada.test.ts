@@ -251,6 +251,7 @@ it.each([
       'Saúde',
       'Plano de crise',
       'Execução e relatórios',
+      'Tarefas',
       'Escala de turnos',
       'Cadastro',
       'Gestão do caso',

@@ -877,7 +877,7 @@ export function TelaVisaoCaso({
                             <li key={tarefa_id}>
                               <strong>{tarefa.descricao}</strong>
                               <span className="text-meta text-sistema-texto-secundario">
-                                {tarefa.responsavel} · Prazo:{' '}
+                                {tarefa.responsavel ? `${tarefa.responsavel} · ` : ''}Prazo:{' '}
                                 <time dateTime={tarefa.prazo}>{dataCivil(tarefa.prazo)}</time>
                               </span>
                               <MarcaEstado tom="suave" className="justify-self-start">

@@ -5,11 +5,13 @@ import { consultarDisponibilidadeTarefaCuidado } from '../../../netlify/function
 import { decidirServicoAtivo } from '../_shared/edge/ambiente-isolate.ts';
 import { respostaDeErroEdge } from '../_shared/edge/erro-edge.ts';
 import type { ContextoDeAtendimentoEdge } from '../_shared/edge/funcao-edge.ts';
+import { criarRotaTarefaAtribuicao, ehRotaTarefaAtribuicao } from '../api/tarefa-atribuicao.ts';
 
 /** Atendimento de `tarefas-cuidado` sem a borda e sem `Deno.serve`, para que a função de domínio e a
  * agregadora `api` (design E11) usem o mesmo código. */
 
 let entrada: ReturnType<typeof criarEntradaTarefaCuidadoNativa> | undefined;
+let atribuicao: ((request: Request) => Promise<Response>) | undefined;
 let dependencias: ReturnType<typeof configurarDependenciasEdge> | undefined;
 
 export async function atender(
@@ -23,6 +25,11 @@ export async function atender(
     return respostaDeErroEdge('configuracao_indisponivel');
   }
   const configuradas = dependencias;
+  // Tarefas por conta (06/12/2026): as atribuições do caso, com RPC e interruptor próprios.
+  if (ehRotaTarefaAtribuicao(request.url)) {
+    atribuicao ??= criarRotaTarefaAtribuicao(fonte);
+    return atribuicao(request);
+  }
   if (new URL(request.url).pathname.endsWith('/tarefas/disponibilidade'))
     // Disponibilidade só pelo banco, padrão desligado: idêntico à rota Netlify.
     return consultarDisponibilidadeTarefaCuidado(request, configuradas, async () => {

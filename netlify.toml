@@ -320,6 +320,14 @@
   headers = { x-region = "sa-east-1" }
 
 [[redirects]]
+  from = "/api/pacientes/:paciente_id/tarefas/responsaveis"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/pacientes/:paciente_id/tarefas/responsaveis"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_PREFIXO_1A5AAB6D08CF292E7F191CB7"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
   from = "/api/pacientes"
   to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/pacientes"
   status = 200
@@ -1242,6 +1250,14 @@
 [[redirects]]
   from = "/api/meus-casos"
   to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/meus-casos"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_PREFIXO_534701812B43AD39CC6333E5"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/meus-casos/*"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/meus-casos/:splat"
   status = 200
   force = true
   signed = "NETLIFY_ASSINATURA_PREFIXO_534701812B43AD39CC6333E5"
