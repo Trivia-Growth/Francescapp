@@ -29,7 +29,10 @@ export type SecaoAnamnese = {
 };
 
 /** Valida dados externos antes de calcular pendências; não valida critérios clínicos. */
-export function validarSecoesAnamnese(entrada: unknown): SecaoAnamnese[] {
+export function validarSecoesAnamnese(
+  entrada: unknown,
+  { incluirOrigem = true } = {},
+): SecaoAnamnese[] {
   const invalida = (): never => {
     throw new Error('Anamnese inválida.');
   };
@@ -73,7 +76,7 @@ export function validarSecoesAnamnese(entrada: unknown): SecaoAnamnese[] {
             valor: texto(resposta.valor),
             fonte: texto(resposta.fonte),
             data: data(resposta.data),
-            ...(resposta.origem_pre_anamnese === undefined
+            ...(!incluirOrigem || resposta.origem_pre_anamnese === undefined
               ? {}
               : {
                   origem_pre_anamnese: origemPreAnamneseSchema.parse(resposta.origem_pre_anamnese),
@@ -95,15 +98,17 @@ export function validarSecoesAnamnese(entrada: unknown): SecaoAnamnese[] {
   });
 }
 
-/** Aplica a mesma validação e normalização do domínio na fronteira HTTP. */
-export const secoesAnamneseSchema = z.unknown().transform((entrada, ctx) => {
-  try {
-    return validarSecoesAnamnese(entrada);
-  } catch {
-    ctx.addIssue({ code: 'custom', message: 'Anamnese inválida.' });
-    return z.NEVER;
-  }
-});
+const esquemaSecoesAnamnese = (incluirOrigem: boolean) =>
+  z.unknown().transform((entrada, ctx) => {
+    try {
+      return validarSecoesAnamnese(entrada, { incluirOrigem });
+    } catch {
+      ctx.addIssue({ code: 'custom', message: 'Anamnese inválida.' });
+      return z.NEVER;
+    }
+  });
+
+export const secoesAnamneseSchema = esquemaSecoesAnamnese(true);
 
 const versaoAnamneseSchema = z.number().int().min(0).max(2_147_483_647);
 
@@ -115,7 +120,8 @@ export const consultarHistoricoAnamneseSchema = z
 export const salvarAnamneseSchema = z
   .object({
     versao_esperada: versaoAnamneseSchema.max(2_147_483_646),
-    secoes: secoesAnamneseSchema,
+    // A origem persistida é derivada pelo servidor.
+    secoes: esquemaSecoesAnamnese(false),
   })
   .strict();
 

@@ -77,6 +77,42 @@ describe('composição interna da anamnese', () => {
       session_id,
     });
   });
+  it.each(['gravar', 'incorporar_pre_anamnese'] as const)(
+    'grava a origem inicial somente no comando interno de incorporação (%s)',
+    async (operacao) => {
+      const origem = { relato_id: 'd0000000-0000-4000-8000-000000000004', versao: 1 };
+      const resposta = {
+        campo: 'Motivo da procura',
+        estado: 'informado',
+        valor: 'Relato fictício',
+        fonte: 'Família',
+        data: '2026-12-07',
+      };
+      const secao = { id: 'Relatos da família', camposEsperados: [] };
+      const resultado = await operarAnamneseNativa(
+        request(),
+        {
+          operacao,
+          paciente_id,
+          versao_esperada: 0,
+          secoes: [{ ...secao, respostas: [{ ...resposta, origem_pre_anamnese: origem }] }],
+        },
+        portas(),
+      );
+      if (!resultado.ok) throw new Error('Gravação recusada.');
+      expect(resultado.dados).toEqual({
+        versao: 1,
+        secoes: [
+          {
+            ...secao,
+            respostas: [
+              operacao === 'gravar' ? resposta : { ...resposta, origem_pre_anamnese: origem },
+            ],
+          },
+        ],
+      });
+    },
+  );
   it('mantém digest lógico em tentativas e aceita versão original em repetição', async () => {
     const deps = portas();
     let primeira: Record<string, unknown> | undefined;

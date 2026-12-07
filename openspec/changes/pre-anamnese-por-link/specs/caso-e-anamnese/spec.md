@@ -26,6 +26,12 @@ Na fase Inicial, o produto SHALL permitir que o CM responsável do caso, com ses
 - **AND** a tela identifica a incorporação pelo relato que a originou e sinaliza uma substituição ao reabrir o relato anterior
 - **AND** uma edição concorrente da Anamnese exige revisão sobre a versão atual.
 
+#### Scenario: Edição comum após incorporar um relato
+
+- **WHEN** alguém com permissão edita a Anamnese sem passar pela revisão explícita da pré-anamnese
+- **THEN** o servidor preserva a origem de uma resposta familiar apenas se o mesmo campo continuar intacto na versão esperada
+- **AND** o PATCH SHALL descartar referências de origem declaradas pelo cliente e o histórico conserva o texto e a origem das versões anteriores.
+
 #### Scenario: Anamnese indisponível e pré-anamnese disponível
 
 - **WHEN** o interruptor vigente da Anamnese está desligado e a pré-anamnese continua disponível

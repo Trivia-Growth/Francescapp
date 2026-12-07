@@ -6,9 +6,12 @@ import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { setTimeout as esperar } from 'node:timers/promises';
 import { chromium, expect } from '@playwright/test';
+import { abrirAnamnese } from '../../netlify/functions/_shared/anamnese-nativa.ts';
 import {
   caminhoPreAnamneseCm,
   caminhoPreAnamnesePublica,
+  rotulosPreAnamnese,
+  secaoRelatoFamiliar,
 } from '../../packages/contracts/src/pre-anamnese.ts';
 import { criarCifraAutenticada } from '../../supabase/functions/_shared/cifra-autenticada.ts';
 import { criarSessaoFicticia } from '../paridade-edge/sessao-ficticia.ts';
@@ -73,20 +76,38 @@ const nome = await cifra.cifrar('Lara Exemplo', {
 });
 const idAnamnese = '40000000-0000-4000-8000-000000000131';
 const registroProfissional = 'A equipe já acompanha a transição para a rotina em casa.';
+const tratamentoProfissional = 'A equipe registrou acompanhamento de fisioterapia.';
+const vinculosProfissionais = 'A tia participa de parte dos encontros.';
+const vinculosSemCorrespondencia = 'Este campo trata da equipe contratada.';
+const respostaProfissional = (campo, valor) => ({
+  campo,
+  valor,
+  estado: 'informado',
+  fonte: 'Entrevista inicial da equipe',
+  data: '2026-12-07',
+});
 const anamneseInicial = await cifra.cifrar(
   JSON.stringify([
+    // A mesma palavra em outra seção não deve aparecer como vínculo familiar.
+    {
+      id: 'Organização do atendimento',
+      camposEsperados: ['Vínculos'],
+      respostas: [respostaProfissional('Vínculos', vinculosSemCorrespondencia)],
+    },
     {
       id: 'Motivo e expectativa',
       camposEsperados: ['O que trouxe a família'],
-      respostas: [
-        {
-          campo: 'O que trouxe a família',
-          estado: 'informado',
-          valor: registroProfissional,
-          fonte: 'Entrevista inicial da equipe',
-          data: '2026-12-07',
-        },
-      ],
+      respostas: [respostaProfissional('O que trouxe a família', registroProfissional)],
+    },
+    {
+      id: 'História clínica',
+      camposEsperados: ['Tratamentos'],
+      respostas: [respostaProfissional('Tratamentos', tratamentoProfissional)],
+    },
+    {
+      id: 'Família e ambiente',
+      camposEsperados: ['Vínculos'],
+      respostas: [respostaProfissional('Vínculos', vinculosProfissionais)],
     },
   ]),
   {
@@ -113,7 +134,8 @@ sql(`
   insert into cadastro.acompanhamento_caso(id,paciente_id,versao,situacao,responsavel_usuario_id,auditoria_id,ator_usuario_id)
     select gen_random_uuid(),'${caso}',1,'ativo','${pessoa(cm)}',id,'${pessoa(cm)}' from ev;
   insert into identidade.configuracao_sistema(id,chave,valor,tipo,rotulo,exposicao)
-    values(gen_random_uuid(),'ffcm.anamnese.ativa','true','booleano','Prova da Anamnese','servidor')
+    values(gen_random_uuid(),'ffcm.anamnese.ativa','true','booleano','Prova da Anamnese','servidor'),
+      (gen_random_uuid(),'ffcm.anamnese.historico_ativo','true','booleano','Prova do histórico','servidor')
     on conflict(chave) do update set valor='true';
   commit;
 `);
@@ -121,15 +143,33 @@ sql(`
 const contaCm = await criarSessaoFicticia({ supabaseUrl, anon, segredoJwt }, cm, { fluxo });
 const contaAdm = await criarSessaoFicticia({ supabaseUrl, anon, segredoJwt }, 1, { fluxo });
 const rotaCm = (id) => caminhoPreAnamneseCm.replace(':paciente_id', id);
+const rotaAnamnese = `${origem}/api/pacientes/${caso}/anamnese`;
+const sessaoCm = { Cookie: contaCm.cabecalhoCookie, 'X-Sessao': sessao(cm), 'X-Fluxo': fluxo };
+const consultarAnamnese = (sufixo = '') =>
+  fetch(`${rotaAnamnese}${sufixo}`, { headers: sessaoCm, signal: AbortSignal.timeout(5000) });
+const editarAnamnese = (versao_esperada, secoes, chave = crypto.randomUUID()) =>
+  fetch(rotaAnamnese, {
+    method: 'PATCH',
+    headers: {
+      ...sessaoCm,
+      Origin: origem,
+      'Content-Type': 'application/json',
+      'X-Chave-Idempotencia': chave,
+    },
+    body: JSON.stringify({ versao_esperada, secoes }),
+    signal: AbortSignal.timeout(20_000),
+  });
+const campoFamiliar = (anamnese, campo) =>
+  anamnese.secoes
+    .find((secao) => secao.id === secaoRelatoFamiliar)
+    ?.respostas.find((resposta) => resposta.campo === rotulosPreAnamnese[campo]);
+
 async function aguardarAnamnese(status) {
   // O catálogo de configuração é compartilhado entre as rotas, com janela de 30 s por isolate.
   await expect
     .poll(
       async () => {
-        const resposta = await fetch(`${origem}/api/pacientes/${caso}/anamnese`, {
-          headers: { Cookie: contaCm.cabecalhoCookie, 'X-Sessao': sessao(cm), 'X-Fluxo': fluxo },
-          signal: AbortSignal.timeout(5000),
-        });
+        const resposta = await consultarAnamnese();
         await resposta.body?.cancel();
         return resposta.status;
       },
@@ -296,6 +336,8 @@ try {
     await expect(formulario.getByRole('heading', { name: 'Quem está respondendo?' })).toBeVisible();
     assert.equal(new URL(formulario.url()).hash, '');
     await expect(formulario.getByText('Lara Exemplo')).toHaveCount(0);
+    await expect(formulario.getByText(tratamentoProfissional)).toHaveCount(0);
+    await expect(formulario.getByText(vinculosProfissionais)).toHaveCount(0);
     await formulario.getByLabel('Seu nome').fill('Marta Exemplo');
     await formulario.getByLabel('Sua relação com a pessoa atendida').selectOption('familiar');
     const continuar = formulario.getByRole('button', { name: 'Continuar', exact: true });
@@ -307,7 +349,11 @@ try {
     await formulario.screenshot({ path: join(evidencias, `familia-${width}.png`) });
     if (width === 390) {
       await formulario.getByRole('textbox').fill('Apoio para a adaptação em casa.');
-      for (let passo = 0; passo < 9; passo++) await continuar.click();
+      for (let passo = 0; passo < 9; passo++) {
+        if (passo === 5) await formulario.getByRole('textbox').fill('Faz fisioterapia.');
+        if (passo === 6) await formulario.getByRole('textbox').fill('A avó participa do cuidado.');
+        await continuar.click();
+      }
       await expect(
         formulario.getByRole('heading', { name: 'Confira suas respostas' }),
       ).toBeVisible();
@@ -315,6 +361,14 @@ try {
       await expect(formulario.getByRole('heading', { name: 'Respostas enviadas' })).toBeVisible({
         timeout: 15_000,
       });
+      await formulario.reload();
+      await expect(formulario.getByText(/^Este link não está disponível/)).toBeVisible();
+      const reaberto = await familia.newPage();
+      await reaberto.goto(endereco);
+      await expect(reaberto.getByText(/^Este link não está disponível/)).toBeVisible();
+      await expect(reaberto.getByRole('textbox')).toHaveCount(0);
+      await expect(reaberto.getByText('Lara Exemplo')).toHaveCount(0);
+      await expect(reaberto.getByText(tratamentoProfissional)).toHaveCount(0);
     }
     await familia.close();
   }
@@ -322,6 +376,11 @@ try {
   await painel.getByRole('button', { name: 'Atualizar relatos' }).click();
   await painel.getByRole('button', { name: /^Relato de/ }).click();
   await expect(painel.getByText('Apoio para a adaptação em casa.')).toHaveCount(0);
+  await painel.getByLabel('Resposta para revisar').selectOption('saude');
+  await expect(painel.getByText(tratamentoProfissional, { exact: true })).toBeVisible();
+  await painel.getByLabel('Resposta para revisar').selectOption('relacoes');
+  await expect(painel.getByText(vinculosProfissionais, { exact: true })).toBeVisible();
+  await expect(painel.getByText(vinculosSemCorrespondencia, { exact: true })).toHaveCount(0);
   await painel.getByLabel('Resposta para revisar').selectOption('motivo');
   const relatoOriginal = painel
     .getByRole('paragraph')
@@ -336,7 +395,8 @@ try {
   await anamneseCelular.goto(`${origem}/#paciente/${caso}/anamnese`);
   const painelCelular = anamneseCelular.getByRole('region', { name: 'Pré-anamnese', exact: true });
   await painelCelular.getByRole('button', { name: /^Relato de/ }).click();
-  await painelCelular.getByLabel('Resposta para revisar').selectOption('motivo');
+  await painelCelular.getByLabel('Resposta para revisar').selectOption('saude');
+  await expect(painelCelular.getByText(tratamentoProfissional, { exact: true })).toBeVisible();
   await anamneseCelular.screenshot({ path: join(evidencias, 'cm-390.png') });
   await cmCelular.close();
 
@@ -354,16 +414,120 @@ try {
 
   const [primeiro] = (await sucesso(await agir('listar'), 'lista dos relatos')).links;
   assert.ok(primeiro?.recebido_em);
+  const esperada = { relato_id: primeiro.id, versao: 1 };
+  const versaoRevisada = await sucesso(await consultarAnamnese(), 'recarga após revisão');
+  assert.equal(versaoRevisada.versao, 3);
+  const incorporacao = campoFamiliar(versaoRevisada, 'motivo');
+  const identificacao = campoFamiliar(versaoRevisada, 'identificacao');
+  assert.deepEqual(incorporacao.origem_pre_anamnese, esperada);
+  assert.deepEqual(identificacao.origem_pre_anamnese, esperada);
+
+  // O PATCH pode gravar texto livre, mas só a revisão explícita pode atribuí-lo a um relato.
+  const secoesEditadas = structuredClone(versaoRevisada.secoes);
+  const motivoEditavel = campoFamiliar({ secoes: secoesEditadas }, 'motivo');
+  motivoEditavel.origem_pre_anamnese = { relato_id: descartado.id, versao: 1 };
+  campoFamiliar({ secoes: secoesEditadas }, 'identificacao').origem_pre_anamnese = undefined;
+  const novoCampo = {
+    estado: 'informado',
+    fonte: identificacao.fonte,
+    data: identificacao.data,
+    campo: rotulosPreAnamnese.saude,
+    valor: 'Nota fictícia registrada na edição comum.',
+  };
+  secoesEditadas
+    .find((secao) => secao.id === secaoRelatoFamiliar)
+    .respostas.push({ ...novoCampo, origem_pre_anamnese: esperada });
+  const chave = crypto.randomUUID();
+  const preservada = await sucesso(
+    await editarAnamnese(versaoRevisada.versao, secoesEditadas, chave),
+    'edição sem alteração da resposta incorporada',
+  );
+  assert.equal(preservada.versao, 4);
+  assert.deepEqual(campoFamiliar(preservada, 'motivo'), incorporacao);
+  assert.deepEqual(campoFamiliar(preservada, 'identificacao'), identificacao);
+  assert.deepEqual(campoFamiliar(preservada, 'saude'), novoCampo);
+  assert.deepEqual(
+    await sucesso(
+      await editarAnamnese(versaoRevisada.versao, secoesEditadas, chave),
+      'repetição da edição na versão anterior',
+    ),
+    preservada,
+  );
+
+  const alteracoes = structuredClone(preservada.secoes);
+  const substituida = 'Anotação profissional que substitui a incorporação anterior.';
+  campoFamiliar({ secoes: alteracoes }, 'motivo').valor = substituida;
+  const alterada = await sucesso(
+    await editarAnamnese(preservada.versao, alteracoes),
+    'resposta incorporada alterada com origem antiga no corpo',
+  );
+  assert.equal(alterada.versao, 5);
+  assert.equal(campoFamiliar(alterada, 'motivo').valor, substituida);
+  assert.equal(campoFamiliar(alterada, 'motivo').origem_pre_anamnese, undefined);
+  assert.deepEqual(campoFamiliar(alterada, 'identificacao'), identificacao);
+  const desatualizada = await editarAnamnese(versaoRevisada.versao, secoesEditadas);
+  assert.equal(desatualizada.status, 409);
+  assert.equal((await desatualizada.json()).erro.codigo, 'conflito_versao');
+  assert.deepEqual(await sucesso(await consultarAnamnese(), 'recarga da edição comum'), alterada);
+  // A referência local mantém o wrapper de histórico sem grant a authenticated.
+  // Confira o histórico cifrado sob a fixture, com a mesma validação da leitura clínica.
+  assert.equal(
+    sql(
+      "select has_function_privilege('authenticated','api.historico_anamnese_privada(jsonb)','execute')",
+    ),
+    'f',
+  );
+  for (const anterior of [preservada, versaoRevisada]) {
+    const registro = JSON.parse(
+      sql(`select jsonb_build_object('paciente_id',paciente_id,'registro_id',id,
+        'versao',versao,'conteudo',conteudo_cifrado) from cadastro.anamnese_versao
+        where paciente_id='${caso}' and versao=${anterior.versao}`),
+    );
+    assert.deepEqual(await abrirAnamnese(caso, registro, cifra), anterior);
+  }
+  const historicoRestrito = await consultarAnamnese('/historico?antes_versao=5');
+  assert.equal(historicoRestrito.status, 503);
+  assert.equal((await historicoRestrito.json()).dados, undefined);
+
+  await anamnese.reload();
+  await painel.getByRole('button', { name: /^Relato de/ }).click();
+  await painel.getByLabel('Resposta para revisar').selectOption('motivo');
+  await expect(
+    painel.getByText('A incorporação deste relato foi substituída na Anamnese.'),
+  ).toBeVisible();
+  await expect(painel.getByText(substituida, { exact: true })).toHaveCount(0);
+  await expect(relatoOriginal).toBeVisible();
+  await painel.getByLabel('Resposta para revisar').selectOption('identificacao');
+  await expect(painel.getByText('Incorporação deste relato', { exact: true })).toBeVisible();
+  await painel.getByLabel('Resposta para revisar').selectOption('saude');
+  await expect(painel.getByRole('button', { name: 'Aceitar resposta' })).toBeVisible();
+
   sql("update identidade.configuracao_sistema set valor='false' where chave='ffcm.anamnese.ativa'");
-  await sucesso(await agir('listar'), 'gestão do link com Anamnese desligada');
-  const segundo = await sucesso(await agir('emitir'), 'nova emissão');
+  await aguardarAnamnese(503);
+  await sucesso(await agir('listar'), 'lista de links após propagação do interruptor');
+  const cancelar = await sucesso(await agir('emitir'), 'emissão com Anamnese desligada');
+  assert.deepEqual(
+    await sucesso(
+      await post(caminhoPreAnamnesePublica, { acao: 'validar', token: cancelar.token }),
+      'link público disponível com Anamnese desligada',
+    ),
+    { disponivel: true },
+  );
+  assert.deepEqual(
+    await sucesso(await agir('revogar', { id: cancelar.id }), 'revogação com Anamnese desligada'),
+    { revogado: true },
+  );
+  assert.equal(
+    (await post(caminhoPreAnamnesePublica, corpoFormulario(cancelar.token))).status,
+    404,
+  );
+  const segundo = await sucesso(await agir('emitir'), 'nova emissão com Anamnese desligada');
   const segundoTexto = 'Apoio para retomar as atividades na escola.';
   const duplicatas = await Promise.all([
     post(caminhoPreAnamnesePublica, corpoFormulario(segundo.token, segundoTexto)),
     post(caminhoPreAnamnesePublica, corpoFormulario(segundo.token, segundoTexto)),
   ]);
   assert.deepEqual(duplicatas.map((item) => item.status).sort(), [200, 404]);
-  await aguardarAnamnese(503);
   for (const acao of ['ler', 'revisar']) {
     const bloqueada = await agir(
       acao,
@@ -372,7 +536,7 @@ try {
         : {
             id: segundo.id,
             campo: 'motivo',
-            versao_esperada: 3,
+            versao_esperada: alterada.versao,
           },
     );
     const json = await bloqueada.json();
@@ -382,7 +546,7 @@ try {
   }
   assert.equal(
     sql(`select count(*) from cadastro.anamnese_versao where paciente_id='${caso}'`),
-    '3',
+    String(alterada.versao),
   );
   sql("update identidade.configuracao_sistema set valor='true' where chave='ffcm.anamnese.ativa'");
   await aguardarAnamnese(200);
@@ -396,6 +560,12 @@ try {
   await painel.getByRole('button', { name: 'Aceitar resposta' }).click();
   await expect(painel.getByText('Incorporação deste relato', { exact: true })).toBeVisible();
   await expect(painel.getByText(segundoTexto, { exact: true })).toHaveCount(2);
+  const revisadaNovamente = await sucesso(await consultarAnamnese(), 'recarga do segundo relato');
+  assert.equal(revisadaNovamente.versao, alterada.versao + 1);
+  assert.deepEqual(campoFamiliar(revisadaNovamente, 'motivo').origem_pre_anamnese, {
+    relato_id: segundo.id,
+    versao: 1,
+  });
   await relatosRecebidos.last().click();
   await painel.getByLabel('Resposta para revisar').selectOption('motivo');
   await expect(
@@ -435,7 +605,7 @@ try {
   );
   assert.equal(
     sql(`select count(*) from cadastro.anamnese_versao where paciente_id='${caso}'`),
-    '4',
+    String(revisadaNovamente.versao),
   );
   assert.equal(
     sql(
@@ -450,7 +620,7 @@ try {
     '0',
   );
   console.log(
-    'PRE_ANAMNESE_CONECTADA_OK: autorização HTTP, consumo concorrente, revisão e capturas 390/1440',
+    'PRE_ANAMNESE_CONECTADA_OK: autorização HTTP, F1, histórico, origem, revogação e capturas 390/1440',
   );
 } finally {
   await navegador.close();

@@ -109,7 +109,7 @@ it('não apresenta dados ou sucesso quando consulta falha', async () => {
 });
 
 it.each([false, true])(
-  'mantém a referência familiar só se o campo estiver intacto (edição: %s)',
+  'envia o campo sem metadados de origem no PATCH comum (edição: %s)',
   async (editar) => {
     const raiz = document.createElement('div');
     const origem = { relato_id: 'c5700000-0000-4000-8000-000000000001', versao: 1 };
@@ -153,9 +153,13 @@ it.each([false, true])(
       }
       raiz.querySelector('form')?.requestSubmit();
       await vi.waitFor(() => expect(salvarAnamnese).toHaveBeenCalledOnce());
-      expect(salvarAnamnese.mock.calls[0]?.[1].secoes[0].respostas[0].origem_pre_anamnese).toEqual(
-        editar ? undefined : origem,
-      );
+      expect(salvarAnamnese.mock.calls[0]?.[1].secoes[0].respostas[0]).toEqual({
+        campo: 'Motivo da procura',
+        estado: 'informado',
+        valor: editar ? 'Texto alterado na Anamnese' : 'Relato incorporado',
+        fonte: 'Família',
+        data: '2026-12-07',
+      });
     } finally {
       desmontar();
     }

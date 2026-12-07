@@ -70,6 +70,7 @@ A análise assume chaves do Vault e assinatura do proxy protegidas, criptografia
 4. Um cliente envia nome, texto ou formato inesperado para virar comando ou HTML. O esquema limita campos e a interface renderiza texto.
 5. Um visitante satura a rota para bloquear a entrega. Limites por IP na borda e teto compartilhado no banco contêm o impacto esperado.
 6. Alguém procura tokens ou conteúdo nos logs do gateway. O token não entra na URL de transporte, os resultados são genéricos e logs não registram corpo.
+7. Um profissional usa o PATCH comum para atribuir um texto a um relato sem passar pela revisão. O servidor descarta a origem fornecida pelo cliente e restaura a referência somente quando a resposta continua intacta na versão esperada. A origem criada na revisão permanece no histórico.
 
 ## Threat model table
 
@@ -81,6 +82,7 @@ A análise assume chaves do Vault e assinatura do proxy protegidas, criptografia
 | TM-004 | Internet | Token ou requisição | Enviar texto ou corpo grande | Execução de script ou consumo | Integridade, disponibilidade | CSP e React | Formulário novo | Esquemas estritos, teto de bytes, texto sem HTML | Baixa | Alta | Média |
 | TM-005 | Internet | Tráfego automatizado | Saturar | Indisponibilidade | Rota | Proxy assinado | Superfície pública | Limite no proxy e teto no banco, observar respostas 429 | Média | Média | Média |
 | TM-006 | Logs ou cliente | Acesso a metadados | Obter link/texto | Envio indevido ou exposição | Token, relato | Vault e auditoria | Capacidade em link | Fragmento removido, no-store/no-referrer, logs sem corpo | Baixa | Alta | Média |
+| TM-007 | Equipe | Permissão de editar a Anamnese | Forjar referência de incorporação pelo PATCH | Texto atribuído ao relato errado | Proveniência | Revisão atestada e versões no banco | O PATCH aceita edição de texto e fonte livre | Ler a versão esperada sob a sessão, preservar só respostas intactas e descartar origens declaradas | Média | Média | Média |
 
 ## Criticality calibration
 
@@ -92,6 +94,7 @@ Leitura pública de registros existentes ou incorporação em caso alheio seria 
 |---|---|---|
 | `supabase/migrations` | Grants, RLS, atomicidade, gate de CM | TM-002, TM-003 |
 | `supabase/functions/api` | Projeção pública, atestação e cifra | TM-001 a TM-006 |
+| `netlify/functions/_shared/anamnese-nativa.ts` | Origem carregada da versão esperada e persistência atestada | TM-007 |
 | `web` | Transporte do token, foco, saída de texto | TM-004, TM-006 |
 | `netlify.toml` | Assinatura, limite, cache e referrer | TM-005, TM-006 |
 

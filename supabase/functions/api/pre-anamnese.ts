@@ -310,7 +310,7 @@ export function criarRotaPreAnamnese(fonte: FonteDeConfiguracao) {
       const revisao = await comporAnamneseNativa(
         pedidoAnamnese,
         {
-          operacao: 'gravar',
+          operacao: 'incorporar_pre_anamnese',
           paciente_id: pacienteId,
           versao_esperada: comando.versao_esperada,
           secoes,

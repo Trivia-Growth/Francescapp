@@ -257,22 +257,7 @@ export function TelaAnamnese({
     const data = leitura(envelope.current, `anamnese-data-${entrada.id}`);
     if (estado !== 'informado') return { campo: entrada.campo, estado, fonte, data };
     const valor = leitura(envelope.current, `anamnese-valor-${entrada.id}`);
-    const inicial = entrada.inicial;
-    const origem =
-      inicial?.estado === 'informado' &&
-      inicial.valor === valor &&
-      inicial.fonte === fonte &&
-      inicial.data === data
-        ? inicial.origem_pre_anamnese
-        : undefined;
-    return {
-      campo: entrada.campo,
-      estado,
-      valor,
-      fonte,
-      data,
-      ...(origem ? { origem_pre_anamnese: origem } : {}),
-    };
+    return { campo: entrada.campo, estado, valor, fonte, data };
   }, []);
 
   /** O texto de pendências, recalculado lendo o DOM. Mantido numa referência para os

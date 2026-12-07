@@ -29,35 +29,67 @@ const formatarData = new Intl.DateTimeFormat('pt-BR', {
 });
 const data = (instante: string) => formatarData.format(new Date(instante));
 
-// Perguntas equivalentes do roteiro vigente e dos roteiros anteriores. O nome de uma
-// seção não estabelece correspondência, pois pode conter respostas de assuntos distintos.
-const perguntasEquivalentes: Readonly<Record<CampoPreAnamnese, readonly string[]>> = {
+// Pares do catálogo F1. Campos genéricos como "Vínculos" só correspondem na seção indicada.
+const roteiroF1: Readonly<Record<CampoPreAnamnese, readonly (readonly [string, string])[]>> = {
+  identificacao: [['Identificação e contexto', 'Identificação']],
+  motivo: [['Identificação e contexto', 'Demanda']],
+  encaminhamento: [['Identificação e contexto', 'Encaminhamento']],
+  historia: [],
+  potencialidades: [['Síntese e prioridades', 'Potencialidades']],
+  rotina: [
+    ['Funcionalidade', 'Organização'],
+    ['Funcionalidade', 'Autonomia'],
+    ['Funcionalidade', 'Suporte necessário'],
+  ],
+  saude: [['História clínica', 'Tratamentos']],
+  relacoes: [
+    ['Família e ambiente', 'Vínculos'],
+    ['Família e ambiente', 'Responsabilidades'],
+  ],
+  rede: [
+    ['Rede de cuidado', 'Profissionais'],
+    ['Rede de cuidado', 'Serviços'],
+  ],
+  expectativas: [
+    ['Identificação e contexto', 'Expectativas'],
+    ['Síntese e prioridades', 'Objetivos'],
+  ],
+};
+const perguntasAnteriores: Readonly<Record<CampoPreAnamnese, readonly string[]>> = {
   identificacao: ['Identificação da pessoa atendida', 'Nome da pessoa atendida'],
-  motivo: ['O que trouxe a família', 'Demanda', 'Demanda principal'],
-  encaminhamento: ['Encaminhamento', 'Origem do encaminhamento'],
+  motivo: ['O que trouxe a família', 'Demanda principal'],
+  encaminhamento: ['Origem do encaminhamento'],
   historia: ['Percurso até aqui', 'História da demanda até aqui'],
   potencialidades: ['Potencialidades', 'Pontos fortes e interesses', 'O que funciona bem'],
-  rotina: ['Como é um dia típico', 'Rotina e autonomia', 'Rotina diária'],
-  saude: ['História clínica', 'Acompanhamentos médicos em curso', 'Acompanhamentos anteriores'],
+  rotina: ['Como é um dia típico', 'Rotina diária'],
+  saude: ['Acompanhamentos médicos em curso', 'Acompanhamentos anteriores'],
   relacoes: ['Vínculos familiares', 'Com quem se vincula'],
-  rede: ['Rede de cuidado', 'Rede de apoio e serviços'],
-  expectativas: ['O que esperam do acompanhamento', 'Expectativas'],
+  rede: ['Rede de apoio e serviços'],
+  expectativas: ['O que esperam do acompanhamento'],
 };
 const normalizarPergunta = (texto: string) =>
   texto.normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase();
 
-function respostaProfissional(secoes: readonly SecaoAnamnese[], campo: CampoPreAnamnese) {
-  const respostas = secoes
-    .filter((secao) => secao.id !== secaoRelatoFamiliar)
-    .flatMap((secao) => secao.respostas)
-    .filter((resposta) => resposta.estado !== 'pendente');
-  for (const pergunta of [rotulosPreAnamnese[campo], ...perguntasEquivalentes[campo]]) {
-    const correspondente = respostas.find(
-      (resposta) => normalizarPergunta(resposta.campo) === normalizarPergunta(pergunta),
+function respostasProfissionais(secoes: readonly SecaoAnamnese[], campo: CampoPreAnamnese) {
+  const profissionais = secoes.filter((secao) => secao.id !== secaoRelatoFamiliar);
+  const atuais = roteiroF1[campo].flatMap(([secao, pergunta]) => {
+    const resposta = profissionais
+      .find((item) => normalizarPergunta(item.id) === normalizarPergunta(secao))
+      ?.respostas.find((item) => normalizarPergunta(item.campo) === normalizarPergunta(pergunta));
+    return resposta && resposta.estado !== 'pendente' ? [resposta] : [];
+  });
+  if (atuais.length) return atuais;
+
+  const respostas = profissionais.flatMap((secao) => secao.respostas);
+  for (const pergunta of [rotulosPreAnamnese[campo], ...perguntasAnteriores[campo]]) {
+    const resposta = respostas.find(
+      (item) =>
+        item.estado !== 'pendente' &&
+        normalizarPergunta(item.campo) === normalizarPergunta(pergunta),
     );
-    if (correspondente) return correspondente;
+    if (resposta && resposta.estado !== 'pendente') return [resposta];
   }
-  return undefined;
+  return [];
 }
 
 export function PainelPreAnamnese({
@@ -120,7 +152,7 @@ export function PainelPreAnamnese({
   );
   const recebidos = links?.filter((link) => link.recebido_em !== null) ?? [];
   const original = relato?.relato.respostas[campo];
-  const profissional = relato ? respostaProfissional(secoes, campo) : undefined;
+  const profissionais = relato ? respostasProfissionais(secoes, campo) : [];
   const vigente = secoes
     .find((secao) => secao.id === secaoRelatoFamiliar)
     ?.respostas.find((resposta) => resposta.campo === rotulosPreAnamnese[campo]);
@@ -128,6 +160,7 @@ export function PainelPreAnamnese({
   const incorporado = relato?.campos_revisados.includes(campo);
   const incorporacaoDesteRelato =
     relato &&
+    incorporado &&
     vigente?.estado === 'informado' &&
     vigente.origem_pre_anamnese?.relato_id === relato.id &&
     vigente.origem_pre_anamnese?.versao === relato.versao
@@ -351,20 +384,22 @@ export function PainelPreAnamnese({
             </div>
             <div className="grid min-w-0 gap-sistema-2">
               <p className="m-0 text-item">Anamnese</p>
-              {profissional ? (
-                <div className="grid gap-sistema-1">
-                  <p className="m-0 text-meta">{profissional.campo}</p>
-                  <p className="m-0 whitespace-pre-wrap wrap-anywhere">
-                    {profissional.estado === 'informado'
-                      ? profissional.valor
-                      : profissional.estado === 'desconhecido'
-                        ? 'Desconhecido'
-                        : 'Não se aplica'}
-                  </p>
-                  <p className="m-0 text-meta">
-                    {profissional.fonte} · {profissional.data.split('-').reverse().join('/')}
-                  </p>
-                </div>
+              {profissionais.length ? (
+                profissionais.map((profissional) => (
+                  <div key={profissional.campo} className="grid gap-sistema-1">
+                    <p className="m-0 text-meta">{profissional.campo}</p>
+                    <p className="m-0 whitespace-pre-wrap wrap-anywhere">
+                      {profissional.estado === 'informado'
+                        ? profissional.valor
+                        : profissional.estado === 'desconhecido'
+                          ? 'Desconhecido'
+                          : 'Não se aplica'}
+                    </p>
+                    <p className="m-0 text-meta">
+                      {profissional.fonte} · {profissional.data.split('-').reverse().join('/')}
+                    </p>
+                  </div>
+                ))
               ) : (
                 <p className="m-0">Sem resposta profissional correspondente.</p>
               )}

@@ -24,10 +24,18 @@ describe('entrada interna de anamnese', () => {
       dependencias,
     );
   });
-  it('encaminha mutação validada e origem para composição', async () => {
+  it('encaminha a edição validada sem a proveniência declarada pelo cliente', async () => {
     const compor = vi
       .spyOn(composicao, 'comporAnamneseNativa')
       .mockResolvedValue({ ok: true, dados: { versao: 1, secoes: [] }, request_id: requestId });
+    const resposta = {
+      campo: 'Motivo da procura',
+      estado: 'informado',
+      valor: 'Dado fictício',
+      fonte: 'Família',
+      data: '2026-12-07',
+    };
+    const secao = { id: 'Relatos da família', camposEsperados: [] };
     const request = new Request(url, {
       method: 'PATCH',
       headers: {
@@ -36,12 +44,25 @@ describe('entrada interna de anamnese', () => {
         'content-type': 'application/json',
         origin: 'https://app.example.test',
       },
-      body: JSON.stringify({ versao_esperada: 0, secoes: [] }),
+      body: JSON.stringify({
+        versao_esperada: 0,
+        secoes: [
+          {
+            ...secao,
+            respostas: [{ ...resposta, origem_pre_anamnese: { relato_id: requestId, versao: 1 } }],
+          },
+        ],
+      }),
     });
     expect((await criarEntradaAnamneseNativa(dependencias).atender(request)).status).toBe(200);
     expect(compor).toHaveBeenCalledWith(
       expect.any(Request),
-      { operacao: 'gravar', paciente_id: paciente, versao_esperada: 0, secoes: [] },
+      {
+        operacao: 'gravar',
+        paciente_id: paciente,
+        versao_esperada: 0,
+        secoes: [{ ...secao, respostas: [resposta] }],
+      },
       dependencias,
     );
   });
