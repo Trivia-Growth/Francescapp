@@ -22,7 +22,7 @@
 --     caso, as contas elegíveis. Profissional com vínculo vigente ou Administradora.
 --   atribuir(paciente_id, tarefa_id, id, versao, responsavel_usuario_id): só quem gere o caso.
 --   minhas(): tarefas atribuídas ao próprio profissional nos casos com vínculo vigente.
--- Rollback em supabase/drafts/20261214800000_tarefa_atribuicao_rollback.sql.
+-- Rollback em supabase/drafts/20261214900000_tarefa_atribuicao_rollback.sql.
 begin;
 set local lock_timeout = '5s';
 select set_config('ffcmapp.tarefa_atribuicao_migrador', current_user, true);

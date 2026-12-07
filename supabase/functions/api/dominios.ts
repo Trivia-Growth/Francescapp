@@ -1,3 +1,4 @@
+import { caminhoTelaLista } from '../../../packages/contracts/src/tela-lista-caminhos.ts';
 import type { FonteDeConfiguracao } from '../_shared/configuracao.ts';
 import type { CatalogoDeDominios, AtenderDominio } from '../_shared/edge/agregadora.ts';
 import type { configurarDependenciasEdge } from '../_shared/edge/dependencias-edge.ts';
@@ -74,8 +75,16 @@ export const dominiosDaApi: CatalogoDeDominios = Object.freeze({
         import('../_shared/edge/ambiente-isolate.ts'),
       ]);
     let dependencias: ReturnType<typeof configurarDependenciasEdge> | undefined;
-    return (request) =>
-      atenderTelaFichaEdge(
+    // bff-lista: a Lista reaproveita a composição de pacientes (autenticação, cofre, projeção).
+    let lista: ((request: Request) => Promise<Response>) | undefined;
+    return async (request) => {
+      if (new URL(request.url).pathname === caminhoTelaLista) {
+        lista ??= (
+          await import('../../../netlify/functions/_shared/rota-pacientes.ts')
+        ).criarRotaPacientes(fonte, configurarDependenciasEdge);
+        return lista(request);
+      }
+      return atenderTelaFichaEdge(
         request,
         () => {
           dependencias ??= configurarDependenciasEdge(fonte);
@@ -83,6 +92,7 @@ export const dominiosDaApi: CatalogoDeDominios = Object.freeze({
         },
         (pool, chave, variavel) => decidirServicoAtivo(pool, chave, fonte, variavel),
       );
+    };
   },
   // J4a (E12): domínio novo, sem função legada.
   'meus-casos': async (fonte) => {

@@ -1,5 +1,5 @@
 \set ON_ERROR_STOP on
--- 20261214800000_tarefa_atribuicao sobre o ESQUEMA DE PRODUÇÃO restaurado, depois de todas as
+-- 20261214900000_tarefa_atribuicao sobre o ESQUEMA DE PRODUÇÃO restaurado, depois de todas as
 -- migrations novas (scripts/local/base-producao.sh ou
 -- scripts/testar-tarefa-atribuicao-producao-local.sh). Tudo numa transação desfeita no fim.
 --

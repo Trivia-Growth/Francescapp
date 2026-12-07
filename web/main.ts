@@ -1,3 +1,4 @@
+import { assinaturaTelaLista, chaveTelaLista } from './tela-lista-chave.js';
 import type { AcessoPortalFamilia } from './portal-familia.js';
 import { RevisaoPlanoAssincrona } from './revisao-plano-assincrona.js';
 import { LembretesRelatorioAssincronos } from './relatorio-mensal-assincrona.js';
@@ -401,6 +402,8 @@ const preleituras = new Map<
 aoEsquecerSessao(() => {
   preleituras.clear();
   telaFichaIndisponivel = null;
+  telaListaIndisponivel = null;
+  telaListaCompartilhada = null;
   try {
     sessionStorage.removeItem(PERFIL_DA_SESSAO);
   } catch {
@@ -867,6 +870,109 @@ let edicaoDaAbertura: { paciente: PacienteEdicao; recebidaEm: number } | undefin
 let telaDaFicha: { abertura: number; paciente: string; cliente: TelaFichaSobDemanda } | null = null;
 /** Conta e sessão em que a tela respondeu 404 (interruptor sem o perfil); some com a sessão. */
 let telaFichaIndisponivel: string | null = null;
+/** bff-lista: o mesmo para a tela da Lista. */
+let telaListaIndisponivel: string | null = null;
+
+type TelaListaLida = Awaited<ReturnType<ClienteFFCM['abrirTelaLista']>>;
+type FiltrosTelaLista = NonNullable<Parameters<ClienteFFCM['abrirTelaLista']>[0]['filtros']>;
+/** bff-lista: um pedido da tela da Lista compartilhado pela página, pelo resumo e pela
+ * distribuição da mesma abertura; cada parte é consumida uma vez, em até 15 s. */
+let telaListaCompartilhada: {
+  chave: string;
+  criada: number;
+  leitura: Promise<TelaListaLida | null>;
+  usadas: Set<'pagina' | 'resumo' | 'distribuicao'>;
+} | null = null;
+
+/** A tela desta abertura (ou `null` sem ela: perfil fora da equipe, 404 já visto na sessão ou
+ * lista rica fechada). 404 marca a sessão e resolve `null`; as outras falhas seguem adiante. */
+function telaListaDaAbertura(
+  parte: 'pagina' | 'resumo' | 'distribuicao',
+  filtros: FiltrosTelaLista | undefined,
+): Promise<TelaListaLida | null> | null {
+  const atual = sessao;
+  if (
+    !atual ||
+    (atual.usuario.perfil !== 'administrador' && atual.usuario.perfil !== 'profissional')
+  )
+    return null;
+  const assinatura = assinaturaTelaLista(atual, assinaturaSessao(atual));
+  if (telaListaIndisponivel === assinatura || modoCarteira !== 'rica' || !podeUsarListaRica())
+    return null;
+  const chave = chaveTelaLista(assinatura, filtros);
+  const compartilhada = telaListaCompartilhada;
+  if (
+    compartilhada &&
+    !compartilhada.usadas.has(parte) &&
+    (compartilhada.chave === chave || parte !== 'pagina') &&
+    compartilhada.chave.startsWith(`${assinatura}|`) &&
+    Date.now() - compartilhada.criada < PRAZO_PRELEITURA_MS
+  ) {
+    compartilhada.usadas.add(parte);
+    return compartilhada.leitura;
+  }
+  const leitura = api
+    .abrirTelaLista(
+      filtros && Object.keys(filtros).length ? { filtros } : {},
+      new AbortController().signal,
+    )
+    .catch((erro: unknown) => {
+      if (erro instanceof FalhaApi && erro.status === 404) {
+        telaListaIndisponivel = assinatura;
+        return null;
+      }
+      throw erro;
+    });
+  telaListaCompartilhada = { chave, criada: Date.now(), leitura, usadas: new Set([parte]) };
+  return leitura;
+}
+
+/** Filtros simples da carteira (o motivo e a busca seguem na rota rica). */
+function filtrosDaTelaLista(): FiltrosTelaLista | undefined {
+  const filtros = recorteAtualCarteira().filtros;
+  return filtros && Object.keys(filtros).length ? filtros : undefined;
+}
+
+/** bff-lista: a primeira página rica sem busca, cursor ou motivo vem da tela da Lista, que traz
+ * junto o resumo e a distribuição por etapa. Sem a tela, ou com a página em erro ou dependente
+ * da agenda Google, a rota rica responde a página. */
+async function lerPaginaRica(entrada: ConsultaListaCasos, sinal: AbortSignal) {
+  const tela =
+    entrada.cursor === undefined &&
+    entrada.busca === undefined &&
+    entrada.filtros?.motivo === undefined
+      ? telaListaDaAbertura('pagina', filtrosDaTelaLista())
+      : null;
+  const lida = tela ? await tela : null;
+  sinal.throwIfAborted();
+  if (!lida || lida.dados.pagina.estado !== 'ok' || lida.dados.agenda === 'consultar')
+    return api.listarCasos(entrada, sinal);
+  return lida.dados.pagina.dados;
+}
+
+/** Resumo da carteira pela tela da Lista desta abertura, ou pela rota dele. */
+async function lerResumoDaCarteira(sinal: AbortSignal) {
+  const tela = listaRicaEmUso() ? telaListaDaAbertura('resumo', filtrosDaTelaLista()) : null;
+  // Recusa (401/403) e falha da tela seguem adiante, como na rota do resumo; só o 404 da tela
+  // (`null`) ou o bloco indisponível ou com erro voltam à rota.
+  const lida = tela ? await tela : null;
+  sinal.throwIfAborted();
+  if (lida?.dados.resumo.estado === 'sem_permissao') throw new FalhaApi('sem_permissao', 403);
+  if (lida?.dados.resumo.estado === 'ok')
+    return { dados: lida.dados.resumo.dados, horaHttp: lida.horaHttp };
+  return api.consultarResumoCarteira(sinal);
+}
+
+/** Distribuição por etapa pela tela da Lista desta abertura, ou pela rota dela. */
+async function lerDistribuicaoDaCarteira(sinal: AbortSignal) {
+  const tela = telaListaDaAbertura('distribuicao', filtrosDaTelaLista());
+  const lida = tela ? await tela : null;
+  sinal.throwIfAborted();
+  if (lida?.dados.distribuicao_etapas.estado === 'sem_permissao')
+    throw new FalhaApi('sem_permissao', 403);
+  if (lida?.dados.distribuicao_etapas.estado === 'ok') return lida.dados.distribuicao_etapas.dados;
+  return api.consultarDistribuicaoEtapas(sinal);
+}
 
 function telaFichaDaAbertura(
   pacienteId: string,
@@ -3575,6 +3681,8 @@ function interromperLeiturasCarteira(): void {
 }
 
 function descartarGuardadoDaCarteira(): void {
+  // bff-lista: a tela compartilhada da Lista sai junto com as leituras da carteira.
+  telaListaCompartilhada = null;
   const identidade = api.identidadeAtual();
   if (identidade) modConsultas?.descartarGrupoDeLeituras(identidade, 'carteira');
 }
@@ -4382,7 +4490,7 @@ function atualizarResumoCarteira(redesenhar = true, renovarApartir?: string): vo
     async (sinal): Promise<LeituraResumoCarteira> => {
       const { dados, horaHttp } = await (adotarPreleitura<
         Awaited<ReturnType<ClienteFFCM['consultarResumoCarteira']>>
-      >(recursoResumoCarteira) ?? api.consultarResumoCarteira(sinal));
+      >(recursoResumoCarteira) ?? lerResumoDaCarteira(sinal));
       const segunda = new Date(dados.semana.inicio);
       segunda.setUTCDate(segunda.getUTCDate() + 7);
       if (
@@ -4879,7 +4987,7 @@ function iniciarDistribuicaoEtapas(redesenhar: boolean): void {
   if (redesenhar) desenharCarteiraEditorial();
   void lerGuardado(
     recursoDistribuicaoEtapas,
-    (sinal) => api.consultarDistribuicaoEtapas(sinal),
+    (sinal) => lerDistribuicaoDaCarteira(sinal),
     RETENCAO_LEITURA_MS,
     pedido.controle.signal,
   ).then(
@@ -6117,7 +6225,7 @@ async function carregarPacientes(): Promise<boolean> {
     const pedido = rica
       ? lerGuardado(
           recurso,
-          (sinal) => api.listarCasos(entrada, sinal),
+          (sinal) => lerPaginaRica(entrada, sinal),
           RETENCAO_LEITURA_MS,
           controle.signal,
           true,

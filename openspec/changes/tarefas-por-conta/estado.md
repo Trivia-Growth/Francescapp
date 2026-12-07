@@ -47,7 +47,7 @@ As tarefas 1 a 4 estão concluídas (inclusive a conversão sem texto, 3b). Falt
 ## Bloqueadores
 
 - Família na RPC de atribuição: a fixture SQL não admite sessão familiar pelo fluxo real, e a recusa observada é `nao_autenticado`, na admissão compartilhada e antes da auditoria. A recusa por perfil no corpo (`sem_permissao`) não foi exercitada com sessão familiar admitida.
-- O rollback em `supabase/drafts/20261214800000_tarefa_atribuicao_rollback.sql` não foi exercitado.
+- O rollback em `supabase/drafts/20261214900000_tarefa_atribuicao_rollback.sql` não foi exercitado.
 - Prova conectada (pilha local e navegador) ainda não executada.
 
 ## Decisões vigentes nesta mudança

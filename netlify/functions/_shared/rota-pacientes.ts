@@ -1,4 +1,5 @@
 import { caminhoListaCasos } from '../../../packages/contracts/src/lista-casos.ts';
+import { caminhoTelaLista } from '../../../packages/contracts/src/tela-lista-caminhos.ts';
 import { criarErroPublicoSemCampos } from '../../../packages/contracts/src/erros.ts';
 import type { FonteDeConfiguracao } from '../../../supabase/functions/_shared/configuracao.ts';
 import {
@@ -50,7 +51,10 @@ export function criarRotaPacientes(
         : familiar && ambiente.FFCM_FAMILIAR_PACIENTES_ATIVO !== 'true'
     )
       return indisponivel();
-    if (caminho === caminhoListaCasos && ambiente.FFCM_LISTA_CASOS_RICA !== 'true')
+    if (
+      (caminho === caminhoListaCasos || caminho === caminhoTelaLista) &&
+      ambiente.FFCM_LISTA_CASOS_RICA !== 'true'
+    )
       return entrada.atender(request);
     if (
       casarCaminho(

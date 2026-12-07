@@ -76,7 +76,9 @@ async function montar({
   perfil = 'profissional',
   integral = false,
   catalogo = false,
+  tela,
 }: {
+  tela?: unknown;
   flag?: boolean;
   rota?: string;
   perfil?: 'profissional' | 'familia' | 'administrador';
@@ -97,6 +99,18 @@ async function montar({
   const trafego: string[] = [];
   vi.stubGlobal('fetch', (url: URL, init: RequestInit) => {
     trafego.push(url.pathname);
+    // bff-lista: sem `tela`, o interruptor está desligado (404) e a Lista usa as rotas atuais.
+    if (url.pathname === '/api/telas/lista')
+      return Promise.resolve(
+        tela === 'recusa'
+          ? Response.json(
+              { erro: { codigo: 'sem_permissao', mensagem: 'x' }, request_id: id },
+              { status: 403 },
+            )
+          : tela
+            ? envelope(tela)
+            : new Response(null, { status: 404 }),
+      );
     if (url.pathname === '/api/sessao' || url.pathname === '/api/familiar/sessao')
       return Promise.resolve(
         envelope({
@@ -696,4 +710,73 @@ it.each([
   filtros.open = true;
   await leitura.pedido(rotaEquipe);
   expect(leitura.de(rotaEquipe)).toHaveLength(1);
+});
+
+it('com a tela da Lista ligada, a primeira página sai em um pedido, sem casos, resumo nem distribuição separados', async () => {
+  const resumo = {
+    escopo: 'carteira_autorizada',
+    total_casos: 1,
+    casos_com_pendencia_aberta: 0,
+    cadastros_na_semana: 0,
+    semana: { inicio: '2026-11-30', fim_exclusivo: '2026-12-07', fuso: 'America/Sao_Paulo' },
+    casos_aguardando_retorno: 0,
+    casos_ativos: 1,
+    distribuicao_por_situacao: [{ situacao: 'ativo', quantidade: 1 }],
+  };
+  const tela = {
+    versao: 1,
+    perfil: 'administrador',
+    pagina: {
+      estado: 'ok',
+      dados: {
+        itens: [{ ...pessoa('Pessoa da tela'), codigo: 'CASO-0123', etapa: null }],
+        proximo_cursor: null,
+      },
+    },
+    resumo: { estado: 'ok', dados: resumo },
+    distribuicao_etapas: { estado: 'ok', dados: distribuicao },
+    agenda: 'nao_requer',
+  };
+  const { de, trafego } = await montar({ perfil: 'administrador', integral: true, tela });
+  await vi.waitFor(() =>
+    expect(props().casosRicos?.map(({ nome }) => nome)).toEqual(['Pessoa da tela']),
+  );
+  await vi.waitFor(() => expect(props().distribuicaoEtapas?.estado).toBe('pronta'));
+  expect(trafego.filter((rota) => rota === '/api/telas/lista')).toHaveLength(1);
+  expect(de(rotaRica)).toHaveLength(0);
+  expect(de(rotaEtapas)).toHaveLength(0);
+  expect(trafego).not.toContain('/api/pacientes/resumo');
+});
+
+it('recusa da tela da Lista não cai nas rotas de reserva', async () => {
+  const { de, trafego } = await montar({ perfil: 'administrador', integral: true, tela: 'recusa' });
+  await vi.waitFor(() => expect(trafego).toContain('/api/telas/lista'));
+  await new Promise((resolver) => setTimeout(resolver, 50));
+  expect(de(rotaRica)).toHaveLength(0);
+  expect(de(rotaEtapas)).toHaveLength(0);
+  expect(trafego.filter((rota) => rota === '/api/telas/lista')).toHaveLength(1);
+});
+
+it('resumo recusado na tela da Lista não cai na rota do resumo', async () => {
+  const tela = {
+    versao: 1,
+    perfil: 'administrador',
+    pagina: {
+      estado: 'ok',
+      dados: {
+        itens: [{ ...pessoa('Pessoa da tela'), codigo: 'CASO-0123', etapa: null }],
+        proximo_cursor: null,
+      },
+    },
+    resumo: { estado: 'sem_permissao' },
+    distribuicao_etapas: { estado: 'sem_permissao' },
+    agenda: 'nao_requer',
+  };
+  const { de, trafego } = await montar({ perfil: 'administrador', integral: true, tela });
+  await vi.waitFor(() =>
+    expect(props().casosRicos?.map(({ nome }) => nome)).toEqual(['Pessoa da tela']),
+  );
+  await new Promise((resolver) => setTimeout(resolver, 50));
+  expect(trafego).not.toContain('/api/pacientes/resumo');
+  expect(de(rotaEtapas)).toHaveLength(0);
 });

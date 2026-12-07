@@ -39,6 +39,12 @@ if [ -n "${FFCM_MEDIDA_TELAS_PERFIS:-}" ]; then
     "$FFCM_MEDIDA_TELAS_PERFIS" |
     docker exec -i "$banco" psql -Xq -U supabase_admin -d postgres -v ON_ERROR_STOP=1
 fi
+# bff-lista: FFCM_MEDIDA_TELA_LISTA_PERFIS='["administrador","profissional"]' liga a tela da Lista.
+if [ -n "${FFCM_MEDIDA_TELA_LISTA_PERFIS:-}" ]; then
+  printf "update identidade.configuracao_sistema set valor = '%s'::jsonb where chave = 'ffcm.telas.lista.perfis';\n" \
+    "$FFCM_MEDIDA_TELA_LISTA_PERFIS" |
+    docker exec -i "$banco" psql -Xq -U supabase_admin -d postgres -v ON_ERROR_STOP=1
+fi
 # Build como a produção publica a lista (VITE_FFCM_LISTA_CASOS_RICA=true), refeito a cada medição.
 VITE_FFCM_LISTA_CASOS_RICA=true pnpm run -s build:web >/dev/null
 

@@ -14,7 +14,7 @@ Decisão do dono de 06/12/2026 (revisão das jornadas): o responsável da tarefa
 
 ## O que muda
 
-- Migration `20261214800000_tarefa_atribuicao.sql`:
+- Migration `20261214900000_tarefa_atribuicao.sql`:
   - tabela `cadastro.tarefa_atribuicao`, append-only e versionada por tarefa, com FK para tarefa, caso, conta responsável, autor e evento de auditoria;
   - RPC `api.tarefa_atribuicao` (consultar, atribuir, minhas), com admissão por `operacao.central_admitir` e auditoria do aceite e da recusa;
   - leitura das tarefas pela Administradora, por âncora única em `api.tarefa_cuidado_operacao_privada`, mais uma policy permissiva nova. Gravar conteúdo continua só da profissional com vínculo.
