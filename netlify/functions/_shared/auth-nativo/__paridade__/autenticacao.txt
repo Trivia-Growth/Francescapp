@@ -1,4 +1,4 @@
-# 225 padrões, 475 pares método+padrão, 143 chegam ao Auth
+# 226 padrões, 475 pares método+padrão, 143 chegam ao Auth
 ## GET /api/modelos-plano
 valido: 503 servico_indisponivel corpo={erro,request_id}
 cookies=[]

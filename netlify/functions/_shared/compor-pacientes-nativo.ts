@@ -18,7 +18,7 @@ import { executarCarteiraNativa } from './executor-carteira-nativo.ts';
 import { executarPacienteNativo } from './executor-paciente-nativo.ts';
 import { criarIdempotenciaNativa } from './idempotencia-nativa.ts';
 import { comporAgendaGoogle } from './compor-agenda-google.ts';
-import { consultarListaCasos, leituraEtapasDoRpc } from './lista-casos.ts';
+import { consultarListaCasos, consultarTelaLista, leituraEtapasDoRpc } from './lista-casos.ts';
 import { atenderAcompanhamentoFamilia } from './acompanhamento-familia.ts';
 import { atenderFichaEquipe } from './ficha-equipe-leitura.ts';
 import { atenderPortalFamilia } from './portal-familia-handler.ts';
@@ -47,6 +47,7 @@ export async function comporPacientesNativo(
     | 'paciente-familiar'
     | 'leituras-carteira'
     | 'lista-casos'
+    | 'tela-lista'
     | 'portal-familia'
     | 'acompanhamento-familia'
     | 'ficha-equipe'
@@ -207,6 +208,25 @@ export async function comporPacientesNativo(
             verificarCancelamento();
             mutacaoIniciada = true;
             return executarPacienteNativo(contexto.cliente, transporte);
+          },
+        }),
+      );
+    if (rota === 'tela-lista')
+      return await noPrazo(() =>
+        consultarTelaLista(pedidoHandler, {
+          identidade: { ...inicial.identidade, perfil: inicial.perfil },
+          cofre,
+          metadados,
+          async executarTela(argumentos) {
+            verificarCancelamento();
+            const resultado = await contexto.cliente
+              .schema('api')
+              .rpc('tela_lista', argumentos)
+              .abortSignal(controle.signal);
+            if (resultado.status === 401 || contexto.cookiesAlterados)
+              return { erro: { codigo: 'nao_autenticado' } };
+            if (resultado.error) throw new Error();
+            return resultado.data;
           },
         }),
       );
