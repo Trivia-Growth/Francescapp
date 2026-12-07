@@ -11,7 +11,7 @@ import { CompromissosFamilia, SecaoAcompanhamentoFamilia } from './acompanhament
 import { AgendaOperacao } from './agenda-operacao.js';
 import { FalhaApi } from './api.js';
 import { lerRota } from './casca-react.js';
-import type { ServicoCompromissos } from './compromissos-caso.js';
+import { PedidosRemarcacao, type ServicoCompromissos } from './compromissos-caso.js';
 import { hashCompromissoFamilia, lerRotaFicha } from './ficha-paciente.js';
 import { hashCompromissoAgenda, lerDestaqueAgenda } from './rota-compromisso.js';
 
@@ -30,7 +30,7 @@ function servico(dados: CompromissosCaso | Error, extra: Partial<ServicoCompromi
     ler: vi.fn(() => (dados instanceof Error ? Promise.reject(dados) : Promise.resolve(dados))),
     criar: vi.fn().mockResolvedValue({ id: caso, paciente_id: caso, versao: 1 }),
     alterar: vi.fn(),
-    lerRemarcacoes: vi.fn().mockResolvedValue({ itens: [] }),
+    lerRemarcacoes: vi.fn().mockResolvedValue({ itens: [], expirados: [] }),
     decidir: vi.fn(),
     ...extra,
   } satisfies ServicoCompromissos;
@@ -316,4 +316,61 @@ it('destaca na Agenda da família o compromisso vindo da busca', async () => {
   );
   await waitFor(() => expect(document.activeElement?.getAttribute('data-destaque')).toBe('true'));
   expect(document.activeElement?.getAttribute('aria-current')).toBe('true');
+});
+
+// Decisão de 07/12/2026: o pedido que chega ao início do compromisso sem resposta expira.
+it('mostra a quem gere o caso os pedidos que expiraram sem resposta, sem ação', async () => {
+  const lerRemarcacoes = vi.fn().mockResolvedValue({
+    itens: [],
+    expirados: [
+      {
+        id: '30000000-0000-4000-8000-000000000001',
+        compromisso_id: '20000000-0000-4000-8000-000000000001',
+        paciente_id: caso,
+        paciente_nome: 'Gabriel fictício',
+        inicio,
+        tipo: 'consulta',
+        criado_em: '2026-12-01T12:00:00Z',
+        expirado_em: inicio,
+      },
+    ],
+  });
+  render(
+    <PedidosRemarcacao
+      servico={servico(dados, { lerRemarcacoes })}
+      revalidacao={0}
+      aoDecidir={vi.fn()}
+    />,
+  );
+  const lista = await screen.findByRole('list', {
+    name: 'Expiraram sem resposta (últimos 7 dias)',
+  });
+  expect(within(lista).getByText(/Gabriel fictício/)).toBeTruthy();
+  expect(screen.getByText('Nenhum pedido aguardando resposta.')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Remarcar' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Recusar' })).toBeNull();
+});
+
+it('diz à família que o pedido expirou sem resposta', () => {
+  render(
+    <CompromissosFamilia
+      aoPedir={vi.fn()}
+      itens={[
+        {
+          id: familiar.id,
+          titulo: 'Sessão',
+          inicio: familiar.inicio,
+          fim: familiar.fim,
+          profissional: null,
+          caso: {
+            ...familiar,
+            pode_pedir: false,
+            pedido: { estado: 'sem_resposta', motivo_decisao: null },
+          },
+        },
+      ]}
+    />,
+  );
+  expect(screen.getByText('Seu pedido de remarcação expirou sem resposta da equipe.')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Pedir remarcação' })).toBeNull();
 });

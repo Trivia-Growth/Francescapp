@@ -216,6 +216,11 @@ test.describe('celular', () => {
       });
       for (const dados of [
         JSON.stringify({ t: 'tarefa_atribuida', r: `#paciente/${caso}/pendencias` }),
+        // Decisão de 07/12/2026: pedido de remarcação sem resposta, só o tipo, rota da agenda.
+        JSON.stringify({
+          t: 'remarcacao_expirada',
+          r: `#paciente/${caso}/agenda-familiar/${caso}`,
+        }),
         // Conteúdo forjado não vira texto nem rota: genérico e `#home`.
         JSON.stringify({ t: 'Maria piorou', r: 'https://atacante.example' }),
       ]) {
@@ -229,6 +234,11 @@ test.describe('celular', () => {
         titulo: 'Francescato',
         corpo: 'Uma tarefa foi atribuída a você',
         dados: { rota: `#paciente/${CASO}/pendencias` },
+      },
+      {
+        titulo: 'Francescato',
+        corpo: 'Seu pedido de remarcação expirou sem resposta',
+        dados: { rota: `#paciente/${CASO}/agenda-familiar/${CASO}` },
       },
       { titulo: 'Francescato', corpo: 'Há um aviso novo', dados: { rota: '#home' } },
     ]);
