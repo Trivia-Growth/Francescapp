@@ -20,3 +20,4 @@ A implementação cobre o catálogo com as 27 dicas e as superfícies sob esta f
 - Próximo passo: selar o HEAD, tirar de draft com `scripts/pr-pronto.sh` e conferir os jobs `verificar-ativacao` e `verificar-banco` na CI.
 - A escala de corpo/metadados foi alinhada ao Design System. O contrato visual passou 26/26 após atualizar os valores esperados. O build, as provas de CSP/Trusted Types, PWA, configuração, migrations e ambiente passaram na retomada das etapas após o Vitest. A validação dos erros de Configuração passou 10/10 na prova focal.
 - A primeira passagem ampla de Chromium identificou pontos de adaptação a 320 px, a nova largura da marca da Visão e asserções que ainda esperavam a fonte e o exemplo de data anteriores. As correções entram na nova leitura do HEAD.
+- Conferência final de vocabulário alinhou também os retornos de Agenda, Cadastro, Diário, Plano, Rede, Tarefas, Lista e Equipe às expressões da interface.

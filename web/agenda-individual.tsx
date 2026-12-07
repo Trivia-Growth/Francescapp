@@ -906,10 +906,10 @@ export function AgendaIndividual({
                   ) : null}
                   <Botao
                     peso="secundario"
-                    rotuloLeitura={`Vincular paciente ao compromisso de ${horario}`}
+                    rotuloLeitura={`Vincular caso ao compromisso de ${horario}`}
                     aoAtivar={() => vinculoPunhoRef.current?.abrir(item.id, horario)}
                   >
-                    Vincular paciente
+                    Vincular caso
                   </Botao>
                 </div>
               </li>

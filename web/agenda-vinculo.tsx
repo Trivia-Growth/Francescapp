@@ -159,14 +159,14 @@ export function VinculoAgenda({ cabecalhos, listar, atualizado, registrar }: Pro
     estadoTexto = 'Este compromisso já possui outro vínculo. Procure a equipe responsável.';
   else if (vinculacao.fase === 'confirmada') estadoTexto = 'Vínculo confirmado.';
   else if (vinculacao.fase === 'falhou')
-    estadoTexto = 'Não foi possível confirmar o vínculo. Tente novamente com o mesmo paciente.';
+    estadoTexto = 'Não foi possível confirmar o vínculo. Tente novamente com o mesmo caso.';
   else if (pacientes.fase === 'erro')
-    estadoTexto = 'Não foi possível consultar pacientes. Feche e tente novamente.';
+    estadoTexto = 'Não foi possível consultar os casos. Feche e tente novamente.';
   else if (pacientes.fase === 'pronto')
     estadoTexto = pacientes.itens.length
-      ? 'Escolha o paciente para vincular.'
-      : 'Nenhum paciente disponível nesta página.';
-  else estadoTexto = 'Consultando pacientes…';
+      ? 'Escolha o caso para vincular.'
+      : 'Nenhum caso disponível nesta página.';
+  else estadoTexto = 'Consultando casos…';
 
   return (
     <section

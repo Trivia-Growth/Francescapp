@@ -728,7 +728,7 @@ test('endereço antigo de Registrar evolução abre o editor após escolher e co
   negarDiario = false;
   chamadas.length = 0;
   await linha.click();
-  await expect(painel.getByText('Nenhum registro no diário deste paciente ainda.')).toBeVisible();
+  await expect(painel.getByText('Ainda não há registros no diário deste caso.')).toBeVisible();
   await expect(
     painel.getByRole('heading', { name: 'Registrar evolução profissional' }),
   ).toHaveCount(0);

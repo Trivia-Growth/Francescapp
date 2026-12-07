@@ -1421,7 +1421,7 @@ export function TelaDiario({
         {ehFamilia && document.visibilityState === 'hidden' ? null : (
           <>
             {estadoLeituras === 'pronto' && registros.length === 0 ? (
-              <EstadoVazio titulo="Nenhum registro no diário deste paciente ainda." />
+              <EstadoVazio titulo="Ainda não há registros no diário deste caso." />
             ) : null}
             {estadoLeituras === 'pronto' && registros.length > 0 ? (
               <ul

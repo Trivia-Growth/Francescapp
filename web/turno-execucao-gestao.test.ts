@@ -32,7 +32,7 @@ it('sem capacidade de gestão não consulta familiares nem oferece concessão', 
     acessoPerdido: vi.fn(),
   });
   await vi.waitFor(() =>
-    expect(raiz.textContent).toContain('Gestão de fundamentos e concessões disponível'),
+    expect(raiz.textContent).toContain('O administrador ou o case manager atual pode gerenciar'),
   );
   expect(api.familiares).not.toHaveBeenCalled();
   expect(api.catalogo).not.toHaveBeenCalled();
@@ -100,9 +100,9 @@ it('concessão incerta bloqueia novas alterações e só se repete igual depois 
     return achado;
   };
   await vi.waitFor(() => expect(raiz.textContent).toContain('Profissional fictício'));
-  botao('Conceder registro').click();
+  botao('Liberar registro').click();
   await vi.waitFor(() => expect(botao('Conferir alteração pendente').hidden).toBe(false));
-  expect(botao('Conceder registro').closest('fieldset')?.disabled).toBe(true);
+  expect(botao('Liberar registro').closest('fieldset')?.disabled).toBe(true);
   expect(botao('Repetir exatamente a alteração conferida').disabled).toBe(true);
   botao('Conferir alteração pendente').click();
   await vi.waitFor(() =>

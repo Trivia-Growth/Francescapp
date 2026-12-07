@@ -252,7 +252,7 @@ export function TelaContatoPaciente({
           definirListaConteudo({ tipo: 'erro', texto: 'Não foi possível carregar os contatos.' });
         definirRecuperarVisivel(true);
         definirStatus(
-          'Não foi possível concluir a conferência. Se o envio foi de outro paciente, abra o cadastro dele antes de continuar.',
+          'Não foi possível concluir a conferência. Se o envio foi de outro caso, abra o cadastro desse caso antes de continuar.',
         );
       });
     } finally {

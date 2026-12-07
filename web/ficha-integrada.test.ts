@@ -177,7 +177,7 @@ it('não consulta o endpoint de paciente para profissional fora da página carre
   const caminhos = preparar('profissional', []);
   await montarCascaParaTeste();
   await vi.waitFor(() =>
-    expect(el('workspace-feedback').textContent).toContain('Escolha o paciente na lista'),
+    expect(el('workspace-feedback').textContent).toContain('Escolha o caso na lista'),
   );
   expect(el('ficha-view').hidden).toBe(true);
   expect(el('lista-view').hidden).toBe(false);

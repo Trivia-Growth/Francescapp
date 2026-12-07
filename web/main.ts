@@ -5822,7 +5822,7 @@ async function abrirFichaPelaRota(): Promise<void> {
       mostrarCarteira();
       aviso(
         'workspace-feedback',
-        'Não foi possível reabrir a ficha. Escolha o paciente na lista.',
+        'Não foi possível reabrir a ficha. Escolha o caso na lista.',
         'error',
       );
       return;
@@ -5849,7 +5849,7 @@ async function abrirFichaPelaRota(): Promise<void> {
     if (atalho) focarTituloCasca();
     aviso(
       'workspace-feedback',
-      `${mensagemFalha(erro)} Escolha o paciente na lista para abrir a ficha.`,
+      `${mensagemFalha(erro)} Escolha o caso na lista para abrir a ficha.`,
       'error',
     );
   }
@@ -5906,14 +5906,14 @@ function publicarPaginaCarteira(resultado: Awaited<ReturnType<ClienteFFCM['lista
       ? 'Se você esperava ver um acompanhamento, fale com a equipe pelo canal que já usa.'
       : 'Use os botões da lista para escolher outra página.'
     : pagina > 0 && resultado.proximo_cursor
-      ? 'Nenhum paciente nesta página. Use a página anterior ou a próxima para continuar a consulta.'
+      ? 'Nenhum caso nesta página. Use a página anterior ou a próxima para continuar a consulta.'
       : pagina > 0
-        ? 'Nenhum paciente nesta página. Volte à página anterior para continuar a consulta.'
+        ? 'Nenhum caso nesta página. Volte à página anterior para continuar a consulta.'
         : resultado.proximo_cursor
-          ? 'Nenhum paciente nesta página. Avance para continuar a consulta.'
+          ? 'Nenhum caso nesta página. Avance para continuar a consulta.'
           : !registration.hidden
-            ? 'Cadastre o primeiro paciente informando todos os campos exigidos.'
-            : 'Nenhum paciente foi disponibilizado para seu acesso nesta consulta.';
+            ? 'Para cadastrar o primeiro caso, preencha os campos obrigatórios.'
+            : 'Nenhum caso disponível para você nesta consulta.';
   const quantidade = resultado.itens.length;
   const rotulo = familia
     ? quantidade === 1

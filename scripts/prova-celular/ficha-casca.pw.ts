@@ -277,7 +277,7 @@ test('Tarefas abre em leitura quando o servidor recusa escrita', async ({ page }
   await expect(
     painel.getByText('Criação e edição de tarefas indisponíveis neste caso.'),
   ).toBeVisible();
-  await expect(painel.getByText('Nenhuma tarefa encontrada para este paciente.')).toBeVisible();
+  await expect(painel.getByText('Nenhuma tarefa neste caso.')).toBeVisible();
   await expect(painel.getByText('Nova tarefa')).toHaveCount(0);
   await page.locator('#ficha-aba-plano').click();
   await expect(painel.locator('[data-secao]')).toHaveAttribute('data-secao', 'plano');

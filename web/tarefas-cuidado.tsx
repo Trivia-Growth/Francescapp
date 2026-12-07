@@ -721,7 +721,7 @@ export function TelaTarefasCuidado({
       ) : null}
 
       {sugestao && !recuperacaoFormId ? null : !registros.length ? (
-        <EstadoVazio titulo="Nenhuma tarefa encontrada para este paciente." />
+        <EstadoVazio titulo="Nenhuma tarefa neste caso." />
       ) : (
         <>
           <div className="flex flex-wrap gap-4">

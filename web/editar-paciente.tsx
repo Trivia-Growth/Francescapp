@@ -321,7 +321,7 @@ export function TelaEdicaoPaciente({
           if (resultado.paciente_id.toLowerCase() !== pacienteId.toLowerCase()) {
             flushSync(() => {
               definirStatus(
-                'A edição aguardando resposta é de outro paciente. Abra o cadastro dele para conferir antes de continuar aqui.',
+                'A edição aguardando resposta é de outro caso. Abra o cadastro desse caso para conferir antes de continuar aqui.',
               );
               definirRecuperarVisivel(false);
             });
@@ -484,9 +484,9 @@ export function TelaEdicaoPaciente({
             disabled={bloqueada && !camposLiberados}
             className="m-0 grid min-w-0 gap-sistema-3 border-0 p-0"
           >
-            <legend className="sr-only">Editar paciente</legend>
+            <legend className="sr-only">Editar cadastro</legend>
             <p aria-hidden="true" className="m-0 font-sans text-item">
-              Editar paciente
+              Editar cadastro
             </p>
             <Campo
               id="edicao-nome"

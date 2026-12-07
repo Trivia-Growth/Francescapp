@@ -246,7 +246,7 @@ function estadoInicial(): Estado {
     // vazia davam a impressão de tela quebrada.
     paginacaoOculta: true,
     tentarOculto: false,
-    explicacao: 'Conferindo se há alguma concessão aguardando resposta…',
+    explicacao: 'Verificando se há algum acesso aguardando resposta…',
     recuperarDesabilitado: false,
     recuperando: false,
     concederDesabilitado: true,
@@ -585,7 +585,7 @@ export function TelaSelecaoProfissional({
       } catch (erro) {
         if (!e.ativa || acessoPerdido(erro)) return;
         e.explicacao =
-          'Não foi possível concluir a conferência. Confira o paciente correspondente e tente de novo.';
+          'Não foi possível concluir a conferência. Confira o caso correspondente e tente de novo.';
       } finally {
         e.recuperando = false;
         e.verificando = false;
@@ -610,7 +610,7 @@ export function TelaSelecaoProfissional({
       e.liberado = false;
       e.concederDesabilitado = true;
       e.concedendo = true;
-      e.explicacao = 'Enviando concessão…';
+      e.explicacao = 'Liberando acesso…';
       repintar();
       const usuario = valorSelecionado();
       const razao = motivo.value;
@@ -628,8 +628,7 @@ export function TelaSelecaoProfissional({
         })
         .catch((erro) => {
           if (e.ativa && !acessoPerdido(erro))
-            e.explicacao =
-              'Não deu para saber se a concessão foi registrada. Confira antes de tentar de novo.';
+            e.explicacao = 'Confira se o acesso foi liberado antes de tentar de novo.';
         })
         .finally(() => {
           e.concedendo = false;

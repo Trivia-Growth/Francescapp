@@ -200,7 +200,7 @@ test('Cadastro mostra o título do formulário dentro do cartão e cabe em 320 p
 }) => {
   await preparar(page, 'cadastro');
   await page.getByRole('button', { name: 'Conferir o que foi salvo' }).click();
-  const grupo = page.getByRole('group', { name: 'Editar paciente', exact: true });
+  const grupo = page.getByRole('group', { name: 'Editar cadastro', exact: true });
   await expect(grupo.getByRole('textbox', { name: 'Nome', exact: true })).toHaveValue(
     paciente.nome,
   );
@@ -211,7 +211,7 @@ test('Cadastro mostra o título do formulário dentro do cartão e cabe em 320 p
     .filter({ has: grupo })
     .evaluate((cartao) => {
       const titulo = [...cartao.querySelectorAll('p')].find(
-        (no) => no.textContent === 'Editar paciente',
+        (no) => no.textContent === 'Editar cadastro',
       );
       if (!titulo) throw new Error('Título visível ausente.');
       return {

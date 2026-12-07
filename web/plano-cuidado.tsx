@@ -1138,7 +1138,7 @@ function BarreiraPlano({
         if (situacao.resultado_pendente.paciente_id.toLowerCase() !== pacienteId.toLowerCase()) {
           flushSync(() => {
             definirAviso(
-              'O envio aguardando resposta é de outro paciente. Abra o plano dele para conferir antes de continuar aqui.',
+              'O envio aguardando resposta é de outro caso. Abra o plano desse caso para conferir antes de continuar aqui.',
             );
             definirFase('pendente-outro');
             definirOcupado(false);

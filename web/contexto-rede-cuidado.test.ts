@@ -69,7 +69,7 @@ describe('tela de contexto do cuidado (FR-005)', () => {
     await esperar();
     const legendas = [...raiz.querySelectorAll('legend')].map((l) => l.textContent);
     expect(legendas).toHaveLength(CATEGORIAS_CONTEXTO.length);
-    expect(legendas).toContain('O que o paciente considera importante');
+    expect(legendas).toContain('O que a pessoa considera importante');
     expect(raiz.textContent).toContain('Nenhum elemento registrado');
 
     const adicionar = [...raiz.querySelectorAll('button')].find((b) =>

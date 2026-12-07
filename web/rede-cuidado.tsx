@@ -202,9 +202,9 @@ function LinhaRede({ linha, aoRemover }: { linha: LinhaLocal; aoRemover: () => v
         </span>
       </label>
       <fieldset className="m-0 grid min-w-0 max-w-formulario gap-sistema-1 border-0 p-0">
-        <legend className="sr-only">Vínculos com o paciente</legend>
+        <legend className="sr-only">Vínculos com a pessoa acompanhada</legend>
         <p className="m-0 text-item" aria-hidden="true">
-          Vínculos com o paciente
+          Vínculos com a pessoa acompanhada
         </p>
         {/* O vínculo descreve a relação; ele não concede acesso ao caso. Quem pode ver a
             ficha continua sendo definido na aba de acesso, nunca aqui. */}
