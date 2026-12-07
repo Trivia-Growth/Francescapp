@@ -14,8 +14,9 @@
 \ir ../migrations/20261209100000_compromissos_caso.sql
 \ir ../migrations/20261213200000_relatorio_mensal_familia.sql
 \ir ../migrations/20261214100000_relatorio_mensal_objetivo_vigente_no_mes.sql
--- Dublê da tabela da fatia `tarefas-por-conta` (PR #300, 20261215200000), com as mesmas colunas,
--- enquanto ela não está na main. Quando entrar, trocar por `\ir` da migration dela.
+-- Tabela de `tarefas-por-conta` (#300, 20261215200000) com as colunas idênticas às da migration:
+-- a migration real depende da cadeia da Ficha, que esta fixture não carrega. A existência do
+-- trigger na ordem do lote é provada no esquema de produção (avisos_aparelho_tarefa_producao.sql).
 create table if not exists cadastro.tarefa_atribuicao (
   id uuid not null unique,
   tarefa_id uuid not null references cadastro.tarefa_cuidado(id),

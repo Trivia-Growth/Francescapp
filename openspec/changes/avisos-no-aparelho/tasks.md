@@ -20,4 +20,4 @@
 - [x] 4.1 Revisão independente de privacidade (achados e tratamento em `estado.md`).
 - [x] 4.2 `verificar:ativacao`, `verificar:pr` e `verificar:banco --todos` na ativação (roteiro com push real fica para o release).
 - [x] 4.3 Main integrada depois do #299; `sw.js` construído sobre o worker dele.
-- [ ] 4.4 Quando o PR #300 (tarefas por conta) entrar, trocar o dublê da prova SQL pela migration dele.
+- [x] 4.4 #300 na main: tabela da prova local com as colunas idênticas às da migration dele; trigger provado sobre o esquema de produção (`avisos_aparelho_tarefa_producao.sql`).

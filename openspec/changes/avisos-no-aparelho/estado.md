@@ -59,7 +59,7 @@ Segundo revisor independente, sobre `git diff 52641c2f..HEAD`: itens 1, 2, 3, 6 
 
 - Web Push real (FCM/Apple/Mozilla) não foi exercitado: só VAPID e cifra contra aparelho fictício e push simulado no service worker. Prova real exige o release (secrets, Vault, pg_net) — fora deste PR.
 - iPhone e Android físicos não testados.
-- `tarefa_atribuida` depende do PR #300 (`cadastro.tarefa_atribuicao`). Sem ele, o trigger não é criado. Se o #300 for aplicado depois desta migration, o trigger precisa ser criado na dele.
+- `tarefa_atribuida`: o #300 entrou na main com 20261215200000, antes desta (20261215300000); o trigger é criado na ordem do lote, provado em `avisos_aparelho_tarefa_producao.sql`.
 
 ## Decisões vigentes
 
