@@ -20,3 +20,9 @@ As ações 1 e 2 do relatório foram retiradas depois de conferidas: uma era art
 
 - Mesma autorização, os mesmos dados e os mesmos eventos de negócio das rotas separadas, com **um** evento de sessão por pedido de tela.
 - Reversão: recriar as três funções pelas definições anteriores (cabeçalho da migration). A Edge volta à admissão pela composição.
+
+## Decisões da revisão (07/12/2026)
+
+- **Filtro da Administradora pedido por Profissional:** a tela recusa o pedido inteiro logo depois de conhecer o perfil, com evento `api.tela_lista` `negado` e `entrada_invalida` (403 na Edge), antes de qualquer leitura. Como reserva, o `22023` da carteira vira a mesma recusa. Provado sem dublê.
+- **Eventos `permitido` antes da rechecagem final da sessão:** os miolos gravam os eventos de negócio na leitura, e a rechecagem de `auth_privado.sessoes()` acontece no fim da tela. Se a sessão cair no meio de um pedido, a resposta vira 401 e os dados não saem, mas os eventos ficam `permitido`. As rotas separadas gravavam `negado` nessa janela. Aceito como trilha menos precisa nesse caso raro, sem vazamento: a resposta é suprimida e o pedido seguinte é recusado.
+- **`lock_timeout` de 5 s nos miolos**, como `api.etapas_caso` tinha, para o `for share` do vínculo não esperar até o `statement_timeout`.

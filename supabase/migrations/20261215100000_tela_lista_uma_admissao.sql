@@ -43,7 +43,7 @@ end $$;
 set local role ffcmapp_carteira_owner;
 create function identidade.resumo_carteira_dados(p_ator uuid, p_perfil text, p_request_auditoria uuid)
 returns jsonb language plpgsql security definer set search_path = '' set row_security = on
-set plan_cache_mode = force_generic_plan as $$
+set plan_cache_mode = force_generic_plan set lock_timeout = '5s' as $$
 -- Miolo único do resumo da Carteira (tela-lista-uma-admissao): `api.consultar_resumo_carteira`
 -- (depois da própria admissão, sem auditar aqui) e `api.tela_lista` (que passa o pedido para o
 -- evento de negócio ser gravado aqui, como a rota grava). Não confere sessão: quem chama admite.
@@ -138,7 +138,6 @@ begin
   end if;
   resposta := identidade.resumo_carteira_dados(ator, perfil, null);
 
-
   if not exists (select 1 from auth_privado.sessoes() s
     where s.id = p_sessao_id and s.user_id = ator and (s.not_after is null or s.not_after > clock_timestamp())) then
     return identidade.negar_leitura_carteira(p_request_id, 'api.consultar_resumo_carteira', 'carteira', null, 'nao_autenticado');
@@ -156,7 +155,7 @@ set local role ffcmapp_etapas_owner;
 create function identidade.etapas_leitura_carteira(
   p_ator uuid, p_perfil text, p_operacao text, p_ids uuid[], p_request_auditoria uuid
 ) returns jsonb language plpgsql security definer set search_path = '' set row_security = on
-set plan_cache_mode = force_generic_plan as $$
+set plan_cache_mode = force_generic_plan set lock_timeout = '5s' as $$
 -- Miolo único das leituras de Etapas da carteira (`lote` e `distribuicao`), usado por
 -- `api.etapas_caso` (depois da própria admissão, que audita) e por `api.tela_lista` (que passa o
 -- pedido para o evento e o recorte serem gravados aqui, como a rota grava). Não confere sessão
@@ -172,7 +171,8 @@ begin
     or p_perfil is null or p_perfil not in ('administrador', 'profissional')
     or p_operacao not in ('lote', 'distribuicao')
     or (p_operacao = 'distribuicao' and p_perfil <> 'administrador')
-    or (p_operacao = 'lote' and (p_ids is null or cardinality(p_ids) not between 1 and 100)) then
+    or (p_operacao = 'lote' and (p_ids is null or cardinality(p_ids) not between 1 and 100
+      or cardinality(p_ids) <> (select count(distinct id) from unnest(p_ids) as t(id)))) then
     raise insufficient_privilege;
   end if;
   if p_operacao = 'lote' then
@@ -558,6 +558,13 @@ begin
   if jsonb_typeof(perfis) is distinct from 'array' or not perfis ? perfil then
     return '{"erro":{"codigo":"indisponivel"}}';
   end if;
+  -- Filtro da Administradora (responsável, situação) pedido por Profissional: recusa do pedido
+  -- inteiro, com evento `negado`, antes de qualquer leitura (a carteira o recusaria com 22023).
+  if perfil <> 'administrador' and (e->'filtros' ? 'responsavel' or e->'filtros' ? 'situacao') then
+    insert into auditoria.evento(id, ator_usuario_id, acao, tipo_objeto, resultado, request_id)
+    values (gen_random_uuid(), ator, 'api.tela_lista', 'carteira', 'negado', p_request_id);
+    return '{"erro":{"codigo":"entrada_invalida"}}';
+  end if;
   -- Interruptor de Etapas, como `api.etapas_caso` confere: desligado, sem etapa nem distribuição.
   etapas_ativas := exists (select 1 from identidade.configuracao_sistema c
     where c.chave = 'ffcm.etapas_caso.ativo' and c.valor = 'true'::jsonb);
@@ -565,7 +572,9 @@ begin
   -- Página. Sem ela, a tela não tem o que mostrar: a recusa da página é a recusa do pedido.
   begin
     pagina_r := api.listar_pacientes(p_comando->'carteira');
-  exception when others then
+  exception when sqlstate '22023' then
+    pagina_r := '{"ok":false,"erro":{"codigo":"entrada_invalida"}}';
+  when others then
     pagina_r := null;
   end;
   if pagina_r is null or pagina_r->>'ok' is distinct from 'true' then
@@ -632,10 +641,6 @@ begin
     end;
   end if;
 
-  -- Uma leitura que perdeu a sessão no meio recusa o pedido inteiro com 401, como a rota dela.
-  if 'nao_autenticado' in (b_etapas->>'estado', b_resumo->>'estado', b_distribuicao->>'estado') then
-    return '{"erro":{"codigo":"nao_autenticado"}}';
-  end if;
   if expira <= clock_timestamp() or not exists (select 1 from auth_privado.sessoes() s
     where s.id = p_sessao_id and s.user_id = ator and (s.not_after is null or s.not_after > clock_timestamp())) then
     return '{"erro":{"codigo":"nao_autenticado"}}';

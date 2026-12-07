@@ -59,6 +59,7 @@ begin
    when 'outra_operacao' then pg_temp.tl_comando(req, 20, null, 'api.listar_pacientes')
    when 'recorte_divergente' then pg_temp.tl_comando(req, 20, null, 'api.tela_lista', 10)
    when 'sem_atestado' then pg_temp.tl_comando(req) #- '{entrada,atestado}'
+   when 'filtro_adm' then pg_temp.tl_comando(req, 20, '{"situacao":"ativo"}'::jsonb)
    else pg_temp.tl_comando(req) end;
  begin
   set local role authenticated;
@@ -219,7 +220,41 @@ begin
     or (caso = 'etapas' and (r#>>'{r,etapas,estado}' is distinct from 'erro' or r#>>'{r,distribuicao_etapas,estado}' is distinct from 'erro')) then
    raise exception 'TL_FALHA_MIOLO_% %', caso, r; end if;
  end loop;
+ -- Profissional com filtro da Administradora (revisão do #308, sem dublê): recusa do pedido inteiro
+ -- com `entrada_invalida` e evento `negado` da tela, sem leitura da carteira nem do resumo.
+ r := pg_temp.tl_ler('P', 'filtro_adm');
+ if r#>>'{r,erro,codigo}' is distinct from 'entrada_invalida' or r->'r' ? 'pagina'
+   or not (r->'ev') @> '[["api.tela_lista","negado"]]'
+   or (r->'ev') @> '[["api.listar_pacientes"]]' or (r->'ev') @> '[["api.consultar_resumo_carteira"]]' then
+  raise exception 'TL_FILTRO_ADM_PROFISSIONAL %', r; end if;
+ -- A Administradora com o mesmo filtro lê normalmente.
+ r := pg_temp.tl_ler('A', 'filtro_adm');
+ if r#>>'{r,pagina,estado}' is distinct from 'ok' then raise exception 'TL_FILTRO_ADM_ADMINISTRADORA %', r; end if;
  raise notice 'TL_UMA_ADMISSAO_OK';
+end $$;
+
+-- Chamadas diretas aos miolos com ator diferente do JWT, perfil inválido ou distribuição por
+-- Profissional são recusadas pelo próprio miolo.
+do $$
+declare caso text; recusou boolean;
+begin
+ perform pg_temp.tf_claims('A');
+ foreach caso in array array['resumo_outro_ator','resumo_familia','etapas_outro_ator','etapas_dist_profissional','etapas_lote_repetido'] loop
+  recusou := false;
+  begin
+   case caso
+    when 'resumo_outro_ator' then perform identidade.resumo_carteira_dados('7f000000-0000-4000-8000-00000000000c', 'administrador', null);
+    when 'resumo_familia' then perform identidade.resumo_carteira_dados('7f000000-0000-4000-8000-00000000000a', 'familia', null);
+    when 'etapas_outro_ator' then perform identidade.etapas_leitura_carteira('7f000000-0000-4000-8000-00000000000c', 'administrador', 'distribuicao', null, null);
+    when 'etapas_dist_profissional' then perform identidade.etapas_leitura_carteira('7f000000-0000-4000-8000-00000000000a', 'profissional', 'distribuicao', null, null);
+    else perform identidade.etapas_leitura_carteira('7f000000-0000-4000-8000-00000000000a', 'administrador', 'lote',
+      array['7f300000-0000-4000-8000-000000000001','7f300000-0000-4000-8000-000000000001']::uuid[], null);
+   end case;
+  exception when insufficient_privilege then recusou := true;
+  end;
+  if not recusou then raise exception 'TL_MIOLO_ACEITOU_%', caso; end if;
+ end loop;
+ raise notice 'TL_MIOLOS_RECUSAM_OK';
 end $$;
 
 do $$
@@ -229,6 +264,16 @@ begin
    or not has_function_privilege('authenticated', 'api.tela_lista(uuid,uuid,jsonb)', 'execute')
    or (select rolbypassrls from pg_roles where rolname = 'ffcmapp_tela_lista_owner') then
   raise exception 'TL_PRIVILEGIOS'; end if;
+ -- Miolos da revisão #308: ninguém além dos owners executa; o owner da tela perdeu as RPCs antigas.
+ if exists (select 1 from unnest(array['public','anon','authenticated','service_role']) papel,
+     unnest(array['identidade.resumo_carteira_dados(uuid,text,uuid)',
+       'identidade.etapas_leitura_carteira(uuid,text,text,uuid[],uuid)']) f
+     where has_function_privilege(papel, f, 'execute'))
+   or not has_function_privilege('ffcmapp_tela_lista_owner', 'identidade.resumo_carteira_dados(uuid,text,uuid)', 'execute')
+   or not has_function_privilege('ffcmapp_tela_lista_owner', 'identidade.etapas_leitura_carteira(uuid,text,text,uuid[],uuid)', 'execute')
+   or has_function_privilege('ffcmapp_tela_lista_owner', 'api.etapas_caso(uuid,uuid,text,jsonb)', 'execute')
+   or has_function_privilege('ffcmapp_tela_lista_owner', 'api.consultar_resumo_carteira(uuid,uuid)', 'execute') then
+  raise exception 'TL_PRIVILEGIOS_MIOLOS'; end if;
  raise notice 'TL_PRIVILEGIOS_OK';
 end $$;
 
