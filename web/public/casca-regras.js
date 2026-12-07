@@ -32,10 +32,7 @@
     '/icones/ffcm-512.png',
   ];
 
-  /**
-   * Recursos buscados já na instalação. Só nomes estáveis: os scripts e estilos construídos
-   * recebem nome com resumo, desconhecido aqui, e entram no cache na primeira visita com rede.
-   */
+  /** O build inclui as referências da entrada HTML. Os demais assets entram por uso. */
   const RECURSOS_INICIAIS = [
     '/index.html',
     ...ESTATICOS_SEM_HASH,

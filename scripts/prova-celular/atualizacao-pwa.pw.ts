@@ -28,7 +28,8 @@ test.use({ serviceWorkers: 'allow', reducedMotion: 'reduce' });
 
 test.beforeAll(async () => {
   test.setTimeout(90_000);
-  pasta = await mkdtemp(join(tmpdir(), 'ffcm-atualizacao-pwa-'));
+  // O runner de banco limpa prefixos ffcm-* no /tmp. Estes builds têm dono próprio.
+  pasta = await mkdtemp(join(tmpdir(), 'prova-atualizacao-pwa-'));
   for (const versao of [1, 2]) {
     await build({
       root: resolve('web'),
