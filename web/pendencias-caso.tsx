@@ -636,6 +636,7 @@ export function TelaPendenciasCaso({
                 classeEnvelope="mb-0 max-w-formulario"
                 name="dias_entre_atualizacoes"
                 rotulo="De quantos em quantos dias alguém registra algo?"
+                placeholder="7"
                 dicaContextual="diasEntreAtualizacoes"
                 tipo="number"
                 inputMode="numeric"
@@ -649,6 +650,7 @@ export function TelaPendenciasCaso({
                 classeEnvelope="mb-0 max-w-formulario"
                 name="dias_antecedencia_revisao"
                 rotulo="Avisar antes da revisão (dias)"
+                placeholder="14"
                 tipo="number"
                 inputMode="numeric"
                 min={1}
@@ -661,6 +663,7 @@ export function TelaPendenciasCaso({
                 classeEnvelope="mb-0 max-w-formulario"
                 name="dias_retorno_encaminhamento"
                 rotulo="Dias para cobrar a resposta de um encaminhamento"
+                placeholder="21"
                 dicaContextual="diasRetornoEncaminhamento"
                 tipo="number"
                 inputMode="numeric"
@@ -674,6 +677,7 @@ export function TelaPendenciasCaso({
                 classeEnvelope="mb-0 max-w-formulario"
                 name="proxima_revisao_em"
                 rotulo="Próxima revisão"
+                placeholder="15/12/2026"
                 defaultValue={sinal.acordo?.proxima_revisao_em ?? ''}
               />
               <div className="flex flex-wrap justify-end">

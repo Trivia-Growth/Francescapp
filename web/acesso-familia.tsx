@@ -151,7 +151,7 @@ function ItemAcessoFamilia({
               erro={erroMotivo}
               onChange={() => definirErroMotivo('')}
               rotulo="Motivo do encerramento"
-              placeholder="Por que está encerrando"
+              placeholder="A família pediu o encerramento"
               required
               maxLength={500}
               classeEnvelope="mb-0 max-w-formulario"
@@ -349,6 +349,7 @@ export function TelaAcessoFamilia({
             name="email"
             tipo="email"
             rotulo="E-mail da conta da família"
+            placeholder="helena@exemplo.test"
             dicaContextual="emailFamilia"
             dica="Crie a conta com o perfil Família em Administração › Acessos."
             autoComplete="off"
@@ -366,7 +367,7 @@ export function TelaAcessoFamilia({
             dicaContextual="motivoAcesso"
             erro={erroMotivo}
             onChange={() => definirErroMotivo('')}
-            placeholder="Por exemplo: filha responsável pelo acompanhamento"
+            placeholder="Vai acompanhar o cuidado da mãe"
             required
             maxLength={500}
             classeEnvelope="mb-0 max-w-formulario"

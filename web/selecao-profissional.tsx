@@ -846,7 +846,13 @@ export function TelaSelecaoProfissional({
       </Botao>
       <label className="grid grid-cols-[minmax(0,1fr)] gap-[7px]">
         Por que esta pessoa precisa de acesso?
-        <textarea ref={motivoRef} required maxLength={4000} className="min-h-[100px] resize-y" />
+        <textarea
+          ref={motivoRef}
+          placeholder="Vai acompanhar a fonoaudiologia do caso"
+          required
+          maxLength={4000}
+          className="min-h-[100px] resize-y placeholder:text-sistema-texto-secundario"
+        />
       </label>
       <p>{e.explicacao}</p>
       <Botao

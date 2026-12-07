@@ -283,3 +283,8 @@
 .dica-contextual-painel p {
   margin: 0;
 }
+
+#cadastro input::placeholder {
+  color: var(--color-sistema-texto-secundario);
+  opacity: 1;
+}

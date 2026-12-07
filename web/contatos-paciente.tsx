@@ -372,6 +372,7 @@ export function TelaContatoPaciente({
               id="contato-valor"
               name="valor"
               rotulo={tipoContato === 'email' ? 'E-mail' : 'Telefone'}
+              placeholder={tipoContato === 'email' ? 'lara@exemplo.test' : '(11) 98765-4321'}
               classeEnvelope="m-0"
               tipo={tipoContato === 'email' ? 'email' : 'tel'}
               maxLength={tipoContato === 'email' ? 254 : 32}

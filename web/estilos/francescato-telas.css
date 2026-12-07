@@ -1121,7 +1121,7 @@
 .francescato-caso-situacao[data-tom="suave"] {
   border-color: transparent;
   background: color-mix(in srgb, var(--color-francescato-areia) 50%, var(--color-francescato-papel));
-  color: var(--color-sistema-texto-secundario);
+  color: var(--color-sistema-texto);
 }
 
 .francescato-caso-motivo [data-tom],

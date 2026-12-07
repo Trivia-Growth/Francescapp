@@ -229,6 +229,7 @@ export function TelaConvidarEquipe({ api }: { api: ClienteFFCM }) {
             id="equipe-email"
             name="email"
             rotulo="E-mail"
+            placeholder="lara@clinica.exemplo.test"
             tipo="email"
             marcaRotulo="obrigatório"
             required
@@ -255,6 +256,7 @@ export function TelaConvidarEquipe({ api }: { api: ClienteFFCM }) {
             id="equipe-motivo"
             name="motivo"
             rotulo="Por que esta pessoa precisa de acesso?"
+            placeholder="Vai acompanhar a fonoaudiologia do caso"
             dicaContextual="motivoAcesso"
             marcaRotulo="obrigatório"
             required

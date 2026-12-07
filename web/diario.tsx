@@ -331,12 +331,14 @@ function FormularioRelatoFamiliar({
           <CampoData
             id={idData}
             rotulo="Quando aconteceu? (obrigatória)"
+            placeholder="06/12/2026"
             required
             defaultValue={conteudoExistente?.dataAcontecimento}
           />
           <AreaTexto
             id={idDescricao}
             rotulo="O que aconteceu? (obrigatória)"
+            placeholder="Hoje ela almoçou bem e caminhou 10 minutos"
             required
             defaultValue={conteudoExistente?.descricao}
           />
@@ -349,16 +351,19 @@ function FormularioRelatoFamiliar({
           <Campo
             id={idCategoria}
             rotulo="Categoria (opcional)"
+            placeholder="Alimentação"
             defaultValue={conteudoExistente?.categoria ?? ''}
           />
           <AreaTexto
             id={idContexto}
             rotulo="O que ajudou? (opcional)"
+            placeholder="Fez a refeição num lugar tranquilo"
             defaultValue={conteudoExistente?.contexto ?? ''}
           />
           <AreaTexto
             id={idAcao}
             rotulo="Ação tomada (opcional)"
+            placeholder="Avisei a equipe de plantão"
             defaultValue={conteudoExistente?.acaoTomada ?? ''}
           />
         </fieldset>
@@ -714,8 +719,18 @@ function FormularioRetificacao({
           autoria e motivo.
         </p>
         <fieldset disabled={enviando} className={classeCampos}>
-          <AreaTexto id={idCorrecao} rotulo="Texto corrigido (obrigatório)" required />
-          <AreaTexto id={idMotivo} rotulo="Motivo da retificação (obrigatório)" required />
+          <AreaTexto
+            id={idCorrecao}
+            rotulo="Texto corrigido (obrigatório)"
+            placeholder="A caminhada durou 10 minutos"
+            required
+          />
+          <AreaTexto
+            id={idMotivo}
+            rotulo="Motivo da retificação (obrigatório)"
+            placeholder="Corrigi a duração da caminhada"
+            required
+          />
           {/* biome-ignore lint/a11y/useSemanticElements: `role="status"` em `<p>` é o gancho que as provas já usam. */}
           <p role="status">{aviso}</p>
         </fieldset>

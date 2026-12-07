@@ -98,24 +98,31 @@ export function EnvelopeCampo({
   className,
   children,
 }: PropsEnvelope) {
+  const rotuloDoCampo = (
+    <label
+      id={idRotulo}
+      htmlFor={idControle}
+      className={juntar(
+        'flex flex-wrap items-baseline gap-x-sistema-3 gap-y-sistema-1 m-0 mb-sistema-1 text-controle',
+        dicaContextual ? 'mb-0' : 'justify-between',
+      )}
+    >
+      <span>{rotulo}</span>
+      {marcaRotulo ? (
+        <span className="text-sistema-texto-secundario text-meta">{marcaRotulo}</span>
+      ) : null}
+    </label>
+  );
   return (
     <div className={juntar('grid min-w-0 gap-sistema-1 mb-4', className)}>
-      <div className="flex min-w-0 flex-wrap items-center gap-x-sistema-1">
-        <label
-          id={idRotulo}
-          htmlFor={idControle}
-          className={juntar(
-            'flex flex-wrap items-baseline gap-x-sistema-3 gap-y-sistema-1 m-0 mb-sistema-1 text-controle',
-            dicaContextual ? '' : 'flex-1 justify-between',
-          )}
-        >
-          <span>{rotulo}</span>
-          {marcaRotulo ? (
-            <span className="text-sistema-texto-secundario text-meta">{marcaRotulo}</span>
-          ) : null}
-        </label>
-        {dicaContextual ? <DicaContextual dica={dicaContextual} rotulo={rotulo} /> : null}
-      </div>
+      {dicaContextual ? (
+        <div className="flex min-w-0 flex-wrap items-center gap-x-sistema-1">
+          {rotuloDoCampo}
+          <DicaContextual dica={dicaContextual} rotulo={rotulo} />
+        </div>
+      ) : (
+        rotuloDoCampo
+      )}
       {children}
       {dica ? (
         <p id={`${id}-dica`} className="m-0 max-w-texto text-sistema-texto-secundario text-meta">

@@ -152,6 +152,7 @@ function CampoObjetivo({
   rotulo: string;
   name: string;
   defaultValue?: string;
+  placeholder?: string;
   onInput: () => void;
   tipo?: 'text' | 'number';
   area?: boolean;
@@ -720,6 +721,7 @@ function FormularioObjetivo({
         <legend className="mb-sistema-3 p-0 text-controle">Dados do objetivo</legend>
         <CampoObjetivo
           rotulo="Objetivo"
+          placeholder="Caminhar até o jardim com apoio"
           area
           name="descricao"
           defaultValue={atual?.objetivo.descricao ?? sugestao?.descricao}
@@ -727,18 +729,21 @@ function FormularioObjetivo({
         />
         <CampoObjetivo
           rotulo="Área"
+          placeholder="Fisioterapia"
           name="area"
           defaultValue={atual?.objetivo.area ?? sugestao?.area}
           onInput={onDirty}
         />
         <CampoObjetivo
           rotulo="Responsável"
+          placeholder="Lara Martins"
           name="responsavel"
           defaultValue={atual?.objetivo.responsavel}
           onInput={onDirty}
         />
         <CampoObjetivo
           rotulo="Situação inicial"
+          placeholder="Caminha 5 minutos com apoio"
           area
           name="situacaoInicial"
           defaultValue={atual?.objetivo.situacaoInicial}
@@ -746,6 +751,7 @@ function FormularioObjetivo({
         />
         <CampoObjetivo
           rotulo="Como observar o progresso"
+          placeholder="Registrar o tempo de caminhada"
           area
           name="observacaoProgresso"
           defaultValue={atual?.objetivo.observacaoProgresso ?? sugestao?.indicador}
@@ -754,6 +760,7 @@ function FormularioObjetivo({
         <CampoData
           id={`${id}-revisao`}
           rotulo="Data de revisão"
+          placeholder="15/12/2026"
           required
           name="dataRevisao"
           defaultValue={atual?.objetivo.dataRevisao}
@@ -790,6 +797,7 @@ function FormularioObjetivo({
           </p>
           <CampoObjetivo
             rotulo="Linha de base"
+            placeholder="5 minutos com apoio"
             name="medidaLinhaBase"
             required={false}
             defaultValue={atual?.objetivo.medida?.linhaBase ?? sugestao?.medida?.linhaBase}
@@ -797,6 +805,7 @@ function FormularioObjetivo({
           />
           <CampoObjetivo
             rotulo="Resultado esperado"
+            placeholder="10 minutos com apoio"
             name="medidaResultadoEsperado"
             required={false}
             defaultValue={
@@ -807,6 +816,7 @@ function FormularioObjetivo({
           <CampoData
             id={`${id}-prazo-medida`}
             rotulo="Prazo do resultado"
+            placeholder="20/12/2026"
             name="medidaPrazo"
             defaultValue={atual?.objetivo.medida?.prazo}
             onInput={onDirty}
@@ -814,7 +824,13 @@ function FormularioObjetivo({
         </fieldset>
         <CamposExtras bloqueios={bloqueios} ativos={ativos} onDirty={onDirty} />
         {atual ? (
-          <CampoObjetivo rotulo="Motivo da revisão" area name="motivo" onInput={onDirty} />
+          <CampoObjetivo
+            rotulo="Motivo da revisão"
+            placeholder="Já alcançou o tempo combinado"
+            area
+            name="motivo"
+            onInput={onDirty}
+          />
         ) : null}
       </fieldset>
       <div className="flex min-w-0 flex-wrap justify-end gap-sistema-3">

@@ -460,7 +460,7 @@ function Editor({
                       <Campo
                         id="rapido-area"
                         rotulo="Área"
-                        dica="Informe a área do atendimento, como Fisioterapia."
+                        placeholder="Fisioterapia"
                         maxLength={120}
                         value={area}
                         onChange={({ currentTarget }) => definirArea(currentTarget.value)}
@@ -504,6 +504,7 @@ function Editor({
                     id="rapido-texto"
                     ref={textoRef}
                     rotulo="Atividade realizada"
+                    placeholder="Caminhou por 10 minutos com apoio"
                     dica={escolhido?.orientacao}
                     maxLength={2000}
                     value={texto}

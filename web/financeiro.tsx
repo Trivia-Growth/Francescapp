@@ -183,6 +183,7 @@ export function CampoDataFinanceiro({
       rotulo={rotulo}
       required
       defaultValue={valorInicial}
+      placeholder="15/12/2026"
       erro={erro}
       aoAlterar={aoAlterar}
       classeEnvelope="mb-0 min-w-0"
@@ -647,10 +648,17 @@ function Valores({
           required
           inputMode="decimal"
           autoComplete="off"
-          placeholder="0,00"
+          placeholder="150,00"
         />
         <CampoDataFinanceiro rotulo="Início da vigência" entrada={inicio} />
-        <CampoTexto rotulo="Motivo" entrada={motivo} type="text" required maxLength={2000} />
+        <CampoTexto
+          rotulo="Motivo"
+          placeholder="Reajuste do valor em dezembro"
+          entrada={motivo}
+          type="text"
+          required
+          maxLength={2000}
+        />
         <div className="flex min-w-0 flex-wrap items-center gap-sistema-3">
           <BotaoOcupavel ocupado={gravando} tipo="submit" peso="principal">
             Registrar valor
@@ -917,7 +925,14 @@ function Despesas({
         }}
       >
         <h3 className={CLASSES_TITULO_CARTAO}>Registrar despesa</h3>
-        <CampoTexto rotulo="Descrição" entrada={descricao} type="text" required maxLength={2000} />
+        <CampoTexto
+          rotulo="Descrição"
+          placeholder="Material para atividade de coordenação motora"
+          entrada={descricao}
+          type="text"
+          required
+          maxLength={2000}
+        />
         <CampoTexto
           rotulo="Valor"
           entrada={dinheiro}
@@ -925,7 +940,7 @@ function Despesas({
           required
           inputMode="decimal"
           autoComplete="off"
-          placeholder="0,00"
+          placeholder="150,00"
         />
         <CampoDataFinanceiro rotulo="Data" entrada={data} />
         <EscolhaPorNome
@@ -938,6 +953,7 @@ function Despesas({
         />
         <CampoTexto
           rotulo="Autorização aplicável"
+          placeholder="Aprovado pela coordenação em 05/12/2026"
           entrada={autorizacao}
           type="text"
           required

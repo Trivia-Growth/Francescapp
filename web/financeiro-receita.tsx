@@ -290,7 +290,7 @@ function Dinheiro({
       required={!opcional}
       inputMode="decimal"
       autoComplete="off"
-      placeholder="0,00"
+      placeholder="150,00"
       value={valor}
       onChange={(evento) => aoMudar(evento.currentTarget.value)}
     />
@@ -942,6 +942,7 @@ function Corrigir({
         </label>
         <CampoTexto
           rotulo="Motivo da correção"
+          placeholder="A data do recebimento estava incorreta"
           type="text"
           required
           maxLength={2000}
@@ -1522,6 +1523,7 @@ function ContratoFamilia({
         {retificando ? (
           <CampoTexto
             rotulo="Motivo da correção"
+            placeholder="O vencimento correto é dia 10"
             type="text"
             required
             maxLength={2000}
@@ -1620,6 +1622,7 @@ function NovoRecebimento({
       />
       <CampoTexto
         rotulo="Referência (opcional)"
+        placeholder="PIX de 05/12/2026"
         dica="Só o que identifica o pagamento. Nada de saúde ou do cuidado."
         type="text"
         maxLength={300}
@@ -1706,6 +1709,7 @@ function NovoAvulso({
       />
       <CampoTexto
         rotulo="Descrição"
+        placeholder="Turno extra de sábado"
         dica="Por exemplo, sessão extra. Nada de saúde ou do cuidado."
         type="text"
         required

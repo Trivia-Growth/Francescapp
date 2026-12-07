@@ -222,12 +222,12 @@ SOFTWARE.
                     <legend class="sr-only">Dados da pessoa acompanhada</legend>
                     <div class="grid min-w-0 grid-cols-1 gap-sistema-1">
                       <label class="mb-sistema-1 flex flex-wrap items-baseline justify-between gap-sistema-1 text-controle" for="patient-name">Nome <span class="text-meta text-sistema-texto-secundario">obrigatório</span></label>
-                      <input id="patient-name" name="nome" type="text" required maxlength="200" autocomplete="off" aria-describedby="name-error">
+                      <input id="patient-name" name="nome" type="text" placeholder="Helena Martins" required maxlength="200" autocomplete="off" aria-describedby="name-error">
                       <span id="name-error" class="text-meta text-sistema-erro empty:hidden"></span>
                     </div>
                     <div class="grid min-w-0 grid-cols-1 gap-sistema-1">
                       <label class="mb-sistema-1 flex flex-wrap items-baseline justify-between gap-sistema-1 text-controle" for="preferred-name">Nome de preferência <span class="text-meta text-sistema-texto-secundario">obrigatório</span></label>
-                      <input id="preferred-name" name="nome_preferencia" type="text" required maxlength="200" autocomplete="off" aria-describedby="preferred-error">
+                      <input id="preferred-name" name="nome_preferencia" type="text" placeholder="Lena" required maxlength="200" autocomplete="off" aria-describedby="preferred-error">
                       <span id="preferred-error" class="text-meta text-sistema-erro empty:hidden"></span>
                     </div>
                     <div class="grid min-w-0 grid-cols-1 gap-sistema-1">
@@ -256,7 +256,7 @@ SOFTWARE.
                   </fieldset>
                   <p class="mt-sistema-4 mb-0 text-meta text-sistema-texto-secundario">Para dar acesso a um familiar, use Acesso da família na ficha do caso.</p>
                 </div>
-                  <p id="create-feedback" class="mx-sistema-4 mt-sistema-3 mb-2 wrap-anywhere text-corpo data-[tone=error]:text-sistema-erro data-[tone=success]:text-sistema-sucesso empty:hidden" role="status" aria-live="polite" aria-atomic="true"></p>
+                <p id="create-feedback" class="mx-sistema-4 mt-sistema-3 mb-2 wrap-anywhere text-corpo data-[tone=error]:text-sistema-erro data-[tone=success]:text-sistema-sucesso empty:hidden" role="status" aria-live="polite" aria-atomic="true"></p>
                 <div id="cadastro-acoes" class="flex shrink-0 flex-col-reverse gap-sistema-2 border-t border-sistema-divisor bg-sistema-superficie px-sistema-4 pt-sistema-4 pb-[calc(var(--spacing-sistema-4)+env(safe-area-inset-bottom,0px))] md:flex-row md:flex-wrap md:items-center md:justify-end md:px-sistema-5 md:pb-sistema-4">
                   <button id="create-submit" data-peso="principal" type="submit">Cadastrar caso</button>
                 </div>

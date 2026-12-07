@@ -60,10 +60,16 @@ export function CamposSintese({
   erros?: ValoresSintese;
 }) {
   const id = (campo: CampoSintese) => idDe(prefixo, campo);
-  const texto = (campo: CampoSintese, rotulo: string, dicaContextual?: DicaDeUso) => (
+  const texto = (
+    campo: CampoSintese,
+    rotulo: string,
+    placeholder: string,
+    dicaContextual?: DicaDeUso,
+  ) => (
     <AreaTexto
       id={id(campo)}
       rotulo={rotulo}
+      placeholder={placeholder}
       dicaContextual={dicaContextual}
       erro={erros[campo]}
       defaultValue={iniciais[campo] ?? ''}
@@ -93,7 +99,8 @@ export function CamposSintese({
           id={id('area')}
           rotulo="Área (obrigatória)"
           erro={erros.area}
-          dica="Escreva a área do atendimento, como Fisioterapia."
+          dica="Informe qual área fez o atendimento."
+          placeholder="Fisioterapia"
           maxLength={120}
           defaultValue={iniciais.area ?? ''}
           disabled={desabilitado}
@@ -102,18 +109,29 @@ export function CamposSintese({
       <CampoData
         id={id('data')}
         rotulo="Data do atendimento (obrigatória)"
+        placeholder="06/12/2026"
         erro={erros.data}
         defaultValue={iniciais.data ?? ''}
         disabled={desabilitado}
       />
-      {texto('atividade', 'Atividade (obrigatória para publicar)')}
-      {texto('observacoes', 'Observações compartilháveis', 'observacoesDiario')}
-      {texto('progresso', 'Progresso')}
-      {texto('orientacao', 'Orientação')}
-      {texto('proximo', 'Próximo passo')}
+      {texto(
+        'atividade',
+        'Atividade (obrigatória para publicar)',
+        'Caminhou por 10 minutos com apoio',
+      )}
+      {texto(
+        'observacoes',
+        'Observações compartilháveis',
+        'Fez pausas curtas durante a caminhada',
+        'observacoesDiario',
+      )}
+      {texto('progresso', 'Caminhou mais dois minutos que ontem')}
+      {texto('orientacao', 'Fazer uma pausa quando se cansar')}
+      {texto('proximo', 'Retomar a caminhada no próximo atendimento')}
       <Campo
         id={id('objetivo')}
         rotulo="Objetivo relacionado"
+        placeholder="Caminhar com mais autonomia"
         defaultValue={iniciais.objetivo ?? ''}
         disabled={desabilitado}
       />

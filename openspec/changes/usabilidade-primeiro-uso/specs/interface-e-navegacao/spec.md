@@ -33,3 +33,8 @@ As superfícies do item Orca 34 SHALL explicar o estado, o próximo passo e as i
 
 - **WHEN** a consulta de conexão confirma que a agenda Google está desconectada
 - **THEN** a interface explica que a agenda ainda não foi configurada.
+
+#### Scenario: Exemplo de preenchimento
+
+- **WHEN** uma caixa de texto está vazia nos formulários desta fatia
+- **THEN** aparece um exemplo fictício curto e legível como placeholder, com o rótulo sempre visível.

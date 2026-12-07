@@ -65,6 +65,7 @@ export function CampoData({
   onFocus,
   value,
   defaultValue,
+  placeholder = 'dd/mm/aaaa',
   aoAlterar,
   'aria-label': nome,
   'aria-labelledby': rotuladoPor,
@@ -216,7 +217,7 @@ export function CampoData({
           data-valor-visivel=""
           inputMode="numeric"
           autoComplete="off"
-          placeholder="dd/mm/aaaa"
+          placeholder={placeholder}
           maxLength={10}
           disabled={disabled}
           readOnly={readOnly}

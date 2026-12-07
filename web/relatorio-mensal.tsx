@@ -297,6 +297,7 @@ export function RelatorioMensalEquipe({
                 <AreaTexto
                   id={campoTexto}
                   rotulo={`Texto do relatório de ${nomeDoMes(atual.competencia)}`}
+                  placeholder="Neste mês, ela caminhou com mais autonomia."
                   dica={
                     atual.estado === 'publicado'
                       ? 'Publicado. Ao salvar uma edição, o relatório sai do Portal até ser publicado de novo.'
