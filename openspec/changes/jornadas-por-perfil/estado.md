@@ -1,6 +1,6 @@
 # Estado — jornadas-por-perfil
 
-**Atualizado em:** 06/12/2026 · **Branch em verificação:** `claude/exportacao-cm-admin` · **Por:** Claude
+**Atualizado em:** 07/12/2026 · **Branch em verificação:** `claude/remarcacao-expirada-aviso` · **Por:** Claude
 
 ## Onde está
 
@@ -125,6 +125,25 @@ Mudança aberta com proposta, design, tarefas e spec delta (FR-100 a FR-113), a 
 - **Próximo passo:** `verificar:pr` do novo HEAD, CI verde e teste do solicitante pelo roteiro do PR.
 - **Bloqueadores:** nenhum para a fatia. Em produção, as regras novas do `netlify.toml` exigem as variáveis de assinatura correspondentes (operação de release, não autorizada aqui).
 - **Pendente de confirmação do solicitante:** catálogo fixo de tipos e modalidades; profissional sem gestão do caso agenda só para si; família não vê o nome do profissional; cancelamento visível à família; criação pela Ficha ficou para depois (parte da Agenda); lembretes declarados pela pessoa (resto da FR-089) não entraram.
+
+## Remarcação sem resposta (decisão do dono de 07/12/2026, tarefa 10.3, branch `claude/remarcacao-expirada-aviso`)
+
+### Onde está
+
+- 10.3 implementada e verificada localmente; falta revisão independente, `verificar:pr`, ativação e CI. Migrations `20261215450000_remarcacao_sem_resposta.sql` e `20261215450100_remarcacao_sem_resposta_cron.sql` (main até `20261215300100`; o PR #312 usa `20261215400000`; conferir de novo no merge).
+- Regras confirmadas pela coordenação (07/12/2026): expira sem resposta quando o compromisso começa com o pedido aberto; varredura pg_cron a cada 15 min (cadência da varredura do #301); aviso só a quem pediu, no sino e no aparelho; quem gere o caso vê "Expiraram sem resposta (últimos 7 dias)" na fila da Agenda, sem aviso extra.
+- Estado novo `sem_resposta` (o `expirado` continua sendo "a equipe mudou o compromisso"), sem decisor (check). `operacao.remarcacoes_expirar()` (dono do J5) faz a transição; o trigger `avisos_aparelho_remarcacao` (dono do #301) enfileira `remarcacao_expirada` para o solicitante, com rota `#paciente/<caso>/agenda-familiar/<compromisso>` e chave do pedido; `avisos_aparelho_pode_receber` exige perfil Família ativo e vínculo vigente ao enfileirar e ao enviar. Sino: origem `operacao.remarcacoes_sem_resposta_familia` (só do próprio solicitante, 30 dias) em `api.origens_avisos_familia`/`api.avisos_familia`. Agenda da família: "Seu pedido de remarcação expirou sem resposta da equipe."
+
+### Evidências (07/12/2026)
+
+- Prova SQL nova `pnpm run verificar:banco scripts/testar-remarcacao-sem-resposta-local.sh` → ok (mutação reprovou). Cobre: só o pedido aberto com compromisso começado expira (futuro segue aberto, `expirado` intocado), sem decisor nem motivo; fila do aparelho só com a solicitante (outra família do caso, família com vínculo revogado antes da varredura, CM, profissional, Administradora e CM de outro caso sem nada), só tipo e rota; varredura repetida não duplica; reserva do executor entrega só tipo e rota; interruptor desligado expira sem enfileirar; sino: solicitante vê e marca, não marca pedido alheio, outra família do caso não vê, família em outro caso e CM `sem_permissao`, vínculo revogado `sem_permissao`; fila do CM: titular e Administradora veem os de 7 dias (não o de 8), profissional sem gestão, CM de outro caso e Família não; estado final (não reabre) e `sem_resposta` com decisor recusado; grants sem exposição.
+- `pnpm run verificar:banco` (afetadas pelo diff) → 2/3 ok e 1 falha esperada já registrada (cadeia sem superusuário). `pnpm run verificar:base-producao` → saída 0 com as duas migrations sobre o esquema de produção e as provas `*_producao`.
+- Vitest `related`: 1.520 aprovados (2 pulados). Testes novos de tela: fila do CM com a seção dos expirados e sem ações; Agenda da família com o texto novo. Playwright do service worker: o push `remarcacao_expirada` mostra "Seu pedido de remarcação expirou sem resposta" e abre a rota da agenda.
+- Prova conectada `scripts/prova-celular/compromissos-caso-conectado.sh` → 24 verificações ok, inclusive a seção 5: varredura na pilha local, fila do aparelho só da família que pediu, sino pela API (família de outro caso 403, profissional sem gestão sem expirados), Agenda e sino da família e fila do CM a 390 e 1440 px. Capturas em `francescapp-jornadas-2026-12/evidencias/remarcacao-sem-resposta/`.
+
+### Limitações
+
+- Publicação conjunta: os contratos são estritos; migration, Edge `api` e web na mesma janela (a Edge antiga recusaria `expirados`/`sem_resposta`). O pg_cron só existe no Supabase: a migration `20261215450100` não roda nas provas locais (a varredura é chamada direto). Envio real de Web Push não exercitado (fila e reserva provadas; despacho é o do #301). Produção só com autorização.
 
 ## J12a (05/12/2026, branch `claude/j12a-contrato-recebimentos`)
 
