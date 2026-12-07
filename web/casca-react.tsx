@@ -7,6 +7,8 @@ import { EstadoDeRede } from './estado-rede.js';
 import { hashFicha, lerRotaFicha, type RotaFicha } from './ficha-paciente.js';
 import { lerDestaqueAgenda } from './rota-compromisso.js';
 import { TelaHomeProfissional, type ServicoHome } from './home-profissional.js';
+import { AvisoInstalacao, GuiaInstalacao } from './guia-instalacao.js';
+import { ROTA_INSTALACAO, useInstalacao } from './instalacao.js';
 import { LimiteErroPainel } from './limite-erro-painel.js';
 import { LinhasCarteira } from './linhas-carteira.js';
 import { abaDaRotaFinanceira, avisarRota } from './navegacao-financeiro.js';
@@ -38,7 +40,7 @@ type Entrada = {
 type Rota =
   | { tipo: 'ficha'; ficha: RotaFicha }
   | { tipo: 'administracao'; area: string }
-  | { tipo: 'home' | 'regras' | 'carteira' | 'agenda' };
+  | { tipo: 'home' | 'regras' | 'instalacao' | 'carteira' | 'agenda' };
 
 type Vista =
   | {
@@ -53,6 +55,10 @@ type Vista =
       servico: ServicoRegrasAtendimento;
       /** Quem administra a Configuração, onde estes textos são editados. */
       podeEditar: boolean;
+    }
+  | {
+      tipo: 'instalacao';
+      destino: HTMLElement;
     }
   | {
       tipo: 'administracao' | 'ficha';
@@ -74,6 +80,7 @@ export function lerRota(hash = window.location.hash): Rota {
   if (administracao) return { tipo: 'administracao', area: administracao[1] ?? '' };
   if (hash === '#agenda' || lerDestaqueAgenda(hash)) return { tipo: 'agenda' };
   if (hash === '#regras') return { tipo: 'regras' };
+  if (hash === ROTA_INSTALACAO) return { tipo: 'instalacao' };
   return { tipo: hash === '' || hash === '#home' ? 'home' : 'carteira' };
 }
 
@@ -117,7 +124,7 @@ function PainelCasca({
   );
 }
 
-function conteudoDaVista(vista: Vista): ReactElement {
+function conteudoDaVista(vista: Vista, instalacao: ReturnType<typeof useInstalacao>): ReactElement {
   switch (vista.tipo) {
     case 'home':
       return (
@@ -135,6 +142,8 @@ function conteudoDaVista(vista: Vista): ReactElement {
           <TelaRegrasAtendimento servico={vista.servico} podeEditar={vista.podeEditar} />
         </PainelCasca>
       );
+    case 'instalacao':
+      return <GuiaInstalacao {...instalacao} />;
     case 'administracao':
     case 'ficha':
       return (
@@ -157,6 +166,7 @@ function Casca({
   destinoAgenda,
   entrada,
   destinoOrientacaoFamiliar,
+  destinoAvisoInstalacao,
 }: {
   vista: Vista | null;
   aoHistorico: () => void;
@@ -166,9 +176,11 @@ function Casca({
   destinoAgenda: HTMLElement;
   entrada: Entrada;
   destinoOrientacaoFamiliar: HTMLElement | null;
+  destinoAvisoInstalacao: HTMLElement | null;
 }) {
   const [tentativaAgenda, definirTentativaAgenda] = useState(0);
   const [tentativaEntrada, definirTentativaEntrada] = useState(0);
+  const instalacao = useInstalacao();
   useEffect(() => {
     const eventos = new window.AbortController();
     enderecoTratado = window.location.href;
@@ -238,7 +250,21 @@ function Casca({
             destinoOrientacaoFamiliar,
           )
         : null}
-      {vista ? createPortal(conteudoDaVista(vista), vista.destino) : null}
+      {destinoAvisoInstalacao &&
+      navegacao.estado.visivel &&
+      vista?.tipo !== 'instalacao' &&
+      instalacao.mostrarAviso
+        ? createPortal(
+            <AvisoInstalacao
+              dispensar={() => {
+                instalacao.dispensar();
+                document.getElementById('titulo-casca')?.focus();
+              }}
+            />,
+            destinoAvisoInstalacao,
+          )
+        : null}
+      {vista ? createPortal(conteudoDaVista(vista, instalacao), vista.destino) : null}
       {agenda
         ? createPortal(
             <LimiteErroPainel
@@ -267,6 +293,7 @@ export function iniciarCasca(
   const arvore = createRoot(raiz);
   const comando = createRef<ComandoGaveta>();
   const destinoOrientacaoFamiliar = document.getElementById('casca-orientacao-familiar');
+  const destinoAvisoInstalacao = document.getElementById('casca-aviso-instalacao');
   let encerrada = false;
   let vista: Vista | null = null;
   let agenda: ReactElement | null = null;
@@ -295,6 +322,7 @@ export function iniciarCasca(
             destinoAgenda={destinoAgenda}
             entrada={entrada}
             destinoOrientacaoFamiliar={destinoOrientacaoFamiliar}
+            destinoAvisoInstalacao={destinoAvisoInstalacao}
           />,
         ),
       );
