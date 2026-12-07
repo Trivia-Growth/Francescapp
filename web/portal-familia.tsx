@@ -1,3 +1,4 @@
+import { DicaContextual } from './componentes/ui/dica-contextual.js';
 import {
   ArrowDown,
   ArrowRight,
@@ -436,11 +437,14 @@ export function PortalFamilia({ pacienteId, acesso, legado, secoes, pontos }: Pr
   const navegacao = atalhosDisponiveis.length ? (
     <nav className="portal-familia-atalhos" aria-label="Ações do acompanhamento">
       {atalhosDisponiveis.map(({ rotulo, secao, Icone }) => (
-        <LinkPortal key={secao} pacienteId={pacienteId} secao={secao}>
-          <Icone size={22} aria-hidden="true" />
-          <span>{rotulo}</span>
-          <ArrowRight className="portal-familia-seta-atalho" size={16} aria-hidden="true" />
-        </LinkPortal>
+        <div className="portal-familia-atalho-com-ajuda" key={secao}>
+          <LinkPortal pacienteId={pacienteId} secao={secao}>
+            <Icone size={22} aria-hidden="true" />
+            <span>{rotulo}</span>
+            <ArrowRight className="portal-familia-seta-atalho" size={16} aria-hidden="true" />
+          </LinkPortal>
+          {secao === 'diario' ? <DicaContextual dica="diarioFamilia" rotulo={rotulo} /> : null}
+        </div>
       ))}
     </nav>
   ) : null;

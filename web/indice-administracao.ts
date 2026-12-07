@@ -36,6 +36,7 @@ const ORDEM_GRUPOS: readonly GrupoAdministracao[] = [
 
 /** Ordem dentro de cada grupo = ordem desta tabela. */
 const LUGARES: Readonly<Record<string, Lugar>> = {
+  'dar-acesso': { grupo: 'Pessoas e acessos' },
   equipe: { grupo: 'Pessoas e acessos' },
   'convidar-equipe': { grupo: 'Pessoas e acessos', dentroDe: 'equipe' },
   acessos: { grupo: 'Pessoas e acessos' },

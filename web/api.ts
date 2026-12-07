@@ -174,6 +174,7 @@ import {
 } from '../packages/contracts/src/central-operacao.js';
 import { contratosRotas } from '../packages/contracts/src/rotas.js';
 import type { consultaListaCasosSchema } from '../packages/contracts/src/lista-casos.js';
+import type { consultaTelaListaSchema } from '../packages/contracts/src/tela-lista.js';
 import { pendenciaHttp } from '../packages/contracts/src/pendencia-http.js';
 import {
   acompanhamentoFamiliaSchema,
@@ -738,6 +739,18 @@ async function contratoListaCasos() {
   };
 }
 
+async function contratoTelaLista() {
+  const { caminhoTelaLista, consultaTelaListaSchema, telaListaSchema } = await import(
+    '../packages/contracts/src/tela-lista.js'
+  );
+  return {
+    metodo: 'POST' as const,
+    caminho: caminhoTelaLista,
+    entrada: consultaTelaListaSchema,
+    saida: telaListaSchema,
+  };
+}
+
 async function contratoDistribuicaoEtapas() {
   const { caminhosEtapasCaso, distribuicaoEtapasCasoSchema } = await import(
     '../packages/contracts/src/etapas-caso.js'
@@ -756,9 +769,11 @@ export function prepararListaCasos(): void {
 }
 
 export type ConsultaListaCasos = z.input<typeof consultaListaCasosSchema>;
+export type ConsultaTelaLista = z.input<typeof consultaTelaListaSchema>;
 
 type Rotas = typeof rotas & {
   listarCasos: Awaited<ReturnType<typeof contratoListaCasos>>;
+  abrirTelaLista: Awaited<ReturnType<typeof contratoTelaLista>>;
   consultarDistribuicaoEtapas: Awaited<ReturnType<typeof contratoDistribuicaoEtapas>>;
 };
 type Rota = keyof Rotas;
@@ -1023,9 +1038,11 @@ export class ClienteFFCM {
     const contrato =
       rota === 'listarCasos'
         ? await contratoListaCasos()
-        : rota === 'consultarDistribuicaoEtapas'
-          ? await contratoDistribuicaoEtapas()
-          : rotas[rota as keyof typeof rotas];
+        : rota === 'abrirTelaLista'
+          ? await contratoTelaLista()
+          : rota === 'consultarDistribuicaoEtapas'
+            ? await contratoDistribuicaoEtapas()
+            : rotas[rota as keyof typeof rotas];
     opcoes.sinal?.throwIfAborted();
     if (revisao !== this.#revisao) throw new FalhaApi('nao_autenticado', 401);
     // A busca de Casos envia o termo no corpo. Ela continua sujeita às
@@ -1034,6 +1051,7 @@ export class ClienteFFCM {
       opcoes.protegido &&
       contrato.metodo !== 'GET' &&
       rota !== 'listarCasos' &&
+      rota !== 'abrirTelaLista' &&
       rota !== 'buscarGlobal';
     const falhaRespostaInvalida = (status: number): FalhaApi => {
       if (mutacaoProtegida)
@@ -1205,7 +1223,11 @@ export class ClienteFFCM {
         referrerPolicy: 'no-referrer',
         signal: sinal,
       });
-    const escrita = contrato.metodo !== 'GET' && rota !== 'listarCasos' && rota !== 'buscarGlobal';
+    const escrita =
+      contrato.metodo !== 'GET' &&
+      rota !== 'listarCasos' &&
+      rota !== 'abrirTelaLista' &&
+      rota !== 'buscarGlobal';
     const escritaRenovavel =
       escrita &&
       renovacaoLigada() &&
@@ -1588,6 +1610,21 @@ export class ClienteFFCM {
   /** J4a: casos do Case Manager por atenção; com `paciente_id`, só o papel naquele caso. */
   consultarMeusCasos(consulta: ConsultaMeusCasos, sinal: AbortSignal) {
     return this.#enviar('consultarMeusCasos', consulta, { protegido: true, sinal });
+  }
+
+  /** bff-lista: primeira dobra da Lista em um pedido (página, resumo e distribuição). 404 é o
+   * interruptor sem o perfil; quem chama decide a reserva pelas rotas atuais. */
+  async abrirTelaLista(entrada: ConsultaTelaLista, sinal: AbortSignal) {
+    let horaHttp: { utc: number; recebidaEm: number } | undefined;
+    const dados = await this.#enviar('abrirTelaLista', entrada, {
+      protegido: true,
+      sinal,
+      aoReceberDataHttp: (data) => {
+        const utc = Date.parse(data ?? '');
+        if (Number.isFinite(utc)) horaHttp = { utc, recebidaEm: performance.now() };
+      },
+    });
+    return { dados, horaHttp };
   }
 
   async consultarResumoCarteira(sinal: AbortSignal) {

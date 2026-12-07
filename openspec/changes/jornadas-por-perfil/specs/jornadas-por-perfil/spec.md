@@ -70,6 +70,10 @@ O Case Manager responsável vigente SHALL poder conceder e revogar o acesso da f
 - **WHEN** a responsabilidade do CM é transferida e ele tenta revogar um acesso no caso
 - **THEN** a operação é recusada
 
+#### Scenario: Exportar é só do CM responsável e da Administradora
+- **WHEN** um profissional com vínculo vigente que não é o CM responsável vigente (titular ou substituto vigente), a Família ou o Financeiro tenta exportar o caso ou listar suas exportações, inclusive pela API
+- **THEN** a operação é recusada, nada é gravado e a recusa é auditada; o CM responsável vigente com vínculo e a Administradora exportam (decisão do dono de 06/12/2026, que substitui a de 12/11/2026)
+
 ### Requirement: FR-104 — Compromissos do caso nascem no sistema
 
 **Fase de origem**: Evolução.

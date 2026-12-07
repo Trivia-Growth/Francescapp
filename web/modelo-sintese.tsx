@@ -15,6 +15,7 @@ import {
   type ConteudoEvolucaoDiario,
   conteudoEvolucaoDiarioSchema,
 } from '../packages/contracts/src/diario.ts';
+import type { DicaDeUso } from './dicas-de-uso.js';
 import { AreaTexto } from './componentes/ui/area-texto.js';
 import { CampoData } from './componentes/ui/campo-data.js';
 import { Campo } from './componentes/ui/campo.js';
@@ -49,18 +50,28 @@ export function CamposSintese({
   prefixo,
   iniciais = {},
   desabilitado = false,
+  erros = {},
 }: {
   areas: readonly string[];
   prefixo: string;
   /** Valor com que cada controle nasce. Trocar exige remontar (chave nova). */
   iniciais?: ValoresSintese;
   desabilitado?: boolean;
+  erros?: ValoresSintese;
 }) {
   const id = (campo: CampoSintese) => idDe(prefixo, campo);
-  const texto = (campo: CampoSintese, rotulo: string) => (
+  const texto = (
+    campo: CampoSintese,
+    rotulo: string,
+    placeholder: string,
+    dicaContextual?: DicaDeUso,
+  ) => (
     <AreaTexto
       id={id(campo)}
       rotulo={rotulo}
+      placeholder={placeholder}
+      dicaContextual={dicaContextual}
+      erro={erros[campo]}
       defaultValue={iniciais[campo] ?? ''}
       disabled={desabilitado}
     />
@@ -71,6 +82,7 @@ export function CamposSintese({
         <SelecaoAprimorada
           id={id('area')}
           rotulo="Área (obrigatória)"
+          erro={erros.area}
           defaultValue={
             iniciais.area !== undefined && areas.includes(iniciais.area) ? iniciais.area : areas[0]
           }
@@ -86,6 +98,10 @@ export function CamposSintese({
         <Campo
           id={id('area')}
           rotulo="Área (obrigatória)"
+          erro={erros.area}
+          dica="Informe qual área fez o atendimento."
+          placeholder="Fisioterapia"
+          maxLength={120}
           defaultValue={iniciais.area ?? ''}
           disabled={desabilitado}
         />
@@ -93,17 +109,29 @@ export function CamposSintese({
       <CampoData
         id={id('data')}
         rotulo="Data do atendimento (obrigatória)"
+        placeholder="ex.: dd/mm/aaaa"
+        erro={erros.data}
         defaultValue={iniciais.data ?? ''}
         disabled={desabilitado}
       />
-      {texto('atividade', 'Atividade (obrigatória para publicar)')}
-      {texto('observacoes', 'Observações compartilháveis')}
-      {texto('progresso', 'Progresso')}
-      {texto('orientacao', 'Orientação')}
-      {texto('proximo', 'Próximo passo')}
+      {texto(
+        'atividade',
+        'Atividade (obrigatória para publicar)',
+        'Caminhou por 10 minutos com apoio',
+      )}
+      {texto(
+        'observacoes',
+        'Observações compartilháveis',
+        'Fez pausas curtas durante a caminhada',
+        'observacoesDiario',
+      )}
+      {texto('progresso', 'Progresso', 'Caminhou mais dois minutos que ontem')}
+      {texto('orientacao', 'Orientação', 'Fazer uma pausa quando se cansar')}
+      {texto('proximo', 'Próximo passo', 'Retomar a caminhada no próximo atendimento')}
       <Campo
         id={id('objetivo')}
         rotulo="Objetivo relacionado"
+        placeholder="Caminhar com mais autonomia"
         defaultValue={iniciais.objetivo ?? ''}
         disabled={desabilitado}
       />

@@ -155,7 +155,7 @@ async function executar(largura, roteiro, perfil = 'administrador') {
     };
   };
   const ficha = pagina.locator('#ficha-view');
-  const acao = ficha.getByRole('button', { name: 'Alterar etapa' });
+  const acao = ficha.getByRole('button', { name: 'Alterar etapa', exact: true });
   try {
     const dados = await roteiro({ pagina, contexto, ficha, acao, pedidos, scripts, segurar });
     assert.deepEqual(await pagina.evaluate(() => globalThis.violacoesDetalhe), []);

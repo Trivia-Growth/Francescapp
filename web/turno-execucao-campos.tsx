@@ -56,6 +56,7 @@ export function CampoTurno({
   /** Área de texto no lugar de uma linha. */
   longo?: boolean;
   ajuda?: string;
+  placeholder?: string;
   id?: string;
   linhas?: number;
   disabled?: boolean;

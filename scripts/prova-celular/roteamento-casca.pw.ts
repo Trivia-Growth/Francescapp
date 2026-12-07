@@ -183,7 +183,7 @@ test('link antigo, consulta da URL, histórico e foco da gaveta', async ({ page 
   });
   await page.goto('/web/index.html?agenda=conectada#administracao/configuracao');
   const admin = page.getByRole('heading', { name: 'Administração', level: 1 });
-  const carteira = page.getByRole('heading', { name: 'Casos', exact: true });
+  const carteira = page.getByRole('heading', { name: 'Casos', level: 2, exact: true });
   const menu = page.getByRole('navigation', { name: 'Área de trabalho' }).getByRole('button', {
     name: 'Mais',
     exact: true,
@@ -212,7 +212,7 @@ test('link antigo, consulta da URL, histórico e foco da gaveta', async ({ page 
   await page.mouse.click(ponto.x, ponto.y);
   await expect(gaveta).toHaveCount(0);
   await expect(atalho).toBeFocused();
-  await page.getByRole('link', { name: 'Pessoas acompanhadas' }).click();
+  await page.getByRole('link', { name: 'Casos', exact: true }).click();
   await expect(carteira).toBeFocused();
   await expect(page).toHaveURL(/\?agenda=conectada#carteira$/);
   await page.goBack();
@@ -413,7 +413,7 @@ test('volta da ficha devolve foco à linha da Carteira', async ({ page }) => {
   await expect(linha).toBeFocused();
   await page.goForward();
   await expect(page.locator('#ficha-title')).toBeVisible();
-  await page.getByRole('link', { name: 'Pessoas acompanhadas' }).click();
+  await page.getByRole('link', { name: 'Casos', exact: true }).click();
   await expect(linha).toBeFocused();
 
   const pendencias = page.locator(`[data-pendencias-paciente-id="${PACIENTE_IDS[0]}"]`);
@@ -528,10 +528,10 @@ test('trilho revela rótulo e preserva foco ao cruzar 1024 px', async ({ page })
       : rota.fulfill({ status: 404, json: { codigo: 'nao_encontrado' } });
   });
   await page.goto('/web/index.html#carteira');
-  const titulo = page.getByRole('heading', { name: 'Casos', exact: true });
+  const titulo = page.getByRole('heading', { name: 'Casos', level: 2, exact: true });
   await expect(titulo).toBeFocused();
   await page.getByRole('button', { name: 'Compactar navegação' }).click();
-  const link = page.getByRole('link', { name: 'Pessoas acompanhadas' });
+  const link = page.getByRole('link', { name: 'Casos', exact: true });
   const rotulo = link.locator('.casca-rotulo-trilho');
   await link.hover();
   await expect(rotulo).toBeVisible();
@@ -588,9 +588,7 @@ test('fila de Seu dia abre o caso sem nova identificação e volta à mesma aç�
       : rota.fulfill({ status: 404, json: { codigo: 'nao_encontrado' } });
   });
   await page.goto('/web/index.html#home');
-  const resumoPronto = page
-    .locator('#home-view')
-    .getByText('Total de casos na carteira', { exact: true });
+  const resumoPronto = page.locator('#home-view').getByText('Total de casos', { exact: true });
   await expect(resumoPronto).toBeVisible();
   const link = page.locator(`#home-view a[data-paciente-id="${PACIENTE_IDS[0]}"]`).first();
   await link.focus();
@@ -730,7 +728,7 @@ test('endereço antigo de Registrar evolução abre o editor após escolher e co
   negarDiario = false;
   chamadas.length = 0;
   await linha.click();
-  await expect(painel.getByText('Nenhum registro no diário deste paciente ainda.')).toBeVisible();
+  await expect(painel.getByText('Ainda não há registros no diário deste caso.')).toBeVisible();
   await expect(
     painel.getByRole('heading', { name: 'Registrar evolução profissional' }),
   ).toHaveCount(0);
@@ -840,7 +838,7 @@ test('anexar documento aguarda vínculo e audiência e uma confirmação atrasad
   liberar();
   resposta = 'negada';
   await linha.click();
-  await expect(page.locator('#workspace-feedback')).toContainText('Escolha o paciente');
+  await expect(page.locator('#workspace-feedback')).toContainText('Escolha o caso');
   await expect(page.locator('#ficha-view')).toBeHidden();
   expect(chamadas).toEqual([`${caminho}/vinculo`, `${caminho}/vinculo`]);
 

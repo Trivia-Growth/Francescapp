@@ -173,7 +173,7 @@ it('consulta turno próprio real e mantém encerramento indisponível', async ()
   await aguardar();
   expect(raiz.textContent).toContain('Aberto');
   expect(raiz.textContent).toContain('60 minutos');
-  expect(raiz.textContent).toContain('Encerrar exige síntese de passagem publicada');
+  expect(raiz.textContent).toContain('Publique o resumo para o próximo turno antes de encerrar.');
   expect(botao(raiz, 'Abrir meu turno').hidden).toBe(true);
 });
 it('recuperação confirmada consulta antes de reconhecer e recarrega turno atual', async () => {

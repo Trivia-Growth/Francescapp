@@ -162,7 +162,7 @@ test('Rotina mantém o vínculo com objetivo que ficou fora da lista editável',
 for (const secao of ['rede', 'contexto'] as const) {
   test(`Família não consulta ${secao} por link direto`, async ({ page }) => {
     const consultas = await abrir(page, secao, true);
-    await expect(page.getByRole('tab', { name: 'Dados do paciente' })).toHaveAttribute(
+    await expect(page.getByRole('tab', { name: 'Dados da pessoa acompanhada' })).toHaveAttribute(
       'aria-selected',
       'true',
     );

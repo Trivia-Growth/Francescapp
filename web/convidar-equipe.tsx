@@ -142,7 +142,7 @@ export function TelaConvidarEquipe({ api }: { api: ClienteFFCM }) {
                 {
                   titulo: `O convite enviado antes para ${encontrada.email} está ${encontrada.estado}, como ${encontrada.perfil}. Confere?`,
                   detalhe:
-                    'Este convite é para entrada no sistema e segue a situação acima. O acesso a cada caso depende de concessão na Ficha. Confirmar encerra a conferência e libera novos convites.',
+                    'Este convite é para entrada no sistema e segue a situação acima. Para dar acesso a um caso, use Equipe com acesso na ficha. Confirmar encerra a conferência e libera novos convites.',
                   acao: 'Confere, pode seguir',
                   cancelar: 'Não confere',
                 },
@@ -198,7 +198,7 @@ export function TelaConvidarEquipe({ api }: { api: ClienteFFCM }) {
         };
         definirStatus(
           // Escopo confirmado (SC-VIS-025-A): o convite dá acesso ao sistema, não a um caso.
-          `Convite ${estados[resultado.estado].toLocaleLowerCase('pt-BR')} para ${perfis[resultado.perfil].toLocaleLowerCase('pt-BR')}. Vale para o acesso ao sistema; o acesso a cada caso continua dependendo de concessão na Ficha. Confira antes de continuar.`,
+          `Convite ${estados[resultado.estado].toLocaleLowerCase('pt-BR')} para ${perfis[resultado.perfil].toLocaleLowerCase('pt-BR')}. O convite dá acesso ao aplicativo. Para dar acesso a um caso, use Equipe com acesso na ficha. Confira antes de continuar.`,
         );
       })
       .catch(() => {
@@ -212,7 +212,7 @@ export function TelaConvidarEquipe({ api }: { api: ClienteFFCM }) {
   return (
     <Superficie
       titulo="Convidar alguém da equipe"
-      descricao="O convite só é liberado depois que a conferência confirma que nada ficou pendente."
+      descricao="Use o e-mail de trabalho da pessoa que você quer convidar."
     >
       {/* `.administracao-conteudo form` (camada legado, compartilhada) punha uma segunda
           moldura dentro da superfície: as utilitárias a desfazem. */}
@@ -229,6 +229,7 @@ export function TelaConvidarEquipe({ api }: { api: ClienteFFCM }) {
             id="equipe-email"
             name="email"
             rotulo="E-mail"
+            placeholder="lara@clinica.exemplo.test"
             tipo="email"
             marcaRotulo="obrigatório"
             required
@@ -242,6 +243,7 @@ export function TelaConvidarEquipe({ api }: { api: ClienteFFCM }) {
             id="equipe-perfil"
             name="perfil"
             rotulo="Perfil"
+            dicaContextual="perfilConvite"
             defaultValue="profissional"
             {...campo('perfil')}
           >
@@ -253,7 +255,9 @@ export function TelaConvidarEquipe({ api }: { api: ClienteFFCM }) {
           <AreaTexto
             id="equipe-motivo"
             name="motivo"
-            rotulo="Motivo"
+            rotulo="Por que esta pessoa precisa de acesso?"
+            placeholder="Vai acompanhar a fonoaudiologia do caso"
+            dicaContextual="motivoAcesso"
             marcaRotulo="obrigatório"
             required
             maxLength={500}
@@ -261,12 +265,17 @@ export function TelaConvidarEquipe({ api }: { api: ClienteFFCM }) {
           />
           <div>
             <Botao peso="principal" tipo="submit" aria-busy={ocupada || undefined}>
-              Pré-conceder acesso
+              Enviar convite
               {ocupada ? <Indicador /> : null}
             </Botao>
           </div>
         </fieldset>
         <div className="mt-4 grid gap-2 justify-items-start">
+          {!liberada && !ocupada ? (
+            <p className="m-0 text-meta text-sistema-texto-secundario">
+              Continue para conferir convites pendentes e habilitar o formulário.
+            </p>
+          ) : null}
           <Botao
             peso="secundario"
             disabled={ocupada}
@@ -276,7 +285,7 @@ export function TelaConvidarEquipe({ api }: { api: ClienteFFCM }) {
               if (sinal) void recuperar(sinal);
             }}
           >
-            Conferir novamente
+            Continuar
             {ocupada ? <Indicador /> : null}
           </Botao>
           <output className="m-0 text-(length:--texto-1) text-texto-suave block" aria-live="polite">

@@ -92,7 +92,9 @@ it('em falha da consulta não mostra nomes nem dados de exemplo e oferece nova t
     expect(casos().getByRole('button', { name: 'Abrir ficha de Pessoa confirmada' })).toBeDefined(),
   );
   expect(alertaDaLista()).toBeUndefined();
-  const indicadores = within(casos().getByRole('region', { name: 'Carteira autorizada' }));
+  const indicadores = within(
+    casos().getByRole('region', { name: 'Casos disponíveis para sua conta' }),
+  );
   expect(indicadores.getByRole('alert').textContent).toContain(
     'Não foi possível consultar os indicadores da carteira.',
   );
@@ -108,7 +110,7 @@ it('limita a busca aos pacientes carregados e não declara que não existem outr
   );
   await abrirLista(listar);
   await vi.waitFor(() => expect(linhas()).toHaveLength(2));
-  expect(lista().getByText('Busca restrita à página.')).toBeDefined();
+  expect(lista().getByText('Busca nesta página.')).toBeDefined();
   const campo = lista().getByRole('searchbox');
   fireEvent.change(campo, { target: { value: 'angela' } });
   expect(linhas()).toHaveLength(1);

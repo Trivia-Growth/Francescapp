@@ -298,6 +298,7 @@ export function RevisaoDoPlano({
                 id={rotuloDias}
                 rotulo="Intervalo em dias"
                 tipo="number"
+                placeholder="ex.: 30"
                 min={1}
                 max={36500}
                 required
@@ -308,7 +309,7 @@ export function RevisaoDoPlano({
                 onChange={(evento) => definirDias(evento.currentTarget.value)}
               />
               <Botao tipo="submit" aria-disabled={ocupada || Number(dias) === dados.intervalo_dias}>
-                Salvar cadência
+                Salvar intervalo
               </Botao>
             </form>
           ) : null}

@@ -502,7 +502,7 @@ try {
         if (build && secao === 'visao') {
           await pagina.getByRole('tab', { name: 'Diário' }).click();
           await expect(
-            pagina.getByText('Nenhum registro no diário deste paciente ainda.'),
+            pagina.getByText('Ainda não há registros no diário deste caso.'),
           ).toBeVisible();
           await pagina.getByRole('tab', { name: 'Visão do caso' }).click();
           relatoDisponivelNoDiario = true;

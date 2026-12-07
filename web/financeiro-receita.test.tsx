@@ -146,7 +146,7 @@ describe('cobranças do mês', () => {
     );
     const lancar = await tela.findByRole('button', { name: 'Lançar mensalidade' });
     expect(tela.getByText('Família Fictícia')).toBeTruthy();
-    expect(tela.getByText('2 turnos encerrados sem decisão de cobrança.')).toBeTruthy();
+    expect(tela.getByText('2 turnos encerrados com cobrança a decidir.')).toBeTruthy();
     fireEvent.click(lancar);
     await vi.waitFor(() => expect(registrarCobranca).toHaveBeenCalledTimes(1));
     const [entrada, chave] = registrarCobranca.mock.calls[0] as unknown as [

@@ -209,7 +209,7 @@ async function provarDetalhe({
         try {
           await pagina.goto(`${origem}/#paciente/${caso(1)}/visao`);
           const secao = pagina.getByRole('region', { name: 'Etapa atual' });
-          const alterar = secao.getByRole('button', { name: 'Alterar etapa' });
+          const alterar = secao.getByRole('button', { name: 'Alterar etapa', exact: true });
           await expect(alterar).toBeVisible();
           await expect(secao.getByText('Sem etapa registrada.')).toBeVisible();
           assert.ok(!pedidos.includes(historico(1)));
@@ -456,7 +456,9 @@ async function provarNavegacao({
             await pagina.getByText('Caso Fictício 1', { exact: true }).first().click();
           }
           await expect(ficha).toBeVisible();
-          await expect(ficha.getByRole('button', { name: 'Alterar etapa' })).toHaveCount(0);
+          await expect(
+            ficha.getByRole('button', { name: 'Alterar etapa', exact: true }),
+          ).toHaveCount(0);
           await expect(ficha.getByRole('button', { name: 'Ver histórico de etapas' })).toHaveCount(
             0,
           );

@@ -49,7 +49,7 @@ typography:
     lineHeight: "1.5rem"
   corpo:
     fontFamily: '"DM Sans", Arial, sans-serif'
-    fontSize: "0.9375rem"
+    fontSize: "1rem"
     fontWeight: 400
     lineHeight: "1.375rem"
   controle:
@@ -59,7 +59,7 @@ typography:
     lineHeight: "1.25rem"
   meta:
     fontFamily: '"DM Sans", Arial, sans-serif'
-    fontSize: "0.8125rem"
+    fontSize: "0.875rem"
     fontWeight: 500
     lineHeight: "1.25rem"
 rounded:
@@ -193,7 +193,7 @@ rótulos e comandos. As duas famílias são servidas localmente em WOFF2 latino,
 variáveis de 400 a 700 e `font-display: swap`.
 
 A escala do tema usa títulos de página de 32 a 36 px, seção de 24 px, item de 18 px,
-corpo de 15 px, controle de 14 px e metadado de 13 px na base de 16 px. A saudação da Home
+corpo de 16 px, controle de 14 px e metadado de 14 px na base de 16 px. A saudação da Home
 usa 36–42 px em área ampla e 32 px quando o contêiner tem até 520 px. Os campos em que se
 digita no celular devem manter 16 px para evitar zoom automático ao focar.
 

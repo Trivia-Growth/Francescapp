@@ -1,3 +1,4 @@
+import { DicaContextual } from './componentes/ui/dica-contextual.js';
 import { Bell } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type {
@@ -166,6 +167,7 @@ export function AvisosFamilia({
           </span>
         ) : null}
       </Botao>
+      <DicaContextual dica="avisosFamilia" rotulo="Avisos" />
       <section
         id={painelId}
         aria-labelledby={tituloId}

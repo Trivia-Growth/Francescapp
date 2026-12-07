@@ -378,7 +378,7 @@ try {
   );
   const [revisado] = await Promise.all([
     gravacao(),
-    painel.getByRole('button', { name: 'Marcar como revisado' }).click(),
+    painel.getByRole('button', { name: 'Marcar como revisado', exact: true }).click(),
   ]);
   assert.equal(revisado.status(), 200, await revisado.text());
   const publicar = painel.getByRole('button', { name: /Publicar para a família/ });

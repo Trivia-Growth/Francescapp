@@ -74,7 +74,7 @@ it('não reconhece resultado de outro paciente', async () => {
   });
   const raiz = document.createElement('div');
   montarContatoPaciente(raiz, id, api as unknown as ClienteFFCM, vi.fn(), vi.fn());
-  await vi.waitFor(() => expect(raiz.textContent).toContain('outro paciente'));
+  await vi.waitFor(() => expect(raiz.textContent).toContain('outro caso'));
   expect(api.reconhecerBarreiraContato).not.toHaveBeenCalled();
   expect(raiz.textContent).not.toContain(outro);
 });

@@ -1,3 +1,4 @@
+import { assinaturaTelaLista, chaveTelaLista } from './tela-lista-chave.js';
 import type { AcessoPortalFamilia } from './portal-familia.js';
 import { RevisaoPlanoAssincrona } from './revisao-plano-assincrona.js';
 import { LembretesRelatorioAssincronos } from './relatorio-mensal-assincrona.js';
@@ -118,6 +119,8 @@ import {
 } from './home-profissional.js';
 import type { PropsHoje } from './hoje-profissional-vinculo.js';
 import { PainelMeusCasos } from './meus-casos.js';
+import { BotaoDarAcessoCm } from './dar-acesso-cm.js';
+import type { CasoEscolhido } from './dar-acesso-execucao.js';
 import { gereOCaso, type MeusCasos } from '../packages/contracts/src/meus-casos.js';
 import { type ServicoCentral, TelaCentralAdministradora } from './central-administradora.js';
 import type { OrigemFocoCarteira } from './telas/lista-pacientes.js';
@@ -431,6 +434,8 @@ const preleituras = new Map<
 aoEsquecerSessao(() => {
   preleituras.clear();
   telaFichaIndisponivel = null;
+  telaListaIndisponivel = null;
+  telaListaCompartilhada = null;
   try {
     sessionStorage.removeItem(PERFIL_DA_SESSAO);
   } catch {
@@ -716,7 +721,7 @@ async function entrarNaCasca(atual: Sessao): Promise<void> {
   }
   patientsView.hidden = false;
   casca.atualizarNavegacao({ visivel: true });
-  document.title = 'FFCMApp | Pacientes';
+  document.title = 'FFCMApp | Casos';
   await abrirPelaRota();
 }
 
@@ -838,7 +843,7 @@ const descarteAnamnese =
   'Há alterações de anamnese não confirmadas. Ao sair, elas serão descartadas e um salvamento incerto não poderá ser confirmado nesta tela. Deseja continuar?';
 const descarteTarefa = 'Há dados de tarefa não confirmados. Deseja sair?';
 const descarteEquipe =
-  'Há um motivo de concessão não confirmado. Ao sair, ele será descartado. Deseja continuar?';
+  'Há um pedido de acesso sem confirmação. Ao sair, ele será descartado. Deseja continuar?';
 const descarteSaude =
   'Há alterações do histórico de saúde não confirmadas. Ao sair, elas serão descartadas e um salvamento incerto não poderá ser confirmado nesta tela. Deseja continuar?';
 const descarteCrise =
@@ -898,6 +903,109 @@ let edicaoDaAbertura: { paciente: PacienteEdicao; recebidaEm: number } | undefin
 let telaDaFicha: { abertura: number; paciente: string; cliente: TelaFichaSobDemanda } | null = null;
 /** Conta e sessão em que a tela respondeu 404 (interruptor sem o perfil); some com a sessão. */
 let telaFichaIndisponivel: string | null = null;
+/** bff-lista: o mesmo para a tela da Lista. */
+let telaListaIndisponivel: string | null = null;
+
+type TelaListaLida = Awaited<ReturnType<ClienteFFCM['abrirTelaLista']>>;
+type FiltrosTelaLista = NonNullable<Parameters<ClienteFFCM['abrirTelaLista']>[0]['filtros']>;
+/** bff-lista: um pedido da tela da Lista compartilhado pela página, pelo resumo e pela
+ * distribuição da mesma abertura; cada parte é consumida uma vez, em até 15 s. */
+let telaListaCompartilhada: {
+  chave: string;
+  criada: number;
+  leitura: Promise<TelaListaLida | null>;
+  usadas: Set<'pagina' | 'resumo' | 'distribuicao'>;
+} | null = null;
+
+/** A tela desta abertura (ou `null` sem ela: perfil fora da equipe, 404 já visto na sessão ou
+ * lista rica fechada). 404 marca a sessão e resolve `null`; as outras falhas seguem adiante. */
+function telaListaDaAbertura(
+  parte: 'pagina' | 'resumo' | 'distribuicao',
+  filtros: FiltrosTelaLista | undefined,
+): Promise<TelaListaLida | null> | null {
+  const atual = sessao;
+  if (
+    !atual ||
+    (atual.usuario.perfil !== 'administrador' && atual.usuario.perfil !== 'profissional')
+  )
+    return null;
+  const assinatura = assinaturaTelaLista(atual, assinaturaSessao(atual));
+  if (telaListaIndisponivel === assinatura || modoCarteira !== 'rica' || !podeUsarListaRica())
+    return null;
+  const chave = chaveTelaLista(assinatura, filtros);
+  const compartilhada = telaListaCompartilhada;
+  if (
+    compartilhada &&
+    !compartilhada.usadas.has(parte) &&
+    (compartilhada.chave === chave || parte !== 'pagina') &&
+    compartilhada.chave.startsWith(`${assinatura}|`) &&
+    Date.now() - compartilhada.criada < PRAZO_PRELEITURA_MS
+  ) {
+    compartilhada.usadas.add(parte);
+    return compartilhada.leitura;
+  }
+  const leitura = api
+    .abrirTelaLista(
+      filtros && Object.keys(filtros).length ? { filtros } : {},
+      new AbortController().signal,
+    )
+    .catch((erro: unknown) => {
+      if (erro instanceof FalhaApi && erro.status === 404) {
+        telaListaIndisponivel = assinatura;
+        return null;
+      }
+      throw erro;
+    });
+  telaListaCompartilhada = { chave, criada: Date.now(), leitura, usadas: new Set([parte]) };
+  return leitura;
+}
+
+/** Filtros simples da carteira (o motivo e a busca seguem na rota rica). */
+function filtrosDaTelaLista(): FiltrosTelaLista | undefined {
+  const filtros = recorteAtualCarteira().filtros;
+  return filtros && Object.keys(filtros).length ? filtros : undefined;
+}
+
+/** bff-lista: a primeira página rica sem busca, cursor ou motivo vem da tela da Lista, que traz
+ * junto o resumo e a distribuição por etapa. Sem a tela, ou com a página em erro ou dependente
+ * da agenda Google, a rota rica responde a página. */
+async function lerPaginaRica(entrada: ConsultaListaCasos, sinal: AbortSignal) {
+  const tela =
+    entrada.cursor === undefined &&
+    entrada.busca === undefined &&
+    entrada.filtros?.motivo === undefined
+      ? telaListaDaAbertura('pagina', filtrosDaTelaLista())
+      : null;
+  const lida = tela ? await tela : null;
+  sinal.throwIfAborted();
+  if (!lida || lida.dados.pagina.estado !== 'ok' || lida.dados.agenda === 'consultar')
+    return api.listarCasos(entrada, sinal);
+  return lida.dados.pagina.dados;
+}
+
+/** Resumo da carteira pela tela da Lista desta abertura, ou pela rota dele. */
+async function lerResumoDaCarteira(sinal: AbortSignal) {
+  const tela = listaRicaEmUso() ? telaListaDaAbertura('resumo', filtrosDaTelaLista()) : null;
+  // Recusa (401/403) e falha da tela seguem adiante, como na rota do resumo; só o 404 da tela
+  // (`null`) ou o bloco indisponível ou com erro voltam à rota.
+  const lida = tela ? await tela : null;
+  sinal.throwIfAborted();
+  if (lida?.dados.resumo.estado === 'sem_permissao') throw new FalhaApi('sem_permissao', 403);
+  if (lida?.dados.resumo.estado === 'ok')
+    return { dados: lida.dados.resumo.dados, horaHttp: lida.horaHttp };
+  return api.consultarResumoCarteira(sinal);
+}
+
+/** Distribuição por etapa pela tela da Lista desta abertura, ou pela rota dela. */
+async function lerDistribuicaoDaCarteira(sinal: AbortSignal) {
+  const tela = telaListaDaAbertura('distribuicao', filtrosDaTelaLista());
+  const lida = tela ? await tela : null;
+  sinal.throwIfAborted();
+  if (lida?.dados.distribuicao_etapas.estado === 'sem_permissao')
+    throw new FalhaApi('sem_permissao', 403);
+  if (lida?.dados.distribuicao_etapas.estado === 'ok') return lida.dados.distribuicao_etapas.dados;
+  return api.consultarDistribuicaoEtapas(sinal);
+}
 
 function telaFichaDaAbertura(
   pacienteId: string,
@@ -1623,6 +1731,8 @@ function SecaoExecucaoTurno({
       },
       conversao,
       confirmarAberturaNoBotao,
+      exportaCaso:
+        atual.usuario.perfil === 'administrador' || gestaoDoCaso(atual, pacienteId) === true,
       // FR-073/FR-078/FR-079. Criados sob demanda: a seção da ficha não faz pedido nenhum
       // antes de ser aberta. Esconder a seção não autoriza nada — servidor e banco decidem.
       criarServicosFicha: () => ({
@@ -2014,7 +2124,7 @@ function secoesDaFicha(
     return [
       {
         id: 'dados',
-        rotulo: 'Dados do paciente',
+        rotulo: 'Dados da pessoa acompanhada',
         portalFamiliar: true,
         compor: async (_pendente, pontos) => {
           const [{ PortalFamilia }, { TelaDadosFamiliar }] = await Promise.all([
@@ -2899,7 +3009,7 @@ function secoesDaFicha(
  * escrita ainda — adicionar quando o caso existir.
  *
  * A decisão é sobre a ficha de 17 seções (Administrador/Profissional); família não tem
- * "Visão do caso" e sua lista é curta (hoje: Dados do paciente, Diário). Sem "visao" como
+ * "Visão do caso" e sua lista é curta (hoje: Dados da pessoa acompanhada, Diário). Sem "visao" como
  * âncora, o par "faixa primária + Mais seções" não faz sentido para essa lista — por isso
  * exige "visao" para ativar a divisão, e `ficha-paciente.ts` já cai na faixa única quando
  * nenhum id de `primarias` bate com nada (ver sua robustez para id obsoleto). */
@@ -3179,7 +3289,7 @@ const usuariosCadastroSemConfirmacao = new Set<string>();
 // ação principal, como alternativa — que é o que ele é: enquanto o cadastro anterior não
 // for conferido, "Cadastrar paciente" fica desabilitado e este é o único caminho adiante.
 // Não sobe para o corpo porque o corpo rola: a ação que destrava o formulário não pode
-// depender de alguém rolar até ela. A explicação continua em `#create-feedback`, no corpo,
+// depender de alguém rolar até ela. A explicação fica em `#create-feedback`, junto à ação,
 // e o botão aponta para ela por `aria-describedby`.
 const recuperarCadastro = botao({ rotulo: '', peso: 'secundario' });
 recuperarCadastro.setAttribute('aria-describedby', 'create-feedback');
@@ -3208,14 +3318,14 @@ async function consultarCadastro(): Promise<void> {
           : 'O cadastro enviado antes não foi salvo.',
         'neutral',
       );
-      recuperarCadastro.textContent = 'Entendi, liberar o cadastro';
+      recuperarCadastro.textContent = 'Continuar';
       recuperarCadastro.dataset.acao = 'reconhecer';
     } else {
       aviso(
         'create-feedback',
-        'Há um cadastro em andamento nesta conta. Conclua a conferência para liberar um novo; isso encerra o que estiver aberto em outras abas.',
+        'Continue para conferir se há um cadastro pendente antes de abrir outro. Isso encerra cadastros abertos em outras abas.',
       );
-      recuperarCadastro.textContent = 'Conferir e liberar';
+      recuperarCadastro.textContent = 'Continuar';
       recuperarCadastro.dataset.acao = 'encerrar';
     }
     recuperarCadastro.hidden = false;
@@ -3373,7 +3483,9 @@ function atualizarAgenda(conexaoConfirmada?: 'conectado'): void {
       if (signal.aborted) return;
       agendaConfiguravel = estado === 'desconectado';
       if (agendaConfiguravel) {
-        publicarAgenda();
+        publicarAgenda({
+          leitura: { estado: 'sem-conexao', aoConectar: () => abrirAgendaDetalhada() },
+        });
         return;
       }
       const inicio = new Date(`${dia}T00:00:00-03:00`);
@@ -3562,6 +3674,8 @@ function interromperLeiturasCarteira(): void {
 }
 
 function descartarGuardadoDaCarteira(): void {
+  // bff-lista: a tela compartilhada da Lista sai junto com as leituras da carteira.
+  telaListaCompartilhada = null;
   const identidade = api.identidadeAtual();
   if (identidade) modConsultas?.descartarGrupoDeLeituras(identidade, 'carteira');
 }
@@ -3699,7 +3813,7 @@ function apagarPacientes(): void {
   marcarNavegacao('home');
   createFields.disabled = false;
   createButton.disabled = false;
-  createButton.textContent = 'Cadastrar paciente';
+  createButton.textContent = 'Cadastrar caso';
   nameInput.removeAttribute('aria-invalid');
   elemento('name-error').textContent = '';
   preferredInput.removeAttribute('aria-invalid');
@@ -3736,6 +3850,7 @@ function encerrarAbertura(): void {
 
 function mostrarAcesso(mensagem = '', tom: 'error' | 'success' | 'neutral' = 'neutral') {
   encerrarAbertura();
+  fecharDarAcessoCm();
   leituraEntradaFamiliar = null;
   marcarEntradaFamiliar();
   ciclo = null;
@@ -4112,6 +4227,27 @@ const areasAdministracao: AreaAdministracao[] = [
     },
   },
   {
+    // FR-125: um lugar só para conta, convite e casos. Quem decide cada envio é o servidor.
+    id: 'dar-acesso',
+    rotulo: 'Dar acesso a alguém',
+    disponivel: (atual) =>
+      atual.usuario.perfil === 'administrador' &&
+      atual.capacidades.includes('administrar_concessoes'),
+    carregar: async () => {
+      const [{ AssistenteDarAcesso }, { criarServicoVinculoFamiliaHttp }] = await Promise.all([
+        import('./dar-acesso.js'),
+        import('./servico-vinculo-familia-http.js'),
+      ]);
+      return createElement(AssistenteDarAcesso, {
+        modo: 'administracao',
+        api,
+        acessos: criarServicoAcessosHttp(identidadeAtual),
+        vinculoFamilia: criarServicoVinculoFamiliaHttp(identidadeAtual),
+        acessoPerdido,
+      });
+    },
+  },
+  {
     id: 'equipe',
     rotulo: 'Equipe',
     disponivel: (atual) =>
@@ -4348,7 +4484,7 @@ function atualizarResumoCarteira(redesenhar = true, renovarApartir?: string): vo
     async (sinal): Promise<LeituraResumoCarteira> => {
       const { dados, horaHttp } = await (adotarPreleitura<
         Awaited<ReturnType<ClienteFFCM['consultarResumoCarteira']>>
-      >(recursoResumoCarteira) ?? api.consultarResumoCarteira(sinal));
+      >(recursoResumoCarteira) ?? lerResumoDaCarteira(sinal));
       const segunda = new Date(dados.semana.inicio);
       segunda.setUTCDate(segunda.getUTCDate() + 7);
       if (
@@ -4491,6 +4627,42 @@ function sondarGestaoDoCaso(
   );
 }
 
+/** FR-125: o diálogo do CM vive numa raiz própria, fora do Seu dia (que é redesenhado
+ *  quando uma mudança de acesso é confirmada). `sair`, `mostrarAcesso` e a troca de
+ *  identidade em `aplicarSessao` o fecham: os nomes dos casos não ficam sobre a entrada. */
+let arvoreDarAcesso: ReturnType<typeof createRoot> | null = null;
+function fecharDarAcessoCm(): void {
+  arvoreDarAcesso?.render(null);
+}
+async function abrirDarAcessoCm(
+  atual: Sessao,
+  casos: readonly CasoEscolhido[],
+  perdeuAcesso: (erro: unknown) => void,
+): Promise<void> {
+  const [{ DialogoDarAcessoCm }, { criarServicoVinculoFamiliaHttp }, { derivarIdEquipeCaso }] =
+    await Promise.all([
+      import('./dar-acesso-cm.js'),
+      import('./servico-vinculo-familia-http.js'),
+      import('./id-equipe-caso.js'),
+    ]);
+  if (sessao !== atual) return;
+  arvoreDarAcesso ??= createRoot(document.body.appendChild(document.createElement('div')));
+  const fechar = fecharDarAcessoCm;
+  arvoreDarAcesso.render(
+    createElement(DialogoDarAcessoCm, {
+      casosGeridos: casos,
+      api,
+      vinculoFamilia: criarServicoVinculoFamiliaHttp(identidadeAtual),
+      derivarId: derivarIdEquipeCaso,
+      acessoPerdido: (erro: unknown) => {
+        fechar();
+        perdeuAcesso(erro);
+      },
+      aoFechar: fechar,
+    }),
+  );
+}
+
 function painelMeusCasos() {
   const atual = sessao;
   if (!atual || atual.usuario.perfil !== 'profissional' || !homeEditorial) return undefined;
@@ -4503,6 +4675,12 @@ function painelMeusCasos() {
     aoConfirmar: (dados) => {
       if (sessao === atual) registrarGestaoDosCasos(atual, dados.casos);
     },
+    // FR-125 (D3): o CM responsável dá acesso à equipe e à família dos casos que gere.
+    acaoGestao: (casos) =>
+      createElement(BotaoDarAcessoCm, {
+        casosGeridos: casos,
+        aoAbrir: (escolhidos) => void abrirDarAcessoCm(atual, escolhidos, perdeuAcesso),
+      }),
   });
 }
 
@@ -4783,7 +4961,7 @@ function iniciarDistribuicaoEtapas(redesenhar: boolean): void {
   if (redesenhar) desenharCarteiraEditorial();
   void lerGuardado(
     recursoDistribuicaoEtapas,
-    (sinal) => api.consultarDistribuicaoEtapas(sinal),
+    (sinal) => lerDistribuicaoDaCarteira(sinal),
     RETENCAO_LEITURA_MS,
     pedido.controle.signal,
   ).then(
@@ -4968,7 +5146,7 @@ function desenharCarteiraEditorial(): void {
       ...(!selecionando && !registration.hidden ? { aoCadastrar: abrirCadastroEditorial } : {}),
       nivelTitulo: 2,
     }),
-    !selecionando && agendaConfiguravel
+    !selecionando && agendaConfiguravel && agendaEditorial?.leitura.estado !== 'sem-conexao'
       ? createElement(
           'button',
           {
@@ -5498,6 +5676,7 @@ function aplicarSessao(atual: Sessao): void {
   );
   const mudouEscopo = Boolean(sessao && assinaturaSessao(sessao) !== assinaturaSessao(atual));
   if (trocouIdentidade || mudouEscopo) {
+    fecharDarAcessoCm();
     const areaVigente = painelAdministracao?.area;
     if (areaVigente && !areasDisponiveis(atual).some(({ id }) => id === areaVigente))
       trocarRota('#carteira');
@@ -5597,17 +5776,17 @@ function aplicarSessao(atual: Sessao): void {
   registration.hidden = !podeCadastrar;
   newPatientLink.hidden = !podeCadastrar;
   const familia = atual.usuario.perfil === 'familia';
-  patientsView.setAttribute('aria-label', familia ? 'Acompanhamento familiar' : 'Pacientes');
-  elemento('list-title').textContent = familia ? 'Quem você acompanha' : 'Lista de pacientes';
+  patientsView.setAttribute('aria-label', familia ? 'Acompanhamento familiar' : 'Área de casos');
+  elemento('list-title').textContent = familia ? 'Quem você acompanha' : 'Lista de casos';
   elemento('list-empty-title').textContent = familia
     ? 'Nenhum acompanhamento por enquanto'
-    : 'Nenhum paciente nesta lista';
-  pagination.setAttribute('aria-label', familia ? 'Páginas da lista' : 'Páginas de pacientes');
+    : 'Nenhum caso nesta lista';
+  pagination.setAttribute('aria-label', familia ? 'Páginas da lista' : 'Páginas de casos');
   elemento('scope-description').textContent = familia
     ? 'Veja o que a equipe compartilha sobre quem você acompanha.'
     : atual.capacidades.includes('consultar_carteira_integral')
-      ? 'Consulte os pacientes e mantenha o cadastro organizado.'
-      : 'Pacientes disponíveis conforme seus vínculos de acesso.';
+      ? 'Consulte os casos e mantenha os cadastros atualizados.'
+      : 'Casos disponíveis para sua conta.';
 }
 
 async function entrar(evento: SubmitEvent): Promise<void> {
@@ -5638,7 +5817,7 @@ async function entrar(evento: SubmitEvent): Promise<void> {
     }
     patientsView.hidden = false;
     casca.atualizarNavegacao({ visivel: true });
-    document.title = 'FFCMApp | Pacientes';
+    document.title = 'FFCMApp | Casos';
     aviso('login-feedback', '');
     await abrirPelaRota();
   } catch (erro) {
@@ -5689,7 +5868,7 @@ async function entrarFamiliar(evento: SubmitEvent): Promise<void> {
     }
     patientsView.hidden = false;
     casca.atualizarNavegacao({ visivel: true });
-    document.title = 'FFCMApp | Pacientes';
+    document.title = 'FFCMApp | Casos';
     aviso('familiar-feedback', '');
     await abrirPelaRota();
   } catch (erro) {
@@ -5859,7 +6038,7 @@ async function abrirFichaPelaRota(): Promise<void> {
       mostrarCarteira();
       aviso(
         'workspace-feedback',
-        'Não foi possível reabrir a ficha. Escolha o paciente na lista.',
+        'Não foi possível reabrir a ficha. Escolha o caso na lista.',
         'error',
       );
       return;
@@ -5886,7 +6065,7 @@ async function abrirFichaPelaRota(): Promise<void> {
     if (atalho) focarTituloCasca();
     aviso(
       'workspace-feedback',
-      `${mensagemFalha(erro)} Escolha o paciente na lista para abrir a ficha.`,
+      `${mensagemFalha(erro)} Escolha o caso na lista para abrir a ficha.`,
       'error',
     );
   }
@@ -5943,14 +6122,14 @@ function publicarPaginaCarteira(resultado: Awaited<ReturnType<ClienteFFCM['lista
       ? 'Se você esperava ver um acompanhamento, fale com a equipe pelo canal que já usa.'
       : 'Use os botões da lista para escolher outra página.'
     : pagina > 0 && resultado.proximo_cursor
-      ? 'Nenhum paciente nesta página. Use a página anterior ou a próxima para continuar a consulta.'
+      ? 'Nenhum caso nesta página. Use a página anterior ou a próxima para continuar a consulta.'
       : pagina > 0
-        ? 'Nenhum paciente nesta página. Volte à página anterior para continuar a consulta.'
+        ? 'Nenhum caso nesta página. Volte à página anterior para continuar a consulta.'
         : resultado.proximo_cursor
-          ? 'Nenhum paciente nesta página. Avance para continuar a consulta.'
+          ? 'Nenhum caso nesta página. Avance para continuar a consulta.'
           : !registration.hidden
-            ? 'Cadastre o primeiro paciente informando todos os campos exigidos.'
-            : 'Nenhum paciente foi disponibilizado para seu acesso nesta consulta.';
+            ? 'Para cadastrar o primeiro caso, preencha os campos obrigatórios.'
+            : 'Nenhum caso disponível para você nesta consulta.';
   const quantidade = resultado.itens.length;
   const rotulo = familia
     ? quantidade === 1
@@ -6021,7 +6200,7 @@ async function carregarPacientes(): Promise<boolean> {
     const pedido = rica
       ? lerGuardado(
           recurso,
-          (sinal) => api.listarCasos(entrada, sinal),
+          (sinal) => lerPaginaRica(entrada, sinal),
           RETENCAO_LEITURA_MS,
           controle.signal,
           true,
@@ -6037,7 +6216,7 @@ async function carregarPacientes(): Promise<boolean> {
       listEmpty.hidden = true;
       aviso(
         'list-status',
-        sessao.usuario.perfil === 'familia' ? 'Carregando a lista…' : 'Consultando pacientes…',
+        sessao.usuario.perfil === 'familia' ? 'Carregando a lista…' : 'Consultando casos…',
       );
     }
     const resultado = await pedido;
@@ -6267,15 +6446,15 @@ async function cadastrar(evento: SubmitEvent): Promise<void> {
     pagina = 0;
     invalidarLeiturasCarteira();
     atualizarResumoCarteira();
-    aviso('create-feedback', 'Paciente cadastrado.', 'success');
+    aviso('create-feedback', 'Caso cadastrado.', 'success');
     void consultarCadastro();
     const atualizou = await carregarPacientes();
     if (versao !== revisao) return;
     aviso(
       'workspace-feedback',
       atualizou
-        ? 'Paciente cadastrado. Lista atualizada.'
-        : 'Paciente cadastrado. A lista ainda precisa ser atualizada.',
+        ? 'Caso cadastrado. Lista atualizada.'
+        : 'Caso cadastrado. A lista ainda precisa ser atualizada.',
       'success',
     );
   } catch (erro) {
@@ -6303,6 +6482,7 @@ async function cadastrar(evento: SubmitEvent): Promise<void> {
 
 async function sair(): Promise<void> {
   encerrarAbertura();
+  fecharDarAcessoCm();
   const pendencia = pendenciaFicha();
   if (logoutOcupado) return;
   if (pendencia && !(await confirmarSaidaDaSecao(pendencia.mensagem))) return;
@@ -6535,6 +6715,7 @@ async function revalidarAcesso(): Promise<void> {
     }
     if (versao !== revisao) return;
     if (versao === revisao && sessao && !document.hidden && !revalidacaoPendente) {
+      revalidacaoStatus.textContent = '';
       revalidacaoStatus.hidden = true;
       acoesRevalidacao.hidden = true;
       suspenderLeituraDaVisao(false);
@@ -6550,7 +6731,7 @@ async function revalidarAcesso(): Promise<void> {
       }
       if (focoAposLoginOculto) {
         focoAposLoginOculto = false;
-        document.title = 'FFCMApp | Pacientes';
+        document.title = 'FFCMApp | Casos';
         if (ficha) ficha.focarTitulo();
         else focarTituloCasca();
       }
@@ -6634,12 +6815,12 @@ function buscarNaCarteira(texto: string): void {
   if (buscaTexto.trim())
     aviso(
       'list-status',
-      `${pacientesFiltrados().length} de ${pacientesDaPagina.length} pacientes desta página correspondem à busca.`,
+      `${pacientesFiltrados().length} de ${pacientesDaPagina.length} casos desta página correspondem à busca.`,
     );
   else
     aviso(
       'list-status',
-      `${pacientesDaPagina.length} ${pacientesDaPagina.length === 1 ? 'paciente nesta página' : 'pacientes nesta página'}.`,
+      `${pacientesDaPagina.length} ${pacientesDaPagina.length === 1 ? 'caso nesta página' : 'casos nesta página'}.`,
     );
 }
 buscaCampo.addEventListener('input', () => buscarNaCarteira(buscaCampo.value));
@@ -6942,7 +7123,7 @@ async function restaurarSessao(): Promise<void> {
     patientsView.hidden = false;
     encerrarAbertura();
     casca.atualizarNavegacao({ visivel: true });
-    document.title = 'FFCMApp | Pacientes';
+    document.title = 'FFCMApp | Casos';
     await abrirPelaRota();
   } catch (erro) {
     if (versao !== revisao) return;

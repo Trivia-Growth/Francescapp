@@ -126,10 +126,10 @@ test('Seu dia usa a lista do Sistema e cabe a 320 px com nomes e motivos complet
   await expect(lista.getByRole('link', { name: /NomeFicticioSemEspacos/ })).toContainText(
     'NomeFicticioSemEspacos'.repeat(5),
   );
+  await expect(home.getByText(avisoSinalOperacional, { exact: true })).toBeVisible();
   await expect(
-    home.locator('.francescato-home-fila').getByText(avisoSinalOperacional, { exact: true }),
-  ).toBeVisible();
-  await expect(home.getByRole('region', { name: 'Esperando combinar' })).toContainText('Cacá');
+    home.getByRole('region', { name: 'Frequência de atualização a combinar' }),
+  ).toContainText('Cacá');
   const carteira = home.getByRole('link', { name: /^Abrir casos/ });
   await expect(carteira).toBeVisible();
   expect((await carteira.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
@@ -174,7 +174,9 @@ test('a leitura que falha mantém a outra e pode ser refeita', async ({ page }) 
   await page.goto(`${origem}/#home`);
   const home = page.locator('#home-view');
   await expect(home.getByRole('alert')).toContainText('A fila de pendências está indisponível.');
-  await expect(home.getByRole('region', { name: 'Esperando combinar' })).toContainText('Cacá');
+  await expect(
+    home.getByRole('region', { name: 'Frequência de atualização a combinar' }),
+  ).toContainText('Cacá');
   await expect(home.locator('dl').getByText('Página da consulta sem filtros')).toHaveCount(0);
   const tentar = home.getByRole('button', { name: 'Tentar novamente' });
   await expect(tentar).toBeVisible();
@@ -287,7 +289,7 @@ test('título da casca mantém o foco e mostra contorno após navegação por te
   const titulo = page.locator('#titulo-casca');
   await expect(titulo).toBeFocused();
 
-  const carteira = page.getByRole('link', { name: 'Pessoas acompanhadas', exact: true });
+  const carteira = page.getByRole('link', { name: 'Casos', exact: true });
   await carteira.press('Enter');
   // O título provisório é substituído quando o módulo da Carteira termina de carregar.
   const tituloCarteira = page.locator('.francescato-casos [data-titulo-carteira]');

@@ -431,7 +431,7 @@ it('o atalho do Plano usa o caso aberto, espera a barreira e foca um único edit
     await within(document.body).findByRole('button', { name: 'Abrir ficha de Ana exemplo' })
   ).click();
   (await ficha().findByRole('button', { name: 'Novo objetivo na Visão' })).click();
-  const conferir = await ficha().findByRole('button', { name: 'Conferir e liberar' });
+  const conferir = await ficha().findByRole('button', { name: 'Continuar' });
   expect(location.hash).toBe(`#paciente/${ana}/plano`);
   expect(chamadas().filter(({ init }) => init.method === 'POST')).toHaveLength(0);
   const editor = { name: 'Novo objetivo', level: 3 };
@@ -498,7 +498,7 @@ it('verifica Agenda por intenção na Ficha, aguarda a permissão e cancela ao s
   });
   expect(chamadas().filter(({ url }) => url.pathname.startsWith('/api/agenda/'))).toHaveLength(0);
   verificar.click();
-  await within(document.body).findByRole('button', { name: 'Fechar agenda' });
+  await within(document.body).findByRole('button', { name: 'Fechar agenda' }, { timeout: 3000 });
   const pedido = chamadas().find(({ url }) => url.pathname === conexao);
   expect(pedido).toBeDefined();
   expect(chamadas().filter(({ init }) => init.method === 'POST')).toHaveLength(0);

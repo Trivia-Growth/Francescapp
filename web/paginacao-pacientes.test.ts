@@ -62,7 +62,7 @@ it.each(['sucesso', 'erro', 'foco-movido', 'pagina-intermediaria'] as const)(
     elemento('login-form').dispatchEvent(new Event('submit', { cancelable: true }));
     await vi.waitFor(() => expect(elemento('pagination').hidden).toBe(false));
     expect(elemento('empty-description').textContent).toBe(
-      'Nenhum paciente nesta página. Avance para continuar a consulta.',
+      'Nenhum caso nesta página. Avance para continuar a consulta.',
     );
     const proximo = elemento<HTMLButtonElement>('next-page');
     proximo.focus();
@@ -91,7 +91,7 @@ it.each(['sucesso', 'erro', 'foco-movido', 'pagina-intermediaria'] as const)(
     );
     if (caso === 'pagina-intermediaria') {
       expect(elemento('empty-description').textContent).toBe(
-        'Nenhum paciente nesta página. Use a página anterior ou a próxima para continuar a consulta.',
+        'Nenhum caso nesta página. Use a página anterior ou a próxima para continuar a consulta.',
       );
     }
   },

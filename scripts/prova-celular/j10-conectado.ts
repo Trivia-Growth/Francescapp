@@ -319,7 +319,7 @@ try {
             await escolherModelo();
           };
           const ditar = async () => {
-            await editor.getByRole('button', { name: 'Ditar registro' }).click();
+            await editor.getByRole('button', { name: 'Ditar registro', exact: true }).click();
             await editor.getByRole('button', { name: 'Gravar áudio' }).click();
             await expect(editor.getByText(/Gravando… [1-9]s de 15s/)).toBeVisible();
             await editor.getByRole('button', { name: 'Parar gravação' }).click();

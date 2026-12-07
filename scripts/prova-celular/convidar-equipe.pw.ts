@@ -67,7 +67,7 @@ for (const viewport of VIEWPORTS) {
     test('envio inválido foca o primeiro campo e o erro é anunciado uma vez', async ({ page }) => {
       await page.goto(`${origem}${PAGINA}`);
       await expect(page.getByText('Tudo conferido')).toBeVisible();
-      await folhaCarregou(page, 'Pré-conceder acesso');
+      await folhaCarregou(page, 'Enviar convite');
       await conferirAxe(page, `convidar-equipe — inicial ${viewport.nome}`);
 
       // Observa toda região viva: se a frase do erro entrar em alguma, o leitor a diria
@@ -81,16 +81,15 @@ for (const viewport of VIEWPORTS) {
         }).observe(document.body, { subtree: true, childList: true, characterData: true });
       });
 
-      await page.getByRole('button', { name: 'Pré-conceder acesso' }).click();
+      await page.getByRole('button', { name: 'Enviar convite' }).click();
 
       const email = page.getByRole('textbox', { name: /E-mail/ });
       await expect(email).toBeFocused();
       await expect(email).toHaveAttribute('aria-invalid', 'true');
       await expect(email).toHaveAccessibleDescription(/e-mail válido/);
-      await expect(page.getByRole('textbox', { name: /Motivo/ })).toHaveAttribute(
-        'aria-invalid',
-        'true',
-      );
+      await expect(
+        page.getByRole('textbox', { name: /Por que esta pessoa precisa de acesso/ }),
+      ).toHaveAttribute('aria-invalid', 'true');
       const frase = (await page.locator('#equipe-email-erro').textContent()) ?? '';
       expect(frase).not.toBe('');
       await expect(page.getByText(frase)).toHaveCount(1);
@@ -117,8 +116,10 @@ for (const viewport of VIEWPORTS) {
       await page.goto(`${origem}${PAGINA}`);
       await expect(page.getByText('Tudo conferido')).toBeVisible();
       await page.getByRole('textbox', { name: /E-mail/ }).fill('  pessoa.ficticia@example.test ');
-      await page.getByRole('textbox', { name: /Motivo/ }).fill('Plantão de sábado');
-      await page.getByRole('button', { name: 'Pré-conceder acesso' }).click();
+      await page
+        .getByRole('textbox', { name: /Por que esta pessoa precisa de acesso/ })
+        .fill('Plantão de sábado');
+      await page.getByRole('button', { name: 'Enviar convite' }).click();
       await expect(page.getByText(/Convite pendente/)).toBeVisible();
       expect(
         await page.evaluate(() => (window as unknown as { __enviados: unknown[] }).__enviados),
@@ -172,7 +173,7 @@ test('capturas com a folha carregada', async ({ page }) => {
         .waitFor();
       await folhaCarregou(
         page,
-        tela === 'equipe' ? 'Atualizar lista' : 'Pré-conceder acesso',
+        tela === 'equipe' ? 'Atualizar lista' : 'Enviar convite',
         tela !== 'equipe',
       );
       await page.screenshot({ path: `${pasta}/${lado}-${tela}-${largura}.png`, fullPage: true });

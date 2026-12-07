@@ -1,3 +1,5 @@
+import { DicaContextual } from './componentes/ui/dica-contextual.js';
+import type { DicaDeUso } from './dicas-de-uso.js';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Botao } from './componentes/ui/botao.js';
 import { CampoData } from './componentes/ui/campo-data.js';
@@ -262,6 +264,7 @@ function Data({
     <CampoData
       id={useId()}
       rotulo={rotulo}
+      placeholder="ex.: dd/mm/aaaa"
       required
       value={valor}
       aoAlterar={aoMudar}
@@ -288,7 +291,7 @@ function Dinheiro({
       required={!opcional}
       inputMode="decimal"
       autoComplete="off"
-      placeholder="0,00"
+      placeholder="ex.: 150,00"
       value={valor}
       onChange={(evento) => aoMudar(evento.currentTarget.value)}
     />
@@ -299,7 +302,9 @@ const reais = (centavos: number | null) =>
   centavos === null ? '' : (centavos / 100).toFixed(2).replace('.', ',');
 
 /** Totais em destaque: número na fonte editorial, rótulo discreto. */
-function Totais({ itens }: { itens: { rotulo: string; valor: string; destaque?: boolean }[] }) {
+function Totais({
+  itens,
+}: { itens: { rotulo: string; valor: string; destaque?: boolean; dica?: DicaDeUso }[] }) {
   return (
     <dl
       data-financeiro="totais"
@@ -315,9 +320,10 @@ function Totais({ itens }: { itens: { rotulo: string; valor: string; destaque?: 
           }`}
         >
           <dt
-            className={`m-0 text-meta ${item.destaque ? 'text-francescato-claro/80' : 'text-sistema-texto-secundario'}`}
+            className={`m-0 flex flex-wrap items-center text-meta ${item.destaque ? 'text-francescato-claro/80' : 'text-sistema-texto-secundario'}`}
           >
             {item.rotulo}
+            {item.dica ? <DicaContextual dica={item.dica} rotulo={item.rotulo} /> : null}
           </dt>
           <dd className="m-0 font-serifada text-(length:--texto-4) font-semibold leading-[1.2] wrap-anywhere">
             {item.valor}
@@ -509,6 +515,7 @@ export function PainelMensal({
                   { rotulo: 'Recebido', valor: formatarCentavos(soma('recebido_centavos')) },
                   {
                     rotulo: 'Saldo do mês',
+                    dica: 'saldoMes',
                     valor: formatarCentavos(soma('cobrado_centavos') - soma('recebido_centavos')),
                     destaque: true,
                   },
@@ -579,11 +586,14 @@ function LinhaMes({
         ]}
       />
       {caso.turnos_sem_cobranca > 0 ? (
-        <p className={CLASSES_LINHA_META}>
-          {caso.turnos_sem_cobranca === 1
-            ? '1 turno encerrado sem decisão de cobrança.'
-            : `${String(caso.turnos_sem_cobranca)} turnos encerrados sem decisão de cobrança.`}
-        </p>
+        <div className="flex flex-wrap items-center">
+          <p className={CLASSES_LINHA_META}>
+            {caso.turnos_sem_cobranca === 1
+              ? '1 turno encerrado com cobrança a decidir.'
+              : `${String(caso.turnos_sem_cobranca)} turnos encerrados com cobrança a decidir.`}
+          </p>
+          <DicaContextual dica="semDecisaoCobranca" rotulo="Turnos com cobrança a decidir" />
+        </div>
       ) : null}
       <div className="mt-sistema-2 flex min-w-0 flex-wrap items-center gap-sistema-3">
         {contrato && !caso.mensalidade_lancada ? (
@@ -620,7 +630,9 @@ function LinhaMes({
           </BotaoOcupavel>
         ) : null}
         <Botao peso="discreto" className="m-0" aoAtivar={abrirFamilia}>
-          {caso.turnos_sem_cobranca > 0 ? 'Ver avulsos e extrato' : 'Abrir extrato da família'}
+          {caso.turnos_sem_cobranca > 0
+            ? 'Ver cobranças extras e extrato'
+            : 'Abrir extrato da família'}
         </Botao>
       </div>
       <Recado texto={gravacao.aviso} />
@@ -931,6 +943,7 @@ function Corrigir({
         </label>
         <CampoTexto
           rotulo="Motivo da correção"
+          placeholder="A data do recebimento estava incorreta"
           type="text"
           required
           maxLength={2000}
@@ -983,9 +996,12 @@ function Cobrancas({
       </h3>
       <div className="grid min-w-0 gap-sistema-3 rounded-campo bg-superficie-2 p-sistema-4">
         <div className="flex min-w-0 flex-wrap items-end justify-between gap-sistema-3">
-          <p className="m-0 text-controle text-sistema-texto">
-            Avulsos sugeridos pelos turnos encerrados
-          </p>
+          <div className="flex flex-wrap items-center">
+            <p className="m-0 text-controle text-sistema-texto">
+              Cobranças extras sugeridas pelos turnos encerrados
+            </p>
+            <DicaContextual dica="avulsos" rotulo="Cobranças extras" />
+          </div>
           <div className="min-w-0 flex-[0_1_14rem]">
             <Escolha
               rotulo="Mês dos turnos"
@@ -1492,6 +1508,7 @@ function ContratoFamilia({
         <CampoData
           id={useId()}
           rotulo="Fim da vigência (opcional)"
+          placeholder="ex.: dd/mm/aaaa"
           value={fim}
           aoAlterar={definirFim}
           classeEnvelope="mb-0 min-w-0"
@@ -1508,6 +1525,7 @@ function ContratoFamilia({
         {retificando ? (
           <CampoTexto
             rotulo="Motivo da correção"
+            placeholder="O vencimento correto é dia 10"
             type="text"
             required
             maxLength={2000}
@@ -1606,6 +1624,7 @@ function NovoRecebimento({
       />
       <CampoTexto
         rotulo="Referência (opcional)"
+        placeholder="PIX de 05/12/2026"
         dica="Só o que identifica o pagamento. Nada de saúde ou do cuidado."
         type="text"
         maxLength={300}
@@ -1692,6 +1711,7 @@ function NovoAvulso({
       />
       <CampoTexto
         rotulo="Descrição"
+        placeholder="Turno extra de sábado"
         dica="Por exemplo, sessão extra. Nada de saúde ou do cuidado."
         type="text"
         required

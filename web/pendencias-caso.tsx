@@ -1,3 +1,4 @@
+import { DicaContextual } from './componentes/ui/dica-contextual.js';
 /* Pendências do caso (FR-027) e sinal operacional (FR-028) na ficha.
  *
  * O efeito de carregamento invalida a leitura anterior quando muda o caso.
@@ -489,14 +490,21 @@ export function TelaPendenciasCaso({
 
   return (
     <Esqueleto ocupado={atualizando} className="grid min-w-0 gap-sistema-6">
-      <CabecalhoSecaoFicha icone={ListChecks} titulo="Pendências e sinal do acompanhamento" />
+      <CabecalhoSecaoFicha icone={ListChecks} titulo="Pendências do caso" />
 
       <div className="ficha-secao-colunas">
         <div className="grid min-w-0 gap-sistema-4">
           <div data-estado={sinal.estado} className={`grid gap-sistema-2 ${classeCartao}`}>
-            <MarcaEstado className="justify-self-start">
-              {rotulosEstadoSinal[sinal.estado]}
-            </MarcaEstado>
+            <div className="flex flex-wrap items-center">
+              <MarcaEstado className="justify-self-start">
+                {sinal.estado === 'informacao_insuficiente'
+                  ? 'Frequência a combinar'
+                  : rotulosEstadoSinal[sinal.estado]}
+              </MarcaEstado>
+              {sinal.estado === 'informacao_insuficiente' ? (
+                <DicaContextual dica="periodicidade" rotulo="Frequência de atualização" />
+              ) : null}
+            </div>
             <p className="m-0 max-w-texto wrap-anywhere text-meta text-sistema-texto-secundario">
               {avisoSinalOperacional}
             </p>
@@ -511,8 +519,8 @@ export function TelaPendenciasCaso({
             <EstadoVazio
               titulo={
                 sinal.estado === 'informacao_insuficiente'
-                  ? 'Nenhuma pendência pode ser apurada enquanto a periodicidade do caso não for acordada.'
-                  : 'Nenhuma pendência operacional neste caso.'
+                  ? 'Falta combinar a frequência de atualização do caso.'
+                  : 'Nenhuma pendência neste caso.'
               }
             />
           )}
@@ -627,7 +635,9 @@ export function TelaPendenciasCaso({
                 id="pendencia-dias-entre-atualizacoes"
                 classeEnvelope="mb-0 max-w-formulario"
                 name="dias_entre_atualizacoes"
-                rotulo="Atualizar o caso a cada (dias, em branco para não cobrar)"
+                rotulo="De quantos em quantos dias alguém registra algo?"
+                placeholder="ex.: 7"
+                dicaContextual="diasEntreAtualizacoes"
                 tipo="number"
                 inputMode="numeric"
                 min={1}
@@ -640,6 +650,7 @@ export function TelaPendenciasCaso({
                 classeEnvelope="mb-0 max-w-formulario"
                 name="dias_antecedencia_revisao"
                 rotulo="Avisar antes da revisão (dias)"
+                placeholder="ex.: 14"
                 tipo="number"
                 inputMode="numeric"
                 min={1}
@@ -651,7 +662,9 @@ export function TelaPendenciasCaso({
                 id="pendencia-dias-retorno-encaminhamento"
                 classeEnvelope="mb-0 max-w-formulario"
                 name="dias_retorno_encaminhamento"
-                rotulo="Cobrar retorno de encaminhamento após (dias)"
+                rotulo="Dias para cobrar a resposta de um encaminhamento"
+                placeholder="ex.: 21"
+                dicaContextual="diasRetornoEncaminhamento"
                 tipo="number"
                 inputMode="numeric"
                 min={1}
@@ -664,6 +677,7 @@ export function TelaPendenciasCaso({
                 classeEnvelope="mb-0 max-w-formulario"
                 name="proxima_revisao_em"
                 rotulo="Próxima revisão"
+                placeholder="ex.: dd/mm/aaaa"
                 defaultValue={sinal.acordo?.proxima_revisao_em ?? ''}
               />
               <div className="flex flex-wrap justify-end">
@@ -674,7 +688,7 @@ export function TelaPendenciasCaso({
                   disabled={emCurso}
                   aria-busy={emCurso || undefined}
                 >
-                  Salvar periodicidade
+                  Salvar intervalo
                   {emCurso ? <Indicador /> : null}
                 </Botao>
               </div>

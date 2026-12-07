@@ -192,7 +192,7 @@ for (const { width, height, modo } of larguras) {
       await page.keyboard.press('Enter');
       await expect(page).toHaveURL(/agenda-familiar$/);
       await expect(page.getByText('Reunião com a equipe')).toBeVisible();
-      await page.getByRole('tab', { name: 'Dados do paciente' }).click();
+      await page.getByRole('tab', { name: 'Dados da pessoa acompanhada' }).click();
       await page.getByRole('link', { name: 'Ver todas' }).click();
       await expect(page.getByText(recado)).toBeVisible();
       await expect(page.getByText(retornoTexto)).toBeVisible();
@@ -208,7 +208,7 @@ for (const { width, height, modo } of larguras) {
       );
       const retorno = page.getByRole('checkbox', { name: 'Gostaria de um retorno da coordenação' });
       await expect(retorno).not.toBeChecked();
-      await page.getByRole('tab', { name: 'Dados do paciente' }).click();
+      await page.getByRole('tab', { name: 'Dados da pessoa acompanhada' }).click();
       await falar.click();
       await expect(page).toHaveURL(/falar-com-equipe$/);
       await expect(retorno).toBeChecked();

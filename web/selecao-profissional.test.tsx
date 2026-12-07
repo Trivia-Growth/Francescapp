@@ -211,7 +211,7 @@ it('bloqueia nova tentativa quando envio perde resposta', async () => {
   ) as HTMLButtonElement;
   botao.click();
   await vi.waitFor(() =>
-    expect(raiz.textContent).toContain('Não deu para saber se a concessão foi registrada'),
+    expect(raiz.textContent).toContain('Confira se o acesso foi liberado antes de tentar de novo'),
   );
   expect(botao.disabled).toBe(true);
 });
@@ -300,7 +300,7 @@ it('resposta tardia não apaga motivo editado depois do envio', async () => {
   motivo.value = 'Motivo revisado';
   motivo.dispatchEvent(new Event('input'));
   resolver({ id, versao: 1 });
-  await vi.waitFor(() => expect(raiz.textContent).toContain('Concessão enviada.'));
+  await vi.waitFor(() => expect(raiz.textContent).toContain('Pedido de acesso enviado.'));
   expect(motivo.value).toBe('Motivo revisado');
   expect(pendente).toHaveBeenLastCalledWith(true);
 });

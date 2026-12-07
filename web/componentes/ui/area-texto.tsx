@@ -1,3 +1,4 @@
+import type { DicaDeUso } from '../../dicas-de-uso.js';
 import type { ComponentPropsWithRef } from 'react';
 import { EnvelopeCampo, classesAreaTexto, descritores } from './campo.js';
 
@@ -14,6 +15,7 @@ export type PropsAreaTexto = Omit<ComponentPropsWithRef<'textarea'>, 'id' | 'row
   rotulo: string;
   marcaRotulo?: string;
   dica?: string;
+  dicaContextual?: DicaDeUso;
   erro?: string;
   /** Altura em linhas. Padrão 4; é o que substitui o ajuste por tela. */
   linhas?: number;
@@ -25,6 +27,7 @@ export function AreaTexto({
   rotulo,
   marcaRotulo,
   dica,
+  dicaContextual,
   erro,
   linhas = 4,
   classeEnvelope,
@@ -37,6 +40,7 @@ export function AreaTexto({
       rotulo={rotulo}
       marcaRotulo={marcaRotulo}
       dica={dica}
+      dicaContextual={dicaContextual}
       erro={erro}
       className={classeEnvelope}
     >

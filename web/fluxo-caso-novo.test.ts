@@ -131,7 +131,7 @@ describe('orientação ao Administrador', () => {
     await abrir();
     await vi.waitFor(() =>
       expect(el('lista-view').textContent).toContain(
-        'Cadastre o primeiro paciente informando todos os campos exigidos.',
+        'Selecione Novo caso para fazer o primeiro cadastro.',
       ),
     );
     expect(el('cadastro').textContent).toContain('Todos os campos são obrigatórios');
@@ -369,7 +369,7 @@ describe('envio completo', () => {
     ]);
 
     await vi.waitFor(() =>
-      expect(el('workspace-feedback').textContent).toBe('Paciente cadastrado. Lista atualizada.'),
+      expect(el('workspace-feedback').textContent).toBe('Caso cadastrado. Lista atualizada.'),
     );
     expect(el<HTMLInputElement>('patient-name').value).toBe('');
     expect(el<HTMLInputElement>('preferred-name').value).toBe('');

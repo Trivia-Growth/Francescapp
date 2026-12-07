@@ -339,8 +339,10 @@ it('valida os limites numéricos junto ao campo antes de gravar', async () => {
     for (const invalido of ['0', '11']) {
       fireEvent.input(campo, { target: { value: invalido } });
       fireEvent.submit(formulario);
-      expect(campo.getAttribute('aria-invalid')).toBe('true');
-      expect(document.activeElement).toBe(campo);
+      await vi.waitFor(() => {
+        expect(campo.getAttribute('aria-invalid')).toBe('true');
+        expect(document.activeElement).toBe(campo);
+      });
     }
     expect(gravar).not.toHaveBeenCalled();
   } finally {

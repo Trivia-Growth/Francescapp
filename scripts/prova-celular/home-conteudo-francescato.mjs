@@ -364,7 +364,7 @@ const roteiros = [
   },
   {
     chave: 'pendencia-do-caso',
-    titulo: /^Pendências e sinal do acompanhamento$/,
+    titulo: /^Pendências do caso$/,
     linha: true,
   },
   {
@@ -389,7 +389,7 @@ const roteiros = [
     chave: 'novo-caso',
     base: /^Novo caso/,
     cta: /^Novo caso/,
-    titulo: /^Novo paciente$/,
+    titulo: /^Novo caso$/,
     perfil: 'administrador',
     campos: ['#patient-name'],
     foco: '#create-title',
@@ -569,9 +569,7 @@ async function provarEspera(pagina, origem, sessao, viewport) {
   await acao.click();
   await pagina.waitForURL(`**/#paciente/${caso.id}/pendencias`);
   sessao.liberar.resolve();
-  await expect(
-    pagina.getByRole('heading', { name: 'Pendências e sinal do acompanhamento' }),
-  ).toBeVisible();
+  await expect(pagina.getByRole('heading', { name: 'Pendências do caso' })).toBeVisible();
   await sessao.estabilizar();
   return { medida, pedidos: cadeia };
 }

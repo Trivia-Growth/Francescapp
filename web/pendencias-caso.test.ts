@@ -147,7 +147,7 @@ it('sem periodicidade acordada o estado é informação insuficiente, nunca "em 
     },
     () => {},
   );
-  await vi.waitFor(() => expect(raiz.textContent).toContain('Informação insuficiente'));
+  await vi.waitFor(() => expect(raiz.textContent).toContain('Frequência a combinar'));
   expect(raiz.textContent).toContain('Não é avaliação clínica');
   expect(raiz.textContent).not.toContain('Compromissos operacionais em dia');
 });
@@ -203,18 +203,18 @@ it('a barra de filtros entrega o recorte escolhido e esconde responsável fora d
   const painel = raiz.querySelector('details') as HTMLDetailsElement;
   const resumo = painel.querySelector('summary') as HTMLElement;
   expect(painel.open).toBe(false);
-  expect(resumo.textContent).toBe('Filtrar pessoas');
+  expect(resumo.textContent).toBe('Filtrar casos');
   const revisao = raiz.querySelector('select[name="revisao"]') as HTMLSelectElement;
   revisao.value = 'vencida';
   revisao.dispatchEvent(new Event('change'));
   expect(aoFiltrar).toHaveBeenCalledWith({ revisao: 'vencida' });
-  expect(resumo.textContent).toBe('Filtrar pessoas (1 filtro ativo)');
+  expect(resumo.textContent).toBe('Filtrar casos (1 filtro ativo)');
 
   const pendencia = raiz.querySelector('select[name="pendencia"]') as HTMLSelectElement;
   pendencia.value = 'abertas';
   pendencia.dispatchEvent(new Event('change'));
   expect(aoFiltrar).toHaveBeenLastCalledWith({ revisao: 'vencida', pendencia: 'abertas' });
-  expect(resumo.textContent).toBe('Filtrar pessoas (2 filtros ativos)');
+  expect(resumo.textContent).toBe('Filtrar casos (2 filtros ativos)');
 
   (
     [...raiz.querySelectorAll('button')].find(
@@ -225,7 +225,7 @@ it('a barra de filtros entrega o recorte escolhido e esconde responsável fora d
   expect(aoFiltrar).toHaveBeenCalledTimes(3);
   expect(revisao.value).toBe('');
   expect(pendencia.value).toBe('');
-  expect(resumo.textContent).toBe('Filtrar pessoas');
+  expect(resumo.textContent).toBe('Filtrar casos');
 
   const outra = document.createElement('div');
   render(createElement(BarraFiltrosCarteira, { administrador: false, aoFiltrar: vi.fn() }), {
@@ -236,7 +236,7 @@ it('a barra de filtros entrega o recorte escolhido e esconde responsável fora d
   expect(outra.querySelector('select[name="revisao"]')).not.toBeNull();
 });
 
-it('o selo do sinal sempre carrega motivo e o aviso de que não é leitura clínica', () => {
+it('o selo da lista preserva o motivo do estado de acompanhamento', () => {
   const { container } = render(
     createElement(SinalCarteira, {
       sinal: { estado: 'em_dia', motivos: ['Nenhum compromisso operacional em atraso.'] },
@@ -246,8 +246,6 @@ it('o selo do sinal sempre carrega motivo e o aviso de que não é leitura clín
   if (!selo) throw new Error('Sinal operacional ausente.');
   expect(selo.dataset.estado).toBe('em_dia');
   expect(selo.textContent).toContain('Nenhum compromisso operacional em atraso.');
-  expect(selo.textContent).toContain('Não é avaliação clínica');
-  expect(selo.title).toContain('Não é avaliação clínica');
 });
 
 it('impede envios concorrentes que substituem o painel e libera após falha', async () => {

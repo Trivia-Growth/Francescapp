@@ -105,7 +105,9 @@ try {
     await admin.getByText('Equipe com acesso', { exact: true }).click();
     await admin.getByRole('combobox', { name: /^Profissional/ }).click();
     await admin.getByRole('option', { name: profissional.email }).click();
-    await admin.getByLabel('Motivo da concessão').fill('Acompanhamento fictício.');
+    await admin
+      .getByLabel('Por que esta pessoa precisa de acesso?')
+      .fill('Acompanhamento fictício.');
     await admin.getByRole('button', { name: 'Conceder acesso' }).click();
     await expect(admin.getByRole('button', { name: /Selecionar para revogação/ })).toBeVisible();
 

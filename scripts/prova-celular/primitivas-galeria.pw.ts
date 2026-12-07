@@ -33,7 +33,7 @@ for (const viewport of [
     const botao = page.getByRole('button', { name: 'Ação do assunto' });
     const marca = page.getByText('Em acompanhamento', { exact: true }).first();
     for (const [controle, raio, fonte, entrelinha] of [
-      [campo, '10px', '15px', '22px'],
+      [campo, '10px', '16px', '22px'],
       [botao, '9px', '14px', '20px'],
     ] as const) {
       expect(

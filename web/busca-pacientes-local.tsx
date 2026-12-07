@@ -1,7 +1,7 @@
 import { Search } from 'lucide-react';
 import { Campo } from './componentes/ui/campo.js';
 
-export const ROTULO_BUSCA = 'Buscar paciente por nome ou nome preferido';
+export const ROTULO_BUSCA = 'Buscar pessoa acompanhada por nome';
 
 type PacienteBuscavelLocal = {
   name: string;
@@ -43,11 +43,11 @@ export function BuscaPacientesLocal({
             type="search"
             value={valor}
             aria-describedby="busca-carteira-escopo"
-            placeholder="Buscar por nome"
+            placeholder="Helena ou Lena"
             onChange={(evento) => aoBuscar(evento.currentTarget.value)}
           />
         </label>
-        <small id="busca-carteira-escopo">Busca restrita à página.</small>
+        <small id="busca-carteira-escopo">Busca nesta página.</small>
       </div>
     );
   }
@@ -56,6 +56,7 @@ export function BuscaPacientesLocal({
       id="busca-paciente-local"
       rotulo={ROTULO_BUSCA}
       tipo="search"
+      placeholder="Helena ou Lena"
       classeEnvelope="mb-0"
       onInput={(evento) => aoBuscar(evento.currentTarget.value)}
     />

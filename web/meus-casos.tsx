@@ -6,7 +6,7 @@ import {
   ChevronRight,
   FolderHeart,
 } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import {
   type MeuCaso,
   type MeusCasos,
@@ -31,6 +31,9 @@ export type PropsMeusCasos = {
   sempreVisivel?: boolean;
   /** Avisa a casca do papel confirmado em cada caso (libera a Gestão do caso na Ficha). */
   aoConfirmar?: (dados: MeusCasos) => void;
+  /** FR-125: ação de gestão sobre os casos geridos ("Dar acesso a alguém"). Só é desenhada
+   *  com caso gerido confirmado; a alçada é conferida de novo no banco em cada envio. */
+  acaoGestao?: (casos: readonly { id: string; nome: string }[]) => ReactNode;
 };
 
 type Leitura =
@@ -39,7 +42,7 @@ type Leitura =
   | { estado: 'pronto'; dados: MeusCasos };
 
 export const avisoRegraAtencao =
-  'Regra operacional combinada pela coordenação. Não é avaliação clínica nem indica ausência de risco.';
+  'A coordenação define esta regra de acompanhamento. A avaliação clínica é feita pela equipe de saúde.';
 
 const fusoOperacao = 'America/Sao_Paulo';
 const hojeSaoPaulo = () =>
@@ -107,7 +110,9 @@ function Atencao({ caso, disponivel }: { caso: MeuCaso; disponivel: boolean }) {
 function Revisao({ caso, disponivel }: { caso: MeuCaso; disponivel: boolean }) {
   const gere = caso.papel !== 'atuo';
   if (!disponivel)
-    return <small className="meus-casos-sem-dado">Cadência ainda não disponível</small>;
+    return (
+      <small className="meus-casos-sem-dado">Não foi possível consultar a próxima revisão</small>
+    );
   const revisao = caso.proxima_revisao;
   return (
     <div className="meus-casos-revisao">
@@ -127,7 +132,7 @@ function Revisao({ caso, disponivel }: { caso: MeuCaso; disponivel: boolean }) {
           href={hashFicha(caso.paciente_id, 'plano')}
           data-paciente-id={caso.paciente_id}
         >
-          <CalendarCog size={15} aria-hidden="true" /> Acordar periodicidade
+          <CalendarCog size={15} aria-hidden="true" /> Combinar intervalo de revisão
           <span className="sr-only"> de {caso.paciente_nome}</span>
         </a>
       ) : null}
@@ -225,6 +230,7 @@ export function PainelMeusCasos({
   nivelTitulo = 2,
   sempreVisivel = false,
   aoConfirmar,
+  acaoGestao,
 }: PropsMeusCasos) {
   const [leitura, definirLeitura] = useState<Leitura>({ estado: 'carregando' });
   const [tentativa, definirTentativa] = useState(0);
@@ -286,6 +292,13 @@ export function PainelMeusCasos({
           Ver carteira <ArrowRight size={16} aria-hidden="true" />
         </a>
       </header>
+      {acaoGestao && responsaveis.length ? (
+        <div className="meus-casos-acoes">
+          {acaoGestao(
+            responsaveis.map((caso) => ({ id: caso.paciente_id, nome: caso.paciente_nome })),
+          )}
+        </div>
+      ) : null}
       {leitura.estado === 'carregando' ? (
         <>
           <output className="sr-only">Carregando seus casos…</output>
