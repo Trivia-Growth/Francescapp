@@ -187,20 +187,49 @@ async function percorrer(
           const a = alvo.getBoundingClientRect();
           const b = balao.getBoundingClientRect();
           const r = recorte.getBoundingClientRect();
+          const seta = document.querySelector<HTMLElement>('.tour-seta');
           const cobre =
+            r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top;
+          const alvoInferior = Boolean(alvo.closest('.casca-barra-movel'));
+          const topoFixo =
+            innerWidth <= 760
+              ? (document.querySelector('.casca-topbar')?.getBoundingClientRect().bottom ?? 0)
+              : 0;
+          const cabeAcima = a.height + 32 <= b.top - topoFixo;
+          const cobreAlvo =
             a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
-          return (
+          const faixa =
+            innerWidth <= 760
+              ? document.querySelector('.casca-barra-movel')?.getBoundingClientRect().top ||
+                innerHeight
+              : innerHeight;
+          const valido =
             !cobre &&
-            a.top >= 0 &&
-            a.bottom <= innerHeight &&
+            r.width >= Math.min(a.width, innerWidth) - 1 &&
+            r.height > 0 &&
+            r.top < innerHeight &&
+            (!alvo.matches('section[aria-labelledby="central-atencao"]') ||
+              r.height >= a.height - 1) &&
             b.top >= 0 &&
             b.bottom <= innerHeight &&
-            Math.abs(a.top - r.top) <= 4 &&
-            getComputedStyle(recorte).boxShadow !== 'none'
-          );
+            (!cobreAlvo || (!alvoInferior && !cabeAcima)) &&
+            Boolean(seta?.dataset.lado) &&
+            getComputedStyle(recorte).boxShadow !== 'none' &&
+            (innerWidth > 760 || Math.abs(faixa - b.bottom - 12) < 2);
+          return valido
+            ? 'ok'
+            : JSON.stringify({
+                seletor,
+                a: a.toJSON(),
+                b: b.toJSON(),
+                r: r.toJSON(),
+                cabeAcima,
+                faixa,
+                lado: seta?.dataset.lado,
+              });
         }),
       )
-      .toBe(true);
+      .toBe('ok');
   }
   await conferirDestaque();
   // Foco inicial no "Próximo", dentro do diálogo; o fundo fica inerte.

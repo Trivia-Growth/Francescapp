@@ -350,3 +350,12 @@ das telas e controles renderizados pela casca. A montagem aguarda outro diálogo
 fechar. O navegador guarda o identificador estável do último passo, por conta
 e roteiro, até pular ou concluir. O servidor continua sendo a fonte de verdade
 da marca final e da disponibilidade. O atalho de revisão fica em Como funciona.
+
+Os passos que explicam uma seção medem o bloco pelo seu nome acessível, incluindo
+textos e controles no recorte. O entorno usa a tinta do Design System a 62% e
+o recorte recebe o contorno dourado. O balão tem uma seta voltada ao alvo. No
+desktop o espaço útil decide a posição ao redor do alvo. No celular o balão
+fica ancorado acima da navegação fixa, que continua visível para os passos
+sobre seus botões. O tour rola o conteúdo para mostrar o recorte acima do balão.
+Para uma seção maior que a área disponível, o recorte acompanha a porção
+visível da seção, começando pelo seu título.

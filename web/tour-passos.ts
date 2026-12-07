@@ -45,7 +45,7 @@ const ajuda: PassoTour = {
 };
 const fila: PassoTour = {
   id: 'fila',
-  alvo: '#home-fila',
+  alvo: 'section[aria-labelledby="home-fila"]',
   titulo: 'Casos que precisam de atenção',
   texto: 'Consulte o motivo de cada pendência e abra o caso para dar continuidade ao cuidado.',
 };
@@ -59,7 +59,7 @@ export const tours: Record<Tour, DefinicaoTour> = {
     passos: [
       {
         id: 'atencao',
-        alvo: '#central-atencao',
+        alvo: 'section[aria-labelledby="central-atencao"]',
         titulo: 'Pedem atenção',
         texto:
           'Veja quem tem pendência vencida, espera retorno da equipe ou está há mais tempo sem registro. Abra o caso para tratar a pendência.',
@@ -72,7 +72,7 @@ export const tours: Record<Tour, DefinicaoTour> = {
       },
       {
         id: 'operacao',
-        alvo: '#central-operacao',
+        alvo: 'section[aria-labelledby="central-operacao"]',
         titulo: 'Operação hoje',
         texto: 'Confira os números de casos e turnos e acompanhe a carga de cada Case Manager.',
       },
@@ -102,7 +102,7 @@ export const tours: Record<Tour, DefinicaoTour> = {
     passos: [
       {
         id: 'meus-casos',
-        alvo: '#meus-casos-titulo',
+        alvo: 'section[aria-labelledby="meus-casos-titulo"]',
         titulo: 'Meus casos',
         texto:
           'Acompanhe os casos sob sua responsabilidade, as revisões do plano e os próximos turnos. A ficha abre pelo nome da pessoa.',
@@ -127,14 +127,14 @@ export const tours: Record<Tour, DefinicaoTour> = {
     passos: [
       {
         id: 'turno',
-        alvo: '#hoje-turno',
+        alvo: 'section[aria-labelledby="hoje-turno"]',
         titulo: 'Meu turno',
         texto:
           'Abra ou retome o plantão pelo Seu dia. Quando terminar, deixe um resumo para quem assume o próximo turno.',
       },
       {
         id: 'registro',
-        alvo: '#hoje-registro',
+        alvo: 'section[aria-labelledby="hoje-registro"]',
         titulo: 'Registrar atendimento',
         texto: 'Escolha a pessoa atendida e registre o que aconteceu durante o cuidado.',
       },
@@ -158,7 +158,7 @@ export const tours: Record<Tour, DefinicaoTour> = {
     passos: [
       {
         id: 'financeiro',
-        alvo: '#tour-financeiro-titulo',
+        alvo: '.administracao-cabecalho:has(#tour-financeiro-titulo)',
         titulo: 'Financeiro do cuidado',
         texto:
           'No fechamento do mês, confira as cobranças e os recebimentos, apure o repasse e consulte as notas fiscais.',
@@ -234,7 +234,7 @@ export const tours: Record<Tour, DefinicaoTour> = {
       },
       {
         id: 'agenda',
-        alvo: '[data-atalho-do-portal][href$="/agenda-familiar"], #portal-agenda',
+        alvo: '[data-atalho-do-portal][href$="/agenda-familiar"], section[aria-labelledby="portal-agenda"]',
         titulo: 'Agenda',
         texto: 'Veja os próximos compromissos que a equipe compartilhou com você.',
       },
@@ -246,7 +246,7 @@ export const tours: Record<Tour, DefinicaoTour> = {
       },
       {
         id: 'atualizacoes',
-        alvo: '#portal-atualizacoes',
+        alvo: 'section[aria-labelledby="portal-atualizacoes"]',
         titulo: 'Atualizações do cuidado',
         texto: 'Leia o que a equipe publicou sobre o cuidado em ordem de data.',
       },

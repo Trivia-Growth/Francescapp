@@ -35,8 +35,8 @@ afterEach(() => {
 function montar(lido: EstadoTour | Error) {
   const alvos = document.body.appendChild(document.createElement('section'));
   alvos.innerHTML = `
-    <div id="central-atencao"></div>
-    <div id="central-operacao"></div>
+    <section aria-labelledby="central-atencao"><h2 id="central-atencao"></h2></section>
+    <section aria-labelledby="central-operacao"><h2 id="central-operacao"></h2></section>
     <div class="portal-familia-acolhimento"></div>
     <a id="nav-carteira" href="#carteira">Pessoas</a>
     <a id="nav-regras" href="#regras">Ajuda</a>

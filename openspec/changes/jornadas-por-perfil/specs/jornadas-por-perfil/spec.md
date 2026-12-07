@@ -216,7 +216,9 @@ No primeiro acesso de cada perfil, o produto SHALL oferecer um tour de cinco a o
 
 #### Scenario: Destaque responsivo e retomada
 - **WHEN** a pessoa percorre o roteiro a 390 ou 1440 px
-- **THEN** o tour rola até o alvo visível, escurece o entorno e coloca a explicação fora do alvo
+- **THEN** o tour rola até o controle ou bloco, escurece o entorno e contorna o alvo
+- **AND** uma seta liga o balão ao alvo, com espaço entre o balão e o conteúdo destacado
+- **AND** no celular o balão fica ancorado embaixo, com o alvo no espaço visível
 - **AND** as setas percorrem os passos e Esc pula, com foco contido no balão e anúncio da descrição
 - **AND** recarregar a página antes de concluir ou pular retoma o passo neste navegador
 

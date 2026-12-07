@@ -26,48 +26,104 @@ function passosVisiveis(definicao: DefinicaoTour): PassoTour[] {
 }
 
 const margem = 12;
+const separacao = 16;
 const folgaAlvo = 4;
 
-function posicionar(alvo: HTMLElement, recorte: HTMLElement, balao: HTMLElement) {
-  const retangulo = alvo.getBoundingClientRect();
+function limitar(valor: number, minimo: number, maximo: number) {
+  return Math.max(minimo, Math.min(valor, maximo));
+}
+
+function posicionar(
+  alvo: HTMLElement,
+  recorte: HTMLElement,
+  balao: HTMLElement,
+  seta: HTMLElement,
+) {
   const largura = document.documentElement.clientWidth;
   const altura = window.innerHeight;
-  const esquerda = Math.max(0, retangulo.left - folgaAlvo);
-  const direita = Math.min(largura, retangulo.right + folgaAlvo);
-  const topo = Math.max(0, retangulo.top - folgaAlvo);
-  const base = Math.min(altura, retangulo.bottom + folgaAlvo);
+  const larguraBalao = balao.offsetWidth;
+  const alturaNatural = balao.scrollHeight + (balao.offsetHeight - balao.clientHeight);
+  const movel = window.innerWidth <= 760;
+  const barra = document.querySelector('.casca-barra-movel');
+  const baseMovel = barra?.getBoundingClientRect().top || altura;
+  const alturaBalao = Math.min(alturaNatural, (movel ? baseMovel : altura) * 0.45);
+  const ficaNaBarra = movel && barra?.contains(alvo);
+  let area = alvo.getBoundingClientRect();
+  const espacoDireita = largura - area.right - folgaAlvo;
+  const espacoEsquerda = area.left - folgaAlvo;
+  const direita = espacoDireita >= larguraBalao + separacao + margem;
+  const esquerda = espacoEsquerda >= larguraBalao + separacao + margem;
+  const cabecalho = movel ? document.querySelector('.casca-topbar') : null;
+  const topoFixo =
+    cabecalho && !cabecalho.contains(alvo)
+      ? Math.max(0, cabecalho.getBoundingClientRect().bottom)
+      : 0;
+  const topoUtil = limitar(topoFixo, 0, altura) + margem;
+  const ancorado =
+    movel || (!direita && !esquerda && area.height + alturaBalao + 2 * separacao > altura);
+  let lado: 'acima' | 'abaixo' | 'direita' | 'esquerda';
+  let x: number;
+  let y: number;
 
+  if (ancorado) {
+    y = (movel ? baseMovel : altura) - alturaBalao - margem;
+    if (
+      !ficaNaBarra &&
+      !cabecalho?.contains(alvo) &&
+      (area.bottom > y - separacao || area.top < topoUtil)
+    ) {
+      const limite = y - separacao - folgaAlvo;
+      const topo = Math.max(topoUtil, limite - area.height);
+      const deslocamento = area.top - topo;
+      if (Math.abs(deslocamento) > 1) {
+        window.scrollBy({ top: deslocamento, behavior: 'instant' });
+        area = alvo.getBoundingClientRect();
+      }
+    }
+    x = movel ? margem : limitar(area.left, margem, largura - larguraBalao - margem);
+    lado = ficaNaBarra ? 'acima' : 'abaixo';
+  } else if (direita || esquerda) {
+    x = direita
+      ? area.right + folgaAlvo + separacao
+      : area.left - folgaAlvo - separacao - larguraBalao;
+    y = limitar(area.top, margem, altura - alturaBalao - margem);
+    lado = direita ? 'direita' : 'esquerda';
+  } else {
+    x = limitar(area.left, margem, largura - larguraBalao - margem);
+    const abaixo = area.bottom + folgaAlvo + separacao;
+    const acima = area.top - folgaAlvo - separacao - alturaBalao;
+    lado = abaixo + alturaBalao <= altura - margem || acima < margem ? 'abaixo' : 'acima';
+    if (lado === 'abaixo' && abaixo + alturaBalao > altura - margem) {
+      window.scrollBy({ top: abaixo + alturaBalao - altura + margem, behavior: 'instant' });
+      area = alvo.getBoundingClientRect();
+    }
+    y = lado === 'abaixo' ? area.bottom + folgaAlvo + separacao : acima;
+  }
+
+  const topo = Math.max(ancorado && !ficaNaBarra ? topoFixo : 0, area.top - folgaAlvo);
+  // Um bloco mais alto que a área útil continua iluminado até a borda do espaço disponível.
+  const base = Math.min(ancorado && !ficaNaBarra ? y - separacao : altura, area.bottom + folgaAlvo);
+  const inicio = Math.max(0, area.left - folgaAlvo);
+  const fim = Math.min(largura, area.right + folgaAlvo);
   Object.assign(recorte.style, {
-    left: `${esquerda}px`,
+    left: `${inicio}px`,
     top: `${topo}px`,
-    width: `${Math.max(0, direita - esquerda)}px`,
+    width: `${Math.max(0, fim - inicio)}px`,
     height: `${Math.max(0, base - topo)}px`,
   });
-
-  const larguraBalao = balao.offsetWidth;
-  const alturaBalao = balao.scrollHeight;
-  const cabeADireita = largura - direita >= larguraBalao + margem * 2;
-  const cabeAEsquerda = esquerda >= larguraBalao + margem * 2;
-  const acima = topo - margem * 2;
-  const abaixo = altura - base - margem * 2;
-  const lado = cabeADireita || cabeAEsquerda;
-  const mostrarAbaixo = abaixo >= alturaBalao || abaixo >= acima;
-  const x = lado
-    ? cabeADireita
-      ? direita + margem
-      : esquerda - larguraBalao - margem
-    : Math.max(margem, Math.min(esquerda, largura - larguraBalao - margem));
-  const limite = lado ? altura - margem * 2 : Math.max(0, mostrarAbaixo ? abaixo : acima);
-  const y = lado
-    ? Math.max(margem, Math.min(topo, altura - Math.min(alturaBalao, limite) - margem))
-    : mostrarAbaixo
-      ? base + margem
-      : topo - margem - Math.min(alturaBalao, limite);
-
   Object.assign(balao.style, {
     left: `${x}px`,
     top: `${y}px`,
-    maxHeight: `${limite}px`,
+    maxHeight: `${alturaBalao}px`,
+  });
+
+  const lateral = lado === 'direita' || lado === 'esquerda';
+  const centroX = limitar((inicio + fim) / 2, x + 20, x + larguraBalao - 20);
+  const centroY = limitar((topo + base) / 2, y + 20, y + alturaBalao - 20);
+  seta.dataset.lado = lado;
+  Object.assign(seta.style, {
+    left: `${lateral ? (lado === 'direita' ? x : x + larguraBalao) : centroX}px`,
+    top: `${lateral ? centroY : lado === 'abaixo' ? y : y + balao.offsetHeight}px`,
   });
 }
 
@@ -81,6 +137,7 @@ export function TourPrimeiroAcesso({
   const [id, definirId] = useState(inicial);
   const [passos, definirPassos] = useState(() => passosVisiveis(definicao));
   const recorte = useRef<HTMLDivElement>(null);
+  const seta = useRef<HTMLDivElement>(null);
   const [balao, definirBalao] = useState<HTMLDivElement | null>(null);
   const principal = useRef<HTMLButtonElement>(null);
   const voltar = useRef<HTMLButtonElement>(null);
@@ -126,7 +183,8 @@ export function TourPrimeiroAcesso({
   useLayoutEffect(() => {
     const moldura = recorte.current;
     const painel = balao;
-    if (!moldura || !painel || !passo) return;
+    const ponteiro = seta.current;
+    if (!moldura || !painel || !ponteiro || !passo) return;
     let alvo = encontrarAlvo(passo.alvo);
     alvo?.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
     let quadro = 0;
@@ -136,7 +194,7 @@ export function TourPrimeiroAcesso({
         alvo = visivel;
         alvo.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
       }
-      if (visivel) posicionar(visivel, moldura, painel);
+      if (visivel) posicionar(visivel, moldura, painel, ponteiro);
     };
     const agendar = () => {
       cancelAnimationFrame(quadro);
@@ -174,6 +232,7 @@ export function TourPrimeiroAcesso({
         <div className="tour-fundo" aria-hidden="true">
           <div className="tour-recorte" ref={recorte} data-alvo={passo.alvo} />
         </div>
+        <div className="tour-seta" ref={seta} aria-hidden="true" />
         <Radix.Content
           ref={definirBalao}
           className="tour-balao"

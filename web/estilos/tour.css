@@ -1,3 +1,10 @@
+/* Dá espaço para erguer o último bloco acima do balão mesmo no fim da tela. */
+body:has(.tour-balao)::after {
+  display: block;
+  block-size: 45vh;
+  content: "";
+}
+
 .tour-fundo {
   position: fixed;
   inset: 0;
@@ -9,7 +16,18 @@
 .tour-recorte {
   position: absolute;
   border-radius: var(--radius-dialogo);
-  box-shadow: 0 0 0 2px var(--ouro-fosco), 0 0 0 200vmax var(--color-sistema-sobreposicao);
+  box-shadow: 0 0 0 2px var(--ouro-fosco), 0 0 0 200vmax
+    color-mix(in srgb, var(--color-francescato-tinta) 62%, transparent);
+}
+
+.tour-seta {
+  position: fixed;
+  z-index: 92;
+  width: 12px;
+  height: 12px;
+  background: var(--color-francescato-papel);
+  transform: translate(-50%, -50%) rotate(45deg);
+  pointer-events: none;
 }
 
 .tour-balao {
