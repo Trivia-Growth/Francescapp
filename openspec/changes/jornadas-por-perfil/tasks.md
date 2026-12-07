@@ -335,6 +335,10 @@ Na Ficha, a ação "Registrar contato" e a linha do tempo com o filtro "Contatos
 
 **Aceite:** cenários de FR-117. O plano existente continua válido sem os campos novos.
 
+**Decisão do dono (07/12/2026): situação inicial única.** "Linha de base" (opcional) e "Situação inicial" (obrigatória) viram um campo só, "Situação inicial". O envelope do objetivo é cifrado pela aplicação (AAD com registro e versão): o banco não lê o texto, então a junção é feita na leitura (`objetivoGravadoSchema`), `situação inicial + " · Linha de base: " + linha de base`, sem reescrever nem criar versões; a escrita nova não aceita mais `linhaBase`. Os modelos de plano (texto em claro) ganham uma versão nova com "Situação inicial sugerida" (migration `20261215400000`), anteriores intactas.
+
+- [x] 19.4 Contrato, formulário, painel de progresso (equipe e família), PDF e modelos sem "Linha de base"; migration `20261215400000`; prova SQL `scripts/testar-modelos-plano-situacao-inicial-local.sh` (migração de dados e leitura por perfil) e prova conectada B4 com versão legada cifrada. Evidência em `estado.md` (seção "Situação inicial única").
+
 **Decisões de execução (05/12/2026):** a medida tem três campos opcionais (linha de base, resultado esperado e prazo); "Como observar o progresso", já obrigatório, é o indicador observável, sem campo duplicado. O nível só é gravado na confirmação da revisão (J9), pelo CM vigente, na mesma transação da revisão. A família recebe nível e data dos objetivos cuja versão vigente é pública e cujo nível foi registrado enquanto público, sem observação nem autor. Nada é concluído automaticamente e não há IA no fluxo.
 
 ## 20. B5 · Complexidade operacional do caso (FR-118) · P · onda 2 · DEPOIS

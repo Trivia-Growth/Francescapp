@@ -18,10 +18,10 @@ const camposExtrasSchema = z.record(uuidSchema, z.string()).optional();
 const textoMedida = z.string().trim().min(1).max(500);
 /** FR-117. Medida opcional do objetivo, no envelope cifrado e versionada com ele. Objetivos
  * antigos não têm a chave e continuam válidos ("sem medida definida"). O indicador observável
- * já é o campo obrigatório `observacaoProgresso` ("Como observar o progresso"). */
+ * já é o campo obrigatório `observacaoProgresso` ("Como observar o progresso"). A antiga
+ * "Linha de base" virou parte da `situacaoInicial` (decisão do dono, 07/12/2026). */
 export const medidaObjetivoSchema = z
   .object({
-    linhaBase: textoMedida.optional(),
     resultadoEsperado: textoMedida.optional(),
     prazo: data.optional(),
   })
@@ -42,6 +42,37 @@ export const objetivoSchema = z
     medida: medidaObjetivoSchema.optional(),
   })
   .strict();
+
+/** Separador da junção da antiga linha de base com a situação inicial. */
+export const SEPARADOR_LINHA_BASE = ' · Linha de base: ';
+
+/** Versões gravadas antes de 07/12/2026 podem ter `medida.linhaBase`. O envelope é cifrado pela
+ * aplicação, então a junção acontece na leitura, sem reescrever versões: a situação inicial
+ * passa a ser `situacaoInicial + ' · Linha de base: ' + linhaBase` e a medida perde a chave
+ * (some quando não sobra nada). Idempotente: um objetivo já unificado sai igual. */
+export const objetivoGravadoSchema = objetivoSchema
+  .extend({
+    medida: z
+      .object({
+        linhaBase: textoMedida.optional(),
+        resultadoEsperado: textoMedida.optional(),
+        prazo: data.optional(),
+      })
+      .strict()
+      .refine((medida) => Object.keys(medida).length > 0)
+      .optional(),
+  })
+  .transform(({ medida, ...objetivo }): Objetivo => {
+    if (!medida) return objetivo;
+    const { linhaBase, ...resto } = medida;
+    return {
+      ...objetivo,
+      ...(linhaBase
+        ? { situacaoInicial: `${objetivo.situacaoInicial}${SEPARADOR_LINHA_BASE}${linhaBase}` }
+        : {}),
+      ...(Object.keys(resto).length > 0 ? { medida: resto } : {}),
+    };
+  });
 
 const revisaoSchema = z
   .object({
@@ -129,7 +160,7 @@ export type VisibilidadeObjetivo = z.output<typeof visibilidadeObjetivoSchema>;
 export const motivoPlanoSchema = z.string().trim().min(1);
 export const conteudoPlanoSchema = z
   .object({
-    objetivo: objetivoSchema,
+    objetivo: objetivoGravadoSchema,
     motivo: motivoPlanoSchema.optional(),
     ator_usuario_id: uuidSchema,
     data: z.iso.datetime(),

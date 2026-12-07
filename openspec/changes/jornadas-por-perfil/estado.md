@@ -1,6 +1,6 @@
 # Estado — jornadas-por-perfil
 
-**Atualizado em:** 06/12/2026 · **Branch em verificação:** `claude/exportacao-cm-admin` · **Por:** Claude
+**Atualizado em:** 07/12/2026 · **Branch em verificação:** `claude/objetivo-situacao-inicial-unica` · **Por:** Claude
 
 ## Onde está
 
@@ -289,9 +289,29 @@ As revisões independentes de Padrões e Spec aprovaram a J9, e Padrões aprovou
 
 ### Pendências e notas
 
-- **A confirmar com o solicitante:** "Linha de base" (opcional, mensurável) coexiste com "Situação inicial" (obrigatória, descritiva). A coordenação manteve os dois por ora e leva a dúvida ao dono no sábado.
+- ~~**A confirmar com o solicitante:** "Linha de base" coexiste com "Situação inicial".~~ Decidido pelo dono em 07/12/2026: um campo só, "Situação inicial" (ver seção seguinte).
 - Produção precisará das variáveis `NETLIFY_ASSINATURA_ROTA_*` dos dois caminhos novos. Alterar secrets exige autorização, e não há publicação nesta fatia.
 - Notas da revisão: quando a J9 recusa dentro do registro com níveis, fica só o evento `negado` do B4, porque o da J9 é desfeito junto. No sucesso há dois eventos `permitido` com o mesmo `request_id` (B4 e J9). O painel de progresso só se atualiza depois de editar um objetivo quando a página é recarregada.
+
+## Situação inicial única (decisão do dono de 07/12/2026, tarefa 19.4, branch `claude/objetivo-situacao-inicial-unica`)
+
+### Onde está
+
+- 19.4 implementada e verificada localmente; falta revisão independente, `verificar:pr`, ativação e CI. Migration `20261215400000_modelos_plano_situacao_inicial.sql` (main até `20261215300100`; conferir de novo no merge).
+- Objetivos do caso: envelope cifrado pela aplicação (AAD com registro e versão), o banco não lê o texto. A junção é feita na leitura, em `objetivoGravadoSchema` (packages/contracts/src/plano-cuidado.ts), usado por `conteudoPlanoSchema` (rota do plano, ficha, lista, painel de progresso) e pelo PDF: `situação inicial + " · Linha de base: " + linha de base`; a medida perde a chave e some se ficar vazia. Idempotente. Nenhuma versão é reescrita nem criada; a próxima revisão do objetivo grava já unificado. `objetivoSchema` (escrita) recusa `linhaBase`.
+- Modelos de plano (texto em claro): cada modelo cuja última versão tem `medida.linhaBase` ganha uma versão nova com `situacaoInicial` (arquivamento e revisão preservados); a tela da Administradora passa a "Situação inicial sugerida" e o rascunho do CM preenche a situação inicial.
+- Painel de progresso (equipe e família) mostra "Situação inicial" ao lado de resultado esperado e prazo; o rótulo "Linha de base" sai de formulário, detalhe, painel e PDF.
+
+### Evidências (07/12/2026)
+
+- Prova SQL nova `pnpm run verificar:banco scripts/testar-modelos-plano-situacao-inicial-local.sh scripts/testar-modelos-plano-local.sh` → 2/2 ok. Cobre: três versões novas (A revisado com dois objetivos, B arquivado só com linha de base, C pendente com duas versões), nenhuma versão anterior alterada, D (linha de base só na versão antiga) intocado, exemplos da B6 intocados, RLS forçada restaurada; por perfil depois da migração: Administradora lista tudo sem `linhaBase` e edita; Profissional lista só revisados ativos e não edita; CM do caso recebe a situação inicial sugerida no rascunho e a versão obsoleta dá `conflito_versao`, a arquivada `nao_encontrado`; CM de outro caso e Família `sem_permissao`. Mutação (esperar 4 versões) reprovou a suíte.
+- `pnpm run verificar:base-producao` → saída 0, com a migration aplicada sobre o esquema de produção.
+- Vitest `related` dos arquivos alterados: 1.886 aprovados (18 pulados já existentes); contrato novo com escrita sem `linhaBase`, junção, idempotência, medida vazia e envelope. `pnpm run verificar:rapido` (lint, typecheck, migrations) ok.
+- Prova conectada `scripts/prova-celular/progresso-objetivos-conectada.sh` (pilha local, versão legada gravada cifrada com linha de base) → ok: painel da equipe e da família, API da família (`situacaoInicial` unida, sem `linhaBase`) e formulário de revisão com a situação inicial unida e sem campo "Linha de base", a 390 e 1440 px; negativas HTTP de B4 mantidas. A primeira rodada esgotou 5 s na primeira carga (swap 91%); a espera inicial passou a 30 s. Capturas em `francescapp-jornadas-2026-12/evidencias/situacao-inicial-unica/`.
+
+### Limitações
+
+- A tela de edição de modelos não teve captura conectada nesta fatia (prova SQL e Vitest cobrem o contrato). Produção: migration só com autorização.
 
 ## J14 · Busca global
 
