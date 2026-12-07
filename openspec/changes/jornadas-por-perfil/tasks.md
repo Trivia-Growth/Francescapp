@@ -234,8 +234,8 @@ Corte aprovado pela coordenação em 05/12/2026 (design §2): **J4a** neste prim
 - [x] 15.2 Implementação acessível, pular e reabrir. Ativação.
   - Migration `20261211100000_tour_primeiro_acesso.sql` (faixa reservada, renumerar acima da `main` no merge) e prova SQL `supabase/tests/tour_primeiro_acesso_local.sql`, positiva e negativa de audiência (ver `estado.md`).
   - Versão original: `Dialogo` (Radix) com foco, Esc e leitor de tela; `web/tour-primeiro-acesso.tsx`, `web/tour-montagem.tsx`; "Rever o tour" em "Como funciona". Sem biblioteca de tour.
-- [ ] 15.4 Item 34: roteiro contextual por perfil, destaques, acessibilidade e retomada.
-- [ ] 15.5 Item 34: prova por perfil a 390/1440 px e revisão independente.
+- [x] 15.4 Item 34: roteiro contextual por perfil, destaques, acessibilidade e retomada.
+- [x] 15.5 Item 34: prova por perfil a 390/1440 px e revisão independente. Evidências e limitações em `estado.md`.
 - [ ] 15.3 Ligar `ffcm.tour.ativo` em produção depois da aprovação do solicitante. Operação remota: fora desta mudança, exige autorização.
 
 ---
