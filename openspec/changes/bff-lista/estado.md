@@ -4,15 +4,15 @@
 
 ## Onde está
 
-Especificação validada. Banco (grupo 1) e Edge (grupo 2) prontos e testados. Falta o front.
+Especificação validada. Banco, Edge e front prontos e testados. Faltam a medição, a prova conectada e a revisão.
 
 ## Última tarefa concluída
 
-- `tasks.md` 2.3: Vitest da tela com 5/5 e rota rica sem regressão (33/33). Antes, 1.3: `tela_lista_producao.sql` com exit 0 (`TL_PERFIS_E_PARIDADE_OK`, `TL_NEGATIVOS_OK`, `TL_PRIVILEGIOS_OK`).
+- `tasks.md` 3.2: suíte web com 1.384 testes passando, incluindo o caso da tela ligada. Antes, 2.3: Vitest da tela com 5/5 e rota rica sem regressão (33/33). Antes, 1.3: `tela_lista_producao.sql` com exit 0 (`TL_PERFIS_E_PARIDADE_OK`, `TL_NEGATIVOS_OK`, `TL_PRIVILEGIOS_OK`).
 
 ## Próximo passo
 
-- Grupo 3 (front).
+- 4.1: medição de antes e depois e prova conectada; depois, a revisão independente.
 
 ## Bloqueadores
 

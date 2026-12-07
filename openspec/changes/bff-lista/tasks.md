@@ -34,8 +34,8 @@ Skills: `supabase-postgres-best-practices`, `security-best-practices`, `security
 
 ## 3. Front
 
-- [ ] 3.1 Lista pela tela com o interruptor ligado; reserva por 404; busca, cursor e agenda pela rota rica.
-- [ ] 3.2 Integração com dublês.
+- [x] 3.1 `web/api.ts` ganha `abrirTelaLista`. Em `web/main.ts`, um pedido da tela por abertura é compartilhado pela página, pelo resumo e pela distribuição (cada parte consumida uma vez, em até 15 s). 404 vale para a sessão. Busca, cursor e motivo vão à rota rica, e página com erro ou `agenda: consultar` também.
+- [x] 3.2 `integracao-lista-casos-rica.test.ts`: com a tela ligada, um pedido `/api/telas/lista` e nenhum `casos`, distribuição ou resumo separado. Os demais testes passam com a tela em 404. Suíte web inteira: 203 arquivos e 1.384 testes passando.
 
 ## 4. Ativação
 
