@@ -827,7 +827,7 @@ it.each([
   });
   await montarCascaParaTeste();
   await ficha().findByText('2 de 4 objetivos vigentes atingidos');
-  const mensagemPendencias = 'Nenhuma pendência operacional em aberto.';
+  const mensagemPendencias = 'Nenhuma pendência em aberto.';
   await painel().findByText(mensagemPendencias);
   const { clienteConsultas } = await import('./consultas.js');
   // A Etapa e o andamento sustentam a intenção no mesmo caso e nunca são descartados aqui.

@@ -66,6 +66,7 @@ it('mostra a projeção administrativa mesmo sem filtros administrativos e abre 
   expect(linhas[1]?.textContent).toContain('Motivo indisponível');
   expect(linhas[1]?.textContent).toContain('Sem responsável indicado');
   expect(linhas[1]?.textContent).toContain('A completar');
+  expect(screen.getAllByText(/Não é avaliação clínica/)).toHaveLength(1);
   expect(
     within(tabela).getByRole('button', { name: /Ajuda sobre A completar no caso de Bruno/ }),
   ).toBeTruthy();
@@ -176,18 +177,18 @@ it('busca na página por nome preferido e informa que outras páginas ficam fora
   const usuario = userEvent.setup();
   const { props } = montar();
   const busca = screen.getByRole('searchbox', {
-    name: 'Buscar paciente por nome ou nome preferido',
+    name: 'Buscar pessoa acompanhada por nome',
   });
   await usuario.type(busca, 'aninha ficticia');
   expect(screen.getByText('1 de 2 nesta página correspondem à busca.')).toBeTruthy();
-  expect(screen.queryByRole('button', { name: /Bruno/ })).toBeNull();
+  expect(screen.queryByRole('button', { name: /^Abrir ficha de Bruno/ })).toBeNull();
   expect(props.aoFiltrar).not.toHaveBeenCalled();
 
   await usuario.clear(busca);
   await usuario.type(busca, 'inexistente');
   expect(screen.getByText('Nenhuma correspondência nesta página.')).toBeTruthy();
   await usuario.click(screen.getByRole('button', { name: 'Limpar busca' }));
-  expect(screen.getByRole('button', { name: /Bruno/ })).toBeTruthy();
+  expect(screen.getByRole('button', { name: /^Abrir ficha de Bruno/ })).toBeTruthy();
 });
 
 it('mantém visível o recorte ativo com o painel recolhido e entrega mudanças ao chamador', () => {
@@ -269,7 +270,7 @@ it('um registro que não pode ser apresentado degrada sozinho', () => {
     montar({ pacientes: [quebrado, BRUNO], aoFalharLinha });
     expect(aoFalharLinha).toHaveBeenCalledTimes(1);
     expect(screen.getByText(/Este registro não pôde ser apresentado/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Bruno/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Abrir ficha de Bruno/ })).toBeTruthy();
   } finally {
     consoleError.mockRestore();
   }

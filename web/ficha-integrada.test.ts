@@ -447,7 +447,9 @@ it('mostra a situação de cada pessoa na lista do Administrador, inclusive "a c
   expect(comSituacao?.lastElementChild?.textContent).toMatch(/Situação\s*Ativo$/);
   expect(comSituacao?.textContent).toContain('Helena Souza');
   const aCompletar = document.querySelector<HTMLElement>(linha(B))?.closest('tr');
-  expect(aCompletar?.lastElementChild?.textContent).toMatch(/Situação\s*A completar$/);
+  expect(aCompletar?.lastElementChild?.querySelector('[data-tom]')?.textContent).toBe(
+    'A completar',
+  );
   expect(aCompletar?.textContent).toContain('Bruno Costa');
 });
 
