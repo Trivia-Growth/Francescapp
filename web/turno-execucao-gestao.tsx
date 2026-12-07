@@ -518,6 +518,7 @@ export function GestaoExecucaoTurno({
                   />
                   <CampoTurno
                     rotulo="Fundamento registrado"
+                    placeholder="Autorização escrita assinada pela pessoa responsável"
                     nome="fundamento"
                     longo
                     valor={registro?.fundamento ?? ''}
@@ -566,6 +567,7 @@ export function GestaoExecucaoTurno({
                     />
                     <CampoTurno
                       rotulo="Referência informativa (opcional)"
+                      placeholder="Use a unidade indicada no aparelho"
                       nome="referencia"
                       longo
                       obrigatorio={false}

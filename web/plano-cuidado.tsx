@@ -270,6 +270,7 @@ function CamposExtras({
             id={`${id}-${campo.campo_id}`}
             rotulo={campo.nome}
             name={`extra-${campo.campo_id}`}
+            placeholder="15/12/2026"
             defaultValue={valorInicial}
             onInput={onDirty}
           />

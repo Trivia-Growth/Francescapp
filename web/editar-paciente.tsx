@@ -493,6 +493,7 @@ export function TelaEdicaoPaciente({
               classeEnvelope={campoCadastro}
               name="nome"
               rotulo="Nome"
+              placeholder="Helena Martins"
               required
               maxLength={200}
               defaultValue={paciente.nome}
@@ -503,6 +504,7 @@ export function TelaEdicaoPaciente({
               classeEnvelope={campoCadastro}
               name="preferencia"
               rotulo="Nome de preferência"
+              placeholder="Lena"
               maxLength={200}
               defaultValue={paciente.nome_preferencia ?? ''}
               onInput={() => avisarPendente.current(true)}
@@ -512,6 +514,7 @@ export function TelaEdicaoPaciente({
               classeEnvelope={campoCadastro}
               name="nascimento"
               rotulo="Data de nascimento"
+              placeholder="15/08/1958"
               defaultValue={paciente.data_nascimento ?? ''}
               onInput={() => avisarPendente.current(true)}
             />
@@ -552,6 +555,7 @@ export function TelaEdicaoPaciente({
               classeEnvelope={campoCadastro}
               name="motivo"
               rotulo="Motivo da alteração"
+              placeholder="Passou a usar o nome Lena nos atendimentos"
               required
               maxLength={500}
               onInput={() => avisarPendente.current(true)}

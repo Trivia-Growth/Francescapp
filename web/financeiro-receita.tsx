@@ -264,6 +264,7 @@ function Data({
     <CampoData
       id={useId()}
       rotulo={rotulo}
+      placeholder="15/12/2026"
       required
       value={valor}
       aoAlterar={aoMudar}
@@ -1507,6 +1508,7 @@ function ContratoFamilia({
         <CampoData
           id={useId()}
           rotulo="Fim da vigência (opcional)"
+          placeholder="31/12/2026"
           value={fim}
           aoAlterar={definirFim}
           classeEnvelope="mb-0 min-w-0"

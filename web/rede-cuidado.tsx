@@ -137,6 +137,7 @@ function LinhaRede({ linha, aoRemover }: { linha: LinhaLocal; aoRemover: () => v
       <Campo
         id={idCampo(linha.id, 'nome')}
         rotulo="Nome"
+        placeholder="Lara Martins"
         classeEnvelope="mb-0 max-w-formulario"
         required
         maxLength={200}
@@ -146,6 +147,7 @@ function LinhaRede({ linha, aoRemover }: { linha: LinhaLocal; aoRemover: () => v
       <Campo
         id={idCampo(linha.id, 'contato')}
         rotulo="Contato (opcional)"
+        placeholder="lara@exemplo.test"
         classeEnvelope="mb-0 max-w-formulario"
         maxLength={200}
         defaultValue={linha.contatoInicial}
@@ -153,6 +155,7 @@ function LinhaRede({ linha, aoRemover }: { linha: LinhaLocal; aoRemover: () => v
       <AreaTexto
         id={idCampo(linha.id, 'observacao')}
         rotulo="Observação (opcional)"
+        placeholder="Pode ajudar nas consultas de quinta-feira"
         classeEnvelope="mb-0 max-w-formulario"
         linhas={2}
         maxLength={1000}

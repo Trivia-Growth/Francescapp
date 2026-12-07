@@ -349,6 +349,7 @@ function EditorEtapa({
           Motivo (opcional)
           <textarea
             value={motivo}
+            placeholder="O plano de cuidado foi combinado com a família"
             maxLength={500}
             className="min-h-alvo-toque rounded border border-sistema-contorno"
             onChange={(evento) => {

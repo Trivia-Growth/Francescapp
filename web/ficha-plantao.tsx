@@ -249,6 +249,7 @@ function Resposta({
         longo={longo}
         obrigatorio={campo.obrigatorio}
         maxLength={LIMITE_TEXTO}
+        placeholder="Aceitou a ajuda no almoço"
         valor={valor?.texto ?? ''}
         ajuda="Registre o que foi observado ou feito. Nada aqui é interpretado pelo sistema."
       />
@@ -691,6 +692,7 @@ function CorpoFicha({
                   nome={`texto-${campo.campo_id}`}
                   obrigatorio={campo.obrigatorio}
                   maxLength={LIMITE_ROTULO}
+                  placeholder="Calma"
                   valor={dados.rascunho?.estado_emocional?.estado ?? ''}
                   ajuda="Use um termo do catálogo administrado. Observação declarada, sem nota e sem escala."
                 />
@@ -742,6 +744,7 @@ function CorpoFicha({
             </p>
             <CampoTurno
               rotulo="Motivo da correção"
+              placeholder="O horário do almoço foi digitado errado"
               nome="motivo"
               longo
               ajuda="Sem motivo a correção é recusada e nada muda."
@@ -787,7 +790,12 @@ function CorpoFicha({
                 aoEnviar={(alvo) => aoResolver(item, alvo)}
               >
                 <Grupo legenda="Resolver esta pendência">
-                  <CampoTurno rotulo="O que foi feito" nome="motivo" longo />
+                  <CampoTurno
+                    rotulo="O que foi feito"
+                    nome="motivo"
+                    placeholder="Revisei o registro com a equipe"
+                    longo
+                  />
                   <div>
                     <Botao tipo="submit">Registrar a resolução</Botao>
                   </div>

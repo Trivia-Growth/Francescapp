@@ -200,6 +200,7 @@ function FormularioTarefa({
           id={`${idForm}-descricao`}
           name="descricao"
           rotulo="Descrição"
+          placeholder="Confirmar o horário da próxima consulta"
           required
           maxLength={4000}
           readOnly={recuperacaoAtiva}
@@ -210,6 +211,7 @@ function FormularioTarefa({
           id={`${idForm}-responsavel`}
           name="responsavel"
           rotulo="Responsável"
+          placeholder="Lara Martins"
           required
           maxLength={4000}
           readOnly={recuperacaoAtiva}
@@ -220,6 +222,7 @@ function FormularioTarefa({
           id={`${idForm}-prazo`}
           name="prazo"
           rotulo="Prazo"
+          placeholder="15/12/2026"
           required
           readOnly={recuperacaoAtiva}
           defaultValue={valoresIniciais.prazo}
@@ -259,6 +262,7 @@ function FormularioTarefa({
               id={`${idForm}-acao-realizada`}
               name="acaoRealizada"
               rotulo="Ação realizada"
+              placeholder="Confirmei a consulta para quinta às 14h"
               maxLength={4000}
               readOnly={recuperacaoAtiva}
               defaultValue={valoresIniciais.acaoRealizada ?? ''}
@@ -268,6 +272,7 @@ function FormularioTarefa({
               id={`${idForm}-justificativa`}
               name="justificativa"
               rotulo="Justificativa"
+              placeholder="A consulta precisou ser remarcada"
               maxLength={4000}
               readOnly={recuperacaoAtiva}
               defaultValue={valoresIniciais.justificativa ?? ''}
