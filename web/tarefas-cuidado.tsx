@@ -2,14 +2,12 @@
  *
  * O que NÃO mudou, de propósito (VIS-018):
  *
- * - **Nenhuma frase mudou de palavra.**
+ * - As frases da barreira mudaram no caderno v2 (07/12/2026); as demais seguem iguais.
  * - O protocolo de barreira (`ciclo-tarefa-cuidado.ts`: consultar, encerrar, reconhecer,
- *   liberar) é consumido exatamente como antes, inclusive a troca de rótulo do botão
- *   ANTES de repetir a consulta — é o que faz um resultado pendente NOVO, descoberto no
- *   meio do reconhecimento do anterior, reapresentar "Entendi, liberar as tarefas" sem
- *   reconhecer o novo sozinho.
- * - Depois de qualquer gravação bem-sucedida a barreira volta a trancar quando o serviço
- *   tem `ciclo`: cada escrita consome a liberação, e a próxima exige nova conferência.
+ *   liberar) é o mesmo. Desde o caderno v2 (07/12/2026) a conferência roda sozinha
+ *   (`conferirBarreiraTarefas`) ao abrir e depois de cada gravação: reconhece os resultados
+ *   já definidos e diz à pessoa o que foi reconhecido, sem "Conferir e liberar" a cada
+ *   salvamento. Só pede clique quando não conclui (outro envio em curso ou falha).
  * - Uma tarefa alterada mas não enviada continua bloqueando o ENVIO de qualquer outra
  *   tarefa (`permitirAtualizacao`) com a mesma pergunta de descarte, e uma tarefa em
  *   envio continua travando os campos de TODAS as demais e dos filtros
@@ -38,7 +36,7 @@ import type {
   AtribuirTarefa,
   ResponsaveisTarefas,
 } from '../packages/contracts/src/tarefa-atribuicao.js';
-import type { criarCicloTarefaCuidado } from './ciclo-tarefa-cuidado.js';
+import { conferirBarreiraTarefas, type criarCicloTarefaCuidado } from './ciclo-tarefa-cuidado.js';
 import { confirmar, confirmarDescarte } from './confirmacao.js';
 import { FalhaApi, exigeNovoAcesso, mensagemFalha, resultadoIncerto } from './api.js';
 import { AreaTexto } from './componentes/ui/area-texto.js';
@@ -393,92 +391,76 @@ function FormularioTarefa({
   );
 }
 
-/** A barreira de conferência (`ciclo-tarefa-cuidado.ts`): antes de liberar a escrita,
- *  confirma que não há um envio anterior aguardando resposta. Replica o estado da versão
- *  imperativa: o rótulo do botão troca para "Entendi, liberar as tarefas" assim que há um
- *  resultado pendente, e troca de volta ANTES de repetir a consulta — por isso um
- *  resultado novo, descoberto no meio do reconhecimento, reapresenta o aviso sem
- *  reconhecê-lo sozinho. */
+/** Texto do que a conferência reconheceu, para a pessoa saber o que aconteceu com envios
+ *  anteriores. Depois de um salvamento desta tela, o próprio salvamento confirmado vira
+ *  "Tarefa salva." em vez do aviso genérico. */
+function textoReconhecidos(
+  reconhecidos: readonly { resultado: 'confirmada' | 'cancelada' }[],
+  depoisDeSalvar: boolean,
+): string {
+  if (!reconhecidos.length) return '';
+  if (depoisDeSalvar && reconhecidos.length === 1 && reconhecidos[0]?.resultado === 'confirmada')
+    return 'Tarefa salva.';
+  const naoSalvas = reconhecidos.filter((r) => r.resultado === 'cancelada').length;
+  if (!naoSalvas) return 'A alteração enviada antes foi salva e já aparece na lista.';
+  return naoSalvas === reconhecidos.length && naoSalvas === 1
+    ? 'A alteração enviada antes não foi salva. Confira a tarefa na lista antes de repetir.'
+    : 'Alguma alteração enviada antes não foi salva. Confira a lista antes de repetir.';
+}
+
+/** A barreira de conferência (`ciclo-tarefa-cuidado.ts`). Caderno v2 (CM-05, PRO-06, JOR-02):
+ *  a conferência roda sozinha ao abrir e depois de cada salvamento, com as mesmas chamadas do
+ *  protocolo, e informa o que reconheceu sem pedir clique. O botão só aparece quando a
+ *  conferência não conclui: outro envio em curso (talvez noutra aba) ou falha de rede. */
 function BarreiraTarefas({
   ciclo,
   descartarAcesso,
   aoLiberar,
+  depoisDeSalvar,
 }: {
   ciclo: ReturnType<typeof criarCicloTarefaCuidado>;
   descartarAcesso: (erro: unknown) => boolean;
-  aoLiberar: () => void;
+  aoLiberar: (aviso: string) => void;
+  depoisDeSalvar: boolean;
 }) {
-  const [aviso, definirAviso] = useState(
-    'Antes de alterar tarefas, confira se já existe algum envio aguardando resposta.',
+  const [aviso, definirAviso] = useState('Conferindo tarefas…');
+  const [ocupado, definirOcupado] = useState(true);
+  const emCurso = useRef(false);
+
+  const conferir = useCallback(
+    (encerrarAberta = false) => {
+      if (emCurso.current) return;
+      emCurso.current = true;
+      void conferirBarreiraTarefas(ciclo, { encerrarAberta }).then(
+        ({ liberada, reconhecidos }) => {
+          emCurso.current = false;
+          if (liberada) {
+            aoLiberar(textoReconhecidos(reconhecidos, depoisDeSalvar));
+            return;
+          }
+          flushSync(() => {
+            definirAviso(
+              'Há um envio de tarefa em andamento, talvez em outra aba. Aguarde e confira de novo; conferir agora encerra esse envio, que não será salvo.',
+            );
+            definirOcupado(false);
+          });
+        },
+        (erro: unknown) => {
+          emCurso.current = false;
+          if (descartarAcesso(erro)) return;
+          flushSync(() => {
+            definirAviso('Não foi possível conferir agora. Tente novamente.');
+            definirOcupado(false);
+          });
+        },
+      );
+    },
+    [ciclo, aoLiberar, descartarAcesso, depoisDeSalvar],
   );
-  const [rotulo, definirRotulo] = useState<'inicial' | 'reconhecer'>('inicial');
-  const [ocupado, definirOcupado] = useState(false);
-  const cercadoRef = useRef(false);
 
-  const verificar = useCallback(async (): Promise<void> => {
-    let situacao = await ciclo.consultar();
-    if (!situacao.resultado_pendente && (!cercadoRef.current || situacao.reserva)) {
-      await ciclo.encerrar();
-      cercadoRef.current = true;
-      situacao = await ciclo.consultar();
-    }
-    if (situacao.resultado_pendente) {
-      const pendente = situacao.resultado_pendente;
-      flushSync(() => {
-        definirAviso(
-          `A alteração enviada antes ${pendente.resultado === 'confirmada' ? 'foi salva' : 'não foi salva'}. Confira a tarefa na lista antes de continuar.`,
-        );
-        definirRotulo('reconhecer');
-        definirOcupado(false);
-      });
-      return;
-    }
-    if (situacao.reserva) {
-      flushSync(() => {
-        definirAviso('Outro envio começou enquanto isso. Confira novamente.');
-        definirRotulo('inicial');
-        definirOcupado(false);
-      });
-      return;
-    }
-    ciclo.liberar();
-    aoLiberar();
-  }, [ciclo, aoLiberar]);
-
-  const iniciar = useCallback(() => {
-    flushSync(() => {
-      definirOcupado(true);
-      definirAviso('Conferindo tarefas…');
-    });
-    void verificar().catch((erro: unknown) => {
-      if (descartarAcesso(erro)) return;
-      flushSync(() => {
-        definirAviso('Não foi possível conferir agora. Tente novamente.');
-        definirOcupado(false);
-      });
-    });
-  }, [verificar, descartarAcesso]);
-
-  const reconhecer = useCallback(() => {
-    flushSync(() => {
-      definirOcupado(true);
-      definirAviso('Concluindo conferência…');
-    });
-    void (async () => {
-      await ciclo.reconhecer();
-      cercadoRef.current = true;
-      // O rótulo volta ao inicial ANTES de repetir a consulta: se ela revelar um resultado
-      // pendente NOVO, o ramo acima desta função o reapresenta sozinho.
-      flushSync(() => definirRotulo('inicial'));
-      await verificar();
-    })().catch((erro: unknown) => {
-      if (descartarAcesso(erro)) return;
-      flushSync(() => {
-        definirAviso('Não foi possível conferir agora. Tente novamente.');
-        definirOcupado(false);
-      });
-    });
-  }, [ciclo, verificar, descartarAcesso]);
+  useEffect(() => {
+    conferir();
+  }, [conferir]);
 
   return (
     <div className="grid min-w-0 gap-3 rounded-cartao border border-borda p-4">
@@ -486,17 +468,22 @@ function BarreiraTarefas({
       <p role="status" className="m-0 text-(length:--texto-1) text-texto-suave">
         {aviso}
       </p>
-      <div>
-        <Botao
-          peso="secundario"
-          disabled={ocupado}
-          aria-busy={ocupado || undefined}
-          aoAtivar={rotulo === 'reconhecer' ? reconhecer : iniciar}
-        >
-          {rotulo === 'reconhecer' ? 'Entendi, liberar as tarefas' : 'Conferir e liberar'}
-          {ocupado ? <Indicador /> : null}
-        </Botao>
-      </div>
+      {ocupado ? null : (
+        <div>
+          <Botao
+            peso="secundario"
+            aoAtivar={() => {
+              flushSync(() => {
+                definirOcupado(true);
+                definirAviso('Conferindo tarefas…');
+              });
+              conferir(true);
+            }}
+          >
+            Conferir de novo
+          </Botao>
+        </div>
+      )}
     </div>
   );
 }
@@ -531,6 +518,8 @@ export function TelaTarefasCuidado({
   const [fase, definirFase] = useState<Fase>({ fase: 'carregando' });
   const [tentativa, definirTentativa] = useState(0);
   const [bloqueada, definirBloqueada] = useState(() => !!servico.ciclo);
+  const [depoisDeSalvar, definirDepoisDeSalvar] = useState(false);
+  const [avisoConferencia, definirAvisoConferencia] = useState('');
   const [enviando, definirEnviando] = useState<string | null>(null);
   const [recuperacaoFormId, definirRecuperacaoFormId] = useState<string | null>(null);
   const [statusPorForm, definirStatusPorForm] = useState<Record<string, string>>({});
@@ -643,9 +632,11 @@ export function TelaTarefasCuidado({
     return confirmarDescarte('as alterações não salvas em outra tarefa');
   }, []);
 
-  const aoLiberarBarreira = useCallback(() => {
+  const aoLiberarBarreira = useCallback((aviso: string) => {
     flushSync(() => {
       definirBloqueada(false);
+      definirDepoisDeSalvar(false);
+      definirAvisoConferencia(aviso);
       definirTentativa((valor) => valor + 1);
     });
   }, []);
@@ -683,6 +674,7 @@ export function TelaTarefasCuidado({
       if (!(await permitirAtualizacao(idForm))) return;
       flushSync(() => {
         definirEnviando(idForm);
+        definirAvisoConferencia('');
         avisarPendente.current(true);
         definirStatusDoForm(idForm, mensagemEmCurso);
       });
@@ -696,6 +688,8 @@ export function TelaTarefasCuidado({
         }
         flushSync(() => {
           definirEnviando(null);
+          // Com `ciclo`, a conferência roda sozinha e diz "Tarefa salva." ao liberar.
+          definirDepoisDeSalvar(true);
           definirBloqueada(!!servicoAtual.current.ciclo);
           definirTentativa((valor) => valor + 1);
         });
@@ -817,7 +811,13 @@ export function TelaTarefasCuidado({
           ciclo={ciclo}
           descartarAcesso={descartarAcesso}
           aoLiberar={aoLiberarBarreira}
+          depoisDeSalvar={depoisDeSalvar}
         />
+      ) : avisoConferencia ? (
+        // biome-ignore lint/a11y/useSemanticElements: idem.
+        <p role="status" className="m-0 text-(length:--texto-1) text-texto-suave">
+          {avisoConferencia}
+        </p>
       ) : null}
 
       {servico.criarTarefa && !bloqueada ? (

@@ -70,7 +70,9 @@ try {
             : rota.fulfill({ status: 404, json: { codigo: 'nao_encontrado' } });
         });
         await pagina.goto(`${origem}/#administracao/configuracao`);
-        const campo = pagina.getByRole('spinbutton').first();
+        const campo = pagina
+          .locator('input[inputmode="numeric"], input[inputmode="decimal"]')
+          .first();
         await campo.waitFor();
         await campo.fill('21');
         const salvar = campo

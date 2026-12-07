@@ -39,6 +39,8 @@ export const objetivoComProgressoSchema = z
     objetivo_id: uuidSchema,
     descricao: objetivoSchema.shape.descricao,
     estado: objetivoSchema.shape.estado,
+    /** Ponto de partida (inclui a antiga linha de base, juntada na leitura). */
+    situacaoInicial: objetivoSchema.shape.situacaoInicial,
     medida: medidaObjetivoSchema.nullable(),
     publico: z.boolean().optional(),
     niveis: nivelRegistradoSchema.array().max(24),

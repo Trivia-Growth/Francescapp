@@ -193,7 +193,10 @@ export async function decifrarPacote(
         ].filter(Boolean);
         return {
           tipo: 'evolucao' as const,
-          data: dataCivilSaoPaulo(e.instante),
+          // Item 35, A3: a data contada é a do atendimento ("4/12" registrado em 5/12); o
+          // mês continua sendo o do registro (decisão da coordenação, 07/12/2026).
+          data: claro.data,
+          registrado: dataCivilSaoPaulo(e.instante),
           texto: `${claro.area}: ${partes.join(' ') || 'registro da equipe.'}`,
         };
       }),

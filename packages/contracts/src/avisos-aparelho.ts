@@ -9,6 +9,7 @@ export const tipoAvisoAparelhoSchema = z.enum([
   'relatorio_mes',
   'compromisso_confirmado',
   'compromisso_remarcado',
+  'remarcacao_expirada',
   'familia_relatou',
   'caso_atencao',
   'tarefa_atribuida',

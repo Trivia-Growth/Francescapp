@@ -539,6 +539,64 @@ it('mantém rascunho salvo enquanto consulta anterior ainda está pendente', asy
   desmontar();
 });
 
+// Item 35, defeito A1: o Diário aceitava data futura, da equipe e da família.
+const amanha = () => {
+  const limite = new Date(Date.now() + 3 * 60 * 60 * 1000);
+  limite.setUTCDate(limite.getUTCDate() + 1);
+  return new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(limite);
+};
+
+it('evolução com data futura é recusada junto ao campo, sem enviar', async () => {
+  const raiz = document.createElement('div');
+  const salvar = vi.fn(async () => registro());
+  montarDiario(raiz, pacienteId, profissionalId, servico(undefined, salvar), () => ['Psicologia']);
+  await esperar();
+  const campo = (sufixo: string) =>
+    raiz.querySelector<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(
+      `[id$="-${sufixo}"]`,
+    );
+  const data = campo('data');
+  const area = campo('area');
+  const atividade = campo('atividade');
+  if (!data || !area || !atividade) throw new Error('Campos da evolução indisponíveis.');
+  data.value = amanha();
+  area.value = 'Psicologia';
+  atividade.value = 'Sessão fictícia.';
+  raiz.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
+  await esperar();
+
+  expect(salvar).not.toHaveBeenCalled();
+  expect(raiz.textContent).toContain('A data do atendimento não pode ser depois de hoje.');
+});
+
+it('relato da família com data futura é recusado junto ao campo, sem enviar', async () => {
+  const raiz = document.createElement('div');
+  const salvar = vi.fn(async () => registro());
+  montarDiario(
+    raiz,
+    pacienteId,
+    familiaId,
+    servico(undefined, salvar),
+    () => [],
+    vi.fn(),
+    undefined,
+    undefined,
+    undefined,
+    true,
+  );
+  await esperar();
+  const data = raiz.querySelector<HTMLInputElement>('input[type="date"]');
+  const [descricao] = [...raiz.querySelectorAll('textarea')];
+  if (!data || !descricao) throw new Error('Campos do relato indisponíveis.');
+  data.value = amanha();
+  descricao.value = 'Relato fictício.';
+  raiz.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
+  await esperar();
+
+  expect(salvar).not.toHaveBeenCalled();
+  expect(raiz.textContent).toContain('A data não pode ser depois de hoje.');
+});
+
 // Caderno v2, CM-09/FAM-02: o Diário mostrava "Data do atendimento 2026-12-05" e
 // "Aconteceu em 2026-12-07" (ISO) para a equipe e para a família.
 it('datas do registro aparecem como dd/mm/aaaa, para a equipe e para a família', async () => {

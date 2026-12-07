@@ -62,7 +62,10 @@ it('a medida do objetivo (FR-117) entra com rótulos e objetivo antigo segue sem
       medida: { linhaBase: 'Zero saídas', resultadoEsperado: 'Duas saídas', prazo: '2027-03-31' },
     },
   });
-  expect(texto).toContain('Linha de base: Zero saídas');
+  // Versão antiga com linha de base (decisão de 07/12/2026): sai junto da situação inicial,
+  // sem linha própria e sem perder o texto.
+  expect(texto).toContain('Situação inicial: Situação fictícia · Linha de base: Zero saídas');
+  expect(texto).not.toMatch(/^Linha de base:/m);
   expect(texto).toContain('Resultado esperado: Duas saídas');
   expect(texto).toContain('Prazo do resultado: 2027-03-31');
   expect(apresentarFonteCaso('objetivo', { objetivo })).not.toContain('Linha de base');

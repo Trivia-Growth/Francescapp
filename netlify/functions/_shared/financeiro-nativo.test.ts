@@ -555,3 +555,94 @@ describe('a cifra do financeiro falha fechada (FR-069)', () => {
     for (const claro of claros) expect(JSON.stringify(resultado)).not.toContain(claro);
   });
 });
+
+describe('despesa e comprovante no mesmo pedido (item 35, A4)', () => {
+  // Caderno v2, FIN-05: com um `.exe` renomeado para `.pdf`, a despesa era gravada, o envio
+  // separado do comprovante recusava (422), a tela dizia que nada fora salvo e repetir dava
+  // 409. Agora os bytes vão com o lançamento e são conferidos antes de qualquer gravação.
+  const cifra = cifraDeTeste();
+  const aad = {
+    tabela: 'financeiro.despesa_lancamento',
+    registro_id: despesa_id,
+    formato: 1,
+  } as const;
+  const linha = async () =>
+    linhaDespesa(await cifra.cifrar('Transporte fictício', { ...aad, campo: 'descricao' }), {
+      autorizacao_cifrada: await cifra.cifrar('Autorização fictícia da coordenação', {
+        ...aad,
+        campo: 'autorizacao',
+      }),
+    });
+  const hex = async (bytes: Uint8Array) =>
+    [...new Uint8Array(await crypto.subtle.digest('SHA-256', new Uint8Array(bytes)))]
+      .map((byte) => byte.toString(16).padStart(2, '0'))
+      .join('');
+  const comBytes = async (bytes: Uint8Array, declarado = bytes): Promise<ComandoFinanceiro> => ({
+    ...(comandoDespesa as Extract<ComandoFinanceiro, { operacao: 'registrarDespesa' }>),
+    comprovante: {
+      objeto_nome: nomeObjetoComprovante(despesa_id),
+      mime_type: 'application/pdf',
+      tamanho_bytes: declarado.byteLength,
+      digest: await hex(declarado),
+    },
+    bytes,
+  });
+  const pdf = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31]);
+  const programa = new Uint8Array([0x4d, 0x5a, 0x90, 0x00, 0x03, 0x00]);
+
+  it.each([
+    ['programa com rótulo de PDF', () => comBytes(programa)],
+    ['bytes diferentes do comprovante declarado', () => comBytes(pdf, pdf.slice(0, 5))],
+  ])('%s é recusado sem gravar nada', async (_nome, montar) => {
+    const { portas, request, executar, enviar } = preparar({
+      responder: async (entrada) => ({
+        ok: true,
+        request_id: entrada.request_id,
+        dados: await linha(),
+      }),
+    });
+    const resultado = await operarFinanceiroNativo(request, await montar(), portas);
+    expect(resultado).toMatchObject({ ok: false, erro: { codigo: 'entrada_invalida' } });
+    expect(executar).not.toHaveBeenCalled();
+    expect(enviar).not.toHaveBeenCalled();
+  });
+
+  it('arquivo válido grava o lançamento e guarda os bytes no mesmo pedido', async () => {
+    const { portas, request, executar, enviar } = preparar({
+      responder: async (entrada) => ({
+        ok: true,
+        request_id: entrada.request_id,
+        dados: await linha(),
+      }),
+    });
+    const resultado = await operarFinanceiroNativo(request, await comBytes(pdf), portas);
+    expect(resultado).toMatchObject({ ok: true });
+    expect(executar).toHaveBeenCalledTimes(1);
+    expect(enviar).toHaveBeenCalledWith(nomeObjetoComprovante(despesa_id), pdf, 'application/pdf');
+  });
+
+  it('falha no repositório vira pendência e repetir o mesmo pedido conclui sem conflito', async () => {
+    let falhar = true;
+    const { portas, request, executar } = preparar({
+      responder: async (entrada) => ({
+        ok: true,
+        repeticao: !falhar,
+        request_id: entrada.request_id,
+        dados: await linha(),
+      }),
+      enviar: async () => {
+        if (falhar) throw new Error('repositório indisponível');
+        return 'existente';
+      },
+      obter: async () => pdf,
+    });
+    const comando = await comBytes(pdf);
+    expect(await operarFinanceiroNativo(request, comando, portas)).toMatchObject({
+      ok: false,
+      erro: { codigo: 'pendencia_externa' },
+    });
+    falhar = false;
+    expect(await operarFinanceiroNativo(request, comando, portas)).toMatchObject({ ok: true });
+    expect(executar).toHaveBeenCalledTimes(2);
+  });
+});

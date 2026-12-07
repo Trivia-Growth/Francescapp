@@ -26,6 +26,7 @@ import { EstadoVazio } from './componentes/ui/estado-vazio.js';
 import { SelecaoAprimorada } from './componentes/ui/selecao-aprimorada.js';
 import { Formulario } from './telas/formulario.js';
 import { MolduraTela } from './telas/moldura-tela.js';
+import { idCampoAjuste, tomarAjustePedido } from './foco-ajuste.js';
 
 const formatadorInstante = new Intl.DateTimeFormat('pt-BR', {
   dateStyle: 'short',
@@ -225,6 +226,19 @@ export function TelaConfiguracaoSistema({
     return true;
   };
 
+  // Chegada por "Ajustar regra": abre no ajuste pedido, com foco no campo (caderno v2, ADM-04).
+  const [pedidoNaMontagem] = useState(tomarAjustePedido);
+  const ajustePedido = useRef(pedidoNaMontagem);
+  useEffect(() => {
+    const chave = ajustePedido.current;
+    if (!chave || !tela.itens.some((item) => item.chave === chave)) return;
+    ajustePedido.current = null;
+    const campo = document.getElementById(idCampoAjuste(chave));
+    if (!(campo instanceof HTMLElement)) return;
+    campo.scrollIntoView?.({ block: 'center' });
+    campo.focus({ preventScroll: true });
+  }, [tela.itens]);
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: é a montagem da tela, e só ela. A máquina lê serviço, textos e estado por referência viva, então uma lista de dependências aqui só criaria releitura a cada repintura.
   useEffect(() => {
     void carregar();
@@ -345,7 +359,7 @@ function Ajuste({
     // Só restaura foco perdido pela remontagem. A pessoa pode ter passado a outro ajuste.
     if (document.activeElement === document.body) document.getElementById(identificador)?.focus();
   }, [item.versao, revisaoCampo]);
-  const identificador = `configuracao-${item.chave.replace(/[^a-z0-9]+/g, '-')}`;
+  const identificador = idCampoAjuste(item.chave);
   const faixa = faixaDoItem(item);
   const membro = chaveMembroAcolhimento.test(item.chave);
   const publicado =
@@ -393,6 +407,22 @@ function Ajuste({
 
   const salvar = (valor: ValorConfiguracao | undefined, controle: ControleConfiguracao) => {
     if (salvando || bloqueado || conferir || conferindo) return;
+    // Chave com faixa guarda inteiro: só dígitos. `Number` leria "1.000" como 1, "1e1" como
+    // 10 e "0x1F" como 31, todos dentro da faixa e diferentes do que a pessoa quis.
+    if (
+      tipo === 'numero' &&
+      (typeof item.minimo === 'number' || typeof item.maximo === 'number') &&
+      !/^-?\d+$/.test(controle.value.trim())
+    ) {
+      definirErroCampo(
+        controle.value.trim()
+          ? 'Use um número inteiro, sem vírgula.'
+          : 'Confira o valor informado.',
+      );
+      definirAviso('');
+      controle.focus();
+      return;
+    }
     if (valor === undefined || !valorCompativel(tipo, valor)) {
       definirErroCampo(
         membro
@@ -489,14 +519,15 @@ function Ajuste({
   ) : tipo === 'numero' ? (
     <input
       {...comuns}
-      type="number"
-      inputMode="decimal"
+      // Texto, e não `number`: o campo numérico do navegador descarta a vírgula e "7,5"
+      // chegava como 75 (item 35, defeito A2). `lerCampo` converte e `salvar` confere a
+      // faixa do catálogo (migration `20261128100000`), que o banco recusa de novo.
+      type="text"
+      inputMode={
+        typeof item.minimo === 'number' || typeof item.maximo === 'number' ? 'numeric' : 'decimal'
+      }
+      autoComplete="off"
       className={classesCampo(Boolean(erroCampo), 'configuracao-controle-curto')}
-      // A faixa vem do catálogo do banco (migration `20261128100000`), não da tela:
-      // aqui ela só é APRESENTADA. Quem recusa valor fora da faixa é o banco; sem
-      // isto a pessoa só descobriria a faixa ao receber a recusa.
-      min={typeof item.minimo === 'number' ? item.minimo : undefined}
-      max={typeof item.maximo === 'number' ? item.maximo : undefined}
       defaultValue={original}
       readOnly={salvando}
       onChange={(evento) => marcarAlteracao(evento.currentTarget)}

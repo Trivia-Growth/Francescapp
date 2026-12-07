@@ -72,15 +72,19 @@ O Case Manager e os profissionais com vínculo vigente SHALL registrar um contat
 
 **Fase de origem**: Evolução.
 
-Cada objetivo do plano (FR-015) SHALL poder ter linha de base, resultado esperado, prazo e indicador observável, todos opcionais. Na revisão (FR-107), quem revisa SHALL poder registrar o grau de alcance de −2 (muito abaixo do esperado) a +2 (muito acima), com observação. O histórico por objetivo SHALL ficar visível no tempo. A família SHALL ver só objetivos e níveis publicados à sua audiência.
+Cada objetivo do plano (FR-015) SHALL ter a situação inicial (obrigatória, FR-015), que é o ponto de partida da medida, e SHALL poder ter resultado esperado e prazo, opcionais; o indicador observável é o campo obrigatório "Como observar o progresso". Por decisão do dono (07/12/2026), a antiga "linha de base" opcional foi juntada à situação inicial: objetivos já gravados com os dois mostram `situação inicial · Linha de base: linha de base`, sem perda de texto nem reescrita de versões. Na revisão (FR-107), quem revisa SHALL poder registrar o grau de alcance de −2 (muito abaixo do esperado) a +2 (muito acima), com observação. O histórico por objetivo SHALL ficar visível no tempo. A família SHALL ver só objetivos e níveis publicados à sua audiência.
 
 #### Scenario: Revisão registra o nível
-- **WHEN** o CM revisa um objetivo com linha de base "sai de casa 0 vezes por semana" e resultado esperado "2 vezes por semana até março", e registra +1
+- **WHEN** o CM revisa um objetivo com situação inicial "sai de casa 0 vezes por semana" e resultado esperado "2 vezes por semana até março", e registra +1
 - **THEN** o objetivo guarda o nível com data, autor e observação, e o histórico mostra a sequência de revisões
 
 #### Scenario: Objetivo sem medida continua válido
-- **WHEN** um objetivo é salvo sem linha de base nem nível
+- **WHEN** um objetivo é salvo sem resultado esperado, prazo nem nível
 - **THEN** o plano é salvo normalmente e o objetivo aparece como "sem medida definida"
+
+#### Scenario: Objetivo antigo com linha de base
+- **WHEN** um objetivo foi gravado antes de 07/12/2026 com situação inicial "Não sai sem a família" e linha de base "0 vezes por semana"
+- **THEN** a equipe, a família (se publicado), o painel de progresso e o PDF mostram a situação inicial "Não sai sem a família · Linha de base: 0 vezes por semana", sem campo "Linha de base" separado, e a versão gravada não é alterada
 
 #### Scenario: Família vê só o publicado
 - **WHEN** um objetivo tem audiência equipe e outro está publicado à família

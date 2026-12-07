@@ -40,6 +40,7 @@ import {
   prepararListaCasos,
   resultadoIncerto,
   semPermissao,
+  semRespostaDaRede,
 } from './api.js';
 import { lerCadastro } from './cadastro.js';
 import { CamposCasoNovo, type ComandoCamposCasoNovo } from './campos-caso-novo.js';
@@ -1762,6 +1763,15 @@ function SecaoExecucaoTurno({
       conversao,
       confirmarAberturaNoBotao,
       turnoParaEncerrar,
+      // Item 35, A6: nome do caso de uma operação pendente de outro caso, pela carteira já lida.
+      nomeDoCaso: async (id: string) => {
+        const item = (
+          await lerGuardado(recursoCarteira(), (sinal) =>
+            api.listarPacientes(undefined, undefined, sinal),
+          )
+        ).itens.find((caso) => caso.id.toLowerCase() === id.toLowerCase());
+        return item ? (item.nome_preferencia ?? item.nome) : undefined;
+      },
       exportaCaso:
         atual.usuario.perfil === 'administrador' || gestaoDoCaso(atual, pacienteId) === true,
       // FR-073/FR-078/FR-079. Criados sob demanda: a seção da ficha não faz pedido nenhum
@@ -3316,6 +3326,9 @@ const usuariosComCadastroIncerto = new Set<string>();
 let ciclo: ReturnType<typeof criarCicloCadastro> | null = null;
 let cadastroLiberado = false;
 const usuariosCadastroSemConfirmacao = new Set<string>();
+/** Item 35, I4: o envio do Novo caso caiu por falta de conexão. A conferência diz isso, em
+ *  vez do texto genérico, e lembra que o preenchido continua no formulário. */
+let cadastroCaiuPorRede = false;
 // Uma faixa de ação só. Antes este botão era filho de `#cadastro`, depois do formulário:
 // no computador aparecia como uma SEGUNDA barra logo abaixo de "Cadastrar paciente", e as
 // duas competiam pela mesma decisão. Ele entra agora na própria faixa do rodapé, antes da
@@ -3347,16 +3360,23 @@ async function consultarCadastro(): Promise<void> {
       aviso(
         'create-feedback',
         confirmado
-          ? 'O cadastro enviado antes foi salvo. Confira a lista antes de cadastrar outro.'
-          : 'O cadastro enviado antes não foi salvo.',
+          ? cadastroCaiuPorRede
+            ? 'A conexão caiu antes da resposta, mas o cadastro enviado antes foi salvo. Continue: o formulário será limpo para não repetir o caso.'
+            : 'O cadastro enviado antes foi salvo. Confira a lista antes de cadastrar outro.'
+          : cadastroCaiuPorRede
+            ? 'A conexão caiu e o cadastro enviado antes não foi salvo. Os dados continuam no formulário: continue e envie de novo.'
+            : 'O cadastro enviado antes não foi salvo.',
         'neutral',
       );
       recuperarCadastro.textContent = 'Continuar';
       recuperarCadastro.dataset.acao = 'reconhecer';
+      recuperarCadastro.dataset.resultado = situacao.resultado_pendente.resultado;
     } else {
       aviso(
         'create-feedback',
-        'Continue para conferir se há um cadastro pendente antes de abrir outro. Isso encerra cadastros abertos em outras abas.',
+        cadastroCaiuPorRede
+          ? 'A conexão caiu antes da confirmação do cadastro. Os dados continuam no formulário. Continue para conferir se ele foi salvo; nada é enviado de novo sem você.'
+          : 'Continue para conferir se há um cadastro pendente antes de abrir outro. Isso encerra cadastros abertos em outras abas.',
       );
       recuperarCadastro.textContent = 'Continuar';
       recuperarCadastro.dataset.acao = 'encerrar';
@@ -3366,7 +3386,9 @@ async function consultarCadastro(): Promise<void> {
     if (ciclo !== atual || acessoPerdido(erro)) return;
     aviso(
       'create-feedback',
-      'Não foi possível consultar a situação do cadastro. Tente novamente.',
+      cadastroCaiuPorRede || semRespostaDaRede(erro)
+        ? 'Sem conexão no momento. Os dados continuam no formulário; quando a conexão voltar, consulte a situação antes de enviar de novo.'
+        : 'Não foi possível consultar a situação do cadastro. Tente novamente.',
       'error',
     );
     recuperarCadastro.textContent = 'Consultar situação';
@@ -3382,13 +3404,16 @@ recuperarCadastro.addEventListener('click', async () => {
   const tituloCadastro = elemento('create-title');
   if (focoNaRecuperacao) tituloCadastro.focus();
   recuperarCadastro.disabled = true;
+  // Lidos antes de qualquer espera: outra consulta em paralelo pode trocar o botão.
+  const acaoPedida = recuperarCadastro.dataset.acao;
+  const resultadoVisto = recuperarCadastro.dataset.resultado;
   let confirmada = false;
   try {
-    if (recuperarCadastro.dataset.acao === 'consultar') {
+    if (acaoPedida === 'consultar') {
       await consultarCadastro();
       return;
     }
-    if (recuperarCadastro.dataset.acao === 'reconhecer') await atual.reconhecer();
+    if (acaoPedida === 'reconhecer') await atual.reconhecer();
     else await atual.encerrar();
     confirmada = true;
     const situacao = await atual.consultar();
@@ -3399,11 +3424,23 @@ recuperarCadastro.addEventListener('click', async () => {
     }
     atual.liberar();
     if (sessao) usuariosCadastroSemConfirmacao.delete(sessao.usuario.id);
+    // O caso enviado foi salvo: o formulário não pode continuar pronto para repeti-lo.
+    const salvoAntes = acaoPedida === 'reconhecer' && resultadoVisto === 'confirmada';
+    if (salvoAntes) reiniciarFormularioCadastro();
+    const caiu = cadastroCaiuPorRede;
+    cadastroCaiuPorRede = false;
+    delete recuperarCadastro.dataset.resultado;
     cadastroLiberado = true;
     createFields.disabled = false;
     createButton.disabled = false;
     recuperarCadastro.hidden = true;
-    aviso('create-feedback', 'Cadastro disponível.', 'success');
+    aviso(
+      'create-feedback',
+      caiu && !salvoAntes
+        ? 'Cadastro disponível. Os dados continuam no formulário; confira e envie de novo.'
+        : 'Cadastro disponível.',
+      'success',
+    );
   } catch (erro) {
     if (ciclo !== atual || acessoPerdido(erro)) return;
     if (confirmada) {
@@ -3887,6 +3924,7 @@ function mostrarAcesso(mensagem = '', tom: 'error' | 'success' | 'neutral' = 'ne
   leituraEntradaFamiliar = null;
   marcarEntradaFamiliar();
   ciclo = null;
+  cadastroCaiuPorRede = false;
   cadastroLiberado = false;
   recuperarCadastro.hidden = true;
   if (sessao && cadastroPendente && !cadastroEmRevalidacao) {
@@ -3983,6 +4021,15 @@ function negarSecaoDaFicha(secao: string): void {
  *
  * Perder a sessão de verdade continua coberto: aí o servidor responde 401.
  */
+/** 401 é a sessão encerrada no servidor (conta revogada, sessão vencida ou derrubada); a
+ * pessoa precisa saber que o acesso acabou, não que "precisa ser validado" (item 35, A10).
+ * O servidor não distingue a causa no 401, então o texto não afirma revogação. */
+function mensagemDeNovoAcesso(erro: unknown): string {
+  return erro instanceof FalhaApi && erro.status === 401
+    ? 'Seu acesso foi encerrado. Entre novamente; se não conseguir, fale com a administração.'
+    : 'Seu acesso precisa ser validado novamente. Entre com uma conta autorizada.';
+}
+
 function acessoPerdido(erro: unknown): boolean {
   if (semPermissao(erro)) {
     /* Dado clínico não pode continuar visível depois de uma recusa. Mas o tamanho do que
@@ -4037,7 +4084,7 @@ function acessoPerdido(erro: unknown): boolean {
       ? ' Uma tarefa ficou sem confirmação. Confira a situação antes de tentar criá-la novamente.'
       : '';
   mostrarAcesso(
-    `Seu acesso precisa ser validado novamente. Entre com uma conta autorizada.${alertaCadastro}${alertaPlano}${alertaTarefa}`,
+    `${mensagemDeNovoAcesso(erro)}${alertaCadastro}${alertaPlano}${alertaTarefa}`,
     'error',
   );
   return true;
@@ -5617,6 +5664,7 @@ function mostrarAgendaOperacao(focarTitulo: boolean): void {
             revalidacao,
             compromissos: servicoCompromissos,
             usuarioId: sessao?.usuario.id,
+            sessaoEncerrada: (erro: unknown) => void acessoPerdido(erro),
           }),
         ),
       );
@@ -5735,6 +5783,7 @@ function aplicarSessao(atual: Sessao): void {
       trocarRota('#carteira');
     ++revisao;
     ciclo = null;
+    cadastroCaiuPorRede = false;
     cadastroLiberado = false;
     modConsultas?.esquecerConsultas();
     esquecerRetomada();
@@ -5767,6 +5816,7 @@ function aplicarSessao(atual: Sessao): void {
     createButton.disabled = true;
   } else if (!podeCadastrar) {
     ciclo = null;
+    cadastroCaiuPorRede = false;
     cadastroLiberado = false;
     recuperarCadastro.hidden = true;
   }
@@ -6528,6 +6578,7 @@ async function cadastrar(evento: SubmitEvent): Promise<void> {
   } catch (erro) {
     if (versao !== revisao || acessoPerdido(erro)) return;
     cadastroPendente = null;
+    cadastroCaiuPorRede = semRespostaDaRede(erro);
     void consultarCadastro();
     aviso(
       'create-feedback',
@@ -6558,6 +6609,7 @@ async function sair(): Promise<void> {
   trocarRota('#home');
   logoutOcupado = true;
   ciclo = null;
+  cadastroCaiuPorRede = false;
   cadastroLiberado = false;
   recuperarCadastro.hidden = true;
   saidaComCadastroIncerto ||= Boolean(
@@ -6816,7 +6868,7 @@ async function revalidarAcesso(): Promise<void> {
     // Uma revalidação inconclusiva também não conserva a carteira exposta.
     mostrarAcesso(
       (exigeNovoAcesso(erro)
-        ? 'Seu acesso precisa ser validado novamente. Entre com uma conta autorizada.'
+        ? mensagemDeNovoAcesso(erro)
         : 'Não foi possível revalidar seu acesso. Entre novamente quando o serviço estiver disponível.') +
         alertaCadastro,
       'error',
