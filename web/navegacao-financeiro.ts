@@ -8,6 +8,7 @@
 import { ROTA_INSTALACAO } from './instalacao.js';
 
 export type AbaFinanceiro =
+  | 'fechar-mes'
   | 'mensal'
   | 'familias'
   | 'valores'
@@ -24,7 +25,16 @@ export const destinosFinanceiro: readonly {
   rotulo: string;
   curto: string;
   hash: string;
+  /** Fora da barra inferior do celular (continua na lateral e em "Mais"): com o roteiro
+   *  "Fechar o mês", sete destinos mais "Mais" quebravam os rótulos a 390 px. */
+  foraDaBarra?: true;
 }[] = [
+  {
+    aba: 'fechar-mes',
+    curto: 'Fechar',
+    rotulo: 'Fechar o mês',
+    hash: `${ROTA_FINANCEIRO}/fechar-mes`,
+  },
   { aba: 'mensal', curto: 'Mês', rotulo: 'Cobranças do mês', hash: `${ROTA_FINANCEIRO}/mensal` },
   {
     aba: 'familias',
@@ -32,7 +42,13 @@ export const destinosFinanceiro: readonly {
     rotulo: 'Extrato da família',
     hash: `${ROTA_FINANCEIRO}/familias`,
   },
-  { aba: 'valores', curto: 'Turno', rotulo: 'Valor por turno', hash: `${ROTA_FINANCEIRO}/valores` },
+  {
+    aba: 'valores',
+    curto: 'Turno',
+    rotulo: 'Valor por turno',
+    hash: `${ROTA_FINANCEIRO}/valores`,
+    foraDaBarra: true,
+  },
   {
     aba: 'despesas',
     curto: 'Gastos',
@@ -49,7 +65,7 @@ export const destinosFinanceiro: readonly {
 ];
 
 const ROTA =
-  /^#administracao\/financeiro(?:\/(mensal|familias|valores|despesas|apuracao|notas-fiscais))?$/;
+  /^#administracao\/financeiro(?:\/(fechar-mes|mensal|familias|valores|despesas|apuracao|notas-fiscais))?$/;
 
 /** A aba pedida pelo endereço, ou null quando o endereço não escolhe aba. */
 export function abaDaRotaFinanceira(hash: string): AbaFinanceiro | null {

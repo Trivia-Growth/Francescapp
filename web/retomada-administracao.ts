@@ -14,7 +14,9 @@ export type PedidoAuditoria = {
   anteriores: (string | undefined)[];
 };
 export type RetomadaFinanceiro = {
-  aba: 'mensal' | 'familias' | 'valores' | 'despesas' | 'apuracao' | 'notas-fiscais';
+  aba: 'fechar-mes' | 'mensal' | 'familias' | 'valores' | 'despesas' | 'apuracao' | 'notas-fiscais';
+  /** Roteiro "Fechar o mês" (FR-126): mês, passo aberto e passos de conferência já abertos. */
+  fecharMes?: { competencia: string; passo: string; vistos: string[] };
   valores?: { profissional: string };
   despesas?: { caso: string };
   apuracao?: { profissional: string; inicio: string; fim: string };
