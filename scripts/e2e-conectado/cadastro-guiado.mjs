@@ -337,7 +337,7 @@ try {
       try {
         const desligada = await rota.fetch();
         assert.equal(desligada.status(), 503, chave);
-        assert.equal((await desligada.json()).erro.codigo, 'servico_indisponivel', chave);
+        assert.equal((await desligada.json()).erro.codigo, 'repasse_cadastro_indisponivel', chave);
         assert.equal(contagemRepasse(), inicial, `Nenhuma gravação com ${chave} desligado`);
       } finally {
         sql(

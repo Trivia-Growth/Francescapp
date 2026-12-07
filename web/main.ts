@@ -6877,9 +6877,7 @@ async function cadastrar(evento: SubmitEvent): Promise<void> {
     if (pedido.entrada.cadastro_guiado && erro instanceof FalhaApi) {
       if (erro.codigo === 'responsavel_invalido')
         mensagem = 'Escolha uma conta ativa da função Case Manager para encaminhar o cadastro.';
-      if (erro.codigo === 'servico_indisponivel')
-        mensagem =
-          'Cadastro guiado indisponível. Confira se a concessão e a gravação de tarefas estão ativas.';
+      if (erro.codigo === 'repasse_cadastro_indisponivel') mensagem = mensagemFalha(erro);
     }
     aviso('create-feedback', mensagem, 'error');
   } finally {

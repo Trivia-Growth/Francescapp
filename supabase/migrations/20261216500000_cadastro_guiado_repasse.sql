@@ -155,7 +155,7 @@ begin
    ) then
     insert into auditoria.evento(id,ator_usuario_id,acao,tipo_objeto,objeto_id,resultado,request_id)
      values(gen_random_uuid(),ator,'api.criar_paciente','paciente',paciente,'negado',req);
-    return jsonb_build_object('ok',false,'erro',jsonb_build_object('codigo','servico_indisponivel'),'request_id',req);
+    return jsonb_build_object('ok',false,'erro',jsonb_build_object('codigo','repasse_cadastro_indisponivel'),'request_id',req);
    end if;
    perform 1 from identidade.acesso_gerenciado g
     where g.usuario_id=v_responsavel and g.funcao='case_manager' and g.estado='ativo' for share;

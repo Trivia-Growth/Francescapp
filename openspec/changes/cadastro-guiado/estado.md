@@ -18,13 +18,15 @@ A rodada conectada após a revisão confirmou recusa sem gravação para cada um
 
 A prova da reserva do identificador passou pelo mesmo papel que cria tarefas comuns. A inserção usual foi aceita, a combinação reservada foi recusada, e o repasse continuou no resultado com 501 atribuições anteriores. O banco afetado e a prova conectada completa passaram novamente com a nova política.
 
+O teste focal do executor passou nos 21 cenários. O cadastro comum e o guiado preservaram a reconciliação diante de uma indisponibilidade genérica. O código específico do repasse apareceu apenas quando os interruptores impediram a gravação guiada. O banco afetado e a prova conectada completa passaram após ajustar esse retorno.
+
 ## Próximo passo
 
-Rever o SHA que reserva o identificador do repasse e executar os gates de ativação antes de tirar o PR de rascunho. Revisões independentes de padrões e especificação concluídas com correções de identificação sem prova, Anamnese, troca de titular, sessão renovada e destinos de tarefas.
+Rever a correção que preserva a reconciliação do cadastro e executar os gates de ativação antes de tirar o PR de rascunho. Revisões independentes de padrões e especificação concluídas com correções de identificação sem prova, Anamnese, troca de titular, sessão renovada e destinos de tarefas.
 
 ## Bloqueadores
 
-- A prova conectada foi repetida com sucesso após a paginação. A revisão da coordenação no SHA publicado `37421555` pediu controles de escrita para o repasse, eventos listados na auditoria por caso e proteção contra o limite de 500 atribuições. A coordenação confirmou as correções no SHA `de97aa6e`. A revisão de padrões encontrou complementarmente que uma tarefa comum podia usar a combinação que identifica o repasse. O banco agora reserva essa combinação e protege dados legados com uma verificação prévia. O Deploy Preview antigo do Netlify falhou no #330 e também no #318.
+- A prova conectada foi repetida com sucesso após a paginação. A revisão da coordenação no SHA publicado `37421555` pediu controles de escrita para o repasse, eventos listados na auditoria por caso e proteção contra o limite de 500 atribuições. A coordenação confirmou as correções no SHA `de97aa6e`. A revisão de padrões encontrou complementarmente que uma tarefa comum podia usar a combinação que identifica o repasse. O banco agora reserva essa combinação e protege dados legados com uma verificação prévia. A coordenação aceitou o SHA `66afd49d` após os dois pareceres focais. O Vitest do gate encontrou uma regressão na classificação da indisponibilidade genérica da RPC. A negativa definitiva agora tem código próprio, reservado à criação guiada. O Deploy Preview antigo do Netlify falhou no #330 e também no #318.
 - A prova conectada gravou Termo e responsável legal. Percorreu Anamnese, Saúde, Rotina e Síntese sem salvar dados nesses passos. O Google Drive foi substituído por dublê local.
 
 ## Decisões vigentes nesta mudança
