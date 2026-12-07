@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render } from '@testing-library/react';
+import { fireEvent, render, within } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { PassagemTurnoTela } from './passagem-turno.js';
@@ -38,7 +38,7 @@ const referencia = {
   publicado_em: '2026-11-18T11:00:00Z',
   conteudo: { data: '2026-11-18', area: 'Área configurada', atividade: 'Síntese fictícia' },
 };
-function preparar(dados: PassagemTurno) {
+function preparar(dados: PassagemTurno, encerramentoGuiado = false) {
   const servico = criarServicoTurnoHttp(() => ({ usuario_id: usuario, session_id: usuario }));
   vi.spyOn(servico, 'consultarPassagem').mockResolvedValue(dados);
   vi.spyOn(servico, 'registrarCiencia').mockRejectedValue(new Error('Falha fictícia'));
@@ -48,6 +48,7 @@ function preparar(dados: PassagemTurno) {
       pacienteId: paciente,
       turno,
       servico,
+      encerramentoGuiado,
       opcoes: { acessoPerdido: vi.fn(), encerrar },
     }),
   );
@@ -148,6 +149,66 @@ it('sem publicação confirmada não oferece encerramento e desmontagem descarta
   await aguardar();
   expect(raiz.textContent).toBe('');
 });
+it.each([true, false])(
+  'encerramento guiado espera a confirmação e a passagem publicada (%s)',
+  async (publica) => {
+    const dados = {
+      identidades,
+      propria: null,
+      anterior: null,
+      recebimento: null,
+      area_passagem: 'Área configurada',
+    };
+    const { raiz, servico, encerrar } = preparar(dados, true);
+    const publicar = vi
+      .spyOn(servico, 'publicarPassagem')
+      .mockImplementation(async (_, __, entrada) => {
+        if (!publica) throw new Error('Falha de publicação');
+        const propria = { ...referencia, conteudo: { ...entrada.conteudo } };
+        vi.mocked(servico.consultarPassagem).mockResolvedValue({ ...dados, propria });
+        return propria;
+      });
+    const tela = within(raiz);
+    const continuar = () => fireEvent.click(tela.getByRole('button', { name: 'Continuar' }));
+    await tela.findByRole('heading', { name: '1 de 3 · Resumo' });
+    continuar();
+    expect(tela.getByText('Informe o resumo para quem assume.')).toBeDefined();
+    const resumo = tela.getByRole('textbox', { name: 'O que quem assume precisa saber?' });
+    fireEvent.input(resumo, { target: { value: 'Resumo fictício.' } });
+    continuar();
+    expect(tela.getByRole('heading', { name: '2 de 3 · Pendências' })).toBeDefined();
+    fireEvent.input(tela.getByRole('textbox', { name: /O que ficou pendente/ }), {
+      target: { value: 'Pendência fictícia.' },
+    });
+    continuar();
+    expect(tela.getByText('Resumo fictício.', { selector: 'p' })).toBeDefined();
+    expect(tela.getByText('Pendência fictícia.', { selector: 'p' })).toBeDefined();
+    expect(publicar).not.toHaveBeenCalled();
+    expect(encerrar).not.toHaveBeenCalled();
+    fireEvent.click(tela.getByRole('button', { name: 'Confirmar encerramento' }));
+    await vi.waitFor(() =>
+      expect(publicar).toHaveBeenCalledWith(
+        paciente,
+        turno.turno_id,
+        expect.objectContaining({
+          conteudo: expect.objectContaining({
+            area: 'Área configurada',
+            atividade: 'Resumo fictício.',
+            proximoPasso: 'Pendência fictícia.',
+          }),
+        }),
+        expect.any(String),
+      ),
+    );
+    if (publica) {
+      await vi.waitFor(() => expect(encerrar).toHaveBeenCalledWith(referencia.registro_id));
+    } else {
+      await tela.findByText(/Resultado não confirmado/);
+      expect(encerrar).not.toHaveBeenCalled();
+    }
+  },
+);
+
 it('nova versão exige ação explícita e usa versão do vínculo consultado', async () => {
   const dados: PassagemTurno = {
     identidades,

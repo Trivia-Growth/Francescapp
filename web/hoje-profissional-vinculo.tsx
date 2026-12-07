@@ -29,7 +29,7 @@ export type PropsHoje = Pick<
   listarCasos(cursor: string | undefined, sinal: AbortSignal): Promise<PaginaCarteira>;
   aoAbrir(
     pessoa: Pessoa,
-    destino: 'meu-turno' | 'registrar-evolucao',
+    destino: 'meu-turno' | 'registrar-evolucao' | 'encerrar-turno-hoje',
     confirmar?: boolean,
   ): Promise<void>;
   aoRegistrar(pacienteId: string): void;
@@ -78,10 +78,10 @@ export function TelaHoje({
     <HojeProfissional
       {...props}
       compromissos={props.compromissos ?? compromissos}
-      aoTurno={(item) =>
+      aoTurno={(item, encerrar) =>
         aoAbrir(
           { id: item.paciente_id, nome: item.paciente_nome, nome_preferencia: null },
-          'meu-turno',
+          encerrar ? 'encerrar-turno-hoje' : 'meu-turno',
           item.tipo === 'previsto',
         )
       }

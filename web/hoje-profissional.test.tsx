@@ -146,3 +146,13 @@ it('deixa a escolha manual quando o turno não consta na página autorizada', as
   expect(retorno.listarCasos).toHaveBeenCalledExactlyOnceWith(undefined, expect.any(AbortSignal));
   expect(listarCasos).not.toHaveBeenCalled();
 });
+
+it('abre diretamente o encerramento do turno em andamento', async () => {
+  const { aoAbrir } = montar([ana]);
+  fireEvent.click(await screen.findByRole('button', { name: 'Encerrar turno', exact: true }));
+  expect(aoAbrir).toHaveBeenCalledWith(
+    { ...ana, nome_preferencia: null },
+    'encerrar-turno-hoje',
+    false,
+  );
+});

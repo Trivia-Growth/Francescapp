@@ -2,7 +2,9 @@
  *  de encerramento pertence ao turno e exige publicação e confirmação explícita. */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
+import { conteudoEvolucaoDiarioSchema } from '../packages/contracts/src/diario.js';
 import { statusErroHttp } from '../packages/contracts/src/erros.js';
+import { publicarPassagemSchema } from '../packages/contracts/src/turno-passagem.js';
 import type {
   PassagemTurno,
   PublicarPassagem,
@@ -10,6 +12,7 @@ import type {
 } from '../packages/contracts/src/turno-passagem.js';
 import type { Turno } from '../packages/contracts/src/turno.js';
 import { FalhaApi } from './api.js';
+import { AreaTexto } from './componentes/ui/area-texto.js';
 import { Botao } from './componentes/ui/botao.js';
 import { Esqueleto } from './componentes/ui/esqueleto.js';
 import { confirmarDescarte } from './confirmacao.js';
@@ -38,6 +41,16 @@ export type LeituraPassagemAnterior =
 
 function Linha({ children }: { children: React.ReactNode }) {
   return <p className="m-0 max-w-[68ch] text-(length:--texto-2)">{children}</p>;
+}
+
+function TrechoPassagem({ titulo, texto }: { titulo: string; texto?: string }) {
+  if (!texto?.trim()) return null;
+  return (
+    <div className="grid min-w-0 gap-sistema-1">
+      <strong>{titulo}</strong>
+      <p className="m-0 whitespace-pre-wrap break-words">{texto}</p>
+    </div>
+  );
 }
 
 function data(iso: string) {
@@ -116,11 +129,13 @@ export function PassagemTurnoTela({
   pacienteId,
   turno,
   servico,
+  encerramentoGuiado = false,
   opcoes,
 }: {
   pacienteId: string;
   turno: Turno;
   servico: ServicoTurnoHttp;
+  encerramentoGuiado?: boolean;
   opcoes: OpcoesPassagem;
 }) {
   const [status, definirStatus] = useState('Consultando passagem…');
@@ -156,6 +171,17 @@ export function PassagemTurnoTela({
   /** Troca a chave do editor e o remonta: cada consulta reconstrói os campos, como antes. */
   const [carga, definirCarga] = useState(0);
   const editorRef = useRef<HTMLDivElement>(null);
+  const tituloEtapa = useRef<HTMLHeadingElement>(null);
+  const [etapa, definirEtapa] = useState<1 | 2 | 3>(1);
+  const [erroResumo, definirErroResumo] = useState('');
+  const [diaPassagem] = useState(() =>
+    new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(new Date()),
+  );
+
+  function mudarEtapa(proxima: 1 | 2 | 3) {
+    flushSync(() => definirEtapa(proxima));
+    tituloEtapa.current?.focus();
+  }
 
   const controladorRef = useRef<AbortController | null>(null);
   controladorRef.current ??= new AbortController();
@@ -233,7 +259,8 @@ export function PassagemTurnoTela({
         consultada.propria &&
         pendente &&
         consultada.propria.versao_passagem === pendente.entrada.versao_esperada + 1 &&
-        JSON.stringify(consultada.propria.conteudo) === JSON.stringify(pendente.entrada.conteudo)
+        JSON.stringify(conteudoEvolucaoDiarioSchema.parse(consultada.propria.conteudo)) ===
+          JSON.stringify(conteudoEvolucaoDiarioSchema.parse(pendente.entrada.conteudo))
       ) {
         publicacaoRef.current = null;
         rascunhoRef.current = null;
@@ -393,10 +420,29 @@ export function PassagemTurnoTela({
 
   function publicar() {
     if (ocupadaRef.current || turno.situacao !== 'aberto') return;
-    const valor = lerSintese(editorRef.current, prefixoSintese);
+    const resumo = controleSintese(editorRef.current, prefixoSintese, 'atividade');
+    const pendencias = controleSintese(editorRef.current, prefixoSintese, 'proximo')?.value.trim();
+    const versao = passagemRef.current?.propria?.versao_passagem ?? 0;
+    const orientada = encerramentoGuiado
+      ? publicarPassagemSchema.safeParse({
+          versao_esperada: versao,
+          conteudo: {
+            area: areaPassagem,
+            data: diaPassagem,
+            atividade: resumo?.value.trim(),
+            ...(pendencias ? { proximoPasso: pendencias } : {}),
+          },
+        }).data?.conteudo
+      : undefined;
+    const valor = encerramentoGuiado ? orientada : lerSintese(editorRef.current, prefixoSintese);
     if (!publicacaoRef.current && (!valor || !valor.atividade)) {
-      definirStatus('Informe data, área e atividade para publicar.');
-      controleSintese(editorRef.current, prefixoSintese, 'atividade')?.focus();
+      if (encerramentoGuiado) {
+        definirErroResumo('Informe o resumo para quem assume.');
+        mudarEtapa(1);
+      } else {
+        definirStatus('Informe data, área e atividade para publicar.');
+      }
+      resumo?.focus();
       return;
     }
     if (!publicacaoRef.current && valor) {
@@ -406,7 +452,7 @@ export function PassagemTurnoTela({
       publicacaoRef.current = {
         entrada: {
           conteudo: valor,
-          versao_esperada: passagemRef.current?.propria?.versao_passagem ?? 0,
+          versao_esperada: versao,
         },
         chave: crypto.randomUUID(),
       };
@@ -414,11 +460,43 @@ export function PassagemTurnoTela({
     const comando = publicacaoRef.current;
     if (!comando) return;
     void executar(async () => {
-      await servico.publicarPassagem(pacienteId, turno.turno_id, comando.entrada, comando.chave);
+      const publicada = await servico.publicarPassagem(
+        pacienteId,
+        turno.turno_id,
+        comando.entrada,
+        comando.chave,
+      );
       await carregar();
+      if (encerramentoGuiado) {
+        const vigente = passagemRef.current?.propria;
+        if (
+          vigente?.registro_id !== publicada.registro_id ||
+          vigente.versao_passagem !== publicada.versao_passagem
+        ) {
+          throw new FalhaApi('conflito_versao', statusErroHttp.conflito_versao);
+        }
+        await fora((destino) => destino.encerrar(publicada.registro_id));
+      }
     });
   }
 
+  function avancar() {
+    if (!encerramentoGuiado || pendente || etapa === 3) {
+      publicar();
+      return;
+    }
+    if (etapa === 1) {
+      const resumo = controleSintese(editorRef.current, prefixoSintese, 'atividade');
+      if (!resumo?.value.trim()) {
+        definirErroResumo('Informe o resumo para quem assume.');
+        resumo?.focus();
+        return;
+      }
+    }
+    mudarEtapa(etapa === 1 ? 2 : 3);
+  }
+
+  const iniciais = valoresIniciais();
   const rascunhoEncerrado = turno.situacao === 'encerrado' && editado;
   const rascunhoParaRevisar = rascunhoEncerrado ? valoresIniciais() : null;
 
@@ -549,6 +627,7 @@ export function PassagemTurnoTela({
                       disabled={travado}
                       aoAtivar={() => {
                         novaVersaoRef.current = true;
+                        definirEtapa(1);
                         void executar(carregar);
                       }}
                     >
@@ -584,28 +663,73 @@ export function PassagemTurnoTela({
                 noValidate
                 className="grid min-w-0 gap-4"
                 onInput={() => {
+                  definirErroResumo('');
                   capturarEditor();
                   definirEditado(true);
                   fora((destino) => destino.alteracaoPendente?.(true));
                 }}
-                aoEnviar={publicar}
+                aoEnviar={avancar}
               >
                 <div ref={editorRef} className="meu-turno-passagem-campos grid min-w-0 gap-4">
-                  {areaPassagem !== null ? (
+                  {encerramentoGuiado ? (
+                    <div key={carga} className="grid min-w-0 gap-sistema-3">
+                      <h5 ref={tituloEtapa} tabIndex={-1} className="m-0 text-item">
+                        {etapa === 1
+                          ? '1 de 3 · Resumo'
+                          : etapa === 2
+                            ? '2 de 3 · Pendências'
+                            : '3 de 3 · Confirmar encerramento'}
+                      </h5>
+                      <div hidden={etapa !== 1}>
+                        <AreaTexto
+                          id={`${prefixoSintese}-atividade`}
+                          rotulo="O que quem assume precisa saber?"
+                          placeholder="Ex.: A rotina foi tranquila e a equipe já recebeu a orientação de hoje."
+                          defaultValue={iniciais.atividade}
+                          maxLength={2000}
+                          required
+                          disabled={pendente !== null}
+                          erro={erroResumo}
+                        />
+                      </div>
+                      <div hidden={etapa !== 2}>
+                        <AreaTexto
+                          id={`${prefixoSintese}-proximo`}
+                          rotulo="O que ficou pendente? (opcional)"
+                          placeholder="Ex.: Conferir se o material combinado já chegou."
+                          defaultValue={iniciais.proximo}
+                          maxLength={2000}
+                          disabled={pendente !== null}
+                        />
+                      </div>
+                      {etapa === 3 ? (
+                        <>
+                          <TrechoPassagem titulo="Resumo" texto={iniciais.atividade} />
+                          <TrechoPassagem titulo="Pendências" texto={iniciais.proximo} />
+                          <Linha>{`Passagem de ${diaPassagem.split('-').reverse().join('/')} · ${areaPassagem}`}</Linha>
+                          <Linha>
+                            Ao confirmar, a equipe receberá o resumo e o turno será encerrado.
+                          </Linha>
+                        </>
+                      ) : null}
+                    </div>
+                  ) : areaPassagem !== null ? (
                     <CamposSintese
                       key={carga}
                       areas={[areaPassagem]}
                       prefixo={prefixoSintese}
-                      iniciais={valoresIniciais()}
+                      iniciais={iniciais}
                       desabilitado={pendente !== null}
                     />
                   ) : null}
                 </div>
                 {avisoArea ? <Linha>{avisoArea}</Linha> : null}
-                <Linha>
-                  A síntese será publicada no Diário para a equipe e vinculada a este turno na mesma
-                  operação.
-                </Linha>
+                {!encerramentoGuiado ? (
+                  <Linha>
+                    A síntese será publicada no Diário para a equipe e vinculada a este turno na
+                    mesma operação.
+                  </Linha>
+                ) : null}
                 {pendente ? (
                   <Linha>
                     Publicação anterior sem confirmação. A repetição usa os mesmos dados e a mesma
@@ -619,10 +743,19 @@ export function PassagemTurnoTela({
                   </Linha>
                 ) : null}
                 <div className="meu-turno-passagem-acao">
+                  {encerramentoGuiado && etapa !== 1 && !pendente ? (
+                    <Botao aoAtivar={() => mudarEtapa(etapa === 3 ? 2 : 1)}>Voltar</Botao>
+                  ) : null}
                   <Botao peso="principal" tipo="submit" disabled={versaoDivergente || travado}>
-                    {pendente
-                      ? 'Repetir publicação pendente'
-                      : 'Publicar resumo para o próximo turno'}
+                    {encerramentoGuiado
+                      ? pendente
+                        ? 'Repetir publicação e encerrar'
+                        : etapa === 3
+                          ? 'Confirmar encerramento'
+                          : 'Continuar'
+                      : pendente
+                        ? 'Repetir publicação pendente'
+                        : 'Publicar resumo para o próximo turno'}
                   </Botao>
                 </div>
               </Formulario>

@@ -38,7 +38,7 @@ export type PropsHojeProfissional = {
   usuarioId: string;
   nome?: string;
   lerAgenda(filtros: FiltrosAgendaOperacao, sinal: AbortSignal): Promise<ItemAgendaOperacao[]>;
-  aoTurno(item: ItemAgendaOperacao): Promise<void>;
+  aoTurno(item: ItemAgendaOperacao, encerrar?: boolean): Promise<void>;
   acessoPerdido(erro: unknown): void;
   registro(controle: {
     abertura: AberturaRegistro | null;
@@ -133,11 +133,12 @@ export function HojeProfissional({
       ),
   );
 
-  async function abrirTurno(item: ItemAgendaOperacao) {
+  async function abrirTurno(item: ItemAgendaOperacao, encerrar = false) {
     definirFalhaTurno('');
     definirAbrindo(true);
     try {
-      await aoTurno(item);
+      if (encerrar) await aoTurno(item, true);
+      else await aoTurno(item);
     } catch (erro) {
       const perdeuAcesso = exigeNovoAcesso(erro) && !semPermissao(erro);
       if (perdeuAcesso) acessoPerdido(erro);
@@ -227,12 +228,17 @@ export function HojeProfissional({
                       : 'Abrir turno'}
                 </Botao>
                 {principal.tipo === 'aberto' ? (
-                  <span className="inline-flex items-center">
-                    <Botao disabled={abrindo} aoAtivar={abrirRegistroNoTurno}>
-                      Registrar neste turno
+                  <>
+                    <Botao disabled={abrindo} aoAtivar={() => void abrirTurno(principal, true)}>
+                      Encerrar turno
                     </Botao>
-                    <DicaContextual dica="registroTurno" rotulo="Registrar neste turno" />
-                  </span>
+                    <span className="inline-flex items-center">
+                      <Botao disabled={abrindo} aoAtivar={abrirRegistroNoTurno}>
+                        Registrar neste turno
+                      </Botao>
+                      <DicaContextual dica="registroTurno" rotulo="Registrar neste turno" />
+                    </span>
+                  </>
                 ) : null}
               </div>
             </div>

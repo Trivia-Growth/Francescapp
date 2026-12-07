@@ -1525,6 +1525,7 @@ function SecaoExecucaoTurno({
   pendente,
   comTurno,
   confirmarAberturaNoBotao,
+  iniciarEncerramento,
   m,
 }: {
   pacienteId: string;
@@ -1533,6 +1534,7 @@ function SecaoExecucaoTurno({
   pendente: (valor: boolean) => void;
   comTurno: boolean;
   confirmarAberturaNoBotao?: boolean;
+  iniciarEncerramento?: boolean;
   m: ModulosTurno;
 }) {
   const [tela, definirTela] = useState<ReactElement | null>(null);
@@ -1592,6 +1594,7 @@ function SecaoExecucaoTurno({
       },
       conversao,
       confirmarAberturaNoBotao,
+      iniciarEncerramento,
       exportaCaso:
         atual.usuario.perfil === 'administrador' || gestaoDoCaso(atual, pacienteId) === true,
       // FR-073/FR-078/FR-079. Criados sob demanda: a seção da ficha não faz pedido nenhum
@@ -1619,7 +1622,16 @@ function SecaoExecucaoTurno({
       ativa = false;
       servico.desmontar();
     };
-  }, [pacienteId, nomeCaso, atual, pendente, comTurno, confirmarAberturaNoBotao, m]);
+  }, [
+    pacienteId,
+    nomeCaso,
+    atual,
+    pendente,
+    comTurno,
+    confirmarAberturaNoBotao,
+    iniciarEncerramento,
+    m,
+  ]);
 
   return tela;
 }
@@ -1949,7 +1961,9 @@ function secoesDaFicha(
   paciente: PacienteFicha,
   atual: Sessao,
   acessoPerdido: (erro: unknown) => boolean,
-  intencao: { atual: AtalhoCaso | 'novo-objetivo' | 'abrir-turno-hoje' | undefined },
+  intencao: {
+    atual: AtalhoCaso | 'novo-objetivo' | 'abrir-turno-hoje' | 'encerrar-turno-hoje' | undefined;
+  },
   comandosEquipe: ComandosDetalheEquipe,
 ): SecaoFicha[] {
   const acessoPerdidoDocumentos = (erro: unknown) => {
@@ -2527,7 +2541,8 @@ function secoesDaFicha(
       // Visibilidade organiza a ficha; autorização continua no servidor e banco.
       compor: async (pendente) => {
         const confirmarAberturaNoBotao = intencao.atual === 'abrir-turno-hoje';
-        if (confirmarAberturaNoBotao) intencao.atual = undefined;
+        const iniciarEncerramento = intencao.atual === 'encerrar-turno-hoje';
+        if (confirmarAberturaNoBotao || iniciarEncerramento) intencao.atual = undefined;
         return createElement(SecaoExecucaoTurno, {
           pacienteId: paciente.id,
           nomeCaso: paciente.nome_preferencia ?? paciente.nome,
@@ -2535,6 +2550,7 @@ function secoesDaFicha(
           pendente,
           comTurno: true,
           confirmarAberturaNoBotao,
+          iniciarEncerramento,
           m: await carregarTurno(),
         });
       },
@@ -2908,7 +2924,7 @@ function abrirFicha(
   paciente: PacienteFicha,
   secao: string | undefined,
   empilhar: boolean,
-  atalhoInicial?: AtalhoCaso | 'abrir-turno-hoje',
+  atalhoInicial?: AtalhoCaso | 'abrir-turno-hoje' | 'encerrar-turno-hoje',
   edicaoInicial?: PacienteEdicao,
 ): void {
   encerrarResumoCarteira();
@@ -2931,7 +2947,12 @@ function abrirFicha(
   let primeira = empilhar;
   const abertura = consultaFicha;
   const intencao = {
-    atual: atalhoInicial as AtalhoCaso | 'novo-objetivo' | 'abrir-turno-hoje' | undefined,
+    atual: atalhoInicial as
+      | AtalhoCaso
+      | 'novo-objetivo'
+      | 'abrir-turno-hoje'
+      | 'encerrar-turno-hoje'
+      | undefined,
   };
   const modo = modoDeAcessoAtual();
   const acoesEquipe: AcaoFichaEquipe[] =
@@ -5159,7 +5180,7 @@ function mostrarHome(): void {
         const diario = destino === 'registrar-evolucao';
         abrirFicha(
           pessoa,
-          diario ? 'diario' : destino,
+          diario ? 'diario' : destino === 'encerrar-turno-hoje' ? 'meu-turno' : destino,
           true,
           confirmarAbertura ? 'abrir-turno-hoje' : destino,
         );

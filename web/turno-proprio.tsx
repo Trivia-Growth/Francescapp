@@ -43,6 +43,7 @@ type OpcoesTurnoProprio = {
   };
   painelLocalizacao?: ReactNode;
   confirmarAberturaNoBotao?: boolean;
+  iniciarEncerramento?: boolean;
 };
 
 /** A última leitura confirmada deste acesso. Falha e recuperação ocultam o conteúdo
@@ -543,7 +544,8 @@ export function TelaTurnoProprio({
     [servico, pacienteId, chaveContexto, mostrar],
   );
   const execucaoAberta = chaveContexto === execucaoAbertaPara;
-  const passagemAberta = chaveContexto === passagemAbertaPara;
+  const passagemAberta =
+    chaveContexto === passagemAbertaPara || Boolean(opcoes.iniciarEncerramento);
   const turnoAberto = turnoVisivel?.situacao === 'aberto';
   const pendenciaDeCiencia = turnoAberto && leituraPassagem.estado === 'pendente';
   const passagemVisivel = passagemAberta || pendenciaDeCiencia;
@@ -629,9 +631,21 @@ export function TelaTurnoProprio({
     ],
   );
 
-  if (perdido) return null;
-
   const turnoConfirmado = !consultaFalhou && !pendente && conteudo.tipo !== 'nenhum';
+  const focouEncerramento = useRef(false);
+  useEffect(() => {
+    if (
+      !opcoes.iniciarEncerramento ||
+      !turnoConfirmado ||
+      !turnoAberto ||
+      focouEncerramento.current
+    )
+      return;
+    focouEncerramento.current = true;
+    alvoPassagem.current?.focus();
+  }, [opcoes.iniciarEncerramento, turnoConfirmado, turnoAberto]);
+
+  if (perdido) return null;
   const confirmacaoDesabilitada =
     ocupada ||
     !permiteAbrir ||
@@ -960,6 +974,7 @@ export function TelaTurnoProprio({
               pacienteId={pacienteId}
               turno={turnoVisivel}
               servico={servico}
+              encerramentoGuiado={opcoes.iniciarEncerramento}
               opcoes={{
                 acessoPerdido: (erro) => fora((alvo) => alvo.acessoPerdido(erro)),
                 alteracaoPendente: alteracaoPassagem,
