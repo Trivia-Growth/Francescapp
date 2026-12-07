@@ -1,23 +1,35 @@
 # Estado — financeiro-fechar-mes
 
-**Atualizado em:** 07/12/2026 · **Branch:** `claude/fechar-mes-financeiro` · **Por:** Claude (worker Orca, item 34)
+**Atualizado em:** 07/12/2026 · **Branch:** `claude/fechar-mes-financeiro` · **PR:** #307 (draft) · **Por:** Claude (worker Orca, item 34)
 
 ## Onde está
 
-Tarefas 1–3 concluídas: cálculo (`web/fechar-mes.ts`), tela (`web/financeiro-fechar-mes.tsx`), destino "Fechar o mês" na lateral da conta Financeiro e aba para quem tem receita e notas. Painéis embutidos: `PainelMensal` (novo `mesFixo`), `PainelFamilias`, `Despesas` e `Apuracao` (novo `inicial`, consulta ao abrir) exportados, `PainelNotasFiscais`.
+Tarefas 1–4 concluídas. Roteiro "Fechar o mês" implementado, revisado (revisão independente) e provado de ponta a ponta na pilha local com a conta Financeiro. Falta a tarefa 5 (ativação: `verificar:ativacao`, `verificar:pr`, `pr-pronto`).
 
 ## Última tarefa concluída
 
-- 3 — tela e navegação. Evidência (07/12/2026): `scripts/local/com-vez-js.sh pnpm exec vitest run web/fechar-mes.test.ts` → 8/8; `web/financeiro-fechar-mes.test.tsx` → 5/5 (mês anterior sem "Consultar", falta → pronto ao lançar mensalidade, seguir/voltar com foco, falha de despesas sem total e "Tentar de novo", sem notas não aparece); suítes web que citam o Financeiro → 140/140 depois de ajustar a lista da lateral em `navegacao-casca.test.tsx`; `pnpm run verificar:rapido` verde.
+- 4 — prova conectada e capturas. Evidência (07/12/2026):
+  - `scripts/prova-celular/financeiro-fechar-mes-conectada.sh <dir>` → `FECHAR_MES_CONECTADA_OK` (pilha local descartável, semente `plano`, dados fictícios no mês anterior). Financeiro a 390 e 1440 px: mês anterior escolhido; passos sem "Consultar" ("Falta lançar 1 mensalidade", "Falta receber R$ 250,00 de 1 família", "1 turno com cobrança a decidir", "Para conferir · 1 despesa · R$ 120,00", "Pronto · R$ 280,00 a pagar", "Nenhuma nota no mês"); lançar a mensalidade → passo 1 "Pronto" e 1 linha no banco; família aberta no passo 2; turnos do profissional sem digitar datas; resumo R$ 3.450 cobrado, R$ 200 recebido, saldo R$ 3.250, a pagar R$ 280. Barra do celular com 7 itens em uma linha; sem rolagem horizontal; sem erro de página; nenhuma chamada a `/api/pacientes`.
+  - Negativas: Profissional, CM e Família → 403 `sem_permissao` sem `dados` nas seis rotas que o roteiro lê (extrato, notas, catálogo, despesas, apuração, receita do caso) e sem o destino na tela; sem sessão → 401.
+  - Medida (D1): passos prontos em 690–990 ms.
+  - Capturas: `docs/auditoria-visual-2026-12/evidencias-fechar-mes/`.
+  - Vitest: `web/fechar-mes.test.ts` 9/9, `web/financeiro-fechar-mes.test.tsx` 5/5, `web/navegacao-casca.test.tsx` 20/20, suítes web do Financeiro 140/140.
+- Revisão independente (subagente, diff e spec): sem chamada nova nem rota clínica. Corrigidos: troca de família/passo bloqueada durante gravação (risco de duplicar recebimento); recarga mantém o último dado do mês (painel e aviso não somem); retomada lida ao montar (voltar de outra aba repõe mês/passo/conferidos); lote antigo para de pedir; contagem de notas sem a linha extra; "Saldo do mês" no resumo, igual à aba; `aria-controls` só com o passo aberto; texto de recarga no design.
+
+## Limitações e pendências de confirmação
+
+- **Negativa clínica do Financeiro nesta prova:** a ficha do caso respondeu 503 também para a Administradora (controle positivo) nesta pilha, então o 503 do Financeiro não prova recusa. O roteiro não chama rota clínica (conferido nas requisições da página); a negativa clínica do perfil segue provada em SQL pela fase B de `financeiro-perfil-proprio`.
+- **Auditoria por leitura (decisão do dono):** uma abertura grava um evento por caso e por profissional (design, Ameaças). Alternativa: RPC de resumo com um evento.
+- Despesas acima de 500 versões por caso e notas acima de 50 na competência: limites das rotas existentes; as notas avisam quando há mais páginas.
 
 ## Próximo passo
 
-Tarefa 4: prova conectada com a conta Financeiro na pilha local e capturas 390/1440.
+Tarefa 5: `verificar:ativacao`, `verificar:banco` (sem migration; nenhuma suíte afetada esperada), selo `verificar:pr`, `pr-pronto`.
 
 ## Decisões vigentes
 
-D1–D5 do `design.md`: só leitura pelas rotas existentes, sem migration; falha não vira número; "falta" só onde o dado define; painéis reaproveitados; mês anterior sugerido.
+D1–D6 do `design.md`.
 
 ## Bloqueadores
 
-Nenhum.
+Nenhum. Merge e release dependem de autorização do solicitante.

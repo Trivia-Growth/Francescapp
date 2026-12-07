@@ -248,6 +248,8 @@ it.each([390, 1440])(
       largura,
       buscarGlobal,
     );
+    // No celular, Valor por turno fica em "Mais" (FR-126: a barra leva seis destinos).
+    if (largura === 390) fireEvent.click(screen.getByRole('button', { name: 'Mais' }));
     const links = [...document.querySelectorAll<HTMLElement>('.casca-destino')].map((item) =>
       item.getAttribute('aria-label'),
     );
@@ -258,6 +260,7 @@ it.each([390, 1440])(
     const valores = document.querySelector('#nav-financeiro-valores');
     expect(valores?.getAttribute('href')).toBe('#administracao/financeiro/valores');
     expect(valores?.getAttribute('aria-current')).toBe('page');
+    if (largura === 390) fireEvent.click(screen.getByRole('button', { name: 'Fechar menu' }));
     const banner = within(screen.getByRole('banner'));
     if (largura === 390) fireEvent.click(banner.getByRole('button', { name: 'Buscar destinos' }));
     const campo = banner.getByRole('searchbox', { name: 'Buscar destinos' });
@@ -470,5 +473,29 @@ it('a conta do Financeiro tem lateral própria, sem caso, prontuário nem Seu di
     expect(screen.queryByRole('link', { name: nome })).toBeNull();
   fireEvent.click(within(lateral).getByRole('link', { name: 'Apuração' }), { button: 0 });
   expect(aoNavegar).toHaveBeenCalledWith('#administracao/financeiro/apuracao');
+  window.history.replaceState(null, '', '#');
+});
+
+it('no celular, a barra do Financeiro leva seis destinos e "Mais" acende em Valor por turno', () => {
+  // FR-126: com "Fechar o mês", sete destinos mais "Mais" quebravam os rótulos a 390 px.
+  window.history.replaceState(null, '', '#administracao/financeiro/valores');
+  montar({
+    financeiro: true,
+    home: false,
+    destino: 'administracao',
+    atalhosCaso: [],
+    perfil: 'Financeiro',
+    entradaAdministracao: '#administracao/financeiro',
+  });
+  const barra = within(screen.getByRole('navigation', { name: 'Área de trabalho' }));
+  expect(barra.getAllByRole('link').map((link) => link.textContent)).toEqual([
+    'Fechar',
+    'Mês',
+    'Família',
+    'Gastos',
+    'Apurar',
+    'Notas',
+  ]);
+  expect(barra.getByRole('button', { name: 'Mais' }).hasAttribute('data-ativo')).toBe(true);
   window.history.replaceState(null, '', '#');
 });

@@ -37,6 +37,7 @@ import {
   opcoesProfissionais,
   useCiclo,
 } from './financeiro.js';
+import { retomadaFinanceiro } from './retomada-administracao.js';
 import {
   PainelFamilias,
   PainelMensal,
@@ -117,7 +118,11 @@ export default function PainelFecharMes({
   gravando: boolean;
   aoGravar: (gravando: boolean) => void;
 }) {
-  const retomado = contexto.retomado?.fecharMes;
+  // A retomada é lida ao montar (não do retrato de quando a área abriu): voltar de outra aba
+  // repõe mês, passo e passos já conferidos (design D5).
+  const retomado = (
+    servico.identidade ? retomadaFinanceiro.ler(servico.identidade) : contexto.retomado
+  )?.fecharMes;
   const atual = competenciaDe(new Date());
   const meses = competenciasRecentes(atual);
   const [competencia, definirCompetencia] = useState(() =>
@@ -144,8 +149,27 @@ export default function PainelFecharMes({
   const catalogo = contexto.catalogo;
   const catalogoPronto = catalogo?.ciclo.fase === 'ok';
 
+  // Geração por fonte: lote de um mês antigo (ou de um painel desmontado) para de pedir.
+  const geracoes = useRef<Record<keyof DadosFechamento, number>>({
+    extrato: 0,
+    despesas: 0,
+    apuracao: 0,
+    notas: 0,
+  });
+  useEffect(
+    () => () => {
+      for (const fonte of Object.keys(geracoes.current) as (keyof DadosFechamento)[])
+        geracoes.current[fonte] += 1;
+    },
+    [],
+  );
+  // Mês de cada leitura pedida: dado de outro mês nunca aparece como deste.
+  const pedidoPara = useRef<Partial<Record<keyof DadosFechamento, string>>>({});
   const carregar = (fonte: keyof DadosFechamento) => {
     const periodo = periodoDaCompetencia(competencia);
+    const vez = ++geracoes.current[fonte];
+    const vigente = () => geracoes.current[fonte] === vez;
+    pedidoPara.current[fonte] = competencia;
     switch (fonte) {
       case 'extrato':
         return extrato.executar(() => receita.consultarExtrato(competencia));
@@ -154,22 +178,30 @@ export default function PainelFecharMes({
       case 'despesas':
         return despesas.executar(async () =>
           (
-            await emLotes(opcoesCasos(catalogo), PARALELO, async ({ valor }) =>
-              despesasDoMes(valor, await servico.listarDespesas(valor), competencia),
+            await emLotes(
+              opcoesCasos(catalogo),
+              PARALELO,
+              async ({ valor }) =>
+                despesasDoMes(valor, await servico.listarDespesas(valor), competencia),
+              vigente,
             )
           ).flat(),
         );
       case 'apuracao':
         return apuracao.executar(async () =>
           (
-            await emLotes(opcoesProfissionais(catalogo), PARALELO, async ({ valor }) =>
-              resumirApuracao(
-                await servico.consultarApuracao({
-                  profissional_usuario_id: valor,
-                  periodo_inicio: periodo.inicio,
-                  periodo_fim: periodo.fim,
-                }),
-              ),
+            await emLotes(
+              opcoesProfissionais(catalogo),
+              PARALELO,
+              async ({ valor }) =>
+                resumirApuracao(
+                  await servico.consultarApuracao({
+                    profissional_usuario_id: valor,
+                    periodo_inicio: periodo.inicio,
+                    periodo_fim: periodo.fim,
+                  }),
+                ),
+              vigente,
             )
           ).filter((item) => item.turnos > 0),
         );
@@ -206,11 +238,27 @@ export default function PainelFecharMes({
       : catalogoPronto
         ? fonte
         : { fase: 'carregando' };
+  // Recarga depois de um lançamento mantém o último dado do mesmo mês na tela: o painel da
+  // família aberto não some (nem o aviso de gravação) enquanto o estado é relido.
+  const recentes = useRef(
+    new Map<keyof DadosFechamento, { competencia: string; dados: unknown }>(),
+  );
+  const recente = <T,>(nome: keyof DadosFechamento, fonte: Fonte<T>): Fonte<T> => {
+    if (fonte.fase === 'ok') {
+      if (pedidoPara.current[nome] !== competencia) return { fase: 'carregando' };
+      recentes.current.set(nome, { competencia, dados: fonte.dados });
+      return fonte;
+    }
+    const anterior = recentes.current.get(nome);
+    if (fonte.fase !== 'erro' && anterior?.competencia === competencia)
+      return { fase: 'ok', dados: anterior.dados as T };
+    return fonte;
+  };
   const dados: DadosFechamento = {
-    extrato: extrato.estado,
-    despesas: comCatalogo(despesas.estado),
-    apuracao: comCatalogo(apuracao.estado),
-    notas: lista.estado,
+    extrato: recente('extrato', extrato.estado),
+    despesas: comCatalogo(recente('despesas', despesas.estado)),
+    apuracao: comCatalogo(recente('apuracao', apuracao.estado)),
+    notas: recente('notas', lista.estado),
   };
   const estados = situacoes(dados, vistos, formatarCentavos);
   const tentarDeNovo = (fonte: keyof DadosFechamento) => {
@@ -296,10 +344,10 @@ export default function PainelFecharMes({
                     else cabecalhos.current.delete(item.id);
                   }}
                   aria-expanded={ativo}
-                  aria-controls={idConteudo}
+                  aria-controls={ativo ? idConteudo : undefined}
                   disabled={gravando && !ativo}
                   onClick={() => abrir(ativo ? null : item.id)}
-                  className="flex w-full min-w-0 cursor-pointer flex-wrap items-center gap-sistema-2 rounded-campo border-0 bg-transparent p-0 text-left font-sans text-item text-sistema-texto disabled:cursor-not-allowed"
+                  className="flex w-full min-w-0 cursor-pointer items-center gap-sistema-2 rounded-campo border-0 bg-transparent p-0 text-left font-sans text-item text-sistema-texto disabled:cursor-not-allowed"
                 >
                   <span
                     aria-hidden="true"
@@ -307,11 +355,14 @@ export default function PainelFecharMes({
                   >
                     {indice + 1}
                   </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="sr-only">Passo {indice + 1}: </span>
-                    {item.titulo}
+                  {/* No celular o selo desce para baixo do título, que não quebra palavra a palavra. */}
+                  <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-sistema-2 gap-y-sistema-1">
+                    <span className="min-w-0">
+                      <span className="sr-only">Passo {indice + 1}: </span>
+                      {item.titulo}
+                    </span>
+                    <MarcaEstado tom={TONS[situacao.tipo]}>{rotuloSituacao(situacao)}</MarcaEstado>
                   </span>
-                  <MarcaEstado tom={TONS[situacao.tipo]}>{rotuloSituacao(situacao)}</MarcaEstado>
                   {ativo ? (
                     <ChevronUp size={18} aria-hidden="true" />
                   ) : (
@@ -331,6 +382,7 @@ export default function PainelFecharMes({
                     receita={receita}
                     notas={notas}
                     contexto={contexto}
+                    gravando={gravando}
                     aoGravar={aoGravar}
                     tentarDeNovo={tentarDeNovo}
                   />
@@ -414,6 +466,7 @@ function FamiliasPendentes({
   competencia,
   receita,
   contexto,
+  gravando,
   aoGravar,
 }: {
   itens: { paciente_id: string }[];
@@ -423,6 +476,7 @@ function FamiliasPendentes({
   competencia: string;
   receita: ServicoReceita;
   contexto: Contexto;
+  gravando: boolean;
   aoGravar: (gravando: boolean) => void;
 }) {
   const [aberta, definirAberta] = useState('');
@@ -448,6 +502,9 @@ function FamiliasPendentes({
                     peso={aberta === paciente_id ? 'discreto' : 'secundario'}
                     className="m-0"
                     aria-label={`${acao}: ${nome}`}
+                    // Trocar ou fechar a família com gravação em curso perderia a resposta e a
+                    // próxima tentativa sairia com outra chave (duplicaria o lançamento).
+                    disabled={gravando}
                     aoAtivar={() => definirAberta(aberta === paciente_id ? '' : paciente_id)}
                   >
                     {aberta === paciente_id ? 'Fechar a família' : acao}
@@ -483,6 +540,7 @@ function ConteudoPasso({
   receita,
   notas,
   contexto,
+  gravando,
   aoGravar,
   tentarDeNovo,
 }: {
@@ -495,6 +553,7 @@ function ConteudoPasso({
   receita: ServicoReceita;
   notas: ServicoNotasFiscais;
   contexto: Contexto;
+  gravando: boolean;
   aoGravar: (gravando: boolean) => void;
   tentarDeNovo: (fonte: keyof DadosFechamento) => void;
 }) {
@@ -532,7 +591,9 @@ function ConteudoPasso({
             competenciaInicial={competencia}
             mesFixo
             aoGravar={aoGravar}
-            abrirFamilia={(caso) => definirFamiliaDoMes(caso)}
+            abrirFamilia={(caso) => {
+              if (!gravando) definirFamiliaDoMes(caso);
+            }}
           />
           {familiaDoMes ? (
             <PainelFamilias
@@ -570,6 +631,7 @@ function ConteudoPasso({
                 competencia={competencia}
                 receita={receita}
                 contexto={contexto}
+                gravando={gravando}
                 aoGravar={aoGravar}
               />
             );
@@ -603,6 +665,7 @@ function ConteudoPasso({
                   competencia={competencia}
                   receita={receita}
                   contexto={contexto}
+                  gravando={gravando}
                   aoGravar={aoGravar}
                 />
               </>
@@ -727,7 +790,7 @@ function ConteudoPasso({
           <ComFonte<NotaFiscal[]> fonte={dados.notas} aoTentar={() => tentarDeNovo('notas')}>
             {(lista) => {
               const conta = (tipo: NotaFiscal['tipo']) =>
-                lista.filter((n) => n.tipo === tipo).length;
+                lista.slice(0, 50).filter((n) => n.tipo === tipo).length;
               return (
                 <p className={CLASSES_LINHA_META}>
                   Em {nomeMes}: {conta('nf_familia')} emitida(s) às famílias,{' '}
@@ -802,7 +865,8 @@ function Resumo({
           { rotulo: 'Cobrado', valor: formatarCentavos(cobrado) },
           { rotulo: 'Recebido', valor: formatarCentavos(recebido) },
           {
-            rotulo: 'Saldo a receber',
+            rotulo: 'Saldo do mês',
+            dica: 'saldoMes',
             valor: formatarCentavos(cobrado - recebido),
             destaque: true,
           },

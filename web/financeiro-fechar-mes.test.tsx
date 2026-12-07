@@ -229,7 +229,7 @@ describe('roteiro Fechar o mês', () => {
     fireEvent.click(tela.getByRole('button', { name: /Passo 7:/ }));
     expect(tela.queryByText('Cobrado')).toBeNull();
     fireEvent.click(tela.getByRole('button', { name: 'Tentar de novo' }));
-    await tela.findByText('Saldo a receber');
+    await tela.findByText('Saldo do mês');
     expect(tela.getByText('A pagar aos profissionais')).toBeTruthy();
   });
 

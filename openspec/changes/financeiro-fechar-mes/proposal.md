@@ -13,7 +13,7 @@ A avaliação de usabilidade de 06/12/2026 mostrou que o Financeiro consegue con
   4. Despesas do mês: as despesas de todos os casos com data no mês e o total, mais o painel de despesas para lançar ou corrigir.
   5. Apuração por profissional: o período do mês já preenchido, total e pendências por profissional; abre os turnos do profissional sem digitar datas.
   6. Notas fiscais da competência: contagem por tipo e o painel de notas.
-  7. Resumo do mês: cobrado, recebido, saldo a receber, a pagar aos profissionais (repasse apurado) e despesas, com o que ainda falta.
+  7. Resumo do mês: cobrado, recebido, saldo do mês, a pagar aos profissionais (repasse apurado) e despesas, com o que ainda falta.
 - Cada passo carrega sozinho ao abrir o roteiro, deixa voltar a qualquer passo e se atualiza ao terminar um lançamento ou ao sair do passo.
 
 ## Fora do escopo

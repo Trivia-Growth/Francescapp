@@ -25,6 +25,9 @@ export const destinosFinanceiro: readonly {
   rotulo: string;
   curto: string;
   hash: string;
+  /** Fora da barra inferior do celular (continua na lateral e em "Mais"): com o roteiro
+   *  "Fechar o mês", sete destinos mais "Mais" quebravam os rótulos a 390 px. */
+  foraDaBarra?: true;
 }[] = [
   {
     aba: 'fechar-mes',
@@ -39,7 +42,13 @@ export const destinosFinanceiro: readonly {
     rotulo: 'Extrato da família',
     hash: `${ROTA_FINANCEIRO}/familias`,
   },
-  { aba: 'valores', curto: 'Turno', rotulo: 'Valor por turno', hash: `${ROTA_FINANCEIRO}/valores` },
+  {
+    aba: 'valores',
+    curto: 'Turno',
+    rotulo: 'Valor por turno',
+    hash: `${ROTA_FINANCEIRO}/valores`,
+    foraDaBarra: true,
+  },
   {
     aba: 'despesas',
     curto: 'Gastos',

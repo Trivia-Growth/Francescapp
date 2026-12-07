@@ -105,6 +105,8 @@ type LinkCasca = {
   contextual?: boolean;
   /** Rótulo visível na barra do celular, quando o completo não cabe. */
   curto?: string;
+  /** Só na lateral e em "Mais", fora da barra inferior do celular. */
+  foraDaBarra?: boolean;
 } & ({ hash: string; executar?: never } | { hash?: never; executar: () => void });
 
 type SeguirLink = (
@@ -790,11 +792,12 @@ export function NavegacaoCasca({
     : doCaso(secoesGestao).map((link) => ({ ...link, id: `caso-${link.id}` }));
   const abaFinanceira = abaDaRotaFinanceira(enderecoAtual) ?? 'valores';
   const principais: LinkCasca[] = somenteFinanceiro
-    ? destinosFinanceiro.map(({ aba, rotulo, curto, hash }) => ({
+    ? destinosFinanceiro.map(({ aba, rotulo, curto, hash, foraDaBarra }) => ({
         id: `financeiro-${aba}`,
         rotulo,
         curto,
         hash,
+        foraDaBarra,
         Icone: iconesFinanceiro[aba],
         ativo: estado.destino === 'administracao' && abaFinanceira === aba,
       }))
@@ -874,11 +877,13 @@ export function NavegacaoCasca({
     ? contextuais.filter(({ id }) => id === 'diario' || id === 'documentos')
     : [];
   const outrosContextuais = contextuais.filter((link) => !frequentesFamilia.includes(link));
+  // Destino fora da barra (ex.: Valor por turno no celular) acende o "Mais".
   const maisAtivo =
-    !principais.some(({ ativo }) => ativo) &&
-    [...operacao, ...gestao, ...utilidades, ...outrosContextuais, ...gestaoDoCaso].some(
-      ({ ativo }) => ativo,
-    );
+    principais.some(({ ativo, foraDaBarra }) => ativo && foraDaBarra) ||
+    (!principais.some(({ ativo }) => ativo) &&
+      [...operacao, ...gestao, ...utilidades, ...outrosContextuais, ...gestaoDoCaso].some(
+        ({ ativo }) => ativo,
+      ));
   const titulo = destino === 'carteira' ? principais.at(-1)?.rotulo : destinos[destino].rotulo;
   // Administração traz caminho e título da área no próprio painel (redesign 3.1).
   const tituloNoConteudo =
@@ -1037,7 +1042,10 @@ export function NavegacaoCasca({
               data-familia={familia || undefined}
               aria-label="Área de trabalho"
             >
-              {links(principais, true)}
+              {links(
+                principais.filter((link) => !link.foraDaBarra),
+                true,
+              )}
               {links(frequentesFamilia)}
               <button
                 type="button"
@@ -1088,6 +1096,7 @@ export function NavegacaoCasca({
                 </Dialog.Close>
               </div>
               <nav aria-label="Outros destinos" className="casca-destinos">
+                {links(principais.filter((link) => link.foraDaBarra))}
                 {links(operacao)}
                 {links(outrosContextuais)}
                 {links(gestaoDoCaso)}

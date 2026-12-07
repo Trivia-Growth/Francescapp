@@ -58,12 +58,14 @@ export async function emLotes<T, R>(
   itens: readonly T[],
   limite: number,
   fazer: (item: T) => Promise<R>,
+  /** Falso quando a leitura ficou velha (outro mês, painel fechado): para de pedir. */
+  vigente: () => boolean = () => true,
 ): Promise<R[]> {
   const saida = new Array<R>(itens.length);
   let proximo = 0;
   let falhou = false;
   const trabalhador = async () => {
-    while (!falhou && proximo < itens.length) {
+    while (!falhou && vigente() && proximo < itens.length) {
       const indice = proximo++;
       try {
         saida[indice] = await fazer(itens[indice] as T);

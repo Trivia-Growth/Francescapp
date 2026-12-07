@@ -6,7 +6,7 @@
 
 **Fase de origem**: Inicial.
 
-O perfil Financeiro e a Administradora com a área financeira SHALL ter um roteiro "Fechar o mês" que sugere a competência do mês anterior e segue, em ordem, sete passos com estado visível: cobranças do mês, recebimentos pendentes, turnos encerrados com cobrança a decidir, despesas do mês, apuração por profissional no período do mês já preenchido, notas fiscais da competência e resumo do mês (cobrado, recebido, saldo a receber, a pagar aos profissionais e despesas). Cada passo SHALL carregar sozinho, sem botão "Consultar", mostrar "Pronto" ou o que falta quando o dado existente define a falta, e permitir voltar a qualquer passo. O roteiro SHALL usar somente as rotas e regras existentes, sem afrouxar acesso: o Financeiro continua sem acesso clínico e os demais perfis continuam negados no servidor.
+O perfil Financeiro e a Administradora com a área financeira SHALL ter um roteiro "Fechar o mês" que sugere a competência do mês anterior e segue, em ordem, sete passos com estado visível: cobranças do mês, recebimentos pendentes, turnos encerrados com cobrança a decidir, despesas do mês, apuração por profissional no período do mês já preenchido, notas fiscais da competência e resumo do mês (cobrado, recebido, saldo do mês, a pagar aos profissionais e despesas). Cada passo SHALL carregar sozinho, sem botão "Consultar", mostrar "Pronto" ou o que falta quando o dado existente define a falta, e permitir voltar a qualquer passo. O roteiro SHALL usar somente as rotas e regras existentes, sem afrouxar acesso: o Financeiro continua sem acesso clínico e os demais perfis continuam negados no servidor.
 
 #### Scenario: Mês anterior sugerido e passos carregados
 - **WHEN** a conta Financeiro abre "Fechar o mês"

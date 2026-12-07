@@ -57,6 +57,24 @@ describe('leituras em lotes', () => {
   });
 });
 
+describe('leitura velha', () => {
+  it('para de pedir quando deixa de valer (outro mês, painel fechado)', async () => {
+    let valendo = true;
+    const pedidos: number[] = [];
+    await emLotes(
+      [1, 2, 3, 4, 5],
+      1,
+      async (n) => {
+        pedidos.push(n);
+        if (n === 2) valendo = false;
+        return n;
+      },
+      () => valendo,
+    );
+    expect(pedidos).toEqual([1, 2]);
+  });
+});
+
 describe('despesas do mês', () => {
   const versao = (despesa: string, n: number, data: string, valor: number): DespesaVersao => ({
     despesa_id: despesa,
