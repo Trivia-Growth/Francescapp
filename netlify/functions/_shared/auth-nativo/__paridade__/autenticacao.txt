@@ -1,4 +1,4 @@
-# 225 padrões, 475 pares método+padrão, 143 chegam ao Auth
+# 226 padrões, 476 pares método+padrão, 144 chegam ao Auth
 ## GET /api/modelos-plano
 valido: 503 servico_indisponivel corpo={erro,request_id}
 cookies=[]
@@ -14640,6 +14640,53 @@ etapas=[borda;desc="1",auth;desc="1",rpc;desc="1"]
   > auth GET /user
   > POST rpc tour_primeiro_acesso api {p_request_id,p_sessao_id} [SESSAO]
 ## POST /api/tour
+valido: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1"]
+  > auth GET /user
+anonimo: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+sem_x_sessao: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+token_recusado: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1"]
+  > auth GET /user
+auth_fora: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1"]
+  > auth GET /user
+sessao_fora: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1"]
+  > auth GET /user
+outra_sessao: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1"]
+  > auth GET /user
+outro_usuario: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1"]
+  > auth GET /user
+inativo: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1"]
+  > auth GET /user
+familia: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1"]
+  > auth GET /user
+renovado: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="2"]
+  > auth POST /token refresh_token
+  > auth GET /user
+origem_outra: 403 sem_permissao corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+## POST /api/avisos/aparelho
 valido: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1",auth;desc="1"]
