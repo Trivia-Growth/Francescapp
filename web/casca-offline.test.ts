@@ -4,6 +4,7 @@ import { createElement } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import './public/casca-regras.js';
 import './public/sw-reversao.js';
+import { iniciarAtualizacaoCasca } from './atualizacao-casca.js';
 import {
   ENDERECO_WORKER,
   limparAparelho,
@@ -15,7 +16,7 @@ import {
 import { EstadoDeRede } from './estado-rede.js';
 
 type Pedido = { url: string; method?: string; mode?: string; destination?: string };
-type Decisao = 'ignorar' | 'casca' | 'estatico';
+type Decisao = 'ignorar' | 'casca' | 'imutavel' | 'estatico';
 type Regras = {
   VERSAO: string;
   decidir: (pedido: Pedido, origem: string) => Decisao;
@@ -47,7 +48,7 @@ function criarArmazem() {
       const cache = conteudo.get(nome) ?? new Map<string, string>();
       conteudo.set(nome, cache);
       return {
-        async addAll(urls: string[]) {
+        async addAll(urls: Request[]) {
           for (const url of urls) cache.set(chaveDe(url), 'recurso estático');
         },
         async put(pedido: string | Pedido, resposta: Response) {
@@ -146,19 +147,21 @@ it('guarda só documento da casca, scripts, estilos, fontes e ícones da mesma o
   expect(regras.decidir(pedido('/', { mode: 'navigate' }), origem)).toBe('casca');
   expect(regras.decidir(pedido('/index.html', { mode: 'navigate' }), origem)).toBe('casca');
   for (const caminho of [
-    '/assets/main-9f2a1c.js',
-    '/assets/styles-77ab10.css',
-    '/assets/raleway-latin.woff2',
-    '/icones/ffcm-192.png',
-    '/assets/acesso-assinatura.webp',
-    '/manifest.webmanifest',
+    '/assets/main-9f2a1c01.js',
+    '/assets/styles-77ab1001.css',
+    '/assets/raleway-latin-ww001122.woff2',
+    '/assets/acesso-assinatura-ww001122.webp',
   ])
+    expect(regras.decidir(pedido(caminho), origem)).toBe('imutavel');
+  for (const caminho of ['/manifest.webmanifest', '/icones/ffcm-192.png'])
     expect(regras.decidir(pedido(caminho), origem)).toBe('estatico');
   for (const caminho of [
     '/convite-familiar/',
+    '/assets/sem-hash.js',
+    '/casca-regras.js',
     '/relatorio.pdf',
     '/exportacao.zip',
-    '/assets/main-9f2a1c.js?v=2',
+    '/assets/main-9f2a1c01.js?v=2',
   ])
     expect(regras.decidir(pedido(caminho), origem)).toBe('ignorar');
   expect(regras.decidir(pedido('/assets/x.js', { mode: 'navigate' }), origem)).toBe('ignorar');
@@ -171,13 +174,13 @@ it('guarda só documento da casca, scripts, estilos, fontes e ícones da mesma o
 it('serve a casca sem rede e não serve conteúdo de caso do aparelho', async () => {
   const comRede = criarEscopo({
     '/index.html': () => new Response('<html>casca do FFCMApp</html>'),
-    '/assets/main-9f2a1c.js': () => new Response('código da casca'),
+    '/assets/main-9f2a1c01.js': () => new Response('código da casca'),
     '/api/pacientes': () => Response.json({ dados: { itens: [{ nome: nomeFicticio }] } }),
   });
   await regras.instalar(comRede.escopo);
   // Sessão com rede: documento, script e uma consulta de caso autenticada.
   await disparar(comRede.escopo, pedido('/index.html', { mode: 'navigate' })).respondido[0];
-  await disparar(comRede.escopo, pedido('/assets/main-9f2a1c.js')).respondido[0];
+  await disparar(comRede.escopo, pedido('/assets/main-9f2a1c01.js')).respondido[0];
   expect(disparar(comRede.escopo, pedido('/api/pacientes')).decisao).toBe('ignorar');
 
   // Mesmo aparelho, agora sem rede: nenhum `fetch` responde.
@@ -224,7 +227,7 @@ it('mostra indisponibilidade por falta de rede e nada além disso', () => {
 });
 
 // Tarefa 1.4 — "Versão nova substitui a instalada".
-it('ativa a versão nova de imediato, assume as páginas abertas e descarta a versão anterior', async () => {
+it('espera o pedido de ativação, assume as páginas e descarta só caches antigos da casca', async () => {
   const { escopo, conteudo } = criarEscopo({
     '/': () => new Response('casca'),
     '/index.html': () => new Response('casca'),
@@ -235,11 +238,12 @@ it('ativa a versão nova de imediato, assume as páginas abertas e descarta a ve
   conteudo.set('ffcm-casca-versao-antiga', new Map([['/index.html', 'casca velha']]));
 
   await regras.instalar(escopo);
-  expect(escopo.skipWaiting).toHaveBeenCalledTimes(1);
+  expect(escopo.skipWaiting).not.toHaveBeenCalled();
+  conteudo.set('outro-recurso', new Map());
 
   await regras.ativar(escopo);
   expect(escopo.clients.claim).toHaveBeenCalledTimes(1);
-  expect([...conteudo.keys()]).toEqual([regras.VERSAO]);
+  expect([...conteudo.keys()]).toEqual([regras.VERSAO, 'outro-recurso']);
 });
 
 // Tarefa 1.5 — "Falha ao instalar não bloqueia o uso".
@@ -259,17 +263,18 @@ it('não bloqueia o uso quando o aparelho não registra o service worker', async
 });
 
 // Tarefa 1.6 — reversão: a versão publicada no endereço do worker desregistra o anterior.
-it('a versão de reversão apaga os caches e cancela o registro instalado', async () => {
+it('a reversão apaga só os caches da casca e desregistra sem recarregar abas', async () => {
   const { escopo, conteudo } = criarEscopo();
   conteudo.set(regras.VERSAO, new Map([['/index.html', 'casca']]));
   conteudo.set('ffcm-casca-versao-antiga', new Map([['/index.html', 'casca velha']]));
+  conteudo.set('recurso-alheio', new Map());
   const paginas = [{ url: `${origem}/`, navigate: vi.fn(async () => undefined) }];
 
   await reversao.reverter({ ...escopo, clients: { matchAll: async () => paginas } });
 
-  expect([...conteudo.keys()]).toEqual([]);
+  expect([...conteudo.keys()]).toEqual(['recurso-alheio']);
   expect(escopo.registration.unregister).toHaveBeenCalledTimes(1);
-  expect(paginas[0].navigate).toHaveBeenCalledWith(`${origem}/`);
+  expect(paginas[0].navigate).not.toHaveBeenCalled();
 });
 
 // Tarefa 2.1 — "Encerramento de sessão limpa o aparelho".
@@ -327,7 +332,7 @@ it('depois de uma sessão com consulta de caso, o armazenamento não guarda resp
     '/manifest.webmanifest': () => new Response('{}'),
     '/icones/ffcm-192.png': () => new Response('icone'),
     '/icones/ffcm-512.png': () => new Response('icone'),
-    '/assets/main-9f2a1c.js': () => new Response('código da casca'),
+    '/assets/main-9f2a1c01.js': () => new Response('código da casca'),
     '/api/sessao': () =>
       new Response(corpoAutenticado, { headers: { 'content-type': 'application/json' } }),
     [`/api/pacientes/${pacienteId}`]: () =>
@@ -337,7 +342,7 @@ it('depois de uma sessão com consulta de caso, o armazenamento não guarda resp
   await regras.instalar(escopo);
   await regras.ativar(escopo);
   await disparar(escopo, pedido('/index.html', { mode: 'navigate' })).respondido[0];
-  await disparar(escopo, pedido('/assets/main-9f2a1c.js')).respondido[0];
+  await disparar(escopo, pedido('/assets/main-9f2a1c01.js')).respondido[0];
   // O worker ignora; o navegador busca por conta própria. A resposta autenticada chega mesmo,
   // e é depois dela que o armazenamento é inspecionado.
   for (const caminho of ['/api/sessao', `/api/pacientes/${pacienteId}`]) {
@@ -365,12 +370,12 @@ it('depois de uma sessão com consulta de caso, o armazenamento não guarda resp
       .sort(),
   ).toEqual(
     [
-      '/',
+      '/icones/ffcm-180.png',
       '/icones/ffcm-192.png',
       '/icones/ffcm-512.png',
       '/index.html',
       '/manifest.webmanifest',
-      '/assets/main-9f2a1c.js',
+      '/assets/main-9f2a1c01.js',
     ].sort(),
   );
 
@@ -494,4 +499,27 @@ it('continua registrando onde Trusted Types não existe', async () => {
   } as unknown as Navigator;
   expect(await registrarCascaOffline(navegador, {} as Window)).toBe('registrada');
   expect(registros).toEqual([ENDERECO_WORKER]);
+});
+
+it('pede confirmação antes de descartar a edição em diálogo sem elemento form', async () => {
+  // A remarcação familiar usa uma caixa de diálogo sem form.
+  const dialogo = document.createElement('div');
+  dialogo.setAttribute('role', 'dialog');
+  const campo = document.createElement('textarea');
+  dialogo.append(campo);
+  document.body.append(dialogo);
+  const confirmarDescarte = vi.fn(async () => false);
+  const controle = iniciarAtualizacaoCasca({
+    operacaoPendente: () => false,
+    confirmarDescarte,
+    exibir: () => undefined,
+  });
+
+  campo.value = 'Motivo fictício da remarcação';
+  campo.dispatchEvent(new Event('input', { bubbles: true }));
+  await controle.atualizar();
+
+  expect(confirmarDescarte).toHaveBeenCalledOnce();
+  expect(campo.value).toBe('Motivo fictício da remarcação');
+  dialogo.remove();
 });

@@ -23,6 +23,15 @@ self.addEventListener('fetch', (evento) => {
   regras.tratarFetch(self, evento);
 });
 
+self.addEventListener('message', (evento) => {
+  if (
+    evento.data === 'ATIVAR_NOVA_CASCA' &&
+    evento.origin === self.location.origin &&
+    evento.source?.type === 'window'
+  )
+    evento.waitUntil(self.skipWaiting());
+});
+
 // Avisos no aparelho (item 36): só mostrar e abrir. Nenhuma decisão de cache passa por aqui.
 self.addEventListener('push', (evento) => {
   evento.waitUntil(avisos.mostrar(self, evento.data));

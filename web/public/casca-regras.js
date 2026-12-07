@@ -13,7 +13,8 @@
  */
 ((escopo) => {
   /** Trocar esta versão descarta os caches anteriores na ativação (D4). */
-  const VERSAO = 'ffcm-casca-v2';
+  const PREFIXO_CACHE = 'ffcm-casca-';
+  const VERSAO = `${PREFIXO_CACHE}${escopo.FFCM_BUILD || 'dev-v3'}`;
 
   /** Documentos que a casca pode servir. Nenhum outro documento é interceptado. */
   const DOCUMENTOS_DA_CASCA = ['/', '/index.html'];
@@ -21,32 +22,21 @@
   /** Prefixo das rotas de API. Nunca interceptado, nunca guardado, sem resposta de reserva. */
   const PREFIXO_API = '/api/';
 
-  /** Extensões estáticas permitidas. Lista fechada: o que não está aqui não é guardado. */
-  const EXTENSOES_ESTATICAS = [
-    '.js',
-    '.mjs',
-    '.css',
-    '.woff2',
-    '.ttf',
-    '.png',
-    '.jpg',
-    '.jpeg',
-    '.webp',
-    '.svg',
-    '.ico',
-    '.webmanifest',
-  ];
-
-  /**
-   * Recursos buscados já na instalação. Só nomes estáveis: os scripts e estilos construídos
-   * recebem nome com resumo, desconhecido aqui, e entram no cache na primeira visita com rede.
-   */
-  const RECURSOS_INICIAIS = [
-    '/',
-    '/index.html',
+  /** Só os nomes com hash gerados pelo Vite admitem leitura do cache antes da rede. */
+  const ASSET_COM_HASH =
+    /^\/assets\/[\w-]+-[\w-]{8,}\.(?:m?js|css|woff2|ttf|png|jpe?g|webp|svg|ico)$/i;
+  const ESTATICOS_SEM_HASH = [
     '/manifest.webmanifest',
+    '/icones/ffcm-180.png',
     '/icones/ffcm-192.png',
     '/icones/ffcm-512.png',
+  ];
+
+  /** O build inclui as referências da entrada HTML. Os demais assets entram por uso. */
+  const RECURSOS_INICIAIS = [
+    '/index.html',
+    ...ESTATICOS_SEM_HASH,
+    ...(escopo.FFCM_RECURSOS_BUILD || []),
   ];
 
   /**
@@ -54,7 +44,7 @@
    *
    * @param {{ method?: string, url: string, mode?: string, destination?: string }} pedido
    * @param {string} origem origem da aplicação (`self.location.origin`)
-   * @returns {'ignorar' | 'casca' | 'estatico'} `ignorar` significa não chamar `respondWith`.
+   * @returns {'ignorar' | 'casca' | 'imutavel' | 'estatico'} `ignorar` significa não chamar `respondWith`.
    */
   function decidir(pedido, origem) {
     if ((pedido.method || 'GET').toUpperCase() !== 'GET') return 'ignorar';
@@ -70,25 +60,31 @@
     if (endereco.search !== '') return 'ignorar';
     if (pedido.mode === 'navigate' || pedido.destination === 'document')
       return DOCUMENTOS_DA_CASCA.includes(endereco.pathname) ? 'casca' : 'ignorar';
-    const caminho = endereco.pathname.toLowerCase();
-    return EXTENSOES_ESTATICAS.some((extensao) => caminho.endsWith(extensao))
-      ? 'estatico'
-      : 'ignorar';
+    if (ASSET_COM_HASH.test(endereco.pathname)) return 'imutavel';
+    return ESTATICOS_SEM_HASH.includes(endereco.pathname) ? 'estatico' : 'ignorar';
   }
 
   /** Uma resposta só é guardada se for da própria origem, completa e bem-sucedida. */
   function podeGuardar(resposta) {
-    return Boolean(resposta?.ok && resposta.status === 200 && resposta.type !== 'opaque');
+    return Boolean(
+      resposta?.ok && resposta.status === 200 && resposta.type !== 'opaque' && !resposta.redirected,
+    );
   }
 
   /**
-   * Instalação: busca a lista fixa e pede passagem imediata para a versão nova (D4).
-   * @param {{ caches: CacheStorage, skipWaiting: () => unknown }} escopoWorker
+   * O primeiro worker ativa naturalmente. Uma atualização espera o comando da página.
    */
   async function instalar(escopoWorker) {
     const cache = await escopoWorker.caches.open(VERSAO);
-    await cache.addAll(RECURSOS_INICIAIS.slice());
-    await escopoWorker.skipWaiting();
+    await cache.addAll(
+      RECURSOS_INICIAIS.map(
+        (url) =>
+          new Request(new URL(url, escopoWorker.location.origin), {
+            cache: 'reload',
+            redirect: 'error',
+          }),
+      ),
+    );
   }
 
   /**
@@ -97,7 +93,11 @@
    */
   async function ativar(escopoWorker) {
     const nomes = await escopoWorker.caches.keys();
-    for (const nome of nomes) if (nome !== VERSAO) await escopoWorker.caches.delete(nome);
+    await Promise.all(
+      nomes
+        .filter((nome) => nome.startsWith(PREFIXO_CACHE) && nome !== VERSAO)
+        .map((nome) => escopoWorker.caches.delete(nome)),
+    );
     await escopoWorker.clients.claim();
   }
 
@@ -106,23 +106,29 @@
    * @param {{ caches: CacheStorage, fetch: typeof fetch }} escopoWorker
    */
   async function responder(escopoWorker, pedido, decisao) {
-    const cache = await escopoWorker.caches.open(VERSAO);
-    if (decisao === 'casca') {
-      // Documento sempre pela rede primeiro: é assim que a versão nova chega ao aparelho.
-      try {
-        const daRede = await escopoWorker.fetch(pedido);
-        if (podeGuardar(daRede)) await cache.put('/index.html', daRede.clone());
-        return daRede;
-      } catch (erro) {
-        const guardado = await cache.match('/index.html');
-        if (guardado) return guardado;
-        throw erro;
-      }
+    const cache = await escopoWorker.caches.open(VERSAO).catch(() => null);
+    const chave = decisao === 'casca' ? '/index.html' : pedido;
+    if (decisao === 'imutavel') {
+      const guardado = await cache?.match(chave);
+      if (guardado) return guardado;
     }
-    const guardado = await cache.match(pedido);
-    if (guardado) return guardado;
-    const daRede = await escopoWorker.fetch(pedido);
-    if (podeGuardar(daRede)) await cache.put(pedido, daRede.clone());
+    let daRede;
+    try {
+      daRede = await escopoWorker.fetch(
+        pedido,
+        decisao === 'imutavel' ? undefined : { cache: 'no-store' },
+      );
+    } catch (erro) {
+      const guardado = await cache?.match(chave);
+      if (guardado) return guardado;
+      throw erro;
+    }
+    // O servidor pode devolver o HTML de fallback para uma URL de asset que já foi removida.
+    if (
+      podeGuardar(daRede) &&
+      (decisao === 'casca' || !daRede.headers.get('content-type')?.includes('text/html'))
+    )
+      await cache?.put(chave, daRede.clone()).catch(() => undefined);
     return daRede;
   }
 
@@ -143,7 +149,6 @@
   escopo.CascaRegras = {
     VERSAO,
     RECURSOS_INICIAIS,
-    EXTENSOES_ESTATICAS,
     DOCUMENTOS_DA_CASCA,
     PREFIXO_API,
     decidir,

@@ -15,7 +15,11 @@
 set -euo pipefail
 projeto=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 imagem=${IMAGEM:-public.ecr.aws/supabase/postgres:17.12.0.002}
-conteiner=${CONTEINER:-ffcm-ensaio-producao}
+# Um contêiner por rodada: o nome fixo antigo era derrubado (`docker rm -f`) por qualquer outra
+# rodada simultânea (suítes *_producao em paralelo no verificar:banco), derrubando-lhe o banco.
+# O contêiner está sem rede e é acessado por `docker exec`, então não há porta a disputar.
+# CONTEINER=<nome> ainda força um nome (quem usa MANTER=1 precisa conhecê-lo).
+conteiner=${CONTEINER:-ffcm-ensaio-producao-$$-$(od -An -N3 -tx1 /dev/urandom | tr -d ' \n')}
 modo=${1:?modo: preparar|ensaiar}; dir=${2:?diretório do dump}; shift 2
 
 consulta() { # leitura remota; devolve a coluna "t" da primeira linha
@@ -45,10 +49,12 @@ fi
 
 [ "$modo" = ensaiar ] || { echo "MODO_INVALIDO"; exit 1; }
 dir_saida=$(mktemp -d)
-docker rm -f "$conteiner" >/dev/null 2>&1 || true
+[ -z "${CONTEINER:-}" ] || docker rm -f "$conteiner" >/dev/null 2>&1 || true
+# O trap vem antes do docker run: falha ou interrupção a qualquer momento remove o contêiner.
+[ "${MANTER:-0}" = 1 ] || trap 'docker rm -f "$conteiner" >/dev/null 2>&1 || true; rm -rf -- "$dir_saida"' EXIT
+trap 'exit 130' INT; trap 'exit 143' TERM
 docker run -d --name "$conteiner" --network none -v "$projeto:/repo:ro" -v "$(cd "$dir" && pwd):/dump:ro" \
   -e POSTGRES_PASSWORD=ensaio-descartavel "$imagem" >/dev/null
-[ "${MANTER:-0}" = 1 ] || trap 'docker rm -f "$conteiner" >/dev/null 2>&1 || true; rm -rf -- "$dir_saida"' EXIT
 until docker exec "$conteiner" pg_isready -U postgres -h localhost >/dev/null 2>&1; do sleep 2; done; sleep 5
 psql_como() { local papel=$1; shift; docker exec -i "$conteiner" psql -X -U "$papel" -h localhost -d postgres -v ON_ERROR_STOP=1 -q "$@"; }
 # Papéis criados como postgres reproduzem a membership ADMIN automática de produção (PG16+).

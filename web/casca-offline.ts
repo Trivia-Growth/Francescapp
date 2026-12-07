@@ -99,27 +99,48 @@ function enderecoConfiavel(janela: Window & { trustedTypes?: RegistroTrustedType
 export async function registrarCascaOffline(
   navegador: Navigator = navigator,
   janela: Window & { trustedTypes?: RegistroTrustedTypes } = globalThis as never,
+  aoRegistrar?: (registro: ServiceWorkerRegistration) => void,
 ): Promise<ResultadoRegistro> {
   const container = (navegador as Partial<Navigator>).serviceWorker;
   if (!container || typeof container.register !== 'function') return 'sem-suporte';
   try {
-    await container.register(enderecoConfiavel(janela), { scope: '/' });
+    const registro = await container.register(enderecoConfiavel(janela), {
+      scope: '/',
+      updateViaCache: 'none',
+    });
+    if (registro) aoRegistrar?.(registro);
     return 'registrada';
   } catch {
     return 'falhou';
   }
 }
 
-/** Publica o worker de reversão desregistrando o que estiver instalado. Ver tarefa 1.6. */
+/** Cancela o registro do escopo da casca nesta origem. */
 export async function desregistrarCascaOffline(navegador: Navigator = navigator): Promise<boolean> {
   const container = (navegador as Partial<Navigator>).serviceWorker;
   if (!container || typeof container.getRegistrations !== 'function') return false;
   try {
     const registros = await container.getRegistrations();
-    for (const registro of registros) await registro.unregister();
+    const escopo = new URL('/', window.location.origin).href;
+    for (const registro of registros) if (registro.scope === escopo) await registro.unregister();
     return true;
   } catch {
     return false;
+  }
+}
+
+/** Interruptor de reversão. Sessão e demais recursos locais seguem disponíveis. */
+export async function desativarCascaOffline(): Promise<void> {
+  await desregistrarCascaOffline();
+  try {
+    const nomes = await window.caches?.keys();
+    await Promise.all(
+      (nomes ?? [])
+        .filter((nome) => nome.startsWith('ffcm-casca-'))
+        .map((nome) => window.caches.delete(nome)),
+    );
+  } catch {
+    // Há navegadores que não permitem acesso ao CacheStorage.
   }
 }
 

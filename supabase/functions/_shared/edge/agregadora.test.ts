@@ -18,6 +18,7 @@ import {
 } from './assinatura-proxy.teste-apoio.ts';
 import { casarCaminho } from './caminho-edge.ts';
 import { type ContextoDeAtendimentoEdge, criarFuncaoEdge } from './funcao-edge.ts';
+import { CABECALHO_VERSAO_MINIMA_FRONT, VERSAO_MINIMA_FRONT } from './versao-minima-front.ts';
 
 /** A agregadora `api` (design E11) só pode mudar o destino do pedido: a borda, a assinatura por
  * regra e a composição de cada domínio continuam as mesmas. Aqui se prova o que é dela: que o
@@ -77,6 +78,7 @@ it('recusa sem importar nada: sem assinatura, com a chave da função de domíni
   );
   for (const resposta of [semAssinatura, chaveDoDominio, fora, outroPadrao]) {
     expect(resposta.status).toBe(404);
+    expect(resposta.headers.get(CABECALHO_VERSAO_MINIMA_FRONT)).toBe(String(VERSAO_MINIMA_FRONT));
     expect((await resposta.json()).erro.codigo).toBe('nao_encontrado');
   }
   expect(cargas).toEqual([]);
@@ -90,14 +92,31 @@ it('a chave da api não vale na função de domínio do mesmo padrão', async ()
       caminhos: ['/api/sessao'],
       atender: async () => {
         atendidos += 1;
-        return Response.json({});
+        const cabecalhos = new Headers({
+          Location: '/',
+          'Cache-Control': 'no-store',
+        });
+        cabecalhos.append('Set-Cookie', 'teste=a; Path=/; HttpOnly');
+        cabecalhos.append('Set-Cookie', 'outro=b; Path=/; HttpOnly');
+        return new Response(null, { status: 303, headers: cabecalhos });
       },
     },
     fonteComSegredoProxy,
   );
   const url = 'https://projeto-ficticio.supabase.co/functions/v1/auth/api/sessao';
-  expect((await auth(await pedidoAssinado(url, 'api', '/api/sessao'))).status).toBe(404);
+  const negada = await auth(await pedidoAssinado(url, 'api', '/api/sessao'));
+  expect(negada.status).toBe(404);
   expect(atendidos).toBe(0);
+  const permitida = await auth(await pedidoAssinado(url, 'auth', '/api/sessao'));
+  expect(permitida.status).toBe(303);
+  expect(permitida.headers.get('Location')).toBe('/');
+  expect(permitida.headers.get('Cache-Control')).toBe('no-store');
+  expect(permitida.headers.getSetCookie()).toEqual([
+    'teste=a; Path=/; HttpOnly',
+    'outro=b; Path=/; HttpOnly',
+  ]);
+  for (const resposta of [negada, permitida])
+    expect(resposta.headers.get(CABECALHO_VERSAO_MINIMA_FRONT)).toBe(String(VERSAO_MINIMA_FRONT));
 });
 
 it('importa só o domínio do padrão, uma vez, mesmo com pedidos simultâneos', async () => {
@@ -108,7 +127,10 @@ it('importa só o domínio do padrão, uma vez, mesmo com pedidos simultâneos',
       atender(await pedidoAssinado(url, 'api', '/api/pacientes/:paciente_id/plano')),
     ),
   );
-  for (const resposta of respostas) expect(await resposta.json()).toEqual({ dominio: 'plano' });
+  for (const resposta of respostas) {
+    expect(resposta.headers.get(CABECALHO_VERSAO_MINIMA_FRONT)).toBe(String(VERSAO_MINIMA_FRONT));
+    expect(await resposta.json()).toEqual({ dominio: 'plano' });
+  }
   expect(cargas).toEqual(['plano']);
   // O domínio recebe o caminho `/api/*` na origem pública, sem a assinatura do rewrite.
   expect(vistos[0]).toEqual({
