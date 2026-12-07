@@ -4,7 +4,7 @@ export const dicasDeUso = {
   ajustarRegra: 'Muda quantos dias sem registro fazem um caso pedir atenção.',
   cargaResponsavel: 'Soma o peso dos casos de cada responsável: leve 1, moderado 2, intenso 3.',
   casosPorEtapa:
-    'Fase do acompanhamento de cada caso. Casos sem etapa marcada não entram na conta.',
+    'Fase do acompanhamento de cada caso. Casos sem etapa marcada aparecem em Sem etapa.',
   aCompletar: 'Cadastro com dados faltando. Abra o caso para completar.',
   periodicidade: 'Ainda não foi combinado de quanto em quanto tempo este caso deve ser atualizado.',
   diasEntreAtualizacoes:

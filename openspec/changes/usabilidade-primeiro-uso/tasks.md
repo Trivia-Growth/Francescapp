@@ -1,4 +1,6 @@
 ## 1. Melhorias pontuais da avaliação
 
 - [ ] 1.1 Implementar e validar os ajustes e as dicas nas superfícies desta frente.
-- [ ] 1.2 Integrar textos e dicas pendentes das telas paralelas sobre a main convergida.
+- [x] 1.2 Integrar textos e dicas da Lista e da Visão conforme a liberação da coordenação em 06/12.
+
+A verificação local ampla de banco encontrou falhas e pulos de infraestrutura. A coordenação aprovou usar a CI como prova de banco neste PR de apresentação. A tarefa 1.1 aguarda os jobs obrigatórios do HEAD.
