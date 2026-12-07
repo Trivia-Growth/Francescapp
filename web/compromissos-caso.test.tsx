@@ -36,8 +36,13 @@ function servico(dados: CompromissosCaso | Error, extra: Partial<ServicoCompromi
   } satisfies ServicoCompromissos;
 }
 
-const agora = new Date('2026-12-02T15:00:00Z');
-beforeEach(() => vi.setSystemTime(agora));
+// A Agenda abre na semana corrente de São Paulo. Os horários da fixture ficam
+// no mesmo dia civil, inclusive quando esta suíte roda no domingo à noite.
+const agora = new Date('2026-12-07T15:00:00Z');
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(agora);
+});
 const inicio = new Date(agora.getTime() + 60 * 60 * 1000).toISOString();
 const fim = new Date(agora.getTime() + 2 * 60 * 60 * 1000).toISOString();
 const dados: CompromissosCaso = {

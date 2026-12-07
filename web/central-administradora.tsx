@@ -177,7 +177,11 @@ function PainelAtencao({
           }
         />
         <span className="inline-flex flex-wrap items-center">
-          <a className="francescato-link" href="#administracao/configuracao">
+          <a
+            className="francescato-link"
+            href="#administracao/configuracao"
+            data-tour-alvo="ajustar-regra"
+          >
             <SlidersHorizontal size={16} aria-hidden="true" /> Ajustar regra
           </a>
           <DicaContextual dica="ajustarRegra" rotulo="Ajustar regra" />
@@ -651,7 +655,12 @@ export function TelaCentralAdministradora({
           <ArrowRight className="francescato-atalho-seta" size={18} aria-hidden="true" />
         </a>
         {aoCadastrar ? (
-          <button className="francescato-atalho" type="button" onClick={aoCadastrar}>
+          <button
+            className="francescato-atalho"
+            type="button"
+            data-tour-alvo="novo-caso"
+            onClick={aoCadastrar}
+          >
             <span className="francescato-icone">
               <Plus size={23} aria-hidden="true" />
             </span>

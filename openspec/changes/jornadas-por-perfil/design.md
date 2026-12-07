@@ -38,7 +38,7 @@ Fatos do código que condicionam o desenho:
 | 14 | O profissional vê os compromissos dos colegas do mesmo caso, só horário e tipo | J5 |
 | 15 | Remarcação pela família com antecedência mínima de 24 h | J6 |
 | 16 | Relatório mensal: rascunho escrito por IA a partir dos registros do mês, que o CM revisa e publica (complemento de 04/12) | J11 |
-| 17 | Tour de 3 a 5 passos no primeiro acesso de cada perfil, mostrando a primeira ação | J13 |
+| 17 | Tour de 5 a 8 passos no primeiro acesso de cada perfil, com destaque e primeira ação | J13 |
 | 18 | Busca global: caso, pessoa, documento, compromisso, respeitando o acesso | J14 |
 | 19 | App instalável (PWA) | J15 |
 | 20 | Tom por perfil | J16 |
@@ -340,3 +340,22 @@ A J5 alimentará a propriedade opcional `compromissos` do Hoje com `id`, `tipo` 
 - Sessão e atestado ligam gravação ao ator, caso e operação. Revogação durante o fluxo e troca do caso exigem nova validação no banco. As RPCs privadas limitam o alcance, e a Ficha descarta a leitura quando perde a autorização.
 - Leitura direta ou promoção de audiência poderia expor conteúdo da coordenação ou a justificativa. O Diário aplica o vínculo e mantém o contato interno mesmo em nova versão. A justificativa usa grants próprios e nunca é concedida ao papel da Central.
 - Retentativa e falha entre escritas poderiam duplicar ou deixar tarefa sem contato. A composição usa a transação e a idempotência do Diário e da tarefa, e a classificação usa versão esperada sob bloqueio do caso.
+
+### J13 · Destaque no elemento real (item 34)
+
+O balão usa Radix e os botões do Design System. O recorte mede o alvo no DOM
+e escurece o entorno com CSS, sem duplicar a informação da tela. O texto e os
+seletores ficam em `web/tour-passos.ts`. Os alvos respeitam a disponibilidade
+das telas e controles renderizados pela casca. A montagem aguarda outro diálogo
+fechar. O navegador guarda o identificador estável do último passo, por conta
+e roteiro, até pular ou concluir. O servidor continua sendo a fonte de verdade
+da marca final e da disponibilidade. O atalho de revisão fica em Como funciona.
+
+Os passos que explicam uma seção medem o bloco pelo seu nome acessível, incluindo
+textos e controles no recorte. O entorno usa a tinta do Design System a 62% e
+o recorte recebe o contorno dourado. O balão tem uma seta voltada ao alvo. No
+desktop o espaço útil decide a posição ao redor do alvo. No celular o balão
+fica ancorado acima da navegação fixa, que continua visível para os passos
+sobre seus botões. O tour rola o conteúdo para mostrar o recorte acima do balão.
+Para uma seção maior que a área disponível, o recorte acompanha a porção
+visível da seção, começando pelo seu título.

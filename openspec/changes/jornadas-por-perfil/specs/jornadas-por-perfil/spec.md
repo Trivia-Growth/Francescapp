@@ -208,11 +208,23 @@ O perfil Financeiro e a Administradora SHALL registrar contrato da família, cob
 
 **Fase de origem**: Evolução.
 
-No primeiro acesso de cada perfil, o produto SHALL oferecer um tour de três a cinco passos que leva à primeira ação daquele perfil. O tour SHALL poder ser pulado e reaberto. A conclusão SHALL ser lembrada por usuário, no servidor. O tour SHALL ser operável por teclado e leitor de tela.
+No primeiro acesso de cada perfil, o produto SHALL oferecer um tour de cinco a oito passos que destaca os controles e blocos reais do perfil e leva à sua primeira ação. O tour SHALL poder ser pulado e reaberto. A conclusão SHALL ser lembrada por usuário, no servidor. O tour SHALL ser operável por teclado e leitor de tela.
 
 #### Scenario: Tour aparece uma vez
 - **WHEN** um familiar fictício entra pela primeira vez e conclui o tour
 - **THEN** o tour não reaparece em outro aparelho e pode ser reaberto em "Como funciona"
+
+#### Scenario: Destaque responsivo e retomada
+- **WHEN** a pessoa percorre o roteiro a 390 ou 1440 px
+- **THEN** o tour rola até o controle ou bloco, escurece o entorno e contorna o alvo
+- **AND** uma seta liga o balão ao alvo, com espaço entre o balão e o conteúdo destacado
+- **AND** no celular o balão fica ancorado embaixo, com o alvo no espaço visível
+- **AND** as setas percorrem os passos e Esc pula, com foco contido no balão e anúncio da descrição
+- **AND** recarregar a página antes de concluir ou pular retoma o passo neste navegador
+
+#### Scenario: Alvo ou diálogo indisponível
+- **WHEN** o tour pode começar, mas outro diálogo está aberto ou um alvo está indisponível
+- **THEN** aguarda o diálogo fechar e percorre apenas os alvos visíveis e disponíveis
 
 ### Requirement: FR-112 — Busca global respeitando o acesso
 

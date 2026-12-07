@@ -1,133 +1,262 @@
 import type { Tour } from '../packages/contracts/src/tour.js';
 
-/** J13 (FR-111, tarefa 15.1): passos do tour de primeiro acesso, de 3 a 5 por perfil, no tom de
- * `docs/projeto/tom-por-perfil.md`. A equipe lê frases objetivas, no vocabulário do processo; a
- * família lê frases calorosas, em "você" e "a equipe", sem sigla. Cada passo nomeia só o que
- * existe na tela de hoje. O último passo leva à primeira ação do perfil. */
-
-export type PassoTour = { titulo: string; texto: string };
-
+export type PassoTour = { id: string; alvo: string; titulo: string; texto: string };
 export type DefinicaoTour = {
-  /** Título do diálogo, estável durante os passos (o leitor de tela o anuncia uma vez). */
   titulo: string;
+  /** Destino que apresenta o roteiro completo ao reabrir em Como funciona. */
+  entrada: string;
+  /** O sinal de que a tela de entrada já renderizou os alvos. */
+  pronto: string;
   passos: readonly PassoTour[];
-  /** Primeira ação do perfil: rótulo do botão final e destino. Sem destino, só conclui. */
   primeiraAcao: { rotulo: string; hash?: string };
 };
 
+const casos: PassoTour = {
+  id: 'carteira',
+  alvo: '#nav-carteira',
+  titulo: 'Casos',
+  texto:
+    'Escolha a pessoa acompanhada para abrir a ficha do caso e consultar as áreas disponíveis para você.',
+};
+const busca: PassoTour = {
+  id: 'busca',
+  alvo: '.casca-busca-abrir, .casca-busca-campo',
+  titulo: 'Buscar no Francescato',
+  texto: 'Use a busca para encontrar um destino ou um item do cuidado que você pode acessar.',
+};
+const agenda: PassoTour = {
+  id: 'agenda',
+  alvo: '#nav-agenda',
+  titulo: 'Agenda',
+  texto: 'Consulte os compromissos e turnos da operação disponíveis para você.',
+};
+const avisos: PassoTour = {
+  id: 'avisos',
+  alvo: '#avisos-sino',
+  titulo: 'Avisos',
+  texto: 'Abra o sino para ler as atualizações enviadas à sua conta.',
+};
+const ajuda: PassoTour = {
+  id: 'ajuda',
+  alvo: '#nav-regras, .casca-barra-movel button[aria-controls="patients-sidebar"]',
+  titulo: 'Como funciona',
+  texto:
+    'Encontre as regras do serviço e reveja este tour em Como funciona. No celular, abra o menu Mais para chegar lá.',
+};
+const fila: PassoTour = {
+  id: 'fila',
+  alvo: 'section[aria-labelledby="home-fila"]',
+  titulo: 'Casos que precisam de atenção',
+  texto: 'Consulte o motivo de cada pendência e abra o caso para dar continuidade ao cuidado.',
+};
+
+/** J13 (FR-111). Cada passo explica um controle ou área que já existe na interface. */
 export const tours: Record<Tour, DefinicaoTour> = {
   administrador: {
     titulo: 'Primeiros passos na coordenação',
+    entrada: '#home',
+    pronto: '#central-atencao',
     passos: [
       {
-        titulo: 'Seu dia começa pela atenção',
+        id: 'atencao',
+        alvo: 'section[aria-labelledby="central-atencao"]',
+        titulo: 'Pedem atenção',
         texto:
-          'Em "Seu dia", o bloco "Pedem atenção" lista os casos com pendência vencida, plano vencido, família sem retorno ou sem registro recente, cada um com o motivo e a data.',
+          'Veja quem tem pendência vencida, espera retorno da equipe ou está há mais tempo sem registro. Abra o caso para tratar a pendência.',
       },
       {
-        titulo: 'Operação em números',
-        texto:
-          'Abaixo, "Operação hoje" mostra casos por situação e etapa, turnos de hoje e turnos não encerrados, além da carga de cada Case Manager.',
+        id: 'ajustar-regra',
+        alvo: '[data-tour-alvo="ajustar-regra"]',
+        titulo: 'Ajustar regra',
+        texto: 'Mude quantos dias sem registro fazem um caso pedir atenção.',
       },
       {
-        titulo: 'Pessoas acompanhadas',
-        texto:
-          'Em "Pessoas acompanhadas" você abre a carteira, filtra por responsável e entra na ficha de cada caso.',
+        id: 'operacao',
+        alvo: 'section[aria-labelledby="central-operacao"]',
+        titulo: 'Operação hoje',
+        texto: 'Confira os números de casos e turnos e acompanhe a carga de cada Case Manager.',
       },
+      casos,
       {
-        titulo: 'Ajustes ficam em Administração',
-        texto:
-          'Acessos, equipe e o prazo de "sem registro" ficam em "Administração". Este tour pode ser revisto em "Como funciona".',
+        id: 'novo-caso',
+        alvo: '[data-tour-alvo="novo-caso"]',
+        titulo: 'Novo caso',
+        texto: 'Cadastre uma pessoa para iniciar o acompanhamento.',
       },
+      agenda,
+      {
+        id: 'equipe',
+        alvo: '#nav-equipe, #toggle-sidebar',
+        titulo: 'Equipe',
+        texto:
+          'Em Equipe, use Convidar alguém para dar acesso ao aplicativo. No celular, abra o menu para encontrar Equipe.',
+      },
+      ajuda,
     ],
     primeiraAcao: { rotulo: 'Ver os casos em atenção', hash: '#home' },
   },
   case_manager: {
     titulo: 'Primeiros passos como Case Manager',
+    entrada: '#home',
+    pronto: '#home-fila, #hoje-turno',
     passos: [
       {
-        titulo: 'Seus casos primeiro',
+        id: 'meus-casos',
+        alvo: 'section[aria-labelledby="meus-casos-titulo"]',
+        titulo: 'Meus casos',
         texto:
-          'Em "Pessoas acompanhadas" ficam os casos com acesso para você. Os que pedem atenção aparecem com o motivo.',
+          'Acompanhe os casos sob sua responsabilidade, as revisões do plano e os próximos turnos. A ficha abre pelo nome da pessoa.',
       },
+      fila,
       {
-        titulo: 'Plano e revisão',
+        ...casos,
         texto:
-          'Na ficha, o Plano de cuidado mostra objetivos e a próxima revisão. Revisão vencida vira lembrete em "Seu dia".',
+          'Abra a ficha da pessoa para acompanhar o plano, conferir os objetivos e registrar a revisão quando for a hora.',
       },
-      {
-        titulo: 'Família e equipe do caso',
-        texto:
-          'Na ficha, a gestão do caso concede e revoga o acesso da família e organiza a equipe com vínculo.',
-      },
+      agenda,
+      avisos,
+      busca,
+      ajuda,
     ],
-    primeiraAcao: { rotulo: 'Abrir meus casos', hash: '#carteira' },
+    primeiraAcao: { rotulo: 'Abrir casos', hash: '#carteira' },
   },
   profissional: {
     titulo: 'Primeiros passos no plantão',
+    entrada: '#home',
+    pronto: '#hoje-turno, #home-fila',
     passos: [
       {
-        titulo: 'Seu dia',
+        id: 'turno',
+        alvo: 'section[aria-labelledby="hoje-turno"]',
+        titulo: 'Meu turno',
         texto:
-          'Em "Seu dia" ficam os próximos compromissos, os lembretes e os casos com pendência.',
+          'Abra ou retome o plantão pelo Seu dia. Quando terminar, deixe um resumo para quem assume o próximo turno.',
       },
       {
-        titulo: 'Pessoas acompanhadas',
-        texto:
-          'Você vê só os casos com vínculo ativo. Abra o caso para ver a ficha, o plano e o Diário.',
+        id: 'registro',
+        alvo: 'section[aria-labelledby="hoje-registro"]',
+        titulo: 'Registrar atendimento',
+        texto: 'Escolha a pessoa atendida e registre o que aconteceu durante o cuidado.',
       },
       {
-        titulo: 'Turno e Diário',
+        ...casos,
         texto:
-          'Dentro do caso, "Meu turno" abre, registra e encerra o plantão. O Diário guarda a evolução; o que a família vê é publicado à parte.',
+          'Abra a ficha da pessoa para consultar o plano e registrar a evolução no Diário. Em Meu turno, você abre e encerra o plantão.',
       },
+      agenda,
+      fila,
+      avisos,
+      busca,
+      ajuda,
     ],
-    primeiraAcao: { rotulo: 'Ver pessoas acompanhadas', hash: '#carteira' },
+    primeiraAcao: { rotulo: 'Abrir casos', hash: '#carteira' },
   },
   financeiro: {
     titulo: 'Primeiros passos no financeiro',
+    entrada: '#administracao/financeiro/mensal',
+    pronto: '#tour-financeiro-titulo',
     passos: [
       {
+        id: 'financeiro',
+        alvo: '.administracao-cabecalho:has(#tour-financeiro-titulo)',
+        titulo: 'Financeiro do cuidado',
+        texto:
+          'No fechamento do mês, confira as cobranças e os recebimentos, apure o repasse e consulte as notas fiscais.',
+      },
+      {
+        id: 'mensal',
+        alvo: '[data-tour-aba-financeiro="mensal"]',
+        titulo: 'Cobranças do mês',
+        texto:
+          'Escolha o mês, revise os turnos que serão cobrados e confira o que ainda falta receber.',
+      },
+      {
+        id: 'familias',
+        alvo: '[data-tour-aba-financeiro="familias"]',
+        titulo: 'Extrato da família',
+        texto: 'Escolha a família para consultar cobranças e registrar o que foi recebido.',
+      },
+      {
+        id: 'valores',
+        alvo: '[data-tour-aba-financeiro="valores"]',
         titulo: 'Valor por turno',
         texto:
-          'Defina o valor acordado de cada profissional, com vigência. Ele alimenta a apuração.',
+          'Consulte quanto cada profissional recebe por turno. Se o valor mudar, registre o novo com a data em que começa a valer.',
       },
       {
+        id: 'despesas',
+        alvo: '[data-tour-aba-financeiro="despesas"]',
         titulo: 'Despesas do caso',
         texto:
-          'Registre despesas com comprovante. Correções ficam no histórico, sem apagar o original.',
+          'Registre despesas do cuidado e inclua o comprovante. O histórico guarda as correções.',
       },
       {
+        id: 'apuracao',
+        alvo: '[data-tour-aba-financeiro="apuracao"]',
         titulo: 'Apuração',
         texto:
-          'A apuração soma turnos encerrados por profissional no período. Sua conta não abre dados clínicos.',
+          'Escolha o profissional e o período. A apuração soma os turnos encerrados para calcular o pagamento.',
       },
+      {
+        id: 'notas',
+        alvo: '[data-tour-aba-financeiro="notas-fiscais"]',
+        titulo: 'Notas fiscais',
+        texto: 'Consulte e registre as notas fiscais das cobranças.',
+      },
+      ajuda,
     ],
-    primeiraAcao: { rotulo: 'Abrir o valor por turno', hash: '#administracao/financeiro/valores' },
+    primeiraAcao: { rotulo: 'Ver cobranças do mês', hash: '#administracao/financeiro/mensal' },
   },
   familia: {
     titulo: 'Boas-vindas ao acompanhamento',
+    entrada: '',
+    pronto:
+      '.portal-familia-acolhimento, #list-empty, #list-status[data-tone=error], #patients-body',
     passos: [
       {
-        titulo: 'Tudo sobre o cuidado, num só lugar',
+        id: 'acompanhamento',
+        alvo: '#nav-carteira',
+        titulo: 'Meu acompanhamento',
         texto:
-          'Aqui você acompanha o dia a dia de quem você ama: atualizações, orientações e documentos que a equipe compartilha com você.',
+          'Aqui você acompanha o cuidado de quem você ama e vê o que a equipe compartilha com você.',
       },
       {
-        titulo: 'Os avisos chegam aqui',
-        texto:
-          'Quando a equipe responde a um relato ou compartilha algo novo, um aviso aparece no sino. Nada é enviado fora do aplicativo.',
+        id: 'relatar',
+        alvo: '[data-atalho-do-portal][href$="/diario"]',
+        titulo: 'Relatar no Diário',
+        texto: 'Conte à equipe algo que você observou no dia a dia do cuidado.',
       },
       {
-        titulo: 'Conte o que você observa',
-        texto:
-          'Em "Relatar no Diário" você conta quando e o que aconteceu, e a coordenação vai ler.',
+        id: 'documentos',
+        alvo: '[data-atalho-do-portal][href$="/documentos"], #nav-documentos',
+        titulo: 'Documentos',
+        texto: 'Encontre os documentos que a equipe disponibilizou para você.',
       },
       {
-        titulo: 'Dúvidas? Estamos por perto',
-        texto:
-          'Em "Como funciona" você encontra como pedir ajuda e pode rever estes passos quando quiser.',
+        id: 'agenda',
+        alvo: '[data-atalho-do-portal][href$="/agenda-familiar"], section[aria-labelledby="portal-agenda"]',
+        titulo: 'Agenda',
+        texto: 'Veja os próximos compromissos que a equipe compartilhou com você.',
       },
+      {
+        id: 'plano',
+        alvo: '#portal-plano, #nav-plano',
+        titulo: 'Plano de cuidado',
+        texto: 'Acompanhe os objetivos que a equipe compartilhou com você.',
+      },
+      {
+        id: 'atualizacoes',
+        alvo: 'section[aria-labelledby="portal-atualizacoes"]',
+        titulo: 'Atualizações do cuidado',
+        texto: 'Leia o que a equipe publicou sobre o cuidado em ordem de data.',
+      },
+      {
+        id: 'avisos',
+        alvo: '.avisos-familia-sino',
+        titulo: 'Avisos',
+        texto: 'Abra Avisos para ler as respostas e novidades da equipe.',
+      },
+      ajuda,
     ],
     primeiraAcao: { rotulo: 'Começar' },
   },

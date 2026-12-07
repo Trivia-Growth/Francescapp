@@ -1,6 +1,6 @@
 # Estado — usabilidade-primeiro-uso
 
-Item Orca 34 do relatório de primeiro uso. Base da avaliação em `8160a179` e PR sincronizado com `17892b21`, incluindo o reparo da bancada local (#303). A frente paralela do tour segue separada. A autorização existente permanece como contrato.
+Item Orca 34 do relatório de primeiro uso. Base da avaliação em `8160a179` e PR sincronizado com `224e3161`, incluindo o reparo da bancada local (#303) e a integração da frente do tour (#295). A frente paralela do tour segue separada. A autorização existente permanece como contrato.
 
 ## PR #297
 
@@ -25,3 +25,4 @@ A implementação cobre o catálogo com as 27 dicas e as superfícies sob esta f
 - O Vitest do HEAD anterior passou 1052/1053, com timeout de 5 s no cenário integrado do Plano. A prova focal completa do arquivo passou 5/5 após ajustar o limite do cenário de integração a 15 s, mantendo suas asserções.
 - A primeira ativação encontrou seletores desatualizados no Cadastro e na navegação e um botão de Meu turno 0,94 px atrás da barra fixa a 320 px. O Chromium passou 7/7 nas provas focais após corrigir as referências e o espaçamento. A Agenda passou 21/21 no Vitest focal com a semana da fixture fixada e a espera da montagem do painel ajustada.
 - Após integrar o #303, `pnpm run verificar:banco --todos` aprovou 178/180 suítes e o ensaio sobre o esquema de produção com 87 arquivos, incluindo 272 verificações de paridade de RLS. A cadeia histórica teve a falha esperada. A outra falha foi a resolução do pacote local de contratos no checkout descartável, corrigida nesse checkout para a prova focal. As três suítes que exigem a stack local ou Deno foram puladas e a prova de banco da CI segue conforme a decisão da coordenação.
+- A rodada `47734747102` da CI aprovou `verificar-ativacao` e `verificar-banco` em `c52048b1`. O Chromium local aprovou 282 cenários e pulou 14 destinados a capturas e aprovação visual. O reteste de Acompanhamento do caso passou 1/1 e completou 179/180 suítes locais, além da falha esperada. A integração posterior de #295 preserva os alvos do tour na Central e no Financeiro e reaproveita o relógio fixo de Agenda que já veio da main.
