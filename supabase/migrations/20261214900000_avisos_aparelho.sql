@@ -44,6 +44,8 @@ values (gen_random_uuid(), 'ffcm.avisos_aparelho.ativo', 'false'::jsonb, 'boolea
 on conflict (chave) do nothing;
 
 create role ffcmapp_avisos_aparelho_owner nologin nosuperuser nocreatedb nocreaterole noinherit nobypassrls;
+-- Dono só da RPC da pessoa: a RLS dele só enxerga as inscrições de `auth_privado.uid()`.
+create role ffcmapp_avisos_aparelho_api_owner nologin nosuperuser nocreatedb nocreaterole noinherit nobypassrls;
 -- O envio da Edge assume este papel com SET LOCAL ROLE: só reserva a fila e limpa inscrição vencida.
 create role ffcmapp_avisos_aparelho_executor nologin nosuperuser nocreatedb nocreaterole noinherit nobypassrls;
 grant ffcmapp_avisos_aparelho_owner to current_user with inherit false, set true granted by current_user;
@@ -116,11 +118,21 @@ grant select (compromisso_id, versao, inicio, fim, audiencia, situacao)
 grant select (id, paciente_id, profissional_usuario_id, aberto_em, situacao) on cadastro.turno
   to ffcmapp_avisos_aparelho_owner;
 grant select (chave, valor) on identidade.configuracao_sistema to ffcmapp_avisos_aparelho_owner;
+grant ffcmapp_avisos_aparelho_api_owner to current_user with inherit false, set true granted by current_user;
+grant usage on schema api, public, identidade, operacao, auditoria, auth_privado, bloqueios_auth
+  to ffcmapp_avisos_aparelho_api_owner;
+grant create on schema api to ffcmapp_avisos_aparelho_api_owner;
+grant execute on function auth_privado.uid(), auth_privado.jwt(), auth_privado.sessoes(),
+  bloqueios_auth.travar(uuid, uuid) to ffcmapp_avisos_aparelho_api_owner;
+grant select, insert, update (p256dh, segredo), delete on identidade.inscricao_aparelho
+  to ffcmapp_avisos_aparelho_api_owner;
+grant select (id, perfil, ativo) on public.usuario to ffcmapp_avisos_aparelho_api_owner;
+grant select (chave, valor) on identidade.configuracao_sistema to ffcmapp_avisos_aparelho_api_owner;
 grant insert (id, ator_usuario_id, operador_restrito, acao, tipo_objeto, objeto_id, resultado, request_id)
-  on auditoria.evento to ffcmapp_avisos_aparelho_owner;
+  on auditoria.evento to ffcmapp_avisos_aparelho_api_owner;
 
--- As funções desta fatia leem as inscrições e a fila de todos para entregar; quem chama pela
--- API só alcança as próprias linhas (as funções `api.` filtram por `auth_privado.uid()`).
+-- As funções internas desta fatia (triggers, varredura, reserva) leem as inscrições e a fila de
+-- todos para entregar. A RPC da pessoa tem outro dono, com RLS só das próprias linhas.
 create policy avisos_aparelho_inscricao on identidade.inscricao_aparelho for all to ffcmapp_avisos_aparelho_owner
   using (true) with check (exists (select 1 from public.usuario u where u.id = usuario_id and u.ativo));
 create policy avisos_aparelho_fila on operacao.aviso_aparelho_fila for all to ffcmapp_avisos_aparelho_owner
@@ -145,7 +157,17 @@ create policy avisos_aparelho_config on identidade.configuracao_sistema for sele
   using (chave in ('ffcm.avisos_aparelho.ativo', 'ffcm.portal_familia.ativo', 'ffcm.diario.ativo',
     'ffcm.relatorio_mensal.ativo', 'ffcm.agenda_caso.ativo', 'ffcm.turno.duracao_padrao_minutos',
     'ffcm.turno.tolerancia_atraso_minutos'));
-create policy avisos_aparelho_auditoria on auditoria.evento for insert to ffcmapp_avisos_aparelho_owner
+-- RLS da RPC: a pessoa só alcança as próprias inscrições, a própria conta e o interruptor.
+create policy avisos_aparelho_inscricao_propria on identidade.inscricao_aparelho for all
+  to ffcmapp_avisos_aparelho_api_owner
+  using (usuario_id = (select auth_privado.uid()))
+  with check (usuario_id = (select auth_privado.uid())
+    and exists (select 1 from public.usuario u where u.id = usuario_id and u.ativo));
+create policy avisos_aparelho_api_usuario on public.usuario for select to ffcmapp_avisos_aparelho_api_owner
+  using (id = (select auth_privado.uid()));
+create policy avisos_aparelho_api_config on identidade.configuracao_sistema for select
+  to ffcmapp_avisos_aparelho_api_owner using (chave = 'ffcm.avisos_aparelho.ativo');
+create policy avisos_aparelho_auditoria on auditoria.evento for insert to ffcmapp_avisos_aparelho_api_owner
   with check (tipo_objeto = 'usuario' and acao = 'api.avisos_aparelho'
     and ((ator_usuario_id = (select auth_privado.uid()) and operador_restrito is null)
       or (ator_usuario_id is null and operador_restrito = 'sistema.auth_nativo' and resultado = 'negado')));
@@ -263,7 +285,7 @@ language sql security definer set search_path = '' as $$
   delete from identidade.inscricao_aparelho where endpoint = p_endpoint and usuario_id <> p_usuario
 $$;
 revoke all on function identidade.inscricao_aparelho_liberar(text, uuid) from public, anon, authenticated, service_role;
-grant execute on function identidade.inscricao_aparelho_liberar(text, uuid) to ffcmapp_avisos_aparelho_owner;
+grant execute on function identidade.inscricao_aparelho_liberar(text, uuid) to ffcmapp_avisos_aparelho_api_owner;
 
 set local role ffcmapp_avisos_aparelho_owner;
 
@@ -495,6 +517,27 @@ language sql volatile security definer set search_path = '' set row_security = o
   ) select count(*)::integer from removidas
 $$;
 
+revoke all on function operacao.avisos_aparelho_perfil(text), operacao.avisos_aparelho_ligado(text[]),
+  operacao.avisos_aparelho_enfileirar(uuid, text, text, uuid, text), operacao.avisos_aparelho_diario(),
+  operacao.avisos_aparelho_relatorio(), operacao.avisos_aparelho_compromisso(),
+  operacao.avisos_aparelho_tarefa(), operacao.avisos_aparelho_conta(), operacao.avisos_aparelho_varrer(),
+  operacao.avisos_aparelho_resumo_diario(), operacao.avisos_aparelho_reservar(integer),
+  operacao.avisos_aparelho_vencidas(uuid[]) from public, anon, authenticated, service_role;
+grant execute on function operacao.avisos_aparelho_ligado(text[]) to ffcmapp_avisos_aparelho_api_owner;
+grant execute on function operacao.avisos_aparelho_reservar(integer), operacao.avisos_aparelho_vencidas(uuid[])
+  to ffcmapp_avisos_aparelho_executor;
+-- O migrador agenda a varredura e o resumo (migration seguinte) e cria os triggers abaixo.
+do $$ begin
+  execute format('grant execute on function operacao.avisos_aparelho_varrer(), '
+    || 'operacao.avisos_aparelho_resumo_diario(), operacao.avisos_aparelho_diario(), '
+    || 'operacao.avisos_aparelho_relatorio(), operacao.avisos_aparelho_compromisso(), '
+    || 'operacao.avisos_aparelho_tarefa(), operacao.avisos_aparelho_conta() to %I',
+    current_setting('ffcmapp.avisos_aparelho_migrador'));
+end $$;
+
+select set_config('role', current_setting('ffcmapp.avisos_aparelho_migrador'), true);
+set local role ffcmapp_avisos_aparelho_api_owner;
+
 -- API da própria pessoa: consultar se está ligado, inscrever este aparelho e desligá-lo.
 create function api.avisos_aparelho(
   p_sessao_id uuid, p_request_id uuid, p_acao text, p_inscricao jsonb default null
@@ -576,25 +619,8 @@ begin
   return jsonb_build_object('ativo', ligado and perfil in ('familia', 'profissional', 'administrador'),
     'inscrito', inscrito);
 end $$;
-
-revoke all on function operacao.avisos_aparelho_perfil(text), operacao.avisos_aparelho_ligado(text[]),
-  operacao.avisos_aparelho_enfileirar(uuid, text, text, uuid, text), operacao.avisos_aparelho_diario(),
-  operacao.avisos_aparelho_relatorio(), operacao.avisos_aparelho_compromisso(),
-  operacao.avisos_aparelho_tarefa(), operacao.avisos_aparelho_conta(), operacao.avisos_aparelho_varrer(),
-  operacao.avisos_aparelho_resumo_diario(), operacao.avisos_aparelho_reservar(integer),
-  operacao.avisos_aparelho_vencidas(uuid[]), api.avisos_aparelho(uuid, uuid, text, jsonb)
-  from public, anon, authenticated, service_role;
+revoke all on function api.avisos_aparelho(uuid, uuid, text, jsonb) from public, anon, authenticated, service_role;
 grant execute on function api.avisos_aparelho(uuid, uuid, text, jsonb) to authenticated;
-grant execute on function operacao.avisos_aparelho_reservar(integer), operacao.avisos_aparelho_vencidas(uuid[])
-  to ffcmapp_avisos_aparelho_executor;
--- O migrador agenda a varredura e o resumo (migration seguinte) e cria os triggers abaixo.
-do $$ begin
-  execute format('grant execute on function operacao.avisos_aparelho_varrer(), '
-    || 'operacao.avisos_aparelho_resumo_diario(), operacao.avisos_aparelho_diario(), '
-    || 'operacao.avisos_aparelho_relatorio(), operacao.avisos_aparelho_compromisso(), '
-    || 'operacao.avisos_aparelho_tarefa(), operacao.avisos_aparelho_conta() to %I',
-    current_setting('ffcmapp.avisos_aparelho_migrador'));
-end $$;
 
 select set_config('role', current_setting('ffcmapp.avisos_aparelho_migrador'), true);
 
@@ -614,5 +640,7 @@ create trigger avisos_aparelho_conta after update of ativo on public.usuario
   for each row execute function operacao.avisos_aparelho_conta();
 
 revoke create on schema api, operacao from ffcmapp_avisos_aparelho_owner;
+revoke create on schema api from ffcmapp_avisos_aparelho_api_owner;
 revoke ffcmapp_avisos_aparelho_owner from current_user granted by current_user;
+revoke ffcmapp_avisos_aparelho_api_owner from current_user granted by current_user;
 commit;

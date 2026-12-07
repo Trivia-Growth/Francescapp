@@ -109,7 +109,12 @@ begin
     or has_function_privilege('ffcmapp_avisos_aparelho_executor', 'api.avisos_aparelho(uuid,uuid,text,jsonb)', 'execute')
     or not has_function_privilege('ffcmapp_avisos_aparelho_executor', 'operacao.avisos_aparelho_reservar(integer)', 'execute')
     or exists (select 1 from pg_auth_members m join pg_roles r on r.oid = m.roleid
-      where r.rolname in ('ffcmapp_avisos_aparelho_owner', 'ffcmapp_avisos_aparelho_executor'))
+      where r.rolname in ('ffcmapp_avisos_aparelho_owner', 'ffcmapp_avisos_aparelho_executor',
+        'ffcmapp_avisos_aparelho_api_owner'))
+    or has_column_privilege('ffcmapp_avisos_aparelho_api_owner', 'public.usuario', 'ativo', 'update')
+    or has_table_privilege('ffcmapp_avisos_aparelho_api_owner', 'operacao.aviso_aparelho_fila', 'select,insert,update,delete')
+    or has_function_privilege('ffcmapp_avisos_aparelho_api_owner', 'operacao.avisos_aparelho_reservar(integer)', 'execute')
+    or has_schema_privilege('ffcmapp_avisos_aparelho_api_owner', 'api', 'CREATE')
     or has_column_privilege('ffcmapp_avisos_aparelho_owner', 'public.usuario', 'ativo', 'update')
     or has_schema_privilege('ffcmapp_avisos_aparelho_owner', 'operacao', 'CREATE')
     or has_schema_privilege('ffcmapp_central_atencao_owner', 'operacao', 'CREATE')
@@ -171,6 +176,24 @@ begin
     or pg_temp.aparelho(prof, sid_prof, 'inscrever', pg_temp.inscricao(e_prof))->>'inscrito' <> 'true'
     or pg_temp.aparelho(admin, sid_admin, 'inscrever', pg_temp.inscricao(e_admin))->>'inscrito' <> 'true'
   then raise exception 'INSCRICAO_PROPRIA_FALHOU'; end if;
+  -- RLS do dono da RPC: com a identidade da Família, só as linhas dela existem; apagar a de outra
+  -- pessoa não alcança nada, e gravar em nome de outra pessoa é recusado.
+  perform public.acessos_claims_fixture(familia, sid_familia, 'password');
+  set local role ffcmapp_avisos_aparelho_api_owner;
+  if exists (select 1 from identidade.inscricao_aparelho where usuario_id <> familia)
+    or not exists (select 1 from identidade.inscricao_aparelho where usuario_id = familia)
+  then reset role; raise exception 'RLS_INSCRICAO_ALHEIA_VISIVEL'; end if;
+  delete from identidade.inscricao_aparelho where endpoint = e_cm;
+  begin
+    insert into identidade.inscricao_aparelho (usuario_id, endpoint, p256dh, segredo)
+      values (cm, 'https://fcm.googleapis.com/fcm/send/forjado', 'B' || repeat('A', 86), repeat('Q', 22));
+    reset role;
+    raise exception 'RLS_INSCREVEU_EM_NOME_DE_OUTRO';
+  exception when insufficient_privilege then null;
+  end;
+  reset role;
+  if not exists (select 1 from identidade.inscricao_aparelho where endpoint = e_cm) then
+    raise exception 'RLS_APAGOU_ALHEIA'; end if;
   -- RLS da API: o aparelho de outra pessoa não aparece nem sai.
   if pg_temp.aparelho(cm, sid_cm, 'consultar', jsonb_build_object('endpoint', e_familia))->>'inscrito' <> 'false'
     or pg_temp.aparelho(cm, sid_cm, 'remover', jsonb_build_object('endpoint', e_familia))->>'inscrito' <> 'false'
