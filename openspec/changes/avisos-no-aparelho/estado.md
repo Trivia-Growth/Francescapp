@@ -42,6 +42,19 @@ Segundo revisor independente, sobre `git diff 52641c2f..HEAD`: itens 1, 2, 3, 6 
 
 - 4.2 Na ativação: `pnpm run verificar:ativacao` e o roteiro "Como testar" do PR #301.
 
+## Ativação (07/12/2026)
+
+- Main integrada depois do #299 (65166b47): `sw.js` mantém a mensagem de atualização do #299 e só acrescenta `push` e `notificationclick`; `main.ts` usa o registro do #299 e acrescenta a escuta de abertura de aviso; cabeçalhos `no-cache` dos dois lados preservados no `netlify.toml`.
+- Snapshot de paridade de autenticação atualizado com `POST /api/avisos/aparelho` (mesmo contrato do tour).
+- `pnpm run verificar:pr` em `e42ebed7`: Vitest related 1483, Playwright completo 297, Deno e provas de banco afetadas; selo gravado.
+- `pnpm run verificar:ativacao` em `e42ebed7`: código 0 (Vitest; Playwright 297; os `*-postgres-local` pulados são cobertos pelo banco).
+- `pnpm run verificar:banco --todos`: 180/181 ok + 1 falha esperada já registrada; `base-producao` código 0. Provas positivas e negativas de autorização/RLS executadas.
+- `scripts/pr-pronto.sh`: PR #301 fora de draft.
+
+## Próximo passo
+
+- CI do GitHub no HEAD e teste do solicitante. O roteiro "Como testar" com push real depende dos secrets do release (bloqueador abaixo).
+
 ## Bloqueadores
 
 - Web Push real (FCM/Apple/Mozilla) não foi exercitado: só VAPID e cifra contra aparelho fictício e push simulado no service worker. Prova real exige o release (secrets, Vault, pg_net) — fora deste PR.

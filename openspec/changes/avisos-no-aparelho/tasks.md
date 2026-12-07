@@ -18,6 +18,6 @@
 
 ## 4. Fechamento
 - [x] 4.1 Revisão independente de privacidade (achados e tratamento em `estado.md`).
-- [ ] 4.2 `verificar:ativacao` e "Como testar" na ativação do PR.
-- [ ] 4.3 Quando o PR #299 (atualização do PWA) entrar, integrar a main e conferir `sw.js`.
+- [x] 4.2 `verificar:ativacao`, `verificar:pr` e `verificar:banco --todos` na ativação (roteiro com push real fica para o release).
+- [x] 4.3 Main integrada depois do #299; `sw.js` construído sobre o worker dele.
 - [ ] 4.4 Quando o PR #300 (tarefas por conta) entrar, trocar o dublê da prova SQL pela migration dele.
