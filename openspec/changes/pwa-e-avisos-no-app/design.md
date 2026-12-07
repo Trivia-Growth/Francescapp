@@ -49,7 +49,7 @@ A dispensa do aviso de instalação usa uma única chave local do navegador, com
 
 O documento e os recursos sem hash são consultados na rede antes de qualquer alternativa offline. O build gera a identidade do worker a partir dos artefatos publicados. A versão em espera aparece no aviso Nova versão disponível. Ao confirmar sem alterações pendentes, a aba solicita a ativação e recarrega após obter o novo controlador. As demais abas recebem o aviso e preservam seu trabalho.
 
-A agregadora e a função de autenticação declaram a versão mínima do front no cabeçalho `x-ffcm-versao-minima-front`. A casca lê esse número nas respostas de API existentes e tenta uma recarga por mínimo informado na próxima navegação segura. Só uma quebra de contrato exige subir o mínimo. O marcador de tentativa guarda apenas os números de versão em memória de aba.
+A agregadora e a função de autenticação declaram a versão mínima do front no cabeçalho `x-ffcm-versao-minima-front`. A casca lê esse número nas respostas de API existentes e tenta uma recarga por mínimo informado na próxima navegação segura. Só uma quebra de contrato exige subir o mínimo. O marcador de tentativa guarda apenas os números de versão no `sessionStorage` da aba.
 
 As fronteiras são o cache da mesma origem, a mensagem local do navegador e o cabeçalho da API. A classificação só guarda recursos públicos estáticos conhecidos e nunca intercepta API. O worker aceita a ação de ativar de um cliente da mesma origem. A casca valida o mínimo numérico e protege os formulários em memória, inclusive quando outra aba ativa a atualização. O worker permanece como o ponto de extensão para eventos futuros de push. Permissão, assinatura, processamento e notificação dependem de outra decisão.
 

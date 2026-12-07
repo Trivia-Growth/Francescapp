@@ -8,4 +8,10 @@ Fatia do guia solicitada em 06/12/2026, base `8160a179` de `origin/main`. Entreg
 
 `pnpm run build:web` e `pnpm run verificar:pwa` passaram. O Chromium carregou o manifesto existente com `FFCMApp`, `start_url: /`, `display: standalone` e ícones PNG nas dimensões declaradas. O worker controlou a página sob CSP/Trusted Types e guardou 22 arquivos estáticos após a consulta autenticada, sem cache de `/api/`. A casca abriu sem rede. Manifesto e worker dispensaram alterações.
 
-**Próximo passo.** Tarefa 1.8 de atualização em andamento em `codex/atualizacao-pwa`, base `ba220f2a`. Cabeçalho de versão mínima confirmado pela coordenação em 06/12/2026. As provas em iPhone e Android físicos da mudança PWA continuam pendentes.
+**Tarefa 1.8 entregue no PR #299, base `ba220f2a`.** O HTML usa rede primeiro, os assets com hash podem usar cache primeiro e a ativação descarta caches anteriores da casca. A publicação gera um worker próprio. A nova versão espera o comando de uma aba, que só recarrega quando o trabalho local estiver protegido. Uma aba diferente recebe o aviso sem recarregar de imediato.
+
+O cabeçalho `x-ffcm-versao-minima-front`, confirmado pela coordenação, acompanha as respostas da agregadora e do Auth. O cliente lê o mínimo nas respostas existentes e limita a recarga na próxima navegação segura a uma tentativa por par de versões na aba. O [roteiro de release](../../../docs/processo/roteiro-release-pwa.md) cobre a ordem de publicação. O worker continua como ponto de extensão para push futuro.
+
+**Evidência.** Passaram 22 Vitest focais de casca e Edge, incluindo permissão, recusa e cookies no redirecionamento do Auth. Cinco cenários Chromium com dois builds reais passaram, incluindo rascunho em outra aba, recarga por incompatibilidade e limite contra laço. Os dois cenários de navegação passaram novamente após cobrir as mudanças de endereço da casca. `verificar:pwa` confirmou o worker sob CSP/Trusted Types e a casca offline com 23 recursos públicos e nenhum `/api/` em cache. Capturas 390/1440 em `test-results/atualizacao-pwa/` no worktree.
+
+**Próximo passo.** Gates de ativação e CI do PR #299. Continuam abertas as provas da mudança maior em iPhone e Android físicos.

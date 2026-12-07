@@ -1,4 +1,6 @@
 import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwind from '@tailwindcss/vite';
@@ -70,10 +72,52 @@ function aberturaAntecipada(): Plugin {
   };
 }
 
+/** O navegador compara o script do worker byte a byte, mesmo quando só mudou o frontend. */
+function workerPorBuild(): Plugin {
+  const ler = (arquivo: string) => readFileSync(new URL(arquivo, import.meta.url), 'utf8');
+  return {
+    name: 'ffcm-worker-por-build',
+    apply: 'build',
+    generateBundle: {
+      order: 'post',
+      handler(_, arquivos) {
+        const worker = ler('./public/sw.js');
+        const nomes = Object.keys(arquivos).sort();
+        const html = arquivos['index.html'];
+        if (html?.type !== 'asset' || typeof html.source !== 'string')
+          throw new Error('Casca HTML ausente do build.');
+        const recursos = [
+          ...new Set(
+            Array.from(html.source.matchAll(/(?:href|src)="(\/assets\/[^"]+)"/g), (m) => m[1]),
+          ),
+        ];
+        const id = createHash('sha256')
+          .update(
+            JSON.stringify([
+              process.env.DEPLOY_ID,
+              worker,
+              ler('./public/casca-regras.js'),
+              nomes,
+              html.source,
+            ]),
+          )
+          .digest('hex')
+          .slice(0, 20);
+        this.emitFile({
+          type: 'asset',
+          fileName: 'sw.js',
+          source: `self.FFCM_BUILD = ${JSON.stringify(id)};\nself.FFCM_RECURSOS_BUILD = ${JSON.stringify(recursos)};\n${worker}`,
+        });
+      },
+    },
+  };
+}
+
 /* A aplicação continua servida de `web/index.html`; o que muda é que o empacotador passa a
  * entender JSX e a compilar as utilitárias. */
 export default defineConfig({
-  plugins: [react(), tailwind(), cspDeDesenvolvimento(), aberturaAntecipada()],
+  plugins: [react(), tailwind(), cspDeDesenvolvimento(), aberturaAntecipada(), workerPorBuild()],
+  define: { __FFCM_VERSAO_FRONT__: '1' },
   // `zod` passa por `zod-configurado.ts`, que liga `jitless` antes de qualquer contrato existir.
   resolve: {
     alias: [

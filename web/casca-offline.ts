@@ -97,11 +97,16 @@ function enderecoConfiavel(janela: Window & { trustedTypes?: RegistroTrustedType
 export async function registrarCascaOffline(
   navegador: Navigator = navigator,
   janela: Window & { trustedTypes?: RegistroTrustedTypes } = globalThis as never,
+  aoRegistrar?: (registro: ServiceWorkerRegistration) => void,
 ): Promise<ResultadoRegistro> {
   const container = (navegador as Partial<Navigator>).serviceWorker;
   if (!container || typeof container.register !== 'function') return 'sem-suporte';
   try {
-    await container.register(enderecoConfiavel(janela), { scope: '/' });
+    const registro = await container.register(enderecoConfiavel(janela), {
+      scope: '/',
+      updateViaCache: 'none',
+    });
+    if (registro) aoRegistrar?.(registro);
     return 'registrada';
   } catch {
     return 'falhou';

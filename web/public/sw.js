@@ -21,3 +21,15 @@ self.addEventListener('activate', (evento) => {
 self.addEventListener('fetch', (evento) => {
   regras.tratarFetch(self, evento);
 });
+
+self.addEventListener('message', (evento) => {
+  if (
+    evento.data === 'ATIVAR_NOVA_CASCA' &&
+    evento.origin === self.location.origin &&
+    evento.source?.type === 'window'
+  )
+    evento.waitUntil(self.skipWaiting());
+});
+
+// Eventos de push pertencem a este worker. Assinatura, payload e notificação
+// só entram quando a capacidade for aprovada e tiver seu próprio contrato.
