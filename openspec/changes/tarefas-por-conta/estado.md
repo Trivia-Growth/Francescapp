@@ -4,7 +4,7 @@
 
 ## Onde está
 
-As tarefas 1 a 4 estão concluídas (inclusive a conversão sem texto, 3b). Falta a ativação (tarefa 5). PR #300 em draft.
+As tarefas 1 a 4 estão concluídas, inclusive a conversão sem texto (3b). O PR #300 foi ativado em 07/12/2026; falta a CI verde.
 
 ## Última tarefa concluída
 
@@ -40,9 +40,15 @@ As tarefas 1 a 4 estão concluídas (inclusive a conversão sem texto, 3b). Falt
   - As expectativas de `tela_ficha_matriz_producao` e `tela_ficha_producao` foram atualizadas para a decisão (a): a Administradora lê tarefas com evento `permitido`.
   - `scripts/local/base-producao.sh` (todas as migrations novas e todas as provas `*_producao`) saiu com código 0.
 
+- Ativação (07/12/2026, HEAD `0c9d06c4`, main integrada até o #298). A migration foi renumerada para `20261214900000` porque o #298 entrou com `20261214800000_tela_lista.sql`; `verificar:migrations` confirma versões únicas e em ordem.
+  - `verificar:pr` gravou o selo.
+  - `verificar:ativacao` saiu com código 0.
+  - `verificar:banco --todos` deu 181/182. A única falha é a esperada, da dívida da cadeia sem superusuário. Ficaram PULADAS 3 suítes que exigem a pilha (Supavisor ×2, regras de atendimento).
+  - `scripts/pr-pronto.sh 300` ativou o PR.
+
 ## Próximo passo
 
-- Ativação (tarefa 5): `verificar:pr`, `verificar:ativacao`, pr-pronto e CI.
+- CI verde e teste do solicitante. Nada aplicado em produção; vai no lote do release, com front e borda juntos (contrato estrito da conversão).
 
 ## Bloqueadores
 
