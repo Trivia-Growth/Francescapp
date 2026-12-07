@@ -495,10 +495,13 @@ try {
   }
   console.log('D. Financeiro novo (e-mail e senha): conta criada, sem casos');
 
+  // A Ana faz o primeiro acesso (código + senha): o catálogo passa a mostrar o nome dela.
+  const anaSessao = await primeiroAcesso(ana.email, 'G'.repeat(22));
+
   // ── E. CM responsável pelo Gabriel, em "Meus casos" ──
   for (const largura of [390, 1440]) {
     const { pagina, contexto, erros } = await abrir(2, largura);
-    await pagina.goto(`${origem}/#inicio`);
+    await pagina.goto(`${origem}/#home`);
     const botao = pagina.getByRole('button', { name: 'Dar acesso a alguém' });
     await expect(botao).toBeVisible({ timeout: 30_000 });
     await botao.click();
@@ -513,9 +516,11 @@ try {
       await contexto.close();
       continue;
     }
-    await dialogo
-      .getByRole('combobox', { name: /Pessoa da equipe/ })
-      .selectOption({ label: ana.nome });
+    await dialogo.getByRole('combobox', { name: /Pessoa da equipe/ }).click();
+    await pagina.getByRole('option', { name: ana.nome }).click();
+    await expect(dialogo.getByRole('combobox', { name: /Pessoa da equipe/ })).toContainText(
+      ana.nome,
+    );
     await dialogo.getByRole('button', { name: 'Continuar' }).click();
     // Só o caso que ele gere aparece.
     await expect(dialogo.getByRole('checkbox', { name: 'Gabriel Fictício' })).toBeVisible();
@@ -544,11 +549,12 @@ try {
     await expect(dialogo.getByRole('heading', { name: 'Acesso dado' })).toBeVisible({
       timeout: 30_000,
     });
-    // A área da Administração não existe para o CM (a rota cai fora dela).
+    await dialogo.getByRole('button', { name: 'Fechar' }).first().click();
+    await expect(dialogo).toHaveCount(0);
+    // A área da Administração não existe para o CM: o endereço direto não monta a tela.
     await pagina.goto(`${origem}/#administracao/dar-acesso`);
-    await expect(
-      pagina.getByRole('heading', { name: 'Dar acesso a alguém', level: 2 }),
-    ).toHaveCount(0);
+    await pagina.waitForTimeout(2_000);
+    await expect(pagina.locator('[data-tela="dar-acesso"]')).toHaveCount(0);
     assert.deepEqual(erros, []);
     await contexto.close();
   }
@@ -565,7 +571,6 @@ try {
   );
 
   // ── F. Negativas pela API com sessões reais ──
-  const anaSessao = await primeiroAcesso(ana.email, 'G'.repeat(22));
   const fabioSessao = await primeiroAcesso(fabio.email, 'H'.repeat(22));
   const cm = await equipe(2, 'I'.repeat(22));
   const antes = sql('select count(*) from cadastro.acesso_paciente');

@@ -112,6 +112,7 @@ import {
 import type { PropsHoje } from './hoje-profissional-vinculo.js';
 import { PainelMeusCasos } from './meus-casos.js';
 import { BotaoDarAcessoCm } from './dar-acesso-cm.js';
+import type { CasoEscolhido } from './dar-acesso-execucao.js';
 import { gereOCaso, type MeusCasos } from '../packages/contracts/src/meus-casos.js';
 import { type ServicoCentral, TelaCentralAdministradora } from './central-administradora.js';
 import type { OrigemFocoCarteira } from './telas/lista-pacientes.js';
@@ -4476,6 +4477,38 @@ function sondarGestaoDoCaso(
   );
 }
 
+/** FR-125: o diálogo do CM vive numa raiz própria, fora do Seu dia (que é redesenhado
+ *  quando uma mudança de acesso é confirmada). Fecha sozinho se a sessão mudar. */
+let arvoreDarAcesso: ReturnType<typeof createRoot> | null = null;
+async function abrirDarAcessoCm(
+  atual: Sessao,
+  casos: readonly CasoEscolhido[],
+  perdeuAcesso: (erro: unknown) => void,
+): Promise<void> {
+  const [{ DialogoDarAcessoCm }, { criarServicoVinculoFamiliaHttp }, { derivarIdEquipeCaso }] =
+    await Promise.all([
+      import('./dar-acesso-cm.js'),
+      import('./servico-vinculo-familia-http.js'),
+      import('./id-equipe-caso.js'),
+    ]);
+  if (sessao !== atual) return;
+  arvoreDarAcesso ??= createRoot(document.body.appendChild(document.createElement('div')));
+  const fechar = () => arvoreDarAcesso?.render(null);
+  arvoreDarAcesso.render(
+    createElement(DialogoDarAcessoCm, {
+      casosGeridos: casos,
+      api,
+      vinculoFamilia: criarServicoVinculoFamiliaHttp(identidadeAtual),
+      derivarId: derivarIdEquipeCaso,
+      acessoPerdido: (erro: unknown) => {
+        fechar();
+        perdeuAcesso(erro);
+      },
+      aoFechar: fechar,
+    }),
+  );
+}
+
 function painelMeusCasos() {
   const atual = sessao;
   if (!atual || atual.usuario.perfil !== 'profissional' || !homeEditorial) return undefined;
@@ -4492,13 +4525,7 @@ function painelMeusCasos() {
     acaoGestao: (casos) =>
       createElement(BotaoDarAcessoCm, {
         casosGeridos: casos,
-        api,
-        vinculoFamilia: async () =>
-          (await import('./servico-vinculo-familia-http.js')).criarServicoVinculoFamiliaHttp(
-            identidadeAtual,
-          ),
-        derivarId: async () => (await import('./id-equipe-caso.js')).derivarIdEquipeCaso,
-        acessoPerdido: perdeuAcesso,
+        aoAbrir: (escolhidos) => void abrirDarAcessoCm(atual, escolhidos, perdeuAcesso),
       }),
   });
 }

@@ -147,7 +147,7 @@ function Opcao({
     <label
       htmlFor={id}
       data-opcao={valor}
-      className="dar-acesso-opcao flex cursor-pointer gap-3 rounded-[12px] border border-sistema-contorno bg-sistema-superficie p-4 has-[:checked]:border-sistema-acao has-[:checked]:bg-sistema-hoje has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-sistema-foco"
+      className="dar-acesso-opcao mb-0 flex flex-nowrap cursor-pointer items-start justify-start gap-3 font-normal rounded-[12px] border border-sistema-contorno bg-sistema-superficie p-4 has-[:checked]:border-sistema-acao has-[:checked]:bg-sistema-hoje has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-sistema-foco"
     >
       <input
         id={id}

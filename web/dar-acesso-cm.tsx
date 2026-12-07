@@ -1,11 +1,12 @@
-/* Botão "Dar acesso a alguém" do CM responsável em "Meus casos" (FR-125, decisão D3).
+/* "Dar acesso a alguém" do CM responsável, a partir de "Meus casos" (FR-125, decisão D3).
  *
- * Abre o assistente num diálogo, com os casos que o servidor já confirmou como geridos
- * (titular ou substituto vigente). O assistente é carregado só quando o diálogo abre. A
- * alçada continua sendo conferida no banco em cada envio.
+ * O botão fica no painel; o diálogo, numa raiz React própria (a casca a monta). Motivo: o
+ * envio confirma mudanças de acesso, a casca redesenha o Seu dia e o painel é recriado — um
+ * diálogo dentro dele sumiria no meio do assistente. A alçada continua conferida no banco em
+ * cada envio; os casos oferecidos são os que `meus-casos` já confirmou como geridos.
  */
 import { UserPlus } from 'lucide-react';
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense } from 'react';
 import type { ClienteFFCM } from './api.js';
 import { Botao } from './componentes/ui/botao.js';
 import { Dialogo } from './componentes/ui/dialogo.js';
@@ -18,61 +19,54 @@ const AssistenteDarAcesso = lazy(async () => ({
 
 export function BotaoDarAcessoCm({
   casosGeridos,
+  aoAbrir,
+}: {
+  casosGeridos: readonly CasoEscolhido[];
+  aoAbrir(casos: readonly CasoEscolhido[]): void;
+}) {
+  if (!casosGeridos.length) return null;
+  return (
+    <Botao peso="secundario" marca="dar-acesso-cm" aoAtivar={() => aoAbrir(casosGeridos)}>
+      <UserPlus size={18} aria-hidden="true" /> Dar acesso a alguém
+    </Botao>
+  );
+}
+
+export function DialogoDarAcessoCm({
+  casosGeridos,
   api,
   vinculoFamilia,
   derivarId,
   acessoPerdido,
+  aoFechar,
 }: {
   casosGeridos: readonly CasoEscolhido[];
   api: ClienteFFCM;
-  vinculoFamilia: () => Promise<ServicoVinculoFamilia>;
-  derivarId: () => Promise<(partes: readonly string[]) => Promise<string>>;
+  vinculoFamilia: ServicoVinculoFamilia;
+  derivarId: (partes: readonly string[]) => Promise<string>;
   acessoPerdido(erro: unknown): void;
+  aoFechar(): void;
 }) {
-  const [aberto, definirAberto] = useState<{
-    derivar: (partes: readonly string[]) => Promise<string>;
-    servico: ServicoVinculoFamilia;
-  } | null>(null);
-  const [carregando, definirCarregando] = useState(false);
-  if (!casosGeridos.length) return null;
   return (
-    <>
-      <Botao
-        peso="secundario"
-        marca="dar-acesso-cm"
-        disabled={carregando}
-        aoAtivar={() => {
-          definirCarregando(true);
-          void Promise.all([derivarId(), vinculoFamilia()])
-            .then(([derivar, servico]) => definirAberto({ derivar, servico }))
-            .catch(() => undefined)
-            .finally(() => definirCarregando(false));
-        }}
-      >
-        <UserPlus size={18} aria-hidden="true" /> Dar acesso a alguém
-      </Botao>
-      <Dialogo
-        aberto={aberto !== null}
-        aoFechar={() => definirAberto(null)}
-        titulo="Dar acesso a alguém"
-        descricao="Para alguém da equipe ou da família acompanhar os casos de que você é responsável."
-        medida="conteudo"
-      >
-        {aberto ? (
-          <Suspense fallback={<output>Abrindo o assistente…</output>}>
-            <AssistenteDarAcesso
-              modo="case_manager"
-              embutido
-              api={api}
-              vinculoFamilia={aberto.servico}
-              casosGeridos={casosGeridos}
-              derivarId={aberto.derivar}
-              acessoPerdido={acessoPerdido}
-              aoFechar={() => definirAberto(null)}
-            />
-          </Suspense>
-        ) : null}
-      </Dialogo>
-    </>
+    <Dialogo
+      aberto
+      aoFechar={aoFechar}
+      titulo="Dar acesso a alguém"
+      descricao="Para alguém da equipe ou da família acompanhar os casos de que você é responsável."
+      medida="conteudo"
+    >
+      <Suspense fallback={<output>Abrindo o assistente…</output>}>
+        <AssistenteDarAcesso
+          modo="case_manager"
+          embutido
+          api={api}
+          vinculoFamilia={vinculoFamilia}
+          casosGeridos={casosGeridos}
+          derivarId={derivarId}
+          acessoPerdido={acessoPerdido}
+          aoFechar={aoFechar}
+        />
+      </Suspense>
+    </Dialogo>
   );
 }
