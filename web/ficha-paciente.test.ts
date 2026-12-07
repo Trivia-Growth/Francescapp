@@ -3,13 +3,14 @@ import { createElement, createRef, useLayoutEffect, useState } from 'react';
 import { fireEvent, render } from '@testing-library/react';
 import { secaoInicialDaFicha, TelaFicha } from './ficha.js';
 import type { Ficha } from './ficha-paciente.js';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { aguardarConfirmacao } from './confirmacao-prova.js';
 import {
   destinosPrimarios,
   hashFicha,
   iniciais,
   lerRotaFicha,
+  secaoAguardaGestao,
   type OpcoesFicha,
   type SecaoFicha,
 } from './ficha-paciente.js';
@@ -600,4 +601,20 @@ it.each([
   { perfil: 'família', secoes: ['dados', 'diario', 'documentos'], abas: [] },
 ])('abas fixas da ficha para $perfil', ({ secoes, abas }) => {
   expect(destinosPrimarios(secoes.map((id) => ({ id })))).toEqual(abas);
+});
+
+// Caderno v2, CM-04: recarregar em #paciente/<id>/equipe como CM anunciava "Você não tem
+// acesso a esta seção." antes de a gestão do caso ser confirmada, e não voltava à Equipe.
+describe('seção de gestão pedida pelo endereço', () => {
+  it.each(['equipe', 'gestao-caso', 'relatorio-mensal', 'exportacao', 'acesso-familia'])(
+    '%s espera a confirmação da gestão antes de recusar',
+    (secao) => {
+      expect(secaoAguardaGestao(secao, undefined)).toBe(true);
+      expect(secaoAguardaGestao(secao, false)).toBe(false);
+      expect(secaoAguardaGestao(secao, true)).toBe(false);
+    },
+  );
+  it('seção que não é de gestão recusa na hora', () => {
+    expect(secaoAguardaGestao('cadastro', undefined)).toBe(false);
+  });
 });

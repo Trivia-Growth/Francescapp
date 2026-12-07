@@ -134,6 +134,22 @@ const SECOES_CONHECIDAS = new Set([
 ]);
 export const ACESSO_NEGADO_SECAO = 'Você não tem acesso a esta seção.';
 
+/** Seções do CM responsável (gestão do caso). Para a conta Profissional, só entram depois que
+ *  a leitura de "meus casos" confirma a gestão. */
+export const SECOES_DE_GESTAO: ReadonlySet<string> = new Set([
+  'relatorio-mensal',
+  'equipe',
+  'gestao-caso',
+  'exportacao',
+  'acesso-familia',
+]);
+
+/** Endereço direto (ou recarga) numa seção de gestão antes de a gestão ser conhecida: a recusa
+ *  espera a confirmação, e a seção abre se a conta for a gestora (caderno v2, CM-04). */
+export function secaoAguardaGestao(secao: string, gestao: boolean | undefined): boolean {
+  return gestao === undefined && SECOES_DE_GESTAO.has(secao);
+}
+
 export function secaoConhecidaDaFicha(secao: string): boolean {
   return SECOES_CONHECIDAS.has(secao);
 }
