@@ -15,7 +15,7 @@ PRs pequenos a partir de `origin/main`, todos em draft: #314 (A5), #315 (A7/A8, 
 - #325: Vitest `ficha-paciente` 29/29, `componentes/ui` 106/106; Playwright família 15/15 (bancada dev); capturas `fam01-*`, `i21-*`.
 - #326: Vitest `diario` 15/15; capturas `diario-*`.
 - #327: Vitest 52/52 (teste com `requestSubmit` falha no `index.html` anterior); sem captura (depende da casca com sessão).
-- Revisão independente (subagente, 07/12) de #314, #315, #317, #318, #322: sem bloqueio em #317/#322; achados de #314 (valor fixo e caminho de recuperação), #315 (não encerrar envio aberto de outra aba sem pedido; "não salvo" no contato), #318 (corrida com o painel de revogação), #317 (pedido só no clique comum) e #322 (mensagem só com a lista lida) corrigidos. #325, #326 e #327 ainda sem revisão independente.
+- Revisão independente (subagente, 07/12) de #314, #315, #317, #318, #322: sem bloqueio em #317/#322; achados de #314 (valor fixo e caminho de recuperação), #315 (não encerrar envio aberto de outra aba sem pedido; "não salvo" no contato), #318 (corrida com o painel de revogação), #317 (pedido só no clique comum) e #322 (mensagem só com a lista lida) corrigidos. Segunda revisão independente (07/12) de #325, #326, #327: sem bloqueio em #326/#327 (nits corrigidos); em #325 a dica não media a barra fixa e um bloco de 44rem anulava a altura dos atalhos, ambos corrigidos e medidos na bancada (dica não cobre a barra a 320 px; nenhuma palavra partida a 320/390 px).
 
 ## Última tarefa concluída
 
@@ -28,7 +28,7 @@ PRs pequenos a partir de `origin/main`, todos em draft: #314 (A5), #315 (A7/A8, 
 
 ## Próximo passo
 
-Revisão independente de #325, #326 e #327; depois ativação de cada PR (`verificar:pr`, `scripts/pr-pronto.sh`, `verificar:ativacao`, roteiro Como testar), conforme a coordenação.
+Ativação de cada PR (`verificar:pr`, `scripts/pr-pronto.sh`, `verificar:ativacao`, roteiro Como testar), conforme a coordenação.
 
 ## Bloqueadores e pendências
 
