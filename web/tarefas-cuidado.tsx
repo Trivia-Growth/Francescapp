@@ -34,6 +34,10 @@ import type {
   RegistroTarefaCuidado as RegistroTarefa,
   TarefaCuidado,
 } from '../packages/contracts/src/tarefa-cuidado.js';
+import type {
+  AtribuirTarefa,
+  ResponsaveisTarefas,
+} from '../packages/contracts/src/tarefa-atribuicao.js';
 import type { criarCicloTarefaCuidado } from './ciclo-tarefa-cuidado.js';
 import { confirmar, confirmarDescarte } from './confirmacao.js';
 import { FalhaApi, exigeNovoAcesso, mensagemFalha, resultadoIncerto } from './api.js';
@@ -65,7 +69,99 @@ export type ServicoTarefasCuidado = {
     chave: string,
     tarefa: TarefaCuidado,
   ): Promise<void>;
+  /** Responsável por conta (06/12/2026). Ausente: a tela mostra só o texto antigo. */
+  responsaveis?: {
+    consultar(pacienteId: string, sinal?: AbortSignal): Promise<ResponsaveisTarefas>;
+    atribuir(pacienteId: string, entrada: AtribuirTarefa): Promise<ResponsaveisTarefas>;
+  };
 };
+
+/** O que a tarefa mostra como responsável: a conta atribuída; sem ela, o texto das tarefas
+ * antigas, exatamente como foi escrito; sem nenhum dos dois, que ainda não há responsável. */
+function rotuloResponsavel(
+  registro: RegistroTarefa,
+  responsaveis: ResponsaveisTarefas | null,
+): string {
+  const atribuicao = responsaveis?.atribuicoes.find(
+    (item) => item.tarefa_id === registro.tarefa_id,
+  );
+  if (atribuicao) {
+    const nome =
+      responsaveis?.contas.find((conta) => conta.id === atribuicao.responsavel_usuario_id)?.nome ??
+      'Conta da equipe';
+    return atribuicao.com_acesso ? nome : `${nome} (sem acesso ao caso)`;
+  }
+  return registro.tarefa.responsavel ?? 'Sem responsável';
+}
+
+function AtribuirResponsavel({
+  registro,
+  responsaveis,
+  travado,
+  aoAtribuir,
+}: {
+  registro: RegistroTarefa;
+  responsaveis: ResponsaveisTarefas;
+  travado: boolean;
+  aoAtribuir: (responsavelId: string, versao: number) => Promise<string | null>;
+}) {
+  const atual = responsaveis.atribuicoes.find((item) => item.tarefa_id === registro.tarefa_id);
+  const elegiveis = responsaveis.contas.filter((conta) => conta.elegivel);
+  const [escolhido, definirEscolhido] = useState(atual?.responsavel_usuario_id ?? '');
+  const [ocupado, definirOcupado] = useState(false);
+  const [status, definirStatus] = useState('');
+  const id = `atribuir-${registro.tarefa_id}`;
+  if (!elegiveis.length)
+    return (
+      <p className="m-0 text-(length:--texto-1) text-texto-suave">
+        Nenhuma conta da equipe com acesso ao caso para atribuir.
+      </p>
+    );
+  return (
+    <Formulario
+      aoEnviar={() => {
+        if (!escolhido || ocupado) return;
+        definirOcupado(true);
+        definirStatus('Atribuindo responsável…');
+        void aoAtribuir(escolhido, atual?.versao ?? 0).then((falha) => {
+          definirOcupado(false);
+          definirStatus(falha ?? 'Responsável atribuído.');
+        });
+      }}
+      className="m-0 grid min-w-0 gap-sistema-2"
+    >
+      <SelecaoAprimorada
+        id={id}
+        rotulo="Responsável (conta da equipe)"
+        value={escolhido}
+        disabled={travado || ocupado}
+        onChange={(evento) => definirEscolhido(evento.currentTarget.value)}
+      >
+        <option value="">Selecione</option>
+        {elegiveis.map((conta) => (
+          <option key={conta.id} value={conta.id}>
+            {conta.nome ?? 'Conta da equipe'}
+          </option>
+        ))}
+      </SelecaoAprimorada>
+      <div>
+        <Botao
+          tipo="submit"
+          peso="secundario"
+          disabled={travado || ocupado || !escolhido || escolhido === atual?.responsavel_usuario_id}
+          aria-busy={ocupado || undefined}
+        >
+          {atual ? 'Trocar responsável' : 'Atribuir responsável'}
+          {ocupado ? <Indicador /> : null}
+        </Botao>
+      </div>
+      {/* biome-ignore lint/a11y/useSemanticElements: idem. */}
+      <p role="status" className="m-0 text-(length:--texto-1) text-texto-suave">
+        {status}
+      </p>
+    </Formulario>
+  );
+}
 
 const ESTADOS: Record<RegistroTarefa['tarefa']['estado'], string> = {
   pendente: 'Pendente',
@@ -96,7 +192,8 @@ const classeCartao =
 
 type ValoresTarefa = {
   descricao: string;
-  responsavel: string;
+  /** Texto das tarefas antigas, mantido como está ao editar; tarefas novas não o têm. */
+  responsavel?: string;
   prazo: string;
   prioridade: RegistroTarefa['tarefa']['prioridade'];
   estado?: RegistroTarefa['tarefa']['estado'];
@@ -141,7 +238,7 @@ function FormularioTarefa({
   status: string;
   onDirty: () => void;
   /** Mensagem de validação LOCAL de campo — mesmo canal de status que o envio usa, mas
-   *  escrita aqui porque só o formulário sabe se descrição/responsável/prazo/prioridade
+   *  escrita aqui porque só o formulário sabe se descrição/prazo/prioridade
    *  estão preenchidos. */
   aoMudarStatus: (texto: string) => void;
   onValidado: (tarefa: TarefaCuidado) => void;
@@ -149,17 +246,16 @@ function FormularioTarefa({
 }) {
   function enviar(formulario: HTMLFormElement) {
     const descricao = valorDe(formulario, 'descricao').trim();
-    const responsavel = valorDe(formulario, 'responsavel').trim();
+    const responsavel = valoresIniciais.responsavel;
     const prazo = valorDe(formulario, 'prazo');
     const prioridade = valorDe(formulario, 'prioridade');
-    if (!descricao || !responsavel || !prazo || !Object.hasOwn(PRIORIDADES, prioridade)) {
-      aoMudarStatus('Preencha descrição, responsável, prazo e prioridade.');
+    if (!descricao || !prazo || !Object.hasOwn(PRIORIDADES, prioridade)) {
+      aoMudarStatus('Preencha descrição, prazo e prioridade.');
       return;
     }
     if (!mostrarEstado) {
       onValidado({
         descricao,
-        responsavel,
         prazo,
         prioridade: prioridade as TarefaCuidado['prioridade'],
         estado: 'pendente',
@@ -176,7 +272,7 @@ function FormularioTarefa({
     if (!Object.hasOwn(ESTADOS, estado)) return;
     onValidado({
       descricao,
-      responsavel,
+      ...(responsavel ? { responsavel } : {}),
       prazo,
       prioridade: prioridade as TarefaCuidado['prioridade'],
       estado: estado as TarefaCuidado['estado'],
@@ -205,17 +301,6 @@ function FormularioTarefa({
           maxLength={4000}
           readOnly={recuperacaoAtiva}
           defaultValue={valoresIniciais.descricao}
-          onInput={onDirty}
-        />
-        <Campo
-          id={`${idForm}-responsavel`}
-          name="responsavel"
-          rotulo="Responsável"
-          placeholder="Lara Martins"
-          required
-          maxLength={4000}
-          readOnly={recuperacaoAtiva}
-          defaultValue={valoresIniciais.responsavel}
           onInput={onDirty}
         />
         <CampoData
@@ -451,6 +536,8 @@ export function TelaTarefasCuidado({
   const [statusPorForm, definirStatusPorForm] = useState<Record<string, string>>({});
   const [filtroEstado, definirFiltroEstado] = useState('');
   const [filtroPrioridade, definirFiltroPrioridade] = useState('');
+  const [responsaveis, definirResponsaveis] = useState<ResponsaveisTarefas | null>(null);
+  const [responsaveisFalharam, definirResponsaveisFalharam] = useState(false);
 
   const servicoAtual = useRef(servico);
   servicoAtual.current = servico;
@@ -482,6 +569,20 @@ export function TelaTarefasCuidado({
     // (`useState` acima), então a atualização síncrona nem é necessária; só as
     // continuações assíncronas abaixo precisam de `flushSync`.
     definirFase({ fase: 'carregando' });
+    // O responsável por conta é complementar: se a leitura falhar, as tarefas seguem com o texto.
+    // A leitura anterior não vale para outro caso nem para a nova tentativa.
+    definirResponsaveis(null);
+    definirResponsaveisFalharam(false);
+    const porta = servicoAtual.current.responsaveis;
+    if (porta && !sugestao)
+      porta.consultar(pacienteId).then(
+        (dados) => {
+          if (valida) flushSync(() => definirResponsaveis(dados));
+        },
+        (erro: unknown) => {
+          if (valida && !descartarAcesso(erro)) flushSync(() => definirResponsaveisFalharam(true));
+        },
+      );
     servicoAtual.current.consultarTarefas(pacienteId).then(
       (registros) => {
         if (!valida) return;
@@ -505,6 +606,31 @@ export function TelaTarefasCuidado({
       valida = false;
     };
   }, [pacienteId, tentativa, descartarAcesso, sugestao]);
+
+  const atribuir = useCallback(
+    async (tarefaId: string, responsavelId: string, versao: number): Promise<string | null> => {
+      const porta = servicoAtual.current.responsaveis;
+      if (!porta) return 'Atribuição indisponível.';
+      try {
+        const dados = await porta.atribuir(pacienteId, {
+          tarefa_id: tarefaId,
+          versao,
+          responsavel_usuario_id: responsavelId,
+        });
+        flushSync(() => definirResponsaveis(dados));
+        return null;
+      } catch (erro) {
+        if (descartarAcesso(erro)) return null;
+        if (erro instanceof FalhaApi && erro.codigo === 'conflito_versao') {
+          const dados = await porta.consultar(pacienteId).catch(() => null);
+          if (dados) flushSync(() => definirResponsaveis(dados));
+          return 'O responsável foi alterado por outra pessoa. Confira e tente de novo.';
+        }
+        return mensagemFalha(erro);
+      }
+    },
+    [pacienteId, descartarAcesso],
+  );
 
   const marcarAlterado = useCallback((idForm: string) => {
     formulariosAlteradosRef.current.add(idForm);
@@ -673,7 +799,16 @@ export function TelaTarefasCuidado({
 
       {!servico.criarTarefa && !servico.atualizarTarefa ? (
         <p className="m-0 text-(length:--texto-1) text-texto-suave">
-          Consulta disponível. Criação e edição ainda indisponíveis.
+          {responsaveis?.pode_atribuir
+            ? 'Você consulta as tarefas e escolhe o responsável. Criar e editar fica com a equipe do caso.'
+            : 'Consulta disponível. Criação e edição ainda indisponíveis.'}
+        </p>
+      ) : null}
+
+      {responsaveisFalharam ? (
+        <p className="m-0 text-(length:--texto-1) text-texto-suave">
+          Não foi possível carregar os responsáveis por conta agora. Tente novamente para ver ou
+          atribuir.
         </p>
       ) : null}
 
@@ -695,7 +830,6 @@ export function TelaTarefasCuidado({
             validarNativo
             valoresIniciais={{
               descricao: sugestao?.descricao ?? '',
-              responsavel: '',
               prazo: '',
               prioridade: 'baixa',
             }}
@@ -778,7 +912,21 @@ export function TelaTarefasCuidado({
                 <MarcaEstado tom="contorno" className="justify-self-start">
                   {`Estado: ${ESTADOS[registro.tarefa.estado]}`}
                 </MarcaEstado>
-                <p className="m-0">{`Responsável: ${registro.tarefa.responsavel}`}</p>
+                <p className="m-0">{`Responsável: ${rotuloResponsavel(registro, responsaveis)}`}</p>
+                {!sugestao && responsaveis?.pode_atribuir ? (
+                  <AtribuirResponsavel
+                    key={`${registro.tarefa_id}:${
+                      responsaveis.atribuicoes.find((item) => item.tarefa_id === registro.tarefa_id)
+                        ?.versao ?? 0
+                    }`}
+                    registro={registro}
+                    responsaveis={responsaveis}
+                    travado={enviando !== null || recuperacaoFormId !== null}
+                    aoAtribuir={(responsavel, versao) =>
+                      atribuir(registro.tarefa_id, responsavel, versao)
+                    }
+                  />
+                ) : null}
                 <p className="m-0">{`Prazo: ${prazoCivil(registro.tarefa.prazo)}`}</p>
                 <p className="m-0">{`Prioridade: ${PRIORIDADES[registro.tarefa.prioridade]}`}</p>
                 {registro.tarefa.acaoRealizada ? (
@@ -796,7 +944,9 @@ export function TelaTarefasCuidado({
                     validarNativo={false}
                     valoresIniciais={{
                       descricao: registro.tarefa.descricao,
-                      responsavel: registro.tarefa.responsavel,
+                      ...(registro.tarefa.responsavel
+                        ? { responsavel: registro.tarefa.responsavel }
+                        : {}),
                       prazo: registro.tarefa.prazo,
                       prioridade: registro.tarefa.prioridade,
                       estado: registro.tarefa.estado,

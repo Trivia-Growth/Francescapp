@@ -50,6 +50,8 @@ export type PropsHojeProfissional = {
   }): ReactNode;
   compromissos?: readonly CompromissoDoCaso[];
   meusCasos?: ReactNode;
+  /** Tarefas atribuídas a esta conta (06/12/2026). */
+  minhasTarefas?: ReactNode;
   lembretesDeRevisao?: ReactNode;
 };
 
@@ -76,6 +78,7 @@ export function HojeProfissional({
   registro,
   compromissos,
   meusCasos,
+  minhasTarefas,
   lembretesDeRevisao,
 }: PropsHojeProfissional) {
   const [agora, definirAgora] = useState(() => new Date());
@@ -303,6 +306,7 @@ export function HojeProfissional({
           ) : null}
         </div>
       </div>
+      {minhasTarefas}
       {meusCasos}
       {lembretesDeRevisao}
     </section>

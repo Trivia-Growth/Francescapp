@@ -26,7 +26,6 @@ const entrada: ConverterDiarioTarefa = {
   motivo: 'Motivo fictício',
   data_atencao: '2026-11-18',
   encaminhamento: 'Ação fictícia',
-  responsavel: 'Profissional fictício',
   prazo: '2026-11-20',
   prioridade: 'baixa',
   area: 'Área fictícia',

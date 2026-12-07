@@ -17,10 +17,12 @@
  *  os avisos que saem para `opcoes`, reunidos em `fora()` — e as guardas do próprio
  *  protocolo, que continuam sendo regra de negócio e não desenho. */
 import type { ServicoTurnoExecucao } from './servico-turno-execucao-http.ts';
-import type {
-  RegistroExecucaoPublico,
-  CandidatoTurnoPublico,
-} from '../packages/contracts/src/turno-execucao-http.ts';
+import type { RegistroExecucaoPublico } from '../packages/contracts/src/turno-execucao-http.ts';
+import {
+  atribuirNaConversao,
+  type PortasResponsavelConversao,
+  usarContasElegiveis,
+} from './responsavel-conversao.js';
 import type { criarCicloTarefaCuidado } from './ciclo-tarefa-cuidado.ts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FalhaApi, exigeNovoAcesso, mensagemFalha } from './api.ts';
@@ -33,6 +35,8 @@ import { CampoTurno, EstadoTurno, SelecaoTurno } from './turno-execucao-campos.j
 type Ciclo = ReturnType<typeof criarCicloTarefaCuidado>;
 type Gravar = Parameters<typeof criarCicloTarefaCuidado>[0]['gravar'];
 export type PortasConversaoOcorrencia = {
+  /** Responsável por conta (06/12/2026): só o CM responsável e a Administradora escolhem. */
+  responsaveis?: PortasResponsavelConversao;
   criarCiclo(gravar: Gravar): Ciclo;
   contexto(): Promise<{ escrita_disponivel: boolean; areas: readonly string[] }>;
   consultar(registroId: string): Promise<{ tarefa_id: string; evolucao_id: string } | null>;
@@ -72,14 +76,13 @@ export function TelaConversao({
   const [conferirVisivel, definirConferirVisivel] = useState(true);
   const [rotuloConferir, definirRotuloConferir] = useState('Conferir e liberar conversão');
   const [areas, definirAreas] = useState<readonly string[]>([]);
-  const [candidatos, definirCandidatos] = useState<CandidatoTurnoPublico[]>([]);
-  const [temMais, definirTemMais] = useState(false);
   const [perdido, definirPerdido] = useState(false);
   /* Responsável e área são CONTROLADOS, ao contrário do resto do formulário: a lista de
      opções dos dois é recarregada do servidor no meio do fluxo, e a versão imperativa
      guardava e repunha o valor à mão depois de repovoar o `<select>`. Em React, deixá-los
      ao DOM devolveria a seleção ao vazio quando as opções trocassem. */
   const [responsavel, definirResponsavel] = useState('');
+  const contasElegiveis = usarContasElegiveis(portas.responsaveis);
   const [area, definirArea] = useState('');
 
   /* Decisão síncrona no meio de fluxo assíncrono mora em ref e é espelhada para a
@@ -89,10 +92,9 @@ export function TelaConversao({
   const liberadaRef = useRef(false);
   const [liberada, marcarLiberada] = useState(false);
   const confirmadaRef = useRef(false);
+  const contaRef = useRef<string | null>(null);
   const reconhecerRef = useRef(false);
   const pedidoRef = useRef<Pedido | null>(null);
-  const candidatosRef = useRef<CandidatoTurnoPublico[]>([]);
-  const proximoRef = useRef<string | null>(null);
 
   const controladorRef = useRef<AbortController | null>(null);
   controladorRef.current ??= new AbortController();
@@ -146,6 +148,11 @@ export function TelaConversao({
       entrada.chave,
     );
     darPorConvertida('Conversão confirmada: tarefa e evolução interna registradas.');
+    const conta = contaRef.current;
+    if (conta && portas.responsaveis) {
+      const falha = await atribuirNaConversao(portas.responsaveis, entrada.tarefa_id, conta);
+      if (falha && !abortado()) definirStatus(falha);
+    }
   });
   const ciclo = cicloRef.current;
 
@@ -175,17 +182,6 @@ export function TelaConversao({
       }
     },
     [abortado, definirLiberada, definirOcupada, opcoes],
-  );
-
-  const carregarCandidatos = useCallback(
-    async (cursor?: string) => {
-      const pagina = await servico.candidatosMedicacao(cursor ? { cursor_id: cursor } : {});
-      candidatosRef.current = cursor ? [...candidatosRef.current, ...pagina.itens] : pagina.itens;
-      proximoRef.current = pagina.proximo_cursor;
-      definirCandidatos(candidatosRef.current);
-      definirTemMais(pagina.proximo_cursor !== null);
-    },
-    [servico],
   );
 
   const verificar = useCallback(async () => {
@@ -239,23 +235,13 @@ export function TelaConversao({
     }
     definirAreas(contexto.areas);
     definirArea((escolhida) => (contexto.areas.includes(escolhida) ? escolhida : ''));
-    await carregarCandidatos();
-    if (abortado()) return;
     ciclo.liberar();
     definirLiberada(true);
     pedidoRef.current = null;
     definirFormVisivel(true);
     definirStatus('Confira os campos humanos para converter esta ocorrência.');
     definirRotuloConferir('Conferir conversão');
-  }, [
-    abortado,
-    ciclo,
-    portas,
-    origem.registro_id,
-    carregarCandidatos,
-    definirLiberada,
-    darPorConvertida,
-  ]);
+  }, [abortado, ciclo, portas, origem.registro_id, definirLiberada, darPorConvertida]);
 
   useEffect(() => {
     const controlador = controladorRef.current;
@@ -266,16 +252,12 @@ export function TelaConversao({
 
   function enviar(formulario: HTMLFormElement) {
     if (!liberadaRef.current || ocupadaRef.current || confirmadaRef.current) return;
-    const pessoa = candidatosRef.current.find(
-      (item) => item.usuario_id === responsavel && item.nome?.trim(),
-    );
     const motivo = valorDe(formulario, 'motivo').trim();
     const encaminhamento = valorDe(formulario, 'encaminhamento').trim();
     const dataAtencao = valorDe(formulario, 'data_atencao');
     const prazo = valorDe(formulario, 'prazo');
     const prioridade = valorDe(formulario, 'prioridade');
     if (
-      !pessoa ||
       !motivo ||
       !encaminhamento ||
       !dataAtencao ||
@@ -283,18 +265,20 @@ export function TelaConversao({
       !area ||
       !['baixa', 'media', 'alta'].includes(prioridade)
     ) {
-      definirStatus('Preencha atenção, ação, responsável, prazo, prioridade e área.');
+      definirStatus('Preencha atenção, ação, prazo, prioridade e área.');
       return;
     }
     pedidoRef.current = {
       motivo,
       data_atencao: dataAtencao,
       encaminhamento,
-      responsavel: pessoa.nome ?? '',
       prazo,
       prioridade: prioridade as 'baixa' | 'media' | 'alta',
       area,
     };
+    contaRef.current = contasElegiveis.some((conta) => conta.id === responsavel)
+      ? responsavel
+      : null;
     definirLiberada(false);
     fora((destino) => destino.alteracaoPendente(true));
     void executar(async () => {
@@ -308,15 +292,12 @@ export function TelaConversao({
       if (!pedido) throw new Error('Pedido ausente.');
       await ciclo.gravar(pacienteId, crypto.randomUUID(), 0, {
         descricao: pedido.encaminhamento,
-        responsavel: pedido.responsavel,
         prazo: pedido.prazo,
         prioridade: pedido.prioridade,
         estado: 'pendente',
       });
     });
   }
-
-  const elegiveis = candidatos.filter((item) => item.nome?.trim());
 
   return (
     <section className="grid min-w-0 gap-4">
@@ -354,31 +335,22 @@ export function TelaConversao({
             <CampoTurno rotulo="Motivo da atenção" nome="motivo" longo />
             <CampoTurno rotulo="Data da atenção" nome="data_atencao" tipo="date" />
             <CampoTurno rotulo="Encaminhamento / ação acordada" nome="encaminhamento" longo />
-            <SelecaoAprimorada
-              id="turno-conversao-responsavel"
-              name="responsavel"
-              rotulo="Responsável pela ação"
-              required
-              value={responsavel}
-              onChange={(evento) => definirResponsavel(evento.currentTarget.value)}
-            >
-              <option value="">Selecione</option>
-              {elegiveis.map((pessoa) => (
-                <option key={pessoa.usuario_id} value={pessoa.usuario_id}>
-                  {pessoa.nome ?? ''}
-                </option>
-              ))}
-            </SelecaoAprimorada>
-            <div className="flex min-w-0 flex-wrap gap-3">
-              <Botao
-                hidden={!temMais}
-                aoAtivar={() =>
-                  void executar(() => carregarCandidatos(proximoRef.current ?? undefined))
-                }
+            {contasElegiveis.length ? (
+              <SelecaoAprimorada
+                id="turno-conversao-responsavel"
+                name="responsavel"
+                rotulo="Responsável (conta da equipe, opcional)"
+                value={responsavel}
+                onChange={(evento) => definirResponsavel(evento.currentTarget.value)}
               >
-                Mais responsáveis elegíveis
-              </Botao>
-            </div>
+                <option value="">Sem responsável por enquanto</option>
+                {contasElegiveis.map((conta) => (
+                  <option key={conta.id} value={conta.id}>
+                    {conta.nome ?? 'Conta da equipe'}
+                  </option>
+                ))}
+              </SelecaoAprimorada>
+            ) : null}
             <CampoTurno rotulo="Prazo da ação" nome="prazo" tipo="date" />
             <SelecaoTurno rotulo="Prioridade informada" nome="prioridade" opcoes={PRIORIDADES} />
             <SelecaoAprimorada

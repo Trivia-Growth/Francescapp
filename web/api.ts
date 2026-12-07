@@ -18,6 +18,14 @@ import {
   type ClassificarComplexidade,
 } from '../packages/contracts/src/complexidade-caso.js';
 import {
+  type AtribuirTarefa,
+  atribuirTarefaSchema,
+  caminhoMinhasTarefas,
+  caminhoResponsaveisTarefas,
+  minhasTarefasSchema,
+  responsaveisTarefasSchema,
+} from '../packages/contracts/src/tarefa-atribuicao.js';
+import {
   caminhosRelatorioMensal,
   comandoRelatorioMensalSchema,
   gravacaoRelatorioMensalSchema,
@@ -245,6 +253,25 @@ const rotas = {
     caminho: caminhoContatoCoordenacao,
     entrada: entradaContatoSchema,
     saida: reciboContatoSchema,
+  },
+
+  consultarResponsaveisTarefas: {
+    metodo: 'GET',
+    caminho: caminhoResponsaveisTarefas,
+    entrada: z.strictObject({}),
+    saida: responsaveisTarefasSchema,
+  },
+  atribuirTarefa: {
+    metodo: 'POST',
+    caminho: caminhoResponsaveisTarefas,
+    entrada: atribuirTarefaSchema,
+    saida: responsaveisTarefasSchema,
+  },
+  consultarMinhasTarefas: {
+    metodo: 'GET',
+    caminho: caminhoMinhasTarefas,
+    entrada: z.strictObject({}),
+    saida: minhasTarefasSchema,
   },
 
   consultarComplexidadeCaso: {
@@ -2083,6 +2110,18 @@ export class ClienteFFCM {
       chave,
       sinal,
     });
+  }
+
+  consultarResponsaveisTarefas(pacienteId: string, sinal?: AbortSignal) {
+    return this.#enviar('consultarResponsaveisTarefas', {}, { protegido: true, pacienteId, sinal });
+  }
+
+  atribuirTarefa(pacienteId: string, entrada: AtribuirTarefa, sinal?: AbortSignal) {
+    return this.#enviar('atribuirTarefa', entrada, { protegido: true, pacienteId, sinal });
+  }
+
+  consultarMinhasTarefas(sinal?: AbortSignal) {
+    return this.#enviar('consultarMinhasTarefas', {}, { protegido: true, sinal });
   }
 
   consultarComplexidadeCaso(pacienteId: string, sinal: AbortSignal) {

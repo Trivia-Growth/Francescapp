@@ -96,16 +96,25 @@ export const dominiosDaApi: CatalogoDeDominios = Object.freeze({
   },
   // J4a (E12): domínio novo, sem função legada.
   'meus-casos': async (fonte) => {
-    const [{ atenderMeusCasos }, { configurarDependenciasEdge }] = await Promise.all([
+    const [
+      { atenderMeusCasos },
+      { configurarDependenciasEdge },
+      { criarRotaTarefaAtribuicao, ehRotaTarefaAtribuicao },
+    ] = await Promise.all([
       import('../../../netlify/functions/_shared/meus-casos.ts'),
       import('../_shared/edge/dependencias-edge.ts'),
+      import('./tarefa-atribuicao.ts'),
     ]);
     let dependencias: ReturnType<typeof configurarDependenciasEdge> | undefined;
+    // Minhas tarefas (06/12/2026) no mesmo prefixo de Meus casos.
+    const minhasTarefas = criarRotaTarefaAtribuicao(fonte);
     return (request) =>
-      atenderMeusCasos(request, () => {
-        dependencias ??= configurarDependenciasEdge(fonte);
-        return dependencias;
-      });
+      ehRotaTarefaAtribuicao(request.url)
+        ? minhasTarefas(request)
+        : atenderMeusCasos(request, () => {
+            dependencias ??= configurarDependenciasEdge(fonte);
+            return dependencias;
+          });
   },
   // J4b (E12): catálogo da Equipe do caso para o CM responsável, sem função legada.
   'equipe-caso': async (fonte) => {

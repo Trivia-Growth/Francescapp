@@ -1378,6 +1378,7 @@ function comporConversaoDaFicha(
       atual: () => identidadeDaConversao() !== null,
       acessoPerdido,
       consultar: () => servico.consultar(pacienteId, origem.diario_registro_id),
+      responsaveis: portasResponsavelConversao(pacienteId),
       converter: (entrada, chave) =>
         servico.converter(pacienteId, origem.diario_registro_id, entrada, chave),
       contexto: async () => {
@@ -1407,11 +1408,27 @@ function comporConversaoDaFicha(
   });
 }
 
+/** Responsável por conta na conversão em tarefa (06/12/2026): a RPC só devolve contas
+ * elegíveis a quem gere o caso e confere a alçada de novo ao atribuir. */
+function portasResponsavelConversao(pacienteId: string) {
+  return {
+    consultar: () => api.consultarResponsaveisTarefas(pacienteId),
+    atribuir: (tarefaId: string, responsavelId: string) =>
+      api.atribuirTarefa(pacienteId, {
+        tarefa_id: tarefaId,
+        versao: 0,
+        responsavel_usuario_id: responsavelId,
+      }),
+  };
+}
+
 async function comporSecaoTarefas(
   pacienteId: string,
   pendente: (valor: boolean) => void,
   acessoPerdido: (erro: unknown) => boolean,
   sugestao?: import('./tarefas-cuidado.js').TarefaSugerida,
+  /** Administradora (06/12/2026): lê e atribui responsável, sem criar nem editar conteúdo. */
+  somenteLeitura = false,
 ): Promise<ReactElement> {
   const [
     { TarefasComDisponibilidade },
@@ -1430,47 +1447,55 @@ async function comporSecaoTarefas(
     portas: {
       identidadeAtual,
       casoAtual: () => fichaPaciente?.id ?? null,
-      consultarDisponibilidade: servicoTarefas.consultarDisponibilidade,
+      consultarDisponibilidade: somenteLeitura
+        ? async () => ({ escrita_disponivel: false })
+        : servicoTarefas.consultarDisponibilidade,
       acessoPerdido,
       compor: (escritaDisponivel, identidadeDaSecao) => {
-        const cicloTarefas = escritaDisponivel
-          ? criarCicloTarefaCuidado({
-              identidadeAtual: identidadeDaSecao,
-              ...portasBarreiraTarefa(),
-              gravar: aoConfirmarGravacaoNaCarteira(
-                async ({
-                  paciente_id,
-                  tarefa_id,
-                  versao_esperada,
-                  tarefa,
-                  chave,
-                  reserva_id,
-                  epoca,
-                }) => {
-                  const reserva = { reserva_id, geracao_reserva: epoca };
-                  if (versao_esperada === 0)
-                    await servicoTarefas.criarTarefa(
-                      paciente_id,
-                      tarefa_id,
-                      chave,
-                      tarefa,
-                      reserva,
-                    );
-                  else
-                    await servicoTarefas.atualizarTarefa(
-                      paciente_id,
-                      tarefa_id,
-                      versao_esperada,
-                      chave,
-                      tarefa,
-                      reserva,
-                    );
-                },
-              ),
-            })
-          : null;
+        const cicloTarefas =
+          escritaDisponivel && !somenteLeitura
+            ? criarCicloTarefaCuidado({
+                identidadeAtual: identidadeDaSecao,
+                ...portasBarreiraTarefa(),
+                gravar: aoConfirmarGravacaoNaCarteira(
+                  async ({
+                    paciente_id,
+                    tarefa_id,
+                    versao_esperada,
+                    tarefa,
+                    chave,
+                    reserva_id,
+                    epoca,
+                  }) => {
+                    const reserva = { reserva_id, geracao_reserva: epoca };
+                    if (versao_esperada === 0)
+                      await servicoTarefas.criarTarefa(
+                        paciente_id,
+                        tarefa_id,
+                        chave,
+                        tarefa,
+                        reserva,
+                      );
+                    else
+                      await servicoTarefas.atualizarTarefa(
+                        paciente_id,
+                        tarefa_id,
+                        versao_esperada,
+                        chave,
+                        tarefa,
+                        reserva,
+                      );
+                  },
+                ),
+              })
+            : null;
         const servico: ServicoTarefasCuidado = {
           consultarTarefas: servicoTarefas.consultarTarefas,
+          // Responsável por conta: a alçada de atribuir é conferida no banco a cada pedido.
+          responsaveis: {
+            consultar: (id, sinal) => api.consultarResponsaveisTarefas(id, sinal),
+            atribuir: (id, entrada) => api.atribuirTarefa(id, entrada),
+          },
         };
         if (cicloTarefas) {
           servico.ciclo = cicloTarefas;
@@ -1667,6 +1692,7 @@ function SecaoExecucaoTurno({
     const servico = m.criarServicoTurnoExecucaoHttp(pacienteId, identidadeDaSecao);
     const tarefas = m.criarServicoTarefasHttp(identidadeDaSecao);
     const conversao = {
+      responsaveis: portasResponsavelConversao(pacienteId),
       consultar: (registroId: string) =>
         servico.consultarConversaoOcorrencia({ registro_id: registroId }),
       contexto: async () => {
@@ -2635,12 +2661,21 @@ function secoesDaFicha(
         }),
     },
   ];
-  if (atual.usuario.perfil === 'profissional')
+  // 06/12/2026: a Administradora consulta as tarefas de qualquer caso (como a D5) e atribui o
+  // responsável; criar e editar o conteúdo segue com a profissional do caso.
+  if (atual.usuario.perfil === 'profissional' || atual.usuario.perfil === 'administrador')
     secoes.push({
       id: 'tarefas',
       rotulo: 'Tarefas',
       descarte: descarteTarefa,
-      compor: async (pendente) => comporSecaoTarefas(paciente.id, pendente, acessoPerdido),
+      compor: async (pendente) =>
+        comporSecaoTarefas(
+          paciente.id,
+          pendente,
+          acessoPerdido,
+          undefined,
+          atual.usuario.perfil === 'administrador',
+        ),
     });
   if (atual.usuario.perfil === 'profissional')
     secoes.push({
@@ -3232,6 +3267,11 @@ let catalogoCarteiraRecusado = false;
 let erroCarteira: { mensagem: string; paginaConfirmada: boolean } | undefined;
 let carregandoCarteira = false;
 let atualizandoCarteira = false;
+const PainelMinhasTarefas = lazy(() =>
+  import('./minhas-tarefas.js').then(({ PainelMinhasTarefas }) => ({
+    default: PainelMinhasTarefas,
+  })),
+);
 const TelaHoje = lazy(() =>
   import('./hoje-profissional-vinculo.js').then(({ TelaHoje }) => ({ default: TelaHoje })),
 );
@@ -4643,6 +4683,25 @@ function painelMeusCasos() {
   });
 }
 
+function painelMinhasTarefas() {
+  const atual = sessao;
+  if (!atual || atual.usuario.perfil !== 'profissional' || !homeEditorial) return undefined;
+  const { acessoPerdido: perdeuAcesso } = homeEditorial;
+  return createElement(
+    Suspense,
+    { fallback: null },
+    createElement(PainelMinhasTarefas, {
+      lerMinhas: (sinal) => api.consultarMinhasTarefas(sinal),
+      lerTarefas: async (pacienteId, sinal) =>
+        (await import('./servico-tarefas-http.js'))
+          .criarServicoTarefasHttp(identidadeAtual)
+          .consultarTarefas(pacienteId, sinal),
+      lerCasos: (sinal) => api.consultarMeusCasos({}, sinal),
+      acessoPerdido: perdeuAcesso,
+    }),
+  );
+}
+
 function desenharHomeEditorial(): void {
   if (!homeEditorial) return;
   const hoje = homeEditorial.hoje;
@@ -4668,6 +4727,7 @@ function desenharHomeEditorial(): void {
           createElement(TelaHoje, {
             ...hoje,
             meusCasos,
+            minhasTarefas: homeEditorial?.liberarRecortes ? painelMinhasTarefas() : undefined,
             lembretesDeRevisao,
           }),
         ),
