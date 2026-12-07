@@ -1,3 +1,4 @@
+import { assinaturaTelaLista, chaveTelaLista } from './tela-lista-chave.js';
 import type { AcessoPortalFamilia } from './portal-familia.js';
 import { RevisaoPlanoAssincrona } from './revisao-plano-assincrona.js';
 import { LembretesRelatorioAssincronos } from './relatorio-mensal-assincrona.js';
@@ -890,10 +891,10 @@ function telaListaDaAbertura(
     (atual.usuario.perfil !== 'administrador' && atual.usuario.perfil !== 'profissional')
   )
     return null;
-  const assinatura = `${atual.usuario.id}:${assinaturaSessao(atual)}`;
+  const assinatura = assinaturaTelaLista(atual, assinaturaSessao(atual));
   if (telaListaIndisponivel === assinatura || modoCarteira !== 'rica' || !podeUsarListaRica())
     return null;
-  const chave = `${assinatura}|${JSON.stringify(filtros ?? {})}`;
+  const chave = chaveTelaLista(assinatura, filtros);
   const compartilhada = telaListaCompartilhada;
   if (
     compartilhada &&

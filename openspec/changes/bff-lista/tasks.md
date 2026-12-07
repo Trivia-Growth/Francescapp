@@ -59,5 +59,9 @@ Skills: `supabase-postgres-best-practices`, `security-best-practices`, `security
   - janela de revogação documentada na proposta e aceita pela coordenação: o pedido seguinte é recusado;
   - Família 401/403 documentada.
   - Provas: `tela_lista_producao.sql` exit 0 (`TL_PERFIS_E_PARIDADE_OK`, `TL_SESSAO_TECNICA_OK`, `TL_NEGATIVOS_OK`, `TL_PRIVILEGIOS_OK`); Edge 6/6; integração da Lista 32/32, com recusa sem reserva.
-- [ ] 4.2b Reconferência da revisão, `verificar:ativacao`, `verificar:pr`, PR pronto e CI verde.
+- [x] 4.2b Reconferência (06/12/2026): três pontos restantes, corrigidos com um teste cada:
+  - `nao_autenticado` de Etapas, resumo ou distribuição recusa o pedido inteiro com 401, e a recusa da distribuição fica `sem_permissao`; prova `TL_RECUSAS_INTERNAS_OK`, com dublês das RPCs na transação;
+  - resumo recusado na tela não cai na rota do resumo (integração);
+  - chave da promessa e da marca de 404 com o `session_id` (`web/tela-lista-chave.ts` e teste).
+- [ ] 4.2c Nova reconferência, `verificar:ativacao`, `verificar:pr`, PR pronto e CI verde, com o interruptor vazio.
 - [ ] 4.3 Virada em produção só com autorização.

@@ -756,3 +756,27 @@ it('recusa da tela da Lista não cai nas rotas de reserva', async () => {
   expect(de(rotaEtapas)).toHaveLength(0);
   expect(trafego.filter((rota) => rota === '/api/telas/lista')).toHaveLength(1);
 });
+
+it('resumo recusado na tela da Lista não cai na rota do resumo', async () => {
+  const tela = {
+    versao: 1,
+    perfil: 'administrador',
+    pagina: {
+      estado: 'ok',
+      dados: {
+        itens: [{ ...pessoa('Pessoa da tela'), codigo: 'CASO-0123', etapa: null }],
+        proximo_cursor: null,
+      },
+    },
+    resumo: { estado: 'sem_permissao' },
+    distribuicao_etapas: { estado: 'sem_permissao' },
+    agenda: 'nao_requer',
+  };
+  const { de, trafego } = await montar({ perfil: 'administrador', integral: true, tela });
+  await vi.waitFor(() =>
+    expect(props().casosRicos?.map(({ nome }) => nome)).toEqual(['Pessoa da tela']),
+  );
+  await new Promise((resolver) => setTimeout(resolver, 50));
+  expect(trafego).not.toContain('/api/pacientes/resumo');
+  expect(de(rotaEtapas)).toHaveLength(0);
+});

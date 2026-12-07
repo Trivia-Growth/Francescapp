@@ -177,6 +177,42 @@ begin
  if pg_temp.tl_modos('A') !~ 'Update' then raise exception 'TL_CONTRAPROVA'; end if;
 end $$;
 
+-- Recusas das leituras internas preservadas (reconferência do #298): `nao_autenticado` de Etapas,
+-- do resumo ou da distribuição recusa o pedido inteiro com 401; a recusa da distribuição continua
+-- `sem_permissao`. As RPCs são trocadas por dublês só dentro desta transação.
+do $$
+declare r jsonb; caso text;
+begin
+ foreach caso in array array['etapas_401','resumo_401','distribuicao_401','distribuicao_403'] loop
+  begin
+  if caso like 'etapas%' or caso like 'distribuicao%' then
+   alter function api.etapas_caso(uuid, uuid, text, jsonb) rename to etapas_caso_real;
+   execute format($f$create function api.etapas_caso(a uuid, b uuid, op text, e jsonb) returns jsonb language sql as $q$
+     select case when op = %L then %L::jsonb else api.etapas_caso_real(a, b, op, e) end $q$ $f$,
+     case when caso like 'etapas%' then 'lote' else 'distribuicao' end,
+     case when caso = 'distribuicao_403' then '{"erro":{"codigo":"sem_permissao"}}' else '{"erro":{"codigo":"nao_autenticado"}}' end);
+   grant execute on function api.etapas_caso(uuid, uuid, text, jsonb), api.etapas_caso_real(uuid, uuid, text, jsonb) to ffcmapp_tela_lista_owner;
+  else
+   alter function api.consultar_resumo_carteira(uuid, uuid) rename to consultar_resumo_carteira_real;
+   create function api.consultar_resumo_carteira(a uuid, b uuid) returns jsonb language sql
+     as $q$ select '{"ok":false,"erro":{"codigo":"nao_autenticado"}}'::jsonb $q$;
+   grant execute on function api.consultar_resumo_carteira(uuid, uuid) to ffcmapp_tela_lista_owner;
+  end if;
+  r := pg_temp.tl_ler('A');
+  -- Desfaz os dublês (subtransação) e guarda o resultado lido.
+  raise exception using errcode = 'P0099', message = 'desfaz';
+  exception when sqlstate 'P0099' then null;
+  end;
+  if caso = 'distribuicao_403' then
+   if r#>>'{r,distribuicao_etapas,estado}' is distinct from 'sem_permissao' or r#>>'{r,pagina,estado}' is distinct from 'ok' then
+    raise exception 'TL_RECUSA_% %', caso, r; end if;
+  elsif r#>>'{r,erro,codigo}' is distinct from 'nao_autenticado' or r->'r' ? 'pagina' then
+   raise exception 'TL_RECUSA_% %', caso, r;
+  end if;
+ end loop;
+ raise notice 'TL_RECUSAS_INTERNAS_OK';
+end $$;
+
 do $$
 begin
  if has_function_privilege('authenticated', 'identidade.casos_enriquecidos(uuid,text,uuid[],boolean,text[])', 'execute')

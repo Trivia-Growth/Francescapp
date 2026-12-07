@@ -444,7 +444,8 @@ begin
         etapas_r := api.etapas_caso(p_sessao_id, p_request_id, 'lote', jsonb_build_object('paciente_ids', to_jsonb(ids)));
         b_etapas := case
           when etapas_r#>>'{erro,codigo}' = 'nao_encontrado' then '{"estado":"indisponivel"}'
-          when etapas_r#>>'{erro,codigo}' in ('sem_permissao', 'nao_autenticado') then '{"estado":"sem_permissao"}'
+          when etapas_r#>>'{erro,codigo}' = 'nao_autenticado' then '{"estado":"nao_autenticado"}'
+          when etapas_r#>>'{erro,codigo}' = 'sem_permissao' then '{"estado":"sem_permissao"}'
           when etapas_r ? 'erro' then '{"estado":"erro"}'
           else jsonb_build_object('estado', 'ok', 'dados', etapas_r) end;
       exception when others then
@@ -457,7 +458,8 @@ begin
     resumo_r := api.consultar_resumo_carteira(p_sessao_id, p_request_id);
     b_resumo := case
       when resumo_r ? 'erro' or resumo_r->>'ok' = 'false' then
-        jsonb_build_object('estado', case when coalesce(resumo_r#>>'{erro,codigo}', '') = 'sem_permissao' then 'sem_permissao' else 'erro' end)
+        jsonb_build_object('estado', case coalesce(resumo_r#>>'{erro,codigo}', '')
+          when 'sem_permissao' then 'sem_permissao' when 'nao_autenticado' then 'nao_autenticado' else 'erro' end)
       else jsonb_build_object('estado', 'ok', 'dados', resumo_r) end;
   exception when others then
     b_resumo := '{"estado":"erro"}';
@@ -468,6 +470,8 @@ begin
       distribuicao_r := api.etapas_caso(p_sessao_id, p_request_id, 'distribuicao', '{}'::jsonb);
       b_distribuicao := case
         when distribuicao_r#>>'{erro,codigo}' = 'nao_encontrado' then '{"estado":"indisponivel"}'
+        when distribuicao_r#>>'{erro,codigo}' = 'nao_autenticado' then '{"estado":"nao_autenticado"}'
+        when distribuicao_r#>>'{erro,codigo}' = 'sem_permissao' then '{"estado":"sem_permissao"}'
         when distribuicao_r ? 'erro' then '{"estado":"erro"}'
         else jsonb_build_object('estado', 'ok', 'dados', distribuicao_r) end;
     exception when others then
@@ -475,6 +479,10 @@ begin
     end;
   end if;
 
+  -- Uma leitura que perdeu a sessão no meio recusa o pedido inteiro com 401, como a rota dela.
+  if 'nao_autenticado' in (b_etapas->>'estado', b_resumo->>'estado', b_distribuicao->>'estado') then
+    return '{"erro":{"codigo":"nao_autenticado"}}';
+  end if;
   if expira <= clock_timestamp() or not exists (select 1 from auth_privado.sessoes() s
     where s.id = p_sessao_id and s.user_id = ator and (s.not_after is null or s.not_after > clock_timestamp())) then
     return '{"erro":{"codigo":"nao_autenticado"}}';
