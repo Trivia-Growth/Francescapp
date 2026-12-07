@@ -130,7 +130,7 @@ Mudança aberta com proposta, design, tarefas e spec delta (FR-100 a FR-113), a 
 
 ### Onde está
 
-- 10.3 implementada e verificada localmente; falta revisão independente, `verificar:pr`, ativação e CI. Migrations `20261215450000_remarcacao_sem_resposta.sql` e `20261215450100_remarcacao_sem_resposta_cron.sql` (main até `20261215300100`; o PR #312 usa `20261215400000`; conferir de novo no merge).
+- 10.3 implementada, revisada e ativada (PR #319 fora de draft em 07/12/2026); falta CI verde e o teste/merge do solicitante. Migrations `20261215450000_remarcacao_sem_resposta.sql` e `20261215450100_remarcacao_sem_resposta_cron.sql` (main até `20261215300100`; o PR #312 usa `20261215400000`; conferir de novo no merge).
 - Regras confirmadas pela coordenação (07/12/2026): expira sem resposta quando o compromisso começa com o pedido aberto; varredura pg_cron a cada 15 min (cadência da varredura do #301); aviso só a quem pediu, no sino e no aparelho; quem gere o caso vê "Expiraram sem resposta (últimos 7 dias)" na fila da Agenda, sem aviso extra.
 - Estado novo `sem_resposta` (o `expirado` continua sendo "a equipe mudou o compromisso"), sem decisor (check). `operacao.remarcacoes_expirar()` (dono do J5) faz a transição; o trigger `avisos_aparelho_remarcacao` (dono do #301) enfileira `remarcacao_expirada` para o solicitante, com rota `#paciente/<caso>/agenda-familiar/<compromisso>` e chave do pedido; `avisos_aparelho_pode_receber` exige perfil Família ativo e vínculo vigente ao enfileirar e ao enviar. Sino: origem `operacao.remarcacoes_sem_resposta_familia` (só do próprio solicitante, 30 dias) em `api.origens_avisos_familia`/`api.avisos_familia`. Agenda da família: "Seu pedido de remarcação expirou sem resposta da equipe."
 
@@ -142,6 +142,8 @@ Mudança aberta com proposta, design, tarefas e spec delta (FR-100 a FR-113), a 
 - Prova conectada `scripts/prova-celular/compromissos-caso-conectado.sh` → 24 verificações ok, inclusive a seção 5: varredura na pilha local, fila do aparelho só da família que pediu, sino pela API (família de outro caso 403, profissional sem gestão sem expirados), Agenda e sino da família e fila do CM a 390 e 1440 px. Capturas em `francescapp-jornadas-2026-12/evidencias/remarcacao-sem-resposta/`.
 
 - Revisão independente (07/12/2026, HEAD `61818552`): nada bloqueante no código. Corrigido: a varredura pega a mesma trava por compromisso de gravar/decidir/pedir (`pg_try_advisory_xact_lock`, pula o ocupado), fechando a corrida com a decisão do CM; `expirados` com `default([])` na Netlify e no contrato (ordem de publicação segura); guarda de membership preexistente no bloco de donos temporários; prova SQL ampliada (outra família do caso com vínculo vigente não recebe, decisão do CM sobre pedido `sem_resposta` dá `conflito`, sino sem a origem com a Agenda desligada) → ok.
+
+- **Ativação (07/12/2026):** `pnpm run verificar:pr` selou `64807d36` (Vitest 1.520, Playwright 299, Deno, provas de banco afetadas; a rodada anterior falhou só em `volta-ao-app.pw.ts`, fora do diff, por tempo sob carga, e passou 10/10 sozinho). `pnpm run verificar:ativacao` → saída 0 (inclusive Playwright 299). `pnpm run verificar:banco --todos` → 183/184 e 1 falha esperada já registrada. Roteiro "Como testar" exercido pela prova conectada. `scripts/pr-pronto.sh 319` ativou o PR.
 
 ### Limitações e publicação
 
