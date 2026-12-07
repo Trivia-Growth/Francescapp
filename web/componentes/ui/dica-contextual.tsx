@@ -6,8 +6,13 @@ import { ConteudoPopover, GatilhoPopover, Popover } from './popover.js';
 function margemDaDica() {
   const barra =
     typeof document === 'undefined' ? null : document.querySelector('.casca-barra-movel');
-  const altura =
-    barra instanceof HTMLElement && barra.offsetParent ? barra.getBoundingClientRect().height : 0;
+  // A barra do celular é `position: fixed` (sem `offsetParent`): conta quando está desenhada e
+  // fixa sobre o conteúdo (revisão independente do PR #325).
+  const fixaVisivel =
+    barra instanceof HTMLElement &&
+    barra.getClientRects().length > 0 &&
+    getComputedStyle(barra).position === 'fixed';
+  const altura = fixaVisivel ? barra.getBoundingClientRect().height : 0;
   return { top: 12, right: 12, left: 12, bottom: 12 + altura };
 }
 

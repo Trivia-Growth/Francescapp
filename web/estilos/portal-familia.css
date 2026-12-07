@@ -559,6 +559,15 @@
   }
 }
 
+/* Depois do bloco de 44rem, que também vale aqui: no celular os atalhos em duas colunas são
+   baixos (alvo de 44 px), em vez dos 4rem pensados para quatro colunas (caderno v2, FAM-01). */
+@media (max-width: 36rem) {
+  .portal-familia-atalho-com-ajuda > a {
+    min-height: 2.75rem;
+    padding-block: 0.4rem;
+  }
+}
+
 @media (min-width: 58rem) {
   .portal-familia[data-acompanhamento] {
     grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
