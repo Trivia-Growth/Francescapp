@@ -14,6 +14,21 @@ insert into identidade.configuracao_sistema(id,chave,valor,tipo,rotulo,exposicao
 select gen_random_uuid(),'ffcm.etapas_caso.ativo','true','booleano','Prova tela lista','servidor'
 on conflict (chave) do update set valor='true';
 
+-- Sessão técnica (T): Administradora com concessão técnica, exceção técnica e senha. Passa pela
+-- carteira, mas não lê como sessão clínica: sem código de caso e sem etapa por caso (rota rica).
+insert into tf_ator values ('T','7f000000-0000-4000-8000-0000000000aa','7f100000-0000-4000-8000-0000000000aa','administrador');
+insert into auth.users(id,email,email_confirmed_at,aud,role)
+ values('7f000000-0000-4000-8000-0000000000aa','tecnica@example.test',clock_timestamp(),'authenticated','authenticated');
+insert into auth.sessions(id,user_id) values('7f100000-0000-4000-8000-0000000000aa','7f000000-0000-4000-8000-0000000000aa');
+insert into public.usuario(id,perfil) values('7f000000-0000-4000-8000-0000000000aa','administrador');
+insert into identidade.concessao_equipe(id,email_cifrado,email_hmac,perfil,metodo,estado,usuario_id,motivo_cifrado,criada_em,vinculada_em)
+ values('7f200000-0000-4000-8000-0000000000aa',pg_temp.tf_env(),md5('tecnica'),'administrador','tecnica','vinculada',
+  '7f000000-0000-4000-8000-0000000000aa',pg_temp.tf_env(),now()-interval '1 minute',now());
+insert into identidade.excecao_tecnica(usuario_id,concessao_id,motivo_cifrado)
+ values('7f000000-0000-4000-8000-0000000000aa','7f200000-0000-4000-8000-0000000000aa',pg_temp.tf_env());
+insert into identidade.sessao(session_id,usuario_id,concessao_id,concessao_versao_admissao,metodo)
+ values('7f100000-0000-4000-8000-0000000000aa','7f000000-0000-4000-8000-0000000000aa','7f200000-0000-4000-8000-0000000000aa',1,'tecnica');
+
 create extension if not exists pgrowlocks with schema extensions;
 create function pg_temp.tl_modos(rot text) returns text language sql as $$
  select coalesce(string_agg(distinct m, ','), '') from (
@@ -33,6 +48,10 @@ create function pg_temp.tl_ler(rot text, comando_fn text default null) returns j
 declare req uuid := gen_random_uuid(); sid uuid; r jsonb; ev jsonb; cmd jsonb;
 begin
  perform pg_temp.tf_claims(rot);
+ if rot = 'T' then
+  perform set_config('request.jwt.claims', jsonb_build_object('sub','7f000000-0000-4000-8000-0000000000aa','role','authenticated',
+   'session_id','7f100000-0000-4000-8000-0000000000aa','amr',jsonb_build_array(jsonb_build_object('method','password')))::text, true);
+ end if;
  select a.sid into sid from tf_ator a where a.rotulo = rot;
  cmd := case comando_fn
    when 'outra_operacao' then pg_temp.tl_comando(req, 20, null, 'api.listar_pacientes')
@@ -113,6 +132,15 @@ begin
    raise exception 'TL_EVENTOS_% %', rot, r->'ev'; end if;
  end loop;
  raise notice 'TL_PERFIS_E_PARIDADE_OK';
+
+ -- Sessão técnica: página sim, código não, etapa por caso não (não pede o lote); o enriquecimento
+ -- tem o mesmo evento da rota separada.
+ r := pg_temp.tl_ler('T');
+ if r#>>'{r,pagina,estado}' is distinct from 'ok' or r#>>'{r,etapas,estado}' is distinct from 'indisponivel'
+   or exists (select 1 from jsonb_array_elements(r#>'{r,enriquecimento,dados}') d where d->>'codigo' is not null)
+   or (r->'ev') @> '[["api.etapas.lote"]]' or not (r->'ev') @> '[["api.enriquecer_lista_casos","permitido"]]' then
+  raise exception 'TL_SESSAO_TECNICA %', r; end if;
+ raise notice 'TL_SESSAO_TECNICA_OK';
 
  -- Financeiro e Família.
  foreach rot in array array['F','M'] loop

@@ -101,7 +101,16 @@ async function montar({
     trafego.push(url.pathname);
     // bff-lista: sem `tela`, o interruptor está desligado (404) e a Lista usa as rotas atuais.
     if (url.pathname === '/api/telas/lista')
-      return Promise.resolve(tela ? envelope(tela) : new Response(null, { status: 404 }));
+      return Promise.resolve(
+        tela === 'recusa'
+          ? Response.json(
+              { erro: { codigo: 'sem_permissao', mensagem: 'x' }, request_id: id },
+              { status: 403 },
+            )
+          : tela
+            ? envelope(tela)
+            : new Response(null, { status: 404 }),
+      );
     if (url.pathname === '/api/sessao' || url.pathname === '/api/familiar/sessao')
       return Promise.resolve(
         envelope({
@@ -737,4 +746,13 @@ it('com a tela da Lista ligada, a primeira página sai em um pedido, sem casos, 
   expect(de(rotaRica)).toHaveLength(0);
   expect(de(rotaEtapas)).toHaveLength(0);
   expect(trafego).not.toContain('/api/pacientes/resumo');
+});
+
+it('recusa da tela da Lista não cai nas rotas de reserva', async () => {
+  const { de, trafego } = await montar({ perfil: 'administrador', integral: true, tela: 'recusa' });
+  await vi.waitFor(() => expect(trafego).toContain('/api/telas/lista'));
+  await new Promise((resolver) => setTimeout(resolver, 50));
+  expect(de(rotaRica)).toHaveLength(0);
+  expect(de(rotaEtapas)).toHaveLength(0);
+  expect(trafego.filter((rota) => rota === '/api/telas/lista')).toHaveLength(1);
 });

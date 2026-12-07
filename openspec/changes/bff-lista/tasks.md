@@ -51,5 +51,13 @@ Skills: `supabase-postgres-best-practices`, `security-best-practices`, `security
   - O tempo total local quase não muda, porque a moldura domina e a pilha local não tem swap. O ganho esperado na Nano vem de 3 pedidos e 2 níveis a menos e ~40% menos transações.
   - Com a tela desligada há 1 a 2 pedidos 404 da tela por recarga: a memória do 404 é da sessão em memória, como na ficha. Fica para uma mudança futura guardá-la por aba nas duas telas.
   - Limite: o Profissional não foi medido no navegador nesta rodada; está coberto pela prova SQL e pelos testes.
-- [ ] 4.2 Revisão independente, `verificar:ativacao`, `verificar:pr`, PR pronto e CI verde.
+- [x] 4.2a Revisão independente (Codex, 06/12/2026): ajustes pedidos, sem bloqueantes. Tratado:
+  - auditoria do enriquecimento igual à da rota separada;
+  - Etapas só com caso clínico, com prova da sessão técnica;
+  - recusas sem reserva no front e na Edge;
+  - chave com SID e descarte junto com a carteira;
+  - janela de revogação documentada na proposta e aceita pela coordenação: o pedido seguinte é recusado;
+  - Família 401/403 documentada.
+  - Provas: `tela_lista_producao.sql` exit 0 (`TL_PERFIS_E_PARIDADE_OK`, `TL_SESSAO_TECNICA_OK`, `TL_NEGATIVOS_OK`, `TL_PRIVILEGIOS_OK`); Edge 6/6; integração da Lista 32/32, com recusa sem reserva.
+- [ ] 4.2b Reconferência da revisão, `verificar:ativacao`, `verificar:pr`, PR pronto e CI verde.
 - [ ] 4.3 Virada em produção só com autorização.

@@ -27,4 +27,9 @@ Quando a tela da Lista estiver ligada para o perfil, a abertura da Lista de caso
 #### Scenario: perfil sem Lista
 
 - **WHEN** o Financeiro ou a Família chama a tela
-- **THEN** a resposta é 403, sem nenhum bloco e sem nenhuma leitura de caso
+- **THEN** a resposta é 401 (sessão familiar dedicada) ou 403, sem nenhum bloco e sem nenhuma leitura de caso
+
+#### Scenario: recusa e falha de bloco
+
+- **WHEN** a tela responde 401 ou 403, ou o enriquecimento ou as Etapas da página são recusados
+- **THEN** a Lista segue o fluxo de recusa das rotas atuais, sem cair nas rotas de reserva. Só o 404 da tela e o resumo ou a distribuição indisponíveis ou com erro voltam às rotas atuais

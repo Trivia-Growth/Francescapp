@@ -419,29 +419,38 @@ begin
   end if;
 
   if cardinality(ids) > 0 then
+    -- Enriquecimento com a mesma decisão auditada da rota separada (`api.enriquecer_lista_casos`):
+    -- recusa do miolo, teto de 400 objetivos/tarefas ou quantidade diferente da pedida gravam
+    -- `negado`; só a resposta completa grava `permitido`.
     begin
       enriquecimento := identidade.casos_enriquecidos(ator, perfil, ids, true, null);
       b_enriquecimento := case
         when enriquecimento ? 'erro' then jsonb_build_object('estado', enriquecimento->>'erro')
-        when jsonb_typeof(enriquecimento->'dados') = 'array' then jsonb_build_object('estado', 'ok', 'dados', enriquecimento->'dados')
-        else '{"estado":"erro"}' end;
-      if b_enriquecimento->>'estado' = 'ok' then
-        insert into auditoria.evento(id, ator_usuario_id, acao, tipo_objeto, resultado, request_id)
-        values (gen_random_uuid(), ator, 'api.enriquecer_lista_casos', 'carteira', 'permitido', p_request_id);
-      end if;
+        when jsonb_typeof(enriquecimento->'dados') is distinct from 'array' then '{"estado":"erro"}'
+        when jsonb_array_length(enriquecimento->'dados') <> cardinality(ids) then '{"estado":"sem_permissao"}'
+        else jsonb_build_object('estado', 'ok', 'dados', enriquecimento->'dados') end;
     exception when others then
       b_enriquecimento := '{"estado":"erro"}';
     end;
-    begin
-      etapas_r := api.etapas_caso(p_sessao_id, p_request_id, 'lote', jsonb_build_object('paciente_ids', to_jsonb(ids)));
-      b_etapas := case
-        when etapas_r#>>'{erro,codigo}' = 'nao_encontrado' then '{"estado":"indisponivel"}'
-        when etapas_r#>>'{erro,codigo}' = 'sem_permissao' then '{"estado":"sem_permissao"}'
-        when etapas_r ? 'erro' then '{"estado":"erro"}'
-        else jsonb_build_object('estado', 'ok', 'dados', etapas_r) end;
-    exception when others then
-      b_etapas := '{"estado":"erro"}';
-    end;
+    insert into auditoria.evento(id, ator_usuario_id, acao, tipo_objeto, resultado, request_id)
+    values (gen_random_uuid(), ator, 'api.enriquecer_lista_casos', 'carteira',
+      case when b_enriquecimento->>'estado' = 'ok' then 'permitido' else 'negado' end, p_request_id);
+    if not found then raise exception 'AUDITORIA_NAO_INSERIDA'; end if;
+    -- Etapas só quando algum caso veio com código (leitura clínica), como na rota rica: a sessão
+    -- técnica passa pela carteira, mas sem código não recebe etapa por caso.
+    if b_enriquecimento->>'estado' = 'ok' and exists (
+      select 1 from jsonb_array_elements(b_enriquecimento->'dados') d where d->>'codigo' is not null) then
+      begin
+        etapas_r := api.etapas_caso(p_sessao_id, p_request_id, 'lote', jsonb_build_object('paciente_ids', to_jsonb(ids)));
+        b_etapas := case
+          when etapas_r#>>'{erro,codigo}' = 'nao_encontrado' then '{"estado":"indisponivel"}'
+          when etapas_r#>>'{erro,codigo}' in ('sem_permissao', 'nao_autenticado') then '{"estado":"sem_permissao"}'
+          when etapas_r ? 'erro' then '{"estado":"erro"}'
+          else jsonb_build_object('estado', 'ok', 'dados', etapas_r) end;
+      exception when others then
+        b_etapas := '{"estado":"erro"}';
+      end;
+    end if;
   end if;
 
   begin

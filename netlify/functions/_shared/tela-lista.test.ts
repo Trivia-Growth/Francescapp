@@ -219,3 +219,22 @@ it('responsável vindo para o Profissional ou resposta de outro pedido derruba o
   });
   expect((await consultarTelaLista(pedido({}), outro.portas)).status).toBe(503);
 });
+
+it('recusa do enriquecimento ou de Etapas é a recusa do pedido, e a falha deles é 503, como na rota rica', async () => {
+  const casos: [Record<string, unknown>, number][] = [
+    [{ enriquecimento: { estado: 'sem_permissao' } }, 403],
+    [{ enriquecimento: { estado: 'erro' } }, 503],
+    [{ etapas: { estado: 'sem_permissao' } }, 403],
+    [{ etapas: { estado: 'erro' } }, 503],
+  ];
+  for (const [ajuste, status] of casos) {
+    const { portas } = await cenario('administrador', (r) => Object.assign(r, ajuste));
+    expect((await consultarTelaLista(pedido({}), portas)).status).toBe(status);
+  }
+  // Etapas desligado ou não pedido (sem caso clínico): a página segue sem a coluna.
+  const { portas } = await cenario('administrador', (r) => {
+    r.etapas = { estado: 'indisponivel' };
+  });
+  const { dados } = await (await consultarTelaLista(pedido({}), portas)).json();
+  expect(dados.pagina.dados.itens[0]).not.toHaveProperty('etapa');
+});

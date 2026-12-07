@@ -96,3 +96,10 @@ Migration aditiva, ensaiada sobre o esquema de produção. Edge publicada com o 
 - **Custo aceito:** cada RPC chamada faz a própria conferência de sessão, pela porta sem trava D2, então são até 5 admissões dentro da transação, não uma. Se a medição mostrar peso, extrair as demais.
 - **Recusa da página = recusa do pedido** (403/401/422). Sem a página, a Lista não tem conteúdo.
 - **Sem consumo próprio do atestado da tela:** o atestado vale 30 s, para a mesma sessão e o mesmo `request_id`, como na ficha. A página e as demais leituras seguem as regras das RPCs chamadas.
+
+## Ajustes da revisão (06/12/2026)
+
+- **Enriquecimento na tela:** a mesma decisão auditada da rota separada. Recusa do miolo, teto de 400 ou quantidade diferente gravam `negado`; só a resposta completa grava `permitido`. A Edge trata a recusa como recusa do pedido (403) e a falha como 503, como a rota rica.
+- **Etapas:** o lote só é pedido quando algum caso veio com código (leitura clínica), como na rota rica. A sessão técnica passa pela carteira sem etapa por caso (prova `TL_SESSAO_TECNICA_OK`). Recusa de Etapas → 403; falha → 503; desligado ou não pedido → página sem a coluna.
+- **Front:** 401/403 e falhas da tela seguem para o resumo e para a distribuição sem reserva, e o bloco `sem_permissao` vira 403, como nas rotas. Só o 404 da tela, ou o bloco indisponível ou com erro, volta às rotas. A promessa compartilhada usa o `session_id` na chave e é descartada junto com as leituras da carteira.
+- **Grant de D2 ao owner da tela:** é usado. `identidade.perfil_leitura_carteira` é SECURITY INVOKER e chama `api.consultar_sessao_pedido_nativa` com o papel da tela.

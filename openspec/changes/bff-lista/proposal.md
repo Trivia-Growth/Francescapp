@@ -47,3 +47,9 @@ Metas, medidas antes e depois na pilha local, por abertura da Lista sem busca:
 - **Front:** a Lista consome a tela quando o interruptor inclui o perfil e cai para as rotas atuais com 404 (uma vez por sessão, como na ficha).
 - **Contratos:** esquema em `packages/contracts`, reaproveitando `paginaListaCasosSchema`, o resumo e a distribuição de Etapas.
 - **Fora:** lembretes (domínio próprio, pedidos leves), moldura em um pedido, busca e varredura, agenda Google e qualquer mudança de quem vê o quê.
+
+## Decisões de segurança (revisão de 06/12/2026, coordenação)
+
+- **Revogação de um pedido em voo:** a tela termina as conferências de sessão no banco e só então decifra, projeta e sela o cursor na Edge. A rota rica ainda conferia a sessão na Edge depois da projeção. Uma revogação efetivada entre o fim da RPC e a entrega HTTP pode deixar terminar a resposta já autorizada, numa janela de no máximo um pedido em voo, limitada pelo prazo de 15 s da composição. A coordenação aceitou essa janela, dentro da folga de até 15 min de revogação aceita pelo dono, **desde que o pedido seguinte seja recusado**. A prova SQL confere essa recusa: sessão revogada → `nao_autenticado`; vínculo revogado entre pedidos → caso fora da página.
+- **Família e Financeiro:** a tela não tem ramo familiar. A sessão familiar dedicada é recusada na entrada da Edge com **401** (sem contexto de equipe, como nas rotas só da equipe), e a Família gerenciada ou o Financeiro com **403**. Nos dois casos não sai bloco nem leitura de caso. O evento da recusa é o da porta de sessão D2 da Edge.
+- **Repetição do atestado da tela:** sem consumo próprio, como na ficha. Repetir o mesmo transporte dentro dos 30 s refaz as leituras sob as mesmas regras e pode repetir os eventos no mesmo `request_id`; a trilha admite eventos repetidos.

@@ -697,6 +697,13 @@ export async function consultarTelaLista(
       if (!decifrada.ok) throw new Error();
       let itens: ItemListaCasos[] = decifrada.dados.itens as ItemListaCasos[];
       const ids = itens.map(({ id }) => id);
+      // Recusa ou falha do enriquecimento e de Etapas tratadas como na rota rica: a recusa vira a
+      // recusa do pedido; a falha, `servico_indisponivel`. Só Etapas desligado (ou não pedido,
+      // sem caso clínico) segue sem a coluna.
+      if (resposta.enriquecimento.estado === 'sem_permissao') return erro('sem_permissao');
+      if (resposta.enriquecimento.estado === 'erro') throw new Error();
+      if (resposta.etapas.estado === 'sem_permissao') return erro('sem_permissao');
+      if (resposta.etapas.estado === 'erro') throw new Error();
       if (resposta.enriquecimento.estado === 'ok') {
         const metadadosLidos = z
           .array(metadadosCasoSchema)
