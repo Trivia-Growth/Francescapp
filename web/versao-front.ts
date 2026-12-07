@@ -17,8 +17,11 @@ export function observarVersaoFront(resposta: Response): Response {
   return resposta;
 }
 
-export function buscarComVersaoFront(entrada: string | URL, init: RequestInit): Promise<Response> {
-  return fetch(entrada, init).then(observarVersaoFront);
+export async function buscarComVersaoFront(
+  entrada: string | URL,
+  init: RequestInit,
+): Promise<Response> {
+  return observarVersaoFront(await fetch(entrada, init));
 }
 
 /** Uma tentativa por par de versões nesta aba, inclusive após a recarga. */
