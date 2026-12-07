@@ -539,6 +539,61 @@ it('mantém rascunho salvo enquanto consulta anterior ainda está pendente', asy
   desmontar();
 });
 
+// Caderno v2, CM-09/FAM-02: o Diário mostrava "Data do atendimento 2026-12-05" e
+// "Aconteceu em 2026-12-07" (ISO) para a equipe e para a família.
+it('datas do registro aparecem como dd/mm/aaaa, para a equipe e para a família', async () => {
+  const raiz = document.createElement('div');
+  const relato = registro({
+    diario_registro_id: '20000000-0000-4000-8000-000000000009',
+    registro_id: '20000000-0000-4000-8000-000000000009',
+    tipo: 'relato_familiar',
+    autor_usuario_id: familiaId,
+    audiencia: 'equipe',
+    conteudo: { dataAcontecimento: '2026-12-07', descricao: 'Dormiu bem.' },
+  });
+  montarDiario(
+    raiz,
+    pacienteId,
+    profissionalId,
+    servico(async () => [registro(), relato]),
+    () => [],
+  );
+  await vi.waitFor(() => expect(raiz.textContent).toContain('05/11/2026'));
+  expect(raiz.textContent).toContain('07/12/2026');
+  expect(raiz.textContent).not.toMatch(/2026-11-05|2026-12-07/);
+});
+
+// Caderno v2, JOR-01: "Responder" abria o formulário abaixo do relato sem mover o foco, e a
+// pessoa preenchia o formulário geral do topo por engano.
+it('Responder leva o foco ao formulário da resposta', async () => {
+  const raiz = document.createElement('div');
+  document.body.append(raiz);
+  const relato = registro({
+    tipo: 'relato_familiar',
+    autor_usuario_id: familiaId,
+    audiencia: 'equipe',
+    conteudo: { dataAcontecimento: '2026-12-07', descricao: 'Dormiu bem.' },
+  });
+  const desmontar = montarDiario(
+    raiz,
+    pacienteId,
+    profissionalId,
+    servico(async () => [relato]),
+    () => [],
+  );
+  const responder = await vi.waitFor(() => {
+    const botao = [...raiz.querySelectorAll('button')].find((b) => b.textContent === 'Responder');
+    if (!botao) throw new Error('Responder ausente.');
+    return botao;
+  });
+  responder.click();
+  await vi.waitFor(() =>
+    expect(document.activeElement?.textContent).toBe('Responder ao relato da família'),
+  );
+  desmontar();
+  raiz.remove();
+});
+
 // Caderno v2, CM-09: 31/02 no Diário da equipe dizia "Informe a data do atendimento.", como se
 // o campo estivesse vazio.
 it('data impossível na evolução diz que é inválida, não que falta', async () => {

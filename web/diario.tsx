@@ -121,6 +121,13 @@ function situacaoDoRemetente(registro: RegistroDiario, respostas: number): strin
   return `${partes.join(' · ')}.`;
 }
 
+/** Data civil "AAAA-MM-DD" como "DD/MM/AAAA" (caderno v2, CM-09/FAM-02: o Diário mostrava ISO
+ *  para a equipe e para a família). Outro formato passa como veio. */
+function diaCivil(valor: string | undefined): string | undefined {
+  const partes = valor ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(valor) : null;
+  return partes ? `${partes[3]}/${partes[2]}/${partes[1]}` : valor;
+}
+
 function dataLegivel(iso: string): string {
   const instante = new Date(iso);
   return Number.isNaN(instante.getTime()) ? iso : instante.toLocaleString('pt-BR');
@@ -619,10 +626,28 @@ function FormularioEvolucao({
     definirEnviando(null);
   }
 
+  // Caderno v2, JOR-01: "Responder" abria este formulário abaixo do relato sem levar a pessoa
+  // até ele, e era fácil preencher o formulário geral do topo. O foco vai para o título dele.
+  const tituloResposta = useRef<HTMLHeadingElement>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: só na abertura da resposta.
+  useEffect(() => {
+    if (!responde) return;
+    const suave = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    tituloResposta.current?.scrollIntoView?.({
+      block: 'start',
+      behavior: suave ? 'smooth' : 'auto',
+    });
+    tituloResposta.current?.focus({ preventScroll: true });
+  }, []);
+
   return (
     <div ref={envelope}>
       <Formulario noValidate className={classeFormulario} aoEnviar={() => void enviar('publicado')}>
-        <h3 className="m-0 font-sans text-item">
+        <h3
+          ref={tituloResposta}
+          tabIndex={responde ? -1 : undefined}
+          className="m-0 font-sans text-item"
+        >
           {responde ? 'Responder ao relato da família' : 'Registrar evolução profissional'}
         </h3>
         <fieldset
@@ -984,7 +1009,7 @@ function RegistroArtigo({
             ) : null}
             <CamposCurtos
               itens={[
-                ['Aconteceu em', conteudoRelato.dataAcontecimento],
+                ['Aconteceu em', diaCivil(conteudoRelato.dataAcontecimento)],
                 ['Categoria', conteudoRelato.categoria],
               ]}
             />
@@ -1032,7 +1057,7 @@ function RegistroArtigo({
               <CamposCurtos
                 itens={[
                   ['Área', conteudoEvolucao.area],
-                  ['Data do atendimento', conteudoEvolucao.data],
+                  ['Data do atendimento', diaCivil(conteudoEvolucao.data)],
                   ['Objetivo relacionado', conteudoEvolucao.objetivoRelacionado],
                 ]}
               />
