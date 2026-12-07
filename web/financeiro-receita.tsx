@@ -1099,6 +1099,9 @@ function AvulsoDoTurno({
   // "Não cobrar" tem tentativa própria: não reaproveita a chave de um "Lançar avulso" que falhou.
   const naoCobrar = useGravacao(aoGravar);
   const correcao = useRef({ id: crypto.randomUUID(), chave: crypto.randomUUID() });
+  // Valor fixado na primeira tentativa: repetir com a mesma chave exige o mesmo conteúdo, mesmo
+  // que o contrato mude no meio (revisão independente do PR #314).
+  const valorNaoCobrado = useRef<number | null>(null);
   const [valor, definirValor] = useState(reais(valorSugerido));
   const periodo = `${quando(turno.aberto_em)} a ${quando(turno.encerrado_em)}`;
   const ocupado = gravacao.gravando || naoCobrar.gravando;
@@ -1117,11 +1120,13 @@ function AvulsoDoTurno({
   const marcarNaoCobrado = () =>
     void naoCobrar.gravar(
       async (id, chave) => {
+        valorNaoCobrado.current ??= valorSugerido ?? 1;
+        const valorFixo = valorNaoCobrado.current;
         await receita.registrarCobranca(
           {
             ...cobranca(id),
             descricao: 'Turno não cobrado',
-            valor_centavos: valorSugerido ?? 1,
+            valor_centavos: valorFixo,
           },
           chave,
         );
@@ -1131,7 +1136,7 @@ function AvulsoDoTurno({
               cobranca_id: id,
               retificacao_id: correcao.current.id,
               descricao: 'Turno não cobrado',
-              valor_centavos: valorSugerido ?? 1,
+              valor_centavos: valorFixo,
               vencimento: diaCivil(turno.encerrado_em),
               cancelada: true,
               motivo: MOTIVO_TURNO_NAO_COBRADO,
@@ -1140,10 +1145,11 @@ function AvulsoDoTurno({
           );
         } catch {
           throw new FalhaParcial(
-            'O turno ficou registrado, mas a marca de não cobrado não foi confirmada. Toque em "Não cobrar" de novo para concluir.',
+            'O turno ficou registrado, mas a marca de não cobrado não foi confirmada. Toque em "Não cobrar" de novo para concluir. Se este turno sumir da lista, abra o avulso "Turno não cobrado" em Cobranças › Corrigir e marque "Cancelar esta cobrança".',
           );
         }
         correcao.current = { id: crypto.randomUUID(), chave: crypto.randomUUID() };
+        valorNaoCobrado.current = null;
       },
       {
         sucesso: 'Turno marcado como não cobrado.',
