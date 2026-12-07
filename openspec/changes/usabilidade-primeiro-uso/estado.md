@@ -4,6 +4,10 @@ Item Orca 34 do relatório de primeiro uso. Base da avaliação em `8160a179` e 
 
 ## PR #297
 
+Em 07/12, a revisão registrou no delta os critérios de FR-026 e FR-028, a Agenda desconectada e a data inicial editável do Diário. A carteira alternativa tem um aviso por superfície, e os demais motivos operacionais continuam visíveis. Os exemplos numéricos e de data foram identificados como exemplos, o Diário segue a ordem visual quando há mais de um erro e as dicas usam o contorno de foco do Design System. A lista de textos para o caderno v2 está em `textos-caderno-v2.md` no relatório da avaliação.
+
+O OpenSpec passou no modo estrito. A prova Chromium focal passou 11/11, incluindo desconexão confirmada e pendente, a data inicial e editável do Diário, o foco quando data e área falham, o foco visível da dica e os exemplos de data do Financeiro. A integração de `65166b47` (#299) preserva a montagem do aviso de atualização do app instalado. A aprovação de Qualidade do novo HEAD fica vinculada ao PR.
+
 A implementação cobre o catálogo com as 27 dicas e as superfícies sob esta frente. O formulário do Diário usa a data civil de São Paulo, mostra o erro por campo e foca o primeiro erro. O relatório usa a referência do servidor para o mês fechado anterior. O acesso familiar reutiliza os campos autorizados e só executa o encerramento após motivo e confirmação. Quando uma conta antiga não traz nome ou e-mail ao contrato, o cartão indica que a identificação está ausente.
 
 ### Evidência e pendências

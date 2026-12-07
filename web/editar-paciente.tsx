@@ -514,7 +514,7 @@ export function TelaEdicaoPaciente({
               classeEnvelope={campoCadastro}
               name="nascimento"
               rotulo="Data de nascimento"
-              placeholder="15/08/1958"
+              placeholder="ex.: dd/mm/aaaa"
               defaultValue={paciente.data_nascimento ?? ''}
               onInput={() => avisarPendente.current(true)}
             />

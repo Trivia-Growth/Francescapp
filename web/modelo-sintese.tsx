@@ -109,7 +109,7 @@ export function CamposSintese({
       <CampoData
         id={id('data')}
         rotulo="Data do atendimento (obrigatória)"
-        placeholder="06/12/2026"
+        placeholder="ex.: dd/mm/aaaa"
         erro={erros.data}
         defaultValue={iniciais.data ?? ''}
         disabled={desabilitado}

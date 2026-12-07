@@ -151,7 +151,7 @@ function ItemAcessoFamilia({
               erro={erroMotivo}
               onChange={() => definirErroMotivo('')}
               rotulo="Motivo do encerramento"
-              placeholder="A família pediu o encerramento"
+              placeholder="ex.: O acesso era temporário"
               required
               maxLength={500}
               classeEnvelope="mb-0 max-w-formulario"
@@ -367,7 +367,7 @@ export function TelaAcessoFamilia({
             dicaContextual="motivoAcesso"
             erro={erroMotivo}
             onChange={() => definirErroMotivo('')}
-            placeholder="Vai acompanhar o cuidado da mãe"
+            placeholder="ex.: Vai acompanhar os avisos da equipe"
             required
             maxLength={500}
             classeEnvelope="mb-0 max-w-formulario"

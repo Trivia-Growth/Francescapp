@@ -331,14 +331,14 @@ function FormularioRelatoFamiliar({
           <CampoData
             id={idData}
             rotulo="Quando aconteceu? (obrigatória)"
-            placeholder="06/12/2026"
+            placeholder="ex.: dd/mm/aaaa"
             required
             defaultValue={conteudoExistente?.dataAcontecimento}
           />
           <AreaTexto
             id={idDescricao}
             rotulo="O que aconteceu? (obrigatória)"
-            placeholder="Hoje ela almoçou bem e caminhou 10 minutos"
+            placeholder="ex.: Participou de uma atividade pela manhã"
             required
             defaultValue={conteudoExistente?.descricao}
           />
@@ -500,7 +500,7 @@ function FormularioEvolucao({
     };
     if (novosErros.data || novosErros.area || novosErros.atividade) {
       flushSync(() => definirErros(novosErros));
-      (novosErros.area ? area : novosErros.data ? data : atividade)?.focus();
+      (novosErros.data ? data : novosErros.area ? area : atividade)?.focus();
       return;
     }
     if (!conteudo) {

@@ -272,6 +272,11 @@
   color: var(--color-sistema-texto);
 }
 
+.dica-contextual:focus-visible {
+  outline: var(--espessura-foco) solid var(--color-sistema-foco);
+  outline-offset: var(--recuo-foco);
+}
+
 .dica-contextual-painel {
   width: min(18rem, var(--radix-popover-content-available-width));
   max-height: var(--radix-popover-content-available-height);
@@ -284,7 +289,12 @@
   margin: 0;
 }
 
-#cadastro input::placeholder {
+#cadastro input::placeholder,
+:is(input, textarea)[placeholder^="ex.:"]::placeholder {
   color: var(--color-sistema-texto-secundario);
   opacity: 1;
+}
+
+:is(input, textarea)[placeholder^="ex.:"]::placeholder {
+  font-style: italic;
 }

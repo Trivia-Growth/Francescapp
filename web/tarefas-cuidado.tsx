@@ -222,7 +222,7 @@ function FormularioTarefa({
           id={`${idForm}-prazo`}
           name="prazo"
           rotulo="Prazo"
-          placeholder="15/12/2026"
+          placeholder="ex.: dd/mm/aaaa"
           required
           readOnly={recuperacaoAtiva}
           defaultValue={valoresIniciais.prazo}

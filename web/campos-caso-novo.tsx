@@ -92,7 +92,7 @@ function CampoContato({
         <input
           id={idValor}
           type={email ? 'email' : 'tel'}
-          placeholder={email ? 'lara@exemplo.test' : '(11) 98765-4321'}
+          placeholder={email ? 'lara@exemplo.test' : 'ex.: (11) 98765-4321'}
           className={classesCampo(invalido)}
           maxLength={254}
           autoComplete="off"
@@ -288,7 +288,7 @@ export function CamposCasoNovo({
         <CampoData
           ref={nascimento}
           id="birth-date"
-          placeholder="15/08/1958"
+          placeholder="ex.: dd/mm/aaaa"
           name="data_nascimento"
           max={new Date().toISOString().slice(0, 10)}
           aria-labelledby="birth-label"

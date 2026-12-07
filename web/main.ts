@@ -90,7 +90,9 @@ import {
   criarServicoDocumentosHttp,
 } from './servico-documentos-http.js';
 import { criarServicoPendenciasHttp } from './servico-pendencias-http.js';
-import { limparAparelho, registrarCascaOffline } from './casca-offline.js';
+import { desativarCascaOffline, limparAparelho, registrarCascaOffline } from './casca-offline.js';
+import { iniciarAtualizacaoCasca } from './atualizacao-casca.js';
+import { AvisoAtualizacao } from './aviso-atualizacao.js';
 import {
   anteciparDnsGoogle,
   consumirTemposLoginGoogle,
@@ -134,7 +136,7 @@ import {
   rotaSeletor,
   ROTA_PENDENCIAS,
 } from './atalhos-caso.js';
-import { ROTA_FINANCEIRO, rotaDoFinanceiro } from './navegacao-financeiro.js';
+import { assinarRota, ROTA_FINANCEIRO, rotaDoFinanceiro } from './navegacao-financeiro.js';
 import { esquecerContagens } from './componentes/ui/numero-contado.js';
 import { cancelarTransicao, comTransicao } from './transicao-telas.js';
 
@@ -5262,6 +5264,7 @@ function mostrarRegras(vista: 'regras' | 'instalacao'): void {
  * não deveria exigir um fragmento para chegar à primeira tela. */
 function irPara(hash: string, focarTitulo: boolean | Element = false): void {
   gravarRota(hash, 'push');
+  if (atualizacaoCasca.aoNavegar()) return;
   navegarPelaRota(focarTitulo);
   focarDestinoDaCasca();
 }
@@ -6607,6 +6610,7 @@ function buscarNaCarteira(texto: string): void {
 buscaCampo.addEventListener('input', () => buscarNaCarteira(buscaCampo.value));
 
 function seguirHistoricoComFoco(): void {
+  if (atualizacaoCasca.aoNavegar()) return;
   fecharGavetaLateral();
   const hash = window.location.hash || '#home';
   if (retornoDoSeletor?.hash === hash && atalhoDaRota(rotaListaMostrada)) {
@@ -6822,6 +6826,18 @@ window.addEventListener('beforeunload', (evento) => {
   evento.preventDefault();
   evento.returnValue = '';
 });
+
+function operacaoPendenteParaAtualizar(): boolean {
+  return Boolean(
+    loginOcupado ||
+      cadastroOcupado ||
+      cadastroPendente ||
+      cadastroEmRevalidacao ||
+      pendenciaFicha() ||
+      modeloAdminPendente ||
+      document.querySelector('form[aria-busy="true"]'),
+  );
+}
 window.addEventListener('pagehide', (evento) => {
   // Evita restaurar dados protegidos e credenciais pelo back/forward cache.
   if (cadastroEmRevalidacao) usuariosComCadastroIncerto.add(cadastroEmRevalidacao.usuarioId);
@@ -6922,7 +6938,41 @@ window.addEventListener('pageshow', (evento) => {
 // Casca offline (FR-071). O aviso de falta de rede é estado da casca; nenhuma área mostra dado
 // anterior porque nenhuma resposta de API é guardada no aparelho. O registro do worker não
 // bloqueia nada: sem suporte ou com falha, o produto segue igual pelo navegador.
-void registrarCascaOffline();
+const alvoAtualizacao = document.getElementById('atualizacao-raiz');
+const raizAtualizacao = alvoAtualizacao ? createRoot(alvoAtualizacao) : null;
+const atualizacaoCasca = iniciarAtualizacaoCasca({
+  operacaoPendente: operacaoPendenteParaAtualizar,
+  confirmarDescarte: () =>
+    confirmar({
+      titulo: 'Atualizar e descartar as alterações?',
+      detalhe:
+        'Você tem campos preenchidos nesta tela. Conclua o preenchimento para continuar com ele.',
+      acao: 'Atualizar e descartar',
+      cancelar: 'Continuar preenchendo',
+    }),
+  exibir: (estado) =>
+    raizAtualizacao?.render(
+      createElement(AvisoAtualizacao, {
+        estado,
+        atualizar: () => void atualizacaoCasca.atualizar(),
+      }),
+    ),
+});
+let enderecoParaAtualizacao = window.location.href;
+assinarRota(() => {
+  const destino = window.location.href;
+  if (destino === enderecoParaAtualizacao) return;
+  enderecoParaAtualizacao = destino;
+  atualizacaoCasca.aoNavegar();
+});
+raizAtualizacao?.render(
+  createElement(AvisoAtualizacao, {
+    estado: 'oculto',
+    atualizar: () => void atualizacaoCasca.atualizar(),
+  }),
+);
+if (import.meta.env.VITE_FFCM_SEM_SW === '1') void desativarCascaOffline();
+else void registrarCascaOffline(navigator, window, atualizacaoCasca.observar);
 
 const casca = iniciarCasca(
   elemento('raiz-react'),

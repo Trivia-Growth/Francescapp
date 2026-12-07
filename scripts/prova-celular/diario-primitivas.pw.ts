@@ -212,6 +212,15 @@ for (const largura of [390, 1440]) {
       }
       if (base) return;
 
+      await data.fill('');
+      await diario.getByRole('button', { name: 'Publicar', exact: true }).click();
+      await expect(data).toBeFocused();
+      await expect(data).toHaveAttribute('aria-invalid', 'true');
+      await expect(area).toHaveAttribute('aria-invalid', 'true');
+      await expect(data).toHaveAttribute('placeholder', 'ex.: dd/mm/aaaa');
+      await data.fill('05/12/2026');
+      await expect(data).toHaveValue('05/12/2026');
+
       const ajuda = diario.getByRole('button', { name: 'Ajuda sobre Quem verá este registro' });
       expect((await ajuda.boundingBox())?.height).toBeGreaterThanOrEqual(44);
       if (largura === 390) await ajuda.tap();
@@ -223,6 +232,10 @@ for (const largura of [390, 1440]) {
       await page.keyboard.press('Escape');
       await expect(dica).toBeHidden();
       await expect(ajuda).toBeFocused();
+      if (largura === 1440) {
+        await expect(ajuda).toHaveCSS('outline-style', 'solid');
+        await expect(ajuda).toHaveCSS('outline-width', '2px');
+      }
       expect(await page.locator('html').evaluate((no) => no.scrollWidth)).toBe(largura);
     });
   });

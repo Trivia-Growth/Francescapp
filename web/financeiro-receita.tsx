@@ -264,7 +264,7 @@ function Data({
     <CampoData
       id={useId()}
       rotulo={rotulo}
-      placeholder="15/12/2026"
+      placeholder="ex.: dd/mm/aaaa"
       required
       value={valor}
       aoAlterar={aoMudar}
@@ -291,7 +291,7 @@ function Dinheiro({
       required={!opcional}
       inputMode="decimal"
       autoComplete="off"
-      placeholder="150,00"
+      placeholder="ex.: 150,00"
       value={valor}
       onChange={(evento) => aoMudar(evento.currentTarget.value)}
     />
@@ -1508,7 +1508,7 @@ function ContratoFamilia({
         <CampoData
           id={useId()}
           rotulo="Fim da vigência (opcional)"
-          placeholder="31/12/2026"
+          placeholder="ex.: dd/mm/aaaa"
           value={fim}
           aoAlterar={definirFim}
           classeEnvelope="mb-0 min-w-0"

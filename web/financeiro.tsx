@@ -183,7 +183,7 @@ export function CampoDataFinanceiro({
       rotulo={rotulo}
       required
       defaultValue={valorInicial}
-      placeholder="15/12/2026"
+      placeholder="ex.: dd/mm/aaaa"
       erro={erro}
       aoAlterar={aoAlterar}
       classeEnvelope="mb-0 min-w-0"
@@ -648,7 +648,7 @@ function Valores({
           required
           inputMode="decimal"
           autoComplete="off"
-          placeholder="150,00"
+          placeholder="ex.: 150,00"
         />
         <CampoDataFinanceiro rotulo="Início da vigência" entrada={inicio} />
         <CampoTexto
@@ -940,7 +940,7 @@ function Despesas({
           required
           inputMode="decimal"
           autoComplete="off"
-          placeholder="150,00"
+          placeholder="ex.: 150,00"
         />
         <CampoDataFinanceiro rotulo="Data" entrada={data} />
         <EscolhaPorNome

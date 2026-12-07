@@ -270,7 +270,7 @@ function CamposExtras({
             id={`${id}-${campo.campo_id}`}
             rotulo={campo.nome}
             name={`extra-${campo.campo_id}`}
-            placeholder="15/12/2026"
+            placeholder="ex.: dd/mm/aaaa"
             defaultValue={valorInicial}
             onInput={onDirty}
           />
@@ -761,7 +761,7 @@ function FormularioObjetivo({
         <CampoData
           id={`${id}-revisao`}
           rotulo="Data de revisão"
-          placeholder="15/12/2026"
+          placeholder="ex.: dd/mm/aaaa"
           required
           name="dataRevisao"
           defaultValue={atual?.objetivo.dataRevisao}
@@ -798,7 +798,7 @@ function FormularioObjetivo({
           </p>
           <CampoObjetivo
             rotulo="Linha de base"
-            placeholder="5 minutos com apoio"
+            placeholder="ex.: 5 minutos com apoio"
             name="medidaLinhaBase"
             required={false}
             defaultValue={atual?.objetivo.medida?.linhaBase ?? sugestao?.medida?.linhaBase}
@@ -806,7 +806,7 @@ function FormularioObjetivo({
           />
           <CampoObjetivo
             rotulo="Resultado esperado"
-            placeholder="10 minutos com apoio"
+            placeholder="ex.: 10 minutos com apoio"
             name="medidaResultadoEsperado"
             required={false}
             defaultValue={
@@ -817,7 +817,7 @@ function FormularioObjetivo({
           <CampoData
             id={`${id}-prazo-medida`}
             rotulo="Prazo do resultado"
-            placeholder="20/12/2026"
+            placeholder="ex.: dd/mm/aaaa"
             name="medidaPrazo"
             defaultValue={atual?.objetivo.medida?.prazo}
             onInput={onDirty}

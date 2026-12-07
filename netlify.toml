@@ -41,6 +41,16 @@
   [headers.values]
     Cache-Control = "no-cache"
 
+[[headers]]
+  for = "/"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/index.html"
+  [headers.values]
+    Cache-Control = "no-cache"
+
 # Arquivos gerados pelo Vite em `/assets/` têm o hash do conteúdo no nome: o mesmo endereço
 # nunca muda de conteúdo. Sem isto o Netlify servia `max-age=0, must-revalidate` e o navegador
 # revalidava cada arquivo a cada abertura do app (medido em 01/12/2026).

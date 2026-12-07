@@ -298,7 +298,7 @@ export function RevisaoDoPlano({
                 id={rotuloDias}
                 rotulo="Intervalo em dias"
                 tipo="number"
-                placeholder="30"
+                placeholder="ex.: 30"
                 min={1}
                 max={36500}
                 required

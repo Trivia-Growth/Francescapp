@@ -167,15 +167,13 @@ function PainelAtencao({
             </span>
           ) : null}
         </Titulo>
-        <DicaContextual
-          dica="pedemAtencao"
-          rotulo="Pedem atenção"
-          texto={
-            dados
-              ? dicasDeUso.pedemAtencao.replace('7 dias', `${dados.dias_sem_registro} dias`)
-              : undefined
-          }
-        />
+        {dados ? (
+          <DicaContextual
+            dica="pedemAtencao"
+            rotulo="Pedem atenção"
+            texto={dicasDeUso.pedemAtencao.replace('7 dias', `${dados.dias_sem_registro} dias`)}
+          />
+        ) : null}
         <span className="inline-flex flex-wrap items-center">
           <a
             className="francescato-link"
