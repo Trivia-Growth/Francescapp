@@ -333,6 +333,21 @@ body:has(#ficha-view:not([hidden]) .ficha-equipe-cabecalho) #titulo-casca:not(:f
   max-inline-size: 14rem;
 }
 
+/* No celular, "Mais · <seção>" não pode engolir a faixa: corta com reticências (o nome
+   completo continua no texto do controle, lido por leitor de tela). */
+@container (max-width: 63.99rem) {
+  .ficha-equipe-indice {
+    max-inline-size: 9.5rem;
+  }
+
+  .ficha-equipe-indice > summary > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
 .ficha-equipe-indice summary {
   max-inline-size: 100%;
   justify-content: start;

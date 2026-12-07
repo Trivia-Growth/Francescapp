@@ -1,5 +1,6 @@
 import { ArrowLeft, CalendarDays, ChevronDown, FileUp, NotebookPen } from 'lucide-react';
 import {
+  type FocusEvent,
   type KeyboardEvent,
   type ReactElement,
   type Ref,
@@ -244,11 +245,23 @@ export function TelaFicha({
     if (!equipe) return;
     const fecharFora = (evento: PointerEvent) => {
       const indice = mais.current;
-      if (indice?.open && !indice.contains(evento.target as Node)) indice.open = false;
+      const alvo = evento.target as Element;
+      // Toque num diálogo (ex.: confirmar descarte) não é "fora": o diálogo devolve o foco aqui.
+      if (indice?.open && !indice.contains(alvo) && !alvo.closest?.('[role="dialog"]'))
+        indice.open = false;
     };
     document.addEventListener('pointerdown', fecharFora);
     return () => document.removeEventListener('pointerdown', fecharFora);
   }, [equipe]);
+
+  // Foco que sai do "Mais" aberto (Tab além do último item) não pode ficar escondido sob ele.
+  function fecharMaisAoSairFoco(evento: FocusEvent<HTMLDetailsElement>) {
+    const indice = mais.current;
+    const destino = evento.relatedTarget;
+    if (indice?.open && destino instanceof Node && !indice.contains(destino)) {
+      if (!(destino instanceof Element && destino.closest('[role="dialog"]'))) indice.open = false;
+    }
+  }
 
   function fecharMaisComEsc(evento: KeyboardEvent<HTMLDetailsElement>) {
     const indice = mais.current;
@@ -330,9 +343,14 @@ export function TelaFicha({
         onClick={() =>
           void selecionar(secao.id).then((mudou) => {
             if (mudou && equipe && secundaria) {
+              // Também quando a seção escolhida já era a aberta: "Mais" fecha com a escolha.
+              if (mais.current) mais.current.open = false;
               painel.current?.focus();
             } else if (!mudou && estado.atual) {
-              botoes.get(estado.atual.id)?.focus();
+              const atual = botoes.get(estado.atual.id);
+              const escondido =
+                equipe && atual && mais.current?.contains(atual) && !mais.current.open;
+              (escondido ? mais.current?.querySelector('summary') : atual)?.focus();
             }
           })
         }
@@ -504,6 +522,7 @@ export function TelaFicha({
             }
             ref={mais}
             onKeyDown={equipe ? fecharMaisComEsc : undefined}
+            onBlur={equipe ? fecharMaisAoSairFoco : undefined}
           >
             <summary
               data-ativo={maisAtivo || undefined}

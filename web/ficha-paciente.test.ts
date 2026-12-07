@@ -393,6 +393,21 @@ it('cada seção da equipe tem um único caminho: aba fixa ou "Mais" agrupado', 
   await vi.waitFor(() => expect(resumo.textContent).toBe('Mais · CADASTRO'));
   expect(mais.open).toBe(false);
   expect(resumo.hasAttribute('data-ativo')).toBe(true);
+
+  // Revisão independente: toque num diálogo (ex.: confirmar descarte) não fecha "Mais";
+  // escolher de novo a seção aberta fecha; foco que sai do menu aberto o fecha.
+  mais.open = true;
+  const dialogo = document.body.appendChild(document.createElement('div'));
+  dialogo.setAttribute('role', 'dialog');
+  dialogo.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+  expect(mais.open).toBe(true);
+  dialogo.remove();
+  aba('cadastro').click();
+  await vi.waitFor(() => expect(mais.open).toBe(false));
+  mais.open = true;
+  aba('rede').focus();
+  document.getElementById('ficha-painel')?.focus();
+  expect(mais.open).toBe(false);
 });
 
 it('separa seções primárias de "Mais seções" e permite acesso a todas as permitidas', async () => {

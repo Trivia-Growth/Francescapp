@@ -1,7 +1,50 @@
 # Estado da mudança
 
-Fatia do item 34, problema 8, iniciada de `origin/main` em `3c763186`. Esboço aprovado pela coordenação em 07/12/2026 com Tarefas como aba fixa depois de Pendências, "Relatório à família" como nome único e família sem mudança.
+Fatia do item 34, problema 8, iniciada de `origin/main` em `3c763186`. Esboço aprovado pela coordenação em 07/12/2026: Tarefas fica como aba fixa logo depois de Pendências, "Relatório à família" vira o nome único e a família não muda. PR #310 em draft.
 
-Tarefa 1.1 concluída. `scripts/local/com-vez-js.sh pnpm exec vitest run web/ficha-paciente.test.ts web/ficha-integrada.test.ts web/navegacao-casca.test.tsx web/integracao-anamnese.test.ts web/ficha-familia-diario.test.ts`: todos passaram (inclui o teste novo de caminho único, Esc, toque fora e "Mais · seção", e a busca do topo achando seção do caso). Playwright de `ficha-primitivas`, `preenchimento-controles`, `meu-turno`, `ficha-casca` e `roteamento-casca` sob `ffcm-testes`: 89 passaram depois de retirar a variante que navegava pela gaveta do app. `pnpm run verificar:rapido`: typecheck verde; lint verde depois do Biome.
+## Onde está
 
-Próximo passo: tarefa 1.2 — capturas antes/depois (administradora e profissional, 390/1440) e prova conectada na pilha local, depois revisão independente. Pendência para decisão: a família mantém "Relatório mensal" na lateral e "Relatório do mês" na ficha.
+As tarefas 1.1 e 1.2 estão concluídas. Próximo passo: aceite do solicitante no PR. Na ativação, rodar uma vez `pnpm run verificar:ativacao` e `scripts/pr-pronto.sh`. Nada foi para produção.
+
+## Evidências
+
+- **Vitest:** `scripts/local/com-vez-js.sh pnpm exec vitest run` em `web/ficha-paciente.test.ts`, `web/ficha-integrada.test.ts`, `web/navegacao-casca.test.tsx`, `web/integracao-anamnese.test.ts` e `web/ficha-familia-diario.test.ts`. Tudo passou. Os testes novos cobrem:
+  - caminho único, com cada seção num só controle;
+  - grupos com dica;
+  - Esc, toque fora e o rótulo "Mais · seção";
+  - toque em diálogo sem fechar "Mais";
+  - nova escolha da seção aberta e foco saindo do menu, que fecham "Mais";
+  - a busca do topo ainda acha seções do caso.
+- **Playwright** sob `ffcm-testes`, em `ficha-primitivas`, `preenchimento-controles`, `meu-turno`, `ficha-casca` e `roteamento-casca`: 89 testes passaram. A variante que navegava pela gaveta do app foi retirada, porque essa gaveta não lista mais seções do caso. A verificação de que ela não lista ficou em `roteamento-casca`.
+- **`pnpm run verificar:rapido`:** verde.
+- **Prova conectada** na pilha local descartável (slot 1, semente de jornadas, dados fictícios). Comando:
+
+  ```
+  FFCM_JORNADAS_ROTEIRO=scripts/prova-celular/ficha-navegacao-conectada.ts scripts/prova-celular/jornadas-lateral-conectada.sh SAIDA DIST_ANTES DIST_DEPOIS
+  ```
+
+  As duas fases terminaram com `ok` e a fase "depois" registrou `falhas: []`. O resultado está em [prova-depois.json](./prova-depois.json).
+  - **Administradora, case manager e profissional, a 390 e 1440 px:**
+    - não há link do caso na lateral nem na gaveta;
+    - não há o seletor "Seções";
+    - nenhuma seção se repete entre as abas e "Mais";
+    - a página não rola de lado;
+    - "Mais" → Rede de cuidado leva a `/rede`, e o botão mostra "Mais · Rede de cuidado";
+    - o link profundo antigo `/anamnese` abre com "Mais · Anamnese".
+  - **Negativos:**
+    - o profissional que só atua no caso não tem Cadastro, Equipe com acesso nem Relatório à família;
+    - `#paciente/<P31>/cadastro` volta à Visão com "Você não tem acesso a esta seção.";
+    - Cadastro só aparece para a administradora.
+  - **Família:** abas e lateral idênticas antes e depois.
+- **Capturas** antes e depois por perfil, a 390 e 1440 px, ficam em [capturas](./capturas/).
+- **Revisão independente** do diff `3c763186..` apontou quatro defeitos de foco e largura, todos corrigidos com teste:
+  - toque no diálogo de descarte fechava "Mais" e o foco se perdia;
+  - nova escolha da seção aberta deixava "Mais" aberto;
+  - Tab saindo de "Mais" aberto deixava o foco encoberto;
+  - "Mais · seção" longo espremia as abas no celular, e agora corta com reticências.
+
+## Decisões e pendências
+
+- A bancada `jornadas-lateral-conectada.sh` estava desatualizada em relação à assinatura do proxy em `servidor-local.ts`. Foi corrigida e passou a aceitar `FFCM_JORNADAS_ROTEIRO`.
+- **Pendente de decisão:** a família mantém "Relatório mensal" na lateral e "Relatório do mês" na ficha.
+- **Limitação observada:** a 390 px cabem cerca de três abas antes do esmaecido. As demais aparecem pela rolagem lateral.
