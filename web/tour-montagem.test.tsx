@@ -26,6 +26,7 @@ beforeEach(() => {
   );
 });
 afterEach(() => {
+  document.documentElement.removeAttribute('data-transicao');
   vi.unstubAllGlobals();
   localStorage.clear();
   cleanup();
@@ -128,14 +129,17 @@ it('trocar de sessão fecha o tour da pessoa anterior', async () => {
   expect(screen.queryByRole('dialog')).toBeNull();
 });
 
-it('espera o modal fechar e pula um destino oculto', async () => {
+it('aguarda o fechamento do modal e a transição da tela; pula um destino oculto', async () => {
   const outro = document.body.appendChild(document.createElement('div'));
   outro.setAttribute('role', 'dialog');
   const t = montar({ ...base, ativo: true, estado: null });
   t.iniciar();
   await waitFor(() => expect(t.consultar).toHaveBeenCalled());
   expect(screen.queryByRole('dialog', { name: titulo })).toBeNull();
+  document.documentElement.setAttribute('data-transicao', '');
   outro.remove();
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: titulo })).toBeNull());
+  document.documentElement.removeAttribute('data-transicao');
   expect(await screen.findByText('Passo 1 de 2')).toBeTruthy();
   t.controle.encerrar();
 });

@@ -346,6 +346,8 @@ try {
     await pagina.goto(`${origem}/#regras`);
     await pagina.getByRole('button', { name: 'Rever o tour' }).click();
     await expect(pagina.getByRole('dialog', { name: rotulos.administrador.titulo })).toBeVisible();
+    await expect(pagina.locator('html')).not.toHaveAttribute('data-transicao', '');
+    await expect(pagina.locator('#central-atencao .central-contagem')).toBeVisible();
     if (largura === 1440)
       await pagina.screenshot({
         path: join(saida, 'tour-administradora-revisao-1440.png'),

@@ -5,6 +5,11 @@ body:has(.tour-balao)::after {
   content: "";
 }
 
+/* O alvo precisa estar pintado quando o recorte aparece. */
+body:has(.tour-balao) :is(#ficha-view, #lista-view, #home-view):not([hidden]) {
+  animation: none;
+}
+
 .tour-fundo {
   position: fixed;
   inset: 0;

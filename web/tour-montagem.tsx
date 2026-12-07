@@ -82,6 +82,7 @@ export function criarControleTour(destino: HTMLElement): ControleTour {
       if (minha !== geracao || aberto) return;
       if (encontrarAlvo('dialog[open], [role="alertdialog"], [role="dialog"]')) return;
       if (document.documentElement.hasAttribute('data-entrada-familiar-pendente')) return;
+      if (document.documentElement.hasAttribute('data-transicao')) return;
       const hash = window.location.hash;
       const homeEquipe = tour !== 'familia' && tour !== 'financeiro' && (!hash || hash === '#home');
       const entradaFamiliar =
@@ -137,6 +138,7 @@ export function criarControleTour(destino: HTMLElement): ControleTour {
         'data-state',
         'aria-hidden',
         'data-entrada-familiar-pendente',
+        'data-transicao',
         'data-tone',
       ],
     });
