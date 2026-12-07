@@ -393,6 +393,22 @@ function Ajuste({
 
   const salvar = (valor: ValorConfiguracao | undefined, controle: ControleConfiguracao) => {
     if (salvando || bloqueado || conferir || conferindo) return;
+    // Chave com faixa guarda inteiro: só dígitos. `Number` leria "1.000" como 1, "1e1" como
+    // 10 e "0x1F" como 31, todos dentro da faixa e diferentes do que a pessoa quis.
+    if (
+      tipo === 'numero' &&
+      (typeof item.minimo === 'number' || typeof item.maximo === 'number') &&
+      !/^-?\d+$/.test(controle.value.trim())
+    ) {
+      definirErroCampo(
+        controle.value.trim()
+          ? 'Use um número inteiro, sem vírgula.'
+          : 'Confira o valor informado.',
+      );
+      definirAviso('');
+      controle.focus();
+      return;
+    }
     if (valor === undefined || !valorCompativel(tipo, valor)) {
       definirErroCampo(
         membro
@@ -407,14 +423,6 @@ function Ajuste({
     }
     if (typeof valor === 'number') {
       const { minimo, maximo } = item;
-      // Chave com faixa guarda inteiro: o CHECK do banco (`20261128100000`) só aceita
-      // dígitos. "7,5" precisa ser recusado aqui, e não virar 75 (item 35, defeito A2).
-      if ((typeof minimo === 'number' || typeof maximo === 'number') && !Number.isInteger(valor)) {
-        definirErroCampo('Use um número inteiro, sem vírgula.');
-        definirAviso('');
-        controle.focus();
-        return;
-      }
       if (
         (typeof minimo === 'number' && valor < minimo) ||
         (typeof maximo === 'number' && valor > maximo)

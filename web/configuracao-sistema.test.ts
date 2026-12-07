@@ -440,13 +440,15 @@ it('decimal numa regra inteira é recusado junto ao campo, sem virar outro núme
     const formulario = raiz.querySelector('form');
     if (!campo || !formulario) throw new Error('Formulário não montado');
     expect(campo.type).not.toBe('number');
-    fireEvent.input(campo, { target: { value: '7,5' } });
-    expect(campo.value).toBe('7,5');
-    fireEvent.submit(formulario);
-    await vi.waitFor(() => {
-      expect(raiz.textContent).toContain('Use um número inteiro, sem vírgula.');
-      expect(document.activeElement).toBe(campo);
-    });
+    for (const valor of ['7,5', '1.000', '1e1', '0x1F']) {
+      fireEvent.input(campo, { target: { value: valor } });
+      expect(campo.value).toBe(valor);
+      fireEvent.submit(formulario);
+      await vi.waitFor(() => {
+        expect(raiz.textContent).toContain('Use um número inteiro, sem vírgula.');
+        expect(document.activeElement).toBe(campo);
+      });
+    }
     expect(gravar).not.toHaveBeenCalled();
   } finally {
     desmontar();
