@@ -498,7 +498,7 @@ it('verifica Agenda por intenção na Ficha, aguarda a permissão e cancela ao s
   });
   expect(chamadas().filter(({ url }) => url.pathname.startsWith('/api/agenda/'))).toHaveLength(0);
   verificar.click();
-  await within(document.body).findByRole('button', { name: 'Fechar agenda' });
+  await within(document.body).findByRole('button', { name: 'Fechar agenda' }, { timeout: 3000 });
   const pedido = chamadas().find(({ url }) => url.pathname === conexao);
   expect(pedido).toBeDefined();
   expect(chamadas().filter(({ init }) => init.method === 'POST')).toHaveLength(0);

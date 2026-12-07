@@ -1,6 +1,6 @@
 # Estado — usabilidade-primeiro-uso
 
-Item Orca 34 do relatório de primeiro uso. Base da avaliação em `8160a179` e PR sincronizado com `ba220f2a`. A frente paralela do tour segue separada. A autorização existente permanece como contrato.
+Item Orca 34 do relatório de primeiro uso. Base da avaliação em `8160a179` e PR sincronizado com `17892b21`, incluindo o reparo da bancada local (#303). A frente paralela do tour segue separada. A autorização existente permanece como contrato.
 
 ## PR #297
 
@@ -17,9 +17,11 @@ A implementação cobre o catálogo com as 27 dicas e as superfícies sob esta f
 - A rodada focal com Diário, Pendências e Cadastro passou 20/20 no Chromium. Os testes de Financeiro e Seu dia passaram 44/44 no Vitest. O gate inspeciona a versão com a Visão e a Lista integradas.
 - A rechecagem de Lista, Visão, busca, Pendências e Ficha passou 113/113 no Vitest.
 - Bancada local: `verificar:banco --todos` teve 174/180 aprovadas, uma falha esperada, cinco falhas nos ensaios `*_producao` e três suítes puladas por dependência da stack ou do Deno. A bancada disputa o contêiner fixo `ffcm-ensaio-producao`, e um cliente recebeu conexão recusada em localhost:5432. A coordenação assumiu a correção em outra frente e autorizou usar a CI como prova de banco neste PR de apresentação.
-- Próximo passo: selar o HEAD, tirar de draft com `scripts/pr-pronto.sh` e conferir os jobs `verificar-ativacao` e `verificar-banco` na CI.
+- A coordenação autorizou a ativação enquanto o Chromium local aguardava vaga. O job `verificar-banco` passou no commit `2774af7f`. A revisão do PR depende dos dois jobs da CI no HEAD publicado.
 - A escala de corpo/metadados foi alinhada ao Design System. O contrato visual passou 26/26 após atualizar os valores esperados. O build, as provas de CSP/Trusted Types, PWA, configuração, migrations e ambiente passaram na retomada das etapas após o Vitest. A validação dos erros de Configuração passou 10/10 na prova focal.
 - A primeira passagem ampla de Chromium identificou pontos de adaptação a 320 px, a nova largura da marca da Visão e asserções que ainda esperavam a fonte e o exemplo de data anteriores. As correções entram na nova leitura do HEAD.
 - Conferência final de vocabulário alinhou também os retornos de Agenda, Cadastro, Diário, Plano, Rede, Tarefas, Lista e Equipe às expressões da interface.
 - No Chromium, a entrada passou em 320 × 568 px. O diagnóstico de Meu turno mediu 303 px de conteúdo em um painel de 288 px: os campos nativos de data e hora ultrapassavam a grade. A prova de Meu turno e Escala passou a 320 px após permitir o encolhimento do campo e reduzir os recuos na consulta em telas estreitas. A coordenação liberou os diagnósticos focais em uma porta efêmera com um worker. O servidor encerrou e a porta foi liberada. A fila normal segue para o selo.
 - O Vitest do HEAD anterior passou 1052/1053, com timeout de 5 s no cenário integrado do Plano. A prova focal completa do arquivo passou 5/5 após ajustar o limite do cenário de integração a 15 s, mantendo suas asserções.
+- A primeira ativação encontrou seletores desatualizados no Cadastro e na navegação e um botão de Meu turno 0,94 px atrás da barra fixa a 320 px. O Chromium passou 7/7 nas provas focais após corrigir as referências e o espaçamento. A Agenda passou 21/21 no Vitest focal com a semana da fixture fixada e a espera da montagem do painel ajustada.
+- Após integrar o #303, `pnpm run verificar:banco --todos` aprovou 178/180 suítes e o ensaio sobre o esquema de produção com 87 arquivos, incluindo 272 verificações de paridade de RLS. A cadeia histórica teve a falha esperada. A outra falha foi a resolução do pacote local de contratos no checkout descartável, corrigida nesse checkout para a prova focal. As três suítes que exigem a stack local ou Deno foram puladas e a prova de banco da CI segue conforme a decisão da coordenação.
