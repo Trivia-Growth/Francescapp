@@ -221,8 +221,10 @@
   .agenda-operacao-filtros {
     width: 100%;
   }
+  /* Caderno v2, TRA-02: com 8rem, a 320 px os dois seletores dividiam a linha e cortavam o
+     texto ("Todos os ca"). Com 10rem ficam lado a lado a 390 px e empilham a 320 px. */
   .agenda-operacao-filtros > div {
-    flex-basis: 8rem;
+    flex-basis: 10rem;
   }
   .agenda-operacao-turno {
     grid-template-columns: minmax(0, 1fr) auto;
