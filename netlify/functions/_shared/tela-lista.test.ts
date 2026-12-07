@@ -176,14 +176,20 @@ it('recusas do banco viram 404, 401 e 403, sem corpo de dados', async () => {
   }
 });
 
-it('entrada fora da tela (busca, cursor) é 422 e filtro de Administradora pelo Profissional é 403, sem RPC', async () => {
+it('entrada fora da tela (busca, cursor) é 422 sem RPC; filtro de Administradora recusado pelo banco é 403', async () => {
   const { portas, executarTela } = await cenario('profissional');
   expect((await consultarTelaLista(pedido({ limite: 20, busca: 'Ana' }), portas)).status).toBe(422);
   expect((await consultarTelaLista(pedido({ limite: 20, cursor: 'x' }), portas)).status).toBe(422);
+  expect(executarTela).not.toHaveBeenCalled();
+  // Só o token passa pela Edge: o perfil vem da RPC, e o banco recusa a página do Profissional
+  // com filtro da Administradora (entrada inválida), que aqui vira 403 como na rota rica.
+  portas.executarTela = vi.fn(async () => ({ erro: { codigo: 'entrada_invalida' } }));
   expect(
     (await consultarTelaLista(pedido({ filtros: { situacao: 'ativo' } }), portas)).status,
   ).toBe(403);
-  expect(executarTela).not.toHaveBeenCalled();
+  expect(
+    (await consultarTelaLista(pedido({ filtros: { pendencia: 'abertas' } }), portas)).status,
+  ).toBe(422);
 });
 
 it('bloco com erro fica isolado e a agenda pede a rota rica quando algum caso exige', async () => {

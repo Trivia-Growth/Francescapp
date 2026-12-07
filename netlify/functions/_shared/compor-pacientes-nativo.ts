@@ -18,7 +18,9 @@ import { executarCarteiraNativa } from './executor-carteira-nativo.ts';
 import { executarPacienteNativo } from './executor-paciente-nativo.ts';
 import { criarIdempotenciaNativa } from './idempotencia-nativa.ts';
 import { comporAgendaGoogle } from './compor-agenda-google.ts';
+import { uuidSchema } from '../../../packages/contracts/src/comum.ts';
 import { consultarListaCasos, consultarTelaLista, leituraEtapasDoRpc } from './lista-casos.ts';
+import { verificarTokenAcesso } from './auth-nativo/autenticacao-pedido.ts';
 import { atenderAcompanhamentoFamilia } from './acompanhamento-familia.ts';
 import { atenderFichaEquipe } from './ficha-equipe-leitura.ts';
 import { atenderPortalFamilia } from './portal-familia-handler.ts';
@@ -93,6 +95,51 @@ export async function comporPacientesNativo(
     const contexto = criarContextoAuthNativo(pedidoContexto, dependencias.fonte);
     if (rota === 'portal-familia')
       return await noPrazo(() => atenderPortalFamilia(pedidoContexto, contexto));
+    // Tela da Lista (tela-lista-uma-admissao): só o token na Edge, como a tela da ficha. A RPC
+    // da tela admite a sessão uma vez, na transação da leitura, e devolve o perfil.
+    if (rota === 'tela-lista') {
+      const sessao = uuidSchema.safeParse(request.headers.get('x-sessao'));
+      if (!sessao.success || request.headers.get('origin') !== contexto.origem) {
+        const codigo = sessao.success ? 'entrada_invalida' : 'nao_autenticado';
+        return Response.json(criarErroPublicoSemCampos(codigo, crypto.randomUUID()), {
+          status: statusErroHttp[codigo],
+          headers: { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' },
+        });
+      }
+      const token = await noPrazo(() => verificarTokenAcesso(contexto, { verificarCancelamento }));
+      if (token.estado !== 'autenticado')
+        return Response.json(criarErroPublicoSemCampos(token.estado, crypto.randomUUID()), {
+          status: statusErroHttp[token.estado],
+          headers: { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' },
+        });
+      const cofreTela = await noPrazo(() =>
+        carregarCofreNativo(
+          dependencias.pool,
+          dependencias.referencias,
+          dependencias.keyIdAtestado,
+          controle.signal,
+        ),
+      );
+      return await noPrazo(() =>
+        consultarTelaLista(new Request(request, { signal: controle.signal }), {
+          identidade: { usuario_id: token.usuarioId, session_id: sessao.data.toLowerCase() },
+          cofre: cofreTela,
+          metadados: (requestId: string) =>
+            metadadosAtestadoNativo(dependencias.keyIdAtestado, requestId, Date.now()),
+          async executarTela(argumentos) {
+            verificarCancelamento();
+            const resultado = await contexto.cliente
+              .schema('api')
+              .rpc('tela_lista', argumentos)
+              .abortSignal(controle.signal);
+            if (resultado.status === 401 || contexto.cookiesAlterados)
+              return { erro: { codigo: 'nao_autenticado' } };
+            if (resultado.error) throw new Error();
+            return resultado.data;
+          },
+        }),
+      );
+    }
     if (rota === 'ficha-equipe' || rota === 'acompanhamento-familia') {
       const carregarCofre = () =>
         carregarCofreNativo(
@@ -208,25 +255,6 @@ export async function comporPacientesNativo(
             verificarCancelamento();
             mutacaoIniciada = true;
             return executarPacienteNativo(contexto.cliente, transporte);
-          },
-        }),
-      );
-    if (rota === 'tela-lista')
-      return await noPrazo(() =>
-        consultarTelaLista(pedidoHandler, {
-          identidade: { ...inicial.identidade, perfil: inicial.perfil },
-          cofre,
-          metadados,
-          async executarTela(argumentos) {
-            verificarCancelamento();
-            const resultado = await contexto.cliente
-              .schema('api')
-              .rpc('tela_lista', argumentos)
-              .abortSignal(controle.signal);
-            if (resultado.status === 401 || contexto.cookiesAlterados)
-              return { erro: { codigo: 'nao_autenticado' } };
-            if (resultado.error) throw new Error();
-            return resultado.data;
           },
         }),
       );
