@@ -2,7 +2,7 @@
 // J5/J6: a tela respeita a projeção do servidor (colega sem conteúdo nem ação), mantém os
 // turnos quando os compromissos falham e envia criação e pedido com os dados esperados.
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type {
   CompromissoFamilia,
   CompromissosCaso,
@@ -36,7 +36,13 @@ function servico(dados: CompromissosCaso | Error, extra: Partial<ServicoCompromi
   } satisfies ServicoCompromissos;
 }
 
-const agora = new Date();
+// A Agenda abre na semana corrente de São Paulo. Os horários da fixture ficam
+// no mesmo dia civil, inclusive quando esta suíte roda no domingo à noite.
+const agora = new Date('2026-12-07T15:00:00Z');
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(agora);
+});
 const inicio = new Date(agora.getTime() + 60 * 60 * 1000).toISOString();
 const fim = new Date(agora.getTime() + 2 * 60 * 60 * 1000).toISOString();
 const dados: CompromissosCaso = {
