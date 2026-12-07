@@ -48,7 +48,7 @@ const leituraCifrada = z
   .strict();
 type Cifra = Awaited<ReturnType<typeof carregarCofreNativo>>['cifra'];
 
-/** Decifra só o que a tela usa: descrição, estado e medida do objetivo vigente. */
+/** Decifra só o que a tela usa: descrição, estado, situação inicial e medida do objetivo vigente. */
 async function projetar(
   leitura: z.infer<typeof leituraCifrada>,
   pacienteId: string,
@@ -98,6 +98,7 @@ async function projetar(
         objetivo_id: item.objetivo_id,
         descricao: objetivo.descricao,
         estado: objetivo.estado,
+        situacaoInicial: objetivo.situacaoInicial,
         medida: objetivo.medida ?? null,
         ...(familia ? {} : { publico: item.publico }),
         niveis,

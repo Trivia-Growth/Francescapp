@@ -86,30 +86,27 @@ function LinhaObjetivo({
     <li className="progresso-objetivo">
       <div className="progresso-objetivo-texto">
         <strong>{objetivo.descricao}</strong>
-        {medida ? (
-          <dl className="progresso-medida">
-            {medida.linhaBase ? (
-              <div>
-                <dt>Linha de base</dt>
-                <dd>{medida.linhaBase}</dd>
-              </div>
-            ) : null}
-            {medida.resultadoEsperado ? (
-              <div>
-                <dt>{familia ? 'Aonde queremos chegar' : 'Resultado esperado'}</dt>
-                <dd>{medida.resultadoEsperado}</dd>
-              </div>
-            ) : null}
-            {medida.prazo ? (
-              <div>
-                <dt>Prazo</dt>
-                <dd>
-                  <time dateTime={medida.prazo}>{dataCivil(medida.prazo)}</time>
-                </dd>
-              </div>
-            ) : null}
-          </dl>
-        ) : familia ? null : (
+        <dl className="progresso-medida">
+          <div>
+            <dt>Situação inicial</dt>
+            <dd>{objetivo.situacaoInicial}</dd>
+          </div>
+          {medida?.resultadoEsperado ? (
+            <div>
+              <dt>{familia ? 'Aonde queremos chegar' : 'Resultado esperado'}</dt>
+              <dd>{medida.resultadoEsperado}</dd>
+            </div>
+          ) : null}
+          {medida?.prazo ? (
+            <div>
+              <dt>Prazo</dt>
+              <dd>
+                <time dateTime={medida.prazo}>{dataCivil(medida.prazo)}</time>
+              </dd>
+            </div>
+          ) : null}
+        </dl>
+        {medida || familia ? null : (
           <span className="progresso-sem-medida">Sem medida definida</span>
         )}
       </div>
