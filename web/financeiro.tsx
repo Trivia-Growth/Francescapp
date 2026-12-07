@@ -1157,7 +1157,7 @@ export function TelaFinanceiro({
     >
       <header className="administracao-cabecalho">
         <div>
-          <h2>Financeiro do cuidado</h2>
+          <h2 id="tour-financeiro-titulo">Financeiro do cuidado</h2>
           <p>
             {receita
               ? 'Cobranças e recebimentos de cada família, valores combinados por turno, despesas de cada caso e apuração de repasse.'
@@ -1178,7 +1178,12 @@ export function TelaFinanceiro({
       >
         <FaixaAbas aria-label="Seções do financeiro" tabIndex={-1}>
           {abas.map((item) => (
-            <Aba key={item.id} value={item.id} disabled={gravando && item.id !== aba}>
+            <Aba
+              key={item.id}
+              value={item.id}
+              disabled={gravando && item.id !== aba}
+              data-tour-aba-financeiro={item.id}
+            >
               {item.rotulo}
             </Aba>
           ))}

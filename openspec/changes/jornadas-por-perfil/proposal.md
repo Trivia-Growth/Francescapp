@@ -28,7 +28,7 @@ Requisitos novos FR-100 a FR-113, na capacidade `jornadas-por-perfil`, fase de o
 - **J10 · Hoje do Profissional e registro rápido** (FR-108). Turno a um toque, registro rápido no celular (voz para texto e modelo por tipo) e formulário completo.
 - **J11 · Relatório mensal à família** (FR-109). Rascunho automático que o CM revisa e publica.
 - **J12 · Financeiro de recebimentos, repasse e notas fiscais** (FR-110). Mensalidade mais avulsos, repasse por turno ou sessão realizada, NF nas duas direções como registro com anexo. A família não vê.
-- **J13 · Tour de primeiro acesso por perfil** (FR-111).
+- **J13 · Tour de primeiro acesso por perfil** (FR-111), com destaque no elemento real (item 34).
 - **J14 · Busca global** (FR-112): caso, pessoa, documento e compromisso, respeitando o acesso.
 - **J15 · Aplicativo instalável**: conclui `pwa-e-avisos-no-app` (FR-071), sem requisito novo.
 - **J16 · Tom por perfil** (FR-113): acolhedor e simples para a família, objetivo e técnico para a equipe.
