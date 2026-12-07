@@ -744,7 +744,7 @@ function LinhaDespesa({
   );
 }
 
-function Despesas({
+export function Despesas({
   servico,
   contexto,
   aoGravar,
@@ -985,9 +985,22 @@ function Despesas({
   );
 }
 
-function Apuracao({ servico, contexto }: { servico: ServicoFinanceiro; contexto: Contexto }) {
+export function Apuracao({
+  servico,
+  contexto,
+  inicial,
+}: {
+  servico: ServicoFinanceiro;
+  contexto: Contexto;
+  /** Roteiro "Fechar o mês" (FR-126): profissional e período já escolhidos, consulta ao abrir. */
+  inicial?: { profissional: string; inicio: string; fim: string };
+}) {
   const [profissional, definirProfissional] = useState(
-    () => contexto.retomado?.apuracao?.profissional ?? contexto.profissionalPadrao ?? '',
+    () =>
+      inicial?.profissional ??
+      contexto.retomado?.apuracao?.profissional ??
+      contexto.profissionalPadrao ??
+      '',
   );
   const inicio = useRef<HTMLInputElement>(null);
   const fim = useRef<HTMLInputElement>(null);
@@ -999,6 +1012,39 @@ function Apuracao({ servico, contexto }: { servico: ServicoFinanceiro; contexto:
   )
     .toISOString()
     .slice(0, 10);
+  const apurar = () => {
+    const primeiro = inicio.current?.value ?? '';
+    const ultimo = fim.current?.value ?? '';
+    const erroInicio = primeiro ? '' : 'Escolha o início do período.';
+    const erroFim = !ultimo
+      ? 'Escolha o fim do período.'
+      : primeiro > ultimo
+        ? 'Escolha um fim no mesmo dia ou depois do início.'
+        : '';
+    if (erroInicio || erroFim) {
+      flushSync(() => definirErros({ inicio: erroInicio, fim: erroFim }));
+      (erroInicio ? inicio : fim).current?.focus();
+      return;
+    }
+    contexto.lembrar?.({
+      apuracao: {
+        profissional: profissional.trim(),
+        inicio: primeiro,
+        fim: ultimo,
+      },
+    });
+    void ciclo.executar(() =>
+      servico.consultarApuracao({
+        profissional_usuario_id: profissional.trim(),
+        periodo_inicio: primeiro,
+        periodo_fim: ultimo,
+      }),
+    );
+  };
+  // biome-ignore lint/correctness/useExhaustiveDependencies: o roteiro abre já apurado, uma vez.
+  useEffect(() => {
+    if (inicial?.profissional) apurar();
+  }, []);
   return (
     <>
       <Consulta
@@ -1023,14 +1069,14 @@ function Apuracao({ servico, contexto }: { servico: ServicoFinanceiro; contexto:
             <CampoDataFinanceiro
               rotulo="Início do período"
               entrada={inicio}
-              valorInicial={contexto.retomado?.apuracao?.inicio ?? primeiroDia}
+              valorInicial={inicial?.inicio ?? contexto.retomado?.apuracao?.inicio ?? primeiroDia}
               erro={erros.inicio}
               aoAlterar={() => definirErros({})}
             />
             <CampoDataFinanceiro
               rotulo="Fim do período"
               entrada={fim}
-              valorInicial={contexto.retomado?.apuracao?.fim ?? ultimoDia}
+              valorInicial={inicial?.fim ?? contexto.retomado?.apuracao?.fim ?? ultimoDia}
               erro={erros.fim}
               aoAlterar={() => definirErros({})}
             />
@@ -1043,35 +1089,7 @@ function Apuracao({ servico, contexto }: { servico: ServicoFinanceiro; contexto:
           vazio: 'Nenhum turno no período consultado.',
           erro: 'Não foi possível apurar o período.',
         }}
-        aoConsultar={() => {
-          const primeiro = inicio.current?.value ?? '';
-          const ultimo = fim.current?.value ?? '';
-          const erroInicio = primeiro ? '' : 'Escolha o início do período.';
-          const erroFim = !ultimo
-            ? 'Escolha o fim do período.'
-            : primeiro > ultimo
-              ? 'Escolha um fim no mesmo dia ou depois do início.'
-              : '';
-          if (erroInicio || erroFim) {
-            flushSync(() => definirErros({ inicio: erroInicio, fim: erroFim }));
-            (erroInicio ? inicio : fim).current?.focus();
-            return;
-          }
-          contexto.lembrar?.({
-            apuracao: {
-              profissional: profissional.trim(),
-              inicio: primeiro,
-              fim: ultimo,
-            },
-          });
-          void ciclo.executar(() =>
-            servico.consultarApuracao({
-              profissional_usuario_id: profissional.trim(),
-              periodo_inicio: primeiro,
-              periodo_fim: ultimo,
-            }),
-          );
-        }}
+        aoConsultar={apurar}
         vazio={(apuracao) => apuracao.linhas.length === 0}
       >
         {(apuracao) =>
@@ -1128,6 +1146,8 @@ const PainelMensal = lazy(() =>
   import('./financeiro-receita.js').then((m) => ({ default: m.PainelMensal })),
 );
 const PainelNotasFiscais = lazy(() => import('./financeiro-notas-fiscais.js'));
+// FR-126: roteiro "Fechar o mês", carregado só quando a aba abre.
+const PainelFecharMes = lazy(() => import('./financeiro-fechar-mes.js'));
 const PainelFamilias = lazy(() =>
   import('./financeiro-receita.js').then((m) => ({ default: m.PainelFamilias })),
 );
@@ -1159,7 +1179,10 @@ export function TelaFinanceiro({
   const receita = servico.receita;
   const notasFiscais = servico.notasFiscais;
   const abas = receita ? [...ABAS_RECEITA, ...ABAS] : [...ABAS];
-  if (notasFiscais && receita) abas.push({ id: 'notas-fiscais', rotulo: 'Notas fiscais' });
+  if (notasFiscais && receita) {
+    abas.unshift({ id: 'fechar-mes', rotulo: 'Fechar o mês' });
+    abas.push({ id: 'notas-fiscais', rotulo: 'Notas fiscais' });
+  }
   const [aba, definirAba] = useState<IdAba>(() => {
     const inicial = contaFinanceiro && receita ? 'mensal' : 'valores';
     const preferencias = [abaDaRotaFinanceira(window.location.hash), retomado?.aba];
@@ -1194,8 +1217,8 @@ export function TelaFinanceiro({
         if (
           pedida &&
           !gravandoRef.current &&
-          (receita || !['mensal', 'familias', 'notas-fiscais'].includes(pedida)) &&
-          (pedida !== 'notas-fiscais' || notasFiscais)
+          (receita || !['fechar-mes', 'mensal', 'familias', 'notas-fiscais'].includes(pedida)) &&
+          ((pedida !== 'notas-fiscais' && pedida !== 'fechar-mes') || notasFiscais)
         )
           definirAba(pedida);
       }),
@@ -1248,7 +1271,18 @@ export function TelaFinanceiro({
         {abas.map((item) => (
           // Consulta e registro lado a lado quando há largura útil (composição de R4).
           <PainelAba key={item.id} value={item.id} className="financeiro-painel grid gap-sistema-4">
-            {item.id === 'mensal' && receita ? (
+            {item.id === 'fechar-mes' && receita && notasFiscais ? (
+              <Suspense fallback={<Esqueleto ocupado>{null}</Esqueleto>}>
+                <PainelFecharMes
+                  servico={servico}
+                  receita={receita}
+                  notas={notasFiscais}
+                  contexto={contexto}
+                  gravando={gravando}
+                  aoGravar={aoGravarReceita}
+                />
+              </Suspense>
+            ) : item.id === 'mensal' && receita ? (
               <Suspense fallback={<Esqueleto ocupado>{null}</Esqueleto>}>
                 <PainelMensal
                   receita={receita}

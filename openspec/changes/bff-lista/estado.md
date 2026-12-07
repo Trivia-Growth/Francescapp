@@ -1,18 +1,18 @@
 # Estado — bff-lista
 
-**Atualizado em:** 06/12/2026 · **Branch:** `claude/tela-lista-spec` · **Por:** Claude (worker Orca)
+**Atualizado em:** 07/12/2026 · **Branch:** `claude/bff-lista-registro` (a fatia entrou pelo #298) · **Por:** Claude (worker Orca)
 
 ## Onde está
 
-Especificação validada. Banco, Edge e front prontos e testados. Medição feita. Falta a revisão independente.
+Mergeado na `main` (#298, `41242baa`). O release (migration `20261214800000`, Edge `api`, site e interruptor por perfil) está com o executor do lote. O interruptor segue vazio.
 
 ## Última tarefa concluída
 
-- `tasks.md` 3.2: suíte web com 1.384 testes passando, incluindo o caso da tela ligada. Antes, 2.3: Vitest da tela com 5/5 e rota rica sem regressão (33/33). Antes, 1.3: `tela_lista_producao.sql` com exit 0 (`TL_PERFIS_E_PARIDADE_OK`, `TL_NEGATIVOS_OK`, `TL_PRIVILEGIOS_OK`).
+- `tasks.md` 4.2d: ativação registrada, com `verificar:ativacao` exit 0 em `45c8aeff`, selo do `verificar:pr`, CI verde e merge `41242baa`. As provas e os testes por grupo estão nas tarefas.
 
 ## Próximo passo
 
-- 4.2: revisão independente, ativação e CI.
+- 4.3: virada em produção, só com autorização (coordenação). Depois, medir com uma sessão e arquivar a mudança.
 
 ## Bloqueadores
 

@@ -496,3 +496,37 @@ describe('transporte do portal da família', () => {
     });
   });
 });
+
+describe('tela da Lista (uma admissão, só o token na Edge)', () => {
+  const pedidoTela = (headers: Record<string, string>) =>
+    new Request('https://app.example.test/api/telas/lista', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...headers },
+      body: '{}',
+    });
+  it('recusa sem x-sessao (401), de outra origem (422) e sem credencial (401), antes de cofre e RPC', async () => {
+    const rede = vi.fn(async () => new Response(null, { status: 500 }));
+    vi.stubGlobal('fetch', rede);
+    const sessao = '20000000-0000-4000-8000-000000000001';
+    const semSessao = await comporPacientesNativo(
+      pedidoTela({ origin: 'https://app.example.test' }),
+      'tela-lista',
+      dependencias,
+    );
+    expect(semSessao.status).toBe(401);
+    const outraOrigem = await comporPacientesNativo(
+      pedidoTela({ origin: 'https://outra.example.test', 'x-sessao': sessao }),
+      'tela-lista',
+      dependencias,
+    );
+    expect(outraOrigem.status).toBe(422);
+    const semCredencial = await comporPacientesNativo(
+      pedidoTela({ origin: 'https://app.example.test', 'x-sessao': sessao }),
+      'tela-lista',
+      dependencias,
+    );
+    expect(semCredencial.status).toBe(401);
+    expect(semCredencial.headers.getSetCookie()).toEqual([]);
+    expect(rede).not.toHaveBeenCalled();
+  });
+});
