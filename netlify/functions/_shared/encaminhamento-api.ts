@@ -16,6 +16,7 @@ import { caminhoEquipeCatalogo } from '../../../packages/contracts/src/equipe-ca
 import { caminhoMeusCasos } from '../../../packages/contracts/src/meus-casos.ts';
 import { caminhosCentralOperacao } from '../../../packages/contracts/src/central-operacao.ts';
 import { caminhosTelaFicha } from '../../../packages/contracts/src/tela-ficha-caminhos.ts';
+import { caminhoTelaLista } from '../../../packages/contracts/src/tela-lista-caminhos.ts';
 import { caminhosVinculoFamilia } from '../../../packages/contracts/src/vinculo-familia.ts';
 /** Tabela de encaminhamento por caminho de `/api/*` (design E1, tarefa 2.1).
  *
@@ -800,4 +801,6 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
   // bff-ficha: tela da ficha em um pedido, atrás de `ffcm.telas.ficha.perfis` (no banco).
   { padrao: caminhosTelaFicha.ficha, funcao: 'telas', destino: 'api' },
   { padrao: caminhosTelaFicha.blocos, funcao: 'telas', destino: 'api' },
+  // bff-lista: Lista de casos em um pedido, atrás de `ffcm.telas.lista.perfis` (no banco).
+  { padrao: caminhoTelaLista, funcao: 'telas', destino: 'api' },
 ] as const);

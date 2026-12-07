@@ -5,6 +5,7 @@ import {
 import { contratosBarreiraHttp } from '../../../packages/contracts/src/barreira-http.ts';
 import { caminhosFichaEquipe } from '../../../packages/contracts/src/ficha-equipe.ts';
 import { caminhoListaCasos } from '../../../packages/contracts/src/lista-casos.ts';
+import { caminhoTelaLista } from '../../../packages/contracts/src/tela-lista-caminhos.ts';
 import {
   caminhoAcompanhamentoFamilia,
   caminhoPortalFamilia,
@@ -23,6 +24,7 @@ function identificarRota(request: Request): Rota | undefined {
   if (request.method === 'GET' && casarCaminho(Object.values(caminhosFichaEquipe), caminho))
     return 'ficha-equipe';
   if (request.method === 'POST' && caminho === caminhoListaCasos) return 'lista-casos';
+  if (request.method === 'POST' && caminho === caminhoTelaLista) return 'tela-lista';
   if (casarCaminho([caminhoPortalFamilia], caminho) && ['GET', 'POST'].includes(request.method))
     return 'portal-familia';
   if (
@@ -63,7 +65,8 @@ export function criarEntradaPacientesNativa(
       const rota = identificarRota(request);
       if (
         !rota ||
-        (rota === 'lista-casos' && fonte.FFCM_LISTA_CASOS_RICA !== 'true') ||
+        ((rota === 'lista-casos' || rota === 'tela-lista') &&
+          fonte.FFCM_LISTA_CASOS_RICA !== 'true') ||
         (rota === 'paciente-familiar' && fonte.FFCM_CONSULTA_PACIENTE_FAMILIAR !== 'true')
       )
         return falha('nao_encontrado');
