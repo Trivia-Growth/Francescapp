@@ -9,6 +9,7 @@
           "Diário",
           "Plano de cuidado",
           "Pendências",
+          "Tarefas",
           "Documentos",
           "Linha do tempo"
         ],
@@ -42,6 +43,7 @@
           "Diário",
           "Plano de cuidado",
           "Pendências",
+          "Tarefas",
           "Documentos",
           "Linha do tempo"
         ],
@@ -75,6 +77,7 @@
           "Diário",
           "Plano de cuidado",
           "Pendências",
+          "Tarefas",
           "Documentos",
           "Linha do tempo"
         ],
@@ -112,6 +115,7 @@
           "Diário",
           "Plano de cuidado",
           "Pendências",
+          "Tarefas",
           "Documentos",
           "Linha do tempo"
         ],
@@ -145,6 +149,7 @@
           "Diário",
           "Plano de cuidado",
           "Pendências",
+          "Tarefas",
           "Documentos",
           "Linha do tempo"
         ],
@@ -178,6 +183,7 @@
           "Diário",
           "Plano de cuidado",
           "Pendências",
+          "Tarefas",
           "Documentos",
           "Linha do tempo"
         ],
@@ -666,7 +672,7 @@
           "Plano de cuidado",
           "Orientações",
           "Relatórios do cuidado",
-          "Relatório mensal"
+          "Relatório do mês"
         ],
         "seletorSecoes": false,
         "larguraPagina": 1440,
