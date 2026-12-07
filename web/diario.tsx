@@ -624,7 +624,11 @@ function FormularioEvolucao({
   // biome-ignore lint/correctness/useExhaustiveDependencies: só na abertura da resposta.
   useEffect(() => {
     if (!responde) return;
-    tituloResposta.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+    const suave = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    tituloResposta.current?.scrollIntoView?.({
+      block: 'start',
+      behavior: suave ? 'smooth' : 'auto',
+    });
     tituloResposta.current?.focus({ preventScroll: true });
   }, []);
 
