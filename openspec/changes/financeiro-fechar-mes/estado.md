@@ -2,6 +2,13 @@
 
 **Atualizado em:** 07/12/2026 · **Branch:** `claude/fechar-mes-financeiro` · **PR:** #307 (merge feito pelo dono em 07/12/2026) · **Por:** Claude (worker Orca, item 34)
 
+## Correção pós-caderno v2 (item 35, 07/12/2026) — branch `claude/caderno-v2-fechar-mes-nao-cobrar`
+
+- Defeito FIN-04 (A5): o passo 3 mandava decidir "se não é cobrado", mas só havia "Lançar avulso". Agora cada turno tem "Não cobrar": grava o avulso com origem no turno (rota existente de cobrança) e o corrige como cancelado com o motivo "Turno não cobrado da família." (rota existente de correção). Cancelado não soma no extrato; o índice único da origem tira o turno de "a decidir". Sem migration nem rota nova; acesso inalterado (as duas rotas já exigem a audiência financeira no servidor).
+- Falha entre as duas gravações: a tela diz que o turno ficou registrado sem a marca e "Não cobrar" de novo repete as mesmas chaves (idempotente). Se a pessoa sair antes, o avulso aparece ativo na lista e "Corrigir › Cancelar esta cobrança" conclui.
+- Evidência: `scripts/local/com-vez-js.sh pnpm exec vitest run web/financeiro-fechar-mes.test.tsx` → 6/6 (teste novo falha sem a correção: não há o botão). Capturas antes/depois 390/1440 em `docs/auditoria-visual-2026-12/evidencias-caderno-v2/fin04-*` (bancada local com serviço dublê; não é prova conectada).
+- Pendente: prova conectada na pilha local e revisão independente do PR.
+
 ## Onde está
 
 Tarefas 1–4 concluídas. Roteiro "Fechar o mês" implementado, revisado (revisão independente) e provado de ponta a ponta na pilha local com a conta Financeiro. Tarefa 5: revisão e `verificar:ativacao` feitos; selo `verificar:pr` e `pr-pronto` em seguida.
