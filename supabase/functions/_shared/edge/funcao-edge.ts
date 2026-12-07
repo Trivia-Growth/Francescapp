@@ -11,6 +11,7 @@ import { lerAmbienteDoIsolate } from './ambiente-isolate.ts';
 import { cabecalhoAssinaturaProxy, conferirAssinaturaProxy } from './assinatura-proxy.ts';
 import { casarCaminho, extrairCaminhoApi, reconstruirRequisicao } from './caminho-edge.ts';
 import { respostaDeErroEdge } from './erro-edge.ts';
+import { CABECALHO_VERSAO_MINIMA_FRONT, VERSAO_MINIMA_FRONT } from './versao-minima-front.ts';
 
 /** Borda comum de uma Edge Function: a de cada domínio (D7) e a agregadora `api` (E11).
  *
@@ -42,19 +43,24 @@ export function criarFuncaoEdge(
   fonte: FonteDeConfiguracao = lerAmbienteDoIsolate(),
 ): (request: Request) => Promise<Response> {
   const modo = modoServerTiming(fonte.FFCM_SERVER_TIMING);
-  if (!modo.cabecalho && !modo.registro) return atenderNaBorda;
+  const publicaMinimo = definicao.nome === 'api' || definicao.nome === 'auth';
+  if (!modo.cabecalho && !modo.registro && !publicaMinimo) return atenderNaBorda;
   // Cronômetro por etapa (FFCM_SERVER_TIMING): desligado por padrão; não muda o atendimento.
   return async function atenderCronometrado(request: Request): Promise<Response> {
-    const medidor = novoMedidor();
+    const medidor = modo.cabecalho || modo.registro ? novoMedidor() : null;
     const contexto = { padrao: '', assinado: false };
-    const resposta = await comMedidor(medidor, () => atenderNaBorda(request, contexto));
-    if (modo.registro)
+    const resposta = medidor
+      ? await comMedidor(medidor, () => atenderNaBorda(request, contexto))
+      : await atenderNaBorda(request);
+    if (modo.registro && medidor)
       console.log(
         registroServerTiming(medidor, contexto.padrao || '-', request.method, resposta.status),
       );
-    if (!modo.cabecalho) return resposta;
+    if (!modo.cabecalho && !publicaMinimo) return resposta;
     const cabecalhos = new Headers(resposta.headers);
-    cabecalhos.set('Server-Timing', cabecalhoServerTiming(medidor, undefined, contexto.assinado));
+    if (modo.cabecalho && medidor)
+      cabecalhos.set('Server-Timing', cabecalhoServerTiming(medidor, undefined, contexto.assinado));
+    if (publicaMinimo) cabecalhos.set(CABECALHO_VERSAO_MINIMA_FRONT, String(VERSAO_MINIMA_FRONT));
     return new Response(resposta.body, {
       status: resposta.status,
       statusText: resposta.statusText,

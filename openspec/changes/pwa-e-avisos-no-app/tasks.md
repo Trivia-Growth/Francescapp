@@ -32,24 +32,15 @@ Depende de 0.4.
 
 - [x] 1.7 Entregar o guia Instalar o app em Como funciona, com seleção por aparelho, aviso dispensável no celular e confirmação nativa quando oferecida (FR-071). Sete cenários Chromium focais, 37 Vitest e a prova do PWA no build passaram. Capturas 390/1440 e limites em `estado.md`.
 
+- [x] 1.8 Atualização da casca por build, aviso com proteção de rascunho e compatibilidade mínima sinalizada pela Edge. Cinco cenários Chromium com dois builds, 22 Vitest focais e prova de cache do build passaram. O fluxo de 1.4 passa a reservar `skipWaiting` para a ação Atualizar. Capturas e limites em `estado.md`.
+
+- [x] 1.9 Revisão do PR #299: interruptor de build cancela o worker sem recarga, falha de chunk tenta uma recarga segura por build e sessão expirada continua exigindo login mesmo com versão mínima superior. Evidência local em `estado.md`.
+
 ### Procedimento de reversão do service worker (tarefa 1.6)
 
-Retirar o código **não** remove um worker já instalado: o que está no aparelho continua
-respondendo até ser substituído no mesmo endereço. Para reverter:
-
-1. Substituir o conteúdo de `web/public/sw.js` pelo conteúdo de `web/public/sw-reversao.js`.
-   O nome do arquivo publicado **tem de continuar `sw.js`**: é o endereço que os aparelhos já
-   registraram, e é por ele que o navegador busca a versão nova.
-2. Em `web/main.ts`, remover a chamada `void registrarCascaOffline();`. Aparelho novo deixa de
-   registrar qualquer worker; aparelho antigo continua indo buscar `sw.js` por conta própria.
-3. Manter `Cache-Control: no-cache` para `/sw.js` em `netlify.toml`, senão o navegador pode
-   continuar servindo o worker antigo do seu próprio cache.
-4. Publicar (operação remota: exige autorização explícita do solicitante).
-5. Conferir em um aparelho que tinha o aplicativo instalado: abrir o aplicativo, esperar a
-   recarga automática e verificar em Aplicativo → Armazenamento/Service Workers que não há mais
-   worker registrado nem caches `ffcm-casca-*`. Em iPhone, conferir também pelo Safari.
-6. Enquanto a reversão não for publicada, não remover `web/public/casca-regras.js`: o worker
-   instalado ainda o importa.
+Use `VITE_FFCM_SEM_SW=1` no build e os passos de verificação descritos em
+[Desligar o service worker](../../../docs/processo/roteiro-release-pwa.md#desligar-o-service-worker).
+O fluxo revisado substitui a recarga forçada registrada no histórico da tarefa 1.6.
 
 ## 2. Limpeza do aparelho e prova de que nada sensível fica
 

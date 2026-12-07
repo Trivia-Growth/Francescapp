@@ -181,6 +181,7 @@ import {
 import { substituicaoCaseManagerHttp } from '../packages/contracts/src/substituicao-case-manager-http.js';
 
 import { RenovadorSessao } from './renovacao-sessao.js';
+import { buscarComVersaoFront, observarVersaoFront } from './versao-front.js';
 
 /** Item 32: renovação do token de acesso em segundo plano. Desligada por padrão; `main.ts`
  * liga por `VITE_FFCM_RENOVACAO_SESSAO`, só junto com `FFCM_TOKEN_LOCAL` na Edge (sem ela
@@ -210,13 +211,13 @@ let renovadorDaPagina: RenovadorSessao | null = null;
  */
 export async function buscarProtegido(entrada: string | URL, init: RequestInit): Promise<Response> {
   const renovador = renovacaoAtiva ? renovadorDaPagina : null;
-  if (!renovador) return fetch(entrada, init);
+  if (!renovador) return buscarComVersaoFront(entrada, init);
   const metodo = (init.method ?? 'GET').toUpperCase();
   const escrita = metodo !== 'GET' && metodo !== 'HEAD';
   if (escrita) await renovador.garantirAntesDeEscrever();
   init.signal?.throwIfAborted();
   const enviadoEm = Date.now();
-  const resposta = await fetch(entrada, init);
+  const resposta = await buscarComVersaoFront(entrada, init);
   if (resposta.status !== 401) return resposta;
   const renovacao = await renovador.renovarAoRecusar(enviadoEm);
   if (renovacao !== 'renovada') return resposta;
@@ -224,7 +225,7 @@ export async function buscarProtegido(entrada: string | URL, init: RequestInit):
   // Só chave com valor repete (R3-6): cabeçalho vazio não é idempotência.
   if (escrita && !new Headers(init.headers).get('x-chave-idempotencia')?.trim())
     throw new FalhaApi(CODIGO_SESSAO_RENOVADA, 428);
-  return fetch(entrada, init);
+  return buscarComVersaoFront(entrada, init);
 }
 
 export class FalhaApi extends Error {
@@ -1179,7 +1180,7 @@ export class ClienteFFCM {
         ? adotarSessaoAntecipada(url.pathname, headers.get('x-fluxo'))
         : undefined;
     const buscar = () =>
-      fetch(url, {
+      buscarComVersaoFront(url, {
         method: contrato.metodo,
         headers,
         body: corpo,
@@ -1205,7 +1206,7 @@ export class ClienteFFCM {
     }
     const enviadoEm = Date.now();
     try {
-      resposta = await (sessaoAntecipada ?? buscar());
+      resposta = sessaoAntecipada ? observarVersaoFront(await sessaoAntecipada) : await buscar();
     } catch {
       opcoes.sinal?.throwIfAborted();
       throw new FalhaApi('servico_indisponivel');
