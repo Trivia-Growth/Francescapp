@@ -212,22 +212,25 @@ it('cada item da lateral leva a um destino próprio, sem atalhos "Escolher caso 
   for (const rotulo of ['Ver pendências', 'Consultar documentos', 'Abrir Diário', 'Meu turno'])
     expect(within(nav).queryByRole('link', { name: rotulo })).toBeNull();
 
-  // Na Ficha, a gestão do caso forma um grupo próprio quando a Ficha oferece as seções.
+  // Item 34, problema 8: na Ficha da equipe, as seções do caso vivem só nas abas da Ficha;
+  // a lateral não ganha "Neste caso" nem "Gestão do caso".
   atualizar({
     pessoa: 'Pessoa fictícia',
     caso: { id, secao: 'visao', secoes: ['visao', 'diario', 'cadastro', 'exportacao', 'equipe'] },
   });
-  const gestao = within(screen.getByRole('list', { name: 'Gestão do caso' }));
-  // Equipe do sistema e Equipe com acesso convivem sem repetir id.
-  const ids = [...document.querySelectorAll('[id^="nav-"]')].map((item) => item.id);
-  expect(new Set(ids).size).toBe(ids.length);
-  expect(gestao.getByRole('link', { name: 'Equipe com acesso' })).toBeDefined();
-  expect(gestao.getByRole('link', { name: 'Cadastro' }).getAttribute('href')).toBe(
+  expect(screen.queryByRole('list', { name: 'Neste caso' })).toBeNull();
+  expect(screen.queryByRole('list', { name: 'Gestão do caso' })).toBeNull();
+  expect(nav.querySelector('a[href^="#paciente/"]')).toBeNull();
+  // A busca do topo continua achando as seções do caso aberto.
+  const busca = within(screen.getByRole('banner'));
+  fireEvent.change(busca.getByRole('searchbox', { name: 'Buscar destinos' }), {
+    target: { value: 'cadastro' },
+  });
+  expect(busca.getByRole('link', { name: 'Cadastro' }).getAttribute('href')).toBe(
     `#paciente/${id}/cadastro`,
   );
-  expect(gestao.getByRole('link', { name: 'Exportação' })).toBeDefined();
-  atualizar({ caso: { id, secao: 'visao', secoes: ['visao', 'diario'] } });
-  expect(screen.queryByRole('list', { name: 'Gestão do caso' })).toBeNull();
+  const ids = [...document.querySelectorAll('[id^="nav-"]')].map((item) => item.id);
+  expect(new Set(ids).size).toBe(ids.length);
 });
 
 it.each([390, 1440])(
@@ -337,13 +340,11 @@ it.each([390, 1440])('conserva Casos como área global da Ficha a %s px', (largu
     expect(mais.hasAttribute('data-ativo')).toBe(false);
     fireEvent.click(mais);
   }
+  // A seção do caso fica nas abas da Ficha, não na lateral nem na gaveta (item 34, problema 8).
   const local = mais ? screen.getByRole('dialog', { name: 'Mais' }) : nav;
-  expect(within(local).getByRole('link', { name: 'Diário' }).getAttribute('aria-current')).toBe(
-    'location',
-  );
+  expect(within(local).queryByRole('link', { name: 'Diário' })).toBeNull();
   atualizar({ rota: '#carteira', pessoa: '', caso: null });
   expect(carteira.getAttribute('aria-current')).toBe('page');
-  expect(within(local).queryByRole('link', { name: 'Diário' })).toBeNull();
 });
 
 it('oferece Mais na barra e o atalho no topo para a mesma gaveta', () => {

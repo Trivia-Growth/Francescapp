@@ -157,7 +157,7 @@ test('Encaminhamentos mostram a etapa do registro em edição', async ({ page })
 async function execucaoNoIndiceDaFicha(page: Page) {
   const indice = page.locator('#ficha-mais-secoes');
   const resumo = indice.locator('summary');
-  await expect(resumo).toHaveAccessibleName('Seções · Visão do caso');
+  await expect(resumo).toHaveAccessibleName('Mais');
   await resumo.click();
   return indice.getByRole('button', { name: 'Execução e relatórios', exact: true });
 }

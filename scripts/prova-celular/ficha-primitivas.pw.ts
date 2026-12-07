@@ -115,8 +115,9 @@ test('moldura da ficha exibe as seções completas a 320 px e mantém a navegaç
     'Diário',
     'Plano de cuidado',
     'Pendências',
-    'Linha do tempo',
+    'Tarefas',
     'Documentos',
+    'Linha do tempo',
     'Meu turno',
   ]);
   const mais = ficha.locator('#ficha-mais-secoes');
@@ -140,7 +141,7 @@ test('moldura da ficha exibe as seções completas a 320 px e mantém a navegaç
       '.ficha-cabecalho, .ficha-identidade, .ficha-abas, .ficha-aba, .ficha-mais, .ficha-painel, .pessoa-situacao, .avatar',
     ),
   ).toHaveCount(0);
-  const axe = await conferirAxe(page, 'Moldura da ficha com Mais seções aberto a 320 px');
+  const axe = await conferirAxe(page, 'Moldura da ficha com Mais aberto a 320 px');
   expect(axe.toleradas).toEqual([]);
 
   const visao = faixa.getByRole('tab', { name: 'Visão do caso' });
@@ -163,8 +164,10 @@ test('moldura da ficha exibe as seções completas a 320 px e mantém a navegaç
   await expect(linha).toBeFocused();
 });
 
+// Item 34, problema 8: uma navegação só. "Mais" guarda o que não está nas abas fixas, uma vez
+// cada, agrupado por tarefa; a seção aberta ali aparece no próprio "Mais".
 for (const largura of [320, 390, 768, 820, 1024, 1440]) {
-  test(`índice mostra a seção atual e abre Documentos por teclado a ${largura} px`, async ({
+  test(`Mais mostra a seção atual e abre Rede de cuidado por teclado a ${largura} px`, async ({
     page,
   }) => {
     await page.setViewportSize({ width: largura, height: 844 });
@@ -177,38 +180,41 @@ for (const largura of [320, 390, 768, 820, 1024, 1440]) {
     const indice = ficha.locator('#ficha-mais-secoes');
     const resumo = indice.locator('summary');
     await expect(resumo).toBeVisible();
+    await expect(resumo).toHaveAccessibleName('Mais');
     // A Visão lê cada bloco quando ele chega perto da vista (carregamento progressivo): os de
     // baixo da dobra ficam em espera de propósito. A garantia é a mesma: depois que as leituras
-    // da abertura terminam, abrir o índice não consulta nada.
+    // da abertura terminam, abrir "Mais" não consulta nada.
     await page.waitForLoadState('networkidle');
     const antes = consultas.length;
     await resumo.press('Enter');
 
-    const grupo = indice.getByRole('group', { name: 'Documentos' });
-    const documentos = grupo.getByRole('button', { name: 'Documentos', exact: true });
-    await expect(documentos).toBeVisible();
-    await expect(indice.getByRole('button', { name: 'Meu turno', exact: true })).toBeVisible();
-    await expect(resumo).toHaveAccessibleName('Seções · Visão do caso');
+    const grupo = indice.getByRole('group', { name: 'Plano e contexto' });
+    const rede = grupo.getByRole('button', { name: 'Rede de cuidado', exact: true });
+    await expect(rede).toBeVisible();
     await expect(resumo).toBeFocused();
-    await expect(indice.getByRole('button', { name: 'Visão do caso' })).toHaveAttribute(
-      'aria-current',
-      'true',
-    );
+    // Nada das abas fixas se repete em "Mais".
+    for (const fixa of ['Visão do caso', 'Diário', 'Documentos', 'Tarefas', 'Meu turno'])
+      await expect(indice.getByRole('button', { name: fixa, exact: true })).toHaveCount(0);
     await expect(indice.getByRole('button', { name: 'Equipe com acesso' })).toHaveCount(0);
     expect(consultas.slice(antes)).toEqual([]);
 
-    await page.keyboard.press('Tab');
-    await expect(indice.getByRole('button', { name: 'Visão do caso' })).toBeFocused();
-    await documentos.press('Enter');
-    await expect(page).toHaveURL(/\/documentos$/);
-    await expect(resumo).toHaveAccessibleName('Seções · Documentos');
-    await expect(resumo).toBeFocused();
+    await page.keyboard.press('Escape');
     await expect(indice).not.toHaveAttribute('open');
-    await expect(ficha.getByRole('tabpanel')).toHaveAccessibleName('Documentos');
+    await expect(resumo).toBeFocused();
+
+    await resumo.press('Enter');
+    await page.keyboard.press('Tab');
+    await expect(indice.getByRole('button').first()).toBeFocused();
+    await rede.press('Enter');
+    await expect(page).toHaveURL(/\/rede$/);
+    await expect(resumo).toHaveAccessibleName('Mais · Rede de cuidado');
+    await expect(indice).not.toHaveAttribute('open');
+    await expect(ficha.getByRole('tabpanel')).toHaveAccessibleName('Rede de cuidado');
+    await expect(ficha.getByRole('tabpanel')).toBeFocused();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(largura);
 
     await resumo.press('Enter');
-    await expect(documentos).toHaveAttribute('aria-current', 'true');
+    await expect(rede).toHaveAttribute('aria-current', 'true');
     await ficha.getByRole('button', { name: 'Voltar aos casos' }).press('Enter');
     await expect(linha).toBeFocused();
   });

@@ -187,7 +187,7 @@ export function RelatorioMensalEquipe({
     >
       <header className="francescato-painel-cabecalho grid gap-sistema-1">
         <h3 id={titulo}>
-          <FileText size={18} aria-hidden="true" /> Relatório mensal à família
+          <FileText size={18} aria-hidden="true" /> Relatório à família
         </h3>
         <p className="text-corpo text-sistema-texto-secundario">
           O rascunho resume só o que já foi publicado à família no mês. O case manager revisa, edita
@@ -199,12 +199,12 @@ export function RelatorioMensalEquipe({
       {falha === 'acesso' ? (
         <EstadoVazio
           titulo="Relatório disponível para o case manager do caso"
-          texto="Só o case manager responsável, ou quem o substitui, prepara e publica o relatório mensal."
+          texto="Só o case manager responsável, ou quem o substitui, prepara e publica o relatório à família."
         />
       ) : null}
       {falha === 'desligado' ? (
         <EstadoVazio
-          titulo="O relatório mensal ainda não está ativo"
+          titulo="O relatório à família ainda não está ativo"
           texto="A Administradora liga o recurso em Configuração quando ele for liberado."
         />
       ) : null}
@@ -549,12 +549,12 @@ export function LembretesRelatorioMensal({
     <section className="francescato-painel grid gap-sistema-2" aria-labelledby={titulo}>
       <header className="francescato-painel-cabecalho">
         <h3 id={titulo}>
-          <FileText size={18} aria-hidden="true" /> Relatórios do mês
+          <FileText size={18} aria-hidden="true" /> Relatórios à família
         </h3>
       </header>
       {falhou ? (
         <div className="flex flex-wrap items-center gap-sistema-2">
-          <output>Não foi possível consultar os relatórios do mês.</output>
+          <output>Não foi possível consultar os relatórios à família.</output>
           <Botao aoAtivar={() => tentar((v) => v + 1)}>Tentar novamente</Botao>
         </div>
       ) : (

@@ -325,7 +325,7 @@ try {
     const c = largura === 1440 ? cm : await contextoDaPessoa(navegador, 2, largura, 'google');
     const inicio = await c.contexto.newPage();
     await inicio.goto(`${origem}/#home`);
-    const lembrete = inicio.getByRole('region', { name: 'Relatórios do mês' });
+    const lembrete = inicio.getByRole('region', { name: 'Relatórios à família' });
     await expect(lembrete.getByText(/pronto para gerar/)).toBeVisible();
     await expect(lembrete.getByText(nomeCaso)).toBeVisible();
     await capturar(inicio, `build-seu-dia-lembrete-${largura}`);
@@ -339,7 +339,7 @@ try {
   await fetch(`http://127.0.0.1:${portaStub}/__chamadas`, { method: 'DELETE' });
   const pagina = await cm.contexto.newPage();
   await pagina.goto(`${origem}/#paciente/${caso}/relatorio-mensal`);
-  const painel = pagina.getByRole('region', { name: 'Relatório mensal à família' });
+  const painel = pagina.getByRole('region', { name: 'Relatório à família' });
   await expect(painel.getByText(/Ainda não há relatório de/)).toBeVisible();
   await capturar(pagina, 'build-equipe-vazio-1440');
   const gravacao = () =>
@@ -350,7 +350,7 @@ try {
   const [gerado] = await Promise.all([
     gravacao(),
     pagina
-      .getByRole('region', { name: 'Relatórios do mês' })
+      .getByRole('region', { name: 'Relatórios à família' })
       .getByRole('button', { name: /Gerar o relatório de/ })
       .click(),
   ]);

@@ -47,7 +47,7 @@ export type OpcoesFicha = {
   nivelTitulo?: 1 | 2;
   acoesEquipe?: readonly AcaoFichaEquipe[];
   aoAbrirDestino?: (acao: AcaoFichaEquipe) => void;
-  /** Ids que ficam na primeira faixa; os demais entram em "Mais seções". Sem esta lista, ou
+  /** Ids das abas fixas; os demais entram em "Mais" (equipe) ou "Mais seções". Sem esta lista, ou
    * se ela cobrir todas as seções recebidas, a ficha mantém a faixa única de sempre. */
   primarias?: readonly string[];
   /** Assíncrona desde que a confirmação passou a ser desenhada na própria página. */

@@ -84,7 +84,7 @@ const secoesContextuais = [
   { id: 'plano', rotulo: 'Plano de cuidado', Icone: HeartHandshake },
   { id: 'orientacoes', rotulo: 'Orientações', Icone: MessageSquareText },
   { id: 'relatorios-turno', rotulo: 'Relatórios do cuidado', Icone: ClipboardList },
-  { id: 'relatorio-mensal', rotulo: 'Relatório mensal', Icone: FileText },
+  { id: 'relatorio-mensal', rotulo: 'Relatório à família', Icone: FileText },
   { id: 'meu-turno', rotulo: 'Meu turno', Icone: ClipboardList },
   { id: 'execucao-cuidado', rotulo: 'Execução e relatórios', Icone: ClipboardList },
   { id: 'rede', rotulo: 'Rede de cuidado', Icone: UsersRound },
@@ -780,8 +780,10 @@ export function NavegacaoCasca({
       ? lista.flatMap(({ id, rotulo, Icone }) => {
           if (!caso.secoes.includes(id) || (familia && id === 'meu-turno')) return [];
           const hash = destinoDaFicha(caso.id, id);
+          // A família conserva o rótulo de sempre (item 34: navegação da família sem mudança).
+          const nome = familia && id === 'relatorio-mensal' ? 'Relatório mensal' : rotulo;
           return hash
-            ? [{ id, rotulo, Icone, hash, ativo: caso.secao === id, contextual: !familia }]
+            ? [{ id, rotulo: nome, Icone, hash, ativo: caso.secao === id, contextual: !familia }]
             : [];
         })
       : [];
@@ -876,14 +878,17 @@ export function NavegacaoCasca({
   const frequentesFamilia = familia
     ? contextuais.filter(({ id }) => id === 'diario' || id === 'documentos')
     : [];
-  const outrosContextuais = contextuais.filter((link) => !frequentesFamilia.includes(link));
+  // Item 34, problema 8: para a equipe, as seções do caso vivem só nas abas da Ficha; a
+  // lateral e a gaveta deixam de repeti-las. A busca do topo continua achando-as.
+  const contextuaisNaLateral = familia ? contextuais : [];
+  const outrosContextuais = contextuaisNaLateral.filter(
+    (link) => !frequentesFamilia.includes(link),
+  );
   // Destino fora da barra (ex.: Valor por turno no celular) acende o "Mais".
   const maisAtivo =
     principais.some(({ ativo, foraDaBarra }) => ativo && foraDaBarra) ||
     (!principais.some(({ ativo }) => ativo) &&
-      [...operacao, ...gestao, ...utilidades, ...outrosContextuais, ...gestaoDoCaso].some(
-        ({ ativo }) => ativo,
-      ));
+      [...operacao, ...gestao, ...utilidades, ...outrosContextuais].some(({ ativo }) => ativo));
   const titulo = destino === 'carteira' ? principais.at(-1)?.rotulo : destinos[destino].rotulo;
   // Administração traz caminho e título da área no próprio painel (redesign 3.1).
   const tituloNoConteudo =
@@ -1099,7 +1104,6 @@ export function NavegacaoCasca({
                 {links(principais.filter((link) => link.foraDaBarra))}
                 {links(operacao)}
                 {links(outrosContextuais)}
-                {links(gestaoDoCaso)}
                 {links(gestao)}
                 {links(utilidades)}
               </nav>
@@ -1139,8 +1143,7 @@ export function NavegacaoCasca({
                 ...principais,
                 ...operacao,
               ])}
-              {contextuais.length ? lista('Neste caso', contextuais) : null}
-              {gestaoDoCaso.length ? lista('Gestão do caso', gestaoDoCaso) : null}
+              {contextuaisNaLateral.length ? lista('Neste caso', contextuaisNaLateral) : null}
               {gestao.length ? lista('Gestão', gestao) : null}
               {lista('Utilidades', utilidades)}
             </nav>

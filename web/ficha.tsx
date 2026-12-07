@@ -4,6 +4,7 @@ import {
   type ReactElement,
   type Ref,
   useCallback,
+  useEffect,
   useImperativeHandle,
   useLayoutEffect,
   useRef,
@@ -42,18 +43,34 @@ const acoesCabecalho = {
   },
 } as const;
 
+/** Grupos de "Mais" na ficha da equipe: só as seções fora das abas fixas, cada uma num lugar.
+ * A dica diz para que serve o grupo, para quem procura sem saber o nome da seção. */
 const gruposSecoes = [
   {
     rotulo: 'Acompanhamento',
+    dica: 'Orientações dadas e encaminhamentos feitos.',
     ids: ['visao', 'linha-tempo', 'diario', 'pendencias', 'orientacoes', 'encaminhamentos'],
   },
-  { rotulo: 'Plano e contexto', ids: ['plano', 'anamnese', 'saude', 'crise', 'contexto', 'rede'] },
+  {
+    rotulo: 'Plano e contexto',
+    dica: 'História, saúde, crise e quem apoia a pessoa.',
+    ids: ['plano', 'anamnese', 'saude', 'crise', 'contexto', 'rede'],
+  },
   {
     rotulo: 'Trabalho e plantão',
+    dica: 'Turnos, escala e o que foi feito no cuidado.',
     ids: ['tarefas', 'meu-turno', 'execucao-cuidado', 'escala-turnos'],
   },
-  { rotulo: 'Documentos', ids: ['documentos', 'exportacao'] },
-  { rotulo: 'Gestão do caso', ids: ['cadastro', 'equipe', 'acesso-familia'] },
+  {
+    rotulo: 'Documentos e relatórios',
+    dica: 'Relatório à família e cópia dos dados do caso.',
+    ids: ['documentos', 'relatorio-mensal', 'exportacao'],
+  },
+  {
+    rotulo: 'Gestão do caso',
+    dica: 'Cadastro, quem tem acesso e responsáveis.',
+    ids: ['cadastro', 'equipe', 'acesso-familia', 'gestao-caso'],
+  },
 ];
 
 const descartePadrao =
@@ -118,12 +135,7 @@ export function TelaFicha({
   const botoes = useRef(new Map<string, HTMLButtonElement>()).current;
   const porId = new Map(secoes.map((secao) => [secao.id, secao]));
   const equipe = porId.has('visao');
-  const principais = primarias ?? [];
-  const primariosEncontrados = (
-    equipe && principais.length
-      ? [...new Set([...principais, 'linha-tempo', 'documentos', 'meu-turno'])]
-      : principais
-  )
+  const primariosEncontrados = (primarias ?? [])
     .map((id) => porId.get(id))
     .filter((secao): secao is SecaoFicha => secao !== undefined);
   const secoesDoIndice = secoes.filter((secao) => !secao.destinoPortal || secao.id === selecionada);
@@ -227,6 +239,25 @@ export function TelaFicha({
     return true;
   }
 
+  // "Mais" da equipe se sobrepõe ao conteúdo: um toque fora o fecha, como um menu.
+  useEffect(() => {
+    if (!equipe) return;
+    const fecharFora = (evento: PointerEvent) => {
+      const indice = mais.current;
+      if (indice?.open && !indice.contains(evento.target as Node)) indice.open = false;
+    };
+    document.addEventListener('pointerdown', fecharFora);
+    return () => document.removeEventListener('pointerdown', fecharFora);
+  }, [equipe]);
+
+  function fecharMaisComEsc(evento: KeyboardEvent<HTMLDetailsElement>) {
+    const indice = mais.current;
+    if (evento.key !== 'Escape' || !indice?.open) return;
+    evento.preventDefault();
+    indice.open = false;
+    indice.querySelector('summary')?.focus();
+  }
+
   useImperativeHandle(comando, () => ({
     secaoAtual: () => estado.atual?.id ?? '',
     pendencia: () =>
@@ -279,36 +310,26 @@ export function TelaFicha({
     }
   }
 
-  function aba(secao: SecaoFicha, secundaria: boolean, atalhoDeAba = false) {
+  function aba(secao: SecaoFicha, secundaria: boolean) {
     const ativa = selecionada === secao.id;
     return (
       <button
         type="button"
         key={secao.id}
-        id={atalhoDeAba ? undefined : `ficha-aba-${secao.id}`}
+        id={`ficha-aba-${secao.id}`}
         className={juntar(classeAbaFicha, equipe && 'ficha-equipe-aba')}
         aria-controls="ficha-painel"
         role={secundaria ? undefined : 'tab'}
         aria-current={secundaria ? ativa : undefined}
         aria-selected={secundaria ? undefined : ativa}
         tabIndex={secundaria ? undefined : abaFocavel === secao.id ? 0 : -1}
-        ref={
-          atalhoDeAba
-            ? undefined
-            : (botao) => {
-                if (botao) botoes.set(secao.id, botao);
-                else botoes.delete(secao.id);
-              }
-        }
+        ref={(botao) => {
+          if (botao) botoes.set(secao.id, botao);
+          else botoes.delete(secao.id);
+        }}
         onClick={() =>
           void selecionar(secao.id).then((mudou) => {
-            if (atalhoDeAba) {
-              const indice = mais.current;
-              if (mudou && indice) {
-                indice.open = false;
-                indice.querySelector('summary')?.focus();
-              }
-            } else if (mudou && equipe && secundaria) {
+            if (mudou && equipe && secundaria) {
               painel.current?.focus();
             } else if (!mudou && estado.atual) {
               botoes.get(estado.atual.id)?.focus();
@@ -328,7 +349,8 @@ export function TelaFicha({
   }
 
   const secaoAtual = porId.get(selecionada);
-  const destinosIndice = equipe ? secoes : secundarias;
+  const destinosIndice = secundarias;
+  const maisAtivo = equipe && secaoAtual !== undefined && secundarias.includes(secaoAtual);
   const outrosDestinos = destinosIndice.filter(
     ({ id }) => !gruposSecoes.some((grupo) => grupo.ids.includes(id)),
   );
@@ -481,16 +503,18 @@ export function TelaFicha({
               equipe ? 'group ficha-equipe-indice' : 'group border-b border-sistema-divisor'
             }
             ref={mais}
+            onKeyDown={equipe ? fecharMaisComEsc : undefined}
           >
             <summary
+              data-ativo={maisAtivo || undefined}
               className={classesBotao({
                 peso: 'discreto',
                 className: 'my-sistema-1 list-none [&::-webkit-details-marker]:hidden',
               })}
             >
               <span>
-                {equipe ? 'Seções' : 'Mais seções'}
-                {equipe && secaoAtual ? ` · ${secaoAtual.rotulo}` : null}
+                {equipe ? 'Mais' : 'Mais seções'}
+                {maisAtivo && secaoAtual ? ` · ${secaoAtual.rotulo}` : null}
               </span>
               <ChevronDown
                 aria-hidden="true"
@@ -500,19 +524,20 @@ export function TelaFicha({
             </summary>
             {equipe ? (
               <div className="ficha-equipe-grupos">
-                {gruposSecoes.map(({ rotulo, ids }) => {
+                {gruposSecoes.map(({ rotulo, dica, ids }) => {
                   const destinos = destinosIndice.filter(({ id }) => ids.includes(id));
                   return destinos.length ? (
                     <fieldset key={rotulo}>
                       <legend>{rotulo}</legend>
-                      {destinos.map((secao) => aba(secao, true, grupoPrimario.includes(secao)))}
+                      <p className="ficha-equipe-dica">{dica}</p>
+                      {destinos.map((secao) => aba(secao, true))}
                     </fieldset>
                   ) : null;
                 })}
                 {outrosDestinos.length ? (
                   <fieldset>
                     <legend>Outras seções</legend>
-                    {outrosDestinos.map((secao) => aba(secao, true, grupoPrimario.includes(secao)))}
+                    {outrosDestinos.map((secao) => aba(secao, true))}
                   </fieldset>
                 ) : null}
               </div>

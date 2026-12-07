@@ -2987,28 +2987,27 @@ function secoesDaFicha(
   return secoes;
 }
 
-/** Faixa principal da ficha (decisão de design 3): Visão do caso, Diário, Plano de
- * cuidado e Pendências. O restante fica em "Mais seções", sem mudar quais seções cada
- * perfil acessa. A decisão também prevê Linha do tempo como alternativa para um perfil
- * sem Diário; nenhum existe hoje (ver comentário abaixo), então essa parte não foi
- * escrita ainda — adicionar quando o caso existir.
+/** Abas fixas da ficha da equipe (item 34, problema 8): a única navegação do caso. Cada
+ * perfil só vê as que já recebe em `secoesDaFicha`; o restante fica em "Mais", agrupado por
+ * tarefa. Tarefas fica logo depois de Pendências (atribuição por conta, 07/12/2026).
  *
- * A decisão é sobre a ficha de 17 seções (Administrador/Profissional); família não tem
- * "Visão do caso" e sua lista é curta (hoje: Dados da pessoa acompanhada, Diário). Sem "visao" como
- * âncora, o par "faixa primária + Mais seções" não faz sentido para essa lista — por isso
- * exige "visao" para ativar a divisão, e `ficha-paciente.ts` já cai na faixa única quando
- * nenhum id de `primarias` bate com nada (ver sua robustez para id obsoleto). */
+ * Família não tem "Visão do caso" e sua lista é curta: sem "visao" como âncora, a ficha usa
+ * a faixa única (`ficha-paciente.ts` cai nela quando nenhum id de `primarias` bate). */
+const abasFixasDaFicha = [
+  'visao',
+  'diario',
+  'plano',
+  'pendencias',
+  'tarefas',
+  'documentos',
+  'linha-tempo',
+  'meu-turno',
+] as const;
+
 function destinosPrimarios(secoes: SecaoFicha[]): string[] {
   const disponiveis = new Set(secoes.map((secao) => secao.id));
   if (!disponiveis.has('visao')) return [];
-  const primarios: string[] = ['visao'];
-  // A decisão de design prevê Linha do tempo como alternativa quando o perfil não tiver
-  // Diário; `secoesDaFicha` inclui Diário sem condição para todo perfil não família hoje,
-  // então esse caso não existe ainda — adicionar o `else` só quando existir (YAGNI).
-  if (disponiveis.has('diario')) primarios.push('diario');
-  if (disponiveis.has('plano')) primarios.push('plano');
-  if (disponiveis.has('pendencias')) primarios.push('pendencias');
-  return primarios;
+  return abasFixasDaFicha.filter((id) => disponiveis.has(id));
 }
 
 /** Seção mostrada quando a recusa foi anunciada: escolher outra retira o aviso. */

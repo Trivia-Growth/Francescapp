@@ -346,11 +346,53 @@ it('mostra erro genérico quando a seção não consegue montar', async () => {
   expect(painel.textContent).not.toContain('detalhe interno');
 });
 
-it('sem lista de primárias mantém todas as abas da equipe também no índice', () => {
+it('sem lista de primárias a equipe navega só pela faixa de abas, sem "Mais"', () => {
   abrir([secao('visao').definicao, secao('plano').definicao, secao('anamnese').definicao]);
-  expect(document.querySelectorAll('#ficha-mais-secoes button')).toHaveLength(3);
+  expect(document.querySelector('#ficha-mais-secoes')).toBeNull();
   expect(aba('visao').getAttribute('role')).toBe('tab');
   expect(aba('anamnese').getAttribute('role')).toBe('tab');
+});
+
+// Item 34, problema 8: uma navegação só. Cada seção aparece num único controle — aba fixa ou
+// item de "Mais" agrupado por tarefa, com dica —, e "Mais" fecha como um menu.
+it('cada seção da equipe tem um único caminho: aba fixa ou "Mais" agrupado', async () => {
+  const ids = ['visao', 'diario', 'tarefas', 'rede', 'relatorio-mensal', 'cadastro'];
+  abrir(
+    ids.map((id) => secao(id).definicao),
+    { primarias: ['visao', 'diario', 'tarefas'] },
+  );
+  for (const id of ids) expect(document.querySelectorAll(`#ficha-aba-${id}`)).toHaveLength(1);
+  expect(document.querySelectorAll('button[aria-controls="ficha-painel"]')).toHaveLength(
+    ids.length,
+  );
+  const mais = document.querySelector('#ficha-mais-secoes') as HTMLDetailsElement;
+  const grupos = [...mais.querySelectorAll('fieldset')].map((grupo) => [
+    grupo.querySelector('legend')?.textContent,
+    [...grupo.querySelectorAll('button')].map((botao) => botao.id.replace('ficha-aba-', '')),
+  ]);
+  expect(grupos).toEqual([
+    ['Plano e contexto', ['rede']],
+    ['Documentos e relatórios', ['relatorio-mensal']],
+    ['Gestão do caso', ['cadastro']],
+  ]);
+  expect(mais.querySelectorAll('fieldset p')).toHaveLength(3);
+  const resumo = mais.querySelector('summary') as HTMLElement;
+  expect(resumo.textContent).toBe('Mais');
+
+  mais.open = true;
+  mais.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  expect(mais.open).toBe(false);
+  expect(document.activeElement).toBe(resumo);
+
+  mais.open = true;
+  document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+  expect(mais.open).toBe(false);
+
+  mais.open = true;
+  aba('cadastro').click();
+  await vi.waitFor(() => expect(resumo.textContent).toBe('Mais · CADASTRO'));
+  expect(mais.open).toBe(false);
+  expect(resumo.hasAttribute('data-ativo')).toBe(true);
 });
 
 it('separa seções primárias de "Mais seções" e permite acesso a todas as permitidas', async () => {
@@ -391,10 +433,11 @@ it('abre o painel da equipe por link direto com o índice recolhido e a seção 
   });
   const mais = document.querySelector('#ficha-mais-secoes') as HTMLDetailsElement;
   expect(mais.open).toBe(false);
-  expect(mais.querySelector('summary')?.textContent).toContain('Seções ·');
+  expect(mais.querySelector('summary')?.textContent).toBe('Mais · REDE');
   expect(aba('rede').getAttribute('aria-current')).toBe('true');
   ficha.selecionar('visao');
   expect(mais.open).toBe(false);
+  expect(mais.querySelector('summary')?.textContent).toBe('Mais');
   expect(aba('rede').getAttribute('aria-current')).toBe('false');
 });
 
