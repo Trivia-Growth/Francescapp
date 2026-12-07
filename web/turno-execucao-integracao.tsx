@@ -28,6 +28,7 @@ type Opcoes = {
   criarServicosFicha?(): ServicosFichaPlantao;
   confirmarAberturaNoBotao?: boolean;
   turnoParaEncerrar?: string;
+  nomeDoCaso?(pacienteId: string): Promise<string | undefined>;
   /** Repassado a `ExecucaoTurno`: só CM responsável vigente e Administradora exportam o caso. */
   exportaCaso?: boolean;
 };
@@ -83,6 +84,7 @@ export function TurnoComExecucao({
         localizacao,
         confirmarAberturaNoBotao: opcoes.confirmarAberturaNoBotao,
         turnoParaEncerrar: opcoes.turnoParaEncerrar,
+        nomeDoCaso: opcoes.nomeDoCaso,
         painelLocalizacao: (
           <details
             className="meu-turno-localizacao"
