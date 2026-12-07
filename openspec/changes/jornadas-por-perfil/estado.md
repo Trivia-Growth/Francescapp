@@ -262,7 +262,7 @@ As revisões independentes de Padrões e Spec aprovaram a J9, e Padrões aprovou
 ### Onde está
 
 - 19.1, 19.2 e 19.3 concluídas. O gate local `verificar:pr` gravou o selo em `e5cef59a`, com a main integrada e a migration então numerada `20261210950000`, e `scripts/pr-pronto.sh 243` ativou o PR. A CI do HEAD ainda precisa estar verde, e o merge depende do solicitante.
-- Medida opcional no envelope do objetivo (linha de base, resultado esperado e prazo). O nível de −2 a +2 é gravado na confirmação da revisão da J9, junto com ela, em `cadastro.nivel_objetivo`. A RPC `api.progresso_objetivos` (security definer) chama `api.revisao_plano` na mesma transação. As rotas são exclusivas da agregadora (E12): `/api/progresso-objetivos/:paciente_id` e `/api/familiar/pacientes/:paciente_id/progresso-objetivos`.
+- Medida opcional no envelope do objetivo (linha de base, resultado esperado e prazo; desde 07/12/2026 a linha de base é parte da situação inicial, seção "Situação inicial única"). O nível de −2 a +2 é gravado na confirmação da revisão da J9, junto com ela, em `cadastro.nivel_objetivo`. A RPC `api.progresso_objetivos` (security definer) chama `api.revisao_plano` na mesma transação. As rotas são exclusivas da agregadora (E12): `/api/progresso-objetivos/:paciente_id` e `/api/familiar/pacientes/:paciente_id/progresso-objetivos`.
 - O Plano da equipe mostra o painel "Progresso dos objetivos" com o último nível, um mini-gráfico e o histórico em tabela. No Plano da família aparecem só os objetivos publicados e os níveis registrados enquanto o objetivo era público, sem observação nem autor.
 
 ### Evidências
@@ -283,7 +283,7 @@ As revisões independentes de Padrões e Spec aprovaram a J9, e Padrões aprovou
 
 ### Decisões vigentes
 
-- Poucos campos: a medida tem três campos opcionais. O indicador observável é o campo obrigatório existente "Como observar o progresso". O nível é o único campo obrigatório quando alguém decide avaliar um objetivo. A observação é opcional.
+- Poucos campos: a medida tem três campos opcionais (dois desde 07/12/2026: resultado esperado e prazo). O indicador observável é o campo obrigatório existente "Como observar o progresso". O nível é o único campo obrigatório quando alguém decide avaliar um objetivo. A observação é opcional.
 - O nível é registrado só na revisão, nunca em cada registro, e só pelo CM vigente com vínculo (regra da J9). Nada muda o estado do objetivo automaticamente, e não há IA no fluxo.
 - A família vê o nível se ele foi registrado com o objetivo público e se a versão vigente continua pública.
 
@@ -309,8 +309,13 @@ As revisões independentes de Padrões e Spec aprovaram a J9, e Padrões aprovou
 - Vitest `related` dos arquivos alterados: 1.886 aprovados (18 pulados já existentes); contrato novo com escrita sem `linhaBase`, junção, idempotência, medida vazia e envelope. `pnpm run verificar:rapido` (lint, typecheck, migrations) ok.
 - Prova conectada `scripts/prova-celular/progresso-objetivos-conectada.sh` (pilha local, versão legada gravada cifrada com linha de base) → ok: painel da equipe e da família, API da família (`situacaoInicial` unida, sem `linhaBase`) e formulário de revisão com a situação inicial unida e sem campo "Linha de base", a 390 e 1440 px; negativas HTTP de B4 mantidas. A primeira rodada esgotou 5 s na primeira carga (swap 91%); a espera inicial passou a 30 s. Capturas em `francescapp-jornadas-2026-12/evidencias/situacao-inicial-unica/`.
 
-### Limitações
+- Revisão independente (07/12/2026, commit `15d64468`): nada bloqueante. Corrigido: a conferência final da migration roda antes de religar a RLS forçada (sem BYPASSRLS ela não enxergaria as linhas); OpenSpec antigo marcado como substituído. Registrados abaixo: publicação conjunta, versões sem auditoria e crescimento de 6 bytes por objetivo no modelo.
 
+### Limitações e publicação
+
+- **Publicação conjunta:** os contratos são estritos dos dois lados. A migration, a Edge `api` e a web precisam sair na mesma janela; até o PWA atualizar, um bundle antigo recusa a resposta nova do painel de progresso (o painel mostra erro e volta ao recarregar) e um formulário antigo que mande `linhaBase` recebe `entrada_invalida`.
+- As versões de modelo criadas pela migration não têm evento de auditoria (migração de dados, sem ator); a própria migration é o registro.
+- Trocar `linhaBase` por `situacaoInicial` soma 6 bytes por objetivo; um modelo perto do limite de 7.900 bytes pode exigir encurtar texto ao salvar de novo (a leitura não é afetada).
 - A tela de edição de modelos não teve captura conectada nesta fatia (prova SQL e Vitest cobrem o contrato). Produção: migration só com autorização.
 
 ## J14 · Busca global
