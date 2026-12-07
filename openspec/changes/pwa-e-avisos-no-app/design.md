@@ -51,6 +51,8 @@ O documento e os recursos sem hash são consultados na rede antes de qualquer al
 
 A agregadora e a função de autenticação declaram a versão mínima do front no cabeçalho `x-ffcm-versao-minima-front`. A casca lê esse número nas respostas de API existentes e tenta uma recarga por mínimo informado na próxima navegação segura. Só uma quebra de contrato exige subir o mínimo. O marcador de tentativa guarda apenas os números de versão no `sessionStorage` da aba.
 
+Se o Vite encontrar um chunk indisponível, a casca pode tentar uma recarga segura por build na aba. O marcador contém apenas o endereço estático com hash. Se houver rascunho, operação pendente ou uma tentativa anterior, a casca oferece a ação Atualizar sem substituir o erro normal da tela.
+
 As fronteiras são o cache da mesma origem, a mensagem local do navegador e o cabeçalho da API. A classificação só guarda recursos públicos estáticos conhecidos e nunca intercepta API. O worker aceita a ação de ativar de um cliente da mesma origem. A casca valida o mínimo numérico e protege os formulários em memória, inclusive quando outra aba ativa a atualização. O worker permanece como o ponto de extensão para eventos futuros de push. Permissão, assinatura, processamento e notificação dependem de outra decisão.
 
 ### D5 — iPhone é alvo de verificação, não suposição
@@ -88,7 +90,7 @@ Acréscimos na aplicação web: manifesto, ícones, registro do service worker e
 
 Este recorte toca `web/index.html`, `web/main.ts` e `web/styles.css`, os mesmos arquivos de uma frente de ajuste de frontend em andamento. Não iniciar antes do encerramento dela.
 
-Reversão é remover o registro do service worker e publicar uma versão que desregistre o anterior — um worker já instalado não some sozinho ao ser retirado do código. Essa etapa precisa estar na tarefa de reversão, não descoberta depois.
+O build com `VITE_FFCM_SEM_SW=1` publica o worker de reversão em `/sw.js` e cancela o registro da casca quando abre. O worker de reversão também cancela o próprio registro e remove seus caches quando o navegador o instala em uma aba antiga. As abas abertas mantêm o que a pessoa está editando até a próxima navegação. O [roteiro de release](../../../docs/processo/roteiro-release-pwa.md#desligar-o-service-worker) descreve o caminho de reversão e reativação.
 
 Nenhuma operação remota é autorizada por este planejamento.
 

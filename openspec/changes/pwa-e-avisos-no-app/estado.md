@@ -17,3 +17,7 @@ O cabeçalho `x-ffcm-versao-minima-front`, confirmado pela coordenação, acompa
 **Próximo passo.** Gates de ativação e CI do PR #299. Continuam abertas as provas da mudança maior em iPhone e Android físicos.
 
 A revisão do fluxo de edição incluiu diálogos sem elemento `form`, como o pedido de remarcação familiar. Esses campos também entram na proteção da recarga.
+
+**Tarefa 1.9, revisão do PR #299.** A branch incorporou `origin/main` em `17892b21` (#303). O build com `VITE_FFCM_SEM_SW=1` publica a reversão em `/sw.js` e a página desregistra o worker existente. O worker de reversão deixa as abas no lugar. A falha de chunk tenta uma recarga por build e preserva a edição quando a recarga seria insegura. O cenário de sessão expirada confirmou 401 com mínimo superior, recarga única e tela de entrada.
+
+`atualizacao-pwa.pw.ts` reproduziu quatro falhas antes do ajuste. Após a correção, passaram os 11 cenários Chromium, incluindo o deploy com remoção real do chunk antigo. `web/casca-offline.test.ts` passou 14 cenários. A prova da página de reversão também foi ampliada para o caso em que o navegador ainda busca o script antigo. Próximo passo: acompanhar o CI do HEAD publicado do PR.

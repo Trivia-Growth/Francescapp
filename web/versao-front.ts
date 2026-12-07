@@ -27,10 +27,18 @@ export async function buscarComVersaoFront(
 /** Uma tentativa por par de versões nesta aba, inclusive após a recarga. */
 export function pedirRecargaPorIncompatibilidade(): boolean {
   if (!minimoIncompativel || !navigator.onLine) return false;
+  return registrarTentativa(ULTIMA_TENTATIVA, `${VERSAO_FRONT}:${minimoIncompativel}`);
+}
+
+/** O endereço com hash do módulo distingue os builds ainda que o contrato da API seja igual. */
+export function pedirRecargaPorPreload(): boolean {
+  return registrarTentativa(`ffcm:atualizacao:preload:${new URL(import.meta.url).pathname}`, '1');
+}
+
+function registrarTentativa(chave: string, marca: string): boolean {
   try {
-    const par = `${VERSAO_FRONT}:${minimoIncompativel}`;
-    if (sessionStorage.getItem(ULTIMA_TENTATIVA) === par) return false;
-    sessionStorage.setItem(ULTIMA_TENTATIVA, par);
+    if (sessionStorage.getItem(chave) === marca) return false;
+    sessionStorage.setItem(chave, marca);
     return true;
   } catch {
     // Sem o marcador não é possível garantir que a tentativa não entre em laço.

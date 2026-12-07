@@ -90,7 +90,7 @@ import {
   criarServicoDocumentosHttp,
 } from './servico-documentos-http.js';
 import { criarServicoPendenciasHttp } from './servico-pendencias-http.js';
-import { limparAparelho, registrarCascaOffline } from './casca-offline.js';
+import { desativarCascaOffline, limparAparelho, registrarCascaOffline } from './casca-offline.js';
 import { iniciarAtualizacaoCasca } from './atualizacao-casca.js';
 import { AvisoAtualizacao } from './aviso-atualizacao.js';
 import {
@@ -6967,7 +6967,8 @@ raizAtualizacao?.render(
     atualizar: () => void atualizacaoCasca.atualizar(),
   }),
 );
-void registrarCascaOffline(navigator, window, atualizacaoCasca.observar);
+if (import.meta.env.VITE_FFCM_SEM_SW === '1') void desativarCascaOffline();
+else void registrarCascaOffline(navigator, window, atualizacaoCasca.observar);
 
 const casca = iniciarCasca(
   elemento('raiz-react'),

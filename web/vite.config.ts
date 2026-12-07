@@ -75,12 +75,24 @@ function aberturaAntecipada(): Plugin {
 /** O navegador compara o script do worker byte a byte, mesmo quando só mudou o frontend. */
 function workerPorBuild(): Plugin {
   const ler = (arquivo: string) => readFileSync(new URL(arquivo, import.meta.url), 'utf8');
+  let reversao = false;
   return {
     name: 'ffcm-worker-por-build',
     apply: 'build',
+    configResolved(configuracao) {
+      reversao = configuracao.env.VITE_FFCM_SEM_SW === '1';
+    },
     generateBundle: {
       order: 'post',
       handler(_, arquivos) {
+        if (reversao) {
+          this.emitFile({
+            type: 'asset',
+            fileName: 'sw.js',
+            source: ler('./public/sw-reversao.js'),
+          });
+          return;
+        }
         const worker = ler('./public/sw.js');
         const nomes = Object.keys(arquivos).sort();
         const html = arquivos['index.html'];

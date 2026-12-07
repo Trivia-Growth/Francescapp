@@ -263,17 +263,18 @@ it('não bloqueia o uso quando o aparelho não registra o service worker', async
 });
 
 // Tarefa 1.6 — reversão: a versão publicada no endereço do worker desregistra o anterior.
-it('a versão de reversão apaga os caches e cancela o registro instalado', async () => {
+it('a reversão apaga só os caches da casca e desregistra sem recarregar abas', async () => {
   const { escopo, conteudo } = criarEscopo();
   conteudo.set(regras.VERSAO, new Map([['/index.html', 'casca']]));
   conteudo.set('ffcm-casca-versao-antiga', new Map([['/index.html', 'casca velha']]));
+  conteudo.set('recurso-alheio', new Map());
   const paginas = [{ url: `${origem}/`, navigate: vi.fn(async () => undefined) }];
 
   await reversao.reverter({ ...escopo, clients: { matchAll: async () => paginas } });
 
-  expect([...conteudo.keys()]).toEqual([]);
+  expect([...conteudo.keys()]).toEqual(['recurso-alheio']);
   expect(escopo.registration.unregister).toHaveBeenCalledTimes(1);
-  expect(paginas[0].navigate).toHaveBeenCalledWith(`${origem}/`);
+  expect(paginas[0].navigate).not.toHaveBeenCalled();
 });
 
 // Tarefa 2.1 — "Encerramento de sessão limpa o aparelho".

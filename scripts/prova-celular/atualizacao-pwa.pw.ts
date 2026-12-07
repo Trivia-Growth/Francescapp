@@ -4,6 +4,7 @@ import { extname, join, resolve, sep } from 'node:path';
 import { tmpdir } from 'node:os';
 import { expect, type Page, test } from '@playwright/test';
 import { build } from 'vite';
+import { criarErroPublico } from '../../packages/contracts/src/comum.js';
 import { responder } from '../../web/fixtures/despachante.js';
 import { sessaoAdministrador } from '../../web/fixtures/sessao.js';
 
@@ -23,6 +24,9 @@ let pasta: string;
 let servidor: Server;
 let buildPublicado = 1;
 let minimoApi = 1;
+let sessaoExpirada = false;
+let agendaIndisponivel = false;
+let manterWorkerAnterior = false;
 
 test.use({ serviceWorkers: 'allow', reducedMotion: 'reduce' });
 
@@ -30,28 +34,38 @@ test.beforeAll(async () => {
   test.setTimeout(90_000);
   // O runner de banco limpa prefixos ffcm-* no /tmp. Estes builds têm dono próprio.
   pasta = await mkdtemp(join(tmpdir(), 'prova-atualizacao-pwa-'));
-  for (const versao of [1, 2]) {
-    await build({
-      root: resolve('web'),
-      configFile: resolve('web/vite.config.ts'),
-      define: { __FFCM_VERSAO_FRONT__: String(versao) },
-      logLevel: 'error',
-      plugins: [
-        {
-          name: 'versao-visivel-da-prova',
-          transformIndexHtml: () => [
-            { tag: 'meta', attrs: { name: 'versao-da-prova', content: String(versao) } },
-          ],
-        },
-      ],
-      build: { outDir: join(pasta, String(versao)), emptyOutDir: true },
-    });
+  const flagOriginal = process.env.VITE_FFCM_SEM_SW;
+  try {
+    for (const versao of [1, 2, 3]) {
+      process.env.VITE_FFCM_SEM_SW = versao === 3 ? '1' : '0';
+      await build({
+        root: resolve('web'),
+        configFile: resolve('web/vite.config.ts'),
+        define: { __FFCM_VERSAO_FRONT__: String(versao) },
+        logLevel: 'error',
+        plugins: [
+          {
+            name: 'versao-visivel-da-prova',
+            transformIndexHtml: () => [
+              { tag: 'meta', attrs: { name: 'versao-da-prova', content: String(versao) } },
+            ],
+          },
+        ],
+        build: { outDir: join(pasta, String(versao)), emptyOutDir: true },
+      });
+    }
+  } finally {
+    if (flagOriginal === undefined) Reflect.deleteProperty(process.env, 'VITE_FFCM_SEM_SW');
+    else process.env.VITE_FFCM_SEM_SW = flagOriginal;
   }
   servidor = createServer(async (pedido, resposta) => {
     const url = new URL(pedido.url ?? '/', origem);
     if (url.pathname.startsWith('/api/')) {
-      const dados = responder(url.href);
-      resposta.writeHead(dados ? 200 : 404, {
+      const expirou = sessaoExpirada && url.pathname === '/api/sessao';
+      const dados = expirou
+        ? criarErroPublico('nao_autenticado', sessaoAdministrador.session_id)
+        : responder(url.href);
+      resposta.writeHead(expirou ? 401 : dados ? 200 : 404, {
         'Content-Type': 'application/json',
         'Cache-Control': 'no-store',
         'x-ffcm-versao-minima-front': String(minimoApi),
@@ -59,7 +73,12 @@ test.beforeAll(async () => {
       resposta.end(JSON.stringify(dados ?? {}));
       return;
     }
-    const publicada = buildPublicado;
+    if (agendaIndisponivel && /\/assets\/agenda-operacao-[\w-]+\.js$/.test(url.pathname)) {
+      resposta.writeHead(404);
+      resposta.end();
+      return;
+    }
+    const publicada = manterWorkerAnterior && url.pathname === '/sw.js' ? 1 : buildPublicado;
     const raiz = join(pasta, String(publicada));
     const arquivo = resolve(raiz, `.${url.pathname === '/' ? '/index.html' : url.pathname}`);
     try {
@@ -85,6 +104,9 @@ test.beforeAll(async () => {
 test.beforeEach(() => {
   buildPublicado = 1;
   minimoApi = 1;
+  sessaoExpirada = false;
+  agendaIndisponivel = false;
+  manterWorkerAnterior = false;
 });
 
 test.afterAll(async () => {
@@ -210,4 +232,123 @@ test('na próxima navegação a incompatibilidade carrega o build compatível pu
   await page.getByRole('link', { name: 'Instalar o app', exact: true }).click();
   await expect(versao(page)).toHaveAttribute('content', '2');
   await expect(page.getByRole('heading', { name: 'Instalar o app', exact: true })).toBeVisible();
+});
+
+test('reversão publicada cancela o registro sem navegar a aba em edição', async ({ page }) => {
+  await abrir(page);
+  const email = await preencherEmail(page);
+  buildPublicado = 3;
+  await page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.update());
+  await expect
+    .poll(() =>
+      page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length),
+    )
+    .toBe(0);
+  await expect(email).toHaveValue('profissional@example.test');
+  await expect(versao(page)).toHaveAttribute('content', '1');
+});
+
+test('build de reversão deixa de registrar o worker inclusive após recarregar', async ({
+  page,
+}) => {
+  await abrir(page);
+  // Mesmo quando o navegador ainda recebe o worker antigo, a página deve removê-lo.
+  manterWorkerAnterior = true;
+  await page.evaluate(async () => {
+    await caches.open('outro-recurso-ficticio');
+    sessionStorage.setItem('teste-preserva-marcador', 'sim');
+  });
+  await page.addInitScript(() => {
+    sessionStorage.setItem('teste-registros-worker', '0');
+    const registrar = navigator.serviceWorker.register.bind(navigator.serviceWorker);
+    navigator.serviceWorker.register = (...args) => {
+      sessionStorage.setItem('teste-registros-worker', '1');
+      return registrar(...args);
+    };
+  });
+  buildPublicado = 3;
+  for (const tentativa of [1, 2]) {
+    await page.reload();
+    await expect(versao(page)).toHaveAttribute('content', '3');
+    await expect(page.getByRole('heading', { name: 'Entre na sua conta' })).toBeVisible();
+    await expect
+      .poll(
+        () =>
+          page.evaluate(async () => ({
+            ativos: (await navigator.serviceWorker.getRegistrations()).length,
+            caches: await caches.keys(),
+            registros: sessionStorage.getItem('teste-registros-worker'),
+            marcador: sessionStorage.getItem('teste-preserva-marcador'),
+          })),
+        { message: `recarga ${tentativa}` },
+      )
+      .toEqual({ ativos: 0, caches: ['outro-recurso-ficticio'], registros: '0', marcador: 'sim' });
+  }
+});
+
+test('chunk antigo ausente recarrega o build publicado mantendo a rota', async ({ page }) => {
+  await abrir(page, true);
+  buildPublicado = 2;
+  await page.evaluate(() => {
+    window.location.hash = '#agenda';
+  });
+  await expect(versao(page)).toHaveAttribute('content', '2');
+  await expect(page).toHaveURL(/#agenda$/);
+});
+
+test('chunk ainda indisponível no mesmo build tenta recarregar só uma vez', async ({ page }) => {
+  agendaIndisponivel = true;
+  await abrir(page, true);
+  let recargas = 0;
+  page.on('domcontentloaded', () => {
+    recargas++;
+  });
+  await page.evaluate(() => {
+    window.location.hash = '#agenda';
+  });
+  await expect(aviso(page).getByText('Atualize para continuar')).toBeVisible();
+  expect(recargas).toBe(1);
+});
+
+test('falha de preload oferece atualização sem descartar a edição', async ({ page }) => {
+  await abrir(page);
+  const email = await preencherEmail(page);
+  await page.evaluate(() =>
+    window.dispatchEvent(new Event('vite:preloadError', { cancelable: true })),
+  );
+  await expect(aviso(page).getByText('Atualize para continuar')).toBeVisible();
+  await aviso(page).getByRole('button', { name: 'Atualizar', exact: true }).click();
+  await page.getByRole('button', { name: 'Continuar preenchendo' }).click();
+  await expect(email).toHaveValue('profissional@example.test');
+});
+
+test('sessão expirada com versão mínima superior pede login e recarrega uma vez', async ({
+  page,
+}) => {
+  sessaoExpirada = true;
+  minimoApi = 2;
+  const negada = page.waitForResponse(
+    (resposta) => new URL(resposta.url()).pathname === '/api/sessao' && resposta.status() === 401,
+  );
+  await abrir(page, true);
+  expect((await negada).headers()['x-ffcm-versao-minima-front']).toBe('2');
+  const login = page.getByRole('heading', { name: 'Entre na sua conta' });
+  await expect(login).toBeVisible();
+  let recargas = 0;
+  page.on('domcontentloaded', () => {
+    recargas++;
+  });
+  await page.evaluate(() => {
+    window.location.hash = '#agenda';
+  });
+  await expect.poll(() => recargas).toBe(1);
+  await expect(login).toBeVisible();
+  await page.evaluate(() => {
+    window.location.hash = '#regras';
+  });
+  await expect(
+    page.getByRole('heading', { name: 'Como funciona e onde pedir ajuda' }),
+  ).toBeHidden();
+  await expect(login).toBeVisible();
+  expect(recargas).toBe(1);
 });

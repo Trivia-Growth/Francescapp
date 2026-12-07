@@ -1,9 +1,15 @@
-import { pedirRecargaPorIncompatibilidade } from './versao-front.js';
+import { pedirRecargaPorIncompatibilidade, pedirRecargaPorPreload } from './versao-front.js';
 
 const INTERVALO = 15 * 60_000;
 const CAMPOS_EDITAVEIS = 'input:not([type=search]), select, textarea, [contenteditable=true]';
 
-export type EstadoAtualizacao = 'oculto' | 'disponivel' | 'aguardar' | 'ativando' | 'falhou';
+export type EstadoAtualizacao =
+  | 'oculto'
+  | 'disponivel'
+  | 'aguardar'
+  | 'ativando'
+  | 'falhou'
+  | 'preload';
 
 /** O controle só guarda referências a campos editados. Valores permanecem nos formulários. */
 export function iniciarAtualizacaoCasca({
@@ -87,7 +93,7 @@ export function iniciarAtualizacaoCasca({
   }
 
   function mostrarSeDisponivel() {
-    if (registro?.waiting && estado === 'oculto') mostrar('disponivel');
+    if (registro?.active && registro.waiting && estado === 'oculto') mostrar('disponivel');
   }
 
   function observar(novoRegistro: ServiceWorkerRegistration) {
@@ -141,14 +147,24 @@ export function iniciarAtualizacaoCasca({
     }, 10_000);
   }
 
-  function aoNavegar() {
+  function tentarRecarga(marcarTentativa: () => boolean) {
     if (recargaPedida) return true;
-    if (document.hidden || operacaoPendente() || temEdicao() || !pedirRecargaPorIncompatibilidade())
+    if (
+      document.hidden ||
+      !navigator.onLine ||
+      operacaoPendente() ||
+      temEdicao() ||
+      !marcarTentativa()
+    )
       return false;
     recargaPedida = true;
     window.location.reload();
     return true;
   }
 
-  return { observar, atualizar, aoNavegar };
+  window.addEventListener('vite:preloadError', () => {
+    if (estado !== 'ativando' && !tentarRecarga(pedirRecargaPorPreload)) mostrar('preload');
+  });
+
+  return { observar, atualizar, aoNavegar: () => tentarRecarga(pedirRecargaPorIncompatibilidade) };
 }
