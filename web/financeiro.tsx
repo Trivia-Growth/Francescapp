@@ -841,14 +841,11 @@ export function Despesas({
             tamanho_bytes: bytes.byteLength,
             digest: hex,
           },
+          // Item 35, A4: lançamento e comprovante num pedido só. O servidor confere o
+          // arquivo antes de gravar; repetir o mesmo pedido conclui o envio sem duplicar.
+          arquivo_base64: base64,
         },
         chave,
-      );
-      await servico.enviarComprovante(
-        pacienteId,
-        despesa_id,
-        { arquivo_base64: base64, mime_type: tipo, tamanho_bytes: bytes.byteLength },
-        crypto.randomUUID(),
       );
       if (!vivo.current) return;
       definirAviso('Despesa registrada com o comprovante.');
@@ -860,14 +857,24 @@ export function Despesas({
       const codigo = codigoDe(erro);
       // Falha NUNCA vira sucesso e NUNCA repete sozinha: quem decide repetir é a pessoa, e
       // a repetição reaproveita o mesmo lançamento.
+      // A mensagem diz o que se sabe: recusa antes de gravar não registrou nada; falha sem
+      // resposta pode ter gravado, e repetir o mesmo lançamento conclui sem duplicar.
       definirAviso(
         codigo === 'conflito_idempotencia'
           ? 'Este lançamento já foi recebido antes com conteúdo diferente. Confira a lista antes de lançar de novo.'
           : codigo === 'sem_permissao'
             ? 'Sua conta não pode registrar despesas.'
-            : 'A despesa não foi salva. Nada foi registrado como concluído; se quiser, tente de novo este mesmo lançamento.',
+            : codigo === 'entrada_invalida'
+              ? 'O arquivo não é um JPEG, PNG, WebP ou PDF válido, ou algum campo está incompleto. A despesa não foi registrada; confira e envie de novo.'
+              : codigo === 'conflito'
+                ? 'Este lançamento já tem outro comprovante guardado. Confira a lista antes de lançar de novo.'
+                : 'Não foi possível confirmar se a despesa e o comprovante foram gravados. Tente de novo este mesmo lançamento, com o mesmo arquivo: nada será duplicado.',
       );
-      definirPodeRepetir(codigo !== 'sem_permissao');
+      definirPodeRepetir(
+        !['sem_permissao', 'entrada_invalida', 'conflito', 'conflito_idempotencia'].includes(
+          codigo,
+        ),
+      );
     } finally {
       emCurso.current = false;
       if (vivo.current) definirGravando(false);

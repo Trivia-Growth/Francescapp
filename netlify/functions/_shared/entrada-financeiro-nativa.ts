@@ -412,15 +412,26 @@ export function criarEntradaFinanceiraNativa(dependencias: Dependencias) {
           }
           case 'registrarDespesa': {
             const corpo = financeiroHttp.registrarDespesa.entrada.safeParse(
-              await lerCorpo(request, LIMITE_CORPO_PADRAO),
+              await lerCorpo(request, LIMITE_CORPO_COMPROVANTE),
             );
             if (!corpo.success) return erro('entrada_invalida');
             // O nome do objeto é do servidor, não do navegador: um nome escolhido pelo
             // cliente apontaria o lançamento para o comprovante de outra despesa.
             if (corpo.data.comprovante.objeto_nome !== nomeObjetoComprovante(corpo.data.despesa_id))
               return erro('entrada_invalida');
+            const { arquivo_base64, ...lancamento } = corpo.data;
             contrato = financeiroHttp.registrarDespesa;
-            comando = { operacao: 'registrarDespesa', ...corpo.data };
+            if (arquivo_base64 === undefined) {
+              comando = { operacao: 'registrarDespesa', ...lancamento };
+              break;
+            }
+            // Item 35, A4: `operarFinanceiroNativo` confere os bytes contra o comprovante
+            // declarado ANTES de gravar; arquivo recusado não deixa despesa órfã.
+            comando = {
+              operacao: 'registrarDespesa',
+              ...lancamento,
+              bytes: Uint8Array.from(atob(arquivo_base64), (letra) => letra.charCodeAt(0)),
+            };
             break;
           }
           case 'retificarDespesa': {

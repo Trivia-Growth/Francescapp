@@ -402,7 +402,9 @@ describe('falha de persistência na despesa na interface (tarefa 2.7)', () => {
       ) as unknown as ServicoFinanceiro['registrarDespesa'];
     const { raiz, formulario } = await prepararDespesa(registrarDespesa);
     formulario.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
-    await vi.waitFor(() => expect(raiz.textContent).toContain('A despesa não foi salva.'));
+    await vi.waitFor(() =>
+      expect(raiz.textContent).toContain('Não foi possível confirmar se a despesa'),
+    );
     expect(raiz.textContent).not.toContain('Despesa registrada');
     // Uma única tentativa: a tela não reenvia por conta própria.
     await new Promise((resolve) => setTimeout(resolve, 20));
@@ -447,6 +449,34 @@ describe('falha de persistência na despesa na interface (tarefa 2.7)', () => {
     expect(raiz.textContent).toContain('Registrando despesa…');
     expect(raiz.textContent).not.toContain('Apurar período');
     liberar(undefined);
+  });
+
+  // Item 35, A4: a despesa ficava gravada com o comprovante recusado, a tela dizia que não
+  // tinha salvo e repetir dava 409. Agora o arquivo segue no mesmo pedido do lançamento.
+  it('lançamento e comprovante vão num pedido só, sem segundo envio', async () => {
+    const registrarDespesa = vi.fn(async () => ({}) as never);
+    const { raiz, formulario, servico } = await prepararDespesa(
+      registrarDespesa as unknown as ServicoFinanceiro['registrarDespesa'],
+    );
+    formulario.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+    await vi.waitFor(() =>
+      expect(raiz.textContent).toContain('Despesa registrada com o comprovante.'),
+    );
+    const [entrada] = registrarDespesa.mock.calls[0] as unknown as [Record<string, unknown>];
+    expect(entrada.arquivo_base64).toBe('JVBERg==');
+    expect(servico.enviarComprovante).not.toHaveBeenCalled();
+  });
+
+  it('arquivo recusado diz que nada foi registrado e não oferece repetir o mesmo', async () => {
+    const registrarDespesa = vi
+      .fn()
+      .mockRejectedValue(
+        new FalhaApi('entrada_invalida', 422),
+      ) as unknown as ServicoFinanceiro['registrarDespesa'];
+    const { raiz, formulario } = await prepararDespesa(registrarDespesa);
+    formulario.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+    await vi.waitFor(() => expect(raiz.textContent).toContain('A despesa não foi registrada'));
+    expect(botao(raiz, 'Tentar de novo este mesmo lançamento').hidden).toBe(true);
   });
 
   it('sem_permissao não oferece repetição', async () => {
