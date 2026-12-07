@@ -1,0 +1,137 @@
+import type { Anamnese } from '../packages/contracts/src/anamnese.js';
+import type { ElementoContexto } from '../packages/contracts/src/contexto-cuidado.js';
+import type { DocumentoCaso } from '../packages/contracts/src/documento-caso.js';
+import type { PessoaRede } from '../packages/contracts/src/rede-cuidado.js';
+import type { Saude } from '../packages/contracts/src/saude.js';
+
+export const PASSOS_CADASTRO = [
+  { id: 'identificacao', rotulo: 'Identificação', secao: 'cadastro' },
+  { id: 'responsaveis', rotulo: 'Responsáveis e rede próxima', secao: 'rede' },
+  { id: 'consentimentos', rotulo: 'Consentimentos e autorizações', secao: 'documentos' },
+  { id: 'historia', rotulo: 'Anamnese — Contexto e história clínica', secao: 'anamnese' },
+  {
+    id: 'funcionalidade',
+    rotulo: 'Anamnese — Emoções, funcionalidade e família',
+    secao: 'anamnese',
+  },
+  { id: 'saude', rotulo: 'Saúde', secao: 'saude' },
+  { id: 'rotina', rotulo: 'Rotina e recursos', secao: 'contexto' },
+  { id: 'sintese', rotulo: 'Síntese e prioridades', secao: 'anamnese' },
+] as const;
+
+export type PassoCadastro = (typeof PASSOS_CADASTRO)[number]['id'];
+export type PassoAnamnese = 'historia' | 'funcionalidade' | 'sintese';
+export type PerguntaAnamnese = { secao: string; campo: string };
+
+export const CATEGORIA_TERMO = 'Termo';
+
+const secoesAnamnese: Record<PassoAnamnese, readonly string[]> = {
+  historia: [
+    'identificacao e contexto',
+    'historia clinica',
+    'motivo e expectativa',
+    'historia e marcos',
+    'saude e cuidados continuos',
+  ],
+  funcionalidade: [
+    'emocional e comportamental',
+    'funcionalidade',
+    'familia e ambiente',
+    'rede de cuidado',
+    'rotina e autonomia',
+    'comunicacao e relacoes',
+    'pontos fortes e barreiras',
+  ],
+  sintese: ['sintese e prioridades'],
+};
+
+export function secaoAnamneseDoPasso(passo: PassoAnamnese, secao: string): boolean {
+  const nome = secao.normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase();
+  return secoesAnamnese[passo].includes(nome);
+}
+
+function anamneseRespondida(
+  passo: PassoAnamnese,
+  anamnese: Anamnese | null,
+  roteiro: readonly PerguntaAnamnese[],
+): boolean {
+  const secoes = (anamnese?.secoes ?? []).filter(({ id }) => secaoAnamneseDoPasso(passo, id));
+  const perguntas = roteiro.filter(({ secao }) => secaoAnamneseDoPasso(passo, secao));
+  const esperadas = [
+    ...perguntas,
+    ...secoes.flatMap(({ id, camposEsperados }) =>
+      camposEsperados.map((campo) => ({ secao: id, campo })),
+    ),
+  ];
+  return (
+    esperadas.length > 0 &&
+    esperadas.every(({ secao, campo }) =>
+      secoes
+        .find(({ id }) => id === secao)
+        ?.respostas.some((resposta) => resposta.campo === campo && resposta.estado !== 'pendente'),
+    )
+  );
+}
+
+type Evidencias = {
+  identificacao?: boolean;
+  rede?: readonly PessoaRede[];
+  documentos?: readonly DocumentoCaso[];
+  anamnese?: Anamnese | null;
+  roteiro?: readonly PerguntaAnamnese[];
+  saude?: Saude | null;
+  contexto?: readonly ElementoContexto[];
+};
+
+export type EstadoPassoCadastro = 'concluido' | 'pendente' | 'indisponivel';
+export type ProgressoCadastro = ReturnType<typeof progressoCadastro>;
+
+/** Ausência de uma leitura é diferente de uma leitura confirmada sem registros. */
+export function progressoCadastro(dados: Evidencias) {
+  const estado = (feito: boolean | undefined): EstadoPassoCadastro =>
+    feito === undefined ? 'indisponivel' : feito ? 'concluido' : 'pendente';
+  const anamnese = (passo: PassoAnamnese) =>
+    dados.anamnese === undefined || dados.roteiro === undefined
+      ? undefined
+      : anamneseRespondida(passo, dados.anamnese, dados.roteiro);
+  const passos: Record<PassoCadastro, EstadoPassoCadastro> = {
+    identificacao: estado(dados.identificacao),
+    responsaveis: estado(
+      dados.rede?.some(({ vinculos }) => vinculos.includes('responsavel_legal')),
+    ),
+    consentimentos: estado(
+      dados.documentos?.some(
+        ({ categoria, audiencia, estado }) =>
+          categoria === CATEGORIA_TERMO && audiencia === 'equipe' && estado === 'disponivel',
+      ),
+    ),
+    historia: estado(anamnese('historia')),
+    funcionalidade: estado(anamnese('funcionalidade')),
+    saude: estado(dados.saude === undefined ? undefined : Boolean(dados.saude?.registros.length)),
+    rotina: estado(
+      dados.contexto &&
+        ['rotina', 'pontos_fortes'].every((categoria) =>
+          dados.contexto?.some((elemento) => elemento.categoria === categoria),
+        ),
+    ),
+    sintese: estado(anamnese('sintese')),
+  };
+
+  const obrigatorios = PASSOS_CADASTRO.filter(({ id }) => id !== 'saude');
+  return {
+    passos,
+    concluidos: obrigatorios.filter(({ id }) => passos[id] === 'concluido').length,
+    total: obrigatorios.length,
+    retomar: obrigatorios.find(({ id }) => passos[id] !== 'concluido')?.id,
+  };
+}
+
+export const secaoInicialCadastroGuiado = 'cadastro-guiado';
+
+export function secaoDoPassoCadastro(passo: PassoCadastro): string {
+  return `guia-${passo}`;
+}
+
+export function passoDaSecaoCadastro(secao: string): PassoCadastro | undefined {
+  return PASSOS_CADASTRO.find(({ id }) => secaoDoPassoCadastro(id) === secao)?.id;
+}

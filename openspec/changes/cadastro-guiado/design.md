@@ -1,0 +1,23 @@
+## Context
+
+O cadastro atual confirma o registro por reserva e retorna o identificador. A ficha monta seções sob demanda, centraliza a confirmação de saída e mantém navegação no fragmento. Anamnese, saúde, rede, contexto e documentos têm contratos e gravações próprios. O #300 exige conta ativa com vínculo vigente para a atribuição aparecer no Hoje.
+
+## Goals / Non-Goals
+
+- Reutilizar os formulários versionados, as verificações por caso e a integração privada de documentos.
+- Derivar o progresso em memória a partir dos registros confirmados. Sem tabela de estado do guia, novo catálogo de perguntas ou cópia de dados clínicos.
+- A assinatura, validação jurídica dos termos, mudança do roteiro da Anamnese e integração da pré-anamnese ficam em frentes próprias.
+
+## Decisions
+
+- A criação continua pelo protocolo de cadastro. A forma de conceder o vínculo inicial está pendente. A tarefa exige vínculo vigente em qualquer fluxo.
+- A ficha reutiliza suas seções do caso sob navegação guiada. A Visão abre o primeiro obrigatório pendente. Saúde aparece como facultativa até haver registro e não bloqueia o encerramento. Pular avança sem modificar o registro. Uma leitura indisponível permanece distinta de ausência de dado.
+- Representar a indicação de responsabilidade da própria pessoa com os dois vínculos já existentes, Paciente e Responsável legal, na mesma pessoa da rede. A rede não concede acesso.
+- Usar a categoria institucional Termo na audiência da equipe, pela infraestrutura existente. Progresso considera a listagem confirmada, mesmo depois de recarregar. O guia não registra validade, aprovação ou compartilhamento do termo.
+- Anamnese reutiliza a gravação de respostas por fonte e data. O catálogo vem da configuração corrente e se integra à frente de sete seções no merge.
+
+## Risks / Trade-offs
+
+- Caso, anamnese e anexos contêm dados sensíveis. Endereços incluem apenas UUID opaco e id de passo. Sem persistência local de dados ou de progresso. Conferir vínculo e coordenação antes de iniciar leituras do guia, repetir autorização em cada operação clínica, e validar casos cruzados, revogação e perfis negativos.
+- O repasse envolve a fronteira navegador → servidor autenticado → banco. O cliente não pode escolher outro destinatário, forjar a tarefa ou ampliar o acesso com o endereço do guia. Provar o replay e as restrições do #300 em SQL e no fluxo conectado antes de ativar.
+- Documento indisponível ou falha de leitura não significa dado ausente. Mostrar tentativa de recuperação e deixar a pessoa avançar voluntariamente. Preservar a rota de documentos e negar à Família o termo interno.
