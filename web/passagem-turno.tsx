@@ -710,7 +710,7 @@ export function PassagemTurnoTela({
                         <>
                           <TrechoPassagem titulo="Resumo" texto={iniciais.atividade} />
                           <TrechoPassagem titulo="Pendências" texto={iniciais.proximo} />
-                          <Linha>{`Passagem de ${(pendente?.entrada.conteudo.data ?? diaPassagem).split('-').reverse().join('/')} · ${areaPassagem}`}</Linha>
+                          <Linha>{`Passagem de ${(pendente?.entrada.conteudo.data ?? diaPassagem).split('-').reverse().join('/')} · ${pendente?.entrada.conteudo.area ?? areaPassagem}`}</Linha>
                           <Linha>
                             Ao confirmar, a equipe receberá o resumo e o turno será encerrado.
                           </Linha>
