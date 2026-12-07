@@ -501,7 +501,7 @@ export function TelaFicha({
       </header>
       {estruturaPortal ? <div ref={avisosPortal} data-portal-avisos /> : null}
       <div
-        className={equipe ? 'ficha-equipe-navegacao' : undefined}
+        className={noGuia ? 'hidden' : equipe ? 'ficha-equipe-navegacao' : undefined}
         data-portal-indice={estruturaPortal || undefined}
       >
         {estruturaPortal ? acaoVoltar : null}

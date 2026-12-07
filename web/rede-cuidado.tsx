@@ -460,8 +460,8 @@ export function TelaRedeCuidado({
       noValidate
       className="m-0 grid min-w-0 max-w-none gap-sistema-4"
     >
-      <CabecalhoSecaoFicha icone={UsersRound} titulo="Rede de cuidado" />
-      {vazio ? (
+      {aoSalvarNoGuia ? null : <CabecalhoSecaoFicha icone={UsersRound} titulo="Rede de cuidado" />}
+      {aoSalvarNoGuia ? null : vazio ? (
         <EstadoVazio titulo="Nenhuma pessoa registrada ainda." texto="Use “Adicionar pessoa”." />
       ) : (
         <Suspense fallback={<Esqueleto ocupado />}>
@@ -472,7 +472,9 @@ export function TelaRedeCuidado({
           />
         </Suspense>
       )}
-      {vazio ? null : <h3 className="m-0 font-serifada text-secao">Editar pessoas da rede</h3>}
+      {vazio || aoSalvarNoGuia ? null : (
+        <h3 className="m-0 font-serifada text-secao">Editar pessoas da rede</h3>
+      )}
       <CorpoRedeCuidado
         key={editor.geracao}
         ref={corpoRef}

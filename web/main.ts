@@ -2168,7 +2168,12 @@ function secoesDaFicha(
   const acessoPerdidoDocumentos = (erro: unknown) => {
     if (sessao?.session_id !== atual.session_id || sessao.usuario.id !== atual.usuario.id) return;
     const ativa = ficha;
-    if (fichaPaciente?.id !== paciente.id || ativa?.secaoAtual() !== 'documentos') return;
+    const secao = ativa?.secaoAtual();
+    if (
+      fichaPaciente?.id !== paciente.id ||
+      (secao !== 'documentos' && secao !== secaoDoPassoCadastro('consentimentos'))
+    )
+      return;
     acessoPerdido(erro);
     if (atual.usuario.perfil === 'familia' || !semPermissao(erro) || reconfirmacaoDocumentos)
       return;
@@ -2405,10 +2410,7 @@ function secoesDaFicha(
     if (atualizar) await confirmarTitularDoGuia(sinal);
     await confirmarVinculoDaVisao(id, sinal);
     sinal.throwIfAborted();
-    const [moduloAnamnese, moduloSaude] = await Promise.all([
-      import('./anamnese.js'),
-      import('./servico-saude-http.js'),
-    ]);
+    const moduloAnamnese = await import('./anamnese.js');
     sinal.throwIfAborted();
     const leituras = await Promise.allSettled([
       criarServicoDocumentoPacienteHttp(
@@ -2420,7 +2422,7 @@ function secoesDaFicha(
       criarServicoDocumentosHttp(identidadeAtual).consultar(id, sinal),
       api.consultarAnamnese(id, sinal),
       lerCatalogoAnamnese(),
-      moduloSaude.criarServicoSaudeHttp(identidadeAtual).consultar(id),
+      criarServicoSaudeHttp(identidadeAtual).consultar(id),
       criarServicoDocumentoPacienteHttp(
         identidadeAtual,
         'contexto-cuidado',

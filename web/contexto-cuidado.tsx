@@ -454,7 +454,9 @@ export function TelaContextoCuidado({
       noValidate
       className="m-0 grid min-w-0 max-w-none gap-sistema-4"
     >
-      <CabecalhoSecaoFicha icone={CalendarRange} titulo="Contexto do cuidado" />
+      {aoSalvarNoGuia ? null : (
+        <CabecalhoSecaoFicha icone={CalendarRange} titulo="Contexto do cuidado" />
+      )}
       {vazio ? (
         <EstadoVazio
           titulo="Nenhum elemento registrado ainda."
