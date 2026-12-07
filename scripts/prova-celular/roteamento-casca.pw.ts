@@ -1239,7 +1239,8 @@ test('buscar a seção atual conserva rascunho, histórico e foco sem confirmaç
 for (const { largura, origem } of [
   { largura: 1440, origem: 'busca' },
   { largura: 390, origem: 'busca' },
-  { largura: 390, origem: 'Mais' },
+  // A gaveta "Mais" do app já não repete as seções do caso (item 34, problema 8): elas vivem
+  // só nas abas da Ficha, cobertas em `ficha-primitivas.pw.ts`.
 ] as const) {
   test(`navegação por ${origem} a ${largura} px foca o título da Ficha enquanto o Plano carrega`, async ({
     page,
@@ -1273,25 +1274,13 @@ for (const { largura, origem } of [
       const busca = page.getByRole('search', { name: 'Destinos' });
       const abrirBusca = busca.getByRole('button', { name: 'Buscar no Francescato' });
       const campo = busca.getByRole('searchbox', { name: 'Buscar no Francescato' });
-      const mais = page.getByRole('button', { name: 'Mais', exact: true });
-      const gaveta = page.getByRole('dialog', { name: 'Mais' });
-      const linkPlano = (origem === 'Mais' ? gaveta : busca).getByRole('link', {
-        name: 'Plano de cuidado',
-      });
       async function ativar(rotulo: string) {
-        if (origem === 'Mais') {
-          if (!(await gaveta.isVisible())) await mais.press('Enter');
-          const link = gaveta.getByRole('link', { name: rotulo, exact: true });
-          await link.focus();
-          await link.press('Enter');
-        } else {
-          if (largura === 390) await abrirBusca.press('Enter');
-          await campo.fill(rotulo);
-          await campo.press('Tab');
-          const link = busca.getByRole('link', { name: rotulo, exact: true });
-          await expect(link).toBeFocused();
-          await link.press('Enter');
-        }
+        if (largura === 390) await abrirBusca.press('Enter');
+        await campo.fill(rotulo);
+        await campo.press('Tab');
+        const link = busca.getByRole('link', { name: rotulo, exact: true });
+        await expect(link).toBeFocused();
+        await link.press('Enter');
       }
 
       await ativar('Diário');
@@ -1306,7 +1295,7 @@ for (const { largura, origem } of [
       await ativar('Plano de cuidado');
       await descarte.getByRole('button', { name: 'Continuar nesta seção' }).press('Enter');
       await expect(descarte).toHaveCount(0);
-      const controleOrigem = origem === 'Mais' ? linkPlano : largura === 390 ? abrirBusca : campo;
+      const controleOrigem = largura === 390 ? abrirBusca : campo;
       await expect(controleOrigem).toBeFocused();
       await expect(page).toHaveURL(/\/diario$/);
       await expect(atividade).toHaveValue(rascunho);
@@ -1387,14 +1376,18 @@ for (const papel of ['atuo', 'titular', 'substituto'] as const) {
       await expect(page).toHaveURL(new RegExp(`${enderecoCaso}relatorio-mensal$`));
       await expect(aviso).toBeEmpty();
     }
-    await page.getByRole('button', { name: 'Abrir menu', exact: true }).click();
-    const link = page.getByRole('link', { name: 'Relatório mensal', exact: true });
+    // A seção vive só no "Mais" da Ficha (item 34, problema 8), com um nome só.
+    const mais = page.locator('#ficha-mais-secoes');
+    await mais.locator('summary').click();
+    const destino = mais.getByRole('button', { name: 'Relatório à família', exact: true });
     if (papel === 'atuo') {
-      await expect(link).toHaveCount(0);
+      await expect(destino).toHaveCount(0);
       expect(consultas).toBe(0);
     } else {
-      await expect(link).toBeVisible();
+      await expect(destino).toBeVisible();
     }
+    await page.getByRole('button', { name: 'Abrir menu', exact: true }).click();
+    await expect(page.getByRole('link', { name: /^Relatório/ })).toHaveCount(0);
   });
 }
 

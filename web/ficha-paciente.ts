@@ -47,7 +47,7 @@ export type OpcoesFicha = {
   nivelTitulo?: 1 | 2;
   acoesEquipe?: readonly AcaoFichaEquipe[];
   aoAbrirDestino?: (acao: AcaoFichaEquipe) => void;
-  /** Ids que ficam na primeira faixa; os demais entram em "Mais seções". Sem esta lista, ou
+  /** Ids das abas fixas; os demais entram em "Mais" (equipe) ou "Mais seções". Sem esta lista, ou
    * se ela cobrir todas as seções recebidas, a ficha mantém a faixa única de sempre. */
   primarias?: readonly string[];
   /** Assíncrona desde que a confirmação passou a ser desenhada na própria página. */
@@ -155,4 +155,29 @@ export function iniciais(nome: string): string {
   return `${Array.from(primeira)[0] ?? ''}${ultima ? (Array.from(ultima)[0] ?? '') : ''}`.toLocaleUpperCase(
     'pt-BR',
   );
+}
+
+/** Abas fixas da ficha da equipe (item 34, problema 8): a única navegação do caso. Cada
+ * perfil só vê as que já recebe em `secoesDaFicha`; o restante fica em "Mais", agrupado por
+ * tarefa. Tarefas fica logo depois de Pendências (atribuição por conta, 07/12/2026); vale para
+ * todo perfil cuja audiência entrega a seção — profissional hoje, e a Administradora quando a
+ * atribuição por conta (#300) lhe der leitura de tarefas em qualquer caso.
+ *
+ * Família não tem "Visão do caso" e sua lista é curta: sem "visao" como âncora, a ficha usa
+ * a faixa única (`ficha-paciente.ts` cai nela quando nenhum id de `primarias` bate). */
+export const abasFixasDaFicha = [
+  'visao',
+  'diario',
+  'plano',
+  'pendencias',
+  'tarefas',
+  'documentos',
+  'linha-tempo',
+  'meu-turno',
+] as const;
+
+export function destinosPrimarios(secoes: readonly Pick<SecaoFicha, 'id'>[]): string[] {
+  const disponiveis = new Set(secoes.map((secao) => secao.id));
+  if (!disponiveis.has('visao')) return [];
+  return abasFixasDaFicha.filter((id) => disponiveis.has(id));
 }

@@ -256,10 +256,9 @@ async function abrirPelaCarteira(page: Page) {
   await page.locator(`[data-paciente-id="${caso.id}"]`).click();
   const ficha = page.locator('#ficha-view');
   await expect(ficha.locator('#ficha-title')).toHaveText(caso.nome);
-  await ficha.locator('#ficha-mais-secoes summary').press('Enter');
   await ficha
-    .locator('#ficha-mais-secoes')
-    .getByRole('button', { name: 'Meu turno', exact: true })
+    .getByRole('tablist', { name: 'Seções da ficha' })
+    .getByRole('tab', { name: 'Meu turno', exact: true })
     .press('Enter');
   await expect(page).toHaveURL(new RegExp(`${rotaTurno}$`));
 }

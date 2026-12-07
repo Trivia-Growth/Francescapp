@@ -1,0 +1,707 @@
+{
+  "registros": [
+    {
+      "perfil": "administradora",
+      "largura": 1440,
+      "aberta": {
+        "abas": [
+          "Visão do caso",
+          "Diário",
+          "Plano de cuidado",
+          "Pendências",
+          "Tarefas",
+          "Documentos",
+          "Linha do tempo"
+        ],
+        "mais": "Mais",
+        "noMais": [
+          "Encaminhamentos",
+          "Orientações",
+          "Anamnese",
+          "Saúde",
+          "Plano de crise",
+          "Rotina e recursos",
+          "Rede de cuidado",
+          "Execução e relatórios",
+          "Escala de turnos",
+          "Relatório à família",
+          "Exportação",
+          "Cadastro",
+          "Equipe com acesso",
+          "Gestão do caso",
+          "Acesso da família"
+        ],
+        "lateralDoCaso": [],
+        "seletorSecoes": false,
+        "larguraPagina": 1440,
+        "hash": "#paciente/40000000-0000-4000-8000-000000000031/visao",
+        "aviso": ""
+      },
+      "rede": {
+        "abas": [
+          "Visão do caso",
+          "Diário",
+          "Plano de cuidado",
+          "Pendências",
+          "Tarefas",
+          "Documentos",
+          "Linha do tempo"
+        ],
+        "mais": "Mais · Rede de cuidado",
+        "noMais": [
+          "Encaminhamentos",
+          "Orientações",
+          "Anamnese",
+          "Saúde",
+          "Plano de crise",
+          "Rotina e recursos",
+          "Rede de cuidado",
+          "Execução e relatórios",
+          "Escala de turnos",
+          "Relatório à família",
+          "Exportação",
+          "Cadastro",
+          "Equipe com acesso",
+          "Gestão do caso",
+          "Acesso da família"
+        ],
+        "lateralDoCaso": [],
+        "seletorSecoes": false,
+        "larguraPagina": 1440,
+        "hash": "#paciente/40000000-0000-4000-8000-000000000031/rede",
+        "aviso": ""
+      },
+      "anamnese": {
+        "abas": [
+          "Visão do caso",
+          "Diário",
+          "Plano de cuidado",
+          "Pendências",
+          "Tarefas",
+          "Documentos",
+          "Linha do tempo"
+        ],
+        "mais": "Mais · Anamnese",
+        "noMais": [
+          "Encaminhamentos",
+          "Orientações",
+          "Anamnese",
+          "Saúde",
+          "Plano de crise",
+          "Rotina e recursos",
+          "Rede de cuidado",
+          "Execução e relatórios",
+          "Escala de turnos",
+          "Relatório à família",
+          "Exportação",
+          "Cadastro",
+          "Equipe com acesso",
+          "Gestão do caso",
+          "Acesso da família"
+        ],
+        "lateralDoCaso": [],
+        "seletorSecoes": false,
+        "larguraPagina": 1440,
+        "hash": "#paciente/40000000-0000-4000-8000-000000000031/anamnese",
+        "aviso": ""
+      }
+    },
+    {
+      "perfil": "administradora",
+      "largura": 390,
+      "aberta": {
+        "abas": [
+          "Visão do caso",
+          "Diário",
+          "Plano de cuidado",
+          "Pendências",
+          "Tarefas",
+          "Documentos",
+          "Linha do tempo"
+        ],
+        "mais": "Mais",
+        "noMais": [
+          "Encaminhamentos",
+          "Orientações",
+          "Anamnese",
+          "Saúde",
+          "Plano de crise",
+          "Rotina e recursos",
+          "Rede de cuidado",
+          "Execução e relatórios",
+          "Escala de turnos",
+          "Relatório à família",
+          "Exportação",
+          "Cadastro",
+          "Equipe com acesso",
+          "Gestão do caso",
+          "Acesso da família"
+        ],
+        "lateralDoCaso": [],
+        "seletorSecoes": false,
+        "larguraPagina": 390,
+        "hash": "#paciente/40000000-0000-4000-8000-000000000031/visao",
+        "aviso": ""
+      },
+      "rede": {
+        "abas": [
+          "Visão do caso",
+          "Diário",
+          "Plano de cuidado",
+          "Pendências",
+          "Tarefas",
+          "Documentos",
+          "Linha do tempo"
+        ],
+        "mais": "Mais · Rede de cuidado",
+        "noMais": [
+          "Encaminhamentos",
+          "Orientações",
+          "Anamnese",
+          "Saúde",
+          "Plano de crise",
+          "Rotina e recursos",
+          "Rede de cuidado",
+          "Execução e relatórios",
+          "Escala de turnos",
+          "Relatório à família",
+          "Exportação",
+          "Cadastro",
+          "Equipe com acesso",
+          "Gestão do caso",
+          "Acesso da família"
+        ],
+        "lateralDoCaso": [],
+        "seletorSecoes": false,
+        "larguraPagina": 390,
+        "hash": "#paciente/40000000-0000-4000-8000-000000000031/rede",
+        "aviso": ""
+      },
+      "anamnese": {
+        "abas": [
+          "Visão do caso",
+          "Diário",
+          "Plano de cuidado",
+          "Pendências",
+          "Tarefas",
+          "Documentos",
+          "Linha do tempo"
+        ],
+        "mais": "Mais · Anamnese",
+        "noMais": [
+          "Encaminhamentos",
+          "Orientações",
+          "Anamnese",
+          "Saúde",
+          "Plano de crise",
+          "Rotina e recursos",
+          "Rede de cuidado",
+          "Execução e relatórios",
+          "Escala de turnos",
+          "Relatório à família",
+          "Exportação",
+          "Cadastro",
+          "Equipe com acesso",
+          "Gestão do caso",
+          "Acesso da família"
+        ],
+        "lateralDoCaso": [],
+        "seletorSecoes": false,
+        "larguraPagina": 390,
+        "hash": "#paciente/40000000-0000-4000-8000-000000000031/anamnese",
+        "aviso": ""
+      }
+    },
+    {
+      "perfil": "case-manager",
+      "largura": 1440,
+      "aberta": {
+        "abas": [
+          "Visão do caso",
+          "Diário",
+          "Plano de cuidado",
+          "Pendências",
+          "Tarefas",
+          "Documentos",
+          "Linha do tempo",
+          "Meu turno"
+        ],
+        "mais": "Mais",
+        "noMais": [
+          "Encaminhamentos",
+          "Orientações",
+          "Anamnese",
+          "Saúde",
+          "Plano de crise",
+          "Rotina e recursos",
+          "Rede de cuidado",
+          "Escala de turnos",
+          "Relatório à família",
+          "Exportação",
+          "Equipe com acesso",
+          "Gestão do caso",
+          "Acesso da família"
+        ],
+        "lateralDoCaso": [],
+        "seletorSecoes": false,
+        "larguraPagina": 1440,
+        "hash": "#paciente/40000000-0000-4000-8000-000000000031/visao",
+        "aviso": ""
+      },
+      "rede": {
+        "abas": [
+          "Visão do caso",
+          "Diário",
+          "Plano de cuidado",
+          "Pendências",
+          "Tarefas",
+          "Documentos",
+          "Linha do tempo",
+          "Meu turno"
+        ],
+        "mais": "Mais · Rede de cuidado",
+        "noMais": [
+          "Encaminhamentos",
+          "Orientações",
+          "Anamnese",
+          "Saúde",
+          "Plano de crise",
+          "Rotina e recursos",
+          "Rede de cuidado",
+          "Escala de turnos",
+          "Relatório à família",
+          "Exportação",
+          "Equipe com acesso",
+          "Gestão do caso",
+          "Acesso da família"
+        ],
+        "lateralDoCaso": [],
+        "seletorSecoes": false,
+        "larguraPagina": 1440,
+        "hash": "#paciente/40000000-0000-4000-8000-000000000031/rede",
+        "aviso": ""
+      },
+      "anamnese": {
+        "abas": [
+          "Visão do caso",
+          "Diário",
+          "Plano de cuidado",
+          "Pendências",
+          "Tarefas",
+          "Documentos",
+          "Linha do tempo",
+          "Meu turno"
+        ],
+        "mais": "Mais · Anamnese",
+        "noMais": [
+          "Encaminhamentos",
+          "Orientações",
+          "Anamnese",
+          "Saúde",
+          "Plano de crise",
+          "Rotina e recursos",
+          "Rede de cuidado",
+          "Escala de turnos",
+          "Relatório à família",
+          "Exportação",
+          "Equipe com acesso",
+          "Gestão do caso",
+          "Acesso da família"
+        ],
+        "lateralDoCaso": [],
+        "seletorSecoes": false,
+        "larguraPagina": 1440,
+        "hash": "#paciente/40000000-0000-4000-8000-000000000031/anamnese",
+        "aviso": ""
+      }
+    },
+    {
+      "perfil": "case-manager",
+      "largura": 390,
+      "aberta": {
+        "abas": [
+          "Visão do caso",
+          "Diário",
+          "Plano de cuidado",
+          "Pendências",
+          "Tarefas",
+          "Documentos",
+          "Linha do tempo",
+          "Meu turno"
+        ],
+        "mais": "Mais",
+        "noMais": [
+          "Encaminhamentos",
+          "Orientações",
+          "Anamnese",
+          "Saúde",
+          "Plano de crise",
+          "Rotina e recursos",
+          "Rede de cuidado",
+          "Escala de turnos",
+          "Relatório à família",
+          "Exportação",
+          "Equipe com acesso",
+          "Gestão do caso",
+          "Acesso da família"
+        ],
+        "lateralDoCaso": [],
+        "seletorSecoes": false,
+        "larguraPagina": 390,
+        "hash": "#paciente/40000000-0000-4000-8000-000000000031/visao",
+        "aviso": ""
+      },
+      "rede": {
+        "abas": [
+          "Visão do caso",
+          "Diário",
+          "Plano de cuidado",
+          "Pendências",
+          "Tarefas",
+          "Documentos",
+          "Linha do tempo",
+          "Meu turno"
+        ],
+        "mais": "Mais · Rede de cuidado",
+        "noMais": [
+          "Encaminhamentos",
+          "Orientações",
+          "Anamnese",
+          "Saúde",
+          "Plano de crise",
+          "Rotina e recursos",
+          "Rede de cuidado",
+          "Escala de turnos",
+          "Relatório à família",
+          "Exportação",
+          "Equipe com acesso",
+          "Gestão do caso",
+          "Acesso da família"
+        ],
+        "lateralDoCaso": [],
+        "seletorSecoes": false,
+        "larguraPagina": 390,
+        "hash": "#paciente/40000000-0000-4000-8000-000000000031/rede",
+        "aviso": ""
+      },
+      "anamnese": {
+        "abas": [
+          "Visão do caso",
+          "Diário",
+          "Plano de cuidado",
+          "Pendências",
+          "Tarefas",
+          "Documentos",
+          "Linha do tempo",
+          "Meu turno"
+        ],
+        "mais": "Mais · Anamnese",
+        "noMais": [
+          "Encaminhamentos",
+          "Orientações",
+          "Anamnese",
+          "Saúde",
+          "Plano de crise",
+          "Rotina e recursos",
+          "Rede de cuidado",
+          "Escala de turnos",
+          "Relatório à família",
+          "Exportação",
+          "Equipe com acesso",
+          "Gestão do caso",
+          "Acesso da família"
+        ],
+        "lateralDoCaso": [],
+        "seletorSecoes": false,
+        "larguraPagina": 390,
+        "hash": "#paciente/40000000-0000-4000-8000-000000000031/anamnese",
+        "aviso": ""
+      }
+    },
+    {
+      "perfil": "profissional",
+      "largura": 1440,
+      "aberta": {
+        "abas": [
+          "Visão do caso",
+          "Diário",
+          "Plano de cuidado",
+          "Pendências",
+          "Tarefas",
+          "Documentos",
+          "Linha do tempo",
+          "Meu turno"
+        ],
+        "mais": "Mais",
+        "noMais": [
+          "Encaminhamentos",
+          "Orientações",
+          "Anamnese",
+          "Saúde",
+          "Plano de crise",
+          "Rotina e recursos",
+          "Rede de cuidado",
+          "Escala de turnos"
+        ],
+        "lateralDoCaso": [],
+        "seletorSecoes": false,
+        "larguraPagina": 1440,
+        "hash": "#paciente/40000000-0000-4000-8000-000000000031/visao",
+        "aviso": ""
+      },
+      "rede": {
+        "abas": [
+          "Visão do caso",
+          "Diário",
+          "Plano de cuidado",
+          "Pendências",
+          "Tarefas",
+          "Documentos",
+          "Linha do tempo",
+          "Meu turno"
+        ],
+        "mais": "Mais · Rede de cuidado",
+        "noMais": [
+          "Encaminhamentos",
+          "Orientações",
+          "Anamnese",
+          "Saúde",
+          "Plano de crise",
+          "Rotina e recursos",
+          "Rede de cuidado",
+          "Escala de turnos"
+        ],
+        "lateralDoCaso": [],
+        "seletorSecoes": false,
+        "larguraPagina": 1440,
+        "hash": "#paciente/40000000-0000-4000-8000-000000000031/rede",
+        "aviso": ""
+      },
+      "anamnese": {
+        "abas": [
+          "Visão do caso",
+          "Diário",
+          "Plano de cuidado",
+          "Pendências",
+          "Tarefas",
+          "Documentos",
+          "Linha do tempo",
+          "Meu turno"
+        ],
+        "mais": "Mais · Anamnese",
+        "noMais": [
+          "Encaminhamentos",
+          "Orientações",
+          "Anamnese",
+          "Saúde",
+          "Plano de crise",
+          "Rotina e recursos",
+          "Rede de cuidado",
+          "Escala de turnos"
+        ],
+        "lateralDoCaso": [],
+        "seletorSecoes": false,
+        "larguraPagina": 1440,
+        "hash": "#paciente/40000000-0000-4000-8000-000000000031/anamnese",
+        "aviso": ""
+      },
+      "cadastroNegado": {
+        "abas": [
+          "Visão do caso",
+          "Diário",
+          "Plano de cuidado",
+          "Pendências",
+          "Tarefas",
+          "Documentos",
+          "Linha do tempo",
+          "Meu turno"
+        ],
+        "mais": "Mais",
+        "noMais": [
+          "Encaminhamentos",
+          "Orientações",
+          "Anamnese",
+          "Saúde",
+          "Plano de crise",
+          "Rotina e recursos",
+          "Rede de cuidado",
+          "Escala de turnos"
+        ],
+        "lateralDoCaso": [],
+        "seletorSecoes": false,
+        "larguraPagina": 1440,
+        "hash": "#paciente/40000000-0000-4000-8000-000000000031/visao",
+        "aviso": "Você não tem acesso a esta seção."
+      }
+    },
+    {
+      "perfil": "profissional",
+      "largura": 390,
+      "aberta": {
+        "abas": [
+          "Visão do caso",
+          "Diário",
+          "Plano de cuidado",
+          "Pendências",
+          "Tarefas",
+          "Documentos",
+          "Linha do tempo",
+          "Meu turno"
+        ],
+        "mais": "Mais",
+        "noMais": [
+          "Encaminhamentos",
+          "Orientações",
+          "Anamnese",
+          "Saúde",
+          "Plano de crise",
+          "Rotina e recursos",
+          "Rede de cuidado",
+          "Escala de turnos"
+        ],
+        "lateralDoCaso": [],
+        "seletorSecoes": false,
+        "larguraPagina": 390,
+        "hash": "#paciente/40000000-0000-4000-8000-000000000031/visao",
+        "aviso": ""
+      },
+      "rede": {
+        "abas": [
+          "Visão do caso",
+          "Diário",
+          "Plano de cuidado",
+          "Pendências",
+          "Tarefas",
+          "Documentos",
+          "Linha do tempo",
+          "Meu turno"
+        ],
+        "mais": "Mais · Rede de cuidado",
+        "noMais": [
+          "Encaminhamentos",
+          "Orientações",
+          "Anamnese",
+          "Saúde",
+          "Plano de crise",
+          "Rotina e recursos",
+          "Rede de cuidado",
+          "Escala de turnos"
+        ],
+        "lateralDoCaso": [],
+        "seletorSecoes": false,
+        "larguraPagina": 390,
+        "hash": "#paciente/40000000-0000-4000-8000-000000000031/rede",
+        "aviso": ""
+      },
+      "anamnese": {
+        "abas": [
+          "Visão do caso",
+          "Diário",
+          "Plano de cuidado",
+          "Pendências",
+          "Tarefas",
+          "Documentos",
+          "Linha do tempo",
+          "Meu turno"
+        ],
+        "mais": "Mais · Anamnese",
+        "noMais": [
+          "Encaminhamentos",
+          "Orientações",
+          "Anamnese",
+          "Saúde",
+          "Plano de crise",
+          "Rotina e recursos",
+          "Rede de cuidado",
+          "Escala de turnos"
+        ],
+        "lateralDoCaso": [],
+        "seletorSecoes": false,
+        "larguraPagina": 390,
+        "hash": "#paciente/40000000-0000-4000-8000-000000000031/anamnese",
+        "aviso": ""
+      },
+      "cadastroNegado": {
+        "abas": [
+          "Visão do caso",
+          "Diário",
+          "Plano de cuidado",
+          "Pendências",
+          "Tarefas",
+          "Documentos",
+          "Linha do tempo",
+          "Meu turno"
+        ],
+        "mais": "Mais",
+        "noMais": [
+          "Encaminhamentos",
+          "Orientações",
+          "Anamnese",
+          "Saúde",
+          "Plano de crise",
+          "Rotina e recursos",
+          "Rede de cuidado",
+          "Escala de turnos"
+        ],
+        "lateralDoCaso": [],
+        "seletorSecoes": false,
+        "larguraPagina": 390,
+        "hash": "#paciente/40000000-0000-4000-8000-000000000031/visao",
+        "aviso": "Você não tem acesso a esta seção."
+      }
+    },
+    {
+      "perfil": "familia",
+      "largura": 1440,
+      "aberta": {
+        "abas": [
+          "Dados da pessoa acompanhada",
+          "Diário",
+          "Relatórios do cuidado",
+          "Relatório do mês",
+          "Plano de cuidado",
+          "Documentos",
+          "Orientações"
+        ],
+        "mais": "",
+        "noMais": [],
+        "lateralDoCaso": [
+          "Meu acompanhamento",
+          "Diário",
+          "Documentos",
+          "Plano de cuidado",
+          "Orientações",
+          "Relatórios do cuidado",
+          "Relatório do mês"
+        ],
+        "seletorSecoes": false,
+        "larguraPagina": 1440,
+        "hash": "#paciente/40000000-0000-4000-8000-000000000031/dados",
+        "aviso": ""
+      }
+    },
+    {
+      "perfil": "familia",
+      "largura": 390,
+      "aberta": {
+        "abas": [
+          "Dados da pessoa acompanhada",
+          "Diário",
+          "Relatórios do cuidado",
+          "Relatório do mês",
+          "Plano de cuidado",
+          "Documentos",
+          "Orientações"
+        ],
+        "mais": "",
+        "noMais": [],
+        "lateralDoCaso": ["Meu acompanhamento", "Diário", "Documentos"],
+        "seletorSecoes": false,
+        "larguraPagina": 390,
+        "hash": "#paciente/40000000-0000-4000-8000-000000000031/dados",
+        "aviso": ""
+      }
+    }
+  ],
+  "falhas": []
+}

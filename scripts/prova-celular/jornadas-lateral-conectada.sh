@@ -4,7 +4,8 @@
 # mesmas contas e o mesmo encaminhamento de todas as rotas à agregadora `api`.
 # Uso: scripts/prova-celular/jornadas-lateral-conectada.sh SAIDA DIST_ANTES DIST_DEPOIS
 # DIST_* são builds de `web/dist` (com VITE_FFCM_LISTA_CASOS_RICA=true) copiados à parte.
-# DIST_ANTES=- pula a fase antes. Em 05/12/2026 as leituras de dados só funcionaram no slot 1;
+# DIST_ANTES=- pula a fase antes. FFCM_JORNADAS_ROTEIRO troca o roteiro de cada fase.
+# Em 05/12/2026 as leituras de dados só funcionaram no slot 1;
 # nos slots 2 e 3 responderam 503 (limitação de bancada, não do produto).
 set -eu
 raiz=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
@@ -66,9 +67,10 @@ sed -i '/^const edgeBase/a const portasEdge: Record<string, string> = { auth: "h
   "$fontes/scripts/local/servidor-local.ts"
 grep -Fq 'portasEdge[funcaoPublicada(edge)]' "$fontes/scripts/local/servidor-local.ts"
 # Auditoria: toda rota da Edge vai à agregadora `api`, que cobre todos os domínios (design E11).
-sed -i 's|${portasEdge\[funcaoPublicada(edge)\] ?? edgeBase}/${funcaoPublicada(edge)}|http://127.0.0.1:'"$porta_api"'/api|; s|derivarSegredoDaRegra(segredoProxy, funcaoPublicada(edge), edge.padrao)|derivarSegredoDaRegra(segredoProxy, "api", edge.padrao)|' "$fontes/scripts/local/servidor-local.ts"
+# A assinatura deriva da função e do prefixo da regra: aqui a função é sempre `api`.
+sed -i 's|${portasEdge\[funcaoPublicada(edge)\] ?? edgeBase}/${funcaoPublicada(edge)}|http://127.0.0.1:'"$porta_api"'/api|; s|^\( *\)funcaoPublicada(edge),$|\1"api",|' "$fontes/scripts/local/servidor-local.ts"
 grep -Fq "127.0.0.1:$porta_api/api" "$fontes/scripts/local/servidor-local.ts"
-grep -Fq 'segredoProxy, "api"' "$fontes/scripts/local/servidor-local.ts"
+grep -Eq '^ *"api",$' "$fontes/scripts/local/servidor-local.ts"
 
 sql() {
   "$guard" docker exec -i "$banco" psql -Xq -U supabase_admin -d postgres -v ON_ERROR_STOP=1
@@ -152,6 +154,15 @@ printf '%s\n' "notify pgrst, 'reload schema';" | sql >>"$prova/migrations.log" 2
 servir jornadas
 eval "$(scripts/local/pilha-edge-local.sh ambiente)"
 semear=1
+# Outro roteiro sobre a mesma bancada (ex.: ficha-navegacao-conectada.ts): a semente vem deste,
+# sem percorrer perfis; o roteiro pedido roda depois em cada fase.
+roteiro=${FFCM_JORNADAS_ROTEIRO:-scripts/prova-celular/jornadas-lateral-conectada.ts}
+if [ "$roteiro" != scripts/prova-celular/jornadas-lateral-conectada.ts ]; then
+  AUDITORIA_SAIDA="$saida/semente" AUDITORIA_PERFIS=nenhum "$guard" node \
+    --experimental-transform-types --no-warnings scripts/prova-celular/jornadas-lateral-conectada.ts \
+    >"$saida/semente.log" 2>&1
+  semear=0
+fi
 for fase in antes depois; do
   eval "dist=\$dist_$fase"
   [ "$dist" != - ] || continue
@@ -159,7 +170,7 @@ for fase in antes depois; do
   cp -R "$dist" "$fontes/web/dist"
   AUDITORIA_SAIDA="$saida/$fase" AUDITORIA_SEMEAR=$semear \
     "$guard" node --experimental-transform-types --no-warnings \
-    scripts/prova-celular/jornadas-lateral-conectada.ts >"$saida/$fase.log" 2>&1 ||
+    "$roteiro" >"$saida/$fase.log" 2>&1 ||
     echo "FALHA na fase $fase (ver $saida/$fase.log)" >&2
   semear=0
 done

@@ -55,6 +55,7 @@ import type { CatalogoEquipe } from './selecao-profissional.js';
 import { correspondeBuscaPacienteLocal } from './busca-pacientes-local.js';
 import {
   ACESSO_NEGADO_SECAO,
+  destinosPrimarios,
   hashFicha,
   lerRotaFicha,
   secaoConhecidaDaFicha,
@@ -3053,30 +3054,6 @@ function secoesDaFicha(
     },
   });
   return secoes;
-}
-
-/** Faixa principal da ficha (decisão de design 3): Visão do caso, Diário, Plano de
- * cuidado e Pendências. O restante fica em "Mais seções", sem mudar quais seções cada
- * perfil acessa. A decisão também prevê Linha do tempo como alternativa para um perfil
- * sem Diário; nenhum existe hoje (ver comentário abaixo), então essa parte não foi
- * escrita ainda — adicionar quando o caso existir.
- *
- * A decisão é sobre a ficha de 17 seções (Administrador/Profissional); família não tem
- * "Visão do caso" e sua lista é curta (hoje: Dados da pessoa acompanhada, Diário). Sem "visao" como
- * âncora, o par "faixa primária + Mais seções" não faz sentido para essa lista — por isso
- * exige "visao" para ativar a divisão, e `ficha-paciente.ts` já cai na faixa única quando
- * nenhum id de `primarias` bate com nada (ver sua robustez para id obsoleto). */
-function destinosPrimarios(secoes: SecaoFicha[]): string[] {
-  const disponiveis = new Set(secoes.map((secao) => secao.id));
-  if (!disponiveis.has('visao')) return [];
-  const primarios: string[] = ['visao'];
-  // A decisão de design prevê Linha do tempo como alternativa quando o perfil não tiver
-  // Diário; `secoesDaFicha` inclui Diário sem condição para todo perfil não família hoje,
-  // então esse caso não existe ainda — adicionar o `else` só quando existir (YAGNI).
-  if (disponiveis.has('diario')) primarios.push('diario');
-  if (disponiveis.has('plano')) primarios.push('plano');
-  if (disponiveis.has('pendencias')) primarios.push('pendencias');
-  return primarios;
 }
 
 /** Seção mostrada quando a recusa foi anunciada: escolher outra retira o aviso. */
