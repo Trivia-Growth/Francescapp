@@ -27,9 +27,12 @@ Revisor: subagente sem a conclusão do autor, sobre `git diff 68b1d217..HEAD`.
 - **Teste de cifra:** acrescentado o exemplo publicado da RFC 8291 (seção 5); a saída confere byte a byte. Vitest 8/8.
 - **Suspeitas aceitas:** a chave de despacho fica na fila interna do pg_net até o envio (só serve para esvaziar a fila já decidida); corrida de duas contas no mesmo endpoint vira erro sem efeito em dados.
 
+- Playwright `scripts/prova-celular/avisos-aparelho.pw.ts` → 6/6 (convite e axe a 390 e 1440 px, "Agora não" e recusa no navegador sem retorno, Financeiro sem convite, push simulado no service worker real com texto por tipo e conteúdo forjado virando genérico/`#home`, clique abrindo a rota, sair removendo e cancelando). O Chromium sem interface recusa `showNotification` mesmo com permissão: a prova registra a chamada no worker, sem exibir notificação de verdade. Capturas em `test-results/avisos-aparelho/convite-avisos-{390,1440}.png` (fora do git).
+- Depois das correções: prova SQL ok, `verificar:banco` + `base-producao` código 0, Vitest push 8/8, `deno check` da função de envio e da agregadora limpo, pre-push (lint, typecheck, ambiente) verde.
+
 ## Próximo passo
 
-- Playwright `scripts/prova-celular/avisos-aparelho.pw.ts` e capturas 390/1440 (aguardando vaga na fila `ffcm-testes`).
+- 4.2 Na ativação: `pnpm run verificar:ativacao` e o roteiro "Como testar" do PR #301.
 
 ## Bloqueadores
 

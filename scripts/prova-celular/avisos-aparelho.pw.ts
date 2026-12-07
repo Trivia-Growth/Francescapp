@@ -47,12 +47,15 @@ async function preparar(
       sessionStorage.setItem('fluxo-tecnico', 'AAAAAAAAAAAAAAAAAAAAAA');
       sessionStorage.setItem('sessao-tecnica', sessao);
       // O navegador de teste não fala com um serviço de push: permissão e inscrição são dublês.
-      let atual: NotificationPermission = permissao;
-      Object.defineProperty(Notification, 'permission', { get: () => atual });
+      // A permissão dada sobrevive à recarga, como no navegador.
+      const lida = () =>
+        (localStorage.getItem('prova:permissao') as NotificationPermission | null) ?? permissao;
+      Object.defineProperty(Notification, 'permission', { get: lida });
       Notification.requestPermission = async () => {
-        atual =
+        const resposta =
           (localStorage.getItem('prova:resposta-permissao') as NotificationPermission) ?? 'granted';
-        return atual;
+        localStorage.setItem('prova:permissao', resposta);
+        return resposta;
       };
       const chave = `B${'A'.repeat(86)}`;
       PushManager.prototype.getSubscription = async () => {
@@ -183,7 +186,6 @@ test.describe('celular', () => {
     page,
     context,
   }) => {
-    await context.grantPermissions(['notifications'], { origin: origem });
     const pedidos = await preparar(page, 'profissional', 'granted');
     await page.addInitScript(() => localStorage.setItem('prova:inscrito', '1'));
     await page.goto(`${origem}/#regras`);
@@ -194,43 +196,59 @@ test.describe('celular', () => {
         await new Promise((r) => setTimeout(r, 50));
     });
 
+    // O Chromium sem interface recusa `showNotification` mesmo com a permissão concedida: o teste
+    // registra as chamadas no próprio worker. O handler de push e o de clique são os reais.
     const mostrada = await sw.evaluate(async (caso) => {
-      const escopo = self as unknown as ServiceWorkerGlobalScope;
-      const enviar = (dados: string) =>
-        new Promise<void>((pronto) => {
-          const evento = new PushEvent('push', { data: dados });
-          escopo.dispatchEvent(evento);
-          setTimeout(pronto, 300);
-        });
-      await enviar(JSON.stringify({ t: 'tarefa_atribuida', r: `#paciente/${caso}/pendencias` }));
-      // Conteúdo forjado não vira texto nem rota: genérico e `#home`.
-      await enviar(JSON.stringify({ t: 'Maria piorou', r: 'https://atacante.example' }));
-      const lista = await escopo.registration.getNotifications();
-      return lista.map((n) => ({ titulo: n.title, corpo: n.body, dados: n.data }));
-    }, CASO);
-    expect(mostrada).toEqual(
-      expect.arrayContaining([
-        {
-          titulo: 'Francescato',
-          corpo: 'Uma tarefa foi atribuída a você.',
-          dados: { rota: `#paciente/${CASO}/pendencias` },
+      const escopo = self as unknown as ServiceWorkerGlobalScope & {
+        provaMostradas: { titulo: string; corpo?: string; dados: unknown; tag?: string }[];
+      };
+      escopo.provaMostradas = [];
+      Object.defineProperty(escopo.registration, 'showNotification', {
+        configurable: true,
+        value: async (titulo: string, opcoes: NotificationOptions) => {
+          escopo.provaMostradas.push({
+            titulo,
+            corpo: opcoes.body,
+            dados: opcoes.data,
+            tag: opcoes.tag,
+          });
         },
-        { titulo: 'Francescato', corpo: 'Há um aviso novo.', dados: { rota: '#home' } },
-      ]),
-    );
+      });
+      for (const dados of [
+        JSON.stringify({ t: 'tarefa_atribuida', r: `#paciente/${caso}/pendencias` }),
+        // Conteúdo forjado não vira texto nem rota: genérico e `#home`.
+        JSON.stringify({ t: 'Maria piorou', r: 'https://atacante.example' }),
+      ]) {
+        escopo.dispatchEvent(new PushEvent('push', { data: dados }));
+        await new Promise((pronto) => setTimeout(pronto, 100));
+      }
+      return escopo.provaMostradas.map(({ titulo, corpo, dados }) => ({ titulo, corpo, dados }));
+    }, CASO);
+    expect(mostrada).toEqual([
+      {
+        titulo: 'Francescato',
+        corpo: 'Uma tarefa foi atribuída a você.',
+        dados: { rota: `#paciente/${CASO}/pendencias` },
+      },
+      { titulo: 'Francescato', corpo: 'Há um aviso novo.', dados: { rota: '#home' } },
+    ]);
 
     await sw.evaluate(async () => {
-      const escopo = self as unknown as ServiceWorkerGlobalScope;
-      const [notificacao] =
-        (await escopo.registration.getNotifications({ tag: 'tarefa_atribuida' })) ?? [];
-      if (!notificacao) throw new Error('sem notificação');
-      escopo.dispatchEvent(
-        new NotificationEvent('notificationclick', { notification: notificacao }),
-      );
+      const escopo = self as unknown as ServiceWorkerGlobalScope & {
+        provaMostradas: { dados: unknown }[];
+      };
+      const notificacao = { data: escopo.provaMostradas[0]?.dados, close: () => undefined };
+      const evento = Object.assign(new Event('notificationclick'), {
+        notification: notificacao,
+        waitUntil: (promessa: Promise<unknown>) => promessa,
+      });
+      escopo.dispatchEvent(evento);
     });
     await expect(page).toHaveURL(new RegExp(`#paciente/${CASO}/pendencias$`));
 
     await page.goto(`${origem}/#regras`);
+    // No celular, "Sair" fica no menu "Mais".
+    await page.getByRole('button', { name: 'Mais', exact: true }).click();
     await page.getByRole('button', { name: 'Sair', exact: true }).click();
     await expect
       .poll(() => pedidos.some((p) => p.acao === 'remover' && p.endpoint === ENDPOINT))
