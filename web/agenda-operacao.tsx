@@ -1,5 +1,5 @@
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type {
   CompromissosCaso,
   ItemCompromissoCaso,
@@ -131,13 +131,19 @@ export function AgendaOperacao({
   revalidacao,
   compromissos,
   usuarioId,
+  sessaoEncerrada,
 }: {
   ler: LerAgenda;
   revalidacao: number;
   /** J5: ausente, a Agenda mostra só escala e turnos. */
   compromissos?: ServicoCompromissos;
   usuarioId?: string;
+  /** 401: a sessão acabou (conta revogada, por exemplo). A casca leva ao login na hora, em
+   *  vez de a Agenda oferecer "Tentar novamente" (item 35, A10). */
+  sessaoEncerrada?: (erro: unknown) => void;
 }) {
+  const sessaoEncerradaRef = useRef(sessaoEncerrada);
+  sessaoEncerradaRef.current = sessaoEncerrada;
   const hoje = formatoDia.format(new Date());
   // J14: `#agenda/compromisso/<id>/<dia>` abre a Agenda no dia, com o compromisso em destaque.
   const [destaque, definirDestaque] = useState(() => lerDestaqueAgenda(window.location.hash));
@@ -179,7 +185,9 @@ export function AgendaOperacao({
         if (!signal.aborted) guardarCompromissos({ chave: chaveCompromissos, dados });
       },
       (erro: unknown) => {
-        if (!signal.aborted) guardarCompromissos({ chave: chaveCompromissos, erro });
+        if (signal.aborted) return;
+        guardarCompromissos({ chave: chaveCompromissos, erro });
+        if (erro instanceof FalhaApi && erro.status === 401) sessaoEncerradaRef.current?.(erro);
       },
     );
     return () => controle.abort();
@@ -193,7 +201,9 @@ export function AgendaOperacao({
         if (!signal.aborted) guardarResposta({ chave, itens });
       },
       (erro: unknown) => {
-        if (!signal.aborted) guardarResposta({ chave, erro });
+        if (signal.aborted) return;
+        guardarResposta({ chave, erro });
+        if (erro instanceof FalhaApi && erro.status === 401) sessaoEncerradaRef.current?.(erro);
       },
     );
     return () => controle.abort();

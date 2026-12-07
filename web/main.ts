@@ -3992,6 +3992,15 @@ function negarSecaoDaFicha(secao: string): void {
  *
  * Perder a sessão de verdade continua coberto: aí o servidor responde 401.
  */
+/** 401 é a sessão encerrada no servidor (conta revogada, sessão vencida ou derrubada); a
+ * pessoa precisa saber que o acesso acabou, não que "precisa ser validado" (item 35, A10).
+ * O servidor não distingue a causa no 401, então o texto não afirma revogação. */
+function mensagemDeNovoAcesso(erro: unknown): string {
+  return erro instanceof FalhaApi && erro.status === 401
+    ? 'Seu acesso foi encerrado. Entre novamente; se não conseguir, fale com a administração.'
+    : 'Seu acesso precisa ser validado novamente. Entre com uma conta autorizada.';
+}
+
 function acessoPerdido(erro: unknown): boolean {
   if (semPermissao(erro)) {
     /* Dado clínico não pode continuar visível depois de uma recusa. Mas o tamanho do que
@@ -4046,7 +4055,7 @@ function acessoPerdido(erro: unknown): boolean {
       ? ' Uma tarefa ficou sem confirmação. Confira a situação antes de tentar criá-la novamente.'
       : '';
   mostrarAcesso(
-    `Seu acesso precisa ser validado novamente. Entre com uma conta autorizada.${alertaCadastro}${alertaPlano}${alertaTarefa}`,
+    `${mensagemDeNovoAcesso(erro)}${alertaCadastro}${alertaPlano}${alertaTarefa}`,
     'error',
   );
   return true;
@@ -5626,6 +5635,7 @@ function mostrarAgendaOperacao(focarTitulo: boolean): void {
             revalidacao,
             compromissos: servicoCompromissos,
             usuarioId: sessao?.usuario.id,
+            sessaoEncerrada: (erro: unknown) => void acessoPerdido(erro),
           }),
         ),
       );
@@ -6810,7 +6820,7 @@ async function revalidarAcesso(): Promise<void> {
     // Uma revalidação inconclusiva também não conserva a carteira exposta.
     mostrarAcesso(
       (exigeNovoAcesso(erro)
-        ? 'Seu acesso precisa ser validado novamente. Entre com uma conta autorizada.'
+        ? mensagemDeNovoAcesso(erro)
         : 'Não foi possível revalidar seu acesso. Entre novamente quando o serviço estiver disponível.') +
         alertaCadastro,
       'error',
