@@ -21,6 +21,12 @@
  * quebraria a prova por causa de uma diferença de estrutura, não de comportamento — por
  * isso aqui o `<label>` nativo continua envolvendo o controle, como na versão imperativa.
  */
+import {
+  atribuirNaConversao,
+  type PortasResponsavelConversao,
+  SeletorResponsavelConversao,
+  usarContasElegiveis,
+} from './responsavel-conversao.js';
 import { LoaderCircle } from 'lucide-react';
 import { type Ref, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -52,6 +58,9 @@ const conteudoSchema = converterDiarioTarefaSchema.omit({
 type Gravar = Parameters<typeof criarCicloTarefaCuidado>[0]['gravar'];
 export type PortasConversaoDiario = {
   consultar(): Promise<ReciboConversaoDiarioTarefa | null>;
+  /** Responsável por conta (06/12/2026): só o CM responsável e a Administradora escolhem, já na
+   * conversão e opcionalmente; para os demais, a tarefa nasce sem responsável. */
+  responsaveis?: PortasResponsavelConversao;
   converter(entrada: ConverterDiarioTarefa, chave: string): Promise<ReciboConversaoDiarioTarefa>;
   criarCiclo(gravar: Gravar): Ciclo;
   contexto(): Promise<{ escrita_disponivel: boolean; areas: readonly string[] }>;
@@ -64,7 +73,7 @@ export type ComandoConversaoDiario = { invalidarOrigem(): void };
 const ID_MOTIVO = 'conversao-motivo';
 const ID_DATA = 'conversao-data';
 const ID_ENCAMINHAMENTO = 'conversao-encaminhamento';
-const ID_RESPONSAVEL = 'conversao-responsavel';
+const ID_RESPONSAVEL = 'conversao-responsavel-conta';
 const ID_PRAZO = 'conversao-prazo';
 const ID_PRIORIDADE = 'conversao-prioridade';
 const ID_AREA = 'conversao-area';
@@ -73,7 +82,6 @@ const IDS_CAMPOS = [
   ID_MOTIVO,
   ID_DATA,
   ID_ENCAMINHAMENTO,
-  ID_RESPONSAVEL,
   ID_PRAZO,
   ID_PRIORIDADE,
   ID_AREA,
@@ -126,6 +134,7 @@ export function TelaConversaoDiario({
   const reciboConfirmadoRef = useRef<ReciboConversaoDiarioTarefa | null>(null);
   const areasRef = useRef<readonly string[]>([]);
   const cicloRef = useRef<Ciclo | null>(null);
+  const contasElegiveis = usarContasElegiveis(portas.responsaveis);
 
   const atual = () => ativaRef.current && !origemAlteradaRef.current && portas.atual();
 
@@ -344,7 +353,8 @@ export function TelaConversaoDiario({
       envelope.current,
       ID_ENCAMINHAMENTO,
     ) as HTMLTextAreaElement | null;
-    const responsavelEl = controle(envelope.current, ID_RESPONSAVEL) as HTMLInputElement | null;
+    const contaEl = controle(envelope.current, ID_RESPONSAVEL) as HTMLSelectElement | null;
+    const conta = contaEl?.value || null;
     const prazoEl = controle(envelope.current, ID_PRAZO) as HTMLInputElement | null;
     const prioridadeEl = controle(envelope.current, ID_PRIORIDADE) as HTMLSelectElement | null;
     const areaEl = controle(envelope.current, ID_AREA) as HTMLSelectElement | null;
@@ -352,14 +362,13 @@ export function TelaConversaoDiario({
       motivo: motivoEl?.value.trim() ?? '',
       data_atencao: dataEl?.value ?? '',
       encaminhamento: encaminhamentoEl?.value.trim() ?? '',
-      responsavel: responsavelEl?.value.trim() ?? '',
       prazo: prazoEl?.value ?? '',
       prioridade: prioridadeEl?.value ?? '',
       area: areaEl?.value ?? '',
     });
     if (!entrada.success || !areasRef.current.includes(areaEl?.value ?? '')) {
       definirAvisoTexto(
-        'Informe motivo, data da atenção, encaminhamento, responsável, prazo, prioridade e área configurada.',
+        'Informe motivo, data da atenção, encaminhamento, prazo, prioridade e área configurada.',
       );
       motivoEl?.focus();
       return;
@@ -368,7 +377,6 @@ export function TelaConversaoDiario({
       motivo: texto,
       data_atencao,
       encaminhamento: acao,
-      responsavel: quem,
       prazo: quando,
       prioridade: peso,
       area: rotulo,
@@ -377,7 +385,6 @@ export function TelaConversaoDiario({
       motivo: texto,
       data_atencao,
       encaminhamento: acao,
-      responsavel: quem,
       prazo: quando,
       prioridade: peso,
       area: rotulo,
@@ -399,15 +406,21 @@ export function TelaConversaoDiario({
       });
       await ciclo.gravar(pacienteId, crypto.randomUUID(), 0, {
         descricao: acao,
-        responsavel: quem,
         prazo: quando,
         prioridade: peso,
         estado: 'pendente',
       });
       if (!atual()) return;
       if (!reciboConfirmadoRef.current) throw new Error('Confirmação ausente');
-      mostrarRecibo(reciboConfirmadoRef.current);
+      const recibo = reciboConfirmadoRef.current;
+      mostrarRecibo(recibo);
       pedidoRef.current = null;
+      // A atribuição é separada da conversão atômica: se falhar, a tarefa já existe e o CM
+      // atribui pela seção Tarefas.
+      if (conta && portas.responsaveis) {
+        const falha = await atribuirNaConversao(portas.responsaveis, recibo.tarefa_id, conta);
+        if (falha && atual()) flushSync(() => definirAvisoTexto(falha));
+      }
       aoConcluir();
     });
   }
@@ -478,10 +491,7 @@ export function TelaConversaoDiario({
             Encaminhamento / descrição da ação
             <textarea id={ID_ENCAMINHAMENTO} required maxLength={2000} />
           </label>
-          <label>
-            Responsável pela ação
-            <input id={ID_RESPONSAVEL} required maxLength={2000} />
-          </label>
+          <SeletorResponsavelConversao id={ID_RESPONSAVEL} contas={contasElegiveis} />
           <label htmlFor={`${ID_PRAZO}-texto`}>
             Prazo da ação
             <CampoData

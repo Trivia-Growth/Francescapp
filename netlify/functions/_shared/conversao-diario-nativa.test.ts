@@ -13,7 +13,6 @@ const humano = {
   motivo: 'Motivo fictício reservado',
   data_atencao: '2026-11-18',
   encaminhamento: 'Encaminhamento fictício reservado',
-  responsavel: 'Responsável fictício reservado',
   prazo: '2026-11-19',
   prioridade: 'media' as const,
   area: 'Área fictícia',
@@ -115,7 +114,7 @@ it('prepara três filhas assinadas mas executa somente uma RPC agregada sem text
     proximoPasso: humano.encaminhamento,
   });
   const serializado = JSON.stringify(tr);
-  for (const texto of [humano.motivo, humano.encaminhamento, humano.responsavel])
+  for (const texto of [humano.motivo, humano.encaminhamento])
     expect(serializado).not.toContain(texto);
 });
 it('digest lógico permanece estável apesar de novos IDs de tarefa/reserva e IVs', async () => {

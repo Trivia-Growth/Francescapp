@@ -131,7 +131,6 @@ export async function operarConversaoDiarioNativa(
             versao_esperada: 0,
             tarefa: {
               descricao: humano.encaminhamento,
-              responsavel: humano.responsavel,
               prazo: humano.prazo,
               prioridade: humano.prioridade,
               estado: 'pendente',

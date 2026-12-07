@@ -27,7 +27,9 @@ update tf_matriz set resultado='negado' where resultado='outro:null';
 update tf_matriz set resultado='ok' where bloco='andamento' and resultado='outro:{"permitido": true}';
 create temporary table tf_esperado as
 select rotulo, bloco, caso, case
-  when rotulo='A' then case when bloco='tarefas' then 'negado' else 'ok' end
+  -- 06/12/2026 (tarefas-por-conta, decisão (a) da coordenação): a Administradora lê as tarefas
+  -- de qualquer caso, com a leitura auditada, como a D5.
+  when rotulo='A' then 'ok'
   when rotulo in ('C','P') then case when caso=1 and bloco<>'situacao' then 'ok' else 'negado' end
   when rotulo='S' then 'negado'
   when rotulo='F' then case when bloco in ('etapa','andamento') then 'erro:nao_autenticado' else 'negado' end

@@ -7,7 +7,9 @@ const texto = z.string().trim().min(1).max(4000);
 export const tarefaCuidadoSchema = z
   .object({
     descricao: texto,
-    responsavel: texto,
+    /** Texto das tarefas antigas (antes de 06/12/2026). Tarefas novas não o têm: o responsável
+     * é uma conta da equipe, em `tarefa-atribuicao`. */
+    responsavel: texto.optional(),
     prazo: z.iso.date(),
     prioridade: z.enum(['baixa', 'media', 'alta']),
     estado: z.enum(['pendente', 'em_andamento', 'concluida', 'cancelada']),

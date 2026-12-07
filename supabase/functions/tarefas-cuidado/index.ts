@@ -8,6 +8,7 @@ export const nome = 'tarefas-cuidado';
 export const caminhos = [
   '/api/pacientes/:paciente_id/tarefas',
   '/api/pacientes/:paciente_id/tarefas/disponibilidade',
+  '/api/pacientes/:paciente_id/tarefas/responsaveis',
 ] as const;
 
 export const atender = criarFuncaoEdge({ nome, caminhos, atender: atenderDominio });
