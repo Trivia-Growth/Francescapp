@@ -26,6 +26,7 @@ import { EstadoVazio } from './componentes/ui/estado-vazio.js';
 import { SelecaoAprimorada } from './componentes/ui/selecao-aprimorada.js';
 import { Formulario } from './telas/formulario.js';
 import { MolduraTela } from './telas/moldura-tela.js';
+import { idCampoAjuste, tomarAjustePedido } from './foco-ajuste.js';
 
 const formatadorInstante = new Intl.DateTimeFormat('pt-BR', {
   dateStyle: 'short',
@@ -225,6 +226,19 @@ export function TelaConfiguracaoSistema({
     return true;
   };
 
+  // Chegada por "Ajustar regra": abre no ajuste pedido, com foco no campo (caderno v2, ADM-04).
+  const [pedidoNaMontagem] = useState(tomarAjustePedido);
+  const ajustePedido = useRef(pedidoNaMontagem);
+  useEffect(() => {
+    const chave = ajustePedido.current;
+    if (!chave || !tela.itens.some((item) => item.chave === chave)) return;
+    ajustePedido.current = null;
+    const campo = document.getElementById(idCampoAjuste(chave));
+    if (!(campo instanceof HTMLElement)) return;
+    campo.scrollIntoView?.({ block: 'center' });
+    campo.focus({ preventScroll: true });
+  }, [tela.itens]);
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: é a montagem da tela, e só ela. A máquina lê serviço, textos e estado por referência viva, então uma lista de dependências aqui só criaria releitura a cada repintura.
   useEffect(() => {
     void carregar();
@@ -345,7 +359,7 @@ function Ajuste({
     // Só restaura foco perdido pela remontagem. A pessoa pode ter passado a outro ajuste.
     if (document.activeElement === document.body) document.getElementById(identificador)?.focus();
   }, [item.versao, revisaoCampo]);
-  const identificador = `configuracao-${item.chave.replace(/[^a-z0-9]+/g, '-')}`;
+  const identificador = idCampoAjuste(item.chave);
   const faixa = faixaDoItem(item);
   const membro = chaveMembroAcolhimento.test(item.chave);
   const publicado =

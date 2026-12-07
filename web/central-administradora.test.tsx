@@ -7,6 +7,7 @@ import type {
   IndicadoresOperacao,
 } from '../packages/contracts/src/central-operacao.js';
 import { FalhaApi } from './api.js';
+import { tomarAjustePedido } from './foco-ajuste.js';
 import {
   type ServicoCentral,
   TelaCentralAdministradora,
@@ -132,4 +133,16 @@ it('tempo desde usa a data civil e trata registro inexistente', () => {
   expect(tempoDesde('2026-11-26', '2026-12-04')).toBe('há 8 dias');
   expect(tempoDesde('2026-12-03', '2026-12-04')).toBe('há 1 dia');
   expect(tempoDesde(null, '2026-12-04')).toBe('sem registro anterior');
+});
+
+// Caderno v2, ADM-04: "há mais de 1 dias" e "Ajustar regra" que abria o topo da Configuração.
+it('regra de 1 dia no singular; "Ajustar regra" pede o ajuste da regra de atenção', async () => {
+  montar({
+    atencao: vi.fn(async () => ({ ...atencao, dias_sem_registro: 1 })),
+    indicadores: vi.fn(async () => indicadores),
+  } as unknown as ServicoCentral);
+  expect(await screen.findByText(/há mais de\s+1 dia\.$/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('link', { name: /Ajustar regra/ }));
+  expect(tomarAjustePedido()).toBe('ffcm.atencao.dias_sem_registro');
+  expect(tomarAjustePedido()).toBeNull();
 });
