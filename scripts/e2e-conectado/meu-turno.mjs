@@ -177,7 +177,7 @@ export async function provarTurno({
   const confirmar = (pagina) =>
     turno(pagina).getByRole('checkbox', { name: /Confirmo que desejo abrir/ });
   const passagem = (pagina) =>
-    turno(pagina).getByRole('button', { name: 'Passagem e encerramento' });
+    turno(pagina).getByRole('button', { name: 'Passagem e encerramento', exact: true });
   const post = (pagina, sufixo) => {
     const resposta = pagina.waitForResponse((resposta) =>
       mutacao(resposta, `${caminho()}/${sufixo}`),

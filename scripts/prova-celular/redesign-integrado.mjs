@@ -98,7 +98,7 @@ const superficies = [
     papel: 'profissional',
     hash: `${ficha}/meu-turno`,
     moldura: '#ficha-title',
-    acao: (p) => p.getByRole('button', { name: 'Passagem e encerramento' }),
+    acao: (p) => p.getByRole('button', { name: 'Passagem e encerramento', exact: true }),
   },
   {
     nome: 'configuracao',

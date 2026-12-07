@@ -855,18 +855,21 @@ export function TelaTurnoProprio({
           </Botao>
         ) : null}
         {turnoVisivel ? (
-          <Botao
-            aria-controls="meu-turno-passagem"
-            aria-expanded={passagemVisivel}
-            aria-disabled={ocupada}
-            aoAtivar={abrirPassagem}
-          >
-            <NotebookPen aria-hidden="true" size={18} />
-            {turnoAberto ? 'Passagem e encerramento' : 'Ver passagem do turno'}
-          </Botao>
-        ) : null}
-        {turnoAberto && turnoVisivel ? (
-          <DicaContextual dica="passagemTurno" rotulo="Passagem e encerramento" />
+          <div className="flex min-w-0 items-center gap-sistema-2">
+            <Botao
+              className="min-w-0 grow"
+              aria-controls="meu-turno-passagem"
+              aria-expanded={passagemVisivel}
+              aria-disabled={ocupada}
+              aoAtivar={abrirPassagem}
+            >
+              <NotebookPen aria-hidden="true" size={18} />
+              {turnoAberto ? 'Passagem e encerramento' : 'Ver passagem do turno'}
+            </Botao>
+            {turnoAberto ? (
+              <DicaContextual dica="passagemTurno" rotulo="Passagem e encerramento" />
+            ) : null}
+          </div>
         ) : null}
         {turnoAberto ? (
           <p className="meu-turno-nota">

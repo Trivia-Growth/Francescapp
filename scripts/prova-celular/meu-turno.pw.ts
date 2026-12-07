@@ -297,7 +297,10 @@ test('carteira, turno confirmado, passagem anterior, ciência e rascunho', async
   await expect(
     tela.getByRole('button', { name: 'Registrar ocorrência', exact: true }),
   ).toBeEnabled();
-  const prepararPassagem = tela.getByRole('button', { name: 'Passagem e encerramento' });
+  const prepararPassagem = tela.getByRole('button', {
+    name: 'Passagem e encerramento',
+    exact: true,
+  });
   await prepararPassagem.press('Enter');
   await expect(tela.getByRole('region', { name: 'Passagem de cuidado' })).toBeFocused();
   const registrarCiencia = tela.getByRole('button', { name: 'Registrar minha ciência' });
@@ -339,7 +342,7 @@ test('a guarda de saída com síntese em edição respeita a CSP e preserva a de
   const { pedidos } = await preparar(page, { turno: turnoAberto });
   await page.goto(`${origem}/${rotaTurno}`);
   const tela = painel(page);
-  await tela.getByRole('button', { name: 'Passagem e encerramento' }).press('Enter');
+  await tela.getByRole('button', { name: 'Passagem e encerramento', exact: true }).press('Enter');
   const atividade = tela.getByRole('textbox', { name: /Atividade \(obrigatória/ });
   await atividade.fill(textoPassagem);
   if (process.env.DIST_MEU_TURNO) {
@@ -437,7 +440,7 @@ test('revisão Atualizar turno reflete a ciência confirmada fora da tela', asyn
   const { pedidos, confirmarCienciaFora } = await preparar(page, { turno: turnoAberto });
   await page.goto(`${origem}/${rotaTurno}`);
   const tela = painel(page);
-  await tela.getByRole('button', { name: 'Passagem e encerramento' }).click();
+  await tela.getByRole('button', { name: 'Passagem e encerramento', exact: true }).click();
   const registrar = tela.getByRole('button', { name: 'Registrar minha ciência' });
   await expect(registrar).toBeEnabled();
   confirmarCienciaFora();
@@ -491,7 +494,7 @@ test('P3 Atualizar turno confirma a ciência com uma leitura fresca após a pass
   const pendencia = tela.getByText('Passagem anterior pendente de ciência', { exact: true });
   try {
     await primeira;
-    await tela.getByRole('button', { name: 'Passagem e encerramento' }).click();
+    await tela.getByRole('button', { name: 'Passagem e encerramento', exact: true }).click();
     confirmarCienciaFora();
     const atualizar = tela.getByRole('button', { name: 'Atualizar turno' });
     await atualizar.click();
@@ -562,7 +565,7 @@ test('revisão encerramento externo preserva o rascunho e permite resolver antes
   const { pedidos, encerrarFora } = await preparar(page, { turno: turnoAberto });
   await page.goto(`${origem}/${rotaTurno}`);
   const tela = painel(page);
-  await tela.getByRole('button', { name: 'Passagem e encerramento' }).click();
+  await tela.getByRole('button', { name: 'Passagem e encerramento', exact: true }).click();
   const rascunho = 'Rascunho fictício local que não foi enviado.';
   await tela.getByRole('textbox', { name: /Atividade \(obrigatória/ }).fill(rascunho);
   encerrarFora();
@@ -767,7 +770,7 @@ for (const comando of ['abrir', 'encerrar'] as const) {
       await tela.getByRole('checkbox', { name: /Confirmo que desejo abrir/ }).press('Space');
       await tela.getByRole('button', { name: 'Abrir meu turno' }).press('Enter');
     } else {
-      await tela.getByRole('button', { name: 'Passagem e encerramento' }).click();
+      await tela.getByRole('button', { name: 'Passagem e encerramento', exact: true }).click();
       await tela.getByRole('checkbox', { name: /Confirmo o encerramento/ }).press('Space');
       await tela.getByRole('button', { name: 'Encerrar meu turno' }).press('Enter');
     }
@@ -889,7 +892,7 @@ test('composição de turno em andamento com editor textual', async ({ page }) =
   await preparar(page, { turno: turnoAberto, semPassagemAnterior: true });
   await page.goto(`${origem}/${rotaTurno}`);
   const tela = painel(page);
-  const passagem = tela.getByRole('button', { name: 'Passagem e encerramento' });
+  const passagem = tela.getByRole('button', { name: 'Passagem e encerramento', exact: true });
   await expect(passagem).toBeEnabled();
   for (const largura of [390, 1440]) {
     await page.setViewportSize({ width: largura, height: largura === 390 ? 844 : 900 });
