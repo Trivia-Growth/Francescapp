@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { uuidSchema } from './comum.ts';
 import {
   conteudoFichaPlantaoSchema,
+  estadoEmocionalObservadoSchema,
   fonteInformacaoSchema,
   papelDeclaradoSchema,
   periodoPlantaoSchema,
@@ -39,6 +40,7 @@ export const fichaPlantaoProjetadaSchema = z
     turno_id: uuidSchema,
     versao: z.number().int().min(1).max(2147483647),
     periodo: periodoPlantaoSchema.nullable(),
+    estado_emocional: estadoEmocionalObservadoSchema.shape.estado.nullable().optional(),
     papel_declarado: papelDeclaradoSchema.nullable(),
     atividades: respostaPlantaoSchema.nullable(),
     observacoes: respostaPlantaoSchema.nullable(),

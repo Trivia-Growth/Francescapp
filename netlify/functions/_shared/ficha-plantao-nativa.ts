@@ -489,6 +489,7 @@ export async function operarFichaPlantaoNativa(
         turno_id: f.turno_id,
         versao: f.versao,
         periodo: f.periodo,
+        ...(f.estado_emocional === undefined ? {} : { estado_emocional: f.estado_emocional }),
         papel_declarado: f.papel_declarado,
         atividades: await abrir(
           'atividades',

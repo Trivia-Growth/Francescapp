@@ -16,6 +16,21 @@ import { campoCifradoSchema, uuidSchema } from './comum.ts';
 
 /** FR-075. Conjunto administrado; o período é DECLARADO pelo profissional e nunca inferido
  * do relógio. Não se confunde com o tipo de escala de FR-056. */
+/** Campos de fábrica semeados em `20261127120000_modelo_ficha_plantao_campos_fabrica.sql`.
+ * O identificador é estável; o nome e a ordem são do Administrador e podem mudar. */
+export const CAMPOS_FICHA_PLANTAO = {
+  '7f1c0001-0000-4000-8000-000000000001': 'estado_emocional',
+  '7f1c0001-0000-4000-8000-000000000002': 'rotina',
+  '7f1c0001-0000-4000-8000-000000000003': 'atividades',
+  '7f1c0001-0000-4000-8000-000000000004': 'alimentacao',
+  '7f1c0001-0000-4000-8000-000000000005': 'medicacao',
+  '7f1c0001-0000-4000-8000-000000000006': 'intercorrencias',
+  '7f1c0001-0000-4000-8000-000000000007': 'observacoes',
+  '7f1c0001-0000-4000-8000-000000000008': 'pendencias',
+  '7f1c0001-0000-4000-8000-000000000009': 'encaminhamentos',
+} as const;
+export type CampoDeFabrica = (typeof CAMPOS_FICHA_PLANTAO)[keyof typeof CAMPOS_FICHA_PLANTAO];
+
 export const periodoPlantaoSchema = z.enum(['diurno', 'noturno']);
 export type PeriodoPlantao = z.infer<typeof periodoPlantaoSchema>;
 
@@ -182,6 +197,7 @@ const registroPlantaoSchema = z
     turno_id: uuidSchema,
     versao: z.number().int().min(1).max(2147483647),
     periodo: periodoPlantaoSchema.nullable(),
+    estado_emocional: estadoEmocionalObservadoSchema.shape.estado.nullable().optional(),
     papel_declarado: papelDeclaradoSchema.nullable(),
     atividades: campoCifradoSchema.nullable(),
     atividades_fonte: fonteInformacaoSchema.nullable(),
