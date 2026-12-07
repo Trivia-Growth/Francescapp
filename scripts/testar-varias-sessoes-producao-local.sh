@@ -2,7 +2,7 @@
 # Várias sessões por conta (20261215500000), provado sobre o esquema de produção restaurado
 # (supabase/referencia/producao) mais todas as migrations ainda não aplicadas lá, num PostgreSQL
 # Supabase descartável sem rede. Migrations como `postgres` (NOSUPERUSER), como no db push.
-# Prova: supabase/tests/varias_sessoes_producao.sql (fases 1 a 7, desfeita no fim).
+# Prova: supabase/tests/varias_sessoes_producao.sql (fases 1 a 7, com 3b, desfeita no fim).
 set -eu
 projeto=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$projeto"
@@ -14,7 +14,7 @@ rc=0
 saida=$(PAPEL_ENSAIO=postgres bash scripts/ensaiar-esquema-producao-local.sh ensaiar supabase/referencia/producao "$@") || rc=$?
 printf '%s\n' "$saida"
 [ "$rc" = 0 ] || exit "$rc"
-for marca in VS_FASE_1_CONVIVEM_OK VS_FASE_2_SAIDA_DE_UMA_OK VS_FASE_3_TETO_OK VS_FASE_4_PERFIL_OK \
+for marca in VS_FASE_1_CONVIVEM_OK VS_FASE_2_SAIDA_DE_UMA_OK VS_FASE_3_TETO_OK VS_FASE_3B_TECNICA_OK VS_FASE_4_PERFIL_OK \
   VS_FASE_5_REVOGACAO_OK VS_FASE_6_VINCULO_OK VS_FASE_7_ACESSO_DIRETO_OK; do
   printf '%s\n' "$saida" | grep -q "$marca" || { echo "MARCA_AUSENTE: $marca"; exit 1; }
 done

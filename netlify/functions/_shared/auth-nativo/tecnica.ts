@@ -85,6 +85,8 @@ export async function entrarTecnicaNativa(request: Request, fonte: FonteDeConfig
       return erro('nao_autenticado', 401);
     return await contexto.responderSessaoNova(
       Response.json({ dados: sessao.data, request_id: requestId }, { headers }),
+      sessao.data,
+      requestId,
     );
   } catch {
     return erro('servico_indisponivel', 503);

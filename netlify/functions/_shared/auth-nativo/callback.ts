@@ -135,9 +135,10 @@ export async function concluirGoogleNativo(request: Request, fonte: FonteDeConfi
     const { session } = troca.data;
     const identidade = await contexto.cliente.auth.getUser();
     if (identidade.error || !identidade.data.user) return falha(fluxo);
+    const requestId = crypto.randomUUID();
     const admissao = await contexto.cliente
       .schema('api')
-      .rpc('admitir_sessao_nativa', { p_request_id: crypto.randomUUID() });
+      .rpc('admitir_sessao_nativa', { p_request_id: requestId });
     // `error` é falha de infraestrutura; `data === null` é a recusa do banco, que é a
     // resposta normal para quem entrou com uma conta sem acesso.
     if (admissao.error) return falha(fluxo);
@@ -167,6 +168,8 @@ export async function concluirGoogleNativo(request: Request, fonte: FonteDeConfi
       return falha(fluxo);
     return await contexto.responderSessaoNova(
       new Response(null, { status: 303, headers: { Location: `/?fluxo=${fluxo}#` } }),
+      autorizada.data,
+      requestId,
     );
   } catch {
     return falha(fluxo);

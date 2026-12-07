@@ -1,36 +1,28 @@
 # Estado — varias-sessoes
 
-**Atualizado em:** 07/12/2026 · **Branch:** `claude/varias-sessoes` · **Por:** Claude (worker Orca)
+**Atualizado em:** 07/12/2026 · **Branch:** `claude/varias-sessoes` · **Por:** Codex (worker Orca)
 
 ## Onde está
 
-Banco (teto de 5 sessões vigentes por conta, auditado) e navegador (outras abas mantidas dentro do orçamento de bytes do cookie) implementados e provados localmente, inclusive de ponta a ponta com navegadores em contextos separados. PR #329 em draft. Falta a revisão independente e a ativação.
+PR #329 em draft, na mesma branch aberta a partir da `origin/main` em `1444acd2`. O teto de cinco sessões por conta e a limpeza de cookies foram validados em bancada. A limpeza reutiliza a RPC de saída com o JWT da sessão descartada, sem abrir uma operação para que uma sessão encerre outra.
 
 ## Última tarefa concluída
 
-- `tasks.md` 1.5 — prova conectada.
-  - `FFCM_PILHA_SUPAVISOR=1 pnpm run pilha rodar plano -- scripts/e2e-conectado/varias-sessoes.sh` (pilha descartável, slot 1, GoTrue real, Edge `auth` e agregadora `api` sob Deno, build do web, Chromium): `varias-sessoes: ok`. Passos: (1) duas abas do mesmo navegador e outro aparelho entram pela rota real `/api/auth/interno`; a segunda entrada não expira o cookie da primeira; as três em "Seu dia"; (2) negativo: cookie de A1 com `x-sessao` de B em `/api/sessao/sair` → 401 e B segue; A1 sai → só A1 cai; (3) teto: a sexta sessão vigente encerra A2 (a mais antiga), auditada; B segue; (4) revogação pela rota real da Administradora: B e C caem. Trilha: `admitir_sessao_gerenciada:7,encerrar_sessao_excedente:1,encerrar_sessao_nativa:1`.
-  - Não rodada a variante com `FFCM_TOKEN_LOCAL=true` (pilha ES256); a renovação não mudou.
-- `tasks.md` 1.1 a 1.4.
-- Evidência:
-  - `scripts/local/verificar-banco.sh scripts/testar-varias-sessoes-producao-local.sh`: esquema de produção restaurado + migrations novas como `postgres`; marcas `VS_FASE_1_CONVIVEM_OK` a `VS_FASE_7_ACESSO_DIRETO_OK` (duas sessões convivem; saída de uma, com negativa de uma sessão encerrar outra; teto com auditoria e outra conta intacta; troca de perfil; revogação de conta gerenciada; encerramento de vínculo; `authenticated` não encerra, não insere sessão nem evento forjado; inserção sem JWT não encerra; ACL e dono).
-  - `scripts/local/com-vez-js.sh pnpm exec vitest run` em `cookie-sessao-acumulada`, `callback`, `callback-concorrente`, `interno`, `tecnica`, `sessao-cookie`: 6 arquivos, 50 testes passaram.
-  - `pnpm run verificar:rapido`: migrations, ambiente, lint e typecheck passaram.
+- **1.4–1.5** — O navegador preserva sessões dentro do orçamento de 10 KiB. Ao descartar um cookie da mesma conta, a Edge tenta encerrar a sessão com a credencial daquele cookie. O Vitest de cookies, callback, callback concorrente, entrada interna, técnica e serialização passou (6 arquivos, 55 testes). Cobertura nova de credencial da sessão descartada, cookie duplicado da mesma sessão, cookie de outra conta e falha da limpeza.
+- **Bancada conectada (ES256)** — `FFCM_PILHA_ES256=1 FFCM_PILHA_JWT_EXPIRY=175 FFCM_TOKEN_LOCAL=true FFCM_PILHA_SUPAVISOR=1 pnpm run pilha rodar plano -- scripts/e2e-conectado/varias-sessoes.sh` passou em Supabase local, Deno e Chromium. B renovou o próprio token e recebeu 401 ao tentar renovar ou encerrar o alvo de outra sessão. A1 e sua duplicata caíram juntas na saída, e A2 e B seguiram. O descarte de C ficou auditado, duas admissões concorrentes respeitaram o teto e a revogação recusou B e D no pedido seguinte, inclusive a renovação de B. Trilha da conta fictícia: 8 admissões, 2 saídas e 1 encerramento pelo teto.
+- **Bancada conectada (modo padrão)** — `FFCM_PILHA_SUPAVISOR=1 pnpm run pilha rodar plano -- scripts/e2e-conectado/varias-sessoes.sh` passou com os mesmos cenários de convivência, saída, descarte, teto e revogação e a mesma trilha de auditoria.
+- **Banco (1.3)** — `scripts/local/verificar-banco.sh scripts/testar-varias-sessoes-producao-local.sh` registrou 1/1 suíte aprovada, restauração do esquema de referência e marcas `VS_FASE_1_CONVIVEM_OK` a `VS_FASE_7_ACESSO_DIRETO_OK`, incluindo `VS_FASE_3B_TECNICA_OK`. A fase de vínculo prova que o caso deixa de aparecer em todas as sessões. A revogação da conta e a troca de perfil já derrubam as sessões na barreira de autorização.
+- **Checagens locais** — `pnpm run verificar:rapido` passou em migrations, ambiente, lint e typecheck. `pnpm exec openspec validate varias-sessoes --strict` passou. A VM usou Node 24 e o projeto declara Node 22.
 
 ## Próximo passo
 
-- 1.6 revisão independente; 1.7 ativação (`verificar:banco --todos` em curso).
+1.6 revisão independente do diff do PR nos eixos padrões e especificação. Após aprovação, 1.7 roda `verificar:ativacao`, `verificar:banco --todos`, o roteiro “Como testar” e o selo `verificar:pr` antes de `scripts/pr-pronto.sh`.
 
 ## Bloqueadores
 
-- Configuração de sessão única do Auth de produção não conferida (sem acesso remoto autorizado nesta fatia). Tarefa 2.1.
+- Tarefa 2.1. A configuração de sessão única do Supabase Auth de produção ainda precisa ser conferida em operação autorizada.
 
-## Decisões vigentes nesta mudança
+## Decisões vigentes
 
-- 07/12/2026, dono: várias sessões por conta; teto de 5, a mais antiga sai; revogação, perfil e vínculo derrubam todas (proposal).
-- Orçamento do navegador de 10 KiB para todas as sessões do navegador (design D1).
-- Teto aplicado por gatilho em `identidade.sessao`, dono próprio sem BYPASSRLS (design D2, D3).
-
-## Pendente de confirmação do solicitante
-
-- Nenhuma tela de sessões ativas nesta fatia ("lista auditada" = `identidade.sessao` + trilha em `auditoria.evento`). Confirmar se basta.
+- Decisão do dono de 07/12/2026. Até cinco sessões por conta, encerramento auditado da mais antiga e autorização por pedido em todas as sessões. A lista de admissões vigentes fica em `identidade.sessao`, com trilha em `auditoria.evento`.
+- O orçamento de cookies preserva normalmente duas sessões no mesmo navegador. A limpeza opcional é limitada à própria credencial e à mesma conta. O limite de banco continua aplicável se a limpeza falhar.

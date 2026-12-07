@@ -2,7 +2,7 @@
 
 ### Requirement: Várias sessões por conta, com teto e saída independente
 
-Uma conta SHALL poder manter mais de uma sessão vigente ao mesmo tempo, em abas do mesmo navegador ou em aparelhos diferentes, até o teto de 5 sessões vigentes por conta. Ao admitir uma sessão além do teto, o sistema SHALL encerrar a sessão mais antiga pela admissão, manter a nova e registrar o encerramento na auditoria. A saída SHALL encerrar só a sessão de quem saiu. Revogar a conta, trocar o perfil ou encerrar o vínculo SHALL valer para todas as sessões da conta no pedido seguinte. Uma entrada nova no mesmo navegador SHALL NOT expirar o cookie de outra aba enquanto as sessões do navegador couberem no orçamento do cabeçalho `Cookie`.
+Uma conta SHALL poder manter até 5 sessões vigentes, em abas do mesmo navegador ou em aparelhos diferentes. A saída SHALL encerrar só a sessão de quem saiu. A revogação da conta, a troca de perfil e o encerramento do vínculo SHALL valer para todas as sessões no pedido seguinte. O sistema SHALL auditar a admissão e o encerramento das sessões.
 
 #### Scenario: duas sessões convivem
 
@@ -12,7 +12,7 @@ Uma conta SHALL poder manter mais de uma sessão vigente ao mesmo tempo, em abas
 #### Scenario: sair numa sessão não derruba a outra
 
 - **WHEN** a pessoa sai numa das sessões
-- **THEN** só aquela sessão passa a ser recusada; a outra continua, e uma sessão não consegue encerrar outra
+- **THEN** só aquela sessão passa a ser recusada, inclusive nas outras abas que a compartilham. Abas e aparelhos com sessões distintas continuam, e o servidor recusa a saída para um alvo diferente da sessão do token
 
 #### Scenario: teto de sessões
 
@@ -27,4 +27,4 @@ Uma conta SHALL poder manter mais de uma sessão vigente ao mesmo tempo, em abas
 #### Scenario: cookies além do orçamento do navegador
 
 - **WHEN** a entrada nova, somada às sessões das outras abas, passaria do orçamento de bytes
-- **THEN** saem os cookies das sessões que renovaram há mais tempo, até caber, e a aba cuja sessão saiu volta à entrada
+- **THEN** saem os cookies das sessões que renovaram há mais tempo, até caber, e a aba cuja sessão saiu volta à entrada. Quando a credencial de uma sessão descartada da própria conta ainda é válida, a Edge tenta encerrá-la pela RPC de saída, que audita o encerramento

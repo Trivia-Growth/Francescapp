@@ -49,7 +49,7 @@ beforeEach(() => {
   vi.stubEnv('FFCM_APP_ORIGIN', origem);
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (entrada: RequestInfo | URL) => {
+    vi.fn(async (entrada: RequestInfo | URL, _init?: RequestInit) => {
       const url = new URL(String(entrada));
       if (url.pathname === '/auth/v1/token')
         return Response.json({
@@ -63,6 +63,7 @@ beforeEach(() => {
       if (url.pathname === '/auth/v1/user') return Response.json(usuario);
       if (url.pathname === '/rest/v1/rpc/admitir_sessao_interna_nativa')
         return Response.json(sessao);
+      if (url.pathname === '/rest/v1/rpc/encerrar_sessao_nativa') return Response.json(true);
       throw new Error('Rota fictícia inesperada.');
     }),
   );
@@ -71,6 +72,17 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
+
+/** A saída continua limitada ao session_id do Bearer enviado ao PostgREST. */
+function encerramentosPedidos() {
+  return vi
+    .mocked(fetch)
+    .mock.calls.filter(([url]) => String(url).endsWith('/rest/v1/rpc/encerrar_sessao_nativa'))
+    .map(([, init]) => ({
+      corpo: JSON.parse(String(init?.body)),
+      autorizacao: new Headers(init?.headers).get('authorization'),
+    }));
+}
 
 async function entrar(cookie: string) {
   const resposta = await auth(
@@ -92,11 +104,28 @@ function expirado(cookies: string[], nome: string): boolean {
 
 /** Cookie de sessão de outra aba no formato do `@supabase/ssr`, com `expires_at` próprio e o
  * tamanho de uma sessão real (~4,6 KB, em dois pedaços). */
-function sessaoDeOutraAba(f: string, expiraEm: number, tamanho = 4_600): string {
-  const sessao = { access_token: 'a'.repeat(tamanho), refresh_token: 'r', expires_at: expiraEm };
+function sessaoDeOutraAba(
+  f: string,
+  expiraEm: number,
+  tamanho = 4_600,
+  sessionId = '44444444-4444-4444-8444-444444444444',
+  usuarioId = id,
+): string {
+  const sessao = {
+    access_token: tokenDeOutraAba(sessionId, tamanho, usuarioId),
+    refresh_token: 'r',
+    expires_at: expiraEm,
+  };
   return createChunks(`ffcm-auth-${f}`, `base64-${stringToBase64URL(JSON.stringify(sessao))}`)
     .map(({ name, value }) => `${name}=${value}`)
     .join('; ');
+}
+
+function tokenDeOutraAba(sessionId: string, tamanho: number, usuarioId = id): string {
+  const carga = Buffer.from(JSON.stringify({ sub: usuarioId, session_id: sessionId })).toString(
+    'base64url',
+  );
+  return `e30.${carga}.${'a'.repeat(tamanho)}`;
 }
 
 it('mantém a sessão de outra aba do mesmo navegador (duas abas entradas)', async () => {
@@ -117,6 +146,70 @@ it('fora do orçamento, expira a sessão mais antiga e mantém a que renovou por
     expect(expirado(cookies, par.slice(0, par.indexOf('=')))).toBe(true);
   for (const par of recente.split('; '))
     expect(expirado(cookies, par.slice(0, par.indexOf('=')))).toBe(false);
+});
+
+it('pede ao banco o encerramento da sessão cujo cookie saiu, e só dela', async () => {
+  const fluxoRecente = 'DDDDDDDDDDDDDDDDDDDDDD';
+  const descartada = '55555555-5555-4555-8555-555555555555';
+  const antiga = sessaoDeOutraAba(fluxoAntigo, exp - 3_000, 4_600, descartada);
+  const recente = sessaoDeOutraAba(
+    fluxoRecente,
+    exp - 60,
+    4_600,
+    '66666666-6666-4666-8666-666666666666',
+  );
+  await entrar(`${antiga}; ${recente}`);
+  expect(encerramentosPedidos()).toEqual([
+    {
+      corpo: { p_session_id: descartada, p_request_id: expect.any(String) },
+      autorizacao: `Bearer ${tokenDeOutraAba(descartada, 4_600)}`,
+    },
+  ]);
+});
+
+it('mantém a sessão se outro cookie da mesma sessão continuar no navegador', async () => {
+  const maisVelho = sessaoDeOutraAba(fluxoAntigo, exp - 3_000);
+  const maisNovo = sessaoDeOutraAba('DDDDDDDDDDDDDDDDDDDDDD', exp - 60);
+  const cookies = await entrar(`${maisVelho}; ${maisNovo}`);
+  expect(expirado(cookies, `ffcm-auth-${fluxoAntigo}.0`)).toBe(true);
+  expect(encerramentosPedidos()).toEqual([]);
+});
+
+it('descarta o cookie de outra conta sem usar o token dela na saída', async () => {
+  const antiga = sessaoDeOutraAba(
+    fluxoAntigo,
+    exp - 3_000,
+    4_600,
+    '55555555-5555-4555-8555-555555555555',
+    '77777777-7777-4777-8777-777777777777',
+  );
+  const recente = sessaoDeOutraAba('DDDDDDDDDDDDDDDDDDDDDD', exp - 60);
+  const cookies = await entrar(`${antiga}; ${recente}`);
+  expect(expirado(cookies, `ffcm-auth-${fluxoAntigo}.0`)).toBe(true);
+  expect(encerramentosPedidos()).toEqual([]);
+});
+
+it('não pede encerramento quando todas as outras abas cabem', async () => {
+  await entrar(sessaoDeOutraAba(fluxoAntigo, exp, 3_000));
+  expect(encerramentosPedidos()).toEqual([]);
+});
+
+it('a falha do encerramento não impede a entrada', async () => {
+  const anterior = vi.mocked(fetch).getMockImplementation();
+  vi.mocked(fetch).mockImplementation(async (entrada, init) => {
+    if (String(entrada).endsWith('/rest/v1/rpc/encerrar_sessao_nativa'))
+      return new Response('{}', { status: 503 });
+    return anterior?.(entrada, init) as Promise<Response>;
+  });
+  const antiga = sessaoDeOutraAba(fluxoAntigo, exp - 3_000);
+  const recente = sessaoDeOutraAba(
+    'DDDDDDDDDDDDDDDDDDDDDD',
+    exp - 60,
+    4_600,
+    '66666666-6666-4666-8666-666666666666',
+  );
+  await entrar(`${antiga}; ${recente}`);
+  expect(encerramentosPedidos()).toHaveLength(1);
 });
 
 it('nunca passa do orçamento, mesmo com muitas sessões acumuladas por versões anteriores', async () => {

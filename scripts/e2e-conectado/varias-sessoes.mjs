@@ -7,13 +7,17 @@
 // 1. A conta interna entra numa aba (A1); a segunda aba do MESMO navegador entra (A2) com o
 //    cookie da primeira no pedido, e a resposta não expira o cookie da primeira. Outro aparelho
 //    (B) entra. As três abas mostram "Seu dia".
-// 2. A aba A1 sai: só ela volta à entrada; A2 e B continuam.
-// 3. Teto: mais quatro entradas deixam seis sessões vigentes; a mais antiga (A2) é encerrada
-//    e auditada, e B continua.
-// 4. A Administradora revoga a conta: B e outro aparelho (C) caem no pedido seguinte.
+// 2. A aba A1 sai: ela e sua duplicata voltam à entrada; A2 e B continuam.
+// 3. Um cookie descartado pelo orçamento encerra a sessão correspondente. Duas entradas
+//    concorrentes acima do teto encerram e auditam a mais antiga (A2); B continua.
+// 4. A Administradora revoga a conta: B e D caem no pedido seguinte.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { chromium, expect } from '@playwright/test';
+import {
+  cookiesDaSessao,
+  lerTokensDoCookie,
+} from '../../netlify/functions/_shared/auth-nativo/sessao-cookie.ts';
 import {
   cabecalhoAssinaturaProxy,
   derivarSegredoDoPrefixo,
@@ -33,6 +37,7 @@ const {
   FFCM_PILHA_PROJETO: projeto = 'ffcmapp',
   FFCM_PROVA_AUTH_BASE: baseAuth,
   FFCM_PROVA_ORIGEM: origem,
+  FFCM_TOKEN_LOCAL: tokenLocal,
 } = process.env;
 assert.ok(supabaseUrl && anon && segredoJwt && chaveServico && baseAuth && origem);
 assert.equal(new URL(supabaseUrl).hostname, '127.0.0.1', 'Só contra a pilha local.');
@@ -123,6 +128,12 @@ function lerSetCookie(resposta) {
   }
   return { gravados, expirados };
 }
+const cabecalhoCookie = (cookies) => [...cookies].map(([n, v]) => `${n}=${v}`).join('; ');
+const cabecalhosDaAba = (aba) => ({
+  Cookie: cabecalhoCookie(aba.cookies),
+  'x-fluxo': aba.fluxo,
+  'x-sessao': aba.sessionId,
+});
 /** A entrada real: `POST /api/auth/interno` na Edge `auth`, com os cookies que o navegador
  *  já tem. Devolve a sessão admitida e os cookies da aba nova. */
 async function entrar(f, cookiesDoNavegador = new Map()) {
@@ -130,9 +141,7 @@ async function entrar(f, cookiesDoNavegador = new Map()) {
     '/api/auth/interno',
     {
       'x-fluxo': f,
-      ...(cookiesDoNavegador.size
-        ? { Cookie: [...cookiesDoNavegador].map(([n, v]) => `${n}=${v}`).join('; ') }
-        : {}),
+      ...(cookiesDoNavegador.size ? { Cookie: cabecalhoCookie(cookiesDoNavegador) } : {}),
     },
     { email, senha },
   );
@@ -231,9 +240,23 @@ commit;`);
   const b = await entrar(fluxo('B'));
   assert.equal(new Set([a1.sessionId, a2.sessionId, b.sessionId]).size, 3);
   assert.equal(vigentes(usuario), 3);
-  const [abaA1, abaA2] = await aparelho(a1, a2);
+  if (tokenLocal === 'true') {
+    const renovar = (headers) => pedirAuth('/api/auth/renovar', headers, {});
+    const alheia = await renovar({ ...cabecalhosDaAba(b), 'x-sessao': a2.sessionId });
+    assert.equal(alheia.status, 401, 'B não renova a sessão de A2');
+    assert.deepEqual(alheia.resposta.headers.getSetCookie(), [], 'B mantém o próprio cookie');
+    const renovacao = await renovar(cabecalhosDaAba(b));
+    assert.equal(renovacao.status, 200, JSON.stringify(renovacao.json));
+    if (process.env.FFCM_PILHA_JWT_EXPIRY === '175')
+      assert.equal(renovacao.json.dados.renovado, true, 'o refresh de B foi girado');
+    const { gravados } = lerSetCookie(renovacao.resposta);
+    if (gravados.size) b.cookies = gravados;
+    console.log('1b. token local: B renova a própria sessão e o alvo de A2 é recusado');
+  }
+  const [abaA1, abaA2, copiaA1] = await aparelho(a1, a2, a1);
   const [abaB] = await aparelho(b);
   await dentro(abaA1, 'A1');
+  await dentro(copiaA1, 'outra aba da sessão A1');
   await dentro(abaA2, 'A2');
   await dentro(abaB, 'B');
   console.log(
@@ -244,35 +267,60 @@ commit;`);
   const negativa = await pedirAuth(
     '/api/sessao/sair',
     {
-      Cookie: [...a1.cookies].map(([n, v]) => `${n}=${v}`).join('; '),
-      'x-fluxo': a1.fluxo,
+      ...cabecalhosDaAba(a1),
       'x-sessao': b.sessionId,
     },
     {},
   );
   assert.equal(negativa.status, 401, 'o cookie de A1 não encerra a sessão de B');
   await dentro(abaB, 'B depois da tentativa de A1 encerrar B');
-  const saida = await pedirAuth(
-    '/api/sessao/sair',
-    {
-      Cookie: [...a1.cookies].map(([n, v]) => `${n}=${v}`).join('; '),
-      'x-fluxo': a1.fluxo,
-      'x-sessao': a1.sessionId,
-    },
-    {},
-  );
+  const saida = await pedirAuth('/api/sessao/sair', cabecalhosDaAba(a1), {});
   assert.equal(saida.status, 200, JSON.stringify(saida.json));
   await fora(abaA1, 'A1 depois de sair');
+  await fora(copiaA1, 'outra aba da sessão A1 depois de sair');
   await dentro(abaA2, 'A2 depois de A1 sair');
   await dentro(abaB, 'B depois de A1 sair');
   assert.equal(vigentes(usuario), 2);
   console.log(
-    '2. A1 sai: só A1 volta à entrada; A2 (mesmo navegador) e B seguem. O cookie de A1 não encerra B (401)',
+    '2. A1 e sua duplicata voltam à entrada; A2 e B seguem. A1 não pode encerrar B (401)',
   );
 
-  // 3. Teto de cinco: com A2 e B vigentes, mais quatro entradas → seis → A2 (a mais antiga) sai.
-  const novas = [];
-  for (const letra of ['C', 'D', 'E', 'F']) novas.push(await entrar(fluxo(letra)));
+  // 3a. Reproduz um cookie de perfil grande com os tokens reais de C. Ao descartá-lo, a
+  // Edge precisa encerrar apenas C no banco e deixar B no outro navegador.
+  const c = await entrar(fluxo('C'));
+  const nomeC = `ffcm-auth-${c.fluxo}`;
+  const tokensC = await lerTokensDoCookie(c.cookies, nomeC);
+  assert.ok(tokensC);
+  const cookieGrande = new Map(
+    cookiesDaSessao(
+      nomeC,
+      {
+        access_token: tokensC.accessToken,
+        refresh_token: tokensC.refreshToken,
+        expires_at: Math.floor(Date.now() / 1000) + 175,
+        user: { user_metadata: { prova: 'x'.repeat(6_400) } },
+      },
+      [],
+    ).map(({ name, value }) => [name, value]),
+  );
+  const d = await entrar(fluxo('D'), cookieGrande);
+  assert.deepEqual(
+    new Set(d.expirados.filter((nome) => cookieGrande.has(nome))),
+    new Set(cookieGrande.keys()),
+  );
+  assert.equal(vigentes(usuario), 3);
+  assert.equal(
+    sql(
+      `select count(*) from auditoria.evento where acao='encerrar_sessao_nativa' and ator_usuario_id='${usuario}' and objeto_id='${c.sessionId}'`,
+    ),
+    '1',
+  );
+  await dentro(abaB, 'B depois do descarte de C');
+  console.log('3a. o cookie de C excede o orçamento; a sessão C é encerrada e B segue');
+
+  // 3b. Com A2, B, D e E, duas entradas concorrentes passam pelo teto de cinco.
+  await entrar(fluxo('E'));
+  await Promise.all([entrar(fluxo('F')), entrar(fluxo('G'))]);
   assert.equal(vigentes(usuario), 5);
   assert.equal(
     sql(
@@ -289,12 +337,12 @@ commit;`);
   await fora(abaA2, 'A2 depois do teto');
   await dentro(abaB, 'B depois do teto');
   console.log(
-    '3. teto: na sexta sessão vigente a mais antiga (A2) é encerrada e auditada; B segue e restam 5',
+    '3b. teto: entradas concorrentes encerram e auditam a mais antiga (A2); B segue e restam 5',
   );
 
-  // 4. A Administradora revoga a conta: B e C caem no pedido seguinte.
-  const [abaC] = await aparelho(novas[0]);
-  await dentro(abaC, 'C antes da revogação');
+  // 4. A Administradora revoga a conta: B e D caem no pedido seguinte.
+  const [abaD] = await aparelho(d);
+  await dentro(abaD, 'D antes da revogação');
   const admin = await criarSessaoFicticia({ supabaseUrl, anon, segredoJwt }, 1, {
     fluxo: fluxo('Z'),
   });
@@ -312,9 +360,13 @@ commit;`);
   assert.equal(revogada.status, 200, JSON.stringify(revogada.json));
   assert.equal(revogada.json.dados.estado, 'revogado');
   await fora(abaB, 'B depois da revogação');
-  await fora(abaC, 'C depois da revogação');
+  await fora(abaD, 'D depois da revogação');
+  if (tokenLocal === 'true') {
+    const renovacao = await pedirAuth('/api/auth/renovar', cabecalhosDaAba(b), {});
+    assert.equal(renovacao.status, 401, 'B revogada não renova');
+  }
   assert.equal(vigentes(usuario), 0);
-  console.log('4. revogação da conta: B e C (aparelhos diferentes) caem no pedido seguinte');
+  console.log('4. revogação da conta: B e D (aparelhos diferentes) caem no pedido seguinte');
 
   // Trilha: cada entrada, a saída e o encerramento pelo teto ficaram auditados.
   const trilha = sql(
@@ -324,7 +376,7 @@ commit;`);
   );
   assert.equal(
     trilha,
-    'admitir_sessao_gerenciada:7,encerrar_sessao_excedente:1,encerrar_sessao_nativa:1',
+    'admitir_sessao_gerenciada:8,encerrar_sessao_excedente:1,encerrar_sessao_nativa:2',
   );
   console.log(`   trilha de auditoria da conta: ${trilha}`);
 } finally {

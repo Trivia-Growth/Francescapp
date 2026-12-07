@@ -5,6 +5,7 @@ import {
   parseCookieHeader,
   serializeCookieHeader,
 } from '@supabase/ssr';
+import { createClient } from '@supabase/supabase-js';
 import { fetchMedido } from '../../../../supabase/functions/_shared/cronometro-pedido.ts';
 import {
   carregarConfiguracao,
@@ -13,9 +14,9 @@ import {
 } from '../../../../supabase/functions/_shared/configuracao.ts';
 import {
   cookiesDaSessao,
-  expiracaoDaSessaoNoCookie,
   lerTokensDoCookie,
   nomeCookieSessao,
+  resumoDaSessaoNoCookie,
   sessaoVencendoNoCookie,
 } from './sessao-cookie.ts';
 import { tokenLocalLigado } from './token-acesso-local.ts';
@@ -188,13 +189,14 @@ export function criarContextoAuthNativo(
    * Até 07/12/2026 toda entrada expirava as sessões das outras abas (uma sessão por navegador).
    * Desde então (change `varias-sessoes`), as outras abas continuam enquanto o total das sessões
    * do navegador, com a nova, couber em `ORCAMENTO_SESSOES_NAVEGADOR_BYTES`. Ficam as que
-   * renovaram por último; a mais antiga sai primeiro, e a ilegível sai sempre.
+   * renovaram por último; a mais antiga sai primeiro, e a ilegível sai sempre. Devolve os nomes
+   * a expirar e as credenciais das sessões legíveis que saem, para encerrá-las no banco.
    *
    * O `-code-verifier` de outro fluxo é preservado: ele pertence a uma entrada ainda em
    * andamento, dura dez minutos e some sozinho. O cookie do próprio fluxo também fica de
    * fora, porque é o que está sendo gravado agora.
    */
-  async function sessoesDeOutrosFluxosForaDoOrcamento(): Promise<string[]> {
+  async function sessoesDeOutrosFluxosForaDoOrcamento() {
     const tamanho = (nomes: readonly string[]) =>
       nomes.reduce((total, nome) => total + nome.length + (cookies.get(nome)?.length ?? 0) + 2, 0);
     const porFluxo = new Map<string, string[]>();
@@ -209,17 +211,27 @@ export function criarContextoAuthNativo(
       Array.from(porFluxo, async ([outro, nomes]) => ({
         nomes,
         tamanho: tamanho(nomes),
-        expiraEm: await expiracaoDaSessaoNoCookie(cookies, `ffcm-auth-${outro}`),
+        ...(await resumoDaSessaoNoCookie(cookies, `ffcm-auth-${outro}`)),
       })),
     );
     outros.sort((a, b) => (b.expiraEm ?? 0) - (a.expiraEm ?? 0));
     let usado = tamanho(doAtual);
     const expirar: string[] = [];
-    for (const { nomes, tamanho: bytes, expiraEm } of outros) {
-      if (expiraEm !== null && usado + bytes <= ORCAMENTO_SESSOES_NAVEGADOR_BYTES) usado += bytes;
-      else expirar.push(...nomes);
+    const descartadas = new Map<string, NonNullable<(typeof outros)[number]['credencial']>>();
+    const mantidas = new Set<string>();
+    for (const { nomes, tamanho: bytes, expiraEm, credencial } of outros) {
+      if (expiraEm !== null && usado + bytes <= ORCAMENTO_SESSOES_NAVEGADOR_BYTES) {
+        usado += bytes;
+        if (credencial) mantidas.add(credencial.sessionId);
+        continue;
+      }
+      expirar.push(...nomes);
+      if (credencial) descartadas.set(credencial.sessionId, credencial);
     }
-    return expirar;
+    return {
+      nomes: expirar,
+      sessoes: Array.from(descartadas.values()).filter(({ sessionId }) => !mantidas.has(sessionId)),
+    };
   }
 
   return {
@@ -259,14 +271,18 @@ export function criarContextoAuthNativo(
      * outras abas deste navegador que passam do orçamento (`sessoesDeOutrosFluxosForaDoOrcamento`).
      *
      * As outras abas que cabem continuam entradas (várias sessões por conta, 07/12/2026). A aba
-     * cuja sessão sai do navegador passa a receber 401 e volta à entrada; o registro dela no banco
-     * continua até sair, vencer ou ser encerrado pelo teto de sessões da conta. Entradas
+     * cuja sessão sai do navegador passa a receber 401 e volta à entrada. Entradas
      * concorrentes continuam intactas: o cookie de um fluxo que ainda não terminou não está neste
      * pedido, portanto não é alcançado aqui.
      */
-    async responderSessaoNova(resposta: Response): Promise<Response> {
+    async responderSessaoNova(
+      resposta: Response,
+      sessaoNova: { session_id: string; usuario: { id: string } },
+      requestId: string,
+    ): Promise<Response> {
       const comCookies = this.responder(resposta);
-      for (const nome of await sessoesDeOutrosFluxosForaDoOrcamento())
+      const { nomes, sessoes } = await sessoesDeOutrosFluxosForaDoOrcamento();
+      for (const nome of nomes)
         comCookies.headers.append(
           'Set-Cookie',
           serializeCookieHeader(nome, '', {
@@ -277,6 +293,35 @@ export function criarContextoAuthNativo(
             path: '/',
           }),
         );
+      // Cada saída usa o JWT do cookie que saiu. O gateway verifica o token e a RPC
+      // confere o session_id dele. Se a credencial venceu, o teto ainda limita o acúmulo.
+      const sinalDaLimpeza = AbortSignal.any([request.signal, AbortSignal.timeout(1_500)]);
+      await Promise.allSettled(
+        sessoes
+          .filter(
+            ({ usuarioId, sessionId }) =>
+              usuarioId === sessaoNova.usuario.id.toLowerCase() &&
+              sessionId !== sessaoNova.session_id.toLowerCase(),
+          )
+          .slice(0, 5)
+          .map(async ({ accessToken, sessionId }) => {
+            const clienteDaSessao = createClient(
+              config.supabaseUrl.href,
+              config.chaveAnonSupabase,
+              {
+                accessToken: async () => accessToken,
+                global: {
+                  fetch: (input, init) =>
+                    fetchMedido(fetch)(input, { ...init, signal: sinalDaLimpeza }),
+                },
+              },
+            );
+            await clienteDaSessao.schema('api').rpc('encerrar_sessao_nativa', {
+              p_session_id: sessionId,
+              p_request_id: requestId,
+            });
+          }),
+      );
       return comCookies;
     },
     responder(resposta: Response): Response {

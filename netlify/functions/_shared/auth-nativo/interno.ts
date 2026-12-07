@@ -61,6 +61,8 @@ export async function entrarInternoNativo(request: Request, fonte: FonteDeConfig
         { dados: sessao.data, request_id: requestId },
         { headers: cabecalhosAuthInterno },
       ),
+      sessao.data,
+      requestId,
     );
   } catch {
     return erro('servico_indisponivel', 503);

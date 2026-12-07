@@ -11,7 +11,7 @@ Levantamento (07/12/2026), onde a "sessão única" estava imposta:
 
 ## O que muda
 
-- **Navegador**: a entrada nova mantém as sessões das outras abas enquanto o total couber num orçamento de bytes (`ORCAMENTO_SESSOES_NAVEGADOR_BYTES`, 10 KiB, cerca de duas abas com sessões reais). Fora do orçamento sai a sessão que renovou há mais tempo; a ilegível sai sempre.
+- **Navegador**: a entrada nova mantém as sessões das outras abas enquanto o total couber num orçamento de bytes (`ORCAMENTO_SESSOES_NAVEGADOR_BYTES`, 10 KiB, cerca de duas abas com sessões reais). Fora do orçamento sai o cookie da sessão que renovou há mais tempo. Cookies ilegíveis sempre saem. A Edge tenta encerrar as sessões descartadas da mesma conta pela RPC de saída usando a credencial de cada sessão descartada.
 - **Banco** (migration `20261215500000_varias_sessoes.sql`): teto de **5 sessões vigentes por conta**. Ao admitir a sexta, a mais antiga é encerrada (como numa saída) e o encerramento é auditado (`encerrar_sessao_excedente`). Gatilho único em `identidade.sessao`, com dono próprio sem BYPASSRLS.
 - Nada muda na saída (encerra só a sessão do token), na revogação, na troca de perfil e no encerramento de vínculo (derrubam todas as sessões no pedido seguinte).
 

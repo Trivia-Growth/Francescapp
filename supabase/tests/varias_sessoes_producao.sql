@@ -8,6 +8,7 @@
 -- Fase 2: a saída de uma encerra só aquela; uma sessão não encerra a outra.
 -- Fase 3: teto de 5 sessões vigentes: a sexta admissão encerra a mais antiga, audita e a nova
 --   fica; a encerrada não volta; repetir a admissão não encerra mais nada; outra conta intacta.
+--   3b: o teto vale também na admissão técnica.
 -- Fase 4: trocar o perfil da conta derruba todas as sessões dela no pedido seguinte.
 -- Fase 5: revogar a conta gerenciada derruba todas as sessões dela (encerradas e recusadas).
 -- Fase 6: encerrar o vínculo com o caso tira o caso de todas as sessões da conta.
@@ -141,12 +142,13 @@ begin
  reset role;
  return r;
 end $$;
--- Nova sessão Auth e admissão pela RPC real da entrada (Google ou interna).
+-- Nova sessão Auth e admissão pela RPC real da entrada: Google (`oauth`), interna (`password`) ou
+-- técnica (`tecnica`: senha pela admissão de /api/auth/tecnica).
 create function pg_temp.vs_entrar(ator uuid,sid uuid,metodo text) returns jsonb language plpgsql as $$
 declare r jsonb;
 begin
  insert into auth.sessions(id,user_id) values(sid,ator);
- perform pg_temp.rv_claims(ator,sid,metodo);
+ perform pg_temp.rv_claims(ator,sid,case when metodo='tecnica' then 'password' else metodo end);
  set local role authenticated;
  if metodo='password' then r:=api.admitir_sessao_interna_nativa(gen_random_uuid());
  else r:=api.admitir_sessao_nativa(gen_random_uuid()); end if;
@@ -155,8 +157,9 @@ begin
 end $$;
 create function pg_temp.vs_vigentes(ator uuid) returns bigint language sql as $$
  select count(*) from identidade.sessao where usuario_id=ator and revogada_em is null and encerrada_em is null $$;
+-- Ids DECRESCENTES com a ordem de admissão: um teto que ordenasse por session_id erraria a saída.
 create function pg_temp.vs_s(n integer) returns uuid language sql as $$
- select ('5e200000-0000-4000-8000-'||lpad(n::text,12,'0'))::uuid $$;
+ select ('5e200000-0000-4000-8000-'||lpad((100-n)::text,12,'0'))::uuid $$;
 
 -- Atores: Administradora A (Google); G, profissional Google, para as sessões; P (profissional
 -- interna gerenciada) para a revogação; Q (profissional interna) com vínculo ao caso.
@@ -241,6 +244,25 @@ begin
  -- Outra conta intacta.
  if pg_temp.vs_pedido(a,'5e200000-0000-4000-8000-00000000000a','oauth') is null then raise exception '3_OUTRA_CONTA'; end if;
  raise notice 'VS_FASE_3_TETO_OK';
+end $$;
+
+-- FASE 3b: teto na admissão técnica ----------------------------------------------------------
+do $$
+declare t uuid:='5e700000-0000-4000-8000-000000000001'; ct uuid:='5e700000-0000-4000-8000-0000000000c1'; i integer;
+ st uuid[]:=array(select ('5e800000-0000-4000-8000-'||lpad((50-g)::text,12,'0'))::uuid from generate_series(1,6) g);
+begin
+ insert into auth.users(id,email,email_confirmed_at,aud,role) values(t,'t-vs@example.test',clock_timestamp(),'authenticated','authenticated');
+ insert into public.usuario(id,perfil) values(t,'administrador');
+ insert into identidade.concessao_equipe(id,email_cifrado,email_hmac,perfil,metodo,estado,usuario_id,motivo_cifrado,vinculada_em)
+  values(ct,pg_temp.rv_env(),md5(t::text),'administrador','tecnica','vinculada',t,pg_temp.rv_env(),clock_timestamp());
+ insert into identidade.excecao_tecnica(usuario_id,concessao_id,motivo_cifrado) values(t,ct,pg_temp.rv_env());
+ for i in 1..6 loop
+  if pg_temp.vs_entrar(t,st[i],'tecnica')->>'session_id' is distinct from st[i]::text then raise exception '3B_ADMISSAO_%',i; end if;
+ end loop;
+ if pg_temp.vs_vigentes(t)<>5 or (select encerrada_em from identidade.sessao where session_id=st[1]) is null
+  or pg_temp.vs_pedido(t,st[1],'password') is not null or pg_temp.vs_pedido(t,st[6],'password') is null
+  or pg_temp.vs_pedido(t,st[2],'password') is null then raise exception '3B_TETO_TECNICA'; end if;
+ raise notice 'VS_FASE_3B_TECNICA_OK';
 end $$;
 
 -- FASE 4: trocar o perfil derruba todas -------------------------------------------------------

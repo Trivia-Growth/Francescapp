@@ -24,9 +24,9 @@
 -- JWT (fixture de superusuário) não encerra nada. Trava consultiva por conta: duas admissões
 -- simultâneas da mesma conta não passam juntas do teto.
 --
--- Reversão: `drop trigger sessao_limite_ativas on identidade.sessao`, drop da função, das
--- policies `sessao_limite_*` e `auditoria_sessao_excedente`, e do papel. Sessões já encerradas
--- pelo teto continuam encerradas (a pessoa entra de novo) e os eventos continuam válidos.
+-- Reversão: remover o gatilho sessao_limite_ativas, a função identidade.limitar_sessoes_ativas,
+-- as policies sessao_limite_* e auditoria_sessao_excedente, e o papel. Os encerramentos e
+-- eventos que já foram registrados continuam válidos.
 -- Preparação local, sem operação remota.
 begin;
 set local lock_timeout = '5s';
@@ -97,6 +97,7 @@ do $$ begin
   execute format('grant execute on function identidade.limitar_sessoes_ativas() to %I',
     current_setting('ffcmapp.varias_sessoes_migrador'));
 end $$;
+
 select set_config('role', current_setting('ffcmapp.varias_sessoes_migrador'), true);
 
 create trigger sessao_limite_ativas after insert on identidade.sessao

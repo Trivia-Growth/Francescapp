@@ -61,13 +61,45 @@ export async function sessaoVencendoNoCookie(
   return typeof expira !== 'number' || expira - agoraSegundos < MARGEM_SESSAO_VENCENDO_SEGUNDOS;
 }
 
-/** `expires_at` da sessão gravada no cookie (o da última renovação), ou `null` se ilegível. */
-export async function expiracaoDaSessaoNoCookie(
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+type CredencialDoCookie = Readonly<{ accessToken: string; sessionId: string; usuarioId: string }>;
+
+/** Metadados usados para ordenar e limpar cookies. Só o gateway verifica o JWT e a RPC
+ * de saída exige a própria sessão do token, inclusive na limpeza de cookies descartados. */
+export async function resumoDaSessaoNoCookie(
   cookies: ReadonlyMap<string, string>,
   nome: string,
-): Promise<number | null> {
-  const expira = (await lerSessaoDoCookie(cookies, nome))?.expires_at;
-  return typeof expira === 'number' && Number.isFinite(expira) ? expira : null;
+): Promise<{ expiraEm: number | null; credencial: CredencialDoCookie | null }> {
+  const sessao = await lerSessaoDoCookie(cookies, nome);
+  const expira = sessao?.expires_at;
+  const expiraEm = typeof expira === 'number' && Number.isFinite(expira) ? expira : null;
+  const accessToken = sessao?.access_token;
+  if (typeof accessToken === 'string' && accessToken.length <= 16_384) {
+    try {
+      const carga: unknown = JSON.parse(stringFromBase64URL(accessToken.split('.')[1] ?? ''));
+      if (typeof carga === 'object' && carga !== null) {
+        const { session_id: sessionId, sub: usuarioId } = carga as Record<string, unknown>;
+        if (
+          typeof sessionId === 'string' &&
+          UUID.test(sessionId) &&
+          typeof usuarioId === 'string' &&
+          UUID.test(usuarioId)
+        )
+          return {
+            expiraEm,
+            credencial: {
+              accessToken,
+              sessionId: sessionId.toLowerCase(),
+              usuarioId: usuarioId.toLowerCase(),
+            },
+          };
+      }
+    } catch {
+      // Cookie ilegível: ainda pode ser descartado, sem chamar a saída.
+    }
+  }
+  return { expiraEm, credencial: null };
 }
 
 async function lerSessaoDoCookie(
