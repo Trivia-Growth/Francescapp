@@ -285,7 +285,7 @@ As revisões independentes de Padrões e Spec aprovaram a J9, e Padrões aprovou
 ### Onde está
 
 - 19.1, 19.2 e 19.3 concluídas. O gate local `verificar:pr` gravou o selo em `e5cef59a`, com a main integrada e a migration então numerada `20261210950000`, e `scripts/pr-pronto.sh 243` ativou o PR. A CI do HEAD ainda precisa estar verde, e o merge depende do solicitante.
-- Medida opcional no envelope do objetivo (linha de base, resultado esperado e prazo). O nível de −2 a +2 é gravado na confirmação da revisão da J9, junto com ela, em `cadastro.nivel_objetivo`. A RPC `api.progresso_objetivos` (security definer) chama `api.revisao_plano` na mesma transação. As rotas são exclusivas da agregadora (E12): `/api/progresso-objetivos/:paciente_id` e `/api/familiar/pacientes/:paciente_id/progresso-objetivos`.
+- Medida opcional no envelope do objetivo (linha de base, resultado esperado e prazo; desde 07/12/2026 a linha de base é parte da situação inicial, seção "Situação inicial única"). O nível de −2 a +2 é gravado na confirmação da revisão da J9, junto com ela, em `cadastro.nivel_objetivo`. A RPC `api.progresso_objetivos` (security definer) chama `api.revisao_plano` na mesma transação. As rotas são exclusivas da agregadora (E12): `/api/progresso-objetivos/:paciente_id` e `/api/familiar/pacientes/:paciente_id/progresso-objetivos`.
 - O Plano da equipe mostra o painel "Progresso dos objetivos" com o último nível, um mini-gráfico e o histórico em tabela. No Plano da família aparecem só os objetivos publicados e os níveis registrados enquanto o objetivo era público, sem observação nem autor.
 
 ### Evidências
@@ -306,15 +306,42 @@ As revisões independentes de Padrões e Spec aprovaram a J9, e Padrões aprovou
 
 ### Decisões vigentes
 
-- Poucos campos: a medida tem três campos opcionais. O indicador observável é o campo obrigatório existente "Como observar o progresso". O nível é o único campo obrigatório quando alguém decide avaliar um objetivo. A observação é opcional.
+- Poucos campos: a medida tem três campos opcionais (dois desde 07/12/2026: resultado esperado e prazo). O indicador observável é o campo obrigatório existente "Como observar o progresso". O nível é o único campo obrigatório quando alguém decide avaliar um objetivo. A observação é opcional.
 - O nível é registrado só na revisão, nunca em cada registro, e só pelo CM vigente com vínculo (regra da J9). Nada muda o estado do objetivo automaticamente, e não há IA no fluxo.
 - A família vê o nível se ele foi registrado com o objetivo público e se a versão vigente continua pública.
 
 ### Pendências e notas
 
-- **A confirmar com o solicitante:** "Linha de base" (opcional, mensurável) coexiste com "Situação inicial" (obrigatória, descritiva). A coordenação manteve os dois por ora e leva a dúvida ao dono no sábado.
+- ~~**A confirmar com o solicitante:** "Linha de base" coexiste com "Situação inicial".~~ Decidido pelo dono em 07/12/2026: um campo só, "Situação inicial" (ver seção seguinte).
 - Produção precisará das variáveis `NETLIFY_ASSINATURA_ROTA_*` dos dois caminhos novos. Alterar secrets exige autorização, e não há publicação nesta fatia.
 - Notas da revisão: quando a J9 recusa dentro do registro com níveis, fica só o evento `negado` do B4, porque o da J9 é desfeito junto. No sucesso há dois eventos `permitido` com o mesmo `request_id` (B4 e J9). O painel de progresso só se atualiza depois de editar um objetivo quando a página é recarregada.
+
+## Situação inicial única (decisão do dono de 07/12/2026, tarefa 19.4, branch `claude/objetivo-situacao-inicial-unica`)
+
+### Onde está
+
+- 19.4 concluída: PR #312 integrado à main (squash `69803daf`, 07/12/2026) com CI verde. Publicação pendente de autorização (ordem em "Limitações e publicação"). Migration `20261215400000_modelos_plano_situacao_inicial.sql` (main até `20261215300100`; conferir de novo no merge).
+- Objetivos do caso: envelope cifrado pela aplicação (AAD com registro e versão), o banco não lê o texto. A junção é feita na leitura, em `objetivoGravadoSchema` (packages/contracts/src/plano-cuidado.ts), usado por `conteudoPlanoSchema` (rota do plano, ficha, lista, painel de progresso) e pelo PDF: `situação inicial + " · Linha de base: " + linha de base`; a medida perde a chave e some se ficar vazia. Idempotente. Nenhuma versão é reescrita nem criada; a próxima revisão do objetivo grava já unificado. `objetivoSchema` (escrita) recusa `linhaBase`.
+- Modelos de plano (texto em claro): cada modelo cuja última versão tem `medida.linhaBase` ganha uma versão nova com `situacaoInicial` (arquivamento e revisão preservados); a tela da Administradora passa a "Situação inicial sugerida" e o rascunho do CM preenche a situação inicial.
+- Painel de progresso (equipe e família) mostra "Situação inicial" ao lado de resultado esperado e prazo; o rótulo "Linha de base" sai de formulário, detalhe, painel e PDF.
+
+### Evidências (07/12/2026)
+
+- Prova SQL nova `pnpm run verificar:banco scripts/testar-modelos-plano-situacao-inicial-local.sh scripts/testar-modelos-plano-local.sh` → 2/2 ok. Cobre: três versões novas (A revisado com dois objetivos, B arquivado só com linha de base, C pendente com duas versões), nenhuma versão anterior alterada, D (linha de base só na versão antiga) intocado, exemplos da B6 intocados, RLS forçada restaurada; por perfil depois da migração: Administradora lista tudo sem `linhaBase` e edita; Profissional lista só revisados ativos e não edita; CM do caso recebe a situação inicial sugerida no rascunho e a versão obsoleta dá `conflito_versao`, a arquivada `nao_encontrado`; CM de outro caso e Família `sem_permissao`. Mutação (esperar 4 versões) reprovou a suíte.
+- `pnpm run verificar:base-producao` → saída 0, com a migration aplicada sobre o esquema de produção.
+- Vitest `related` dos arquivos alterados: 1.886 aprovados (18 pulados já existentes); contrato novo com escrita sem `linhaBase`, junção, idempotência, medida vazia e envelope. `pnpm run verificar:rapido` (lint, typecheck, migrations) ok.
+- Prova conectada `scripts/prova-celular/progresso-objetivos-conectada.sh` (pilha local, versão legada gravada cifrada com linha de base) → ok: painel da equipe e da família, API da família (`situacaoInicial` unida, sem `linhaBase`) e formulário de revisão com a situação inicial unida e sem campo "Linha de base", a 390 e 1440 px; negativas HTTP de B4 mantidas. A primeira rodada esgotou 5 s na primeira carga (swap 91%); a espera inicial passou a 30 s. Capturas em `francescapp-jornadas-2026-12/evidencias/situacao-inicial-unica/`.
+
+- Revisão independente (07/12/2026, commit `15d64468`): nada bloqueante. Corrigido: a conferência final da migration roda antes de religar a RLS forçada (sem BYPASSRLS ela não enxergaria as linhas); OpenSpec antigo marcado como substituído. Registrados abaixo: publicação conjunta, versões sem auditoria e crescimento de 6 bytes por objetivo no modelo.
+
+- **Ativação (07/12/2026):** `pnpm run verificar:pr` selou `ab02afc9` (Vitest 1.886, Playwright 299, provas de banco afetadas). `pnpm run verificar:banco --todos` → 183/184 ok e 1 falha esperada já registrada (cadeia sem superusuário). `pnpm run verificar:ativacao` (com `~/.deno/bin` no PATH): lint, typecheck, Deno, contratos, cadastro, funções, proxy, web, build, PWA, configuração, migrations e ambiente passaram; no Playwright 298 passaram e 1 falhou por tempo sob load 20 (`roteamento-casca.pw.ts` › "fila de Seu dia…", arquivo fora do diff), que repetido sozinho passou em 7,7 s. Roteiro "Como testar" exercido pela prova conectada B4. `scripts/pr-pronto.sh 312` ativou o PR.
+
+### Limitações e publicação
+
+- **Publicação conjunta:** os contratos são estritos dos dois lados. A migration, a Edge `api` e a web precisam sair na mesma janela; até o PWA atualizar, um bundle antigo recusa a resposta nova do painel de progresso (o painel mostra erro e volta ao recarregar) e um formulário antigo que mande `linhaBase` recebe `entrada_invalida`.
+- As versões de modelo criadas pela migration não têm evento de auditoria (migração de dados, sem ator); a própria migration é o registro.
+- Trocar `linhaBase` por `situacaoInicial` soma 6 bytes por objetivo; um modelo perto do limite de 7.900 bytes pode exigir encurtar texto ao salvar de novo (a leitura não é afetada).
+- A tela de edição de modelos não teve captura conectada nesta fatia (prova SQL e Vitest cobrem o contrato). Produção: migration só com autorização.
 
 ## J14 · Busca global
 

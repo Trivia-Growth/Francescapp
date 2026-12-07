@@ -589,7 +589,6 @@ function FormularioObjetivo({
     const medida = Object.fromEntries(
       (
         [
-          ['linhaBase', valorDe(formulario, 'medidaLinhaBase').trim()],
           ['resultadoEsperado', valorDe(formulario, 'medidaResultadoEsperado').trim()],
           ['prazo', valorDe(formulario, 'medidaPrazo').trim()],
         ] as const
@@ -747,7 +746,7 @@ function FormularioObjetivo({
           placeholder="Caminha 5 minutos com apoio"
           area
           name="situacaoInicial"
-          defaultValue={atual?.objetivo.situacaoInicial}
+          defaultValue={atual?.objetivo.situacaoInicial ?? sugestao?.situacaoInicial}
           onInput={onDirty}
         />
         <CampoObjetivo
@@ -796,14 +795,6 @@ function FormularioObjetivo({
           <p className="m-0 text-corpo text-sistema-texto-secundario">
             O alcance é registrado na revisão do plano, de −2 a +2.
           </p>
-          <CampoObjetivo
-            rotulo="Linha de base"
-            placeholder="ex.: 5 minutos com apoio"
-            name="medidaLinhaBase"
-            required={false}
-            defaultValue={atual?.objetivo.medida?.linhaBase ?? sugestao?.medida?.linhaBase}
-            onInput={onDirty}
-          />
           <CampoObjetivo
             rotulo="Resultado esperado"
             placeholder="ex.: 10 minutos com apoio"
@@ -912,7 +903,6 @@ function DadosObjetivo({
     ['Data de revisão', mostrarDataDeRevisao(objetivo.dataRevisao)],
     ...(objetivo.medida
       ? [
-          ...(objetivo.medida.linhaBase ? [['Linha de base', objetivo.medida.linhaBase]] : []),
           ...(objetivo.medida.resultadoEsperado
             ? [['Resultado esperado', objetivo.medida.resultadoEsperado]]
             : []),

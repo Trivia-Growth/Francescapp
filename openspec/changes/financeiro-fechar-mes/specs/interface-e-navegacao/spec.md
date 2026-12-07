@@ -16,6 +16,10 @@ O perfil Financeiro e a Administradora com a área financeira SHALL ter um rotei
 - **WHEN** há uma família com contrato sem mensalidade lançada e o Financeiro lança a mensalidade no passo 1
 - **THEN** o passo 1 passa de "Falta lançar 1 mensalidade" para "Pronto"
 
+#### Scenario: Turno que não será cobrado (caderno v2, FIN-04)
+- **WHEN** o Financeiro abre um turno encerrado "a decidir" no passo 3 e toca "Não cobrar"
+- **THEN** o turno é registrado pelas rotas existentes como avulso cancelado com o motivo "Turno não cobrado da família.", não soma no extrato e o passo deixa de contá-lo; se só a primeira gravação passar, a tela diz o que ficou e repetir reaproveita as mesmas chaves
+
 #### Scenario: Apuração sem digitar datas
 - **WHEN** o Financeiro abre o passo de apuração
 - **THEN** cada profissional com turno no mês aparece com total e pendências, e ver os turnos dele não pede datas

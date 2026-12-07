@@ -319,7 +319,7 @@ Na Ficha, a ação "Registrar contato" e a linha do tempo com o filtro "Contatos
 ## 19. B4 · Objetivos mensuráveis com escala de progresso (FR-117) · M · onda 2 (depois de J9) · DEPOIS
 
 **Objetivo:** cada objetivo pode mostrar de onde partiu, aonde quer chegar e como avançou a cada revisão.
-**Telas:** no objetivo do Plano, os campos opcionais "Linha de base", "Resultado esperado", "Prazo" e "Como observar". Na revisão (J9), um seletor de −2 a +2 com legenda por extenso e observação. No objetivo, o histórico em lista com mini-gráfico acessível (tabela equivalente). No Portal, o nível publicado com texto simples ("acima do esperado").
+**Telas:** no objetivo do Plano, os campos opcionais "Linha de base", "Resultado esperado", "Prazo" e "Como observar". *(Substituído em 07/12/2026 pela 19.4: "Linha de base" foi juntada à "Situação inicial".)* Na revisão (J9), um seletor de −2 a +2 com legenda por extenso e observação. No objetivo, o histórico em lista com mini-gráfico acessível (tabela equivalente). No Portal, o nível publicado com texto simples ("acima do esperado").
 **Servidor:** extensão do envelope cifrado do objetivo e da revisão de `plano-cuidado-objetivos`, com versão. A leitura familiar respeita a audiência publicada.
 **Migrations:** colunas ou chaves no envelope, validação de −2 a +2 no banco e testes.
 **Dependências:** J9, para registrar o nível na revisão.
@@ -336,7 +336,11 @@ Na Ficha, a ação "Registrar contato" e a linha do tempo com o filtro "Contatos
 
 **Aceite:** cenários de FR-117. O plano existente continua válido sem os campos novos.
 
-**Decisões de execução (05/12/2026):** a medida tem três campos opcionais (linha de base, resultado esperado e prazo); "Como observar o progresso", já obrigatório, é o indicador observável, sem campo duplicado. O nível só é gravado na confirmação da revisão (J9), pelo CM vigente, na mesma transação da revisão. A família recebe nível e data dos objetivos cuja versão vigente é pública e cujo nível foi registrado enquanto público, sem observação nem autor. Nada é concluído automaticamente e não há IA no fluxo.
+**Decisão do dono (07/12/2026): situação inicial única.** "Linha de base" (opcional) e "Situação inicial" (obrigatória) viram um campo só, "Situação inicial". O envelope do objetivo é cifrado pela aplicação (AAD com registro e versão): o banco não lê o texto, então a junção é feita na leitura (`objetivoGravadoSchema`), `situação inicial + " · Linha de base: " + linha de base`, sem reescrever nem criar versões; a escrita nova não aceita mais `linhaBase`. Os modelos de plano (texto em claro) ganham uma versão nova com "Situação inicial sugerida" (migration `20261215400000`), anteriores intactas.
+
+- [x] 19.4 Contrato, formulário, painel de progresso (equipe e família), PDF e modelos sem "Linha de base"; migration `20261215400000`; prova SQL `scripts/testar-modelos-plano-situacao-inicial-local.sh` (migração de dados e leitura por perfil) e prova conectada B4 com versão legada cifrada. Evidência em `estado.md` (seção "Situação inicial única").
+
+**Decisões de execução (05/12/2026):** a medida tem três campos opcionais (linha de base, resultado esperado e prazo; a linha de base foi juntada à situação inicial em 07/12/2026, ver 19.4); "Como observar o progresso", já obrigatório, é o indicador observável, sem campo duplicado. O nível só é gravado na confirmação da revisão (J9), pelo CM vigente, na mesma transação da revisão. A família recebe nível e data dos objetivos cuja versão vigente é pública e cujo nível foi registrado enquanto público, sem observação nem autor. Nada é concluído automaticamente e não há IA no fluxo.
 
 ## 20. B5 · Complexidade operacional do caso (FR-118) · P · onda 2 · DEPOIS
 
