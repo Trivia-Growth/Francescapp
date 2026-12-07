@@ -46,6 +46,59 @@ create policy cadastro_guiado_atribuicao on cadastro.tarefa_atribuicao
     and exists (select 1 from identidade.acesso_gerenciado g
       where g.usuario_id = responsavel_usuario_id and g.funcao = 'case_manager' and g.estado = 'ativo'));
 
+-- O repasse composto só grava com os controles de concessão e tarefa ligados.
+-- UPDATE libera a trava FOR SHARE, e a política impede alterar configurações.
+grant select (chave, tipo, valor), update (valor)
+  on identidade.configuracao_sistema to ffcmapp_api_cadastro_owner;
+create policy cadastro_guiado_configuracao on identidade.configuracao_sistema
+  for select to ffcmapp_api_cadastro_owner using (chave in (
+    'ffcm.acesso_paciente.ativo', 'ffcm.acesso_paciente.barreira_ativa',
+    'ffcm.tarefas.ativas', 'ffcm.tarefas.escrita_ativa', 'ffcm.tarefas.barreira_ativa'));
+create policy cadastro_guiado_configuracao_trava on identidade.configuracao_sistema
+  for update to ffcmapp_api_cadastro_owner using (chave in (
+    'ffcm.acesso_paciente.ativo', 'ffcm.acesso_paciente.barreira_ativa',
+    'ffcm.tarefas.ativas', 'ffcm.tarefas.escrita_ativa', 'ffcm.tarefas.barreira_ativa'))
+  with check (false);
+
+grant insert (paciente_id) on auditoria.evento to ffcmapp_api_cadastro_owner;
+
+-- Mesmo preparo temporário do #300 para substituir o corpo sob o dono atual.
+-- Os privilégios do migrador e dos papéis operacionais são restaurados na mesma transação.
+create function pg_temp.aplicar_codigo_repasse(alvo regprocedure, anterior text, novo text)
+returns void language plpgsql as $$
+declare
+ migrador text := current_user;
+ dono text;
+ esquema text;
+ tinha_set boolean;
+ tinha_create boolean;
+ definicao text := pg_get_functiondef(alvo);
+begin
+ select r.rolname, n.nspname into strict dono, esquema
+ from pg_proc p join pg_roles r on r.oid=p.proowner join pg_namespace n on n.oid=p.pronamespace
+ where p.oid=alvo;
+ if dono = migrador then
+  execute replace(definicao,anterior,novo);
+  return;
+ end if;
+
+ tinha_set := pg_has_role(migrador,dono,'SET');
+ tinha_create := has_schema_privilege(dono,esquema,'CREATE');
+ if not tinha_set then
+  if exists (select 1 from pg_auth_members m
+   where m.roleid=dono::regrole and m.member=migrador::regrole and m.grantor=migrador::regrole) then
+   raise exception 'MEMBERSHIP_CONCEDENTE_EXISTENTE_SEM_SET: %', dono;
+  end if;
+  execute format('grant %I to %I with inherit false, set true granted by %I',dono,migrador,migrador);
+ end if;
+ if not tinha_create then execute format('grant create on schema %I to %I',esquema,dono); end if;
+ perform set_config('role',dono,true);
+ execute replace(definicao,anterior,novo);
+ perform set_config('role',migrador,true);
+ if not tinha_create then execute format('revoke create on schema %I from %I',esquema,dono); end if;
+ if not tinha_set then execute format('revoke %I from %I granted by %I',dono,migrador,migrador); end if;
+end $$;
+
 -- Conservar o autenticador, as ACLs e a reconciliação já instalados nesta função.
 do $migracao$
 declare
@@ -72,6 +125,18 @@ begin
     or operacao.envelope_cifrado_valido(e->'cadastro_guiado'->'motivo_cifrado') is not true
     or operacao.envelope_cifrado_valido(e->'cadastro_guiado'->'tarefa_cifrada') is not true then
      raise exception using errcode='22023',message='ENTRADA_INVALIDA';
+   end if;
+   if 5 <> (
+    select count(*) from (
+     select c.tipo,c.valor from identidade.configuracao_sistema c
+      where c.chave in ('ffcm.acesso_paciente.ativo','ffcm.acesso_paciente.barreira_ativa',
+        'ffcm.tarefas.ativas','ffcm.tarefas.escrita_ativa','ffcm.tarefas.barreira_ativa')
+      order by c.chave for share
+    ) controles where controles.tipo='booleano' and controles.valor='true'::jsonb
+   ) then
+    insert into auditoria.evento(id,ator_usuario_id,acao,tipo_objeto,objeto_id,resultado,request_id)
+     values(gen_random_uuid(),ator,'api.criar_paciente','paciente',paciente,'negado',req);
+    return jsonb_build_object('ok',false,'erro',jsonb_build_object('codigo','servico_indisponivel'),'request_id',req);
    end if;
    perform 1 from identidade.acesso_gerenciado g
     where g.usuario_id=v_responsavel and g.funcao='case_manager' and g.estado='ativo' for share;
@@ -100,9 +165,9 @@ begin
     insert into cadastro.tarefa_cuidado(id,paciente_id) values (paciente,paciente);
     insert into cadastro.tarefa_cuidado_versao (id,tarefa_id,versao,conteudo_cifrado,criado_por_usuario_id)
      values ((guia->>'registro_tarefa_id')::uuid,paciente,1,guia->'tarefa_cifrada',ator);
-    insert into auditoria.evento(id,ator_usuario_id,acao,tipo_objeto,objeto_id,resultado,request_id)
-     values (gen_random_uuid(),ator,'cadastro_guiado.conceder_acesso','acesso_paciente',acesso,'permitido',req),
-            (auditoria_tarefa,ator,'cadastro_guiado.atribuir_tarefa','tarefa_cuidado',paciente,'permitido',req);
+    insert into auditoria.evento(id,ator_usuario_id,acao,tipo_objeto,objeto_id,paciente_id,resultado,request_id)
+     values (gen_random_uuid(),ator,'cadastro_guiado.conceder_acesso','acesso_paciente',acesso,paciente,'permitido',req),
+            (auditoria_tarefa,ator,'cadastro_guiado.atribuir_tarefa','tarefa_cuidado',paciente,paciente,'permitido',req);
     insert into cadastro.tarefa_atribuicao(id,tarefa_id,paciente_id,versao,responsavel_usuario_id,ator_usuario_id,auditoria_id)
      values (gen_random_uuid(),paciente,paciente,1,v_responsavel,ator,auditoria_tarefa);
    end;
@@ -114,7 +179,32 @@ begin
    novo := replace(novo, antes, depois);
   end;
  end loop;
- execute replace(pg_get_functiondef(alvo),src,novo);
+ perform pg_temp.aplicar_codigo_repasse(alvo,src,novo);
 end $migracao$;
 
+-- A coleção do #300 continua limitada a 500. Priorizar o repasse antes do
+-- limite impede que atribuições antigas desloquem a tarefa de um caso novo.
+do $migracao$
+declare
+ alvo regprocedure := 'api.tarefa_atribuicao(uuid,uuid,text,jsonb)'::regprocedure;
+ src text;
+ novo text;
+ antes text := $a$      order by v.paciente_id, v.tarefa_id
+      limit 500$a$;
+ depois text := $d$      order by (v.tarefa_id = v.paciente_id) desc,
+        case when v.tarefa_id = v.paciente_id then v.atribuida_em end desc nulls last,
+        v.paciente_id, v.tarefa_id
+      limit 500$d$;
+ coluna text := 'x.tarefa_id, x.paciente_id, x.responsavel_usuario_id';
+begin
+ select prosrc into strict src from pg_proc where oid=alvo;
+ if length(src) - length(replace(src, antes, '')) <> length(antes)
+   or length(src) - length(replace(src, coluna, '')) <> length(coluna) then
+  raise exception 'ANCORA_LISTAGEM_REPASSE_NAO_UNICA';
+ end if;
+ novo := replace(replace(src, antes, depois), coluna, coluna || ', x.atribuida_em');
+ perform pg_temp.aplicar_codigo_repasse(alvo,src,novo);
+end $migracao$;
+
+drop function pg_temp.aplicar_codigo_repasse(regprocedure,text,text);
 commit;

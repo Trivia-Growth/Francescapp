@@ -45,11 +45,21 @@ for _ in $(seq 1 30); do
 done
 endereco_drive=$(sed -n 's|^\(http://127\.0\.0\.1:[0-9][0-9]*\)$|\1|p' "$log_drive")
 [ -n "$endereco_drive" ] || { echo 'cadastro guiado: Drive fictício não subiu.' >&2; exit 69; }
-FFCM_PROVA_EDGE_FUNCAO=api FFCM_PILHA_COFRE=pooler "$local/pilha.sh" servir api \
-  FFCM_AUTH_ATIVADO=true FFCM_PACIENTES_ATIVADO=true FFCM_CONSULTA_EQUIPE_ATIVA=true FFCM_ACESSOS_ATIVADOS=true \
-  FFCM_REDE_CUIDADO_ATIVADA=true \
+# As rotas Edge usam o Supavisor do slot. A auditoria ainda é Netlify e seu
+# cliente usa o banco direto com a CA local exportada por `ambiente`.
+desloc=$(( (FFCM_PILHA_SLOT - 1) * 20 ))
+FFCM_SERVIDOR_LOCAL_PORTA=$((55427 + desloc))
+FFCM_APP_ORIGIN="http://localhost:$FFCM_SERVIDOR_LOCAL_PORTA"
+export FFCM_APP_ORIGIN FFCM_SERVIDOR_LOCAL_PORTA
+"$local/pilha-edge-local.sh" servir api \
+  "FFCM_APP_ORIGIN=$FFCM_APP_ORIGIN" FFCM_VAULT_DB_HOST=127.0.0.1 "FFCM_VAULT_DB_PORT=$((55425 + desloc))" \
+  FFCM_VAULT_DB_USER=ffcmapp_vault_login.pooler-dev FFCM_VAULT_DB_CA= \
+  FFCM_AUTH_ATIVADO=true FFCM_FAMILIAR_PACIENTES_ATIVO=true FFCM_PACIENTES_ATIVADO=true \
+  FFCM_CONSULTA_EQUIPE_ATIVA=true FFCM_ACESSOS_ATIVADOS=true FFCM_REDE_CUIDADO_ATIVADA=true \
   FFCM_ANAMNESE_ATIVADA=true FFCM_CONTEXTO_CUIDADO_ATIVADO=true FFCM_SAUDE_ATIVADA=true \
-  FFCM_TAREFAS_ATIVADAS=true FFCM_INTEGRACOES_STUB_URL="$endereco_drive" >"$log" 2>&1 9>&- &
+  FFCM_TAREFAS_ATIVADAS=true FFCM_INTEGRACOES_STUB_URL="$endereco_drive" >"$log" 2>&1
+FFCM_INTEGRACOES_SIMULADAS=1 "$local/guarda-local.sh" node --experimental-transform-types \
+  --no-warnings "$local/servidor-local.ts" >>"$log" 2>&1 9>&- &
 servidor=$!
 for _ in $(seq 1 60); do
   grep -q 'servidor-local:' "$log" && break

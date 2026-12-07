@@ -49,6 +49,7 @@ export async function executarCriacaoPacienteExperimental(
           'sem_permissao',
           'conflito_idempotencia',
           'responsavel_invalido',
+          'servico_indisponivel',
         ].includes(resultado.erro.codigo)
       )
         throw new ResultadoCadastroIncerto();

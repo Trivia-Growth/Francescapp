@@ -14,14 +14,16 @@ Vitest de preparação de cadastro (9), progresso (4), integração Visão e ace
 
 A checagem `FFCM_BANCO_SEM_PULO=1 pnpm run verificar:banco --todos` encerrou com 184 de 185 suítes aprovadas, uma falha esperada da cadeia antiga sem superusuário e ensaio completo da referência. Foram executadas separadamente e passaram as três provas de Deno/Supavisor que o seletor exclui: conexão direta em cluster isolado, conexão transacional no pooler local e regras de atendimento com fixture fictícia.
 
+A rodada conectada após a revisão confirmou recusa sem gravação para cada um dos cinco interruptores do repasse, para CM inativo e para perfis sem alçada. Confirmou leitura do #300 no modo somente leitura, indisponibilidade com a leitura desligada, cadastro e concessão comuns, duas chamadas concorrentes com um único resultado, auditoria consultável por caso e rollback dos eventos. Também confirmou o termo interno, a gravação e releitura do responsável legal, o progresso, a sequência, a retomada e a retirada do guia e da tarefa após a revogação normal com a mesma sessão clínica aberta. As capturas de 390 e 1440 px foram conferidas. No mesmo código, `FFCM_BANCO_PARALELO=1 FFCM_BANCO_SEM_PULO=1 pnpm run verificar:banco` passou. As duas suítes aplicáveis e o ensaio de 102 arquivos passaram, com uma falha esperada da cadeia antiga. A prova do #300 confirmou um repasse dentro do limite de 500 após semear 501 atribuições anteriores.
+
 ## Próximo passo
 
-Concluir os gates locais de ativação, publicar o selo do HEAD, encaminhar o SHA à coordenação para a revisão solicitada e acompanhar a CI do PR. Revisões independentes de padrões e especificação concluídas com correções de identificação sem prova, Anamnese, troca de titular, sessão renovada e destinos de tarefas.
+Submeter o SHA das correções à reverificação da coordenação junto com as provas afetadas. Manter o PR em rascunho até a revisão e os gates de ativação. Revisões independentes de padrões e especificação concluídas com correções de identificação sem prova, Anamnese, troca de titular, sessão renovada e destinos de tarefas.
 
 ## Bloqueadores
 
-- A prova conectada foi repetida com sucesso após a paginação. A ativação integral parou por timeout de 5 s no teste preexistente de filtro da demonstração. Esse cenário passou isoladamente em 1,74 s e a rodada integral precisa ser repetida. O Deploy Preview antigo do Netlify falhou no #330 e também no #318.
-- O roteiro usa um dublê local de Google Drive. Uma chamada ao Google real exigiria autorização própria.
+- A prova conectada foi repetida com sucesso após a paginação. A revisão da coordenação no SHA publicado `37421555` pediu controles de escrita para o repasse, eventos listados na auditoria por caso e proteção contra o limite de 500 atribuições. O PR segue em rascunho até a reverificação do novo SHA. O Deploy Preview antigo do Netlify falhou no #330 e também no #318.
+- A prova conectada gravou Termo e responsável legal. Percorreu Anamnese, Saúde, Rotina e Síntese sem salvar dados nesses passos. O Google Drive foi substituído por dublê local.
 
 ## Decisões vigentes nesta mudança
 

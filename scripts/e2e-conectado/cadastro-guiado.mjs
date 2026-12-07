@@ -23,6 +23,13 @@ const origem = `http://localhost:${porta}`;
 const caso = '40000000-0000-4000-8000-000000000031';
 const outroCaso = '40000000-0000-4000-8000-000000000032';
 const cm = pessoa(2);
+const controlesRepasse = [
+  'ffcm.tarefas.escrita_ativa',
+  'ffcm.acesso_paciente.ativo',
+  'ffcm.acesso_paciente.barreira_ativa',
+  'ffcm.tarefas.ativas',
+  'ffcm.tarefas.barreira_ativa',
+];
 
 const sql = (entrada) =>
   execFileSync(
@@ -147,7 +154,7 @@ insert into cadastro.acompanhamento_caso(id,paciente_id,versao,situacao,responsa
 values (gen_random_uuid(),'${caso}',1,'entrada','${cm}','${ev}','${pessoa(1)}');
 insert into identidade.configuracao_sistema(id,chave,valor,tipo,rotulo,exposicao)
 select gen_random_uuid(), chave, 'true', 'booleano', 'Fixture F2', 'servidor' from unnest(
- array['ffcm.pacientes.ativo','ffcm.acessos.ativo','ffcm.documentos.ativo','ffcm.anamnese.ativa','ffcm.rede_cuidado.ativa','ffcm.saude.ativa','ffcm.contexto_cuidado.ativo','ffcm.tarefas.ativas']
+ array['ffcm.pacientes.ativo','ffcm.acessos.ativo','ffcm.documentos.ativo','ffcm.anamnese.ativa','ffcm.rede_cuidado.ativa','ffcm.saude.ativa','ffcm.contexto_cuidado.ativo','ffcm.auditoria.consulta_ativa',${controlesRepasse.map(literal).join(',')}]
 ) chave on conflict (chave) do update set valor='true';
 insert into identidade.configuracao_sistema(id,chave,valor,tipo,rotulo,exposicao)
 values
@@ -165,10 +172,15 @@ commit;
 
 mkdirSync(evidencias, { recursive: true });
 const navegador = await chromium.launch();
+const fluxoFicticio = (n) => `${'a'.repeat(20)}${String(n).padStart(2, '0')}`;
 async function abrir(n, width) {
-  const fluxo = `${'a'.repeat(20)}${String(n).padStart(2, '0')}`;
-  const conta = await criarSessaoFicticia({ supabaseUrl, anon, segredoJwt }, n, { fluxo });
-  const resposta = await fetch(`${origem}/api/sessao`, {
+  const fluxo = fluxoFicticio(n);
+  const conta = await criarSessaoFicticia({ supabaseUrl, anon, segredoJwt }, n, {
+    fluxo,
+    ...(n === 8 ? { metodoAuth: 'password' } : {}),
+  });
+  const rotaSessao = n === 8 ? '/api/familiar/pacientes' : '/api/sessao';
+  const resposta = await fetch(`${origem}${rotaSessao}`, {
     headers: { Cookie: conta.cabecalhoCookie, 'X-Sessao': sessao(n), 'X-Fluxo': fluxo },
   });
   const sessaoAtiva = await resposta.json().catch(() => null);
@@ -178,6 +190,7 @@ async function abrir(n, width) {
     `sessão fictícia ${n}: ${sessaoAtiva?.erro?.codigo ?? 'resposta inválida'}`,
   );
   if (n === 2) assert.equal(sessaoAtiva.dados.usuario.funcao, 'case_manager');
+  if (n === 8) assert.ok(sessaoAtiva.dados.itens.some(({ id }) => id === caso));
   const contexto = await navegador.newContext({
     locale: 'pt-BR',
     viewport: { width, height: width === 390 ? 844 : 900 },
@@ -198,6 +211,58 @@ async function abrir(n, width) {
     { fluxo, sid: sessao(n) },
   );
   return contexto;
+}
+
+async function pedir(pagina, n, caminho, dados) {
+  const resposta = await pagina.request.fetch(`${origem}${caminho}`, {
+    method: dados === undefined ? 'GET' : 'POST',
+    headers: {
+      Origin: origem,
+      'X-Fluxo': fluxoFicticio(n),
+      'X-Sessao': sessao(n),
+      ...(dados === undefined ? {} : { 'X-Chave-Idempotencia': crypto.randomUUID() }),
+    },
+    ...(dados === undefined ? {} : { data: dados }),
+  });
+  const retorno = await resposta.json().catch(() => null);
+  return { status: resposta.status(), ...retorno };
+}
+
+async function acionarBarreira(pagina, caminho, corpo) {
+  const consultar = async () => {
+    const resposta = await pedir(pagina, 1, caminho);
+    assert.equal(resposta.status, 200, resposta.erro?.codigo);
+    return resposta.dados;
+  };
+  let situacao = await consultar();
+  const reconhecer = async () => {
+    if (!situacao.resultado_pendente) return;
+    const reconhecida = await pedir(pagina, 1, `${caminho}/reconhecer`, {
+      comando_id: situacao.resultado_pendente.recibo_id,
+    });
+    assert.equal(reconhecida.status, 200, reconhecida.erro?.codigo);
+    situacao = await consultar();
+  };
+  await reconhecer();
+  if (situacao.reserva) {
+    const encerrada = await pedir(pagina, 1, `${caminho}/encerrar`, {
+      epoca: situacao.epoca,
+      reserva_id: situacao.reserva.id,
+      comando_id: crypto.randomUUID(),
+    });
+    assert.equal(encerrada.status, 200, encerrada.erro?.codigo);
+    situacao = await consultar();
+    await reconhecer();
+  }
+  const reserva_id = crypto.randomUUID();
+  const geracao_reserva = situacao.epoca;
+  const reserva = await pedir(pagina, 1, `${caminho}/reservar`, {
+    ...corpo,
+    reserva_id,
+    epoca: geracao_reserva,
+  });
+  assert.equal(reserva.status, 200, reserva.erro?.codigo);
+  return { reserva_id, geracao_reserva };
 }
 
 const passo = (casoId, nome) => `${origem}/#paciente/${casoId}/cadastro-guiado/${nome}`;
@@ -250,21 +315,52 @@ try {
   const nova = 'Marta Cadastro Fictícia';
   let pacienteCriado;
   let verificouReplay = false;
+  let entradaValida;
+  const contagemRepasse = () =>
+    sql(`
+    select (select count(*) from cadastro.paciente),
+           (select count(*) from cadastro.acesso_paciente),
+           (select count(*) from cadastro.tarefa_cuidado_versao),
+           (select count(*) from cadastro.tarefa_atribuicao),
+           (select count(*) from auditoria.evento
+            where acao in ('cadastro_guiado.conceder_acesso','cadastro_guiado.atribuir_tarefa'));
+  `);
   await pagina.route('**/api/pacientes', async (rota) => {
     if (rota.request().method() !== 'POST') return rota.fallback();
     const entrada = rota.request().postDataJSON();
+    entradaValida = entrada.entrada;
+    const inicial = contagemRepasse();
+    for (const chave of controlesRepasse) {
+      sql(
+        `update identidade.configuracao_sistema set valor='false' where chave=${literal(chave)};`,
+      );
+      try {
+        const desligada = await rota.fetch();
+        assert.equal(desligada.status(), 503, chave);
+        assert.equal((await desligada.json()).erro.codigo, 'servico_indisponivel', chave);
+        assert.equal(contagemRepasse(), inicial, `Nenhuma gravação com ${chave} desligado`);
+      } finally {
+        sql(
+          `update identidade.configuracao_sistema set valor='true' where chave=${literal(chave)};`,
+        );
+      }
+    }
     const negada = await rota.fetch({
       postData: { ...entrada, entrada: { ...entrada.entrada, responsavel_id: pessoa(4) } },
     });
     assert.equal((await negada.json()).erro.codigo, 'responsavel_invalido');
-    const contagem = () =>
-      sql(`
-      select (select count(*) from cadastro.paciente),
-             (select count(*) from cadastro.acesso_paciente),
-             (select count(*) from cadastro.tarefa_cuidado_versao),
-             (select count(*) from cadastro.tarefa_atribuicao);
-    `);
-    const antesDaFalha = contagem();
+    const estadoCm = (estado) =>
+      sql(
+        `update identidade.acesso_gerenciado set estado=${literal(estado)} where operacao_id='${operacao}';`,
+      );
+    estadoCm('revogado');
+    try {
+      const inativo = await rota.fetch();
+      assert.equal((await inativo.json()).erro.codigo, 'responsavel_invalido');
+      assert.equal(contagemRepasse(), inicial);
+    } finally {
+      estadoCm('ativo');
+    }
     sql(`
       create function cadastro.prova_f2_falhar_atribuicao() returns trigger language plpgsql as
       $$ begin raise exception 'FALHA_FICTICIA_F2'; end $$;
@@ -275,9 +371,9 @@ try {
       const falhou = await rota.fetch();
       assert.ok(!falhou.ok() || falhou.status() === 202, 'Falha na atribuição é sinalizada');
       assert.equal(
-        contagem(),
-        antesDaFalha,
-        'Nenhuma linha de cadastro, vínculo, tarefa ou atribuição sobrou',
+        contagemRepasse(),
+        inicial,
+        'Nenhuma linha de cadastro, vínculo, tarefa, atribuição ou auditoria de repasse sobrou',
       );
     } finally {
       sql(`
@@ -285,13 +381,12 @@ try {
         drop function cadastro.prova_f2_falhar_atribuicao();
       `);
     }
-    const original = await rota.fetch();
+    const [original, repetida] = await Promise.all([rota.fetch(), rota.fetch()]);
     const retorno = await original.json().catch(() => null);
     if (!original.ok()) console.error('Cadastro guiado:', original.status(), retorno?.erro?.codigo);
     if (original.ok()) {
       const primeira = retorno;
-      const repetida = await rota.fetch();
-      assert.equal(repetida.status(), original.status(), 'Replay mantém o resultado do cadastro');
+      assert.equal(repetida.status(), original.status(), 'Replay concorrente mantém o resultado');
       const segunda = await repetida.json();
       assert.equal(segunda.dados.id, primeira.dados.id, 'Replay aponta para o mesmo novo caso');
       pacienteCriado = primeira.dados.id;
@@ -314,7 +409,7 @@ try {
   await dialogo.getByRole('button', { name: 'Cadastrar caso' }).click();
   await expect(
     pagina.getByText('Caso cadastrado. O acesso foi concedido e a tarefa foi enviada ao CM.'),
-  ).toBeVisible({ timeout: 20000 });
+  ).toBeVisible({ timeout: 40000 });
   assert.ok(verificouReplay && pacienteCriado);
   assert.match(pacienteCriado, /^[0-9a-f-]{36}$/);
   assert.equal(
@@ -326,10 +421,67 @@ try {
   `),
     '1|1|1',
   );
-  await admin.close();
+  assert.equal(
+    sql(`
+    select count(*) from auditoria.evento e
+      join cadastro.tarefa_atribuicao a on a.auditoria_id=e.id
+    where e.paciente_id='${pacienteCriado}' and e.objeto_id=a.tarefa_id
+      and e.acao='cadastro_guiado.atribuir_tarefa' and e.tipo_objeto='tarefa_cuidado';
+  `),
+    '1',
+    'A auditoria por caso encontra a tarefa e a atribuição correspondente uma única vez',
+  );
+  assert.equal(
+    sql(`
+    select count(*) from auditoria.evento e
+      join cadastro.acesso_paciente a on a.id=e.objeto_id and a.paciente_id=e.paciente_id
+    where e.paciente_id='${pacienteCriado}' and e.acao='cadastro_guiado.conceder_acesso';
+  `),
+    '1',
+  );
 
+  const filtroAuditoria = `/api/admin/auditoria?limite=10&paciente_id=${pacienteCriado}&acao=cadastro_guiado.atribuir_tarefa`;
+  const auditoria = await pedir(pagina, 1, filtroAuditoria);
+  assert.equal(auditoria.status, 200, auditoria.erro?.codigo);
+  assert.equal(auditoria.dados.itens.length, 1);
+  assert.equal(auditoria.dados.itens[0].objeto_id, pacienteCriado);
+  assert.equal(auditoria.dados.itens[0].paciente_id, pacienteCriado);
+
+  sql(
+    "update identidade.configuracao_sistema set valor='false' where chave='ffcm.tarefas.escrita_ativa';",
+  );
   const cmLancamento = await abrir(2, 390);
   const hoje = await cmLancamento.newPage();
+  const minhas = await pedir(hoje, 2, '/api/meus-casos/tarefas');
+  assert.equal(minhas.status, 200, minhas.erro?.codigo);
+  assert.ok(
+    minhas.dados.tarefas.some(({ tarefa_id }) => tarefa_id === pacienteCriado),
+    'O repasse continua disponível em Minhas tarefas no modo somente leitura',
+  );
+  const contagemAntesDaRecusa = contagemRepasse();
+  const recusada = await pedir(hoje, 2, '/api/pacientes', {
+    entrada: entradaValida,
+    reserva_id: crypto.randomUUID(),
+    geracao_reserva: 1,
+  });
+  assert.equal(recusada.status, 403);
+  assert.equal(recusada.erro.codigo, 'sem_permissao');
+  const familia = await abrir(8, 390);
+  const semAlcada = await pedir(await familia.newPage(), 8, '/api/pacientes', {
+    entrada: entradaValida,
+    reserva_id: crypto.randomUUID(),
+    geracao_reserva: 1,
+  });
+  assert.equal(semAlcada.status, 401);
+  assert.equal(semAlcada.erro.codigo, 'nao_autenticado');
+  await familia.close();
+  const semSessao = await pedir(hoje, 3, '/api/pacientes', {
+    entrada: entradaValida,
+    reserva_id: crypto.randomUUID(),
+    geracao_reserva: 1,
+  });
+  assert.equal(semSessao.status, 401);
+  assert.equal(contagemRepasse(), contagemAntesDaRecusa);
   hoje.on('response', async (resposta) => {
     const { pathname } = new URL(resposta.url());
     if (resposta.ok() || !/\/(meus-casos\/tarefas|documentos|anamnese)(\/|$)/.test(pathname))
@@ -387,22 +539,120 @@ try {
     'href',
     `#paciente/${pacienteCriado}/cadastro-guiado/responsaveis`,
   );
-  await cmLancamento.close();
-  sql(`
-    update cadastro.acesso_paciente
-       set revogada_em = clock_timestamp(), revogado_por_usuario_id = '${pessoa(1)}',
-           motivo_revogacao_cifrado = motivo_concessao_cifrado, versao = versao + 1
-     where paciente_id = '${pacienteCriado}' and usuario_id = '${cm}' and revogada_em is null;
+  await hoje.getByRole('link', { name: 'Continuar cadastro' }).click();
+  await expect(
+    hoje.getByRole('heading', { name: 'Responsáveis e rede próxima', exact: true }),
+  ).toBeVisible();
+  await hoje.getByRole('button', { name: 'Adicionar pessoa' }).click();
+  const rede = hoje.getByRole('list', { name: 'Pessoas da rede de cuidado' });
+  await rede.getByRole('textbox', { name: 'Nome', exact: true }).fill('Responsável fictício F2');
+  await rede.getByRole('checkbox', { name: 'Responsável legal', exact: true }).check();
+  await hoje.getByRole('button', { name: 'Salvar e continuar' }).click();
+  await expect(
+    hoje.getByRole('heading', { name: 'Consentimentos e autorizações', exact: true }),
+  ).toBeVisible();
+  await expect(
+    hoje.getByRole('progressbar', { name: 'Passos obrigatórios concluídos' }),
+  ).toHaveAttribute('value', '3');
+  await hoje.getByRole('button', { name: 'Passo anterior' }).click();
+  await expect(rede.getByRole('textbox', { name: 'Nome', exact: true })).toHaveValue(
+    'Responsável fictício F2',
+  );
+  const acesso = sql(`
+    select id from cadastro.acesso_paciente
+    where paciente_id='${pacienteCriado}' and usuario_id='${cm}' and revogada_em is null;
   `);
-  const cmRevogado = await abrir(2, 390);
-  const negada = await cmRevogado.newPage();
-  await negada.goto(passo(pacienteCriado, 'responsaveis'));
-  await expect(negada.getByText('Você não tem acesso a esta seção.')).toBeVisible();
-  await negada.goto(`${origem}/#home`);
-  await expect(negada.getByText('Nenhuma tarefa em aberto atribuída a você.')).toBeVisible();
-  await cmRevogado.close();
+  assert.match(acesso, /^[0-9a-f-]{36}$/);
+  const caminhoAcesso = '/api/acessos/barreira';
+  const motivo = 'Prova fictícia do acesso do cadastro guiado';
+  const revogacao = await acionarBarreira(pagina, caminhoAcesso, {
+    acao: 'revogar',
+    paciente_id: pacienteCriado,
+    acesso_id: acesso,
+    versao_esperada: 1,
+  });
+  const revogado = await pedir(
+    pagina,
+    1,
+    `/api/pacientes/${pacienteCriado}/acessos/${acesso}/revogar`,
+    {
+      entrada: { versao_esperada: 1, motivo },
+      ...revogacao,
+    },
+  );
+  assert.equal(revogado.status, 200, revogado.erro?.codigo);
+  assert.equal(
+    sql(
+      `select count(*) from cadastro.acesso_paciente where id='${acesso}' and revogada_em is not null;`,
+    ),
+    '1',
+  );
+  // Mesma página e sessão clínica já abertas quando a Administradora revoga pelo fluxo público.
+  await hoje.bringToFront();
+  await hoje.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(
+    hoje.getByText('Não foi possível confirmar acesso à ficha. Confira a lista.'),
+  ).toBeVisible({ timeout: 15000 });
+  await expect(
+    hoje.getByRole('heading', { name: 'Responsáveis e rede próxima', exact: true }),
+  ).toHaveCount(0);
+  await hoje.goto(passo(pacienteCriado, 'responsaveis'));
+  await expect(hoje.getByText('Você não tem acesso a esta seção.')).toBeVisible();
+  await hoje.goto(`${origem}/#home`);
+  await expect(hoje.getByText('Nenhuma tarefa em aberto atribuída a você.')).toBeVisible();
+  await cmLancamento.close();
+
+  const { cadastro_guiado: _guia, ...comum } = entradaValida;
+  const cadastroComum = await pedir(pagina, 1, '/api/pacientes', {
+    entrada: {
+      ...comum,
+      nome: 'Admissão comum fictícia',
+      responsavel_id: pessoa(4),
+      contatos: [{ tipo: 'email', valor: 'comum-ficticio@example.test' }],
+    },
+    ...(await acionarBarreira(pagina, '/api/cadastro/barreira', {})),
+  });
+  assert.equal(cadastroComum.status, 200, cadastroComum.erro?.codigo);
+  const idComum = cadastroComum.dados.id;
+  assert.match(idComum, /^[0-9a-f-]{36}$/);
+  assert.equal(
+    sql(`select count(*) from cadastro.acesso_paciente where paciente_id='${idComum}';`),
+    '0',
+    'A indicação de responsável no cadastro comum não concede acesso',
+  );
+  assert.equal(
+    sql(`select count(*) from cadastro.tarefa_cuidado where paciente_id='${idComum}';`),
+    '0',
+  );
+  const acessoComum = crypto.randomUUID();
+  const concedido = await pedir(pagina, 1, `/api/pacientes/${idComum}/acessos`, {
+    entrada: { acesso_id: acessoComum, usuario_id: pessoa(4), motivo },
+    ...(await acionarBarreira(pagina, caminhoAcesso, { acao: 'conceder', paciente_id: idComum })),
+  });
+  assert.equal(concedido.status, 200, concedido.erro?.codigo);
+  assert.equal(
+    sql(
+      `select count(*) from cadastro.acesso_paciente where id='${acessoComum}' and revogada_em is null;`,
+    ),
+    '1',
+  );
+
+  const cmLeitura = await abrir(2, 390);
+  const painelLeitura = await cmLeitura.newPage();
+  assert.equal((await pedir(painelLeitura, 2, '/api/meus-casos/tarefas')).status, 200);
+  sql(
+    "update identidade.configuracao_sistema set valor='false' where chave='ffcm.tarefas.ativas';",
+  );
+  await expect
+    .poll(async () => (await pedir(painelLeitura, 2, '/api/meus-casos/tarefas')).erro?.codigo, {
+      timeout: 40000,
+      intervals: [1000, 3000],
+    })
+    .toBe('servico_indisponivel');
+  await cmLeitura.close();
+  await admin.close();
   console.log(
-    'F2: novo cadastro repassado ao CM sem duplicar no replay; retomada, termo interno e recusas conferidos.',
+    'F2: interruptores, cadastro comum, repasse concorrente, auditoria, termo interno, retomada e revogação em sessão aberta conferidos.',
   );
 } finally {
   await navegador.close();

@@ -6873,15 +6873,15 @@ async function cadastrar(evento: SubmitEvent): Promise<void> {
     cadastroPendente = null;
     cadastroCaiuPorRede = semRespostaDaRede(erro);
     void consultarCadastro();
-    aviso(
-      'create-feedback',
-      pedido.entrada.cadastro_guiado &&
-        erro instanceof FalhaApi &&
-        erro.codigo === 'responsavel_invalido'
-        ? 'Escolha uma conta ativa da função Case Manager para encaminhar o cadastro.'
-        : 'Cadastro sem confirmação. Consulte a situação antes de tentar novamente.',
-      'error',
-    );
+    let mensagem = 'Cadastro sem confirmação. Consulte a situação antes de tentar novamente.';
+    if (pedido.entrada.cadastro_guiado && erro instanceof FalhaApi) {
+      if (erro.codigo === 'responsavel_invalido')
+        mensagem = 'Escolha uma conta ativa da função Case Manager para encaminhar o cadastro.';
+      if (erro.codigo === 'servico_indisponivel')
+        mensagem =
+          'Cadastro guiado indisponível. Confira se a concessão e a gravação de tarefas estão ativas.';
+    }
+    aviso('create-feedback', mensagem, 'error');
   } finally {
     finalizar();
     if (versao === revisao) {
