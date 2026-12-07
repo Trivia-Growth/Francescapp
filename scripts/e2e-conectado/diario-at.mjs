@@ -340,6 +340,27 @@ try {
     await pagina.getByRole('button', { name: 'Adicionar pendência' }).click();
     await pagina.getByRole('textbox', { name: `Pendência ${n + 1}` }).fill(texto);
   }
+  const aberturaMs =
+    Number(
+      sql(
+        `select extract(epoch from aberto_em)::bigint from cadastro.turno where id='${turnoId}';`,
+      ),
+    ) * 1000;
+  const formatoLocal = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'America/Sao_Paulo',
+    dateStyle: 'short',
+    timeStyle: 'short',
+  });
+  const janelaLocal = (minutos) =>
+    formatoLocal.format(new Date(aberturaMs - minutos * 60_000)).replace(' ', 'T');
+  const inicioDeclarado = janelaLocal(3);
+  const fimDeclarado = janelaLocal(1);
+  await pagina.getByText('Preenchimento fora do horário', { exact: true }).click();
+  await pagina.getByRole('combobox', { name: 'Preenchi fora do horário do plantão' }).click();
+  await pagina.getByRole('option', { name: 'Sim — declarar a janela real que cumpri' }).click();
+  await pagina.getByLabel('Início real do plantão').fill(inicioDeclarado);
+  await pagina.getByLabel('Fim real do plantão').fill(fimDeclarado);
+
   const textosLongos = [
     ...Object.entries(sentinelas),
     ...pendenciasLongas.map((texto, indice) => [`Pendência ${indice + 1}`, texto]),
@@ -430,23 +451,36 @@ try {
   console.log(
     'HTTP 403: abertura e rascunho pela conta administrativa vinculada, abertura e publicação no caso sem vínculo.',
   );
-  await pagina.route(
+  const abaQuePublica = await contexto.newPage();
+  await abaQuePublica.goto(rota);
+  await abaQuePublica.getByRole('button', { name: 'Preencher diário do plantão' }).click();
+  await expect(abaQuePublica.getByText(/Rascunho não publicado recuperado/)).toBeVisible();
+  let primeiraTentativa;
+  await abaQuePublica.route(
     enderecoPublicar,
     async (interceptada) => {
+      const pedido = interceptada.request();
+      primeiraTentativa = {
+        chave: pedido.headers()['x-chave-idempotencia'],
+        dados: pedido.postDataJSON(),
+      };
       assert.equal((await interceptada.fetch()).status(), 200);
       await interceptada.abort();
     },
     { times: 1 },
   );
-  await pagina.getByRole('button', { name: 'Publicar ficha do plantão' }).click();
-  await pagina.getByRole('button', { name: 'Confirmar publicação' }).click();
-  await expect(pagina.getByText(/Ficha publicada carregada/)).toBeVisible();
-  await expect(pagina.getByRole('textbox', { name: 'Observações', exact: true })).toHaveValue(
-    'Edição local depois da outra aba.',
-  );
+  await abaQuePublica.getByRole('button', { name: 'Publicar ficha do plantão' }).click();
+  await abaQuePublica.getByRole('button', { name: 'Confirmar publicação' }).click();
+  await expect(abaQuePublica.getByText(/Ficha publicada carregada/)).toBeVisible();
+  await expect(
+    abaQuePublica.getByRole('textbox', { name: 'Observações', exact: true }),
+  ).toHaveValue('Edição local depois da outra aba.');
   for (const [rotulo, texto] of Object.entries(sentinelas)) {
-    await expect(pagina.getByRole('textbox', { name: rotulo, exact: true })).toHaveValue(texto);
+    await expect(abaQuePublica.getByRole('textbox', { name: rotulo, exact: true })).toHaveValue(
+      texto,
+    );
   }
+  await abaQuePublica.close();
   assert.equal(
     sql(`select count(*) from cadastro.turno_plantao_resposta_versao where paciente_id='${caso}';`),
     '4',
@@ -480,11 +514,41 @@ try {
 
   const observacoes = pagina.getByRole('textbox', { name: 'Observações', exact: true });
   await observacoes.fill('Observação da segunda versão.');
+  const complemento = 'Complemento da primeira pendência após a publicação pela outra aba.';
+  await pagina.getByRole('textbox', { name: 'Pendência 1', exact: true }).fill(complemento);
+  await expect(pagina.getByText(/O rascunho mudou em outra aba/)).toBeVisible();
+  const consultaPapeis = `${origem}/api/admin/papel-declarado`;
+  await pagina.route(consultaPapeis, (interceptada) => interceptada.fulfill({ status: 503 }));
+  await pagina.getByRole('button', { name: 'Recarregar a ficha' }).click();
+  await expect(comparacao.getByText(pendenciasLongas[0], { exact: false })).toBeVisible();
+  await expect(comparacao.getByText(complemento, { exact: false })).toBeVisible();
+  await comparacao.getByRole('button', { name: 'Manter minha edição' }).click();
+  await expect(pagina.getByText(/Catálogo de papéis indisponível/)).toBeVisible();
+  await expect(pagina.getByRole('textbox', { name: 'Pendência 1', exact: true })).toHaveValue(
+    complemento,
+  );
+  await expect(pagina.getByRole('textbox', { name: 'Pendência 2', exact: true })).toHaveCount(0);
   await pagina.getByRole('combobox', { name: 'Plantão', exact: true }).click();
   await pagina.getByRole('option', { name: 'Noturno', exact: true }).click();
   await pagina.getByRole('textbox', { name: 'Motivo da correção' }).fill('Correção fictícia.');
   await pagina.getByRole('button', { name: 'Publicar correção' }).click();
   await expect(pagina.getByText(/Versão vigente: 2/)).toBeVisible();
+  await pagina.unroute(consultaPapeis);
+  assert.equal(
+    sql(
+      `select papel_declarado from cadastro.turno_plantao_versao where turno_id='${turnoId}' and versao=2;`,
+    ),
+    'Acompanhante terapêutico',
+  );
+  assert.equal(
+    sql(
+      `select count(*) from cadastro.turno_plantao_pendencia_versao where turno_id='${turnoId}' and versao=1;`,
+    ),
+    '3',
+  );
+  sql(
+    "update cadastro.campo_extra_plano_catalogo set ativo=false,versao=versao+1 where id='7f1c0001-0000-4000-8000-000000000001'",
+  );
   sql(
     "update cadastro.papel_declarado_catalogo set ativo=false,versao=versao+1 where id='55000000-0000-4000-8000-000000000010'",
   );
@@ -533,6 +597,40 @@ try {
   ).toBeVisible();
   await expect(pagina.getByRole('combobox', { name: 'Plantão', exact: true })).toHaveText('Diurno');
   await expect(observacoes).toHaveValue('Edição local depois da outra aba.');
+  const desativados = pagina.getByRole('group', { name: 'Campos desativados' });
+  await expect(desativados.getByText('tranquilo', { exact: true })).toBeVisible();
+  const janelaHistorica = pagina.getByRole('group', { name: 'Janela do plantão' });
+  await expect(janelaHistorica.getByText('Abertura retroativa registrada.')).toBeVisible();
+  const janelaPublicada = await janelaHistorica
+    .locator('time')
+    .evaluateAll((itens) => itens.map((item) => item.getAttribute('datetime')));
+  assert.equal(janelaPublicada.length, 3);
+  assert.deepEqual(
+    janelaPublicada
+      .slice(1)
+      .map((instante) => formatoLocal.format(new Date(instante)).replace(' ', 'T')),
+    [inicioDeclarado, fimDeclarado],
+  );
+  const rascunhoAlheioEncerrado = await contexto.request.get(
+    `${origem}/api/pacientes/${outro}/turnos/${turnoId}/ficha-plantao/rascunho`,
+    { headers: cabecalhos },
+  );
+  assert.equal(rascunhoAlheioEncerrado.status(), 403);
+  const historicoAlheioEncerrado = await contexto.request.get(
+    `${origem}/api/pacientes/${outro}/turnos/${turnoId}/ficha-plantao?versao=1`,
+    { headers: cabecalhos },
+  );
+  assert.equal(historicoAlheioEncerrado.status(), 403);
+  assert.ok(primeiraTentativa?.chave);
+  const reciboEncerrado = await contexto.request.post(enderecoPublicar, {
+    headers: { ...cabecalhos, 'x-chave-idempotencia': primeiraTentativa.chave },
+    data: primeiraTentativa.dados,
+  });
+  assert.equal(reciboEncerrado.status(), 200);
+  assert.equal(
+    sql(`select count(*) from cadastro.turno_plantao_versao where turno_id='${turnoId}';`),
+    '2',
+  );
   const pendenciaParaResolver = sql(`select registro_id from cadastro.turno_plantao_pendencia_versao
     where turno_id='${turnoId}' and versao=1 order by registrado_em,registro_id limit 1;`);
   const resolucaoAdmin = await fetch(`${enderecoPublicar}/pendencias/resolucao`, {

@@ -4,7 +4,13 @@ begin;
 -- anteriores à migração, o período e a janela históricos podem ser desconhecidos.
 alter table cadastro.turno_plantao_versao
   add column periodo_ao_publicar text check (periodo_ao_publicar in ('diurno','noturno')),
-  add column retroativo_ao_publicar boolean;
+  add column retroativo_ao_publicar boolean,
+  add column janela_inicio_ao_publicar timestamptz,
+  add column janela_fim_ao_publicar timestamptz,
+  add constraint turno_plantao_janela_publicada_completa check (
+    num_nonnulls(janela_inicio_ao_publicar,janela_fim_ao_publicar) in (0,2)
+    and (janela_inicio_ao_publicar is null or janela_fim_ao_publicar >= janela_inicio_ao_publicar)
+  );
 
 grant select(obrigatorio) on cadastro.campo_extra_plano_catalogo to ffcmapp_ficha_plantao_owner;
 
@@ -18,7 +24,13 @@ begin
     ($a$'periodo',t.periodo,$a$, $b$'periodo',case when f.retroativo_ao_publicar is not null then f.periodo_ao_publicar
       when p_versao is null then t.periodo end,$b$),
     ($a$'retroativo',t.janela_declarada_inicio is not null$a$, $b$'retroativo',coalesce(f.retroativo_ao_publicar,
-      p_versao is null and t.janela_declarada_inicio is not null)$b$),
+      p_versao is null and t.janela_declarada_inicio is not null),
+     'janela_declarada',case
+       when f.janela_inicio_ao_publicar is not null then
+         jsonb_build_object('inicio',f.janela_inicio_ao_publicar,'fim',f.janela_fim_ao_publicar)
+       when f.retroativo_ao_publicar is null and p_versao is null and t.janela_declarada_inicio is not null then
+         jsonb_build_object('inicio',t.janela_declarada_inicio,'fim',t.janela_declarada_fim)
+       end$b$),
     ($a$f.versao=(select max(z.versao) from cadastro.turno_plantao_versao z where z.registro_id=f.registro_id)$a$,
      $b$(p_turno is null or f.turno_id=p_turno)
       and f.versao=coalesce(p_versao,(select max(z.versao) from cadastro.turno_plantao_versao z where z.registro_id=f.registro_id))$b$)
@@ -91,11 +103,12 @@ begin
    ) then raise invalid_parameter_value; end if;
    -- Período declarado, nunca inferido do relógio;$b$),
     ($a$observacoes_visibilidade,motivo,autor_usuario_id,estado_emocional_registro_id)$a$,
-     $b$observacoes_visibilidade,motivo,autor_usuario_id,estado_emocional_registro_id,periodo_ao_publicar,retroativo_ao_publicar)$b$),
+     $b$observacoes_visibilidade,motivo,autor_usuario_id,estado_emocional_registro_id,periodo_ao_publicar,retroativo_ao_publicar,janela_inicio_ao_publicar,janela_fim_ao_publicar)$b$),
     ($a$where anterior.registro_id = registro and anterior.versao = esperada
       )));$a$,
      $b$where anterior.registro_id = registro and anterior.versao = esperada
-      )),coalesce(conteudo->>'periodo',t.periodo),inicio is not null or t.janela_declarada_inicio is not null);$b$)
+      )),coalesce(conteudo->>'periodo',t.periodo),inicio is not null or t.janela_declarada_inicio is not null,
+        coalesce(inicio,t.janela_declarada_inicio),coalesce(fim,t.janela_declarada_fim));$b$)
   ) v(antes,depois) loop
     if length(definicao)-length(replace(definicao,par.antes,'')) <> length(par.antes) then
       raise exception 'A operação da ficha mudou: %', left(par.antes,80);

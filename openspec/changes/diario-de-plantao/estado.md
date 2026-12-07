@@ -73,6 +73,37 @@ vínculo e revogação. Familiar e revogação foram exercitados no banco nesta 
 três migrações da F3 no esquema de produção restaurado localmente. O Vitest passou
 67 testes afetados em sete arquivos. A validação OpenSpec e `pnpm run verificar:rapido` passaram.
 
+## Correções da revisão de `5a0ff4b5`
+
+Quando uma aba publica o rascunho, a comparação na outra aba mostra o texto
+publicado e o texto local da mesma pendência. Ao manter a edição, a ficha
+preserva a pendência original e só envia como nova a que foi alterada. A versão
+histórica mostra o estado emocional e o papel gravados mesmo após desativação
+no catálogo. Cada nova versão guarda a janela declarada e a exibe ao lado da
+abertura registrada pelo servidor. A janela de versões anteriores a esta migração
+pode estar indisponível.
+
+A confirmação de uma publicação incerta continua disponível depois de encerrar
+o turno e reenvia a mesma chave e o mesmo conteúdo. Se a consulta do catálogo de
+papéis falhar, a correção mantém o papel gravado.
+
+A prova `DIARIO_AT_CONECTADO_OK` passou com Chromium em 390 px, Auth, PostgREST,
+Edge Deno e Supavisor em pilha descartável. Duas abas publicaram e corrigiram a
+mesma ficha. A comparação apresentou os textos divergentes da pendência, e o banco
+guardou uma única pendência nova além das duas originais. A interrupção simulada
+da resposta recuperou o recibo da primeira publicação tanto no navegador quanto
+via HTTP com o turno já encerrado. A correção gravou o papel original apesar do
+503 simulado no catálogo. Na versão 1, a AT releu o estado emocional, o papel e os
+horários da janela publicada e da abertura pelo servidor. Outro caso recebeu 403
+ao consultar o rascunho encerrado e a versão histórica. A captura e a largura
+também foram verificadas em 1440 px.
+
+Passaram 69 testes afetados em sete arquivos, `pnpm run verificar:rapido` e
+`pnpm exec openspec validate diario-de-plantao --strict --no-interactive`.
+`FFCM_BANCO_PARALELO=1 pnpm run verificar:banco` passou 1/1, com provas de perfil,
+vínculo e revogação. O ensaio aplicou as três migrações no esquema de produção
+restaurado em banco local descartável.
+
 Para repetir na worktree, com Node e dependências do projeto:
 
 ```bash

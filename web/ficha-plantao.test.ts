@@ -419,3 +419,63 @@ it('abre a ficha com autor resolvido e texto disponível quando o catálogo emoc
   expect(tela.getByText('Profissional fictícia')).toBeDefined();
   expect(tela.getByRole('textbox', { name: 'Medicação' })).toBeDefined();
 });
+
+it('verifica o mesmo recibo quando uma publicação incerta é seguida de encerramento', async () => {
+  const publicar = vi
+    .fn()
+    .mockRejectedValueOnce(new FalhaApi('pendencia_externa'))
+    .mockResolvedValueOnce({ ficha: null, pendencias: [] });
+  const api = servicos({ publicar });
+  const props = { servicos: api, pacienteId: paciente, turno, acessoPerdido: vi.fn() };
+  const tela = render(createElement(FichaPlantao, props));
+  const publicarBotao = await tela.findByRole('button', { name: 'Publicar ficha do plantão' });
+  fireEvent.submit(publicarBotao.closest('form') as HTMLFormElement);
+  await tela.findByRole('button', { name: 'Confirmar publicação' });
+  tela.rerender(
+    createElement(FichaPlantao, {
+      ...props,
+      turno: { ...turno, situacao: 'encerrado', encerrado_em: '2026-11-20T16:00:00.000Z' },
+    }),
+  );
+  fireEvent.click(tela.getByRole('button', { name: 'Confirmar publicação' }));
+  await vi.waitFor(() => expect(publicar).toHaveBeenCalledTimes(2));
+  expect(publicar.mock.calls[1]).toEqual(publicar.mock.calls[0]);
+});
+
+it('mantém o papel publicado na correção quando o catálogo está indisponível', async () => {
+  const publicar = vi.fn().mockResolvedValue({ ficha: null, pendencias: [] });
+  const api = servicos({
+    publicar,
+    salvarRascunho: vi.fn().mockResolvedValue(null),
+    consultar: vi.fn().mockResolvedValue({
+      ficha: {
+        registro_id: turnoId,
+        turno_id: turnoId,
+        versao: 1,
+        papel_declarado: 'Acompanhante terapêutico',
+        periodo: 'diurno',
+        estado_emocional: null,
+        atividades: null,
+        observacoes: null,
+        respostas: [],
+      },
+      pendencias: [],
+    }),
+  });
+  vi.mocked(api.papeis.consultar).mockRejectedValue(new FalhaApi('servico_indisponivel', 503));
+  const tela = render(
+    createElement(FichaPlantao, {
+      servicos: api,
+      pacienteId: paciente,
+      turno,
+      acessoPerdido: vi.fn(),
+    }),
+  );
+  await tela.findByText(/Catálogo de papéis indisponível/);
+  expect(tela.getByText('Papel declarado: Acompanhante terapêutico')).toBeDefined();
+  const motivo = tela.getByRole('textbox', { name: 'Motivo da correção' });
+  fireEvent.input(motivo, { target: { value: 'Complemento fictício.' } });
+  fireEvent.submit(motivo.closest('form') as HTMLFormElement);
+  await vi.waitFor(() => expect(publicar).toHaveBeenCalledOnce());
+  expect(publicar.mock.calls[0]?.[1].conteudo.papel_declarado).toBe('Acompanhante terapêutico');
+});

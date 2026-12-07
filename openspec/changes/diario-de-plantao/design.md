@@ -25,11 +25,13 @@ observação canônica correspondente.
 A publicação revalida o retrato completo do catálogo e confere a versão da ficha e a revisão
 do rascunho que será consumido. A gravação automática também confere versão e revisão.
 Quando duas abas gravam a partir da mesma revisão, a segunda recebe conflito. A recarga
-atualiza o retrato e mantém a edição local em memória para conferência.
+consulta o retrato remoto e mantém a edição local em memória para conferência. A escolha
+explícita adota a revisão atual. Uma pendência que a outra aba já publicou fica no histórico.
+Se a AT escolher guardar uma alteração local nela, o texto segue como nova pendência.
 
 A idempotência usa a chave e o digest do recibo da ficha. Em caso de resposta incerta, o
-reenvio do mesmo pedido verifica o próprio recibo. Se qualquer parte falhar, o banco reverte
-a publicação e mantém o rascunho.
+reenvio do mesmo pedido verifica o próprio recibo, inclusive após encerrar o plantão. Se
+qualquer parte falhar, o banco reverte a publicação e mantém o rascunho.
 
 **Alternativa descartada — o servidor orquestra as chamadas existentes uma a uma.**
 Reaproveitaria handlers prontos, mas cada chamada é sua própria transação: uma falha no
@@ -224,6 +226,11 @@ janela declarada ficam ambos gravados e ambos visíveis. O instante do servidor 
 substituído pelo informado (é o que FR-055 já determina). A tolerância de atraso continua
 sendo a configuração administrada `ffcm.turno.tolerancia_atraso_minutos`; fora dela, a
 abertura retroativa é recusada e vira assunto de coordenação, não de produto.
+
+Na F3, cada nova versão publicada guarda a indicação de retroatividade e os dois
+limites da janela declarada vigentes na publicação. A consulta histórica mostra essa
+janela ao lado da abertura registrada pelo servidor. Versões anteriores à migração
+podem ter dados históricos indisponíveis.
 
 **SUPOSIÇÃO CONSERVADORA (S1):** que exista um teto para a abertura retroativa, e que ele
 seja a tolerância administrada já existente, em vez de um parâmetro novo. É o

@@ -64,10 +64,11 @@ sem sobrescrever nem apagar.
 - **THEN** o servidor recusa a revisão desatualizada e a recarga preserva as duas edições e mostra suas diferenças
 - **AND** o salvamento automático aguarda a escolha explícita antes de adotar a revisão atual do servidor
 - **AND** uma gravação antiga não recria o rascunho consumido pela publicação
+- **AND** ao manter a edição local de uma pendência já publicada pela outra aba, a ficha preserva a original e leva o texto alterado como uma nova pendência
 
 #### Scenario: Resposta da publicação se perde
 - **WHEN** a AT pede confirmação após o envio da ficha ficar sem resposta
-- **THEN** o mesmo pedido verifica o próprio recibo e confirma somente aquela tentativa
+- **THEN** o mesmo pedido verifica o próprio recibo e confirma somente aquela tentativa, inclusive após o encerramento do plantão
 
 #### Scenario: Rascunho não é visível a terceiros
 - **WHEN** outro profissional do caso, familiar autorizado ou consulta de relatório alcança o período do rascunho

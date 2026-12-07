@@ -248,6 +248,7 @@ const registroPlantaoSchema = z
     autor_usuario_id: uuidSchema,
     registrado_em: instante,
     retroativo: z.boolean(),
+    janela_declarada: janelaDeclaradaSchema.nullable().optional(),
   })
   .strict();
 export type RegistroPlantao = z.infer<typeof registroPlantaoSchema>;

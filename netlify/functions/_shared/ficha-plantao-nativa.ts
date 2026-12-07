@@ -518,6 +518,7 @@ export async function operarFichaPlantaoNativa(
         autor_usuario_id: f.autor_usuario_id,
         registrado_em: f.registrado_em,
         retroativo: f.retroativo,
+        ...(f.janela_declarada === undefined ? {} : { janela_declarada: f.janela_declarada }),
       };
     }
     const pendencias: PendenciaPlantaoHttp[] = [];

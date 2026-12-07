@@ -4,6 +4,7 @@ import {
   conteudoFichaPlantaoSchema,
   estadoEmocionalObservadoSchema,
   fonteInformacaoSchema,
+  janelaDeclaradaSchema,
   papelDeclaradoSchema,
   periodoPlantaoSchema,
   rascunhoFichaPlantaoSchema,
@@ -52,6 +53,7 @@ export const fichaPlantaoProjetadaSchema = z
     registrado_em: instante,
     /** Abertura retroativa declarada (0.7): visível para quem lê o relatório. */
     retroativo: z.boolean(),
+    janela_declarada: janelaDeclaradaSchema.nullable().optional(),
   })
   .strict();
 export type FichaPlantaoProjetada = z.infer<typeof fichaPlantaoProjetadaSchema>;
