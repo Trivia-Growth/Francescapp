@@ -497,7 +497,7 @@ export function TelaHomeProfissional({
           </span>
           <span>
             <strong>Abrir casos</strong>
-            <small>Pessoas acompanhadas</small>
+            <small>Casos disponíveis para sua conta</small>
           </span>
           <ArrowRight className="francescato-atalho-seta" size={18} aria-hidden="true" />
         </a>
@@ -505,7 +505,7 @@ export function TelaHomeProfissional({
           <Atalho
             icone={<Plus size={23} aria-hidden="true" />}
             titulo="Novo caso"
-            descricao="Cadastrar pessoa"
+            descricao="Cadastrar caso"
             aoAbrir={aoCadastrar}
           />
         ) : null}

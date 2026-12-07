@@ -52,12 +52,12 @@ it('mostra a projeção administrativa mesmo sem filtros administrativos e abre 
     projecaoAdministrativa: true,
     responsaveis: [{ usuario_id: ID_RESPONSAVEL, rotulo: 'Carla Fictícia', ativo: false }],
   });
-  const tabela = screen.getByRole('table', { name: 'Pessoas em acompanhamento' });
+  const tabela = screen.getByRole('table', { name: 'Casos em acompanhamento' });
   expect(
     within(tabela)
       .getAllByRole('columnheader')
       .map((celula) => celula.textContent),
-  ).toEqual(['Pessoa acompanhada', 'Motivo de atenção', 'Responsável', 'Situação']);
+  ).toEqual(['Caso', 'Motivo de atenção', 'Responsável', 'Situação']);
   const linhas = within(tabela).getAllByRole('row').slice(1);
   expect(linhas.map((linha) => within(linha).getAllByRole('cell').length)).toEqual([4, 4]);
   expect(linhas[0]?.textContent).toContain('Revisão atrasada.');
@@ -469,7 +469,7 @@ it('distingue espera sem resposta, vazio vigente em atualização e erro da list
 
   atualizar({ carregando: false, atualizando: true });
   expect(regiao()?.getAttribute('data-forma')).toBe('recuo');
-  expect(screen.getByText('Nenhuma pessoa nesta página com os filtros aplicados.')).toBeTruthy();
+  expect(screen.getByText('Nenhum caso nesta página com os filtros aplicados.')).toBeTruthy();
   expect(screen.getByText(/Atualizando casos/)).toBeTruthy();
 
   atualizar({ carregando: false, erro: 'A consulta falhou.', pacientes: [ANA] });
@@ -521,7 +521,7 @@ it('mantém a página vigente e os atalhos após falha transitória até a nova 
   expect(aoTentarNovamente).toHaveBeenCalledTimes(1);
 
   atualizar({ ...emFalha, pacientes: [] });
-  expect(screen.getByText('Nenhuma pessoa nesta página.')).toBeTruthy();
+  expect(screen.getByText('Nenhum caso nesta página.')).toBeTruthy();
   expect(screen.getByRole('alert')).toBeTruthy();
 });
 
@@ -610,7 +610,7 @@ it('separa digitação e termo aplicado e entrega a busca integral por Enter e b
   const busca = screen.getByRole('searchbox', { name: 'Buscar por nome ou código do caso' });
   await usuario.type(busca, '  CASO-0001  ');
   expect(aoAplicarBusca).not.toHaveBeenCalled();
-  expect(screen.getByText('1 pessoa nesta página para “termo anterior”.')).toBeTruthy();
+  expect(screen.getByText('1 caso nesta página para “termo anterior”.')).toBeTruthy();
   expect(screen.getByText('Aninha Fictícia')).toBeTruthy();
   await usuario.keyboard('{Enter}');
   expect(aoAplicarBusca).toHaveBeenLastCalledWith('CASO-0001');
@@ -618,7 +618,7 @@ it('separa digitação e termo aplicado e entrega a busca integral por Enter e b
   expect(aoAplicarBusca).toHaveBeenCalledTimes(2);
 
   atualizar({ casosRicos: [], buscaAplicada: 'CASO-0001' });
-  expect(screen.getByText('Nenhuma pessoa nesta página para a busca aplicada.')).toBeTruthy();
+  expect(screen.getByText('Nenhum caso nesta página para a busca aplicada.')).toBeTruthy();
   await usuario.click(screen.getByRole('button', { name: 'Limpar busca' }));
   expect(aoAplicarBusca).toHaveBeenLastCalledWith('');
   expect(props.aoFiltrar).not.toHaveBeenCalled();
@@ -641,7 +641,7 @@ it('delimita a página vazia de uma busca rica que já retornou pessoas', async 
   expect(aoProxima).toHaveBeenCalledOnce();
 
   atualizar({ casosRicos: [], paginacao: { pagina: 2, aoAnterior } });
-  expect(screen.getByText('Nenhuma pessoa nesta página para a busca aplicada.')).toBeTruthy();
+  expect(screen.getByText('Nenhum caso nesta página para a busca aplicada.')).toBeTruthy();
   expect(screen.getByText('Página 2')).toBeTruthy();
   expect((screen.getByRole('searchbox') as HTMLInputElement).value).toBe('Ana');
   expect(aoAplicarBusca).not.toHaveBeenCalled();

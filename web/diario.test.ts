@@ -538,3 +538,31 @@ it('mantém rascunho salvo enquanto consulta anterior ainda está pendente', asy
   expect(raiz.textContent).not.toContain('Ainda não há registros no diário');
   desmontar();
 });
+
+// Caderno v2, CM-09: 31/02 no Diário da equipe dizia "Informe a data do atendimento.", como se
+// o campo estivesse vazio.
+it('data impossível na evolução diz que é inválida, não que falta', async () => {
+  const raiz = document.createElement('div');
+  const salvar = vi.fn();
+  montarDiario(
+    raiz,
+    pacienteId,
+    profissionalId,
+    servico(async () => [], salvar),
+    () => [],
+  );
+  await esperar();
+  const visivel = raiz.querySelector<HTMLInputElement>('[data-valor-visivel]');
+  if (!visivel) throw new Error('Data indisponível.');
+  fireEvent.change(visivel, { target: { value: '31/02/2026' } });
+  const publicar = [...raiz.querySelectorAll('button')].find((b) => b.textContent === 'Publicar');
+  if (!publicar) throw new Error('Publicar indisponível.');
+  const formulario = publicar.closest('form');
+  if (!formulario) throw new Error('Formulário indisponível.');
+  fireEvent.submit(formulario);
+  await vi.waitFor(() =>
+    expect(raiz.textContent).toContain('Data inválida. Confira dia, mês e ano (dd/mm/aaaa).'),
+  );
+  expect(raiz.textContent).not.toContain('Informe a data do atendimento.');
+  expect(salvar).not.toHaveBeenCalled();
+});

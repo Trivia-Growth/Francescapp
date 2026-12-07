@@ -648,7 +648,7 @@ export function TelaCentralAdministradora({
           </span>
           <span>
             <strong>Abrir casos</strong>
-            <small>Pessoas acompanhadas</small>
+            <small>Casos disponíveis para sua conta</small>
           </span>
           <ArrowRight className="francescato-atalho-seta" size={18} aria-hidden="true" />
         </a>
@@ -664,7 +664,7 @@ export function TelaCentralAdministradora({
             </span>
             <span>
               <strong>Novo caso</strong>
-              <small>Cadastrar pessoa</small>
+              <small>Cadastrar caso</small>
             </span>
             <ArrowRight className="francescato-atalho-seta" size={18} aria-hidden="true" />
           </button>

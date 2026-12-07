@@ -559,7 +559,15 @@ function FormularioEvolucao({
     const area = controleSintese(no, idBase, 'area');
     const atividade = controleSintese(no, idBase, 'atividade');
     const novosErros: ValoresSintese = {
-      data: data?.value ? undefined : 'Informe a data do atendimento.',
+      data: data?.value
+        ? undefined
+        : // Caderno v2, CM-09: 31/02 dizia "Informe a data", como se estivesse vazia.
+          data
+              ?.closest('[data-aprimorada="data"]')
+              ?.querySelector<HTMLInputElement>('[data-valor-visivel]')
+              ?.value.trim()
+          ? 'Data inválida. Confira dia, mês e ano (dd/mm/aaaa).'
+          : 'Informe a data do atendimento.',
       area: area?.value.trim() ? undefined : 'Informe a área do atendimento.',
       atividade:
         estado === 'publicado' && !atividade?.value.trim()

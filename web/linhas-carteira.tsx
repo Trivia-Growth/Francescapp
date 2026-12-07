@@ -312,14 +312,14 @@ export function TabelaCasos({
   return (
     <table
       {...semantica}
-      aria-label="Pessoas em acompanhamento"
+      aria-label="Casos em acompanhamento"
       aria-busy={carregando || undefined}
       className="francescato-casos-tabela"
       data-projecao-administrativa={administrador || undefined}
     >
       <thead>
         <tr>
-          <th scope="col">Pessoa acompanhada</th>
+          <th scope="col">Caso</th>
           <th scope="col">Motivo de atenção</th>
           {mostrarResponsavel ? <th scope="col">Responsável</th> : null}
           {colunas.map(({ campo, rotulo }) => (

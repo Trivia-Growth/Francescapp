@@ -6091,7 +6091,9 @@ async function abrirFichaPelaRota(): Promise<void> {
       mostrarCarteira();
       aviso(
         'workspace-feedback',
-        'Não foi possível reabrir a ficha. Escolha o caso na lista.',
+        // Caderno v2, CM-X: o caso não está na lista da conta (de outro responsável ou sem
+        // vínculo). Não parecer falha do sistema.
+        'Este caso não está entre os disponíveis para sua conta. Escolha um caso na lista.',
         'error',
       );
       return;
