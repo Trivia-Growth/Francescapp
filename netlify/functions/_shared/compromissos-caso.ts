@@ -98,7 +98,24 @@ const remarcacoesRpc = z
           .strict(),
       )
       .max(100),
-    pacientes: z.array(pacienteBasicoRpcSaidaSchema).max(100),
+    expirados: z
+      .array(
+        z
+          .object({
+            id: uuidSchema,
+            compromisso_id: uuidSchema,
+            paciente_id: uuidSchema,
+            inicio: z.string(),
+            tipo: tipoCompromissoSchema,
+            criado_em: z.string(),
+            expirado_em: z.string(),
+          })
+          .strict(),
+      )
+      .max(50)
+      // Banco anterior à migration 20261215450000: a Netlify nova pode sair antes dela.
+      .default([]),
+    pacientes: z.array(pacienteBasicoRpcSaidaSchema).max(150),
   })
   .strict();
 
@@ -121,7 +138,7 @@ const familiaRpc = z
             pedido: z
               .object({
                 id: uuidSchema,
-                estado: z.enum(['aberto', 'aceito', 'recusado', 'expirado']),
+                estado: z.enum(['aberto', 'aceito', 'recusado', 'expirado', 'sem_resposta']),
                 sugestao_inicio: z.string().nullable(),
                 criado_em: z.string(),
                 motivo_decisao: campoCifradoSchema.nullable(),
@@ -238,9 +255,13 @@ async function projetarLista(dados: unknown, cifra: Cifra) {
 }
 
 async function projetarRemarcacoes(dados: unknown, cifra: Cifra) {
-  const { itens, pacientes } = remarcacoesRpc.parse(dados);
+  const { itens, expirados, pacientes } = remarcacoesRpc.parse(dados);
   const nomes = await decifrarNomesPacientes(pacientes, cifra);
   return remarcacoesCasoSchema.parse({
+    expirados: expirados.map((item) => ({
+      ...item,
+      paciente_nome: nomes.get(item.paciente_id) ?? 'Pessoa acompanhada',
+    })),
     itens: await Promise.all(
       itens.map(async ({ motivo, ...item }) => ({
         ...item,

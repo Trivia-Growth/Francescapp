@@ -174,6 +174,7 @@ Corte aprovado pela coordenação em 05/12/2026 (design §2): **J4a** neste prim
 
 - [x] 10.1 Testes SQL: 48 h aceito; 20 h recusado; família de outro caso negada; aceite versiona. **(05/12/2026)** Mesmo arquivo da 7.1: 48 h aberto, 20 h recusado no banco, família de outro caso e profissional negados na decisão, aceite com versão nova e anterior preservada, recusa com motivo, aviso só para quem pediu e pedido duplicado recusado.
 - [ ] 10.2 Telas e ativação.
+- [x] 10.3 **Decisão do dono (07/12/2026): pedido sem resposta expira.** Estado `sem_resposta` quando o compromisso começa com o pedido aberto (varredura pg_cron a cada 15 min, migrations `20261215450000` e `20261215450100`); aviso `remarcacao_expirada` só a quem pediu, no sino e no aparelho (#301); seção "Expiraram sem resposta (últimos 7 dias)" na fila de quem gere o caso. Evidência: `scripts/testar-remarcacao-sem-resposta-local.sh` e prova conectada `compromissos-caso-conectado.sh` (seção 5), detalhes em `estado.md`.
 
 **Aceite:** cenários de FR-105.
 

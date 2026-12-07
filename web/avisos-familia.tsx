@@ -57,6 +57,11 @@ const textos: Record<Tipo, { titulo: string; acao: string; secao: string }> = {
     acao: 'Ler relatório',
     secao: 'relatorio-mensal',
   },
+  remarcacao_expirada: {
+    titulo: 'Seu pedido de remarcação expirou sem resposta',
+    acao: 'Ver agenda',
+    secao: 'agenda-familiar',
+  },
 };
 
 const formatarData = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'medium', timeStyle: 'short' });

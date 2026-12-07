@@ -198,6 +198,26 @@ export const remarcacoesCasoSchema = z
           .strict(),
       )
       .max(100),
+    /** Pedidos que chegaram ao início do compromisso sem resposta, nos últimos 7 dias
+     * (decisão de 07/12/2026). Só leitura, sem motivo. */
+    expirados: z
+      .array(
+        z
+          .object({
+            id: uuidSchema,
+            compromisso_id: uuidSchema,
+            paciente_id: uuidSchema,
+            paciente_nome: texto(300),
+            inicio: instante,
+            tipo: tipoCompromissoSchema,
+            criado_em: instante,
+            expirado_em: instante,
+          })
+          .strict(),
+      )
+      .max(50)
+      // Netlify anterior não manda a chave: a web nova pode sair antes.
+      .default([]),
   })
   .strict();
 
@@ -215,7 +235,7 @@ export const compromissoFamiliaSchema = z
     pode_pedir: z.boolean(),
     pedido: z
       .object({
-        estado: z.enum(['aberto', 'aceito', 'recusado', 'expirado']),
+        estado: z.enum(['aberto', 'aceito', 'recusado', 'expirado', 'sem_resposta']),
         motivo_decisao: texto(500).nullable(),
       })
       .strict()
