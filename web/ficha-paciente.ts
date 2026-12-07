@@ -1,5 +1,7 @@
 import {
   PASSOS_CADASTRO,
+  type ModoPassoCadastro,
+  secaoDoCadastroGuiado,
   passoDaSecaoCadastro,
   secaoDoPassoCadastro,
   secaoInicialCadastroGuiado,
@@ -31,8 +33,11 @@ export type SecaoFicha = {
   compor?: (
     pendente: (pendente: boolean) => void,
     pontosPortal?: PontosPortalFamiliar,
+    modoCadastro?: ModoPassoCadastro,
   ) => Promise<ReactElement>;
   portalFamiliar?: true;
+  /** Passo com navegação própria, fora das abas. */
+  guiaCadastro?: true;
   /** Destino canônico anunciado pelos atalhos do Portal, visível no índice quando aberto. */
   destinoPortal?: true;
   /** Aviso de descarte quando a seção tem alteração não confirmada. */
@@ -162,11 +167,7 @@ export function secaoAguardaGestao(secao: string, gestao: boolean | undefined): 
 }
 
 export function secaoConhecidaDaFicha(secao: string): boolean {
-  return (
-    SECOES_CONHECIDAS.has(secao) ||
-    secao === secaoInicialCadastroGuiado ||
-    passoDaSecaoCadastro(secao) !== undefined
-  );
+  return SECOES_CONHECIDAS.has(secao) || secaoDoCadastroGuiado(secao);
 }
 
 export function hashFicha(id: string, secao: string, item?: string): string {

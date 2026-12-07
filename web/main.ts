@@ -1,3 +1,15 @@
+import {
+  PASSOS_CADASTRO,
+  passoDaAnamnese,
+  progressoCadastro,
+  resumirProgressoCadastro,
+  secaoDoCadastroGuiado,
+  secaoDoPassoCadastro,
+  secaoInicialCadastroGuiado,
+  type EvidenciasCadastro,
+  type PassoCadastro,
+  type ProgressoCadastro,
+} from './cadastro-guiado.js';
 import type { EncerrarTurnoDoHoje } from './hoje-profissional.js';
 import { assinaturaTelaLista, chaveTelaLista } from './tela-lista-chave.js';
 import type { AcessoPortalFamilia } from './portal-familia.js';
@@ -126,7 +138,11 @@ import type { PropsHoje } from './hoje-profissional-vinculo.js';
 import { PainelMeusCasos } from './meus-casos.js';
 import { BotaoDarAcessoCm } from './dar-acesso-cm.js';
 import type { CasoEscolhido } from './dar-acesso-execucao.js';
-import { gereOCaso, type MeusCasos } from '../packages/contracts/src/meus-casos.js';
+import {
+  gereOCaso,
+  type MeusCasos,
+  type PapelMeuCaso,
+} from '../packages/contracts/src/meus-casos.js';
 import { type ServicoCentral, TelaCentralAdministradora } from './central-administradora.js';
 import type { OrigemFocoCarteira } from './telas/lista-pacientes.js';
 import { chaveDesconexaoAgenda, lerPedidoDesconexao } from './agenda-desconexao-local.js';
@@ -1878,6 +1894,10 @@ function VisaoComAudiencia({
   }
   const atual = {
     ...visao,
+    cadastroGuiado:
+      !suspensa && disponiveis.includes(secaoInicialCadastroGuiado)
+        ? visao.cadastroGuiado
+        : undefined,
     fontes,
     diarioDisponivel: disponiveis.includes('diario'),
     acoesEquipe: acoesDasSecoes(visao.acoesEquipe ?? [], disponiveis),
@@ -2360,6 +2380,86 @@ function secoesDaFicha(
           : lerPrimeiraPaginaDaEquipe(NOVIDADE_NAO_CLINICA_MS),
       )
     : undefined;
+  const podeConduzirCadastro =
+    atual.usuario.perfil === 'profissional' && atual.usuario.funcao === 'case_manager';
+  // Guarda apenas os estados dos passos na instância da ficha. Sair para a Visão relê
+  // as versões vigentes; entre passos a resposta do salvamento atualiza o indicador.
+  let progressoDoGuia: ProgressoCadastro | undefined;
+  let catalogoAnamnese: ReturnType<typeof api.disponibilidadeHistoricoAnamnese> | undefined;
+  const lerCatalogoAnamnese = () => {
+    catalogoAnamnese ??= api.disponibilidadeHistoricoAnamnese().catch((erro: unknown) => {
+      catalogoAnamnese = undefined;
+      throw erro;
+    });
+    return catalogoAnamnese;
+  };
+  async function confirmarTitularDoGuia(sinal: AbortSignal) {
+    const { casos } = await api.consultarMeusCasos({ paciente_id: paciente.id }, sinal);
+    sinal.throwIfAborted();
+    if (!casos.some(({ paciente_id, papel }) => paciente_id === paciente.id && papel === 'titular'))
+      throw new FalhaApi('sem_permissao', 403);
+  }
+  async function lerProgressoDoGuia(sinal: AbortSignal, atualizar: boolean) {
+    if (progressoDoGuia && !atualizar) return progressoDoGuia;
+    const id = paciente.id;
+    if (atualizar) await confirmarTitularDoGuia(sinal);
+    await confirmarVinculoDaVisao(id, sinal);
+    sinal.throwIfAborted();
+    const [moduloAnamnese, moduloSaude] = await Promise.all([
+      import('./anamnese.js'),
+      import('./servico-saude-http.js'),
+    ]);
+    sinal.throwIfAborted();
+    const leituras = await Promise.allSettled([
+      criarServicoDocumentoPacienteHttp(
+        identidadeAtual,
+        'rede-cuidado',
+        documentoRedeCuidadoSchema,
+        'pessoas',
+      ).consultar(id, sinal),
+      criarServicoDocumentosHttp(identidadeAtual).consultar(id, sinal),
+      api.consultarAnamnese(id, sinal),
+      lerCatalogoAnamnese(),
+      moduloSaude.criarServicoSaudeHttp(identidadeAtual).consultar(id),
+      criarServicoDocumentoPacienteHttp(
+        identidadeAtual,
+        'contexto-cuidado',
+        documentoContextoCuidadoSchema,
+        'elementos',
+      ).consultar(id, sinal),
+    ]);
+    sinal.throwIfAborted();
+    for (const resultado of leituras) {
+      if (
+        resultado.status === 'rejected' &&
+        exigeNovoAcesso(resultado.reason) &&
+        !semPermissao(resultado.reason)
+      )
+        throw resultado.reason;
+    }
+    const [rede, documentos, anamnese, roteiro, saude, contexto] = leituras;
+    progressoDoGuia = progressoCadastro({
+      identificacao: true,
+      rede: rede.status === 'fulfilled' ? (rede.value?.conteudo ?? []) : undefined,
+      documentos: documentos.status === 'fulfilled' ? documentos.value : undefined,
+      anamnese: anamnese.status === 'fulfilled' ? anamnese.value : undefined,
+      roteiro:
+        roteiro.status === 'fulfilled'
+          ? moduloAnamnese.lerRoteiroAnamnese(roteiro.value.roteiro ?? [])
+          : undefined,
+      saude: saude.status === 'fulfilled' ? saude.value : undefined,
+      contexto: contexto.status === 'fulfilled' ? (contexto.value?.conteudo ?? []) : undefined,
+    });
+    return progressoDoGuia;
+  }
+  function atualizarProgressoDoGuia(dados: EvidenciasCadastro) {
+    if (!progressoDoGuia) return;
+    const { passos } = progressoCadastro(dados);
+    const anteriores = { ...progressoDoGuia.passos };
+    for (const { id } of PASSOS_CADASTRO)
+      if (passos[id] !== 'indisponivel') anteriores[id] = passos[id];
+    progressoDoGuia = resumirProgressoCadastro(anteriores);
+  }
   const secoes: SecaoFicha[] = [
     {
       id: 'visao',
@@ -2484,6 +2584,13 @@ function secoesDaFicha(
         const visao = {
           ...comandosEquipe,
           etapaEAndamento,
+          cadastroGuiado: podeConduzirCadastro
+            ? createElement((await import('./cadastro-guiado-painel.js')).ResumoCadastroGuiado, {
+                pacienteId: id,
+                ler: lerProgressoDoGuia,
+                aoRecusar: acessoPerdido,
+              })
+            : undefined,
           confirmarVinculoFonte,
           aoRecusarDocumentos: () => negarSecaoDaFicha('documentos'),
           paciente,
@@ -2566,10 +2673,14 @@ function secoesDaFicha(
       id: 'anamnese',
       rotulo: 'Anamnese',
       descarte: descarteAnamnese,
-      compor: async (pendente) => {
+      compor: async (pendente, _portal, modoCadastro) => {
         // Uma consulta só serve as duas coisas: se o histórico está ligado e o roteiro
         // sugerido (FR-003), que vem do catálogo em banco e é editável na administração.
-        const disponibilidade = api.disponibilidadeHistoricoAnamnese();
+        const passo = modoCadastro?.passo;
+        const passoCadastro = passoDaAnamnese(passo) ? passo : undefined;
+        const disponibilidade = modoCadastro
+          ? lerCatalogoAnamnese()
+          : api.disponibilidadeHistoricoAnamnese();
         /* A consulta parte ANTES da importação dinâmica de propósito: as duas correm
            juntas, e a seção abre mais cedo. O preço é uma janela em que a promessa existe
            e ninguém a escuta — os tratadores de verdade só são anexados nos argumentos
@@ -2580,7 +2691,8 @@ function secoesDaFicha(
            Quem decide o que fazer com a falha continua sendo o `.catch` de cada argumento,
            que devolve `false` e lista vazia. */
         disponibilidade.catch(() => undefined);
-        return createElement((await import('./anamnese.js')).TelaAnamnese, {
+        const { TelaAnamnese, lerRoteiroAnamnese } = await import('./anamnese.js');
+        return createElement(TelaAnamnese, {
           pacienteId: paciente.id,
           servico: {
             consultarAnamneseParaFicha: api.consultarAnamneseParaFicha.bind(api),
@@ -2589,6 +2701,16 @@ function secoesDaFicha(
           },
           acessoPerdido,
           alteracaoPendente: pendente,
+          passoCadastro,
+          aoSalvarNoGuia: modoCadastro
+            ? (anamnese) => {
+                void disponibilidade.then(
+                  ({ roteiro }) =>
+                    modoCadastro.aoSalvar({ anamnese, roteiro: lerRoteiroAnamnese(roteiro ?? []) }),
+                  () => modoCadastro.aoSalvar({ anamnese }),
+                );
+              }
+            : undefined,
           historicoHabilitado: disponibilidade
             .then((resultado) => resultado.disponivel)
             .catch(() => false),
@@ -2602,13 +2724,14 @@ function secoesDaFicha(
       id: 'saude',
       rotulo: 'Saúde',
       descarte: descarteSaude,
-      compor: async (pendente) => {
+      compor: async (pendente, _portal, modoCadastro) => {
         const servico = criarServicoSaudeHttp(identidadeAtual);
         return createElement((await import('./saude.js')).TelaSaude, {
           pacienteId: paciente.id,
           servico: { ...servico, salvar: aoConfirmarGravacaoNaCarteira(servico.salvar) },
           acessoPerdido,
           alteracaoPendente: pendente,
+          aoSalvarNoGuia: modoCadastro ? (saude) => modoCadastro.aoSalvar({ saude }) : undefined,
         });
       },
     },
@@ -2909,7 +3032,7 @@ function secoesDaFicha(
     {
       id: 'contexto',
       rotulo: 'Rotina e recursos',
-      compor: async (pendente) => {
+      compor: async (pendente, _portal, modoCadastro) => {
         const servico = criarServicoDocumentoPacienteHttp(
           identidadeAtual,
           'contexto-cuidado',
@@ -2922,6 +3045,9 @@ function secoesDaFicha(
           acessoPerdido,
           alteracaoPendente: pendente,
           objetivosIniciais: [],
+          aoSalvarNoGuia: modoCadastro
+            ? (contexto) => modoCadastro.aoSalvar({ contexto: contexto ?? [] })
+            : undefined,
           consultarObjetivos: async (pacienteId, cursor) => {
             const pagina = await criarServicoPlanoHttp(identidadeAtual).consultarObjetivos(
               pacienteId,
@@ -2941,7 +3067,7 @@ function secoesDaFicha(
     {
       id: 'rede',
       rotulo: 'Rede de cuidado',
-      compor: async (pendente) => {
+      compor: async (pendente, _portal, modoCadastro) => {
         const servico = criarServicoDocumentoPacienteHttp(
           identidadeAtual,
           'rede-cuidado',
@@ -2951,6 +3077,9 @@ function secoesDaFicha(
         return createElement((await import('./rede-cuidado.js')).TelaRedeCuidado, {
           pacienteId: paciente.id,
           destacarPessoa: itemDaRotaFicha(paciente.id, 'rede'),
+          aoSalvarNoGuia: modoCadastro
+            ? (rede) => modoCadastro.aoSalvar({ rede: rede ?? [] })
+            : undefined,
           nomePaciente: paciente.nome_preferencia ?? paciente.nome,
           servico: { ...servico, salvar: aoConfirmarGravacaoNaCarteira(servico.salvar, Boolean) },
           acessoPerdido,
@@ -2963,7 +3092,7 @@ function secoesDaFicha(
     id: 'documentos',
     rotulo: 'Documentos',
     descarte: 'Há alterações em documentos sem confirmação. Deseja sair da seção?',
-    compor: async (pendente) => {
+    compor: async (pendente, _portal, modoCadastro) => {
       const focarEnvio = intencao.atual === 'anexar-documento';
       if (focarEnvio) intencao.atual = undefined;
       const categoriasProntas = pedirCategoriasDeDocumento();
@@ -2977,6 +3106,9 @@ function secoesDaFicha(
         alteracaoPendente: pendente,
         ehFamilia: false,
         focarEnvio,
+        aoSalvarTermo: modoCadastro
+          ? (documentos) => modoCadastro.aoSalvar({ documentos })
+          : undefined,
         destacarDocumento: itemDaRotaFicha(paciente.id, 'documentos'),
       });
     },
@@ -3065,6 +3197,64 @@ function secoesDaFicha(
       });
     },
   });
+  if (podeConduzirCadastro) {
+    const abrirGuia = async (pendente: (valor: boolean) => void, passo?: PassoCadastro) => {
+      const abertura = consultaFicha;
+      const id = paciente.id;
+      const ativa = () =>
+        abertura === consultaFicha && sessao === atual && fichaPaciente?.id === id;
+      const navegar = (secao: string) => {
+        if (ativa()) seguirDestino(hashFicha(id, secao));
+      };
+      const { PainelCadastroGuiado } = await import('./cadastro-guiado-painel.js');
+      try {
+        await confirmarTitularDoGuia(AbortSignal.timeout(15000));
+      } catch (erro) {
+        if (ativa() && exigeNovoAcesso(erro) && !semPermissao(erro)) acessoPerdido(erro);
+        if (!semPermissao(erro)) throw erro;
+        return createElement('p', { role: 'alert' }, ACESSO_NEGADO_SECAO);
+      }
+      if (!ativa()) throw new Error('Ficha alterada.');
+      const indice = PASSOS_CADASTRO.findIndex(({ id }) => id === passo);
+      const seguinte = PASSOS_CADASTRO[indice + 1];
+      const destino = PASSOS_CADASTRO[indice]?.secao;
+      const editor = passo && secoes.find(({ id }) => id === destino)?.compor;
+      const children =
+        editor && passo
+          ? await editor(pendente, undefined, {
+              passo,
+              aoSalvar: (dados) => {
+                if (!ativa() || ficha?.secaoAtual() !== secaoDoPassoCadastro(passo)) return;
+                atualizarProgressoDoGuia(dados);
+                navegar(seguinte ? secaoDoPassoCadastro(seguinte.id) : secaoInicialCadastroGuiado);
+              },
+            })
+          : undefined;
+      return createElement(PainelCadastroGuiado, {
+        passo,
+        ler: lerProgressoDoGuia,
+        aoRecusar: acessoPerdido,
+        navegar,
+        criarObjetivo: () => comandosEquipe.aoAbrirDestino('novo-objetivo'),
+        children,
+      });
+    };
+    secoes.push({
+      id: secaoInicialCadastroGuiado,
+      rotulo: 'Cadastro guiado',
+      guiaCadastro: true,
+      compor: (pendente) => abrirGuia(pendente),
+    });
+    for (const { id, secao, rotulo } of PASSOS_CADASTRO.slice(1)) {
+      secoes.push({
+        id: secaoDoPassoCadastro(id),
+        rotulo,
+        guiaCadastro: true,
+        descarte: secoes.find((item) => item.id === secao)?.descarte,
+        compor: (pendente) => abrirGuia(pendente, id),
+      });
+    }
+  }
   return secoes;
 }
 
@@ -3163,8 +3353,12 @@ function abrirFicha(
   );
   const profissional = atual.usuario.perfil === 'profissional';
   const gerenciais = secoesAtual.filter(({ id }) => profissional && SECOES_DE_GESTAO.has(id));
+  const guiadas = secoesAtual.filter(({ guiaCadastro }) => guiaCadastro);
   const gere = gestaoDoCaso(atual, paciente.id) === true;
-  const visiveis = gere ? secoesAtual : secoesAtual.filter((item) => !gerenciais.includes(item));
+  const conduzCadastro = papelDoCaso(atual, paciente.id) === 'titular';
+  const visiveis = secoesAtual.filter(
+    (item) => (gere || !gerenciais.includes(item)) && (conduzCadastro || !item.guiaCadastro),
+  );
   const inicial = secaoInicialDaFicha(visiveis, secao);
   const secoes = visiveis.map(({ id }) => id);
   // Seção conhecida fora do acesso desta conta: anunciar, em vez de voltar em silêncio.
@@ -3172,7 +3366,8 @@ function abrirFicha(
     secao &&
     inicial &&
     inicial !== secao &&
-    !secaoAguardaGestao(secao, gestaoDoCaso(atual, paciente.id))
+    !secaoAguardaGestao(secao, gestaoDoCaso(atual, paciente.id)) &&
+    !(guiadas.some(({ id }) => id === secao) && papelDoCaso(atual, paciente.id) === undefined)
   ) {
     anunciarSecaoNegada(secao, inicial);
   }
@@ -3247,10 +3442,17 @@ function abrirFicha(
       const selecionada = aberta.secaoAtual();
       const pediuGestao = !!secao && SECOES_DE_GESTAO.has(secao) && selecionada === 'visao';
       if (pediuGestao && !gestor) anunciarSecaoNegada(secao, selecionada);
-      if (gestor === gere) return;
+      const conduzAgora = papelDoCaso(atual, paciente.id) === 'titular';
+      const pediuGuia = !!secao && secaoDoCadastroGuiado(secao) && selecionada === 'visao';
+      if (pediuGuia && !conduzAgora) anunciarSecaoNegada(secao, selecionada);
+      if (gestor === gere && conduzAgora === conduzCadastro) return;
       const atuais = new Set(navegacao.secoes);
       if (gestor) for (const item of gerenciais) atuais.add(item.id);
       else for (const item of gerenciais) atuais.delete(item.id);
+      for (const item of guiadas) {
+        if (conduzAgora) atuais.add(item.id);
+        else atuais.delete(item.id);
+      }
       // Preserve a Visão montada ao confirmar a Gestão. Se a área que estava aberta
       // deixou de fazer parte da audiência, volte à Visão e limpe seu conteúdo.
       if (!atuais.has(selecionada)) void aberta.selecionar('visao', { confirmar: false });
@@ -3264,7 +3466,8 @@ function abrirFicha(
       casca.atualizarNavegacao({ caso: navegacaoDoCaso });
       // O comando da nova renderização conhece as abas que acabaram de entrar no índice.
       ficha = comando.current;
-      if (gestor && pediuGestao) void ficha?.selecionar(secao, { confirmar: false });
+      if ((gestor && pediuGestao) || (conduzAgora && pediuGuia))
+        void ficha?.selecionar(secao, { confirmar: false });
     });
   }
   // A confirmação pode chegar enquanto a pessoa usa a busca da mesma rota.
@@ -4661,22 +4864,27 @@ function catalogoEquipeDoCaso(pacienteId: string, atual: Sessao): CatalogoEquipe
 /** J4a · papel confirmado pelo servidor em cada caso, por sessão: `true` quando a conta é
  * responsável (titular ou substituto vigente) com vínculo. Só organiza a Ficha (Gestão do
  * caso); cada operação de gestão é conferida de novo no banco. */
-let gestaoDosCasos: { chave: string; casos: Map<string, boolean> } | null = null;
+let gestaoDosCasos: { chave: string; casos: Map<string, PapelMeuCaso | null> } | null = null;
 
 function registrarGestaoDosCasos(atual: Sessao, casos: MeusCasos['casos'], sobre?: string): void {
   const chave = `${atual.session_id}:${atual.usuario.id}`;
   // A leitura completa é um retrato: o que sumiu dela (transferência, revogação) sai do cache.
   if (gestaoDosCasos?.chave !== chave || !sobre) gestaoDosCasos = { chave, casos: new Map() };
-  for (const caso of casos) gestaoDosCasos.casos.set(caso.paciente_id, gereOCaso(caso));
+  for (const caso of casos) gestaoDosCasos.casos.set(caso.paciente_id, caso.papel);
   if (sobre && !casos.some((caso) => caso.paciente_id === sobre))
-    gestaoDosCasos.casos.set(sobre, false);
+    gestaoDosCasos.casos.set(sobre, null);
+}
+
+function papelDoCaso(atual: Sessao, pacienteId: string): PapelMeuCaso | null | undefined {
+  return gestaoDosCasos?.chave === `${atual.session_id}:${atual.usuario.id}`
+    ? gestaoDosCasos.casos.get(pacienteId)
+    : undefined;
 }
 
 function gestaoDoCaso(atual: Sessao, pacienteId: string): boolean | undefined {
   if (atual.usuario.perfil !== 'profissional') return false;
-  return gestaoDosCasos?.chave === `${atual.session_id}:${atual.usuario.id}`
-    ? gestaoDosCasos.casos.get(pacienteId)
-    : undefined;
+  const papel = papelDoCaso(atual, pacienteId);
+  return papel === undefined ? undefined : papel !== null && gereOCaso({ papel });
 }
 
 /** A abertura da ficha confirma o papel mais uma vez. A leitura só altera a navegação da
@@ -6096,7 +6304,8 @@ async function abrirFichaPelaRota(): Promise<void> {
     const podeLerEdicao =
       perfil === 'administrador' && atualSessao.capacidades.includes('administrar_cadastro');
     // Tome posse da leitura da Home antes de desmontá-la, quando a lista é a fonte.
-    const primeira = emMemoria || podeLerEdicao ? undefined : lerCarteira({}, signal);
+    const rotaDoGuia = perfil === 'profissional' && secaoDoCadastroGuiado(rota.secao);
+    const primeira = emMemoria || podeLerEdicao || rotaDoGuia ? undefined : lerCarteira({}, signal);
     const localizarNaCarteira = async (pedido?: Promise<PaginaDaCarteira>) => {
       const paginaInicial = await (pedido ?? lerCarteira({}, signal)).catch((erro: unknown) => {
         if (perfil === 'profissional' || exigeNovoAcesso(erro) || signal.aborted) throw erro;
@@ -6122,10 +6331,21 @@ async function abrirFichaPelaRota(): Promise<void> {
           })
         : undefined;
     if (!atual()) return;
+    const guiado = rotaDoGuia
+      ? await api.consultarMeusCasos({ paciente_id: rota.id }, signal)
+      : undefined;
+    if (!atual()) return;
+    if (guiado) registrarGestaoDosCasos(atualSessao, guiado.casos, rota.id);
+    const meuCaso = guiado?.casos.find(({ paciente_id }) => paciente_id === rota.id);
     const paciente =
       emMemoria ||
       edicaoInicial ||
-      (await localizarNaCarteira(primeira)) ||
+      (meuCaso && {
+        id: meuCaso.paciente_id,
+        nome: meuCaso.paciente_nome,
+        nome_preferencia: null,
+      }) ||
+      (!rotaDoGuia && (await localizarNaCarteira(primeira))) ||
       (perfil === 'familia' ? await api.consultarPacienteFamiliar(rota.id, signal) : null);
     if (!atual()) return;
     if (!paciente) {
@@ -6133,7 +6353,9 @@ async function abrirFichaPelaRota(): Promise<void> {
       mostrarCarteira();
       aviso(
         'workspace-feedback',
-        'Não foi possível reabrir a ficha. Escolha o caso na lista.',
+        rotaDoGuia
+          ? ACESSO_NEGADO_SECAO
+          : 'Não foi possível reabrir a ficha. Escolha o caso na lista.',
         'error',
       );
       return;

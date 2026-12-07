@@ -1,7 +1,7 @@
 ## 1. Jornada clínica independente do repasse
 
 - [x] 1.1 Implementar os critérios de progresso e os destinos dos passos, com teste focal de Termo, respostas com fonte e data, pulo e retomada (FR-001 a FR-006, FR-029).
-- [ ] 1.2 Montar as seções do guia na ficha e a retomada na Visão, confirmar CM e vínculo antes das consultas, reutilizar gravações e avisos, restringir o anexo guiado a Termo de equipe e integrar o catálogo de Anamnese. Provar navegação, recusa direta, recuperação e estados de erro.
+- [x] 1.2 Montar as seções do guia na ficha e a retomada na Visão, confirmar CM e vínculo antes das consultas, reutilizar gravações e avisos, restringir o anexo guiado a Termo de equipe e integrar o catálogo de Anamnese. Provar navegação, recusa direta, recuperação e estados de erro.
 
 ## 2. Entrega do cadastro ao CM
 

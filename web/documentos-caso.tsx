@@ -1,3 +1,4 @@
+import { CATEGORIA_TERMO, termoInterno, termoInternoDisponivel } from './cadastro-guiado.js';
 /* Documentos do caso (FR-029 a FR-031), no painel React da ficha. A seção
  * acompanha downloads durante atualizações da lista e descarta o arquivo
  * quando sua resposta chega depois de sair da seção.
@@ -90,6 +91,7 @@ function FormularioEnvio({
   alteracaoPendente,
   descartarAcesso,
   aoGravado,
+  aoSalvarTermo,
 }: {
   pacienteId: string;
   servico: ServicoDocumentos;
@@ -97,6 +99,7 @@ function FormularioEnvio({
   alteracaoPendente: (pendente: boolean) => void;
   descartarAcesso: (erro: unknown) => boolean;
   aoGravado: (documentos: DocumentoCaso[]) => void;
+  aoSalvarTermo?: (documentos: DocumentoCaso[]) => void;
 }) {
   const [faseEnvio, definirFaseEnvio] = useState<'editavel' | 'enviando' | 'incerto'>('editavel');
   const [aviso, definirAviso] = useState('');
@@ -104,6 +107,7 @@ function FormularioEnvio({
   const intencaoEnvio = useRef<EntradaGravar | null>(null);
   const focarAposDescarte = useRef(false);
   const categorias = obterCategorias();
+  const termoNoGuia = aoSalvarTermo !== undefined;
   const bloqueado = faseEnvio !== 'editavel';
 
   useLayoutEffect(() => {
@@ -136,8 +140,8 @@ function FormularioEnvio({
         definirAviso('Escolha um arquivo de até 4 MiB.');
         return;
       }
-      const categoria = valorDe(formulario, 'categoria');
-      const audienciaEscolhida = valorDe(formulario, 'audiencia');
+      const categoria = termoNoGuia ? CATEGORIA_TERMO : valorDe(formulario, 'categoria');
+      const audienciaEscolhida = termoNoGuia ? 'equipe' : valorDe(formulario, 'audiencia');
       const audiencia = AUDIENCIAS.find(([valor]) => valor === audienciaEscolhida)?.[0];
       if (!categorias.includes(categoria) || !audiencia) {
         definirAviso('Classifique o anexo e confirme quem pode vê-lo antes de concluir.');
@@ -171,8 +175,17 @@ function FormularioEnvio({
       intencaoEnvio.current = null;
       formulario.reset();
       definirFaseEnvio('editavel');
-      definirAviso('Documento anexado.');
+      const termoConfirmado = documentos.some(
+        (documento) =>
+          documento.documento_id === reservado.documento_id && termoInternoDisponivel(documento),
+      );
+      definirAviso(
+        termoNoGuia && !termoConfirmado
+          ? 'O termo ainda não está disponível. Confira a lista antes de prosseguir.'
+          : 'Documento anexado.',
+      );
       aoGravado(documentos);
+      if (termoConfirmado) aoSalvarTermo?.(documentos);
     } catch (erro) {
       if (descartarAcesso(erro)) return;
       const incerto = resultadoIncerto(erro);
@@ -205,7 +218,9 @@ function FormularioEnvio({
       onChange={(evento) => marcarPendente(evento.currentTarget)}
       noValidate
     >
-      <h2 className="m-0 font-sans text-item">Anexar documento</h2>
+      <h2 className="m-0 font-sans text-item">
+        {termoNoGuia ? 'Anexar termo assinado' : 'Anexar documento'}
+      </h2>
       <EnvelopeCampo id="documento-arquivo" rotulo="Arquivo" className={campoDocumento}>
         <input
           ref={arquivoRef}
@@ -218,22 +233,24 @@ function FormularioEnvio({
           disabled={bloqueado}
         />
       </EnvelopeCampo>
-      <SelecaoAprimorada
-        id="documento-categoria"
-        rotulo="Categoria"
-        classeEnvelope={campoDocumento}
-        name="categoria"
-        required
-        defaultValue=""
-        disabled={bloqueado}
-      >
-        <option value="">Escolha a categoria</option>
-        {categorias.map((item) => (
-          <option key={item} value={item}>
-            {item}
-          </option>
-        ))}
-      </SelecaoAprimorada>
+      {termoNoGuia ? null : (
+        <SelecaoAprimorada
+          id="documento-categoria"
+          rotulo="Categoria"
+          classeEnvelope={campoDocumento}
+          name="categoria"
+          required
+          defaultValue=""
+          disabled={bloqueado}
+        >
+          <option value="">Escolha a categoria</option>
+          {categorias.map((item) => (
+            <option key={item} value={item}>
+              {item}
+            </option>
+          ))}
+        </SelecaoAprimorada>
+      )}
       <Campo
         id="documento-origem"
         name="origem"
@@ -249,22 +266,24 @@ function FormularioEnvio({
         disabled={bloqueado}
         classeEnvelope={campoDocumento}
       />
-      <SelecaoAprimorada
-        id="documento-audiencia"
-        name="audiencia"
-        rotulo="Quem pode ver"
-        disabled={bloqueado}
-        classeEnvelope={campoDocumento}
-        required
-        defaultValue=""
-      >
-        <option value="">Confirme quem pode ver</option>
-        {AUDIENCIAS.map(([valor, rotulo]) => (
-          <option key={valor} value={valor}>
-            {rotulo}
-          </option>
-        ))}
-      </SelecaoAprimorada>
+      {termoNoGuia ? null : (
+        <SelecaoAprimorada
+          id="documento-audiencia"
+          name="audiencia"
+          rotulo="Quem pode ver"
+          disabled={bloqueado}
+          classeEnvelope={campoDocumento}
+          required
+          defaultValue=""
+        >
+          <option value="">Confirme quem pode ver</option>
+          {AUDIENCIAS.map(([valor, rotulo]) => (
+            <option key={valor} value={valor}>
+              {rotulo}
+            </option>
+          ))}
+        </SelecaoAprimorada>
+      )}
       <div className="flex flex-wrap gap-sistema-3">
         <Botao
           className="m-0"
@@ -272,7 +291,11 @@ function FormularioEnvio({
           peso="principal"
           disabled={faseEnvio === 'enviando' || (!bloqueado && categorias.length === 0)}
         >
-          {faseEnvio === 'incerto' ? 'Repetir o mesmo envio' : 'Anexar'}
+          {faseEnvio === 'incerto'
+            ? 'Repetir o mesmo envio'
+            : termoNoGuia
+              ? 'Anexar e continuar'
+              : 'Anexar'}
           {faseEnvio === 'enviando' ? <IndicadorAcao /> : null}
         </Botao>
         {faseEnvio === 'incerto' ? (
@@ -666,6 +689,7 @@ export function TelaDocumentosCaso({
   focarEnvio = false,
   destacarDocumento,
   categoriasProntas,
+  aoSalvarTermo,
 }: {
   pacienteId: string;
   servico: ServicoDocumentos;
@@ -676,6 +700,7 @@ export function TelaDocumentosCaso({
   focarEnvio?: boolean;
   destacarDocumento?: string;
   categoriasProntas?: Promise<void>;
+  aoSalvarTermo?: (documentos: DocumentoCaso[]) => void;
 }) {
   const [catalogo, definirCatalogo] = useState<{
     pedido: Promise<void>;
@@ -687,6 +712,7 @@ export function TelaDocumentosCaso({
       ? catalogo.estado
       : 'carregando';
   const podeEditar = !ehFamilia && estadoCatalogo === 'pronto';
+  const termoNoGuia = aoSalvarTermo !== undefined;
   const [fase, definirFase] = useState<'carregando' | 'pronta' | 'erro'>('carregando');
   const [erroCarregamento, definirErroCarregamento] = useState<unknown>(null);
   const [documentos, definirDocumentos] = useState<DocumentoCaso[]>([]);
@@ -882,7 +908,9 @@ export function TelaDocumentosCaso({
 
   return (
     <section ref={envelopeRef} className="grid min-w-0 gap-sistema-4 lateral:gap-sistema-5">
-      {!ehFamilia ? <CabecalhoSecaoFicha icone={FileText} titulo="Documentos" /> : null}
+      {!ehFamilia && !termoNoGuia ? (
+        <CabecalhoSecaoFicha icone={FileText} titulo="Documentos" />
+      ) : null}
       {!ehFamilia && estadoCatalogo !== 'pronto' ? (
         <output className={textoStatus}>
           {estadoCatalogo === 'carregando'
@@ -893,12 +921,12 @@ export function TelaDocumentosCaso({
       <div className={!ehFamilia && podeEditar ? 'ficha-secao-colunas' : 'grid min-w-0'}>
         <ListaDocumentos
           key={`lista-${geracao}`}
-          documentos={documentos}
+          documentos={termoNoGuia ? documentos.filter(termoInterno) : documentos}
           pacienteId={pacienteId}
           servico={servico}
           obterCategorias={obterCategorias}
           alteracaoPendente={marcarPendenciaEdicao}
-          podeEditar={podeEditar}
+          podeEditar={podeEditar && !termoNoGuia}
           ehFamilia={ehFamilia}
           downloads={downloads}
           aoBaixar={(documento) => void baixarDocumento(documento)}
@@ -910,7 +938,12 @@ export function TelaDocumentosCaso({
             key={pacienteId}
             pacienteId={pacienteId}
             servico={servico}
-            obterCategorias={obterCategorias}
+            obterCategorias={
+              termoNoGuia
+                ? () => obterCategorias().filter((categoria) => categoria === CATEGORIA_TERMO)
+                : obterCategorias
+            }
+            aoSalvarTermo={aoSalvarTermo}
             alteracaoPendente={marcarPendenciaEnvio}
             descartarAcesso={descartarAcesso}
             aoGravado={(novos) => {

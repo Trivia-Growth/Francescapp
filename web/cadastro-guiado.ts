@@ -25,6 +25,14 @@ export type PerguntaAnamnese = { secao: string; campo: string };
 
 export const CATEGORIA_TERMO = 'Termo';
 
+export function termoInterno(documento: DocumentoCaso): boolean {
+  return documento.categoria === CATEGORIA_TERMO && documento.audiencia === 'equipe';
+}
+
+export function termoInternoDisponivel(documento: DocumentoCaso): boolean {
+  return termoInterno(documento) && documento.estado === 'disponivel';
+}
+
 const secoesAnamnese: Record<PassoAnamnese, readonly string[]> = {
   historia: [
     'identificacao e contexto',
@@ -73,7 +81,7 @@ function anamneseRespondida(
   );
 }
 
-type Evidencias = {
+export type EvidenciasCadastro = {
   identificacao?: boolean;
   rede?: readonly PessoaRede[];
   documentos?: readonly DocumentoCaso[];
@@ -87,7 +95,7 @@ export type EstadoPassoCadastro = 'concluido' | 'pendente' | 'indisponivel';
 export type ProgressoCadastro = ReturnType<typeof progressoCadastro>;
 
 /** Ausência de uma leitura é diferente de uma leitura confirmada sem registros. */
-export function progressoCadastro(dados: Evidencias) {
+export function progressoCadastro(dados: EvidenciasCadastro) {
   const estado = (feito: boolean | undefined): EstadoPassoCadastro =>
     feito === undefined ? 'indisponivel' : feito ? 'concluido' : 'pendente';
   const anamnese = (passo: PassoAnamnese) =>
@@ -99,12 +107,7 @@ export function progressoCadastro(dados: Evidencias) {
     responsaveis: estado(
       dados.rede?.some(({ vinculos }) => vinculos.includes('responsavel_legal')),
     ),
-    consentimentos: estado(
-      dados.documentos?.some(
-        ({ categoria, audiencia, estado }) =>
-          categoria === CATEGORIA_TERMO && audiencia === 'equipe' && estado === 'disponivel',
-      ),
-    ),
+    consentimentos: estado(dados.documentos?.some(termoInternoDisponivel)),
     historia: estado(anamnese('historia')),
     funcionalidade: estado(anamnese('funcionalidade')),
     saude: estado(dados.saude === undefined ? undefined : Boolean(dados.saude?.registros.length)),
@@ -117,6 +120,10 @@ export function progressoCadastro(dados: Evidencias) {
     sintese: estado(anamnese('sintese')),
   };
 
+  return resumirProgressoCadastro(passos);
+}
+
+export function resumirProgressoCadastro(passos: Record<PassoCadastro, EstadoPassoCadastro>) {
   const obrigatorios = PASSOS_CADASTRO.filter(({ id }) => id !== 'saude');
   return {
     passos,
@@ -124,6 +131,19 @@ export function progressoCadastro(dados: Evidencias) {
     total: obrigatorios.length,
     retomar: obrigatorios.find(({ id }) => passos[id] !== 'concluido')?.id,
   };
+}
+
+export type ModoPassoCadastro = {
+  passo: PassoCadastro;
+  aoSalvar: (dados: EvidenciasCadastro) => void;
+};
+
+export function passoDaAnamnese(passo: PassoCadastro | undefined): passo is PassoAnamnese {
+  return passo === 'historia' || passo === 'funcionalidade' || passo === 'sintese';
+}
+
+export function secaoDoCadastroGuiado(secao: string): boolean {
+  return secao === secaoInicialCadastroGuiado || passoDaSecaoCadastro(secao) !== undefined;
 }
 
 export const secaoInicialCadastroGuiado = 'cadastro-guiado';

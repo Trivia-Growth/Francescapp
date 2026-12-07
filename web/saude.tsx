@@ -125,11 +125,13 @@ export function TelaSaude({
   servico,
   acessoPerdido,
   alteracaoPendente,
+  aoSalvarNoGuia,
 }: {
   pacienteId: string;
   servico: ServicoSaude;
   acessoPerdido: (erro: unknown) => void;
   alteracaoPendente: (pendente: boolean) => void;
+  aoSalvarNoGuia?: (salvo: Saude) => void;
 }) {
   /* A tela nasce consultando: declarar o estado inicial como "já em curso" é o que mantém
      a primeira pintura honesta, sem um instante de tela em branco (VIS-014). */
@@ -255,6 +257,7 @@ export function TelaSaude({
         definirConflitoVersao(false);
         definirAviso('Histórico de saúde salvo.');
       });
+      aoSalvarNoGuia?.(salvo);
     } catch (erro: unknown) {
       if (descartarAcesso(erro)) return;
       if (resultadoIncerto(erro)) {
@@ -283,7 +286,7 @@ export function TelaSaude({
         );
       });
     }
-  }, [pacienteId, definirPendente, descartarAcesso, aplicarVersao]);
+  }, [pacienteId, definirPendente, descartarAcesso, aplicarVersao, aoSalvarNoGuia]);
 
   /** Lê do DOM o registro corrente de uma linha — o DOM é quem tem o valor. */
   function registroDe(formulario: HTMLFormElement, linha: Linha): RegistroSaude {
@@ -497,7 +500,7 @@ export function TelaSaude({
             disabled={travado || conflitoVersao}
             aria-busy={(enviando && !retryVisivel) || undefined}
           >
-            Salvar histórico de saúde
+            {aoSalvarNoGuia ? 'Salvar e continuar' : 'Salvar histórico de saúde'}
             {enviando && !retryVisivel ? <Indicador /> : null}
           </Botao>
           {retryVisivel ? (

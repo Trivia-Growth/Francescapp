@@ -4,15 +4,15 @@
 
 ## Onde está
 
-Checkout isolado limpo antes desta change, base `16afa6a8` em `origin/main` com #300. Decisões da F2 e seus critérios registrados nos deltas.
+Base `16afa6a8` em `origin/main`, com #300. PR [#330](https://github.com/Trivia-Growth/Francescapp/pull/330) em rascunho. A navegação clínica do CM titular, os estados de progresso e o envio interno do termo estão ligados aos módulos existentes.
 
 ## Última tarefa concluída
 
-Tarefa 1.1. Validação OpenSpec estrita aprovada, teste focal com 3 casos aprovado e verificar:rapido com lint, tipos, ambiente e ordem de migrations aprovado.
+Tarefa 1.2. Vitest: `web/integracao-visao-acesso.test.ts` (31), `web/anamnese.test.ts` (18) e `web/documentos-caso-edicao.test.ts` (13) passaram. A prova focal do progresso (3 casos) e a validação OpenSpec estrita também passaram. O pre-push aprovou lint, tipos, ambiente e migrations.
 
 ## Próximo passo
 
-Montar a navegação clínica e a retomada na Visão, com as autorizações e editores existentes.
+Provar o guia clínico na pilha descartável com acesso existente e capturas 390/1440. Depois da decisão sobre vínculo, implementar o repasse e testar o fluxo inteiro.
 
 ## Bloqueadores
 

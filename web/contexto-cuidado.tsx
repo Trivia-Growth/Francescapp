@@ -391,11 +391,13 @@ export function TelaContextoCuidado({
   alteracaoPendente,
   objetivosIniciais,
   consultarObjetivos,
+  aoSalvarNoGuia,
 }: {
   pacienteId: string;
   servico: ServicoContextoCuidado;
   acessoPerdido: (erro: unknown) => void;
   alteracaoPendente: (pendente: boolean) => void;
+  aoSalvarNoGuia?: (salvo: ElementoContexto[] | null) => void;
   objetivosIniciais: readonly ObjetivoDisponivel[];
   consultarObjetivos?: ConsultaObjetivosContexto;
 }) {
@@ -411,6 +413,7 @@ export function TelaContextoCuidado({
       conflito:
         'O contexto foi alterado por outra pessoa. Copie seu rascunho antes de recarregar a página para consultar a versão atual; suas alterações ainda não foram salvas.',
     },
+    aoSalvarNoGuia,
   );
   const corpoRef = useRef<RefCorpoDocumento<ElementoContexto[]>>(null);
 
@@ -483,7 +486,7 @@ export function TelaContextoCuidado({
           peso="principal"
           disabled={travado || editor.conflitoVersao}
         >
-          Salvar contexto
+          {aoSalvarNoGuia ? 'Salvar e continuar' : 'Salvar contexto'}
           {editor.enviando && !editor.retryVisivel ? <IndicadorAcao /> : null}
         </Botao>
         {editor.retryVisivel ? (
