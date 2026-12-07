@@ -44,6 +44,8 @@ type OpcoesTurnoProprio = {
   painelLocalizacao?: ReactNode;
   confirmarAberturaNoBotao?: boolean;
   turnoParaEncerrar?: string;
+  /** Nome de outro caso do usuário, para dizer de qual caso é a operação pendente. */
+  nomeDoCaso?(pacienteId: string): Promise<string | undefined>;
 };
 
 /** A última leitura confirmada deste acesso. Falha e recuperação ocultam o conteúdo
@@ -161,6 +163,7 @@ export function TelaTurnoProprio({
   const pendenteRef = useRef(false);
   const [pendente, marcarPendente] = useState(false);
   const [casoDaPendencia, definirCasoDaPendencia] = useState<string | null>(null);
+  const [nomeDaPendencia, definirNomeDaPendencia] = useState<string | null>(null);
   const [marcado, marcarConfirmacao] = useState(false);
 
   const execucaoPendenteRef = useRef(false);
@@ -413,10 +416,19 @@ export function TelaTurnoProprio({
       if (outroCaso && resultado.resultado !== 'cancelada') {
         definirPendente(true);
         definirPermiteAbrir(false);
-        definirCasoDaPendencia(resultado.paciente_id.toLowerCase());
+        const origem = resultado.paciente_id.toLowerCase();
+        definirCasoDaPendencia(origem);
+        definirNomeDaPendencia(null);
         definirStatus(
           'A operação pendente é do turno de outro caso. Abra o turno daquele caso e recupere por lá.',
         );
+        const nome = await opcoes.nomeDoCaso?.(origem).catch(() => undefined);
+        if (nome && !sinal?.aborted) {
+          definirNomeDaPendencia(nome);
+          definirStatus(
+            `A operação pendente é do turno de ${nome}. Abra o turno de ${nome} e recupere por lá.`,
+          );
+        }
         return;
       }
       if (resultado.resultado === 'confirmada') {
@@ -447,6 +459,7 @@ export function TelaTurnoProprio({
     definirPendente,
     definirPermiteAbrir,
     registrarLocalizacaoPendente,
+    opcoes.nomeDoCaso,
   ]);
 
   const executar = useCallback(
@@ -822,7 +835,11 @@ export function TelaTurnoProprio({
             Recuperar operação pendente
           </Botao>
           {casoDaPendencia && casoDaPendencia !== pacienteId.toLowerCase() ? (
-            <a href={`#paciente/${casoDaPendencia}/meu-turno`}>Abrir o turno do caso de origem</a>
+            <a href={`#paciente/${casoDaPendencia}/meu-turno`}>
+              {nomeDaPendencia
+                ? `Abrir o turno de ${nomeDaPendencia}`
+                : 'Abrir o turno do caso de origem'}
+            </a>
           ) : null}
         </div>
         <Formulario className="meu-turno-abertura" hidden={escondeAbertura} aoEnviar={enviar}>

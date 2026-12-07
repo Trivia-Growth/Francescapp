@@ -1762,6 +1762,15 @@ function SecaoExecucaoTurno({
       conversao,
       confirmarAberturaNoBotao,
       turnoParaEncerrar,
+      // Item 35, A6: nome do caso de uma operação pendente de outro caso, pela carteira já lida.
+      nomeDoCaso: async (id: string) => {
+        const item = (
+          await lerGuardado(recursoCarteira(), (sinal) =>
+            api.listarPacientes(undefined, undefined, sinal),
+          )
+        ).itens.find((caso) => caso.id.toLowerCase() === id.toLowerCase());
+        return item ? (item.nome_preferencia ?? item.nome) : undefined;
+      },
       exportaCaso:
         atual.usuario.perfil === 'administrador' || gestaoDoCaso(atual, pacienteId) === true,
       // FR-073/FR-078/FR-079. Criados sob demanda: a seção da ficha não faz pedido nenhum

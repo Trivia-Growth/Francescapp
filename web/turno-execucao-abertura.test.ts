@@ -137,3 +137,44 @@ it('consulta de consentimento sem resposta não impede encerramento com passagem
   );
   desmontar();
 });
+
+// Item 35, A6 (caderno v2, PRO-05): a abertura recusada no caso B deixava uma tentativa
+// cancelada na barreira do usuário, e o encerramento no caso A ficava bloqueado.
+it('encerra no caso A mesmo com a tentativa cancelada da abertura recusada no caso B', async () => {
+  const api = preparar();
+  const casoB = '20000000-0000-4000-8000-000000000002';
+  const canceladaB = {
+    ...vazio,
+    resultado_pendente: {
+      ...recibo,
+      recibo_id: casoB,
+      resultado: 'cancelada' as const,
+      paciente_id: casoB,
+    },
+  };
+  api.consultarAtual.mockResolvedValueOnce(aberto).mockResolvedValue(null);
+  api.consultarUltimo.mockResolvedValue(fechado);
+  api.consultar.mockResolvedValue(fechado);
+  api.consultarBarreira
+    .mockResolvedValueOnce(canceladaB) // montagem: não vira pendência deste caso
+    .mockResolvedValueOnce(canceladaB) // encerrar: reconhece a de B
+    .mockResolvedValueOnce(canceladaB) // reconciliar
+    .mockResolvedValueOnce(vazio) // recarga após reconhecer
+    .mockResolvedValueOnce(vazio) // encerrar segue
+    .mockResolvedValueOnce({ ...vazio, resultado_pendente: { ...recibo, versao_esperada: 1 } })
+    .mockResolvedValue(vazio);
+  const raiz = document.createElement('div');
+  const desmontar = renderizarTurno(raiz, paciente, api as ServicoTurnoHttp, {
+    acessoPerdido: vi.fn(),
+  });
+  await vi.waitFor(() => expect(raiz.textContent).toContain('Passagem e encerramento'));
+  expect(raiz.textContent).not.toContain('Confirmação pendente');
+  [...raiz.querySelectorAll('button')]
+    .find((item) => item.textContent === 'Passagem e encerramento')
+    ?.click();
+  await vi.waitFor(() => expect(passagem.encerrar).not.toBeNull());
+  await passagem.encerrar?.(usuario);
+  expect(api.reconhecer).toHaveBeenNthCalledWith(1, { comando_id: casoB });
+  expect(api.encerrar).toHaveBeenCalledOnce();
+  desmontar();
+});

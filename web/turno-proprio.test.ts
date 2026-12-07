@@ -158,15 +158,19 @@ it('pendência de outro caso preserva recibo e não consulta conteúdo', async (
     ...barreira,
     resultado_pendente: { ...recibo, paciente_id: usuario },
   });
-  renderizarTurno(raiz, paciente, servico, { acessoPerdido });
+  renderizarTurno(raiz, paciente, servico, {
+    acessoPerdido,
+    nomeDoCaso: async (id) => (id === usuario ? 'Marina' : undefined),
+  });
   await aguardar();
   botao(raiz, 'Recuperar operação pendente').click();
   await aguardar();
   expect(servico.consultar).not.toHaveBeenCalled();
   expect(servico.reconhecer).not.toHaveBeenCalled();
   // Item 35, A6: a tela diz qual caso, com o caminho até o turno dele.
-  expect(raiz.textContent).toContain('turno de outro caso');
+  expect(raiz.textContent).toContain('A operação pendente é do turno de Marina.');
   expect(raiz.querySelector('a')?.getAttribute('href')).toBe(`#paciente/${usuario}/meu-turno`);
+  expect(raiz.querySelector('a')?.textContent).toBe('Abrir o turno de Marina');
 });
 
 // Item 35, A6 (caderno v2, PRO-02/PRO-05): a abertura recusada no caso B deixava a barreira
