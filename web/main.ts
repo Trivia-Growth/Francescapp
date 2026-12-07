@@ -6055,11 +6055,14 @@ async function abrirFichaPelaRota(): Promise<void> {
       perfil === 'administrador' && atualSessao.capacidades.includes('administrar_cadastro');
     // Tome posse da leitura da Home antes de desmontá-la, quando a lista é a fonte.
     const primeira = emMemoria || podeLerEdicao ? undefined : lerCarteira({}, signal);
+    // Só com a lista lida dá para dizer que o caso não está nela (revisão do PR #322).
+    let listaLida = false;
     const localizarNaCarteira = async (pedido?: Promise<PaginaDaCarteira>) => {
       const paginaInicial = await (pedido ?? lerCarteira({}, signal)).catch((erro: unknown) => {
         if (perfil === 'profissional' || exigeNovoAcesso(erro) || signal.aborted) throw erro;
         return undefined;
       });
+      if (paginaInicial) listaLida = true;
       return paginaInicial?.itens.find((item) => item.id === rota.id);
     };
     fecharHome();
@@ -6092,8 +6095,10 @@ async function abrirFichaPelaRota(): Promise<void> {
       aviso(
         'workspace-feedback',
         // Caderno v2, CM-X: o caso não está na lista da conta (de outro responsável ou sem
-        // vínculo). Não parecer falha do sistema.
-        'Este caso não está entre os disponíveis para sua conta. Escolha um caso na lista.',
+        // vínculo). Não parecer falha do sistema; falha de leitura continua dizendo que falhou.
+        listaLida
+          ? 'Este caso não aparece na sua lista de casos. Escolha um caso na lista.'
+          : 'Não foi possível reabrir a ficha. Escolha o caso na lista.',
         'error',
       );
       return;
