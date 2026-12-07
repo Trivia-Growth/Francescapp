@@ -33,6 +33,7 @@ type OpcoesTurnoProprio = {
     alteracaoPendente: (valor: boolean) => void,
     acompanharRevalidacao: AcompanharRevalidacao,
   ): ReactNode;
+  renderizarDiario?(turno: Turno, alteracaoPendente: (valor: boolean) => void): ReactNode;
   localizacao?: {
     coletar(): Promise<DeclaracaoLocalizacao>;
     registrar(
@@ -865,7 +866,11 @@ export function TelaTurnoProprio({
             hidden={escondeAbertura}
             disabled={confirmacaoDesabilitada || (!marcado && !opcoes.confirmarAberturaNoBotao)}
           >
-            {opcoes.confirmarAberturaNoBotao ? 'Confirmar abertura do turno' : 'Abrir meu turno'}
+            {opcoes.confirmarAberturaNoBotao
+              ? 'Confirmar abertura do turno'
+              : opcoes.renderizarDiario
+                ? 'Abrir plantão'
+                : 'Abrir meu turno'}
           </Botao>
         </Formulario>
         {turnoConfirmado && permiteAbrir && editoresPendentes.passagem ? (
@@ -909,8 +914,9 @@ export function TelaTurnoProprio({
         ) : null
       ) : null}
       <div className="meu-turno-atalhos" hidden={!turnoConfirmado}>
-        {turnoVisivel ? (
+        {turnoVisivel && (turnoAberto || !opcoes.renderizarDiario) ? (
           <Botao
+            peso={opcoes.renderizarDiario ? 'principal' : 'secundario'}
             aria-controls="meu-turno-registro"
             aria-expanded={registroAbertoPara === chaveContexto}
             aria-disabled={ocupada}
@@ -920,12 +926,16 @@ export function TelaTurnoProprio({
             }}
           >
             <NotebookPen aria-hidden="true" size={18} />
-            {turnoAberto ? 'Registrar turno' : 'Ver registro do turno'}
+            {opcoes.renderizarDiario
+              ? 'Preencher diário do plantão'
+              : turnoAberto
+                ? 'Registrar turno'
+                : 'Ver registro do turno'}
           </Botao>
         ) : null}
         {opcoes.renderizarExecucao ? (
           <Botao
-            peso={turnoAberto ? 'principal' : 'secundario'}
+            peso={turnoAberto && !opcoes.renderizarDiario ? 'principal' : 'secundario'}
             aria-controls="meu-turno-execucao"
             aria-expanded={execucaoAberta}
             aria-disabled={ocupada}
@@ -965,46 +975,52 @@ export function TelaTurnoProprio({
         id="meu-turno-registro"
         ref={alvoRegistro}
         tabIndex={-1}
-        aria-label="Registro de turno"
+        aria-label={opcoes.renderizarDiario ? 'Diário do plantão' : 'Registro de turno'}
         hidden={!turnoConfirmado || registroAbertoPara !== chaveContexto}
         inert={ocupada}
       >
         {turnoVisivel && registroAbertoPara === chaveContexto ? (
-          <RegistroTurnoTela
-            key={turnoVisivel.turno_id}
-            turnoId={turnoVisivel.turno_id}
-            pacienteId={pacienteId}
-            aberto={turnoAberto}
-            contexto={
-              <div className="meu-turno-registro-contexto">
-                {nomeCaso ? <strong>{nomeCaso}</strong> : null}
-                <p>
-                  <time dateTime={turnoVisivel.aberto_em}>
-                    {dataDoTurno.format(new Date(turnoVisivel.aberto_em))}
-                  </time>
-                  {' · '}
-                  <HoraRegistrada instante={turnoVisivel.aberto_em} mesmaData />
-                  {' – '}
-                  {turnoVisivel.encerrado_em ? (
-                    <HoraRegistrada
-                      instante={turnoVisivel.encerrado_em}
-                      mesmaData={
-                        dataDoTurno.format(new Date(turnoVisivel.aberto_em)) ===
-                        dataDoTurno.format(new Date(turnoVisivel.encerrado_em))
-                      }
-                    />
-                  ) : (
-                    'Em aberto'
-                  )}
-                </p>
-              </div>
-            }
-            acompanharRevalidacao={acompanharRegistro}
-            revalidarTurno={revalidarTurnoDoRegistro}
-            servico={servico}
-            alteracaoPendente={alteracaoRegistro}
-            acessoPerdido={acessoPerdidoRegistro}
-          />
+          opcoes.renderizarDiario ? (
+            turnoAberto ? (
+              opcoes.renderizarDiario(turnoVisivel, alteracaoRegistro)
+            ) : null
+          ) : (
+            <RegistroTurnoTela
+              key={turnoVisivel.turno_id}
+              turnoId={turnoVisivel.turno_id}
+              pacienteId={pacienteId}
+              aberto={turnoAberto}
+              contexto={
+                <div className="meu-turno-registro-contexto">
+                  {nomeCaso ? <strong>{nomeCaso}</strong> : null}
+                  <p>
+                    <time dateTime={turnoVisivel.aberto_em}>
+                      {dataDoTurno.format(new Date(turnoVisivel.aberto_em))}
+                    </time>
+                    {' · '}
+                    <HoraRegistrada instante={turnoVisivel.aberto_em} mesmaData />
+                    {' – '}
+                    {turnoVisivel.encerrado_em ? (
+                      <HoraRegistrada
+                        instante={turnoVisivel.encerrado_em}
+                        mesmaData={
+                          dataDoTurno.format(new Date(turnoVisivel.aberto_em)) ===
+                          dataDoTurno.format(new Date(turnoVisivel.encerrado_em))
+                        }
+                      />
+                    ) : (
+                      'Em aberto'
+                    )}
+                  </p>
+                </div>
+              }
+              acompanharRevalidacao={acompanharRegistro}
+              revalidarTurno={revalidarTurnoDoRegistro}
+              servico={servico}
+              alteracaoPendente={alteracaoRegistro}
+              acessoPerdido={acessoPerdidoRegistro}
+            />
+          )
         ) : null}
       </section>
       <section

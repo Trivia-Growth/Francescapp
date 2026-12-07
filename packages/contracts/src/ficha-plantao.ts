@@ -3,21 +3,15 @@ import { campoCifradoSchema, uuidSchema } from './comum.ts';
 
 /** FR-073 a FR-077 e FR-081: ficha de plantão do Acompanhante Terapêutico e da enfermagem.
  *
- * A ficha é SUPERFÍCIE DE ENTRADA, não armazenamento novo. Alimentação, medicação e
- * intercorrência continuam vivendo nas tabelas canônicas de FR-059/FR-060/FR-061/FR-064 e
- * são gravadas pelos transportes canônicos que o servidor compõe, nunca como texto livre
- * desta ficha. O que não tinha lugar — período do plantão, estado emocional,
- * atividades/observações do plantão e pendência escrita — ganha lugar próprio aqui.
+ * As anotações livres do diário usam respostas cifradas do modelo. Eventos estruturados
+ * continuam nos contratos canônicos de FR-059/FR-060/FR-061/FR-064.
  *
  * Nada neste contrato produz diagnóstico, gravidade, risco, tendência ou alerta: não há
  * campo numérico, de pontuação ou de classificação em lugar nenhum, e `.strict()` recusa
  * qualquer chave desconhecida que tentasse introduzir um. É o limite de FR-064, FR-028 e
  * FR-081, preso também no esquema do banco (estado emocional não tem coluna de valor). */
 
-/** FR-075. Conjunto administrado; o período é DECLARADO pelo profissional e nunca inferido
- * do relógio. Não se confunde com o tipo de escala de FR-056. */
-/** Campos de fábrica semeados em `20261127120000_modelo_ficha_plantao_campos_fabrica.sql`.
- * O identificador é estável; o nome e a ordem são do Administrador e podem mudar. */
+/** Identificadores dos campos de fábrica. Nome, ordem e disponibilidade são administráveis. */
 export const CAMPOS_FICHA_PLANTAO = {
   '7f1c0001-0000-4000-8000-000000000001': 'estado_emocional',
   '7f1c0001-0000-4000-8000-000000000002': 'rotina',
@@ -31,6 +25,7 @@ export const CAMPOS_FICHA_PLANTAO = {
 } as const;
 export type CampoDeFabrica = (typeof CAMPOS_FICHA_PLANTAO)[keyof typeof CAMPOS_FICHA_PLANTAO];
 
+/** FR-075. Período declarado pela profissional. Tipo de escala é definido em FR-056. */
 export const periodoPlantaoSchema = z.enum(['diurno', 'noturno']);
 export type PeriodoPlantao = z.infer<typeof periodoPlantaoSchema>;
 
@@ -162,7 +157,7 @@ export const submissaoFichaPlantaoSchema = z
     registro_id: uuidSchema,
     versao_esperada: z.number().int().min(0).max(2147483646),
     conteudo: conteudoFichaPlantaoSchema,
-    /** Obrigatório sempre que houver resposta de campo acrescentado: é contra ele que o
+    /** Obrigatório sempre que houver resposta do modelo: é contra ele que o
      * banco revalida o modelo sob lock, e sem ele a gravação da resposta é recusada. */
     campos_extras_catalogo: snapshotModeloFichaSchema.optional(),
     motivo: texto.optional(),
@@ -173,7 +168,7 @@ export const submissaoFichaPlantaoSchema = z
       (conteudo.respostas ?? []).every(
         ({ campo_id }) => snapshot?.[campo_id.toLowerCase()] !== undefined,
       ),
-    { message: 'Toda resposta de campo acrescentado exige o retrato do modelo.' },
+    { message: 'Toda resposta do modelo exige o retrato do catálogo.' },
   )
   .refine(({ versao_esperada, motivo }) => versao_esperada === 0 || !!motivo, {
     message: 'A correção de ficha publicada exige motivo.',

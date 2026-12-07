@@ -1,3 +1,7 @@
+import {
+  CAMPOS_FICHA_PLANTAO,
+  type CampoDeFabrica,
+} from '../packages/contracts/src/ficha-plantao.ts';
 import type { RelatorioTurnoPublico } from '../packages/contracts/src/turno-execucao-http.ts';
 import type {
   FichaPlantaoProjetada,
@@ -36,6 +40,7 @@ const LINHAS = [
   'Intercorrências',
   'Observações',
   'Pendências',
+  'Encaminhamentos',
 ] as const;
 type Linha = (typeof LINHAS)[number];
 
@@ -47,6 +52,7 @@ function linhaDoEvento(evento: Evento): Linha | 'Aferições' | null {
   if (conteudo.classe === 'prescricao' || conteudo.classe === 'administracao') return 'Medicação';
   if (conteudo.classe === 'ocorrencia') return 'Intercorrências';
   const tipo = conteudo.dados.tipo;
+  if (tipo === 'estado_emocional') return 'Estado emocional';
   if (tipo === 'refeicao' || tipo === 'hidratacao') return 'Alimentação';
   return 'Rotina';
 }
@@ -62,6 +68,7 @@ const VAZIO: Readonly<Record<Linha, string>> = {
   Intercorrências: 'Nada registrado neste plantão.',
   Observações: 'Nada registrado neste plantão.',
   Pendências: 'Nenhuma pendência escrita neste plantão.',
+  Encaminhamentos: 'Nenhum encaminhamento registrado neste plantão.',
 };
 
 function textoResposta(
@@ -128,6 +135,14 @@ const classeTituloLinha = 'm-0 text-(length:--texto-2) font-semibold leading-[1.
 const classeTexto = 'm-0 max-w-[68ch] text-(length:--texto-2) leading-[1.5]';
 const classeNota = 'm-0 max-w-[68ch] text-(length:--texto-1) text-texto-suave';
 
+const CAMPO_NARRATIVO: Partial<Record<Linha, CampoDeFabrica>> = {
+  Rotina: 'rotina',
+  Alimentação: 'alimentacao',
+  Medicação: 'medicacao',
+  Intercorrências: 'intercorrencias',
+  Encaminhamentos: 'encaminhamentos',
+};
+
 function LinhaDaFicha({
   nome,
   dados,
@@ -137,15 +152,23 @@ function LinhaDaFicha({
   dados: FichaDoPlantao | undefined;
   eventos: readonly Evento[];
 }) {
+  const campoNarrativo = CAMPO_NARRATIVO[nome];
+  const narracao = campoNarrativo
+    ? dados?.ficha?.respostas?.find(
+        ({ campo_id }) =>
+          CAMPOS_FICHA_PLANTAO[campo_id as keyof typeof CAMPOS_FICHA_PLANTAO] === campoNarrativo,
+      )
+    : undefined;
   const resposta =
     nome === 'Atividades'
       ? textoResposta(dados?.ficha?.atividades ?? null)
       : nome === 'Observações'
         ? textoResposta(dados?.ficha?.observacoes ?? null)
-        : null;
+        : textoResposta(narracao ?? null);
   const pendencias = nome === 'Pendências' ? (dados?.pendencias ?? []) : [];
   const registros = eventos.filter((evento) => 'registrador_usuario_id' in evento.dados);
   const vazio = !resposta && !pendencias.length && !registros.length;
+  if (nome === 'Encaminhamentos' && vazio) return null;
   return (
     <section className={classeLinha}>
       <h4 className={classeTituloLinha}>{nome}</h4>

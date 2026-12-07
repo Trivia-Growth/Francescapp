@@ -68,6 +68,9 @@ type Opcoes = {
   /** FR-073/FR-080. Serviços da ficha de plantão, criados sob demanda para que a seção
    * não faça pedido nenhum enquanto o profissional não a abrir. */
   criarServicosFicha?(): ServicosFichaPlantao;
+  diarioNoTurno?: boolean;
+  nomeCaso?: string;
+  nomeProfissional?: string;
   /** Decisão do dono de 06/12/2026: a exportação do caso é só do CM responsável vigente e da
    * Administradora. Esconder a opção não autoriza nada — o banco recusa os demais. */
   exportaCaso?: boolean;
@@ -946,7 +949,7 @@ export function ExecucaoTurno({
           {...(opcoes.criarServicosFicha ? { fichaDoPlantao } : {})}
         />
       </details>
-      {opcoes.criarServicosFicha ? (
+      {opcoes.criarServicosFicha && !opcoes.diarioNoTurno ? (
         <details
           className="w-full min-w-0 border-t border-sistema-divisor"
           onToggle={(evento) => {
@@ -959,6 +962,8 @@ export function ExecucaoTurno({
             <FichaPlantao
               servicos={servicosFicha.current}
               pacienteId={pacienteId}
+              nomeCaso={opcoes.nomeCaso}
+              nomeProfissional={opcoes.nomeProfissional}
               turno={turnoAberto ? turno : null}
               acessoPerdido={acessoPerdidoFilho}
               alteracaoPendente={pendente('ficha-plantao')}

@@ -205,7 +205,12 @@ export function HojeProfissional({
             </div>
           ) : null}
           {turnos && 'itens' in turnos && !principal ? (
-            <p>Nenhum turno previsto para hoje.</p>
+            <div>
+              <p>Nenhum turno previsto para hoje.</p>
+              <a href="#carteira" className="inline-flex min-h-11 items-center underline">
+                Escolher caso para abrir plantão
+              </a>
+            </div>
           ) : null}
           {principal ? (
             <div className="hoje-profissional-turno-principal">

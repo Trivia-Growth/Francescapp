@@ -104,11 +104,19 @@ const servicos = {
         ],
       }),
     consultarRascunho: () => Promise.resolve(null),
-    salvarRascunho: recusado,
+    salvarRascunho: () => Promise.resolve(null),
     publicar: recusado,
     resolverPendencia: recusado,
   },
   modelo: { consultar: () => Promise.resolve(modelo), gravar: recusado },
+  estados: {
+    consultar: () =>
+      Promise.resolve([
+        { estado: 'Tranquilo', ativo: true },
+        { estado: 'Comunicativo', ativo: true },
+      ]),
+    gravar: recusado,
+  },
   papeis: {
     consultar: () =>
       Promise.resolve([

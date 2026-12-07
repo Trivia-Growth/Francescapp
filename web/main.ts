@@ -1750,6 +1750,9 @@ function SecaoExecucaoTurno({
     };
     const opcoes = {
       usuarioId: atual.usuario.id,
+      diarioNoTurno:
+        atual.usuario.perfil === 'profissional' && atual.usuario.funcao !== 'case_manager',
+      nomeProfissional: equipePorSessao.nome(atual.usuario.id),
       administrador: atual.usuario.perfil === 'administrador',
       acessoPerdido: (erro?: unknown) => {
         if (ativa) acessoPerdido(erro ?? new FalhaApi('nao_autenticado', 401));
@@ -1782,6 +1785,7 @@ function SecaoExecucaoTurno({
         ficha: m.criarServicoFichaPlantaoHttp(identidadeDaSecao),
         modelo: criarServicoModeloFormularioHttp(identidadeDaSecao, 'ficha_plantao'),
         papeis: criarServicoPapelDeclaradoHttp(identidadeDaSecao),
+        estados: criarServicoEstadoEmocionalHttp(identidadeDaSecao),
       }),
     };
     definirTela(
@@ -1793,7 +1797,12 @@ function SecaoExecucaoTurno({
             execucao: servico,
             opcoes,
           })
-        : createElement(m.ExecucaoTurno, { pacienteId, turno: null, servico, opcoes }),
+        : createElement(m.ExecucaoTurno, {
+            pacienteId,
+            turno: null,
+            servico,
+            opcoes: { ...opcoes, nomeCaso },
+          }),
     );
     return () => {
       // A ficha troca o painel com flushSync. Os filhos terminam o desmonte no
