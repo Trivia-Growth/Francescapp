@@ -32,7 +32,11 @@ import { Botao } from './componentes/ui/botao.js';
 import { EsperaComForma } from './componentes/ui/espera-com-forma.js';
 import { hashFicha, iniciais } from './ficha-paciente.js';
 import { rotulosEtapa } from './linhas-carteira.js';
+import { CHAVE_REGRA_ATENCAO, pedirAjuste } from './foco-ajuste.js';
 import './estilos/central-administradora.css';
+
+/** "1 dia", "7 dias" (caderno v2, ADM-04: "há mais de 1 dias"). */
+const diasLegiveis = (n: number) => (n === 1 ? '1 dia' : `${String(n)} dias`);
 
 /** J3 (FR-100, FR-101): primeira tela da Administradora. Em cima, os casos que pedem atenção;
  * abaixo, só indicadores de operação, sem nenhum valor financeiro. Cada bloco carrega, falha e
@@ -171,14 +175,16 @@ function PainelAtencao({
           <DicaContextual
             dica="pedemAtencao"
             rotulo="Pedem atenção"
-            texto={dicasDeUso.pedemAtencao.replace('7 dias', `${dados.dias_sem_registro} dias`)}
+            texto={dicasDeUso.pedemAtencao.replace('7 dias', diasLegiveis(dados.dias_sem_registro))}
           />
         ) : null}
         <span className="inline-flex flex-wrap items-center">
+          {/* biome-ignore lint/a11y/useValidAnchor: continua navegação (href); o clique só deixa o pedido de foco no ajuste. */}
           <a
             className="francescato-link"
             href="#administracao/configuracao"
             data-tour-alvo="ajustar-regra"
+            onClick={() => pedirAjuste(CHAVE_REGRA_ATENCAO)}
           >
             <SlidersHorizontal size={16} aria-hidden="true" /> Ajustar regra
           </a>
@@ -188,7 +194,7 @@ function PainelAtencao({
       {dados ? (
         <p className="francescato-escopo">
           Pendência vencida, família aguardando retorno ou nenhum registro da equipe há mais de{' '}
-          {dados.dias_sem_registro} dias.
+          {diasLegiveis(dados.dias_sem_registro)}.
         </p>
       ) : null}
       {leitura.estado === 'carregando' ? (

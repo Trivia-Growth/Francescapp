@@ -5,6 +5,7 @@ import { createElement, type ComponentProps } from 'react';
 import { fireEvent, render } from '@testing-library/react';
 import { TelaConfiguracaoSistema } from './configuracao-sistema.js';
 import { FalhaApi } from './api.js';
+import { pedirAjuste } from './foco-ajuste.js';
 
 function montarConfiguracaoSistema(
   raiz: HTMLElement,
@@ -419,5 +420,42 @@ it('releitura antiga que chega por último não regride a versão gravada de out
   } finally {
     desmontar();
     raiz.remove();
+  }
+});
+
+// Caderno v2, ADM-04: chegando por "Ajustar regra", a Configuração abre com o foco no ajuste
+// da regra de atenção, em vez do topo de mais de 90 ajustes.
+it('abre com foco no ajuste pedido, uma vez só', async () => {
+  const regra: ConfiguracaoSistema = {
+    ...ajuste,
+    chave: 'ffcm.atencao.dias_sem_registro',
+    valor: 7,
+    tipo: 'numero',
+    rotulo: 'Dias sem registro para pedir atenção',
+    versao: 3,
+  };
+  const listar = async () => [ajuste, regra];
+  pedirAjuste('ffcm.atencao.dias_sem_registro');
+  const raiz = document.createElement('div');
+  document.body.append(raiz);
+  const desmontar = montarConfiguracaoSistema(raiz, { listar, gravar: vi.fn() });
+  try {
+    await vi.waitFor(() =>
+      expect(document.activeElement?.id).toBe('configuracao-ffcm-atencao-dias-sem-registro'),
+    );
+  } finally {
+    desmontar();
+    raiz.remove();
+  }
+  // Pedido consumido: a próxima abertura da Configuração começa do topo.
+  const outra = document.createElement('div');
+  document.body.append(outra);
+  const desmontarOutra = montarConfiguracaoSistema(outra, { listar, gravar: vi.fn() });
+  try {
+    await vi.waitFor(() => expect(outra.querySelectorAll('input').length).toBeGreaterThan(1));
+    expect(document.activeElement?.id).not.toBe('configuracao-ffcm-atencao-dias-sem-registro');
+  } finally {
+    desmontarOutra();
+    outra.remove();
   }
 });
