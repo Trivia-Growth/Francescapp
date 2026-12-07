@@ -683,7 +683,7 @@ try {
   assert.equal(contar(), antes, 'acesso_paciente/acesso_gerenciado/concessao_equipe mudaram');
   console.log(`   escritas recusadas (status): ${estados.join('; ')}`);
   console.log(
-    'F. negativas (403 com controles positivos): profissional comum, Financeiro e Família recusados no catálogo, no acesso da família, em Acessos e nas escritas de conta, convite e vínculo; CM recusado no caso alheio e em Acessos; contas, convites e vínculos inalterados',
+    'F. negativas (403 exato, com controles positivos): profissional comum, Financeiro e Família recusados no catálogo, no acesso da família, em Acessos, na criação de conta e no vínculo de equipe; CM recusado no caso alheio e em Acessos; contas, convites e vínculos inalterados. O convite de equipe fica indisponível nesta pilha (503: sem idempotência no Vault) e NÃO conta como prova de autorização aqui',
   );
 } finally {
   await navegador.close();
