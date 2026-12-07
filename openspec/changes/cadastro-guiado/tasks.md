@@ -9,5 +9,5 @@
 
 ## 3. Aceite conectado
 
-- [ ] 3.1 Provar a jornada completa na pilha local com dados fictícios, inclusive testes SQL afetados, anexos privados, retomada e recusas, com capturas da interface em 390 e 1440 px.
+- [x] 3.1 Provar a jornada completa na pilha local com dados fictícios, inclusive testes SQL afetados, anexos privados, retomada e recusas, com capturas da interface em 390 e 1440 px.
 - [ ] 3.2 Revisar a fatia por padrões e especificação de forma independente. Corrigir os achados, executar a verificação de ativação e o roteiro do PR, acompanhar a CI e registrar evidências.

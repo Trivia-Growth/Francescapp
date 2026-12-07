@@ -8,17 +8,17 @@ Base `16afa6a8` em `origin/main`, com #300. PR [#330](https://github.com/Trivia-
 
 ## Última tarefa concluída
 
-Tarefa 2.1. O roteiro conectado da pilha `plano` confirmou o cadastro por Administradora, a recusa de responsável fora da função CM, o rollback após falha induzida na atribuição e a repetição com um único caso, vínculo e tarefa. O CM titular abriu o guia pela sua tarefa no Seu dia. `pnpm run verificar:banco` confirmou as ACLs do cadastro guiado e as provas de atribuição de #300 no esquema descartável restaurado da referência de produção. A prova também preservou a recusa da Administradora ao guia, do CM a outro caso e do CM após perder o vínculo em caso existente.
+Tarefa 3.1. O roteiro conectado `FFCM_PILHA_SUPAVISOR=1 pnpm run pilha rodar plano -- sh scripts/e2e-conectado/cadastro-guiado.sh` confirmou o cadastro por Administradora, a recusa de responsável fora da função CM, o rollback após falha induzida na atribuição e a repetição com um único caso, vínculo e tarefa. O CM titular abriu o guia pela sua tarefa no Seu dia. `pnpm run verificar:banco` confirmou as ACLs do cadastro guiado e as provas de atribuição de #300 no esquema descartável restaurado da referência de produção. A prova confirmou a recusa da Administradora ao guia e do CM a outro caso. Passou pelas oito etapas, gravou um PDF fictício com categoria Termo, audiência de equipe e versão disponível, conferiu a retomada no primeiro passo pendente e, após revogar o vínculo, confirmou tanto a recusa ao guia quanto a retirada da tarefa. O Google Drive foi substituído por dublê de loopback. As duas capturas, 390 e 1440 px, foram inspecionadas e a tela não teve rolagem horizontal.
 
-Vitest de preparação de cadastro (9), progresso (4), integração Visão e acesso (32, incluindo renovação e troca de titular), Anamnese (18) e edição de documentos (13) têm evidência focal. OpenSpec passou na validação estrita. `pnpm run verificar:rapido` passou em lint, tipos, ambiente e migrations.
+Vitest de preparação de cadastro (9), progresso (4), integração Visão e acesso (31 na suíte e mais um cenário focal de renovação e troca de titular), Anamnese (18) e edição de documentos (13) têm evidência focal. OpenSpec passou na validação estrita. `pnpm run verificar:rapido` passou em lint, tipos, ambiente e migrations.
 
 ## Próximo passo
 
-Concluir a prova conectada do upload do termo, verificar as duas capturas e registrar as evidências de ativação. Revisões independentes de padrões e especificação concluídas com correções de identificação sem prova, Anamnese, troca de titular, sessão renovada e destinos de tarefas.
+Concluir os gates locais de ativação, publicar o selo do HEAD e acompanhar a CI do PR. Revisões independentes de padrões e especificação concluídas com correções de identificação sem prova, Anamnese, troca de titular, sessão renovada e destinos de tarefas.
 
 ## Bloqueadores
 
-- A ativação ainda depende do roteiro conectado completo, dos gates locais e da CI. O Deploy Preview antigo do Netlify falhou no #330 e também no #318.
+- A ativação ainda depende dos gates locais e da CI. O Deploy Preview antigo do Netlify falhou no #330 e também no #318.
 - O roteiro usa um dublê local de Google Drive. Uma chamada ao Google real exigiria autorização própria.
 
 ## Decisões vigentes nesta mudança
