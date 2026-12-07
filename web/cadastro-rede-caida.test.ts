@@ -28,10 +28,11 @@ afterEach(() => {
   vi.resetModules();
 });
 
-async function preparar(salvoNoServidor: boolean) {
+async function preparar(salvoNoServidor: boolean, semRede = false) {
   document.documentElement.innerHTML = readFileSync('web/index.html', 'utf8');
   let autenticada = false;
   let barreira: 'vazia' | 'reserva' | 'resultado' = 'vazia';
+  let offline = false;
   const envios: string[] = [];
   vi.stubGlobal('fetch', async (url: URL, init: RequestInit) => {
     if (url.pathname === '/api/auth/tecnica') {
@@ -41,6 +42,10 @@ async function preparar(salvoNoServidor: boolean) {
     if (url.pathname === CAMINHO_EQUIPE) return respostaEquipe();
     if (url.pathname === '/api/sessao')
       return autenticada ? envelope(sessao) : new Response(null, { status: 401 });
+    if (url.pathname === '/api/cadastro/barreira' && offline) {
+      offline = false;
+      throw new TypeError('Failed to fetch');
+    }
     if (url.pathname === '/api/cadastro/barreira')
       return envelope({
         epoca: 1,
@@ -65,6 +70,7 @@ async function preparar(salvoNoServidor: boolean) {
       envios.push(new Headers(init.headers).get('x-chave-idempotencia') ?? '');
       if (envios.length === 1) {
         barreira = salvoNoServidor ? 'resultado' : 'reserva';
+        offline = semRede;
         throw new TypeError('Failed to fetch');
       }
       return envelope({ id, nome: 'Paciente fictício', nome_preferencia: 'Pac', versao: 1 });
@@ -72,11 +78,13 @@ async function preparar(salvoNoServidor: boolean) {
     throw new Error(`Rota inesperada ${url.pathname}`);
   });
   await montarCascaParaTeste();
-  await vi.waitFor(() => expect(el<HTMLFieldSetElement>('login-fields').disabled).toBe(false));
+  await vi.waitFor(() => expect(el<HTMLFieldSetElement>('login-fields').disabled).toBe(false), {
+    timeout: 5000,
+  });
   el<HTMLInputElement>('email').value = 'tecnica@example.test';
   el<HTMLInputElement>('password').value = 'senha-ficticia';
   el('login-form').dispatchEvent(new Event('submit', { cancelable: true }));
-  await vi.waitFor(() => expect(el('patients-view').hidden).toBe(false));
+  await vi.waitFor(() => expect(el('patients-view').hidden).toBe(false), { timeout: 5000 });
   el('new-patient-link').click();
   await vi.waitFor(() => expect(document.querySelector('[data-acao="encerrar"]')).not.toBeNull());
   document.querySelector<HTMLButtonElement>('[data-acao="encerrar"]')?.click();
@@ -116,4 +124,22 @@ it('rede caiu mas o caso foi salvo: diz que foi salvo e limpa o formulário', as
   await vi.waitFor(() => expect(el('create-feedback').textContent).toBe('Cadastro disponível.'));
   expect(el<HTMLInputElement>('patient-name').value).toBe('');
   expect(envios).toHaveLength(1);
+});
+
+it('sem conexão também na consulta: diz que está sem conexão e mantém o preenchido', async () => {
+  const { envios } = await preparar(false, true);
+  await vi.waitFor(() =>
+    expect(el('create-feedback').textContent).toContain(
+      'Sem conexão no momento. Os dados continuam no formulário',
+    ),
+  );
+  expect(el<HTMLInputElement>('patient-name').value).toBe('Paciente fictício');
+  expect(envios).toHaveLength(1);
+});
+
+it('resposta inválida (status 0) ou 503 não conta como rede caída', async () => {
+  const { FalhaApi, semRespostaDaRede } = await import('./api.js');
+  expect(semRespostaDaRede(new FalhaApi('servico_indisponivel', 0))).toBe(false);
+  expect(semRespostaDaRede(new FalhaApi('servico_indisponivel', 503))).toBe(false);
+  expect(semRespostaDaRede(new FalhaApi('servico_indisponivel', 0, false, true))).toBe(true);
 });

@@ -3377,7 +3377,9 @@ async function consultarCadastro(): Promise<void> {
     if (ciclo !== atual || acessoPerdido(erro)) return;
     aviso(
       'create-feedback',
-      'Não foi possível consultar a situação do cadastro. Tente novamente.',
+      cadastroCaiuPorRede || semRespostaDaRede(erro)
+        ? 'Sem conexão no momento. Os dados continuam no formulário; quando a conexão voltar, consulte a situação antes de enviar de novo.'
+        : 'Não foi possível consultar a situação do cadastro. Tente novamente.',
       'error',
     );
     recuperarCadastro.textContent = 'Consultar situação';
@@ -3393,13 +3395,16 @@ recuperarCadastro.addEventListener('click', async () => {
   const tituloCadastro = elemento('create-title');
   if (focoNaRecuperacao) tituloCadastro.focus();
   recuperarCadastro.disabled = true;
+  // Lidos antes de qualquer espera: outra consulta em paralelo pode trocar o botão.
+  const acaoPedida = recuperarCadastro.dataset.acao;
+  const resultadoVisto = recuperarCadastro.dataset.resultado;
   let confirmada = false;
   try {
-    if (recuperarCadastro.dataset.acao === 'consultar') {
+    if (acaoPedida === 'consultar') {
       await consultarCadastro();
       return;
     }
-    if (recuperarCadastro.dataset.acao === 'reconhecer') await atual.reconhecer();
+    if (acaoPedida === 'reconhecer') await atual.reconhecer();
     else await atual.encerrar();
     confirmada = true;
     const situacao = await atual.consultar();
@@ -3411,9 +3416,7 @@ recuperarCadastro.addEventListener('click', async () => {
     atual.liberar();
     if (sessao) usuariosCadastroSemConfirmacao.delete(sessao.usuario.id);
     // O caso enviado foi salvo: o formulário não pode continuar pronto para repeti-lo.
-    const salvoAntes =
-      recuperarCadastro.dataset.acao === 'reconhecer' &&
-      recuperarCadastro.dataset.resultado === 'confirmada';
+    const salvoAntes = acaoPedida === 'reconhecer' && resultadoVisto === 'confirmada';
     if (salvoAntes) reiniciarFormularioCadastro();
     const caiu = cadastroCaiuPorRede;
     cadastroCaiuPorRede = false;
@@ -3912,6 +3915,7 @@ function mostrarAcesso(mensagem = '', tom: 'error' | 'success' | 'neutral' = 'ne
   leituraEntradaFamiliar = null;
   marcarEntradaFamiliar();
   ciclo = null;
+  cadastroCaiuPorRede = false;
   cadastroLiberado = false;
   recuperarCadastro.hidden = true;
   if (sessao && cadastroPendente && !cadastroEmRevalidacao) {
@@ -5760,6 +5764,7 @@ function aplicarSessao(atual: Sessao): void {
       trocarRota('#carteira');
     ++revisao;
     ciclo = null;
+    cadastroCaiuPorRede = false;
     cadastroLiberado = false;
     modConsultas?.esquecerConsultas();
     esquecerRetomada();
@@ -5792,6 +5797,7 @@ function aplicarSessao(atual: Sessao): void {
     createButton.disabled = true;
   } else if (!podeCadastrar) {
     ciclo = null;
+    cadastroCaiuPorRede = false;
     cadastroLiberado = false;
     recuperarCadastro.hidden = true;
   }
@@ -6569,6 +6575,7 @@ async function sair(): Promise<void> {
   trocarRota('#home');
   logoutOcupado = true;
   ciclo = null;
+  cadastroCaiuPorRede = false;
   cadastroLiberado = false;
   recuperarCadastro.hidden = true;
   saidaComCadastroIncerto ||= Boolean(

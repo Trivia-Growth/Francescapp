@@ -1309,7 +1309,7 @@ export class ClienteFFCM {
           resposta = await buscar();
         } catch {
           opcoes.sinal?.throwIfAborted();
-          throw new FalhaApi('servico_indisponivel');
+          throw new FalhaApi('servico_indisponivel', 0, false, true);
         }
       }
     }
