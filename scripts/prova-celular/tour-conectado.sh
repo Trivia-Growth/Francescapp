@@ -8,9 +8,10 @@ mkdir -p "${1:?Diretório das capturas}"
 FFCM_TOUR_CAPTURAS=$(CDPATH= cd -- "$1" && pwd)
 export FFCM_TOUR_CAPTURAS FFCM_PILHA_SUPAVISOR=1 FFCM_PILHA_COFRE=pooler
 
-"$guarda" pnpm run build:web
+"$guarda" pnpm run build:web --logLevel error
 scripts/local/pilha.sh rodar plano -- sh -c '
-  scripts/local/pilha-edge-local.sh migrar || exit $?
+  migrations="$TMPDIR/tour-migrations.log"
+  scripts/local/pilha-edge-local.sh migrar >"$migrations" 2>&1 || { tail -n 30 "$migrations"; exit 1; }
   log="$TMPDIR/tour-servidor.log"
   scripts/local/pilha.sh servir api \
     FFCM_AUTH_ATIVADO=true FFCM_AUTH_INTERNO_ATIVADO=true \

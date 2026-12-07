@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { chromium, expect, type Page } from '@playwright/test';
+import { criarCifraAutenticada } from '../../supabase/functions/_shared/cifra-autenticada.ts';
 import { criarSessaoFicticia } from '../paridade-edge/sessao-ficticia.ts';
 import { pessoa, sessao } from '../paridade-edge/tipos.ts';
 
@@ -20,6 +21,7 @@ const saida = process.env.FFCM_TOUR_CAPTURAS;
 assert.ok(anon && segredoJwt && saida);
 const fluxo = 'AAAAAAAAAAAAAAAAAAAAAA';
 const p31 = '40000000-0000-4000-8000-000000000031';
+const p32 = '40000000-0000-4000-8000-000000000032';
 const admin = pessoa(1);
 const sql = (entrada: string) =>
   execFileSync(
@@ -43,6 +45,45 @@ const marca = (n: number) =>
   sql(
     `select chave || ':' || valor from identidade.preferencia_usuario where usuario_id='${pessoa(n)}' order by chave`,
   );
+
+async function prepararAcompanhamentoFicticio() {
+  const chave = (sufixo: 'fixture-v1' | 'fixture-hmac') =>
+    new Uint8Array(
+      Buffer.from(
+        sql(
+          `select decrypted_secret from vault.decrypted_secrets where name='ffcmapp.cifra.${sufixo}'`,
+        ),
+        'base64',
+      ),
+    );
+  const cifra = criarCifraAutenticada({
+    keyIdAtiva: 'fixture-v1',
+    chavesDeCifra: { 'fixture-v1': chave('fixture-v1') },
+    chaveHmac: chave('fixture-hmac'),
+  });
+  const cifrar = async (registro_id: string, campo: string, valor: string) =>
+    JSON.stringify(
+      await cifra.cifrar(valor, { tabela: 'cadastro.paciente', registro_id, campo, formato: 1 }),
+    ).replaceAll("'", "''");
+  const [nomeA, nomeB, nascimento] = await Promise.all([
+    cifrar(p31, 'nome', 'Gabriel Fictício'),
+    cifrar(p32, 'nome', 'Marina Fictícia'),
+    cifrar(p31, 'data_nascimento', '1948-03-12'),
+  ]);
+  sql(`
+    begin;
+    set local session_replication_role = replica;
+    update cadastro.paciente set nome_cifrado='${nomeA}', data_nascimento_cifrada='${nascimento}' where id='${p31}';
+    update cadastro.paciente set nome_cifrado='${nomeB}' where id='${p32}';
+    set local session_replication_role = origin;
+    insert into identidade.configuracao_sistema (id, chave, valor, tipo, rotulo, exposicao)
+      select gen_random_uuid(), chave, 'true', 'booleano', 'Fixture J13', 'servidor'
+      from unnest(array['ffcm.portal_familia.ativo', 'ffcm.diario.ativo', 'ffcm.documentos.ativo',
+        'ffcm.agenda_caso.ativo', 'ffcm.plano.ativo', 'ffcm.financeiro.ativo']) chave
+      on conflict (chave) do update set valor=excluded.valor;
+    commit;
+  `);
+}
 
 const navegador = await chromium.launch();
 type Modo = 'google' | 'interno';
@@ -278,6 +319,7 @@ try {
       });
     await pagina.getByRole('button', { name: 'Fechar' }).click();
     await expect(pagina.getByRole('dialog')).toHaveCount(0);
+    await expect(pagina).toHaveURL(/#regras$/);
     assert.equal(marca(1), 'tour.administrador:concluido');
     assert.deepEqual(falhas, []);
     await contexto.close();
@@ -326,10 +368,12 @@ try {
   }
 
   // Família: tom acolhedor, conclui sem navegar.
+  await prepararAcompanhamentoFicticio();
   for (const largura of [390, 1440]) {
     sql(`delete from identidade.preferencia_usuario where usuario_id='${pessoa(6)}'`);
     const { contexto, pagina, falhas, direto } = await abrir(6, 'interno', largura);
     assert.equal((await (await direto('/api/tour')).json()).dados.tour, 'familia');
+    assert.equal((await direto('/api/familiar/pacientes')).status(), 200);
     await pagina.goto(`${origem}/`);
     await percorrer(pagina, 'familia', largura, 'concluir', true);
     await expect.poll(() => marca(6)).toBe('tour.familia:concluido');
