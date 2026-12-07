@@ -249,9 +249,17 @@ export class FalhaApi extends Error {
     readonly codigo: string,
     readonly status = 0,
     readonly exigeReautenticacao = false,
+    /** O pedido não recebeu resposta nenhuma (rede caiu). Distinto de resposta inválida,
+     *  que também sai com status 0 nas mutações protegidas. */
+    readonly semResposta = false,
   ) {
     super('Não foi possível concluir a solicitação.');
   }
+}
+
+/** Item 35, I4: a conexão caiu antes de qualquer resposta do servidor. */
+export function semRespostaDaRede(erro: unknown): boolean {
+  return erro instanceof FalhaApi && erro.semResposta;
 }
 
 const rotas = {
@@ -1273,7 +1281,7 @@ export class ClienteFFCM {
       resposta = sessaoAntecipada ? observarVersaoFront(await sessaoAntecipada) : await buscar();
     } catch {
       opcoes.sinal?.throwIfAborted();
-      throw new FalhaApi('servico_indisponivel');
+      throw new FalhaApi('servico_indisponivel', 0, false, true);
     }
     // Item 32: pedido recusado com a sessão confirmada pode ser token vencido. Renova uma vez
     // (compartilhada entre pedidos). Leitura repete UMA vez. Escrita repete UMA vez só com

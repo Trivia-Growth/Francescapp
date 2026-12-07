@@ -40,6 +40,7 @@ import {
   prepararListaCasos,
   resultadoIncerto,
   semPermissao,
+  semRespostaDaRede,
 } from './api.js';
 import { lerCadastro } from './cadastro.js';
 import { CamposCasoNovo, type ComandoCamposCasoNovo } from './campos-caso-novo.js';
@@ -3316,6 +3317,9 @@ const usuariosComCadastroIncerto = new Set<string>();
 let ciclo: ReturnType<typeof criarCicloCadastro> | null = null;
 let cadastroLiberado = false;
 const usuariosCadastroSemConfirmacao = new Set<string>();
+/** Item 35, I4: o envio do Novo caso caiu por falta de conexão. A conferência diz isso, em
+ *  vez do texto genérico, e lembra que o preenchido continua no formulário. */
+let cadastroCaiuPorRede = false;
 // Uma faixa de ação só. Antes este botão era filho de `#cadastro`, depois do formulário:
 // no computador aparecia como uma SEGUNDA barra logo abaixo de "Cadastrar paciente", e as
 // duas competiam pela mesma decisão. Ele entra agora na própria faixa do rodapé, antes da
@@ -3347,16 +3351,23 @@ async function consultarCadastro(): Promise<void> {
       aviso(
         'create-feedback',
         confirmado
-          ? 'O cadastro enviado antes foi salvo. Confira a lista antes de cadastrar outro.'
-          : 'O cadastro enviado antes não foi salvo.',
+          ? cadastroCaiuPorRede
+            ? 'A conexão caiu antes da resposta, mas o cadastro enviado antes foi salvo. Continue: o formulário será limpo para não repetir o caso.'
+            : 'O cadastro enviado antes foi salvo. Confira a lista antes de cadastrar outro.'
+          : cadastroCaiuPorRede
+            ? 'A conexão caiu e o cadastro enviado antes não foi salvo. Os dados continuam no formulário: continue e envie de novo.'
+            : 'O cadastro enviado antes não foi salvo.',
         'neutral',
       );
       recuperarCadastro.textContent = 'Continuar';
       recuperarCadastro.dataset.acao = 'reconhecer';
+      recuperarCadastro.dataset.resultado = situacao.resultado_pendente.resultado;
     } else {
       aviso(
         'create-feedback',
-        'Continue para conferir se há um cadastro pendente antes de abrir outro. Isso encerra cadastros abertos em outras abas.',
+        cadastroCaiuPorRede
+          ? 'A conexão caiu antes da confirmação do cadastro. Os dados continuam no formulário. Continue para conferir se ele foi salvo; nada é enviado de novo sem você.'
+          : 'Continue para conferir se há um cadastro pendente antes de abrir outro. Isso encerra cadastros abertos em outras abas.',
       );
       recuperarCadastro.textContent = 'Continuar';
       recuperarCadastro.dataset.acao = 'encerrar';
@@ -3399,11 +3410,25 @@ recuperarCadastro.addEventListener('click', async () => {
     }
     atual.liberar();
     if (sessao) usuariosCadastroSemConfirmacao.delete(sessao.usuario.id);
+    // O caso enviado foi salvo: o formulário não pode continuar pronto para repeti-lo.
+    const salvoAntes =
+      recuperarCadastro.dataset.acao === 'reconhecer' &&
+      recuperarCadastro.dataset.resultado === 'confirmada';
+    if (salvoAntes) reiniciarFormularioCadastro();
+    const caiu = cadastroCaiuPorRede;
+    cadastroCaiuPorRede = false;
+    delete recuperarCadastro.dataset.resultado;
     cadastroLiberado = true;
     createFields.disabled = false;
     createButton.disabled = false;
     recuperarCadastro.hidden = true;
-    aviso('create-feedback', 'Cadastro disponível.', 'success');
+    aviso(
+      'create-feedback',
+      caiu && !salvoAntes
+        ? 'Cadastro disponível. Os dados continuam no formulário; confira e envie de novo.'
+        : 'Cadastro disponível.',
+      'success',
+    );
   } catch (erro) {
     if (ciclo !== atual || acessoPerdido(erro)) return;
     if (confirmada) {
@@ -6513,6 +6538,7 @@ async function cadastrar(evento: SubmitEvent): Promise<void> {
   } catch (erro) {
     if (versao !== revisao || acessoPerdido(erro)) return;
     cadastroPendente = null;
+    cadastroCaiuPorRede = semRespostaDaRede(erro);
     void consultarCadastro();
     aviso(
       'create-feedback',
