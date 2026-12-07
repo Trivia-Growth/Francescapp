@@ -125,9 +125,9 @@ export function CamposSintese({
         'Fez pausas curtas durante a caminhada',
         'observacoesDiario',
       )}
-      {texto('progresso', 'Caminhou mais dois minutos que ontem')}
-      {texto('orientacao', 'Fazer uma pausa quando se cansar')}
-      {texto('proximo', 'Retomar a caminhada no próximo atendimento')}
+      {texto('progresso', 'Progresso', 'Caminhou mais dois minutos que ontem')}
+      {texto('orientacao', 'Orientação', 'Fazer uma pausa quando se cansar')}
+      {texto('proximo', 'Próximo passo', 'Retomar a caminhada no próximo atendimento')}
       <Campo
         id={id('objetivo')}
         rotulo="Objetivo relacionado"

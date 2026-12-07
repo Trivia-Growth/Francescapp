@@ -196,6 +196,7 @@ for (const largura of [390, 1440]) {
       if (base) {
         await expect(diario.getByText('Informe a data do atendimento e a área.')).toBeVisible();
       } else {
+        await expect(area).toHaveAttribute('placeholder', 'Fisioterapia');
         await expect(area).toBeFocused();
         await expect(area).toHaveAttribute('aria-invalid', 'true');
         await expect(area).toHaveAccessibleDescription(/Informe a área do atendimento/);
