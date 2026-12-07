@@ -670,6 +670,17 @@ function Valores({
   );
 }
 
+/** Bytes, base64 e SHA-256 (hex) do arquivo escolhido, como o servidor confere. */
+async function lerArquivoComprovante(arquivo: File) {
+  const bytes = new Uint8Array(await arquivo.arrayBuffer());
+  let binario = '';
+  for (const byte of bytes) binario += String.fromCharCode(byte);
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  let hex = '';
+  for (const byte of digest) hex += byte.toString(16).padStart(2, '0');
+  return { bytes, base64: btoa(binario), hex };
+}
+
 function LinhaDespesa({
   despesa,
   servico,
@@ -691,6 +702,55 @@ function LinhaDespesa({
       vivo.current = false;
     };
   }, []);
+  // Item 35, A4: comprovante que não abre pode nunca ter sido guardado (despesa gravada e
+  // envio interrompido). O envio separado aceita os bytes enquanto o objeto não existe, e só
+  // de quem lançou; se já existir, o servidor responde conflito e nada é sobrescrito.
+  const [podeReenviar, definirPodeReenviar] = useState(false);
+  const arquivoReenvio = useRef<HTMLInputElement>(null);
+  const chaveReenvio = useRef(crypto.randomUUID());
+  const reenviar = async () => {
+    const selecionado = arquivoReenvio.current?.files?.[0] ?? null;
+    const tipo = MIMES_COMPROVANTE.find((mime) => mime === selecionado?.type);
+    if (
+      !selecionado ||
+      !tipo ||
+      selecionado.size === 0 ||
+      selecionado.size > TAMANHO_MAXIMO_COMPROVANTE_BYTES
+    ) {
+      definirRetorno('Escolha um comprovante JPEG, PNG, WebP ou PDF, de até 5 MB.');
+      arquivoReenvio.current?.focus();
+      return;
+    }
+    definirBaixando(true);
+    definirRetorno('Enviando comprovante…');
+    try {
+      const { bytes, base64 } = await lerArquivoComprovante(selecionado);
+      await servico.enviarComprovante(
+        caso,
+        despesa.despesa_id,
+        { arquivo_base64: base64, mime_type: tipo, tamanho_bytes: bytes.byteLength },
+        chaveReenvio.current,
+      );
+      if (!vivo.current) return;
+      definirPodeReenviar(false);
+      chaveReenvio.current = crypto.randomUUID();
+      definirRetorno('Comprovante enviado. Abra para conferir.');
+    } catch (erro) {
+      if (!vivo.current) return;
+      const codigo = codigoDe(erro);
+      definirRetorno(
+        codigo === 'conflito'
+          ? 'Esta despesa já tem um comprovante guardado. Tente abrir de novo mais tarde.'
+          : codigo === 'sem_permissao'
+            ? 'Só quem lançou a despesa pode enviar o comprovante.'
+            : codigo === 'entrada_invalida'
+              ? 'O arquivo não é um JPEG, PNG, WebP ou PDF válido. Nada foi enviado.'
+              : 'Não foi possível confirmar o envio. Tente de novo com o mesmo arquivo.',
+      );
+    } finally {
+      if (vivo.current) definirBaixando(false);
+    }
+  };
   const baixar = async () => {
     definirBaixando(true);
     definirRetorno('Buscando comprovante…');
@@ -709,11 +769,13 @@ function LinhaDespesa({
       definirRetorno('Comprovante baixado.');
     } catch (erro) {
       if (!vivo.current) return;
+      const recusado = codigoDe(erro) === 'sem_permissao';
       definirRetorno(
-        codigoDe(erro) === 'sem_permissao'
+        recusado
           ? 'Sua conta não pode abrir este comprovante.'
-          : 'Não foi possível abrir o comprovante agora.',
+          : 'Não foi possível abrir o comprovante agora. Se ele não chegou a ser enviado, envie-o abaixo.',
       );
+      definirPodeReenviar(!recusado && despesa.versao === 1);
     } finally {
       if (vivo.current) definirBaixando(false);
     }
@@ -738,6 +800,19 @@ function LinhaDespesa({
             Abrir comprovante
           </BotaoOcupavel>
           <Recado texto={retorno} />
+        </div>
+      ) : null}
+      {podeReenviar ? (
+        <div className="mt-sistema-2 flex min-w-0 flex-wrap items-end gap-sistema-3">
+          <CampoTexto
+            rotulo="Comprovante desta despesa"
+            entrada={arquivoReenvio}
+            type="file"
+            accept={MIMES_COMPROVANTE.join(',')}
+          />
+          <BotaoOcupavel ocupado={baixando} peso="secundario" aoAtivar={() => void reenviar()}>
+            Enviar comprovante
+          </BotaoOcupavel>
         </div>
       ) : null}
     </Linha>
@@ -819,13 +894,7 @@ export function Despesas({
     definirGravando(true);
     definirAviso('Registrando despesa…');
     try {
-      const bytes = new Uint8Array(await selecionado.arrayBuffer());
-      let binario = '';
-      for (const byte of bytes) binario += String.fromCharCode(byte);
-      const base64 = btoa(binario);
-      const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
-      let hex = '';
-      for (const byte of digest) hex += byte.toString(16).padStart(2, '0');
+      const { bytes, base64, hex } = await lerArquivoComprovante(selecionado);
       await servico.registrarDespesa(
         {
           despesa_id,
@@ -841,14 +910,11 @@ export function Despesas({
             tamanho_bytes: bytes.byteLength,
             digest: hex,
           },
+          // Item 35, A4: lançamento e comprovante num pedido só. O servidor confere o
+          // arquivo antes de gravar; repetir o mesmo pedido conclui o envio sem duplicar.
+          arquivo_base64: base64,
         },
         chave,
-      );
-      await servico.enviarComprovante(
-        pacienteId,
-        despesa_id,
-        { arquivo_base64: base64, mime_type: tipo, tamanho_bytes: bytes.byteLength },
-        crypto.randomUUID(),
       );
       if (!vivo.current) return;
       definirAviso('Despesa registrada com o comprovante.');
@@ -860,14 +926,24 @@ export function Despesas({
       const codigo = codigoDe(erro);
       // Falha NUNCA vira sucesso e NUNCA repete sozinha: quem decide repetir é a pessoa, e
       // a repetição reaproveita o mesmo lançamento.
+      // A mensagem diz o que se sabe: recusa antes de gravar não registrou nada; falha sem
+      // resposta pode ter gravado, e repetir o mesmo lançamento conclui sem duplicar.
       definirAviso(
         codigo === 'conflito_idempotencia'
           ? 'Este lançamento já foi recebido antes com conteúdo diferente. Confira a lista antes de lançar de novo.'
           : codigo === 'sem_permissao'
             ? 'Sua conta não pode registrar despesas.'
-            : 'A despesa não foi salva. Nada foi registrado como concluído; se quiser, tente de novo este mesmo lançamento.',
+            : codigo === 'entrada_invalida'
+              ? 'O arquivo não é um JPEG, PNG, WebP ou PDF válido, ou algum campo está incompleto. A despesa não foi registrada; confira e envie de novo.'
+              : codigo === 'conflito'
+                ? 'Este lançamento já tem outro comprovante guardado. Confira a lista antes de lançar de novo.'
+                : 'Não foi possível confirmar se a despesa e o comprovante foram gravados. Tente de novo este mesmo lançamento, com o mesmo arquivo: nada será duplicado.',
       );
-      definirPodeRepetir(codigo !== 'sem_permissao');
+      definirPodeRepetir(
+        !['sem_permissao', 'entrada_invalida', 'conflito', 'conflito_idempotencia'].includes(
+          codigo,
+        ),
+      );
     } finally {
       emCurso.current = false;
       if (vivo.current) definirGravando(false);

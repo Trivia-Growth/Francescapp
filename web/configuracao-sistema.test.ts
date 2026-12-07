@@ -423,6 +423,40 @@ it('releitura antiga que chega por último não regride a versão gravada de out
   }
 });
 
+// Item 35, defeito A2: o campo numérico do navegador descartava a vírgula e "7,5" era
+// gravado como 75. O campo é texto, e decimal numa chave com faixa é recusado junto a ele.
+it('decimal numa regra inteira é recusado junto ao campo, sem virar outro número', async () => {
+  const raiz = document.createElement('div');
+  document.body.append(raiz);
+  const listar = vi.fn(
+    async (): Promise<ConfiguracaoSistema[]> => [
+      { ...ajuste, tipo: 'numero', valor: 7, minimo: 1, maximo: 90 },
+    ],
+  );
+  const gravar = vi.fn();
+  const desmontar = montarConfiguracaoSistema(raiz, { listar, gravar });
+  try {
+    await vi.waitFor(() => expect(raiz.querySelector('input')?.value).toBe('7'));
+    const campo = raiz.querySelector('input');
+    const formulario = raiz.querySelector('form');
+    if (!campo || !formulario) throw new Error('Formulário não montado');
+    expect(campo.type).not.toBe('number');
+    for (const valor of ['7,5', '1.000', '1e1', '0x1F']) {
+      fireEvent.input(campo, { target: { value: valor } });
+      expect(campo.value).toBe(valor);
+      fireEvent.submit(formulario);
+      await vi.waitFor(() => {
+        expect(raiz.textContent).toContain('Use um número inteiro, sem vírgula.');
+        expect(document.activeElement).toBe(campo);
+      });
+    }
+    expect(gravar).not.toHaveBeenCalled();
+  } finally {
+    desmontar();
+    raiz.remove();
+  }
+});
+
 // Caderno v2, ADM-04: chegando por "Ajustar regra", a Configuração abre com o foco no ajuste
 // da regra de atenção, em vez do topo de mais de 90 ajustes.
 it('abre com foco no ajuste pedido, uma vez só', async () => {

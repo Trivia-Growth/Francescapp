@@ -252,7 +252,7 @@ test('trocar de aba com a despesa em envio não perde o aviso nem muda o lançam
     'true',
   );
   recusarEnvio();
-  await expect(painel).toContainText('A despesa não foi salva.');
+  await expect(painel).toContainText('Não foi possível confirmar se a despesa');
   await expect(painel.getByRole('tab', { name: 'Apuração' })).toBeEnabled();
   await painel.getByRole('button', { name: 'Tentar de novo este mesmo lançamento' }).click();
   await expect.poll(() => envios.length).toBe(2);

@@ -402,7 +402,9 @@ describe('falha de persistência na despesa na interface (tarefa 2.7)', () => {
       ) as unknown as ServicoFinanceiro['registrarDespesa'];
     const { raiz, formulario } = await prepararDespesa(registrarDespesa);
     formulario.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
-    await vi.waitFor(() => expect(raiz.textContent).toContain('A despesa não foi salva.'));
+    await vi.waitFor(() =>
+      expect(raiz.textContent).toContain('Não foi possível confirmar se a despesa'),
+    );
     expect(raiz.textContent).not.toContain('Despesa registrada');
     // Uma única tentativa: a tela não reenvia por conta própria.
     await new Promise((resolve) => setTimeout(resolve, 20));
@@ -447,6 +449,88 @@ describe('falha de persistência na despesa na interface (tarefa 2.7)', () => {
     expect(raiz.textContent).toContain('Registrando despesa…');
     expect(raiz.textContent).not.toContain('Apurar período');
     liberar(undefined);
+  });
+
+  // Item 35, A4: a despesa ficava gravada com o comprovante recusado, a tela dizia que não
+  // tinha salvo e repetir dava 409. Agora o arquivo segue no mesmo pedido do lançamento.
+  it('lançamento e comprovante vão num pedido só, sem segundo envio', async () => {
+    const registrarDespesa = vi.fn(async () => ({}) as never);
+    const { raiz, formulario, servico } = await prepararDespesa(
+      registrarDespesa as unknown as ServicoFinanceiro['registrarDespesa'],
+    );
+    formulario.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+    await vi.waitFor(() =>
+      expect(raiz.textContent).toContain('Despesa registrada com o comprovante.'),
+    );
+    const [entrada] = registrarDespesa.mock.calls[0] as unknown as [Record<string, unknown>];
+    expect(entrada.arquivo_base64).toBe('JVBERg==');
+    expect(servico.enviarComprovante).not.toHaveBeenCalled();
+  });
+
+  it('arquivo recusado diz que nada foi registrado e não oferece repetir o mesmo', async () => {
+    const registrarDespesa = vi
+      .fn()
+      .mockRejectedValue(
+        new FalhaApi('entrada_invalida', 422),
+      ) as unknown as ServicoFinanceiro['registrarDespesa'];
+    const { raiz, formulario } = await prepararDespesa(registrarDespesa);
+    formulario.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+    await vi.waitFor(() => expect(raiz.textContent).toContain('A despesa não foi registrada'));
+    expect(botao(raiz, 'Tentar de novo este mesmo lançamento').hidden).toBe(true);
+  });
+
+  it('comprovante que não abre pode ser enviado de novo pela própria despesa', async () => {
+    const raiz = document.createElement('div');
+    const linha = {
+      despesa_id: '0e000000-0000-4000-8000-000000000001',
+      paciente_id: caso,
+      descricao: 'Material fictício',
+      valor_centavos: 2000,
+      data: '2026-12-05',
+      responsavel_usuario_id: profissional,
+      autorizacao: 'Autorização fictícia',
+      autor_usuario_id: profissional,
+      registrado_em: '2026-12-05T12:00:00.000Z',
+      versao: 1,
+      retificacao_de_versao: null,
+      motivo_retificacao: null,
+      tem_comprovante: true,
+    };
+    const enviarComprovante = vi.fn(async () => {});
+    const servico = servicoFalso({
+      listarDespesas: vi.fn(async () => [linha]) as never,
+      baixarComprovante: vi.fn(async () => {
+        throw new FalhaApi('servico_indisponivel', 503);
+      }) as never,
+      enviarComprovante: enviarComprovante as never,
+    });
+    montarFinanceiro(raiz, servico, { casoPadrao: caso });
+    abrirAba(raiz, 'Despesas do caso');
+    fireEvent.click(botao(raiz, 'Consultar despesas'));
+    await vi.waitFor(() => expect(raiz.textContent).toContain('Material fictício'));
+    fireEvent.click(botao(raiz, 'Abrir comprovante'));
+    await vi.waitFor(() => expect(raiz.textContent).toContain('envie-o abaixo'));
+    const entrada = [...raiz.querySelectorAll<HTMLInputElement>('input[type="file"]')].find(
+      (item) =>
+        raiz.querySelector(`label[for="${item.id}"]`)?.textContent?.startsWith('Comprovante desta'),
+    );
+    if (!entrada) throw new Error('Campo de reenvio ausente.');
+    const bytes = new Uint8Array([0x25, 0x50, 0x44, 0x46]);
+    const ficheiro = {
+      name: 'comprovante-ficticio.pdf',
+      type: 'application/pdf',
+      size: bytes.byteLength,
+      arrayBuffer: async () => bytes.buffer,
+    } as unknown as File;
+    Object.defineProperty(entrada, 'files', { value: [ficheiro], configurable: true });
+    fireEvent.click(botao(raiz, 'Enviar comprovante'));
+    await vi.waitFor(() => expect(raiz.textContent).toContain('Comprovante enviado.'));
+    expect(enviarComprovante).toHaveBeenCalledWith(
+      caso,
+      linha.despesa_id,
+      { arquivo_base64: 'JVBERg==', mime_type: 'application/pdf', tamanho_bytes: 4 },
+      expect.any(String),
+    );
   });
 
   it('sem_permissao não oferece repetição', async () => {

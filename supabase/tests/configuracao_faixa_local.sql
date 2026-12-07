@@ -106,6 +106,18 @@ begin
  exception when invalid_parameter_value then
   if sqlerrm <> 'ENTRADA_INVALIDA' then raise; end if;
  end;
+ -- Item 35, defeito A2: decimal DENTRO da faixa também é recusado. A tela mandava 75 por
+ -- "7,5"; mandando 7.5, o banco não pode aceitar nem arredondar.
+ begin
+  r:=api.configuracao_sistema_privado(public.assinar_anamnese_fixture(
+    jsonb_build_object('request_id',gen_random_uuid(),'configuracao_chave','ffcm.transcricao.duracao_maxima_segundos',
+     'valor',7.5,'versao_esperada',versao_duracao+1,
+     'chave_idempotencia','duracao-decimal','digest_idempotencia',repeat('g',43),'auditoria_id',gen_random_uuid()),
+    'api.gravar_configuracao_sistema',administrador,sessao_admin));
+  raise exception 'VALOR_DECIMAL_ACEITO: %',r;
+ exception when invalid_parameter_value then
+  if sqlerrm <> 'ENTRADA_INVALIDA' then raise; end if;
+ end;
  -- O valor anterior permanece vigente depois da recusa.
  if not exists(select 1 from identidade.configuracao_sistema
    where chave='ffcm.transcricao.duracao_maxima_segundos' and valor='120'::jsonb) then

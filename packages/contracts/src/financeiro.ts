@@ -110,6 +110,17 @@ export const comprovanteDespesaSchema = z
   })
   .strict();
 
+/** Bytes do comprovante em base64, com o teto do balde. */
+const arquivoBase64ComprovanteSchema = z
+  .string()
+  .min(1)
+  .max(Math.ceil(TAMANHO_MAXIMO_COMPROVANTE_BYTES / 3) * 4)
+  .regex(/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/);
+
+/** `arquivo_base64` leva os bytes junto do lançamento (item 35, defeito A4): o servidor confere
+ * assinatura, tamanho e digest contra `comprovante` ANTES de gravar, então um arquivo recusado
+ * não deixa despesa órfã, e repetir o mesmo pedido conclui o envio sem duplicar nada. É
+ * opcional só para a transição; sem ele vale o envio em dois passos. */
 export const registrarDespesaSchema = z
   .object({
     despesa_id: uuidSchema,
@@ -120,6 +131,7 @@ export const registrarDespesaSchema = z
     responsavel_usuario_id: uuidSchema,
     autorizacao: z.string().trim().min(1).max(512),
     comprovante: comprovanteDespesaSchema,
+    arquivo_base64: arquivoBase64ComprovanteSchema.optional(),
   })
   .strict();
 export type RegistrarDespesa = z.infer<typeof registrarDespesaSchema>;
@@ -347,11 +359,7 @@ export type CatalogoFinanceiro = z.infer<typeof catalogoFinanceiroSchema>;
  * e do CHECK da tabela, conferido aqui só para recusar o corpo antes de decodificá-lo. */
 export const envioComprovanteSchema = z
   .object({
-    arquivo_base64: z
-      .string()
-      .min(1)
-      .max(Math.ceil(TAMANHO_MAXIMO_COMPROVANTE_BYTES / 3) * 4)
-      .regex(/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/),
+    arquivo_base64: arquivoBase64ComprovanteSchema,
     mime_type: z.enum(MIMES_COMPROVANTE),
     tamanho_bytes: z.number().int().positive().max(TAMANHO_MAXIMO_COMPROVANTE_BYTES),
   })
