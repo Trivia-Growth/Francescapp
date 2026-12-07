@@ -1,7 +1,7 @@
 # Estado do espelho institucional da Agenda
 
-A fatia 1 tem base `16afa6a8` e PR draft #333. O consentimento institucional usa a sessão da Administradora e fixa o subject da conta agenda@. O painel em Configuração do sistema inicia e consulta somente a conexão institucional.
+A Fase 1 do item 38 tem base `16afa6a8` de `origin/main` e PR draft #333. Consentimento da Administradora, fila privada, Cron, alta e baixa de eventos, retirada seletiva e restauração da ACL institucional estão no PR. O título usa o nome de preferência ou cadastrado. A descrição usa modalidade quando existe e mantém o campo livre de local no FFCMApp.
 
-Última tarefa concluída: 1.3. `agenda_espelho_producao.sql` confirmou sessão positiva e negativa, replay, identidade institucional fixa e gravação/renovação no Vault real do contêiner local. `agenda-google-conexao-handler.test.ts` provou identificação assinada da conta esperada, rejeição de conta ou escopo incorreto e perda de autorização após troca. Próximo passo de registro é o despacho da Edge e Cron.
+A tarefa 1.4 foi concluída. `pnpm run verificar:banco` cobre o banco restaurado localmente, com `AGENDA_ESPELHO_AUTORIZACAO_OK`, `AGENDA_ESPELHO_FILA_OK`, `AGENDA_ESPELHO_REVOGACAO_OK` e `AGENDA_ESPELHO_CONCORRENCIA_OK`. Os quatro arquivos Vitest afetados passaram com 14 testes, incluindo respostas perdidas do Google simulado, IDs estáveis, ACL individual e OAuth. O `deno check` de `agenda-google/index.ts` passou e a Edge local retornou 404 sem chave aceita nos dois caminhos prefixados do despacho.
 
-A coordenação fará a revisão independente sobre o SHA da implementação. A Fase 2 espera a decisão de origem no item 42 e a prova real exige merge e autorização posterior.
+A coordenação fará a revisão independente de padrões, spec, Google e dados de saúde. Confirmar numeração das migrations no merge. A prova real com agenda@ exige autorização explícita depois do merge, inclusive para credenciais, grants e dados fictícios. O PR segue em draft. Importação aguarda origem no item 42. Nenhum acesso ao Google real nem a produção.
