@@ -11,6 +11,9 @@
 /** Endereço do worker. É também o endereço que a reversão sobrescreve (tarefa 1.6). */
 export const ENDERECO_WORKER = '/sw.js';
 
+/** Preferência do navegador, sem identificação nem conteúdo de sessão (FR-071). */
+export const PREFERENCIA_AVISO_INSTALACAO = 'ffcm:instalacao:dispensado';
+
 /**
  * Chaves que sobrevivem ao encerramento de sessão em `localStorage`.
  *
@@ -144,7 +147,8 @@ function chavesDe(armazenamento: Storage): string[] {
 
 /**
  * Apaga o que a aplicação mantém no aparelho: `sessionStorage` inteiro, `localStorage` menos os
- * marcadores de `PREFIXOS_PRESERVADOS`, todos os caches da origem e todos os bancos IndexedDB.
+ * marcadores de `PREFIXOS_PRESERVADOS` e a preferência de instalação, todos os caches da origem
+ * e todos os bancos IndexedDB.
  *
  * Cada parte falha fechada e isolada: um armazenamento indisponível não impede a limpeza dos
  * outros. O relatório diz o que foi efetivamente limpo, e é o que os testes conferem.
@@ -169,7 +173,10 @@ export async function limparAparelho(
     const local = janela.localStorage;
     if (local) {
       for (const chave of chavesDe(local)) {
-        if (PREFIXOS_PRESERVADOS.some((prefixo) => chave.startsWith(prefixo)))
+        if (
+          chave === PREFERENCIA_AVISO_INSTALACAO ||
+          PREFIXOS_PRESERVADOS.some((prefixo) => chave.startsWith(prefixo))
+        )
           relatorio.preservadas.push(chave);
         else local.removeItem(chave);
       }

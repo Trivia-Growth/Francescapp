@@ -2,10 +2,11 @@ import { AcolhimentoInstitucional } from './acolhimento-institucional.tsx';
 import { useEffect, useRef, useState } from 'react';
 import type { ItemComoFunciona } from '../packages/contracts/src/regras-atendimento.ts';
 import type { ServicoRegrasAtendimento } from './servico-regras-atendimento-http.ts';
-import { Botao } from './componentes/ui/botao.js';
+import { Botao, classesBotao } from './componentes/ui/botao.js';
 import { Superficie } from './componentes/ui/superficie.js';
 import { MolduraTela } from './telas/moldura-tela.js';
 import { pedirReaberturaDoTour, useTourDisponivel } from './tour-estado.js';
+import { ROTA_INSTALACAO } from './instalacao.js';
 
 const formatadorData = new Intl.DateTimeFormat('pt-BR', {
   dateStyle: 'long',
@@ -124,6 +125,9 @@ export function TelaRegrasAtendimento({
       }
       acao={
         <div className="flex flex-wrap gap-2">
+          <a href={ROTA_INSTALACAO} className={classesBotao({ peso: 'secundario' })}>
+            Instalar o app
+          </a>
           {acolhimento.length > 0 && regras.length > 0 ? (
             <Botao aoAtivar={() => ajuda.current?.focus()}>Ir para regras e canais de ajuda</Botao>
           ) : null}
