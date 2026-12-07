@@ -4,15 +4,15 @@
 
 ## Onde está
 
-Especificação validada. O banco está pronto e provado (grupo 1). Faltam a Edge e o front.
+Especificação validada. Banco (grupo 1) e Edge (grupo 2) prontos e testados. Falta o front.
 
 ## Última tarefa concluída
 
-- `tasks.md` 1.3: `tela_lista_producao.sql` com exit 0 (`TL_PERFIS_E_PARIDADE_OK`, `TL_NEGATIVOS_OK`, `TL_PRIVILEGIOS_OK`).
+- `tasks.md` 2.3: Vitest da tela com 5/5 e rota rica sem regressão (33/33). Antes, 1.3: `tela_lista_producao.sql` com exit 0 (`TL_PERFIS_E_PARIDADE_OK`, `TL_NEGATIVOS_OK`, `TL_PRIVILEGIOS_OK`).
 
 ## Próximo passo
 
-- Grupo 2 (Edge e contrato).
+- Grupo 3 (front).
 
 ## Bloqueadores
 

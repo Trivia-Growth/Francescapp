@@ -22,9 +22,15 @@ Skills: `supabase-postgres-best-practices`, `security-best-practices`, `security
 
 ## 2. Edge e contrato
 
-- [ ] 2.1 Contrato `packages/contracts/src/tela-lista.ts`.
-- [ ] 2.2 Rota `POST /api/telas/lista` no domínio `telas`, com projeção e decifra compartilhadas com a rota rica.
-- [ ] 2.3 Testes da rota.
+- [x] 2.1 Contrato `packages/contracts/src/tela-lista.ts` (consulta sem busca, motivo ou cursor; blocos; `agenda`) e `tela-lista-caminhos.ts`.
+- [x] 2.2 Rota `POST /api/telas/lista` no domínio `telas`, que a encaminha à composição de pacientes (rota `tela-lista`, mesma autenticação e cofre da rota rica, atrás de `FFCM_LISTA_CASOS_RICA` e `ffcm.pacientes.ativo`). `consultarTelaLista` faz uma RPC, decifra a página e projeta os itens com `projetarItens`, extraído da rota rica. Tabela de encaminhamento sob o prefixo `/api/telas/*`, sem regra nova na Netlify.
+- [x] 2.3 `tela-lista.test.ts`, 5 testes:
+  - uma RPC com os dois atestados; página decifrada, enriquecida e com etapas; cursor selado; resumo e distribuição;
+  - 404, 401 e 403;
+  - 422 para busca e cursor, e 403 para filtro de Administradora, sem RPC;
+  - bloco com erro isolado e `agenda: consultar`;
+  - responsável para o Profissional e `request_id` divergente derrubam o pedido.
+  - `lista-casos.test.ts` e `encaminhamento-api.test.ts` passam sem mudança: 33 testes.
 
 ## 3. Front
 
