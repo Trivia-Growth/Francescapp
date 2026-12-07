@@ -63,6 +63,9 @@ grant execute on function auth_privado.uid(), auth_privado.jwt(), auth_privado.s
 create table identidade.inscricao_aparelho (
   id uuid primary key default gen_random_uuid(),
   usuario_id uuid not null references public.usuario (id) on delete no action,
+  -- A inscrição vale enquanto a sessão que a criou valer: sessão encerrada, revogada ou vencida
+  -- não recebe nada e a inscrição sai na varredura (troca de conta sem "Sair" no mesmo aparelho).
+  sessao_id uuid not null,
   endpoint text not null unique check (length(endpoint) <= 1024 and endpoint ~ (
     '^https://(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|web\.push\.apple\.com'
     || '|[a-z0-9-]{1,63}\.notify\.windows\.com)/[A-Za-z0-9._~:/?&=%+-]+$')),
@@ -124,7 +127,7 @@ grant usage on schema api, public, identidade, operacao, auditoria, auth_privado
 grant create on schema api to ffcmapp_avisos_aparelho_api_owner;
 grant execute on function auth_privado.uid(), auth_privado.jwt(), auth_privado.sessoes(),
   bloqueios_auth.travar(uuid, uuid) to ffcmapp_avisos_aparelho_api_owner;
-grant select, insert, update (p256dh, segredo), delete on identidade.inscricao_aparelho
+grant select, insert, update (sessao_id, p256dh, segredo), delete on identidade.inscricao_aparelho
   to ffcmapp_avisos_aparelho_api_owner;
 grant select (id, perfil, ativo) on public.usuario to ffcmapp_avisos_aparelho_api_owner;
 grant select (chave, valor) on identidade.configuracao_sistema to ffcmapp_avisos_aparelho_api_owner;
@@ -287,6 +290,17 @@ $$;
 revoke all on function identidade.inscricao_aparelho_liberar(text, uuid) from public, anon, authenticated, service_role;
 grant execute on function identidade.inscricao_aparelho_liberar(text, uuid) to ffcmapp_avisos_aparelho_api_owner;
 
+-- Sessão ainda vigente: existe no Auth, não venceu e não foi revogada nem encerrada no app.
+create function identidade.sessao_aparelho_vigente(p_sessao uuid, p_usuario uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from auth.sessions s where s.id = p_sessao and s.user_id = p_usuario
+      and (s.not_after is null or s.not_after > clock_timestamp()))
+    and not exists (select 1 from identidade.sessao x where x.session_id = p_sessao
+      and (x.revogada_em is not null or x.encerrada_em is not null))
+$$;
+revoke all on function identidade.sessao_aparelho_vigente(uuid, uuid) from public, anon, authenticated, service_role;
+grant execute on function identidade.sessao_aparelho_vigente(uuid, uuid) to ffcmapp_avisos_aparelho_owner;
+
 set local role ffcmapp_avisos_aparelho_owner;
 
 -- Perfil que pode receber cada tipo. Fonte única para enfileirar e para enviar.
@@ -431,10 +445,16 @@ end $$;
 -- que passou a pedir atenção. Na primeira observação de um caso, só registra o estado.
 create function operacao.avisos_aparelho_varrer() returns void
 language plpgsql security definer set search_path = '' set row_security = on as $$
-declare limite integer; caso record; pedem_atencao uuid[];
+declare limite integer; caso record; lote uuid[]; pedem_atencao uuid[] := '{}';
 begin
   delete from operacao.aviso_aparelho_fila where criado_em < clock_timestamp() - interval '7 days';
-  if not operacao.avisos_aparelho_ligado('{}') then return; end if;
+  delete from identidade.inscricao_aparelho i
+    where not identidade.sessao_aparelho_vigente(i.sessao_id, i.usuario_id);
+  if not operacao.avisos_aparelho_ligado('{}') then
+    -- Desligado, o estado de atenção envelhece; ao religar, recomeça sem avisar o acumulado.
+    delete from operacao.aviso_aparelho_atencao;
+    return;
+  end if;
 
   select sum((c.valor #>> '{}')::integer) into limite from identidade.configuracao_sistema c
     where c.chave in ('ffcm.turno.duracao_padrao_minutos', 'ffcm.turno.tolerancia_atraso_minutos')
@@ -448,10 +468,18 @@ begin
       and t.aberto_em > clock_timestamp() - interval '3 days';
   end if;
 
-  select coalesce(array_agg((m->>'paciente_id')::uuid), '{}') into pedem_atencao
-  from jsonb_array_elements(operacao.motivos_atencao_casos(array(
-    select distinct on (s.paciente_id) s.paciente_id from cadastro.acompanhamento_caso s
-    order by s.paciente_id, s.versao desc))) m;
+  -- Só casos ativos, em lotes do tamanho que a regra aceita.
+  for lote in
+    select array_agg(a.paciente_id) from (
+      select v.paciente_id, (row_number() over (order by v.paciente_id) - 1) / 2000 as grupo
+      from (select distinct on (x.paciente_id) x.paciente_id, x.situacao from cadastro.acompanhamento_caso x
+        order by x.paciente_id, x.versao desc) v
+      where v.situacao not in ('encerrado', 'transferido')) a
+    group by a.grupo
+  loop
+    pedem_atencao := pedem_atencao || array(select (m->>'paciente_id')::uuid
+      from jsonb_array_elements(operacao.motivos_atencao_casos(lote)) m);
+  end loop;
   for caso in
     select s.paciente_id, s.paciente_id = any (pedem_atencao) as agora, e.em_atencao as antes
     from (select distinct on (x.paciente_id) x.paciente_id, x.situacao from cadastro.acompanhamento_caso x
@@ -504,6 +532,7 @@ language sql volatile security definer set search_path = '' set row_security = o
   from marcados m
   join public.usuario u on u.id = m.usuario_id and u.ativo and u.perfil = operacao.avisos_aparelho_perfil(m.tipo)
   join identidade.inscricao_aparelho i on i.usuario_id = m.usuario_id
+    and identidade.sessao_aparelho_vigente(i.sessao_id, i.usuario_id)
   where operacao.avisos_aparelho_ligado('{}')
     and (m.paciente_id is null or exists (select 1 from cadastro.acesso_paciente a
       where a.paciente_id = m.paciente_id and a.usuario_id = m.usuario_id and a.revogada_em is null))
@@ -583,9 +612,10 @@ begin
     if p_acao = 'inscrever' then
       if not ligado then erro := 'nao_encontrado'; exit autorizar; end if;
       perform identidade.inscricao_aparelho_liberar(destino, ator);
-      insert into identidade.inscricao_aparelho (usuario_id, endpoint, p256dh, segredo)
-        values (ator, destino, p_inscricao->>'p256dh', p_inscricao->>'segredo')
-        on conflict (endpoint) do update set p256dh = excluded.p256dh, segredo = excluded.segredo
+      insert into identidade.inscricao_aparelho (usuario_id, sessao_id, endpoint, p256dh, segredo)
+        values (ator, p_sessao_id, destino, p_inscricao->>'p256dh', p_inscricao->>'segredo')
+        on conflict (endpoint) do update set sessao_id = excluded.sessao_id, p256dh = excluded.p256dh,
+          segredo = excluded.segredo
           where inscricao_aparelho.usuario_id = excluded.usuario_id;
       -- Até 10 aparelhos por pessoa: o mais antigo sai.
       delete from identidade.inscricao_aparelho where id in (

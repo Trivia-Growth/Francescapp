@@ -182,7 +182,7 @@ export async function enviarPush(
     const resposta = await buscar(endpoint, {
       method: 'POST',
       redirect: 'manual',
-      signal: AbortSignal.timeout(10_000),
+      signal: AbortSignal.timeout(5_000),
       headers: {
         Authorization: autorizacao,
         'Content-Encoding': 'aes128gcm',

@@ -42,6 +42,20 @@ begin
   return r;
 end $$;
 
+-- Admite uma sessão nova (a da fixture pode estar encerrada no app) e deixa os claims ativos.
+create function pg_temp.entrar(ator uuid, metodo text) returns uuid language plpgsql as $$
+declare sid uuid := gen_random_uuid(); resposta jsonb;
+begin
+  insert into auth.sessions values (sid, ator, null);
+  perform public.acessos_claims_fixture(ator, sid, metodo);
+  set local role authenticated;
+  resposta := case when metodo = 'password' then api.admitir_sessao_interna_nativa(gen_random_uuid())
+    else api.admitir_sessao_nativa(gen_random_uuid()) end;
+  reset role;
+  if resposta#>>'{usuario,id}' is distinct from ator::text then raise exception 'FIXTURE_SEM_SESSAO: %', resposta; end if;
+  return sid;
+end $$;
+
 create function pg_temp.inscricao(endpoint text) returns jsonb language sql as $$
   select jsonb_build_object('endpoint', endpoint, 'p256dh', 'B' || repeat('A', 86), 'segredo', repeat('Q', 22))
 $$;
@@ -81,11 +95,15 @@ declare
   tarefa uuid := gen_random_uuid(); versao_tarefa integer := 3; vencidas uuid[];
   auditoria uuid; r jsonb; item jsonb; tabela text;
 begin
-  select usuario_id, sid into strict cm, sid_cm from acessos_contas_fixture where funcao = 'case_manager' and metodo = 'interno';
-  select usuario_id, sid into strict prof, sid_prof from acessos_contas_fixture where funcao = 'profissional' and metodo = 'interno';
-  select usuario_id, sid into strict familia, sid_familia from acessos_contas_fixture where funcao = 'familia' and metodo = 'interno';
-  select usuario_id, sid into strict outra_familia, sid_outra from acessos_contas_fixture
+  select usuario_id into strict cm from acessos_contas_fixture where funcao = 'case_manager' and metodo = 'interno';
+  select usuario_id into strict prof from acessos_contas_fixture where funcao = 'profissional' and metodo = 'interno';
+  select usuario_id into strict familia from acessos_contas_fixture where funcao = 'familia' and metodo = 'interno';
+  select usuario_id into strict outra_familia from acessos_contas_fixture
     where funcao = 'familia' and metodo = 'google_workspace';
+  sid_cm := pg_temp.entrar(cm, 'password');
+  sid_prof := pg_temp.entrar(prof, 'password');
+  sid_familia := pg_temp.entrar(familia, 'password');
+  sid_outra := pg_temp.entrar(outra_familia, 'oauth');
 
   -- ACL: nada direto para os papéis da aplicação; executor só reserva e limpa; owner sem membros.
   foreach tabela in array array['identidade.inscricao_aparelho', 'operacao.aviso_aparelho_fila',
@@ -185,8 +203,8 @@ begin
   then reset role; raise exception 'RLS_INSCRICAO_ALHEIA_VISIVEL'; end if;
   delete from identidade.inscricao_aparelho where endpoint = e_cm;
   begin
-    insert into identidade.inscricao_aparelho (usuario_id, endpoint, p256dh, segredo)
-      values (cm, 'https://fcm.googleapis.com/fcm/send/forjado', 'B' || repeat('A', 86), repeat('Q', 22));
+    insert into identidade.inscricao_aparelho (usuario_id, sessao_id, endpoint, p256dh, segredo)
+      values (cm, sid_cm, 'https://fcm.googleapis.com/fcm/send/forjado', 'B' || repeat('A', 86), repeat('Q', 22));
     reset role;
     raise exception 'RLS_INSCREVEU_EM_NOME_DE_OUTRO';
   exception when insufficient_privilege then null;
@@ -351,6 +369,16 @@ begin
   then raise exception 'RESERVA_DESTINO: %', r; end if;
   -- Reservado sai da fila: a segunda reserva vem vazia.
   if pg_temp.reservar() <> '[]'::jsonb then raise exception 'RESERVA_REPETIU'; end if;
+  -- Sessão vencida de quem se inscreveu: o aviso não é entregue naquele aparelho.
+  insert into cadastro.diario_registro (id, paciente_id, tipo, autor_usuario_id) values
+    (gen_random_uuid(), caso, 'relato_familiar', familia) returning id into relato;
+  insert into cadastro.diario_registro_versao
+    (id, diario_registro_id, versao, estado, audiencia, conteudo_cifrado, criado_por_usuario_id)
+    values (gen_random_uuid(), relato, 1, 'publicado', 'equipe', envelope, familia);
+  update auth.sessions set not_after = clock_timestamp() - interval '1 minute' where id = sid_cm;
+  r := pg_temp.reservar();
+  update auth.sessions set not_after = null where id = sid_cm;
+  if r <> '[]'::jsonb or pg_temp.fila(cm) <> '{}' then raise exception 'SESSAO_VENCIDA_RECEBEU: %', r; end if;
   -- O executor não lê a fila nem as inscrições por fora das funções.
   begin
     set local role ffcmapp_avisos_aparelho_executor;
@@ -387,6 +415,14 @@ begin
   if r is distinct from '{"ativo":true,"inscrito":false}'
     or exists (select 1 from identidade.inscricao_aparelho where endpoint = e_familia)
   then raise exception 'REMOVER_FALHOU'; end if;
+
+  -- Sessão encerrada: a varredura tira a inscrição feita por ela.
+  update auth.sessions set not_after = clock_timestamp() - interval '1 minute' where id = sid_admin;
+  perform operacao.avisos_aparelho_varrer();
+  update auth.sessions set not_after = null where id = sid_admin;
+  if exists (select 1 from identidade.inscricao_aparelho where usuario_id = admin)
+    or not exists (select 1 from identidade.inscricao_aparelho where usuario_id = prof)
+  then raise exception 'SESSAO_ENCERRADA_MANTEVE_INSCRICAO'; end if;
 
   -- Conta desativada perde os aparelhos e o que estiver na fila.
   versao_tarefa := versao_tarefa + 1;

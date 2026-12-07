@@ -17,7 +17,7 @@
 - [x] 3.4 Playwright `scripts/prova-celular/avisos-aparelho.pw.ts` com push simulado; capturas 390/1440.
 
 ## 4. Fechamento
-- [ ] 4.1 Revisão independente de privacidade.
+- [x] 4.1 Revisão independente de privacidade (achados e tratamento em `estado.md`).
 - [ ] 4.2 `verificar:ativacao` e "Como testar" na ativação do PR.
 - [ ] 4.3 Quando o PR #299 (atualização do PWA) entrar, integrar a main e conferir `sw.js`.
 - [ ] 4.4 Quando o PR #300 (tarefas por conta) entrar, trocar o dublê da prova SQL pela migration dele.

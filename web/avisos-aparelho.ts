@@ -21,7 +21,9 @@ export type AmbienteAvisos = Readonly<{
         requestPermission(): Promise<NotificationPermission>;
       }
     | undefined;
-  registro: () => Promise<ServiceWorkerRegistration | undefined>;
+  /** Registro do worker. `esperar` aguarda a ativação por no máximo 5 s; sem ele, só devolve o
+   * que já existe. Nunca fica pendente para sempre (o `ready` fica, sem worker ativo). */
+  registro: (esperar: boolean) => Promise<ServiceWorkerRegistration | undefined>;
   armazenamento: Pick<Storage, 'getItem' | 'setItem'> | undefined;
 }>;
 
@@ -37,7 +39,14 @@ function ambientePadrao(): AmbienteAvisos {
   return {
     notificacao:
       janela.Notification && 'PushManager' in janela && container ? janela.Notification : undefined,
-    registro: async () => (container ? await container.ready : undefined),
+    registro: async (esperar) => {
+      if (!container) return undefined;
+      if (!esperar) return (await container.getRegistration()) ?? undefined;
+      return Promise.race([
+        container.ready,
+        new Promise<undefined>((resolver) => setTimeout(() => resolver(undefined), 5_000)),
+      ]);
+    },
     armazenamento,
   };
 }
@@ -62,7 +71,7 @@ export async function situacaoConvite(
   const notificacao = ambiente.notificacao;
   if (!notificacao) return 'indisponivel';
   if (notificacao.permission === 'denied') return 'dispensado';
-  const registro = await ambiente.registro().catch(() => undefined);
+  const registro = await ambiente.registro(true).catch(() => undefined);
   if (!registro?.pushManager) return 'indisponivel';
   const inscricao = await registro.pushManager.getSubscription().catch(() => null);
   const estado = await servico(
@@ -82,19 +91,27 @@ function chaveDoServidor(base64url: string): Uint8Array<ArrayBuffer> {
   return Uint8Array.from(binario, (letra) => letra.charCodeAt(0));
 }
 
+function mesmosBytes(a: Uint8Array, b: Uint8Array): boolean {
+  return a.length === b.length && a.every((byte, i) => byte === b[i]);
+}
+
 async function inscrever(
   servico: ServicoAvisosAparelho,
   chavePublica: string,
   registro: ServiceWorkerRegistration,
   sinal?: AbortSignal,
 ): Promise<void> {
-  const atual = await registro.pushManager.getSubscription();
+  const chave = chaveDoServidor(chavePublica);
+  let atual = await registro.pushManager.getSubscription();
+  // Inscrição feita com outra chave do servidor (par VAPID trocado) não recebe mais nada.
+  const anterior = atual?.options?.applicationServerKey;
+  if (atual && anterior && !mesmosBytes(new Uint8Array(anterior), chave)) {
+    await atual.unsubscribe().catch(() => false);
+    atual = null;
+  }
   const inscricao =
     atual ??
-    (await registro.pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: chaveDoServidor(chavePublica),
-    }));
+    (await registro.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: chave }));
   const json = inscricao.toJSON();
   const p256dh = json.keys?.p256dh;
   const segredo = json.keys?.auth;
@@ -119,7 +136,7 @@ export async function ativarAvisos(
     return 'recusado';
   }
   try {
-    const registro = await ambiente.registro();
+    const registro = await ambiente.registro(true);
     if (!registro?.pushManager) return 'falhou';
     const estado = await servico({ acao: 'consultar' });
     if (!estado.ativo || !estado.chave_publica) return 'falhou';
@@ -148,14 +165,21 @@ export async function sairDoAparelho(
   ambiente: AmbienteAvisos = ambientePadrao(),
 ): Promise<void> {
   if (!ambiente.notificacao) return;
-  const registro = await ambiente.registro().catch(() => undefined);
-  const inscricao = await registro?.pushManager?.getSubscription().catch(() => null);
-  if (!inscricao) return;
-  await servico(
-    { acao: 'remover', endpoint: inscricao.endpoint },
-    AbortSignal.timeout(2_500),
-  ).catch(() => undefined);
-  await inscricao.unsubscribe().catch(() => false);
+  const desligar = async () => {
+    const registro = await ambiente.registro(false).catch(() => undefined);
+    const inscricao = await registro?.pushManager?.getSubscription().catch(() => null);
+    if (!inscricao) return;
+    await servico(
+      { acao: 'remover', endpoint: inscricao.endpoint },
+      AbortSignal.timeout(2_500),
+    ).catch(() => undefined);
+    await inscricao.unsubscribe().catch(() => false);
+  };
+  // A saída nunca espera o push além de 3 s: encerrar a sessão vem primeiro.
+  await Promise.race([
+    desligar().catch(() => undefined),
+    new Promise<void>((resolver) => setTimeout(resolver, 3_000)),
+  ]);
 }
 
 const ROTA_AVISO = /^#(home|paciente\/[0-9a-f-]{36}\/[a-z-]{1,24}(\/[0-9a-f-]{36})?)$/;

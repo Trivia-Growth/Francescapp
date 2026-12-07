@@ -15,9 +15,20 @@ Fatia completa no código, base `68b1d217` de `origin/main`: banco (inscrição,
   - Vitest: `supabase/functions/_shared/push/web-push.test.ts` 7/7 (assinatura VAPID verificada com chave de teste e recusada com outra; cifra decifrada pelo aparelho fictício e não por outro; 410/404; nada fora dos serviços de push; despacho e chave de despacho). Com `rota-avisos-aparelho.test.ts`, encaminhamento, agregadora e casca offline: 48/48.
   - `pnpm run verificar:rapido`: typecheck e lint limpos depois das correções (rodado antes da última rodada; repetir no fechamento).
 
+## Revisão independente (4.1) e o que foi feito
+
+Revisor: subagente sem a conclusão do autor, sobre `git diff 68b1d217..HEAD`.
+
+- **Alto, corrigido:** a saída esperava `serviceWorker.ready`, que nunca resolve sem worker ativo, e `api.sair()` não era chamado. Agora `sairDoAparelho` usa `getRegistration()` e tem prazo total de 3 s.
+- **Médio, corrigido:** inscrição não ligada à sessão. Agora guarda `sessao_id`; a reserva só entrega com a sessão vigente no Auth e não encerrada/revogada no app, e a varredura remove inscrições de sessão morta. Provado no SQL (sessão vencida não recebe; encerrada sai).
+- **Médio, registrado (não corrigido):** "plano vencido" não entra na varredura. A J9 (`operacao.proximas_revisoes_plano`) só enxerga casos pelo usuário autenticado, e abrir caminho de sistema nela mexe no modelo de segurança de outra fatia. Os outros motivos da Central (pendência vencida, família sem retorno, sem registro) valem.
+- **Médio, registrado:** `tarefa_atribuida` depende do PR #300 (ver Bloqueadores).
+- **Baixos, corrigidos:** religar o interruptor não dispara o acumulado (estado de atenção zera ao desligar); a varredura usa só casos ativos, em lotes de 2000; par VAPID trocado faz o navegador reinscrever; lote da Edge de 20 avisos com 5 s por envio.
+- **Teste de cifra:** acrescentado o exemplo publicado da RFC 8291 (seção 5); a saída confere byte a byte. Vitest 8/8.
+- **Suspeitas aceitas:** a chave de despacho fica na fila interna do pg_net até o envio (só serve para esvaziar a fila já decidida); corrida de duas contas no mesmo endpoint vira erro sem efeito em dados.
+
 ## Próximo passo
 
-- 4.1 Revisão independente de privacidade (subagente, sem a conclusão do autor).
 - Playwright `scripts/prova-celular/avisos-aparelho.pw.ts` e capturas 390/1440 (aguardando vaga na fila `ffcm-testes`).
 
 ## Bloqueadores
@@ -34,6 +45,9 @@ Fatia completa no código, base `68b1d217` de `origin/main`: banco (inscrição,
 - Entrega no máximo uma vez (reserva marca antes do envio).
 
 ## Pendências de confirmação
+
+- Administradora que também é CM de um caso: hoje recebe só o resumo diário (os tipos de CM exigem perfil profissional).
+- "Plano vencido" fora da varredura (acima).
 
 - "Turno aberto há muito tempo" = duração padrão + tolerância de atraso da Configuração.
 - "Passou a pedir atenção" = transição na regra única da Central, observada a cada 15 min; primeira observação de cada caso não avisa.

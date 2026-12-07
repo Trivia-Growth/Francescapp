@@ -140,6 +140,47 @@ describe('Web Push (VAPID e aes128gcm)', () => {
     await expect(outro.decifrar(corpo)).rejects.toThrow();
   });
 
+  it('reproduz o exemplo publicado da RFC 8291 (seção 5)', async () => {
+    // Valores do exemplo da RFC: chaves, sal e mensagem final são do texto, não deste código.
+    const publicaServidor = deBase64url(
+      'BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8',
+    );
+    const efemera = {
+      publicKey: await crypto.subtle.importKey(
+        'raw',
+        publicaServidor,
+        { name: 'ECDH', namedCurve: 'P-256' },
+        true,
+        [],
+      ),
+      privateKey: await crypto.subtle.importKey(
+        'jwk',
+        {
+          kty: 'EC',
+          crv: 'P-256',
+          x: paraBase64url(publicaServidor.slice(1, 33)),
+          y: paraBase64url(publicaServidor.slice(33, 65)),
+          d: 'yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw',
+        },
+        { name: 'ECDH', namedCurve: 'P-256' },
+        false,
+        ['deriveBits'],
+      ),
+    } as CryptoKeyPair;
+    const corpo = await cifrarConteudo(
+      codificador.encode('When I grow up, I want to be a watermelon'),
+      {
+        p256dh:
+          'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4',
+        segredo: 'BTBZMqHH6r4Tts7J_aSIgg',
+      },
+      { efemera, sal: deBase64url('DGv6ra1nlYgDCS1FRnbzlw') },
+    );
+    expect(paraBase64url(corpo)).toBe(
+      'DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A_yl95bQpu6cVPTpK4Mqgkf1CXztLVBSt2Ks3oZwbuwXPXLWyouBWLVWGNWQexSgSxsj_Qulcy4a-fN',
+    );
+  });
+
   it('trata 410 e 404 como inscrição vencida e não segue redirecionamento', async () => {
     const corpo = new Uint8Array([1]);
     for (const [status, esperado] of [

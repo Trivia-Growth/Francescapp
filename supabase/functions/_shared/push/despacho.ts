@@ -38,7 +38,7 @@ export async function despacharAvisos(
   fila: FilaAvisos,
   vapid: Readonly<{ chave: ChaveVapid; contato: string }>,
   buscar: typeof fetch = fetch,
-  limite = 100,
+  limite = 20,
 ): Promise<Resumo> {
   const entregas = await fila.reservar(limite);
   const vencidas: string[] = [];
