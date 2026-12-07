@@ -547,13 +547,14 @@ commit;`);
       path: join(saida, `sem-resposta-familia-agenda-${largura}.png`),
       animations: 'disabled',
     });
-    await pagina
-      .getByRole('button', { name: /^Avisos/ })
-      .first()
-      .click();
+    // O sino fica no Portal da família (seção "Dados da pessoa acompanhada").
+    await pagina.goto(`${origem}/#paciente/${p31}/dados`);
+    await pagina.getByRole('button', { name: /^Avisos \d+ não lidos?$/ }).click();
+    const sino = pagina.getByRole('region', { name: 'Central de avisos' });
     await expect(
-      pagina.getByText('Seu pedido de remarcação expirou sem resposta', { exact: true }),
+      sino.getByText('Seu pedido de remarcação expirou sem resposta', { exact: true }),
     ).toBeVisible();
+    await expect(sino.getByRole('link', { name: 'Ver agenda' }).first()).toBeVisible();
     await pagina.screenshot({
       path: join(saida, `sem-resposta-familia-sino-${largura}.png`),
       animations: 'disabled',
