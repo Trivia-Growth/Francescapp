@@ -55,6 +55,8 @@ import type { CatalogoEquipe } from './selecao-profissional.js';
 import { correspondeBuscaPacienteLocal } from './busca-pacientes-local.js';
 import {
   ACESSO_NEGADO_SECAO,
+  SECOES_DE_GESTAO,
+  secaoAguardaGestao,
   destinosPrimarios,
   hashFicha,
   lerRotaFicha,
@@ -3150,7 +3152,7 @@ function abrirFicha(
     comandosEquipe,
   );
   const profissional = atual.usuario.perfil === 'profissional';
-  const gerenciais = secoesAtual.filter(({ id }) => profissional && secoesDeGestao.has(id));
+  const gerenciais = secoesAtual.filter(({ id }) => profissional && SECOES_DE_GESTAO.has(id));
   const gere = gestaoDoCaso(atual, paciente.id) === true;
   const visiveis = gere ? secoesAtual : secoesAtual.filter((item) => !gerenciais.includes(item));
   const inicial = secaoInicialDaFicha(visiveis, secao);
@@ -3160,8 +3162,7 @@ function abrirFicha(
     secao &&
     inicial &&
     inicial !== secao &&
-    ((secao !== 'gestao-caso' && secao !== 'relatorio-mensal') ||
-      gestaoDoCaso(atual, paciente.id) !== undefined)
+    !secaoAguardaGestao(secao, gestaoDoCaso(atual, paciente.id))
   ) {
     anunciarSecaoNegada(secao, inicial);
   }
@@ -3234,8 +3235,7 @@ function abrirFicha(
       const navegacao = navegacaoDoCaso;
       if (!aberta || !navegacao || aberta.pendencia()) return;
       const selecionada = aberta.secaoAtual();
-      const pediuGestao =
-        (secao === 'gestao-caso' || secao === 'relatorio-mensal') && selecionada === 'visao';
+      const pediuGestao = !!secao && SECOES_DE_GESTAO.has(secao) && selecionada === 'visao';
       if (pediuGestao && !gestor) anunciarSecaoNegada(secao, selecionada);
       if (gestor === gere) return;
       const atuais = new Set(navegacao.secoes);
@@ -4631,14 +4631,6 @@ function gestaoDoCaso(atual: Sessao, pacienteId: string): boolean | undefined {
     ? gestaoDosCasos.casos.get(pacienteId)
     : undefined;
 }
-
-const secoesDeGestao = new Set([
-  'relatorio-mensal',
-  'equipe',
-  'gestao-caso',
-  'exportacao',
-  'acesso-familia',
-]);
 
 /** A abertura da ficha confirma o papel mais uma vez. A leitura só altera a navegação da
  * instância que a iniciou, sem remontar a Visão ou repetir os pedidos dos outros blocos. */

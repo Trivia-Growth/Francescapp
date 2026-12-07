@@ -256,9 +256,10 @@ it('resposta tardia não apaga motivo editado depois do envio', async () => {
   });
   const pendente = vi.fn();
   let epoca = 1;
+  const consultar = vi.fn(async () => ({ epoca, reserva: null, resultado_pendente: null }));
   const api = {
     identidadeAtual: () => ({ usuario_id: id, session_id: id }),
-    consultarBarreiraAcesso: async () => ({ epoca, reserva: null, resultado_pendente: null }),
+    consultarBarreiraAcesso: consultar,
     encerrarBarreiraAcesso: async () => {
       epoca++;
       return { estado: 'vazia' };
@@ -299,8 +300,11 @@ it('resposta tardia não apaga motivo editado depois do envio', async () => {
   await vi.waitFor(() => expect(botao.disabled).toBe(true));
   motivo.value = 'Motivo revisado';
   motivo.dispatchEvent(new Event('input'));
+  const consultas = consultar.mock.calls.length;
   resolver({ id, versao: 1 });
-  await vi.waitFor(() => expect(raiz.textContent).toContain('Pedido de acesso enviado.'));
+  // Caderno v2, CM-04: depois do envio a conferência roda sozinha.
+  await vi.waitFor(() => expect(consultar.mock.calls.length).toBeGreaterThan(consultas));
+  await vi.waitFor(() => expect(botao.disabled).toBe(false));
   expect(motivo.value).toBe('Motivo revisado');
   expect(pendente).toHaveBeenLastCalledWith(true);
 });
@@ -639,4 +643,134 @@ it('usa o catálogo do caso do CM, sem consultar as concessões da Administrador
   // Quem gere o caso não é oferecido para revogação; o colega (mesmo inativo) é.
   expect(linhaDe(raiz, 'Carla Fictícia')).not.toContain('Selecionar para revogação');
   expect(linhaDe(raiz, 'Eva Fictícia')).toContain('Selecionar para revogação');
+});
+
+// Caderno v2, CM-04: ao reabrir a seção depois de conceder, um diálogo "Acesso anterior para
+// …: ativa. Confere?" travava a tela, e "Conferir novamente" perguntava se devia encerrar uma
+// tentativa que já tinha terminado.
+const profissionalB = 'b0000000-0000-4000-8000-000000000002';
+function apiComPendente(sobrepor: Record<string, unknown> = {}) {
+  const id = 'a0000000-0000-4000-8000-000000000001';
+  const consultar = vi
+    .fn()
+    .mockResolvedValueOnce({
+      epoca: 1,
+      reserva: null,
+      resultado_pendente: {
+        recibo_id: 'c0000000-0000-4000-8000-000000000003',
+        reserva_id: 'd0000000-0000-4000-8000-000000000004',
+        acao: 'conceder',
+        resultado: 'confirmada',
+        paciente_id: id,
+        acesso_id: 'e0000000-0000-4000-8000-000000000005',
+        versao_esperada: null,
+      },
+    })
+    .mockResolvedValue({ epoca: 2, reserva: null, resultado_pendente: null });
+  const reconhecer = vi.fn(async () => ({ estado: 'reconhecido' }));
+  const api = {
+    identidadeAtual: () => ({ usuario_id: id, session_id: id }),
+    consultarBarreiraAcesso: consultar,
+    reconhecerBarreiraAcesso: reconhecer,
+    encerrarBarreiraAcesso: vi.fn(async () => ({ estado: 'vazia' })),
+    listarProfissionais: async () => ({
+      itens: [
+        {
+          perfil: 'profissional',
+          estado: 'vinculada',
+          ativo: true,
+          usuario_id: profissionalB,
+          email: 'prof-b@example.test',
+        },
+        {
+          perfil: 'profissional',
+          estado: 'vinculada',
+          ativo: true,
+          usuario_id: id,
+          email: 'prof-a@example.test',
+        },
+      ],
+      proximo_cursor: null,
+    }),
+    listarVinculosProfissionais: async () => ({
+      itens: [
+        {
+          id: 'e0000000-0000-4000-8000-000000000005',
+          usuario_id: profissionalB,
+          revogado: false,
+          versao: 1,
+        },
+      ],
+      proximo_cursor: null,
+    }),
+    ...sobrepor,
+  } as unknown as ClienteFFCM;
+  return { api, id, reconhecer };
+}
+
+it('resultado anterior confirmado é informado sem diálogo e libera a tela', async () => {
+  const raiz = document.createElement('div');
+  const confirmacoes = responderConfirmacoes(false);
+  const { api, id, reconhecer } = apiComPendente();
+  montarSelecaoProfissional(raiz, id, api, () => false);
+  await vi.waitFor(() =>
+    expect(raiz.textContent).toContain('Tudo conferido. Você já pode conceder acesso.'),
+  );
+  expect(raiz.textContent).toMatch(/Acesso de prof-b@example\.test confirmado: ativo\./);
+  expect(confirmacoes.chamadas).toHaveLength(0);
+  expect(reconhecer).toHaveBeenCalledOnce();
+  // Quem já está na equipe não aparece de novo para conceder.
+  const opcoes = [...raiz.querySelectorAll('option')].map((o) => o.value);
+  expect(opcoes).toContain(id);
+  expect(opcoes).not.toContain(profissionalB);
+  confirmacoes.encerrar();
+});
+
+it('reserva já decidida é encerrada sem perguntar; só a aberta pede confirmação', async () => {
+  const raiz = document.createElement('div');
+  const confirmacoes = responderConfirmacoes(false);
+  const id = 'a0000000-0000-4000-8000-000000000001';
+  const encerrar = vi.fn(async () => ({ estado: 'confirmada' }));
+  const api = {
+    identidadeAtual: () => ({ usuario_id: id, session_id: id }),
+    consultarBarreiraAcesso: vi
+      .fn()
+      .mockResolvedValueOnce({
+        epoca: 1,
+        reserva: { id, estado: 'confirmada' },
+        resultado_pendente: null,
+      })
+      .mockResolvedValue({ epoca: 2, reserva: null, resultado_pendente: null }),
+    encerrarBarreiraAcesso: encerrar,
+    listarProfissionais: async () => ({ itens: [], proximo_cursor: null }),
+    listarVinculosProfissionais: async () => ({ itens: [], proximo_cursor: null }),
+  } as unknown as ClienteFFCM;
+  montarSelecaoProfissional(raiz, id, api, () => false);
+  await vi.waitFor(() =>
+    expect(raiz.textContent).toContain('Tudo conferido. Você já pode conceder acesso.'),
+  );
+  expect(encerrar).toHaveBeenCalledOnce();
+  expect(confirmacoes.chamadas).toHaveLength(0);
+  confirmacoes.encerrar();
+});
+
+it('conceder sem motivo diz o que falta e põe o foco no motivo', async () => {
+  const raiz = document.createElement('div');
+  document.body.append(raiz);
+  const { api, id } = apiComPendente();
+  montarSelecaoProfissional(raiz, id, api, () => false);
+  await vi.waitFor(() =>
+    expect(raiz.textContent).toContain('Tudo conferido. Você já pode conceder acesso.'),
+  );
+  const selecao = raiz.querySelector('select') as HTMLSelectElement;
+  selecao.value = id;
+  selecao.dispatchEvent(new Event('change'));
+  [...raiz.querySelectorAll('button')].find((b) => b.textContent === 'Conceder acesso')?.click();
+  await vi.waitFor(() =>
+    expect(raiz.textContent).toContain(
+      'Escreva por que esta pessoa precisa de acesso para conceder.',
+    ),
+  );
+  expect(document.activeElement).toBe(raiz.querySelector('textarea'));
+  raiz.remove();
 });
