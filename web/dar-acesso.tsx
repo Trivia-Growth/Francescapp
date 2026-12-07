@@ -304,10 +304,14 @@ export function mensagemFinal(plano: PlanoAcesso, resultado: ResultadoExecucao):
       frases.push(
         `A pessoa já tem acesso a ${listaDeCasos(feitos)} e vê ${feitos.length === 1 ? 'o caso' : 'os casos'} ao entrar.`,
       );
-    if (resultado.casosAdiados.length)
+    if (plano.perfil !== 'financeiro' && !casosLigaveisNaCriacao(plano.perfil, plano.entrada)) {
+      const quais = resultado.casosAdiados.length
+        ? listaDeCasos(resultado.casosAdiados)
+        : 'os casos que a pessoa vai acompanhar';
       frases.push(
-        `Ainda falta ligar ${listaDeCasos(resultado.casosAdiados)}: isso só é possível depois que a pessoa ${google ? 'entrar pela primeira vez com o Google' : 'confirmar o código no primeiro acesso'}. Depois disso, abra "Dar acesso a alguém" de novo com o mesmo e-mail: o assistente reconhece a conta e só pede os casos.`,
+        `Próximo passo: ligar ${quais}. Isso só é possível depois que a pessoa ${google ? 'entrar pela primeira vez com o Google' : 'confirmar o código no primeiro acesso'}. Depois disso, abra "Dar acesso a alguém" de novo com o mesmo e-mail: o assistente reconhece a conta e só pede os casos.`,
       );
+    }
     return frases;
   }
   if (feitos.length)

@@ -140,7 +140,7 @@ export async function liberarBarreiraAcesso(
   let estado = await ciclo.consultar();
   if (!estado.resultado_pendente) {
     if (
-      estado.reserva &&
+      estado.reserva?.estado === 'aberta' &&
       !(await opcoes.perguntar(
         {
           titulo: 'Um envio de acesso começado antes não terminou',
@@ -194,7 +194,7 @@ export async function liberarBarreiraEquipe(
   let estado = await ciclo.consultar();
   if (!estado.resultado_pendente) {
     if (
-      estado.reserva &&
+      estado.reserva?.estado === 'aberta' &&
       !(await opcoes.perguntar(
         {
           titulo: 'Um convite começado antes não terminou',

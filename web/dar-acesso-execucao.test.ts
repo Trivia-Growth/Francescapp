@@ -33,8 +33,11 @@ type Pendente = {
 /** Barreira de acesso a caso fingida, com a regra que importa aqui: só libera depois de
  *  encerrar/reconhecer e de uma consulta limpa; criar deixa o próprio resultado pendente. */
 function cicloAcessoFalso(inicial: { reserva?: boolean; pendente?: Pendente } = {}) {
-  let reserva = inicial.reserva ?? false;
+  // Protocolo real: depois de criar, a reserva fica CONFIRMADA e o recibo só aparece depois
+  // de encerrar; reserva ABERTA é envio em voo (outra aba).
+  let reserva: 'aberta' | 'confirmada' | null = inicial.reserva ? 'aberta' : null;
   let pendente: Pendente | null = inicial.pendente ?? null;
+  let recibo: Pendente | null = null;
   let cercado = false;
   let liberado = false;
   let n = 0;
@@ -43,13 +46,14 @@ function cicloAcessoFalso(inicial: { reserva?: boolean; pendente?: Pendente } = 
     liberado = false;
     n += 1;
     const id = `50000000-0000-4000-8000-00000000000${n}`;
-    pendente = { acesso_id: id, paciente_id: paciente, resultado: 'confirmada' };
+    reserva = 'confirmada';
+    recibo = { acesso_id: id, paciente_id: paciente, resultado: 'confirmada' };
     return { id };
   });
   const ciclo = {
     consultar: vi.fn(async () => ({
       epoca: 1,
-      reserva: reserva ? { id: '60000000-0000-4000-8000-000000000001', estado: 'aberta' } : null,
+      reserva: reserva ? { id: '60000000-0000-4000-8000-000000000001', estado: reserva } : null,
       resultado_pendente: pendente
         ? {
             recibo_id: '70000000-0000-4000-8000-000000000001',
@@ -61,9 +65,12 @@ function cicloAcessoFalso(inicial: { reserva?: boolean; pendente?: Pendente } = 
         : null,
     })),
     encerrar: vi.fn(async () => {
-      reserva = false;
+      const estado = reserva === 'confirmada' ? 'confirmada' : 'vazia';
+      if (reserva === 'confirmada') pendente = recibo;
+      reserva = null;
+      recibo = null;
       cercado = true;
-      return 'vazia';
+      return estado;
     }),
     reconhecer: vi.fn(async () => {
       pendente = null;
