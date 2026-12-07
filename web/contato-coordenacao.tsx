@@ -16,7 +16,7 @@ import {
   resultadoIncerto,
   semPermissao,
 } from './api.js';
-import { criarCicloTarefaCuidado } from './ciclo-tarefa-cuidado.js';
+import { conferirBarreiraTarefas, criarCicloTarefaCuidado } from './ciclo-tarefa-cuidado.js';
 import { AreaTexto } from './componentes/ui/area-texto.js';
 import { Botao } from './componentes/ui/botao.js';
 import { Campo, classesCampo, EnvelopeCampo } from './componentes/ui/campo.js';
@@ -204,6 +204,7 @@ export function FormularioContato({
     };
     definirOcupado(true);
     definirAviso('');
+    let perdida = false;
     try {
       if (conferir && tentativa.current?.entrada.tarefa) {
         const estado = await conferirEnvio(tentativa.current.entrada.tarefa);
@@ -241,14 +242,17 @@ export function FormularioContato({
               reserva.chave,
             ),
         });
-        const anterior = await ciclo.consultar();
-        if (anterior.reserva || anterior.resultado_pendente) {
-          definirAviso('Confira o envio anterior em Tarefas antes de criar outra tarefa.');
+        // Caderno v2, CM-12: a conferência da barreira de Tarefas roda aqui mesmo, sem
+        // mandar a pessoa a Tarefas (o que descartava o rascunho). Só um envio de tarefa em
+        // curso agora, talvez noutra aba, segura o contato; o rascunho continua na tela.
+        const { liberada, reconhecidos } = await conferirBarreiraTarefas(ciclo);
+        perdida = reconhecidos.some((r) => r.resultado === 'cancelada');
+        if (!liberada) {
+          definirAviso(
+            'Outro envio de tarefa está em andamento, talvez em outra aba. Seu rascunho continua aqui: aguarde um instante e registre de novo.',
+          );
           return;
         }
-        await ciclo.encerrar();
-        await ciclo.consultar();
-        ciclo.liberar();
         await ciclo.gravar(pacienteId, crypto.randomUUID(), 0, {
           descricao: entrada.data.proximoPasso,
           responsavel,
@@ -270,7 +274,7 @@ export function FormularioContato({
         definirGerarTarefa(false);
         aoConfirmar(pacienteId);
         aoConcluir(
-          criouTarefa ? 'Contato registrado e tarefa criada.' : 'Contato registrado para a equipe.',
+          `${criouTarefa ? 'Contato registrado e tarefa criada.' : 'Contato registrado para a equipe.'}${perdida ? ' Uma alteração de tarefa enviada antes não foi salva: confira em Tarefas.' : ''}`,
         );
       }
     } catch (erro) {

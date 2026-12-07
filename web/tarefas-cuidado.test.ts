@@ -43,21 +43,25 @@ it.each([401, 403])('remove rascunho antes de informar perda de acesso %s', asyn
   expect(raiz.childElementCount).toBe(0);
 });
 
-it('bloqueia escrita até reconhecer resultado pendente de outra sessão', async () => {
+const pendenteBase = {
+  recibo_id: '40000000-0000-4000-8000-000000000001',
+  reserva_id: '50000000-0000-4000-8000-000000000001',
+  resultado: 'confirmada' as const,
+  paciente_id: '20000000-0000-4000-8000-000000000001',
+  tarefa_id: '30000000-0000-4000-8000-000000000001',
+  versao_esperada: 0,
+};
+const limpa = { epoca: 2, reserva: null, resultado_pendente: null };
+
+// Caderno v2 (CM-05, PRO-06, JOR-02): "Conferir e liberar" aparecia ao abrir e depois de CADA
+// salvamento. A conferência agora roda sozinha com as mesmas chamadas do protocolo.
+it('confere sozinho ao abrir: reconhece o resultado definido, informa e libera sem clique', async () => {
   const raiz = document.createElement('div');
-  const pendente = {
-    recibo_id: '40000000-0000-4000-8000-000000000001',
-    reserva_id: '50000000-0000-4000-8000-000000000001',
-    resultado: 'confirmada' as const,
-    paciente_id: '20000000-0000-4000-8000-000000000001',
-    tarefa_id: '30000000-0000-4000-8000-000000000001',
-    versao_esperada: 0,
-  };
   const ciclo = {
     consultar: vi
       .fn()
-      .mockResolvedValueOnce({ epoca: 2, reserva: null, resultado_pendente: pendente })
-      .mockResolvedValue({ epoca: 2, reserva: null, resultado_pendente: null }),
+      .mockResolvedValueOnce({ epoca: 2, reserva: null, resultado_pendente: pendenteBase })
+      .mockResolvedValue(limpa),
     encerrar: vi.fn(),
     reconhecer: vi.fn().mockResolvedValue('reconhecido'),
     liberar: vi.fn(),
@@ -65,108 +69,142 @@ it('bloqueia escrita até reconhecer resultado pendente de outra sessão', async
   };
   montarTarefasCuidado(
     raiz,
-    pendente.paciente_id,
-    {
-      consultarTarefas: vi.fn().mockResolvedValue([]),
-      criarTarefa: vi.fn(),
-      ciclo,
-    },
+    pendenteBase.paciente_id,
+    { consultarTarefas: vi.fn().mockResolvedValue([]), criarTarefa: vi.fn(), ciclo },
     vi.fn(),
   );
-  await vi.waitFor(() => expect(raiz.textContent).toContain('Conferir e liberar'));
-  expect(raiz.querySelector('form')).toBeNull();
-  raiz.querySelector('button')?.click();
-  await vi.waitFor(() => expect(raiz.textContent).toContain('Entendi, liberar as tarefas'));
-  expect(ciclo.reconhecer).not.toHaveBeenCalled();
-  expect(raiz.querySelector('form')).toBeNull();
-  raiz.querySelector('button')?.click();
   await vi.waitFor(() => expect(raiz.querySelector('form')).not.toBeNull());
+  expect(raiz.textContent).toContain('A alteração enviada antes foi salva e já aparece na lista.');
+  expect(raiz.textContent).not.toContain('Conferir e liberar');
   expect(ciclo.reconhecer).toHaveBeenCalledOnce();
   expect(ciclo.liberar).toHaveBeenCalledOnce();
 });
 
-it('retoma consulta após reconhecimento confirmado sem reconhecê-lo novamente', async () => {
+it('depois de salvar, volta liberado com "Tarefa salva." sem pedir conferência', async () => {
   const raiz = document.createElement('div');
-  const pendente = {
-    recibo_id: '40000000-0000-4000-8000-000000000001',
-    reserva_id: '50000000-0000-4000-8000-000000000001',
-    resultado: 'confirmada' as const,
-    paciente_id: '20000000-0000-4000-8000-000000000001',
-    tarefa_id: '30000000-0000-4000-8000-000000000001',
-    versao_esperada: 0,
-  };
+  const proprio = { ...pendenteBase, recibo_id: '40000000-0000-4000-8000-000000000009' };
   const ciclo = {
     consultar: vi
       .fn()
-      .mockResolvedValueOnce({ epoca: 2, reserva: null, resultado_pendente: pendente })
-      .mockRejectedValueOnce(new Error('indisponível'))
-      .mockResolvedValue({ epoca: 2, reserva: null, resultado_pendente: null }),
-    encerrar: vi.fn(),
+      .mockResolvedValueOnce(limpa)
+      .mockResolvedValueOnce(limpa)
+      // Depois do salvamento, o recibo do próprio envio confirmado.
+      .mockResolvedValueOnce({ epoca: 3, reserva: null, resultado_pendente: proprio })
+      .mockResolvedValue({ ...limpa, epoca: 3 }),
+    encerrar: vi.fn().mockResolvedValue('vazia'),
     reconhecer: vi.fn().mockResolvedValue('reconhecido'),
     liberar: vi.fn(),
     gravar: vi.fn(),
   };
+  const criarTarefa = vi.fn().mockResolvedValue(undefined);
   montarTarefasCuidado(
     raiz,
-    pendente.paciente_id,
-    { consultarTarefas: vi.fn().mockResolvedValue([]), criarTarefa: vi.fn(), ciclo },
+    pendenteBase.paciente_id,
+    { consultarTarefas: vi.fn().mockResolvedValue([]), criarTarefa, ciclo },
     vi.fn(),
   );
-  await vi.waitFor(() => expect(raiz.querySelector('button')).not.toBeNull());
-  raiz.querySelector('button')?.click();
-  await vi.waitFor(() => expect(raiz.textContent).toContain('Entendi, liberar as tarefas'));
-  raiz.querySelector('button')?.click();
-  await vi.waitFor(() => expect(raiz.textContent).toContain('Não foi possível conferir agora'));
-  raiz.querySelector('button')?.click();
   await vi.waitFor(() => expect(raiz.querySelector('form')).not.toBeNull());
+  const [descricao, prazo] = raiz.querySelectorAll('form input');
+  if (!(descricao instanceof HTMLInputElement) || !(prazo instanceof HTMLInputElement))
+    throw new Error('Campos ausentes');
+  descricao.value = 'Ligar para a escola fictícia';
+  prazo.value = '2026-12-10';
+  raiz.querySelector('form')?.requestSubmit();
+  await vi.waitFor(() => expect(raiz.textContent).toContain('Tarefa salva.'));
+  await vi.waitFor(() => expect(raiz.querySelector('form')).not.toBeNull());
+  expect(criarTarefa).toHaveBeenCalledOnce();
   expect(ciclo.reconhecer).toHaveBeenCalledOnce();
-  expect(ciclo.liberar).toHaveBeenCalledOnce();
+  expect(ciclo.liberar).toHaveBeenCalledTimes(2);
+  expect(raiz.querySelector('button')?.textContent).not.toContain('Conferir');
 });
 
-it('apresenta novo resultado surgido após reconhecer o anterior', async () => {
+it('envio de tarefa em curso noutra aba: não insiste e oferece conferir de novo', async () => {
   const raiz = document.createElement('div');
-  const anterior = {
-    recibo_id: '40000000-0000-4000-8000-000000000001',
-    reserva_id: '50000000-0000-4000-8000-000000000001',
-    resultado: 'confirmada' as const,
-    paciente_id: '20000000-0000-4000-8000-000000000001',
-    tarefa_id: '30000000-0000-4000-8000-000000000001',
-    versao_esperada: 0,
-  };
-  const novo = {
-    ...anterior,
-    recibo_id: '40000000-0000-4000-8000-000000000002',
-    tarefa_id: '30000000-0000-4000-8000-000000000002',
+  const aberta = {
+    epoca: 2,
+    reserva: { id: pendenteBase.reserva_id, estado: 'aberta' },
+    resultado_pendente: null,
   };
   const ciclo = {
     consultar: vi
       .fn()
-      .mockResolvedValueOnce({ epoca: 2, reserva: null, resultado_pendente: anterior })
-      .mockResolvedValueOnce({ epoca: 3, reserva: null, resultado_pendente: novo })
-      .mockResolvedValue({ epoca: 3, reserva: null, resultado_pendente: null }),
-    encerrar: vi.fn(),
-    reconhecer: vi.fn().mockResolvedValue('reconhecido'),
+      .mockResolvedValueOnce(aberta)
+      .mockResolvedValueOnce(aberta)
+      .mockResolvedValue(limpa),
+    encerrar: vi.fn().mockResolvedValue('cancelada'),
+    reconhecer: vi.fn(),
     liberar: vi.fn(),
     gravar: vi.fn(),
   };
   montarTarefasCuidado(
     raiz,
-    anterior.paciente_id,
+    pendenteBase.paciente_id,
     { consultarTarefas: vi.fn().mockResolvedValue([]), criarTarefa: vi.fn(), ciclo },
     vi.fn(),
   );
-  await vi.waitFor(() => expect(raiz.querySelector('button')).not.toBeNull());
-  raiz.querySelector('button')?.click();
-  await vi.waitFor(() => expect(raiz.textContent).toContain('Entendi, liberar as tarefas'));
-  raiz.querySelector('button')?.click();
-  // Reconhecido o primeiro resultado, outro já esperava: a escrita continua fechada.
-  await vi.waitFor(() => expect(ciclo.consultar).toHaveBeenCalledTimes(2));
-  expect(raiz.textContent).toContain('Entendi, liberar as tarefas');
-  expect(raiz.querySelector('form')).toBeNull();
-  expect(ciclo.reconhecer).toHaveBeenCalledTimes(1);
+  await vi.waitFor(() =>
+    expect(raiz.textContent).toContain('Outro envio de tarefa está em andamento'),
+  );
+  expect(ciclo.encerrar).toHaveBeenCalledOnce();
   expect(ciclo.liberar).not.toHaveBeenCalled();
-  raiz.querySelector('button')?.click();
+  expect(raiz.querySelector('form')).toBeNull();
+  [...raiz.querySelectorAll('button')].find((b) => b.textContent === 'Conferir de novo')?.click();
+  await vi.waitFor(() => expect(raiz.querySelector('form')).not.toBeNull());
+  expect(ciclo.liberar).toHaveBeenCalledOnce();
+});
+
+it('falha na conferência não libera; conferir de novo não repete o reconhecimento feito', async () => {
+  const raiz = document.createElement('div');
+  const ciclo = {
+    consultar: vi
+      .fn()
+      .mockResolvedValueOnce({ epoca: 2, reserva: null, resultado_pendente: pendenteBase })
+      .mockRejectedValueOnce(new Error('indisponível'))
+      .mockResolvedValue(limpa),
+    encerrar: vi.fn(),
+    reconhecer: vi.fn().mockResolvedValue('reconhecido'),
+    liberar: vi.fn(),
+    gravar: vi.fn(),
+  };
+  montarTarefasCuidado(
+    raiz,
+    pendenteBase.paciente_id,
+    { consultarTarefas: vi.fn().mockResolvedValue([]), criarTarefa: vi.fn(), ciclo },
+    vi.fn(),
+  );
+  await vi.waitFor(() => expect(raiz.textContent).toContain('Não foi possível conferir agora'));
+  expect(raiz.querySelector('form')).toBeNull();
+  [...raiz.querySelectorAll('button')].find((b) => b.textContent === 'Conferir de novo')?.click();
+  await vi.waitFor(() => expect(raiz.querySelector('form')).not.toBeNull());
+  expect(ciclo.reconhecer).toHaveBeenCalledOnce();
+  expect(ciclo.liberar).toHaveBeenCalledOnce();
+});
+
+it('reconhece também o resultado novo surgido no meio e avisa o que não foi salvo', async () => {
+  const raiz = document.createElement('div');
+  const novo = {
+    ...pendenteBase,
+    resultado: 'cancelada' as const,
+    recibo_id: '40000000-0000-4000-8000-000000000002',
+  };
+  const ciclo = {
+    consultar: vi
+      .fn()
+      .mockResolvedValueOnce({ epoca: 2, reserva: null, resultado_pendente: pendenteBase })
+      .mockResolvedValueOnce({ epoca: 3, reserva: null, resultado_pendente: novo })
+      .mockResolvedValue({ ...limpa, epoca: 3 }),
+    encerrar: vi.fn(),
+    reconhecer: vi.fn().mockResolvedValue('reconhecido'),
+    liberar: vi.fn(),
+    gravar: vi.fn(),
+  };
+  montarTarefasCuidado(
+    raiz,
+    pendenteBase.paciente_id,
+    { consultarTarefas: vi.fn().mockResolvedValue([]), criarTarefa: vi.fn(), ciclo },
+    vi.fn(),
+  );
   await vi.waitFor(() => expect(raiz.querySelector('form')).not.toBeNull());
   expect(ciclo.reconhecer).toHaveBeenCalledTimes(2);
-  expect(ciclo.liberar).toHaveBeenCalledOnce();
+  expect(raiz.textContent).toContain('Alguma alteração enviada antes não foi salva.');
 });

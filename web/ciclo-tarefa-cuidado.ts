@@ -179,3 +179,41 @@ export function criarCicloTarefaCuidado(portas: Portas, novoId = () => crypto.ra
     },
   };
 }
+
+type ResultadoPendente = NonNullable<
+  ReturnType<typeof consultaBarreiraTarefaSchema.parse>['resultado_pendente']
+>;
+type CicloConferivel = Pick<
+  ReturnType<typeof criarCicloTarefaCuidado>,
+  'consultar' | 'encerrar' | 'reconhecer' | 'liberar'
+>;
+
+/** Conferência da barreira sem clique (caderno v2, CM-05/CM-12): consulta, reconhece os
+ *  resultados já DEFINIDOS (salvo ou não salvo) e devolve quais foram, para a tela informar, e
+ *  encerra no máximo uma vez a reserva que estiver aberta. As chamadas são as mesmas do
+ *  protocolo; só deixam de esperar um clique. Se outra reserva aparecer depois do encerramento
+ *  (outro envio em curso, talvez noutra aba), não insiste: devolve `liberada: false`. */
+export async function conferirBarreiraTarefas(
+  ciclo: CicloConferivel,
+): Promise<{ liberada: boolean; reconhecidos: ResultadoPendente[] }> {
+  const reconhecidos: ResultadoPendente[] = [];
+  let encerrou = false;
+  for (let volta = 0; volta < 6; volta++) {
+    const situacao = await ciclo.consultar();
+    if (situacao.resultado_pendente) {
+      reconhecidos.push(situacao.resultado_pendente);
+      await ciclo.reconhecer();
+      continue;
+    }
+    // Sem reconhecimento, só o encerramento cerca a barreira (exigido por `liberar`).
+    if (situacao.reserva || (!encerrou && reconhecidos.length === 0)) {
+      if (encerrou) return { liberada: false, reconhecidos };
+      encerrou = true;
+      await ciclo.encerrar();
+      continue;
+    }
+    ciclo.liberar();
+    return { liberada: true, reconhecidos };
+  }
+  return { liberada: false, reconhecidos };
+}
