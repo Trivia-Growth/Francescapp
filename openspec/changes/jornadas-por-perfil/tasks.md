@@ -104,7 +104,7 @@ Corte aprovado pela coordenação em 05/12/2026 (design §2): **J4a** neste prim
 **J4c · Exportação só do CM responsável e da Administradora** (`claude/exportacao-cm-admin`, decisão do dono de 06/12/2026)
 
 - [x] 6.7 Gate da exportação: `api.exportacao_operacao_privada` passa a exigir, da profissional, vínculo vigente E ser case manager atual do caso (`cadastro.case_manager_atual`), nas três ações (registrar, confirmar entrega, listar). Migration `20261214700000` por âncora única, rollback em `supabase/drafts`. A Ficha já oferecia a seção só a quem gere o caso (J4a); teste de tela novo em `web/integracao-visao-acesso.test.ts`. Evidência em `estado.md` (06/12/2026).
-- [ ] 6.8 Ativação da J4c: revisão independente (autorização), pr-pronto e CI verde.
+- [ ] 6.8 Ativação da J4c: revisão independente PASS, `verificar:pr`, `verificar:ativacao`, `verificar:banco --todos` e pr-pronto feitos (07/12/2026, `estado.md`). Pendentes: CI verde e o roteiro "Como testar" na pilha conectada.
 
 **Aceite:** cenários de FR-102 e FR-103.
 

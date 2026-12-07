@@ -10,7 +10,14 @@
 - Prova SQL `scripts/testar-exportacao-cm-responsavel-producao-local.sh` (esquema de produção + migrations novas) → saída 0: Administradora, CM titular e substituto vigente listam e registram; profissional vinculado não CM, CM de outro caso, titular sem vínculo, substituto encerrado, Família e Financeiro recusados com `sem_permissao`, sem gravação e com o evento `negado` auditado. Contraprova: sem a migration, a mesma prova falha em `PROFISSIONAL_VINCULADO_LISTA_NEGATIVA`.
 - Tela: a Ficha já escondia Exportação de quem só atua (J4a). Teste novo em `web/integracao-visao-acesso.test.ts` (titular e substituto veem; `atuo` não vê) passou; tirar `exportacao` de `secoesDeGestao` o reprova.
 - Revisão independente (06/12/2026): FAIL só pela tela. "Relatórios e PDF" do turno ainda oferecia "Exportação do caso por período" a qualquer perfil da equipe; o banco recusava, mas a opção aparecia. Corrigido: a opção só aparece com `exportaCaso` (Administradora ou `gestaoDoCaso` confirmado; sem confirmação fica escondida), com teste em `web/turno-execucao-relatorios.test.ts`. A prova SQL também passou a cobrir confirmar entrega (CM aceito; profissional não CM recusado, sem gravar entrega) e saiu com código 0 de novo.
-- Próximo passo: revisão do diff da correção, `verificar:pr`, pr-pronto e CI. Nada aplicado em produção; vai no lote do release.
+- Revisão do diff da correção: PASS (com o tipo `exportaCaso` declarado no turno com execução). Main integrada até o #303.
+- Ativação (07/12/2026, HEAD `c0cdb627`):
+  - `verificar:pr` gravou o selo: Vitest 351, Playwright 280 (14 pulos condicionais) e banco afetado.
+  - `verificar:ativacao` saiu com código 0: lint, typecheck, Deno, as suítes Vitest, build, Trusted Types, PWA, migrations, ambiente e celular.
+  - `verificar:banco --todos` deu 180/181. A única falha é a esperada (dívida da cadeia sem superusuário). Ficaram PULADAS 3 suítes que exigem a pilha ou Deno (Supavisor ×2, regras de atendimento): a autorização desta fatia não depende delas.
+  - `scripts/pr-pronto.sh 296` ativou o PR.
+- Limitação: o roteiro "Como testar" na pilha conectada (navegador) não foi executado. As provas de autorização positivas e negativas são as SQL sobre o esquema de produção e os testes de tela.
+- Próximo passo: CI verde e teste do solicitante. Nada aplicado em produção; vai no lote do release.
 
 Mudança aberta com proposta, design, tarefas e spec delta (FR-100 a FR-113), a partir da auditoria e das decisões do solicitante de 04/12/2026.
 
