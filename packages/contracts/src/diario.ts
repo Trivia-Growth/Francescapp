@@ -63,6 +63,26 @@ export const conteudoDiarioSchema = z.union([
   conteudoEvolucaoDiarioSchema,
 ]);
 
+/** Data civil mais recente aceita como "quando aconteceu" no Diário: hoje em São Paulo
+ * (fuso de negócio), com 3 h de tolerância para relógio adiantado e para quem está a leste
+ * (Noronha, Portugal). Sem horário de verão no Brasil, equivale à data em UTC. Não fica no
+ * schema para que contratos e projeções continuem independentes do relógio; a tela e o
+ * servidor aplicam a mesma regra (item 35, defeito A1). */
+export function limiteDataAcontecimentoDiario(agora: Date = new Date()): string {
+  return new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(
+    new Date(agora.getTime() + 3 * 60 * 60 * 1000),
+  );
+}
+
+/** `true` quando a data do acontecimento (evolução ou relato) está depois do limite. */
+export function dataDoDiarioNoFuturo(
+  conteudo: z.output<typeof conteudoDiarioSchema>,
+  agora: Date = new Date(),
+): boolean {
+  const data = 'data' in conteudo ? conteudo.data : conteudo.dataAcontecimento;
+  return data > limiteDataAcontecimentoDiario(agora);
+}
+
 export const justificativaDiarioSchema = texto(2000);
 
 const versaoSchema = z.number().int().min(0).max(2_147_483_647);

@@ -67,7 +67,10 @@ export type ComandoFinanceiro =
   | { operacao: 'consultarValores'; profissional_usuario_id: string }
   | ({ operacao: 'registrarValor' } & z.infer<typeof registrarValorAcordadoSchema>)
   | { operacao: 'consultarDespesas'; paciente_id: string }
-  | ({ operacao: 'registrarDespesa' } & z.infer<typeof registrarDespesaSchema>)
+  | ({ operacao: 'registrarDespesa'; bytes?: Uint8Array } & Omit<
+      z.infer<typeof registrarDespesaSchema>,
+      'arquivo_base64'
+    >)
   | ({ operacao: 'retificarDespesa' } & z.infer<typeof retificarDespesaSchema>)
   | ({ operacao: 'consultarApuracao' } & z.infer<typeof consultarApuracaoSchema>)
   | { operacao: 'lerComprovante'; paciente_id: string; despesa_id: string }
@@ -213,6 +216,24 @@ const digestBytes = async (bytes: Uint8Array) =>
     .replaceAll('+', '-')
     .replaceAll('/', '_')
     .replaceAll('=', '');
+
+/** Os bytes são o comprovante declarado no lançamento: tamanho, assinatura do formato e
+ * SHA-256 (hex, como a tela calcula). Conferido antes de gravar (item 35, A4). */
+export async function bytesConferemComprovante(
+  bytes: Uint8Array,
+  comprovante: { mime_type: string; tamanho_bytes: number; digest: string },
+): Promise<boolean> {
+  if (
+    bytes.byteLength === 0 ||
+    bytes.byteLength !== comprovante.tamanho_bytes ||
+    !tipoCompativel(bytes, comprovante.mime_type)
+  )
+    return false;
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new Uint8Array(bytes)));
+  let hex = '';
+  for (const byte of digest) hex += byte.toString(16).padStart(2, '0');
+  return hex === comprovante.digest.toLowerCase();
+}
 
 /** Assinaturas de arquivo conferidas nos bytes, não no rótulo enviado pelo navegador: um
  * `mime_type` declarado não prova o conteúdo, e o repositório guarda o que receber. */
@@ -635,7 +656,12 @@ export async function operarFinanceiroNativo(
           break;
         }
         case 'registrarDespesa': {
-          const dados = registrarDespesaSchema.parse(semOperacao(comando));
+          const { bytes, ...semBytes } = semOperacao(comando) as Record<string, unknown> & {
+            bytes?: Uint8Array;
+          };
+          const dados = registrarDespesaSchema.parse(semBytes);
+          if (bytes && !(await bytesConferemComprovante(bytes, dados.comprovante)))
+            return erro('entrada_invalida');
           const despesaId = dados.despesa_id.toLowerCase();
           if (dados.comprovante.objeto_nome !== nomeObjetoComprovante(despesaId))
             return erro('entrada_invalida');
@@ -686,6 +712,18 @@ export async function operarFinanceiroNativo(
             r.dados.comprovante_objeto_nome !== dados.comprovante.objeto_nome
           )
             throw new Error();
+          // Lançamento e comprovante no mesmo pedido: falha no repositório depois da
+          // gravação vira pendência, e repetir o MESMO pedido (mesma chave) reconhece a
+          // despesa no banco e conclui o envio, sem duplicar nada.
+          if (bytes) {
+            const guardado = await guardarComprovante(
+              portas,
+              dados.comprovante.objeto_nome,
+              bytes,
+              dados.comprovante.mime_type,
+            );
+            if (guardado !== 'ok') return erro(guardado);
+          }
           resultado = {
             despesa_id: r.dados.despesa_id,
             paciente_id: r.dados.paciente_id,
@@ -805,18 +843,13 @@ export async function operarFinanceiroNativo(
           );
           if (!linha || linha.comprovante_objeto_nome === null) return erro('nao_encontrado');
           iniciada = true;
-          const enviado = await portas.storage.enviar(
+          const guardado = await guardarComprovante(
+            portas,
             linha.comprovante_objeto_nome,
             comando.bytes,
             comando.mime_type,
           );
-          if (enviado === 'existente') {
-            // Os bytes do comprovante são imutáveis: repetir só é aceitável se o objeto já
-            // guardado for exatamente o mesmo. Divergente é conflito, nunca sobrescrita.
-            const guardado = await portas.storage.obter(linha.comprovante_objeto_nome);
-            if ((await digestBytes(guardado)) !== (await digestBytes(comando.bytes)))
-              return erro('conflito');
-          }
+          if (guardado !== 'ok') return erro(guardado);
           resultado = { enviado: true };
           break;
         }
@@ -836,6 +869,22 @@ export async function operarFinanceiroNativo(
     // repetição exige a mesma chave de idempotência (tarefa 2.7).
     return erro(iniciada ? 'pendencia_externa' : 'servico_indisponivel');
   }
+}
+
+/** Envio único dos bytes. Os bytes do comprovante são imutáveis: repetir só é aceitável se o
+ * objeto já guardado for exatamente o mesmo. Divergente é conflito, nunca sobrescrita. */
+async function guardarComprovante(
+  portas: PortasFinanceiras,
+  nome: string,
+  bytes: Uint8Array,
+  mime: string,
+): Promise<'ok' | 'conflito'> {
+  const enviado = await portas.storage.enviar(nome, bytes, mime);
+  if (enviado === 'existente') {
+    const guardado = await portas.storage.obter(nome);
+    if ((await digestBytes(guardado)) !== (await digestBytes(bytes))) return 'conflito';
+  }
+  return 'ok';
 }
 
 /** Entrega do comprovante por fluxo autorizado a cada leitura (FR-069, tarefa 2.4): duas

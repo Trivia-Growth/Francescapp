@@ -108,7 +108,9 @@ it('remove dados protegidos quando consulta da barreira recebe revogação', asy
   novo?.click();
   await vi.waitFor(() => expect(document.getElementById('login-view')?.hidden).toBe(false));
   expect(document.getElementById('patients-view')?.hidden).toBe(true);
-  expect(document.getElementById('login-feedback')?.textContent).toContain('validado novamente');
+  expect(document.getElementById('login-feedback')?.textContent).toContain(
+    'Seu acesso foi encerrado.',
+  );
 });
 
 it('mantém foco no controle ao tentar consulta e ao falhar encerramento', async () => {
