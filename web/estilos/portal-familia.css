@@ -255,39 +255,32 @@
   color: var(--color-sistema-acao);
 }
 
+/* Caderno v2, FAM-01: com quatro colunas a 390 px (e o "?" de 44 px ao lado do Diário),
+   "Relatar no Diário" quebrava no meio da palavra ("Relata/r no/Diário"). No celular, duas
+   colunas baixas, com o ícone ao lado do texto; a palavra só quebra se não couber sozinha. */
 @media (max-width: 36rem) {
   .portal-familia-atalhos {
-    gap: var(--espaco-1);
-  }
-
-  .portal-familia-atalho-com-ajuda > a {
-    min-height: 4.5rem;
-    justify-items: center;
-    padding-inline: 0.33rem;
-    text-align: center;
-    font-size: 0.75rem;
-  }
-
-  .portal-familia-seta-atalho {
-    display: none;
-  }
-}
-
-@media (max-width: 350px) {
-  .portal-familia-atalhos {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--espaco-2);
   }
 
   .portal-familia-atalho-com-ajuda > a {
     display: flex;
-    min-height: 3.3rem;
+    min-height: 2.75rem;
     align-items: center;
-    padding: 0.5rem;
+    gap: var(--espaco-2);
+    padding: 0.4rem 0.6rem;
     text-align: start;
+    font-size: 0.8125rem;
+    overflow-wrap: break-word;
   }
 
   .portal-familia-atalho-com-ajuda > a svg {
     flex: none;
+  }
+
+  .portal-familia-seta-atalho {
+    display: none;
   }
 }
 
