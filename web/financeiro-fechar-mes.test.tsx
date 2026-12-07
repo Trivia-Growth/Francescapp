@@ -210,6 +210,86 @@ describe('roteiro Fechar o mês', () => {
     expect(within(passo(tela, 'despesas')).getByText(/Conferido · 1 despesa/)).toBeTruthy();
   });
 
+  it('passo 3 marca o turno como não cobrado pelas rotas existentes; falha parcial repete com as mesmas chaves', async () => {
+    // Caderno v2, FIN-04: o passo dizia "ou se não é cobrado", mas só havia "Lançar avulso".
+    const turno = 'a1000000-0000-4000-8000-000000000001';
+    let decidido = false;
+    const registrarCobranca = vi.fn(async () => ({}) as never);
+    const retificarCobranca = vi
+      .fn()
+      .mockRejectedValueOnce(new FalhaApi('servico_indisponivel', 503))
+      .mockImplementation(async () => {
+        decidido = true;
+        return {} as never;
+      });
+    const servico = servicoCom(
+      {},
+      {
+        registrarCobranca,
+        retificarCobranca,
+        sugerirAvulsos: vi.fn(async () =>
+          decidido
+            ? []
+            : [
+                {
+                  turno_id: turno,
+                  aberto_em: '2026-11-20T09:00:00Z',
+                  encerrado_em: '2026-11-20T15:00:00Z',
+                  periodo: null,
+                  cobranca_id: null,
+                },
+              ],
+        ),
+      },
+    );
+    const extrato = servico.receita?.consultarExtrato as ReturnType<typeof vi.fn>;
+    const original = extrato.getMockImplementation() as (c: string) => Promise<ExtratoReceita>;
+    extrato.mockImplementation(async (c: string) => {
+      const dados = await original(c);
+      return {
+        ...dados,
+        casos: dados.casos.map((caso) => ({
+          ...caso,
+          turnos_sem_cobranca: decidido ? 0 : caso.turnos_sem_cobranca,
+        })),
+      };
+    });
+    const tela = render(createElement(TelaFinanceiro, { servico, contaFinanceiro: true }));
+    fireEvent.click(await tela.findByRole('button', { name: /Passo 3:/ }));
+    fireEvent.click(
+      await tela.findByRole('button', { name: 'Decidir os turnos: Marina Fictícia' }),
+    );
+    fireEvent.click(await tela.findByRole('button', { name: 'Não cobrar' }));
+    await tela.findByText(/a marca de não cobrado não foi confirmada/);
+    expect(passo(tela, 'turnos').getAttribute('data-situacao')).toBe('falta');
+    fireEvent.click(tela.getByRole('button', { name: 'Não cobrar' }));
+    await vi.waitFor(() =>
+      expect(passo(tela, 'turnos').getAttribute('data-situacao')).toBe('pronto'),
+    );
+    const [[primeiro, chave1], [segundo, chave2]] = registrarCobranca.mock.calls as unknown as [
+      [Record<string, unknown>, string],
+      [Record<string, unknown>, string],
+    ];
+    expect(primeiro).toMatchObject({
+      tipo: 'avulso',
+      competencia: '2026-11-01',
+      origem: { tipo: 'turno', id: turno },
+    });
+    expect(segundo).toEqual(primeiro);
+    expect(chave2).toBe(chave1);
+    const [[c1, k1], [c2, k2]] = retificarCobranca.mock.calls as [
+      [Record<string, unknown>, string],
+      [Record<string, unknown>, string],
+    ];
+    expect(c1).toMatchObject({
+      cobranca_id: primeiro.cobranca_id,
+      cancelada: true,
+      motivo: 'Turno não cobrado da família.',
+    });
+    expect(c2).toEqual(c1);
+    expect(k2).toBe(k1);
+  });
+
   it('falha numa leitura de despesas não vira total; tentar de novo recupera', async () => {
     const listarDespesas = vi
       .fn()

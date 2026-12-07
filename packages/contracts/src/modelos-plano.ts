@@ -13,13 +13,9 @@ export const objetivoSugeridoSchema = z.strictObject({
   descricao: texto(300),
   area: texto(100),
   indicador: texto(500).optional(),
-  medida: z
-    .strictObject({
-      linhaBase: texto(500).optional(),
-      resultadoEsperado: texto(500).optional(),
-    })
-    .refine((valor) => Object.keys(valor).length > 0)
-    .optional(),
+  /** Antiga "Linha de base sugerida" (decisão do dono, 07/12/2026; migration 20261215400000). */
+  situacaoInicial: texto(500).optional(),
+  medida: z.strictObject({ resultadoEsperado: texto(500) }).optional(),
 });
 
 const tarefaSugeridaSchema = z.strictObject({ descricao: texto(300) });

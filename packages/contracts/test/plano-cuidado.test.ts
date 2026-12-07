@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  conteudoPlanoSchema,
+  objetivoGravadoSchema,
   objetivoSchema,
   revisarObjetivo,
   validarCamposExtras,
@@ -162,5 +164,38 @@ describe('validarCamposExtras', () => {
 
   it('não exige preencher todo campo ativo do catálogo', () => {
     expect(validar({ [campoTexto.campo_id]: 'só este' })).toEqual({ ok: true });
+  });
+});
+
+describe('situação inicial única (decisão de 07/12/2026)', () => {
+  it('a escrita nova não aceita mais a linha de base', () => {
+    expect(
+      objetivoSchema.safeParse({ ...objetivo, medida: { linhaBase: 'Zero saídas' } }).success,
+    ).toBe(false);
+  });
+  it('a versão antiga junta a linha de base à situação inicial sem perder texto', () => {
+    const lido = objetivoGravadoSchema.parse({
+      ...objetivo,
+      medida: { linhaBase: 'Zero saídas', resultadoEsperado: 'Duas saídas', prazo: '2027-03-31' },
+    });
+    expect(lido.situacaoInicial).toBe('Ainda não realizada · Linha de base: Zero saídas');
+    expect(lido.medida).toEqual({ resultadoEsperado: 'Duas saídas', prazo: '2027-03-31' });
+    // Idempotente: reler o resultado (ex.: cliente que valida a resposta) não junta de novo.
+    expect(objetivoGravadoSchema.parse(lido)).toEqual(lido);
+    expect(objetivoSchema.safeParse(lido).success).toBe(true);
+  });
+  it('medida só com linha de base some; objetivo sem medida sai igual', () => {
+    const lido = objetivoGravadoSchema.parse({ ...objetivo, medida: { linhaBase: 'Zero' } });
+    expect(lido).not.toHaveProperty('medida');
+    expect(lido.situacaoInicial).toBe('Ainda não realizada · Linha de base: Zero');
+    expect(objetivoGravadoSchema.parse(objetivo)).toEqual(objetivo);
+  });
+  it('o envelope decifrado do plano passa pela mesma junção', () => {
+    const { objetivo: lido } = conteudoPlanoSchema.parse({
+      objetivo: { ...objetivo, medida: { linhaBase: 'Zero' } },
+      ator_usuario_id: '11000000-0000-4000-8000-000000000001',
+      data: '2026-11-04T12:00:00.000Z',
+    });
+    expect(lido.situacaoInicial).toContain('· Linha de base: Zero');
   });
 });
