@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { limiteDataAcontecimentoDiario } from '../../../packages/contracts/src/diario.ts';
-import { operarDiarioNativo } from './diario-nativo.ts';
+import { operarDiarioNativo, prepararGravacaoDiarioNativa } from './diario-nativo.ts';
 
 /** Item 35, defeito A1: o servidor gravava evolução e relato com data futura. A recusa vem
  * antes da autorização, como as demais validações de entrada. Dados fictícios. */
@@ -75,4 +75,38 @@ it('o limite é hoje em São Paulo com 3 h de tolerância', () => {
   expect(limiteDataAcontecimentoDiario(new Date('2026-12-08T01:00:00Z'))).toBe('2026-12-08');
   // 07/12 20:59 em São Paulo: amanhã ainda é futuro.
   expect(limiteDataAcontecimentoDiario(new Date('2026-12-07T23:59:00Z'))).toBe('2026-12-07');
+});
+
+// Revisão: turno, conversão e contato gravam no Diário sem passar por `operarDiarioNativo`.
+it('a preparação comum a todos os caminhos recusa data futura antes de cifrar', async () => {
+  const cifrar = vi.fn(async () => ({
+    formato: 1,
+    key_id: 'teste',
+    nonce: 'bm9uY2U',
+    ciphertext: 'Y2lmcmE',
+    tag: 'dGFn',
+  }));
+  const calcularDigestIdempotencia = vi.fn(async () => 'a'.repeat(43));
+  const { operacao: _o, paciente_id: _p, ...salvar } = evolucao(deslocar(1));
+  await expect(
+    prepararGravacaoDiarioNativa(
+      {
+        requestId: id,
+        pacienteId: id,
+        diarioId: id,
+        registroId: id,
+        chaveIdempotencia: 'chave-ficticia-123456789',
+        identidade: { usuario_id: id, session_id: id },
+        salvar: salvar as never,
+      },
+      {
+        cifra: { cifrar },
+        idempotencia: { calcularDigestIdempotencia },
+        atestador: { canonicalizar: JSON.stringify, atestarEntrada: vi.fn() },
+        metadados: vi.fn(),
+      } as never,
+    ),
+  ).rejects.toThrow();
+  expect(calcularDigestIdempotencia).not.toHaveBeenCalled();
+  expect(cifrar).not.toHaveBeenCalled();
 });

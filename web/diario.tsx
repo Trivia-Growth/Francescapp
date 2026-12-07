@@ -293,7 +293,9 @@ function FormularioRelatoFamiliar({
       dataEl?.focus();
       return;
     }
-    const dataPadrao = mensagem ? new Date().toLocaleDateString('sv-SE') : '';
+    const dataPadrao = mensagem
+      ? new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(new Date())
+      : '';
     const resultado = relatoTextualSchema.safeParse({
       dataAcontecimento: dataEl?.value || dataPadrao,
       descricao: descricaoEl?.value ?? '',

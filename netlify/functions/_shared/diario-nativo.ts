@@ -378,6 +378,9 @@ async function prepararEntradaGravacaoDiarioNativa(
 ) {
   const { requestId, pacienteId, diarioId, registroId, chaveIdempotencia } = parametros;
   const salvar = salvarRegistroDiarioSchema.parse(parametros.salvar);
+  // A1: os caminhos que gravam pelo turno, pela conversão e pelo contato também passam aqui.
+  // Recusa antes de cifrar ou gravar; o chamador trata a exceção como falha da preparação.
+  if (dataDoDiarioNoFuturo(salvar.conteudo)) throw new Error('Data do Diário no futuro.');
   const entrada: Record<string, unknown> = { request_id: requestId, paciente_id: pacienteId };
   const versao = salvar.versao_esperada + 1;
   const aad = (campo: Aad['campo']): Aad => ({
