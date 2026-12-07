@@ -112,7 +112,9 @@ const remarcacoesRpc = z
           })
           .strict(),
       )
-      .max(50),
+      .max(50)
+      // Banco anterior à migration 20261215450000: a Netlify nova pode sair antes dela.
+      .default([]),
     pacientes: z.array(pacienteBasicoRpcSaidaSchema).max(150),
   })
   .strict();

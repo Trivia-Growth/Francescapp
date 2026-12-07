@@ -215,7 +215,9 @@ export const remarcacoesCasoSchema = z
           })
           .strict(),
       )
-      .max(50),
+      .max(50)
+      // Netlify anterior não manda a chave: a web nova pode sair antes.
+      .default([]),
   })
   .strict();
 

@@ -65,6 +65,16 @@ begin
   return r;
 end $$;
 
+create function pg_temp.decidir(ator uuid, pedido uuid) returns jsonb language plpgsql as $$
+declare r jsonb; entrada jsonb := jsonb_build_object('acao', 'decidir', 'pedido_id', pedido,
+  'decisao', 'recusar', 'motivo', public.acessos_envelope_fixture());
+begin
+  set local role ffcmapp_compromissos_caso_owner;
+  r := operacao.remarcacao_decidir(ator, 'profissional', entrada);
+  reset role;
+  return r;
+end $$;
+
 create function pg_temp.fila(usuario uuid) returns text[] language sql as $$
   select coalesce(array_agg(f.tipo || '@' || f.chave || '@' || f.rota order by f.chave), '{}')
   from operacao.aviso_aparelho_fila f where f.usuario_id = usuario and f.enviado_em is null
@@ -81,6 +91,7 @@ declare
   sid_cm uuid; sid_outro_cm uuid; sid_prof uuid; sid_familia uuid; sid_outra uuid;
   c_passado uuid := gen_random_uuid(); c_futuro uuid := gen_random_uuid(); c_mudado uuid := gen_random_uuid();
   c_revogado uuid := gen_random_uuid(); c_antigo uuid := gen_random_uuid(); c_desligado uuid := gen_random_uuid();
+  c_extra uuid := gen_random_uuid(); p_extra uuid := gen_random_uuid();
   p_passado uuid := gen_random_uuid(); p_futuro uuid := gen_random_uuid(); p_mudado uuid := gen_random_uuid();
   p_revogado uuid := gen_random_uuid(); p_antigo uuid := gen_random_uuid(); p_desligado uuid := gen_random_uuid();
   auditoria uuid; r jsonb; expirados text[]; tabela text;
@@ -235,17 +246,44 @@ begin
   insert into cadastro.acesso_paciente (id, paciente_id, usuario_id, concedido_por_usuario_id, motivo_concessao_cifrado)
     values (gen_random_uuid(), caso, familia, admin, envelope);
 
+  -- Outra família do caso COM vínculo vigente: pedido da solicitante expira e só ela recebe.
+  insert into cadastro.compromisso_caso (id, paciente_id, criado_por_usuario_id) values (c_extra, caso, cm);
+  insert into cadastro.compromisso_caso_versao (id, compromisso_id, paciente_id, versao, tipo, profissional_usuario_id,
+    inicio, fim, modalidade, audiencia, situacao, autor_usuario_id)
+    values (gen_random_uuid(), c_extra, caso, 1, 'sessao', prof, now() - interval '5 minutes', now() + interval '1 hour',
+      'online', 'equipe_e_familia', 'previsto', cm);
+  insert into cadastro.pedido_remarcacao (id, compromisso_id, paciente_id, versao_compromisso, solicitante_usuario_id,
+    motivo_cifrado) values (p_extra, c_extra, caso, 1, familia, envelope);
+  delete from operacao.aviso_aparelho_fila;
+  if not exists (select 1 from cadastro.acesso_paciente where paciente_id = caso and usuario_id = outra_familia
+      and revogada_em is null)
+    or operacao.remarcacoes_expirar() <> 1
+    or pg_temp.fila(outra_familia) <> '{}'
+    or pg_temp.fila(familia) is distinct from array['remarcacao_expirada@' || p_extra || '@#paciente/' || caso
+      || '/agenda-familiar/' || c_extra]
+  then raise exception 'SO_QUEM_PEDIU: %', pg_temp.fila(outra_familia); end if;
+
+  -- O CM não decide pedido já expirado (a decisão relê o pedido sob a mesma trava).
+  if pg_temp.decidir(cm, p_passado) is distinct from '{"erro":{"codigo":"conflito"}}'::jsonb then
+    raise exception 'DECIDIU_SEM_RESPOSTA: %', pg_temp.decidir(cm, p_passado); end if;
+
+  -- Agenda desligada: o sino da família não traz a origem.
+  update identidade.configuracao_sistema set valor = 'false' where chave = 'ffcm.agenda_caso.ativo';
+  r := pg_temp.sino(familia, sid_familia, 'password', caso);
+  if r->'itens' @> '[{"tipo":"remarcacao_expirada"}]'::jsonb then raise exception 'SINO_AGENDA_DESLIGADA: %', r; end if;
+  update identidade.configuracao_sistema set valor = 'true' where chave = 'ffcm.agenda_caso.ativo';
+
   -- Fila de quem gere o caso: CM titular e Administradora veem os expirados de 7 dias (não o
   -- de 8 dias), e o aberto continua em `itens`; profissional sem gestão e CM de outro caso não.
   r := pg_temp.fila_cm(cm, 'profissional');
   if (select array_agg(x->>'id' order by x->>'id') from jsonb_array_elements(r->'expirados') x)
-      is distinct from (select array_agg(x::text order by x::text) from unnest(array[p_passado, p_revogado, p_desligado]) x)
+      is distinct from (select array_agg(x::text order by x::text) from unnest(array[p_passado, p_revogado, p_desligado, p_extra]) x)
     or (select array_agg(x->>'id') from jsonb_array_elements(r->'itens') x) is distinct from array[p_futuro::text]
     or exists (select 1 from jsonb_array_elements(r->'expirados') x
       where x - array['id', 'compromisso_id', 'paciente_id', 'inicio', 'tipo', 'criado_em', 'expirado_em'] <> '{}'::jsonb)
     or jsonb_array_length(r->'pacientes') <> 1
   then raise exception 'FILA_CM: %', r; end if;
-  if jsonb_array_length(pg_temp.fila_cm(admin, 'administrador')->'expirados') <> 3
+  if jsonb_array_length(pg_temp.fila_cm(admin, 'administrador')->'expirados') <> 4
     or pg_temp.fila_cm(prof, 'profissional')->'expirados' <> '[]'::jsonb
     or pg_temp.fila_cm(outro_cm, 'profissional')->'expirados' <> '[]'::jsonb
     or pg_temp.fila_cm(familia, 'familia')->'expirados' <> '[]'::jsonb

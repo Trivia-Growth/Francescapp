@@ -141,9 +141,11 @@ Mudança aberta com proposta, design, tarefas e spec delta (FR-100 a FR-113), a 
 - Vitest `related`: 1.520 aprovados (2 pulados). Testes novos de tela: fila do CM com a seção dos expirados e sem ações; Agenda da família com o texto novo. Playwright do service worker: o push `remarcacao_expirada` mostra "Seu pedido de remarcação expirou sem resposta" e abre a rota da agenda.
 - Prova conectada `scripts/prova-celular/compromissos-caso-conectado.sh` → 24 verificações ok, inclusive a seção 5: varredura na pilha local, fila do aparelho só da família que pediu, sino pela API (família de outro caso 403, profissional sem gestão sem expirados), Agenda e sino da família e fila do CM a 390 e 1440 px. Capturas em `francescapp-jornadas-2026-12/evidencias/remarcacao-sem-resposta/`.
 
-### Limitações
+- Revisão independente (07/12/2026, HEAD `61818552`): nada bloqueante no código. Corrigido: a varredura pega a mesma trava por compromisso de gravar/decidir/pedir (`pg_try_advisory_xact_lock`, pula o ocupado), fechando a corrida com a decisão do CM; `expirados` com `default([])` na Netlify e no contrato (ordem de publicação segura); guarda de membership preexistente no bloco de donos temporários; prova SQL ampliada (outra família do caso com vínculo vigente não recebe, decisão do CM sobre pedido `sem_resposta` dá `conflito`, sino sem a origem com a Agenda desligada) → ok.
 
-- Publicação conjunta: os contratos são estritos; migration, Edge `api` e web na mesma janela (a Edge antiga recusaria `expirados`/`sem_resposta`). O pg_cron só existe no Supabase: a migration `20261215450100` não roda nas provas locais (a varredura é chamada direto). Envio real de Web Push não exercitado (fila e reserva provadas; despacho é o do #301). Produção só com autorização.
+### Limitações e publicação
+
+- **Ordem de publicação (quando autorizada):** 1) Edge `avisos-aparelho-envio` (o `despacho.ts` valida o tipo com enum estrito: sem ela, um `remarcacao_expirada` na fila trava o lote de envio de todos), Edge `api`/Netlify e web, que só acrescentam valores e aceitam o banco antigo; 2) migrations `20261215450000` e `20261215450100`. Telas antigas abertas no PWA recusam `expirados`, `remarcacao_expirada` e `sem_resposta` até recarregar (mesmo padrão das ampliações anteriores). O pg_cron só existe no Supabase: a migration `20261215450100` não roda nas provas locais (a varredura é chamada direto). Envio real de Web Push não exercitado (fila e reserva provadas; despacho é o do #301). Produção só com autorização.
 
 ## J12a (05/12/2026, branch `claude/j12a-contrato-recebimentos`)
 

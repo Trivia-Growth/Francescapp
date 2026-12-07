@@ -71,6 +71,10 @@ begin
   foreach dono in array array['ffcmapp_compromissos_caso_owner', 'ffcmapp_avisos_aparelho_owner',
       'ffcmapp_portal_familia_owner'] loop
     if not pg_has_role(current_user, dono, 'SET') then
+      if exists (select 1 from pg_auth_members m where m.roleid = dono::regrole
+          and m.member = current_user::regrole and m.grantor = current_user::regrole) then
+        raise exception 'MEMBERSHIP_REMARCACAO_PREEXISTENTE_SEM_SET: %', dono;
+      end if;
       execute format('grant %I to %I with inherit false, set true granted by %I', dono, current_user, current_user);
       concedidos := array_append(concedidos, dono);
     end if;
@@ -85,15 +89,25 @@ set local role ffcmapp_compromissos_caso_owner;
 -- Varredura: pedido aberto cujo compromisso (a versão pedida) já começou. A versão pedida é a
 -- vigente: alterar o compromisso já tira o pedido de "aberto" (vira `expirado`).
 create function operacao.remarcacoes_expirar() returns integer
-language sql volatile security definer set search_path = '' set row_security = on as $$
-  with expirados as (
-    update cadastro.pedido_remarcacao r set estado = 'sem_resposta', decidido_em = clock_timestamp()
-    from cadastro.compromisso_caso_versao v
-    where r.estado = 'aberto' and v.compromisso_id = r.compromisso_id and v.versao = r.versao_compromisso
-      and v.inicio <= clock_timestamp()
-    returning 1
-  ) select count(*)::integer from expirados
-$$;
+language plpgsql volatile security definer set search_path = '' set row_security = on as $$
+declare candidato record; total integer := 0;
+begin
+  for candidato in
+    select r.id, r.compromisso_id from cadastro.pedido_remarcacao r
+    join cadastro.compromisso_caso_versao v on v.compromisso_id = r.compromisso_id and v.versao = r.versao_compromisso
+    where r.estado = 'aberto' and v.inicio <= clock_timestamp()
+    order by r.id
+  loop
+    -- Mesma trava de quem grava, decide ou pede (J5): ocupada, fica para a próxima rodada; com
+    -- ela, a decisão do CM que vier depois relê o pedido já fechado e devolve `conflito`.
+    if pg_try_advisory_xact_lock(hashtextextended('ffcm.compromisso:' || candidato.compromisso_id::text, 0)) then
+      update cadastro.pedido_remarcacao set estado = 'sem_resposta', decidido_em = clock_timestamp()
+        where id = candidato.id and estado = 'aberto';
+      if found then total := total + 1; end if;
+    end if;
+  end loop;
+  return total;
+end $$;
 
 -- Origem do sino: só os pedidos da própria pessoa (quem pediu), no caso, nos últimos 30 dias.
 create function operacao.remarcacoes_sem_resposta_familia(p_caso uuid)
