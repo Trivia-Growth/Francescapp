@@ -314,10 +314,14 @@ create policy tarefa_versao_insert_so_profissional on cadastro.tarefa_cuidado_ve
 -- Política permissiva nova para o dono das tarefas: com ela a Administradora ativa enxerga o
 -- caso; as políticas da profissional ficam intactas. A sessão e o perfil seguem conferidos no
 -- corpo, e gravar continua recusado à Administradora pelo remendo abaixo.
-grant execute on function cadastro.gere_caso(uuid, uuid) to ffcmapp_tarefa_owner;
+-- A policy confere, ela mesma, a sessão do pedido (não revogada nem encerrada), como as demais
+-- policies de domínio, sem depender só do corpo da função.
 create policy tarefa_owner_paciente_administradora on cadastro.paciente for select to ffcmapp_tarefa_owner
-  using (exists (select 1 from public.usuario u where u.id = (select auth_privado.uid())
-    and u.ativo and u.perfil = 'administrador') and cadastro.gere_caso((select auth_privado.uid()), id));
+  using (exists (select 1 from public.usuario u
+    join identidade.sessao s on s.usuario_id = u.id
+    where u.id = (select auth_privado.uid()) and u.ativo and u.perfil = 'administrador'
+      and s.session_id::text = (select auth_privado.jwt() ->> 'session_id')
+      and s.revogada_em is null and s.encerrada_em is null));
 
 create function pg_temp.remendar(p_assinatura text, p_antes text, p_depois text) returns void
 language plpgsql as $$

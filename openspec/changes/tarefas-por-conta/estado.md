@@ -29,6 +29,11 @@ As tarefas 1 a 4 estão concluídas (inclusive a conversão sem texto, 3b). Falt
 
 - Revisão do diff de correções (ead9f44e): PASS. Ajustes feitos depois dela: cenário da conversão no spec delta e mensagem neutra quando a atribuição pós-conversão falha (a conversão pode ter voltado como repetição). Registrado: cada abertura da conversão faz uma consulta auditada de responsáveis; o contrato estrito da conversão exige front e borda no mesmo lote do release.
 
+- `verificar:pr` (06/12, depois do #303) pegou três falhas:
+  - A prova do #293 (`rls_contexto_por_instrucao_producao`, `RC_SESSAO_REVOGADA_VE ffcmapp_tarefa_owner A`) detectou que a policy da Administradora em `cadastro.paciente` não conferia a sessão. Corrigido: a policy agora exige a sessão do JWT não revogada nem encerrada (sem `gere_caso`). `scripts/local/base-producao.sh` com as migrations novas mais `tarefa_atribuicao_producao.sql` e `rls_contexto_por_instrucao_producao.sql` saiu com código 0 (fases A a D, `RC_PARIDADE_OK` e `RC_PLANO_OK`).
+  - O snapshot de paridade de autenticação foi atualizado; só entraram as duas rotas novas.
+  - `web/compromissos-caso.test.tsx` falha também na main entre 23h e meia-noite (cria compromisso para daqui a 1 h, que cai no dia seguinte). É dependente de horário e não vem desta fatia.
+
 ## Próximo passo
 
 - Ativação (tarefa 5): `verificar:pr`, `verificar:ativacao`, pr-pronto e CI.

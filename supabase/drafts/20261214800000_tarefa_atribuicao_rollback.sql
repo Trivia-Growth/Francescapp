@@ -77,7 +77,6 @@ drop function pg_temp.remendar(text, text, text);
 drop policy tarefa_owner_paciente_administradora on cadastro.paciente;
 drop policy tarefa_insert_so_profissional on cadastro.tarefa_cuidado;
 drop policy tarefa_versao_insert_so_profissional on cadastro.tarefa_cuidado_versao;
-revoke execute on function cadastro.gere_caso(uuid, uuid) from ffcmapp_tarefa_owner;
 
 grant ffcmapp_tarefa_atribuicao_owner to current_user with inherit false, set true;
 set local role ffcmapp_tarefa_atribuicao_owner;
