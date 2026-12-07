@@ -32,6 +32,8 @@ Depende de 0.4.
 
 - [x] 1.7 Entregar o guia Instalar o app em Como funciona, com seleção por aparelho, aviso dispensável no celular e confirmação nativa quando oferecida (FR-071). Sete cenários Chromium focais, 37 Vitest e a prova do PWA no build passaram. Capturas 390/1440 e limites em `estado.md`.
 
+- [ ] 1.8 Atualização da casca por build, aviso com proteção de rascunho e compatibilidade mínima sinalizada pela Edge. Provar dois builds, recarga, ausência de cache de API e capturas 390/1440.
+
 ### Procedimento de reversão do service worker (tarefa 1.6)
 
 Retirar o código **não** remove um worker já instalado: o que está no aparelho continua

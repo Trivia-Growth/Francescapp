@@ -8,4 +8,4 @@ Fatia do guia solicitada em 06/12/2026, base `8160a179` de `origin/main`. Entreg
 
 `pnpm run build:web` e `pnpm run verificar:pwa` passaram. O Chromium carregou o manifesto existente com `FFCMApp`, `start_url: /`, `display: standalone` e ícones PNG nas dimensões declaradas. O worker controlou a página sob CSP/Trusted Types e guardou 22 arquivos estáticos após a consulta autenticada, sem cache de `/api/`. A casca abriu sem rede. Manifesto e worker dispensaram alterações.
 
-**Próximo passo.** Validar os gates de ativação e CI do PR #294. As provas em iPhone e Android físicos da mudança PWA continuam pendentes.
+**Próximo passo.** Tarefa 1.8 de atualização em andamento em `codex/atualizacao-pwa`, base `ba220f2a`. Cabeçalho de versão mínima confirmado pela coordenação em 06/12/2026. As provas em iPhone e Android físicos da mudança PWA continuam pendentes.
