@@ -1,4 +1,4 @@
--- Rollback de 20261214900000_tarefa_atribuicao.sql. Rascunho: não é migration, não roda sozinho
+-- Rollback de 20261215200000_tarefa_atribuicao.sql. Rascunho: não é migration, não roda sozinho
 -- e só deve ser aplicado com autorização explícita do solicitante (termina em `rollback`; trocar
 -- por `commit` só com essa autorização). Devolve a leitura das tarefas só à profissional com
 -- vínculo e remove a atribuição por conta. ATENÇÃO: apaga as atribuições gravadas (a tabela sai);

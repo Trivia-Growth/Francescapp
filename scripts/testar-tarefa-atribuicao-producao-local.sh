@@ -1,5 +1,5 @@
 #!/bin/sh
-# Tarefas atribuídas por conta (20261214900000, decisões de 06/12/2026), provadas sobre o esquema
+# Tarefas atribuídas por conta (20261215200000, decisões de 06/12/2026), provadas sobre o esquema
 # de produção restaurado (supabase/referencia/producao) mais todas as migrations ainda não
 # aplicadas lá, num PostgreSQL Supabase descartável sem rede. Migrations como `postgres`.
 # Prova: supabase/tests/tarefa_atribuicao_producao.sql (fases A a D, desfeita no fim).

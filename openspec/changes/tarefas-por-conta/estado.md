@@ -40,7 +40,7 @@ As tarefas 1 a 4 estão concluídas, inclusive a conversão sem texto (3b). O PR
   - As expectativas de `tela_ficha_matriz_producao` e `tela_ficha_producao` foram atualizadas para a decisão (a): a Administradora lê tarefas com evento `permitido`.
   - `scripts/local/base-producao.sh` (todas as migrations novas e todas as provas `*_producao`) saiu com código 0.
 
-- Ativação (07/12/2026, HEAD `0c9d06c4`, main integrada até o #298). A migration foi renumerada para `20261214900000` porque o #298 entrou com `20261214800000_tela_lista.sql`; `verificar:migrations` confirma versões únicas e em ordem.
+- Ativação (07/12/2026, HEAD `0c9d06c4`, main integrada até o #298). A migration foi renumerada (primeiro por causa do #298, que entrou com `20261214800000_tela_lista.sql`; depois, a pedido da coordenação, acima da `20261215100000` da main e fora da faixa do #301), e agora é `20261215200000`; `verificar:migrations` confirma versões únicas e em ordem.
   - `verificar:pr` gravou o selo.
   - `verificar:ativacao` saiu com código 0.
   - `verificar:banco --todos` deu 181/182. A única falha é a esperada, da dívida da cadeia sem superusuário. Ficaram PULADAS 3 suítes que exigem a pilha (Supavisor ×2, regras de atendimento).
@@ -53,7 +53,7 @@ As tarefas 1 a 4 estão concluídas, inclusive a conversão sem texto (3b). O PR
 ## Bloqueadores
 
 - Família na RPC de atribuição: a fixture SQL não admite sessão familiar pelo fluxo real, e a recusa observada é `nao_autenticado`, na admissão compartilhada e antes da auditoria. A recusa por perfil no corpo (`sem_permissao`) não foi exercitada com sessão familiar admitida.
-- O rollback em `supabase/drafts/20261214900000_tarefa_atribuicao_rollback.sql` não foi exercitado.
+- O rollback em `supabase/drafts/20261215200000_tarefa_atribuicao_rollback.sql` não foi exercitado.
 - Prova conectada (pilha local e navegador) ainda não executada.
 
 ## Decisões vigentes nesta mudança
