@@ -14,7 +14,7 @@
 \ir ../migrations/20261209100000_compromissos_caso.sql
 \ir ../migrations/20261213200000_relatorio_mensal_familia.sql
 \ir ../migrations/20261214100000_relatorio_mensal_objetivo_vigente_no_mes.sql
--- Dublê da tabela da fatia `tarefas-por-conta` (PR #300, 20261214800000), com as mesmas colunas,
+-- Dublê da tabela da fatia `tarefas-por-conta` (PR #300, 20261215200000), com as mesmas colunas,
 -- enquanto ela não está na main. Quando entrar, trocar por `\ir` da migration dela.
 create table if not exists cadastro.tarefa_atribuicao (
   id uuid not null unique,
@@ -27,7 +27,7 @@ create table if not exists cadastro.tarefa_atribuicao (
   auditoria_id uuid not null references auditoria.evento(id),
   primary key (tarefa_id, versao)
 );
-\ir ../migrations/20261214900000_avisos_aparelho.sql
+\ir ../migrations/20261215300000_avisos_aparelho.sql
 
 begin;
 create function pg_temp.aparelho(ator uuid, sid uuid, acao text, inscricao jsonb default null)

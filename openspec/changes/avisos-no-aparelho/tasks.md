@@ -1,8 +1,8 @@
 # Tasks
 
 ## 1. Banco
-- [x] 1.1 Migration `20261214900000_avisos_aparelho.sql`: inscrição, fila, estado de atenção, triggers, varredura, resumo, reserva, RPC; núcleo da regra de atenção.
-- [x] 1.2 Migration `20261214900100_avisos_aparelho_cron.sql`: pg_cron e disparo por pg_net.
+- [x] 1.1 Migration `20261215300000_avisos_aparelho.sql`: inscrição, fila, estado de atenção, triggers, varredura, resumo, reserva, RPC; núcleo da regra de atenção.
+- [x] 1.2 Migration `20261215300100_avisos_aparelho_cron.sql`: pg_cron e disparo por pg_net.
 - [x] 1.3 Prova SQL `supabase/tests/avisos_aparelho_local.sql` (`scripts/testar-avisos-aparelho-local.sh`).
 
 ## 2. Edge

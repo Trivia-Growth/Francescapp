@@ -17,7 +17,7 @@
 --    novo ao enviar (`operacao.avisos_aparelho_reservar`). Conta desativada perde as inscrições.
 --
 -- "Tarefa atribuída a ele" é a atribuição por conta de `cadastro.tarefa_atribuicao`, criada pela
--- fatia `tarefas-por-conta` (PR #300, migration 20261214800000). Até ela existir, a tarefa guarda
+-- fatia `tarefas-por-conta` (PR #300, migration 20261215200000). Até ela existir, a tarefa guarda
 -- o responsável como texto cifrado e não há destinatário a conferir: o trigger só é criado se a
 -- tabela já existir. Se aquela fatia for aplicada depois desta, o trigger precisa ser criado na
 -- migration dela (registrado em `openspec/changes/avisos-no-aparelho/estado.md`).

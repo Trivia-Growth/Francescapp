@@ -39,11 +39,11 @@ pg_cron a cada minuto chama `operacao.avisos_aparelho_disparar()`, que só age c
 
 ## Release (fora deste PR, no lote)
 
-0. **Ordem no lote:** o PR #300 (`20261214800000_tarefa_atribuicao`) entra antes deste. O trigger de `tarefa_atribuida` só é criado se `cadastro.tarefa_atribuicao` já existir.
+0. **Ordem no lote:** o PR #300 (`20261215200000_tarefa_atribuicao`) entra antes deste. O trigger de `tarefa_atribuida` só é criado se `cadastro.tarefa_atribuicao` já existir.
 
 1. Gerar o par VAPID (`node scripts/gerar-chaves-vapid.mjs`) e acrescentar à Edge `FFCM_PUSH_VAPID_PUBLICA`, `FFCM_PUSH_VAPID_PRIVADA`, `FFCM_PUSH_DESPACHO_CHAVE` (e opcional `FFCM_PUSH_VAPID_CONTATO`). Só acrescentar.
 2. Criar no Vault `ffcmapp.push.despacho_url` (`https://<projeto>.supabase.co/functions/v1/avisos-aparelho-envio`) e `ffcmapp.push.despacho_chave` (a mesma chave).
 3. `grant ffcmapp_avisos_aparelho_executor to ffcmapp_vault_login with inherit false, set true`.
 4. Variável de assinatura nova da Netlify para `/api/avisos-aparelho` (`pnpm run netlify:assinaturas`).
-5. Aplicar as migrations `20261214900000` e `20261214900100` (pg_net habilitado), publicar a Edge `avisos-aparelho-envio` e a agregadora.
+5. Aplicar as migrations `20261215300000` e `20261215300100` (pg_net habilitado), publicar a Edge `avisos-aparelho-envio` e a agregadora.
 6. Ligar `ffcm.avisos_aparelho.ativo` em Configuração quando o dono decidir.
