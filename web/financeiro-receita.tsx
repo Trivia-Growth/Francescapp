@@ -163,6 +163,9 @@ export function contratoVigente(
 
 type Mensagens = { conflito: string; sucesso: string };
 
+/** Falha depois de uma parte já gravada: a mensagem diz o que ficou e como concluir. */
+class FalhaParcial extends Error {}
+
 /** Uma gravação com identificador e chave de idempotência da TENTATIVA: enquanto o mesmo
  * lançamento não for confirmado, repetir reusa os dois e o banco reconhece a repetição em vez
  * de criar outro. Falha nunca vira sucesso e nunca repete sozinha. */
@@ -201,6 +204,10 @@ function useGravacao(aoGravar?: (gravando: boolean) => void) {
       depois?.(mensagens.sucesso);
     } catch (erro) {
       if (!vivo.current) return;
+      if (erro instanceof FalhaParcial) {
+        definirAviso(erro.message);
+        return;
+      }
       const codigo = codigoDe(erro);
       definirAviso(
         codigo === 'conflito'
@@ -1068,6 +1075,9 @@ function Cobrancas({
   );
 }
 
+/** Motivo gravado na correção que marca o turno como não cobrado (FR-110, caderno v2 FIN-04). */
+export const MOTIVO_TURNO_NAO_COBRADO = 'Turno não cobrado da família.';
+
 function AvulsoDoTurno({
   turno,
   pacienteId,
@@ -1086,8 +1096,61 @@ function AvulsoDoTurno({
   aoMudar: (mensagem?: string) => void;
 }) {
   const gravacao = useGravacao(aoGravar);
+  // "Não cobrar" tem tentativa própria: não reaproveita a chave de um "Lançar avulso" que falhou.
+  const naoCobrar = useGravacao(aoGravar);
+  const correcao = useRef({ id: crypto.randomUUID(), chave: crypto.randomUUID() });
   const [valor, definirValor] = useState(reais(valorSugerido));
   const periodo = `${quando(turno.aberto_em)} a ${quando(turno.encerrado_em)}`;
+  const ocupado = gravacao.gravando || naoCobrar.gravando;
+  const cobranca = (id: string) => ({
+    cobranca_id: id,
+    paciente_id: pacienteId,
+    competencia,
+    tipo: 'avulso' as const,
+    contrato_id: null,
+    origem: { tipo: 'turno' as const, id: turno.turno_id },
+    vencimento: diaCivil(turno.encerrado_em),
+  });
+  // Não há marca própria de "não cobrado": a decisão reaproveita as rotas existentes. O avulso
+  // nasce com a origem no turno (que deixa de ficar "a decidir") e é cancelado em seguida com
+  // motivo; cancelado não soma no extrato. Repetir reaproveita as duas chaves.
+  const marcarNaoCobrado = () =>
+    void naoCobrar.gravar(
+      async (id, chave) => {
+        await receita.registrarCobranca(
+          {
+            ...cobranca(id),
+            descricao: 'Turno não cobrado',
+            valor_centavos: valorSugerido ?? 1,
+          },
+          chave,
+        );
+        try {
+          await receita.retificarCobranca(
+            {
+              cobranca_id: id,
+              retificacao_id: correcao.current.id,
+              descricao: 'Turno não cobrado',
+              valor_centavos: valorSugerido ?? 1,
+              vencimento: diaCivil(turno.encerrado_em),
+              cancelada: true,
+              motivo: MOTIVO_TURNO_NAO_COBRADO,
+            },
+            correcao.current.chave,
+          );
+        } catch {
+          throw new FalhaParcial(
+            'O turno ficou registrado, mas a marca de não cobrado não foi confirmada. Toque em "Não cobrar" de novo para concluir.',
+          );
+        }
+        correcao.current = { id: crypto.randomUUID(), chave: crypto.randomUUID() };
+      },
+      {
+        sucesso: 'Turno marcado como não cobrado.',
+        conflito: 'Este turno já teve a cobrança decidida ou não pertence a esta família.',
+      },
+      aoMudar,
+    );
   return (
     <li className="grid min-w-0 gap-sistema-2 rounded-campo border border-borda bg-superficie p-sistema-3">
       <p className={CLASSES_LINHA_TEXTO}>
@@ -1099,6 +1162,7 @@ function AvulsoDoTurno({
         className={`${CLASSES_FORM} flex flex-wrap items-end`}
         onSubmit={(evento) => {
           evento.preventDefault();
+          if (ocupado) return;
           const centavos = lerCentavos(valor);
           if (centavos === null) {
             gravacao.definirAviso('Informe o valor do avulso em reais.');
@@ -1107,17 +1171,7 @@ function AvulsoDoTurno({
           void gravacao.gravar(
             (id, chave) =>
               receita.registrarCobranca(
-                {
-                  cobranca_id: id,
-                  paciente_id: pacienteId,
-                  competencia,
-                  tipo: 'avulso',
-                  contrato_id: null,
-                  origem: { tipo: 'turno', id: turno.turno_id },
-                  descricao: null,
-                  valor_centavos: centavos,
-                  vencimento: diaCivil(turno.encerrado_em),
-                },
+                { ...cobranca(id), descricao: null, valor_centavos: centavos },
                 chave,
               ),
             {
@@ -1134,8 +1188,17 @@ function AvulsoDoTurno({
         <BotaoOcupavel ocupado={gravacao.gravando} tipo="submit" peso="principal">
           Lançar avulso
         </BotaoOcupavel>
+        <BotaoOcupavel
+          ocupado={naoCobrar.gravando}
+          peso="secundario"
+          aoAtivar={() => {
+            if (!ocupado) marcarNaoCobrado();
+          }}
+        >
+          Não cobrar
+        </BotaoOcupavel>
       </form>
-      <Recado texto={gravacao.aviso} />
+      <Recado texto={naoCobrar.aviso || gravacao.aviso} />
     </li>
   );
 }
