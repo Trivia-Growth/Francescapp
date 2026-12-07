@@ -2040,7 +2040,7 @@ function acessoPortalFamiliar(pacienteId: string, atual: Sessao): AcessoPortalFa
   };
 }
 
-/** Falar com a equipe só pré-marca o retorno com o Portal confirmado no feed (mesma leitura
+/** Falar com a equipe abre o formulário de mensagem com o Portal confirmado no feed (mesma leitura
  * guardada da página inicial). 404, recusa ou falha devolvem o Diário comum. */
 async function comunicacaoDoPortalAtiva(portal: AcessoPortalFamilia): Promise<boolean> {
   try {
