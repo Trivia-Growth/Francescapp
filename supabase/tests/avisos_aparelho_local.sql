@@ -92,7 +92,7 @@ declare
   relato uuid := gen_random_uuid(); resposta uuid := gen_random_uuid(); interna uuid := gen_random_uuid();
   relato_atencao uuid := gen_random_uuid();
   relatorio uuid := gen_random_uuid(); compromisso uuid := gen_random_uuid(); so_equipe uuid := gen_random_uuid();
-  tarefa uuid := gen_random_uuid(); versao_tarefa integer := 3; vencidas uuid[];
+  relato_b uuid := gen_random_uuid(); tarefa uuid := gen_random_uuid(); versao_tarefa integer := 3; vencidas uuid[];
   auditoria uuid; r jsonb; item jsonb; tabela text;
 begin
   select usuario_id into strict cm from acessos_contas_fixture where funcao = 'case_manager' and metodo = 'interno';
@@ -227,6 +227,21 @@ begin
     values (gen_random_uuid(), relato, 1, null, 'publicado', 'equipe', envelope, familia);
   if pg_temp.fila(cm) <> array['familia_relatou'] or pg_temp.fila(prof) <> '{}' or pg_temp.fila(familia) <> '{}'
   then raise exception 'RELATO_DESTINO: cm % prof % fam %', pg_temp.fila(cm), pg_temp.fila(prof), pg_temp.fila(familia); end if;
+  if pg_temp.fila(admin) <> '{}' then raise exception 'ADMIN_SEM_SER_CM_RECEBEU'; end if;
+  -- Administradora que é CM do caso B recebe os avisos de CM daquele caso.
+  insert into auditoria.evento (id, ator_usuario_id, acao, tipo_objeto, objeto_id, resultado, request_id)
+    values (gen_random_uuid(), admin, 'fixture.avisos_aparelho', 'paciente', caso_b, 'permitido', gen_random_uuid())
+    returning id into auditoria;
+  insert into cadastro.acompanhamento_caso (id, paciente_id, versao, situacao, responsavel_usuario_id, auditoria_id, ator_usuario_id)
+    select gen_random_uuid(), caso_b, coalesce(max(h.versao), 0) + 1, 'ativo', admin, auditoria, admin
+    from cadastro.acompanhamento_caso h where h.paciente_id = caso_b;
+  insert into cadastro.diario_registro (id, paciente_id, tipo, autor_usuario_id) values
+    (relato_b, caso_b, 'relato_familiar', familia);
+  insert into cadastro.diario_registro_versao
+    (id, diario_registro_id, versao, estado, audiencia, conteudo_cifrado, criado_por_usuario_id)
+    values (gen_random_uuid(), relato_b, 1, 'publicado', 'equipe', envelope, familia);
+  if pg_temp.fila(admin) <> array['familia_relatou'] or (select paciente_id from operacao.aviso_aparelho_fila
+      where usuario_id = admin) <> caso_b then raise exception 'ADMIN_CM_NAO_RECEBEU'; end if;
   -- Resposta da equipe com audiência familiar avisa só quem relatou; resposta interna não avisa.
   insert into cadastro.diario_registro_versao
     (id, diario_registro_id, versao, estado, audiencia, responde_registro_id, conteudo_cifrado, criado_por_usuario_id)
@@ -296,22 +311,23 @@ begin
   insert into cadastro.tarefa_atribuicao
     (id, tarefa_id, paciente_id, versao, responsavel_usuario_id, ator_usuario_id, auditoria_id)
     values (gen_random_uuid(), tarefa, caso, 3, admin, cm, auditoria);
-  if pg_temp.fila(admin) <> '{}' then raise exception 'ADMIN_RECEBEU_TAREFA'; end if;
+  if pg_temp.fila(admin) <> array['familia_relatou'] then raise exception 'ADMIN_RECEBEU_TAREFA'; end if;
 
-  -- Turno aberto além da duração e da tolerância: varredura avisa o profissional. Sem configuração, nada.
+  -- Turno não encerrado: duração e tolerância gravadas no turno na abertura. Aberto há 10 h com
+  -- 12 h + 30 min previstas ainda não avisa.
   insert into cadastro.turno (id, paciente_id, profissional_usuario_id, aberto_em, situacao, parametros)
-    values (gen_random_uuid(), caso, prof, now() - interval '10 hours', 'aberto', '{}');
-  update identidade.configuracao_sistema set valor = '""'
-    where chave in ('ffcm.turno.duracao_padrao_minutos', 'ffcm.turno.tolerancia_atraso_minutos');
+    values (gen_random_uuid(), caso, prof, now() - interval '10 hours', 'aberto',
+      '{"duracao_padrao_minutos": 720, "tolerancia_atraso_minutos": 30, "tratamento_nao_encerrado": "sinalizar_pendencia"}');
   update identidade.configuracao_sistema set valor = '7' where chave = 'ffcm.atencao.dias_sem_registro';
   perform operacao.avisos_aparelho_varrer();
-  if 'turno_aberto' = any (pg_temp.fila(prof)) then raise exception 'TURNO_SEM_CONFIGURACAO_AVISOU'; end if;
+  if 'turno_aberto' = any (pg_temp.fila(prof)) then raise exception 'TURNO_DENTRO_DO_PREVISTO_AVISOU'; end if;
   -- Primeira varredura só registra o estado de atenção; ninguém é avisado.
   if not exists (select 1 from operacao.aviso_aparelho_atencao where paciente_id = caso and not em_atencao)
     or exists (select 1 from operacao.aviso_aparelho_fila where tipo = 'caso_atencao')
   then raise exception 'ATENCAO_BASE: %', (select jsonb_agg(a) from operacao.aviso_aparelho_atencao a); end if;
-  update identidade.configuracao_sistema set valor = '"480"' where chave = 'ffcm.turno.duracao_padrao_minutos';
-  update identidade.configuracao_sistema set valor = '"30"' where chave = 'ffcm.turno.tolerancia_atraso_minutos';
+  -- Com 8 h + 30 min previstas, o mesmo turno passou do prazo.
+  update cadastro.turno set parametros = jsonb_set(parametros, '{duracao_padrao_minutos}', '480')
+    where profissional_usuario_id = prof and situacao = 'aberto';
 
   -- Relato com retorno pedido e sem resposta: o caso passa a pedir atenção.
   insert into cadastro.diario_registro (id, paciente_id, tipo, autor_usuario_id) values
@@ -340,7 +356,7 @@ begin
   -- Resumo diário: só a Administradora, um por dia.
   perform operacao.avisos_aparelho_resumo_diario();
   perform operacao.avisos_aparelho_resumo_diario();
-  if pg_temp.fila(admin) <> array['resumo_atencao'] or 'resumo_atencao' = any (pg_temp.fila(cm)) then
+  if pg_temp.fila(admin) <> array['familia_relatou', 'resumo_atencao'] or 'resumo_atencao' = any (pg_temp.fila(cm)) then
     raise exception 'RESUMO_DESTINO'; end if;
 
   -- Fila sem dado sensível: só tipo, rota do app e chave técnica.
@@ -365,7 +381,7 @@ begin
     or (select array_agg(i->>'tipo' order by i->>'tipo') from jsonb_array_elements(r) i where i->>'endpoint' = e_prof)
       is distinct from array['tarefa_atribuida', 'turno_aberto']
     or (select array_agg(i->>'tipo' order by i->>'tipo') from jsonb_array_elements(r) i where i->>'endpoint' = e_admin)
-      is distinct from array['resumo_atencao']
+      is distinct from array['familia_relatou', 'resumo_atencao']
   then raise exception 'RESERVA_DESTINO: %', r; end if;
   -- Reservado sai da fila: a segunda reserva vem vazia.
   if pg_temp.reservar() <> '[]'::jsonb then raise exception 'RESERVA_REPETIU'; end if;

@@ -12,7 +12,7 @@ Levar ao aparelho da pessoa, fora do app, um aviso curto de que algo do seu perf
 
 O produto SHALL oferecer, a quem tem perfil Família, Profissional ou Administradora, um convite discreto para receber avisos no aparelho. O convite SHALL usar só o pedido de permissão do navegador e NÃO SHALL reaparecer neste navegador depois de recusado ou dispensado. O produto NÃO SHALL oferecer configuração de tipos nem de horários. Sair do aparelho SHALL desligar os avisos nele.
 
-Os eventos SHALL ser fixos por perfil: Família — resposta da equipe a um relato seu, relatório do mês publicado, compromisso confirmado ou remarcado; Case Manager — relato da família, caso que passou a pedir atenção, tarefa atribuída a ele; Profissional — tarefa atribuída a ele, turno aberto além do previsto; Administradora — um resumo por dia dos casos que passaram a pedir atenção. O perfil Financeiro NÃO SHALL receber avisos.
+Os eventos SHALL ser fixos por perfil: Família — resposta da equipe a um relato seu, relatório do mês publicado, compromisso confirmado ou remarcado; Case Manager (inclusive a Administradora que é CM do caso, para aquele caso) — relato da família, caso que passou a pedir atenção, tarefa atribuída a ele; Profissional — tarefa atribuída a ele, turno aberto além da duração prevista e da tolerância gravadas no turno (um aviso por turno); Administradora — um resumo por dia dos casos que passaram a pedir atenção. O perfil Financeiro NÃO SHALL receber avisos.
 
 O aviso mostrado SHALL ter o título "Francescato" e um texto fixo do tipo, sem nome, sem teor e sem dado clínico. A mensagem enviada SHALL conter só o tipo e a rota interna do app. O clique SHALL abrir a tela correspondente, que busca o detalhe com a autenticação de sempre.
 
@@ -28,7 +28,7 @@ Só SHALL receber quem, no momento do envio, tem a conta ativa, o perfil do tipo
 
 #### Scenario: Tela bloqueada sem conteúdo
 - **WHEN** a equipe responde ao relato de um familiar inscrito
-- **THEN** o aparelho mostra "Francescato — A equipe respondeu no Diário.", sem nome nem trecho, e o clique abre o Diário do caso
+- **THEN** o aparelho mostra "Francescato — A equipe respondeu no Diário", sem nome nem trecho, e o clique abre o Diário do caso
 
 #### Scenario: Vínculo revogado antes do envio
 - **WHEN** o vínculo da pessoa com o caso é revogado depois do evento e antes do envio

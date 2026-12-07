@@ -9,17 +9,18 @@
 ((escopo) => {
   const TITULO = 'Francescato';
   const ICONE = '/icones/ffcm-192.png';
-  const GENERICO = 'Há um aviso novo.';
+  const GENERICO = 'Há um aviso novo';
+  // Textos decididos pelo dono em 06/12/2026.
   const TEXTOS = Object.freeze({
-    equipe_respondeu: 'A equipe respondeu no Diário.',
-    relatorio_mes: 'O relatório do mês está disponível.',
-    compromisso_confirmado: 'Um compromisso foi confirmado.',
-    compromisso_remarcado: 'Um compromisso foi remarcado.',
-    familia_relatou: 'A família registrou um relato no Diário.',
-    caso_atencao: 'Um caso passou a pedir atenção.',
-    tarefa_atribuida: 'Uma tarefa foi atribuída a você.',
-    turno_aberto: 'Há um turno aberto há muito tempo, sem encerrar.',
-    resumo_atencao: 'Há casos que passaram a pedir atenção. Veja o resumo do dia.',
+    equipe_respondeu: 'A equipe respondeu no Diário',
+    relatorio_mes: 'O relatório do mês está disponível',
+    compromisso_confirmado: 'Um compromisso foi confirmado',
+    compromisso_remarcado: 'Um compromisso foi remarcado',
+    familia_relatou: 'A família relatou algo no Diário',
+    caso_atencao: 'Um caso passou a pedir atenção',
+    tarefa_atribuida: 'Uma tarefa foi atribuída a você',
+    turno_aberto: 'Seu turno ainda está aberto',
+    resumo_atencao: 'Resumo do dia: casos que pedem atenção',
   });
   const ROTA = /^#(home|paciente\/[0-9a-f-]{36}\/[a-z-]{1,24}(\/[0-9a-f-]{36})?)$/;
 

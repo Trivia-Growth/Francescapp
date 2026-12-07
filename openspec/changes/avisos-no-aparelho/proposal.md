@@ -22,11 +22,16 @@ Item 36, aprovado pelo dono em 06/12/2026: o aviso precisa chegar ao celular mes
 - **Acesso respeitado.** Só quem ainda tem perfil e vínculo recebe; conta revogada perde as inscrições.
 - **Implementação.** Chaves VAPID novas como secrets da Edge (só acrescentar). Fila no banco disparada pelos mesmos eventos do sino; resumo diário por pg_cron. iPhone só com app instalado (iOS 16.4+), documentado no guia de instalação.
 
-### Escolhas da execução (registradas para revisão)
+### Decisões complementares do dono (06/12/2026)
+
+- "Turno aberto há muito tempo" usa a regra do turno não encerrado: duração prevista + tolerância gravadas no turno na abertura. Um aviso só por turno.
+- Textos: "A equipe respondeu no Diário", "O relatório do mês está disponível", "Um compromisso foi confirmado", "Um compromisso foi remarcado", "A família relatou algo no Diário", "Um caso passou a pedir atenção", "Uma tarefa foi atribuída a você", "Seu turno ainda está aberto", "Resumo do dia: casos que pedem atenção".
+- A Administradora que é CM de um caso recebe os avisos de CM daquele caso, além do resumo diário.
+- "Tarefa atribuída a ele" é `cadastro.tarefa_atribuicao` (PR #300). O trigger é condicional e o #300 entra antes no lote.
+
+### Escolhas da execução
 
 - "Pedir atenção" é a regra única da Central (J3, `operacao.motivos_atencao`); "passou a pedir" é a transição observada pela varredura a cada 15 min.
-- "Turno aberto há muito tempo" é aberto além de `duração padrão + tolerância de atraso` da Configuração; sem os dois, não avisa.
-- "Tarefa atribuída a ele" é `cadastro.tarefa_atribuicao` (fatia `tarefas-por-conta`, PR #300). Antes dela não existe destinatário estruturado.
 - O envio usa um interruptor administrado `ffcm.avisos_aparelho.ativo`, que nasce desligado.
 
 ## Capabilities

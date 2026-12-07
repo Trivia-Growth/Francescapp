@@ -7,15 +7,15 @@ O sino é projeção (sem tabela de mensagens). O push precisa de "aconteceu ago
 | Tipo | Origem | Quem |
 | --- | --- | --- |
 | `equipe_respondeu` | `diario_registro_versao` publicada, evolução com audiência familiar respondendo a relato | autor do relato |
-| `familia_relatou` | `diario_registro_versao` publicada de relato familiar | `case_manager_atual` (titular e substituto) |
+| `familia_relatou` | `diario_registro_versao` publicada de relato familiar | `case_manager_atual` (titular e substituto, inclusive Administradora) |
 | `relatorio_mes` | `relatorio_mensal_familia_versao` publicada | Família com vínculo |
 | `compromisso_confirmado` / `_remarcado` | `compromisso_caso_versao` prevista e visível à família, nova ou com horário mudado | Família com vínculo |
-| `tarefa_atribuida` | `tarefa_atribuicao` (PR #300), se a tabela existir | responsável, se não for quem atribuiu |
-| `turno_aberto` | varredura: turno aberto além de duração + tolerância | profissional do turno |
-| `caso_atencao` | varredura: caso entra em `operacao.motivos_atencao_casos` | `case_manager_atual` |
+| `tarefa_atribuida` | `tarefa_atribuicao` (PR #300), se a tabela existir | responsável, se não for quem atribuiu (Administradora só se for CM do caso) |
+| `turno_aberto` | varredura: turno aberto além da duração e da tolerância gravadas em `turno.parametros` na abertura (mesma regra do turno não encerrado) | profissional do turno, uma vez por turno |
+| `caso_atencao` | varredura: caso entra em `operacao.motivos_atencao_casos` | `case_manager_atual` (inclusive Administradora) |
 | `resumo_atencao` | pg_cron 8h (SP), se algum caso passou a pedir atenção nas 24 h | Administradoras ativas |
 
-A chave única (registro, relatório, compromisso:versão, tarefa:versão, turno, caso:instante, data) impede repetição por retificação ou varredura. Enfileirar exige interruptor, perfil do tipo, vínculo e ao menos um aparelho inscrito. Os triggers capturam qualquer erro e só registram o SQLSTATE: um aviso nunca desfaz um registro clínico.
+A chave única (registro, relatório, compromisso:versão, tarefa:versão, turno, caso:instante, data) impede repetição por retificação ou varredura. Enfileirar e enviar usam a mesma regra (`operacao.avisos_aparelho_pode_receber`): perfil do tipo com vínculo vigente, ou Administradora que é CM do caso para os tipos de CM. Enfileirar exige também interruptor e ao menos um aparelho inscrito. Os triggers capturam qualquer erro e só registram o SQLSTATE: um aviso nunca desfaz um registro clínico.
 
 A regra de atenção da Central é separada do alcance (`operacao.motivos_atencao_casos` + envoltório `motivos_atencao` com o mesmo alcance de antes), para a varredura sem pessoa autenticada não duplicar a regra.
 
@@ -38,6 +38,8 @@ pg_cron a cada minuto chama `operacao.avisos_aparelho_disparar()`, que só age c
 `web/public/avisos-aparelho-sw.js`, importado por `sw.js` ao lado de `casca-regras.js`. Não toca na lógica de cache. Clique foca a janela do app e navega para a rota; sem janela, abre uma.
 
 ## Release (fora deste PR, no lote)
+
+0. **Ordem no lote:** o PR #300 (`20261214800000_tarefa_atribuicao`) entra antes deste. O trigger de `tarefa_atribuida` só é criado se `cadastro.tarefa_atribuicao` já existir.
 
 1. Gerar o par VAPID (`node scripts/gerar-chaves-vapid.mjs`) e acrescentar à Edge `FFCM_PUSH_VAPID_PUBLICA`, `FFCM_PUSH_VAPID_PRIVADA`, `FFCM_PUSH_DESPACHO_CHAVE` (e opcional `FFCM_PUSH_VAPID_CONTATO`). Só acrescentar.
 2. Criar no Vault `ffcmapp.push.despacho_url` (`https://<projeto>.supabase.co/functions/v1/avisos-aparelho-envio`) e `ffcmapp.push.despacho_chave` (a mesma chave).

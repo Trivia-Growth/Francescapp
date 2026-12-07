@@ -8,7 +8,8 @@
 --    e a pessoa só escolhe ativar ou desligar no próprio aparelho.
 -- 3. Eventos fixos por perfil:
 --    Família       equipe_respondeu, relatorio_mes, compromisso_confirmado, compromisso_remarcado
---    Case Manager  familia_relatou, caso_atencao, tarefa_atribuida
+--    Case Manager  familia_relatou, caso_atencao, tarefa_atribuida (inclusive a Administradora
+--                  que é CM daquele caso)
 --    Profissional  tarefa_atribuida, turno_aberto
 --    Administradora resumo_atencao (uma vez por dia)
 --    Financeiro    nada
@@ -118,7 +119,7 @@ grant select (diario_registro_id, versao, estado, audiencia, responde_registro_i
 grant select (id, paciente_id) on cadastro.relatorio_mensal_familia to ffcmapp_avisos_aparelho_owner;
 grant select (compromisso_id, versao, inicio, fim, audiencia, situacao)
   on cadastro.compromisso_caso_versao to ffcmapp_avisos_aparelho_owner;
-grant select (id, paciente_id, profissional_usuario_id, aberto_em, situacao) on cadastro.turno
+grant select (id, paciente_id, profissional_usuario_id, aberto_em, situacao, parametros) on cadastro.turno
   to ffcmapp_avisos_aparelho_owner;
 grant select (chave, valor) on identidade.configuracao_sistema to ffcmapp_avisos_aparelho_owner;
 grant ffcmapp_avisos_aparelho_api_owner to current_user with inherit false, set true granted by current_user;
@@ -158,8 +159,7 @@ create policy avisos_aparelho_turno on cadastro.turno for select to ffcmapp_avis
   using (situacao = 'aberto');
 create policy avisos_aparelho_config on identidade.configuracao_sistema for select to ffcmapp_avisos_aparelho_owner
   using (chave in ('ffcm.avisos_aparelho.ativo', 'ffcm.portal_familia.ativo', 'ffcm.diario.ativo',
-    'ffcm.relatorio_mensal.ativo', 'ffcm.agenda_caso.ativo', 'ffcm.turno.duracao_padrao_minutos',
-    'ffcm.turno.tolerancia_atraso_minutos'));
+    'ffcm.relatorio_mensal.ativo', 'ffcm.agenda_caso.ativo'));
 -- RLS da RPC: a pessoa só alcança as próprias inscrições, a própria conta e o interruptor.
 create policy avisos_aparelho_inscricao_propria on identidade.inscricao_aparelho for all
   to ffcmapp_avisos_aparelho_api_owner
@@ -314,6 +314,20 @@ language sql immutable set search_path = '' as $$
   end
 $$;
 
+-- Quem pode receber agora: perfil do tipo e vínculo vigente com o caso. A Administradora que é
+-- CM (titular ou substituta) de um caso recebe também os avisos de CM daquele caso (decisão do
+-- dono, 06/12/2026). Fonte única para enfileirar e para enviar.
+create function operacao.avisos_aparelho_pode_receber(p_usuario uuid, p_tipo text, p_paciente uuid)
+returns boolean language sql stable set search_path = '' as $$
+  select exists (select 1 from public.usuario u where u.id = p_usuario and u.ativo and (
+    (u.perfil = operacao.avisos_aparelho_perfil(p_tipo)
+      and (p_paciente is null or exists (select 1 from cadastro.acesso_paciente a
+        where a.paciente_id = p_paciente and a.usuario_id = p_usuario and a.revogada_em is null)))
+    or (u.perfil = 'administrador' and p_paciente is not null
+      and p_tipo in ('familia_relatou', 'caso_atencao', 'tarefa_atribuida')
+      and exists (select 1 from cadastro.case_manager_atual(p_paciente) c where c.usuario_id = p_usuario))))
+$$;
+
 create function operacao.avisos_aparelho_ligado(p_chaves text[]) returns boolean
 language sql stable set search_path = '' as $$
   select count(*) = cardinality(p_chaves) + 1 from identidade.configuracao_sistema c
@@ -326,10 +340,7 @@ create function operacao.avisos_aparelho_enfileirar(
 ) returns void language sql security definer set search_path = '' set row_security = on as $$
   insert into operacao.aviso_aparelho_fila (usuario_id, tipo, rota, paciente_id, chave)
   select p_usuario, p_tipo, p_rota, p_paciente, p_chave
-  where exists (select 1 from public.usuario u where u.id = p_usuario and u.ativo
-      and u.perfil = operacao.avisos_aparelho_perfil(p_tipo))
-    and (p_paciente is null or exists (select 1 from cadastro.acesso_paciente a
-      where a.paciente_id = p_paciente and a.usuario_id = p_usuario and a.revogada_em is null))
+  where operacao.avisos_aparelho_pode_receber(p_usuario, p_tipo, p_paciente)
     and exists (select 1 from identidade.inscricao_aparelho i where i.usuario_id = p_usuario)
   on conflict (usuario_id, tipo, chave) do nothing
 $$;
@@ -445,7 +456,7 @@ end $$;
 -- que passou a pedir atenção. Na primeira observação de um caso, só registra o estado.
 create function operacao.avisos_aparelho_varrer() returns void
 language plpgsql security definer set search_path = '' set row_security = on as $$
-declare limite integer; caso record; lote uuid[]; pedem_atencao uuid[] := '{}';
+declare caso record; lote uuid[]; pedem_atencao uuid[] := '{}';
 begin
   delete from operacao.aviso_aparelho_fila where criado_em < clock_timestamp() - interval '7 days';
   delete from identidade.inscricao_aparelho i
@@ -456,17 +467,16 @@ begin
     return;
   end if;
 
-  select sum((c.valor #>> '{}')::integer) into limite from identidade.configuracao_sistema c
-    where c.chave in ('ffcm.turno.duracao_padrao_minutos', 'ffcm.turno.tolerancia_atraso_minutos')
-      and jsonb_typeof(c.valor) = 'string' and (c.valor #>> '{}') ~ '^[0-9]{1,5}$'
-    having count(*) = 2;
-  if limite > 0 then
-    perform operacao.avisos_aparelho_enfileirar(t.profissional_usuario_id, 'turno_aberto',
-      '#paciente/' || t.paciente_id || '/meu-turno', t.paciente_id, t.id::text)
-    from cadastro.turno t
-    where t.situacao = 'aberto' and t.aberto_em < clock_timestamp() - make_interval(mins => limite)
-      and t.aberto_em > clock_timestamp() - interval '3 days';
-  end if;
+  -- Mesma regra do turno não encerrado: duração prevista e tolerância gravadas no próprio turno
+  -- quando ele abriu (`parametros`). Um aviso só por turno (a chave é o turno).
+  perform operacao.avisos_aparelho_enfileirar(t.profissional_usuario_id, 'turno_aberto',
+    '#paciente/' || t.paciente_id || '/meu-turno', t.paciente_id, t.id::text)
+  from cadastro.turno t
+  where t.situacao = 'aberto' and t.aberto_em > clock_timestamp() - interval '3 days'
+    and (t.parametros->>'duracao_padrao_minutos') ~ '^[1-9][0-9]{0,5}$'
+    and (t.parametros->>'tolerancia_atraso_minutos') ~ '^(0|[1-9][0-9]{0,5})$'
+    and t.aberto_em < clock_timestamp() - make_interval(mins =>
+      (t.parametros->>'duracao_padrao_minutos')::integer + (t.parametros->>'tolerancia_atraso_minutos')::integer);
 
   -- Só casos ativos, em lotes do tamanho que a regra aceita.
   for lote in
@@ -530,12 +540,10 @@ language sql volatile security definer set search_path = '' set row_security = o
   select coalesce(jsonb_agg(jsonb_build_object('inscricao_id', i.id, 'endpoint', i.endpoint,
     'p256dh', i.p256dh, 'segredo', i.segredo, 'tipo', m.tipo, 'rota', m.rota) order by m.id, i.id), '[]'::jsonb)
   from marcados m
-  join public.usuario u on u.id = m.usuario_id and u.ativo and u.perfil = operacao.avisos_aparelho_perfil(m.tipo)
   join identidade.inscricao_aparelho i on i.usuario_id = m.usuario_id
     and identidade.sessao_aparelho_vigente(i.sessao_id, i.usuario_id)
   where operacao.avisos_aparelho_ligado('{}')
-    and (m.paciente_id is null or exists (select 1 from cadastro.acesso_paciente a
-      where a.paciente_id = m.paciente_id and a.usuario_id = m.usuario_id and a.revogada_em is null))
+    and operacao.avisos_aparelho_pode_receber(m.usuario_id, m.tipo, m.paciente_id)
 $$;
 
 -- O serviço de push respondeu 404/410: a inscrição venceu e sai.
@@ -547,6 +555,7 @@ language sql volatile security definer set search_path = '' set row_security = o
 $$;
 
 revoke all on function operacao.avisos_aparelho_perfil(text), operacao.avisos_aparelho_ligado(text[]),
+  operacao.avisos_aparelho_pode_receber(uuid, text, uuid),
   operacao.avisos_aparelho_enfileirar(uuid, text, text, uuid, text), operacao.avisos_aparelho_diario(),
   operacao.avisos_aparelho_relatorio(), operacao.avisos_aparelho_compromisso(),
   operacao.avisos_aparelho_tarefa(), operacao.avisos_aparelho_conta(), operacao.avisos_aparelho_varrer(),

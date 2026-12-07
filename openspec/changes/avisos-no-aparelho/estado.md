@@ -49,9 +49,7 @@ Revisor: subagente sem a conclusão do autor, sobre `git diff 68b1d217..HEAD`.
 
 ## Pendências de confirmação
 
-- Administradora que também é CM de um caso: hoje recebe só o resumo diário (os tipos de CM exigem perfil profissional).
 - "Plano vencido" fora da varredura (acima).
+- Decididas pelo dono em 06/12/2026 e aplicadas: turno pela regra do turno não encerrado, textos por tipo, Administradora-CM recebe os avisos de CM do caso.
 
-- "Turno aberto há muito tempo" = duração padrão + tolerância de atraso da Configuração.
 - "Passou a pedir atenção" = transição na regra única da Central, observada a cada 15 min; primeira observação de cada caso não avisa.
-- Texto de cada tipo em `web/public/avisos-aparelho-sw.js` (ex.: "A família registrou um relato no Diário.").

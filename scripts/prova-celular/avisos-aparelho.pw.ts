@@ -227,10 +227,10 @@ test.describe('celular', () => {
     expect(mostrada).toEqual([
       {
         titulo: 'Francescato',
-        corpo: 'Uma tarefa foi atribuída a você.',
+        corpo: 'Uma tarefa foi atribuída a você',
         dados: { rota: `#paciente/${CASO}/pendencias` },
       },
-      { titulo: 'Francescato', corpo: 'Há um aviso novo.', dados: { rota: '#home' } },
+      { titulo: 'Francescato', corpo: 'Há um aviso novo', dados: { rota: '#home' } },
     ]);
 
     await sw.evaluate(async () => {
