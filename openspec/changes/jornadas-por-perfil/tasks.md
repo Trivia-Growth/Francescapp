@@ -101,6 +101,11 @@ Corte aprovado pela coordenação em 05/12/2026 (design §2): **J4a** neste prim
 - [x] 6.5 Equipe do caso pelo CM responsável: barreira de acesso, conceder e revogar `acesso_paciente`, listar vínculos e catálogo de profissionais, com o gate `cadastro.gere_caso` e testes SQL positivos e negativos (CM de outro caso, ex-responsável, profissional comum, revogação). Evidência: `scripts/local/com-trava.sh ffcm-banco scripts/local/pg.sh scripts/testar-equipe-caso-local.sh` → saída 0 (05/12/2026), com titular e substituto aceitos; CM de outro caso, responsável sem vínculo, profissional comum, família, ex-responsável, substituição caduca (inclusive com reserva aberta antes) e vínculo revogado recusados sem efeito e auditados; Administradora inalterada. Rollback provado localmente (corpos e ACL de volta ao md5 anterior).
 - [ ] 6.6 Seção Equipe com acesso na Gestão do caso para o CM responsável e ativação da J4b. Tela e prova conectada ok e revisão independente PASS (05/12/2026, ver `estado.md`); pendente: pr-pronto e CI verde.
 
+**J4c · Exportação só do CM responsável e da Administradora** (`claude/exportacao-cm-admin`, decisão do dono de 06/12/2026)
+
+- [x] 6.7 Gate da exportação: `api.exportacao_operacao_privada` passa a exigir, da profissional, vínculo vigente E ser case manager atual do caso (`cadastro.case_manager_atual`), nas três ações (registrar, confirmar entrega, listar). Migration `20261214700000` por âncora única, rollback em `supabase/drafts`. A Ficha já oferecia a seção só a quem gere o caso (J4a); teste de tela novo em `web/integracao-visao-acesso.test.ts`. Evidência em `estado.md` (06/12/2026).
+- [ ] 6.8 Ativação da J4c: revisão independente (autorização), pr-pronto e CI verde.
+
 **Aceite:** cenários de FR-102 e FR-103.
 
 ## 7. J5 · Compromissos do caso (FR-104) · G · onda 2

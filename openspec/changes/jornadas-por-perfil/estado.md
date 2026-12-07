@@ -1,8 +1,15 @@
 # Estado — jornadas-por-perfil
 
-**Atualizado em:** 05/12/2026 · **Branch em verificação:** `codex/j10-hoje-profissional` · **Por:** Codex
+**Atualizado em:** 06/12/2026 · **Branch em verificação:** `claude/exportacao-cm-admin` · **Por:** Claude
 
 ## Onde está
+
+### J4c · Exportação só do CM responsável e da Administradora (06/12/2026, `claude/exportacao-cm-admin`)
+
+- Decisão do dono de 06/12/2026: exportar (registrar, confirmar entrega e listar) é só do CM responsável vigente, titular ou substituto vigente com vínculo, e da Administradora. Migration `20261214700000_exportacao_cm_responsavel.sql` remenda por âncora única o bloco ESCOPO_PERFIL de `api.exportacao_operacao_privada`; owner, ACL e configuração preservados; rollback em `supabase/drafts/20261214700000_exportacao_cm_responsavel_rollback.sql` (não exercitado). A Edge só teve o comentário atualizado: a regra fica no banco.
+- Prova SQL `scripts/testar-exportacao-cm-responsavel-producao-local.sh` (esquema de produção + migrations novas) → saída 0: Administradora, CM titular e substituto vigente listam e registram; profissional vinculado não CM, CM de outro caso, titular sem vínculo, substituto encerrado, Família e Financeiro recusados com `sem_permissao`, sem gravação e com o evento `negado` auditado. Contraprova: sem a migration, a mesma prova falha em `PROFISSIONAL_VINCULADO_LISTA_NEGATIVA`.
+- Tela: a Ficha já escondia Exportação de quem só atua (J4a). Teste novo em `web/integracao-visao-acesso.test.ts` (titular e substituto veem; `atuo` não vê) passou; tirar `exportacao` de `secoesDeGestao` o reprova.
+- Próximo passo: revisão independente (autorização), `verificar:pr`, pr-pronto e CI. Nada aplicado em produção; vai no lote do release.
 
 Mudança aberta com proposta, design, tarefas e spec delta (FR-100 a FR-113), a partir da auditoria e das decisões do solicitante de 04/12/2026.
 

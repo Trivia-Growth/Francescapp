@@ -194,6 +194,35 @@ it('confirma a Gestão sem remontar a Visão ou cancelar leituras em curso', asy
   expect(leituras).toHaveLength(new Set(leituras).size);
 });
 
+// Decisão do dono de 06/12/2026: exportar o caso é só do CM responsável vigente e da
+// Administradora. O banco recusa os demais; a ficha nem oferece a seção a quem só atua no caso.
+it.each([
+  ['titular', true],
+  ['substituto', true],
+  ['atuo', false],
+] as const)('oferece a Exportação ao profissional com papel %s: %s', async (papel, oferece) => {
+  const chamadas = preparar(`#paciente/${ana}/visao`, ({ pathname }) =>
+    pathname === '/api/meus-casos'
+      ? envelope({
+          motivos_disponiveis: false,
+          revisao_disponivel: false,
+          casos: [{ paciente_id: ana, paciente_nome: 'Ana fictícia', papel }],
+        })
+      : undefined,
+  );
+  await montarCascaParaTeste();
+  if (oferece) {
+    await ficha().findByText('Exportação');
+    return;
+  }
+  await vi.waitFor(() =>
+    expect(chamadas.some(({ pathname }) => pathname === '/api/meus-casos')).toBe(true),
+  );
+  await ficha().findByRole('link', { name: 'Ver histórico completo' });
+  expect(ficha().queryByText('Exportação')).toBeNull();
+  expect(ficha().queryByText('Relatório à família')).toBeNull();
+});
+
 it('abre o relatório por link direto quando a gestão é confirmada', async () => {
   preparar(`#paciente/${ana}/relatorio-mensal`, ({ pathname }) =>
     pathname === '/api/meus-casos'
