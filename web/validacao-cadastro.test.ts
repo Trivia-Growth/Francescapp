@@ -87,3 +87,58 @@ it('identifica e limpa erros nos campos de preferência e nascimento sem enviar 
   expect(elemento('birth-error').textContent).toBe('');
   expect(postagens).toBe(0);
 });
+
+// Caderno v2, ADM-05: o navegador barrava o envio com o balão nativo (um campo por vez) antes
+// das nossas mensagens. Com `novalidate`, o envio vazio mostra o erro junto de cada campo.
+it('envio vazio do Novo caso mostra nossas mensagens por campo, não o balão do navegador', async () => {
+  document.documentElement.innerHTML = readFileSync('web/index.html', 'utf8');
+  const id = '10000000-0000-4000-8000-000000000001';
+  const sessao = {
+    session_id: '20000000-0000-4000-8000-000000000001',
+    usuario: { id, perfil: 'administrador', ativo: true, versao: 1 },
+    capacidades: ['administrar_cadastro'],
+  };
+  const envelope = (dados: unknown) => Response.json({ dados, request_id: id });
+  let postagens = 0;
+  let autenticada = false;
+  vi.stubGlobal('fetch', async (url: URL, init: RequestInit) => {
+    if (url.pathname === '/api/sessao' && !autenticada) return new Response(null, { status: 401 });
+    if (url.pathname === '/api/auth/tecnica') {
+      autenticada = true;
+      return envelope(sessao);
+    }
+    if (url.pathname === '/api/sessao') return envelope(sessao);
+    if (url.pathname === '/api/cadastro/barreira')
+      return envelope({ epoca: 1, reserva: null, resultado_pendente: null });
+    if (url.pathname === '/api/cadastro/barreira/encerrar') return envelope({ estado: 'vazia' });
+    if (url.pathname === '/api/pacientes' && init.method === 'GET')
+      return envelope({ itens: [], proximo_cursor: null });
+    if (url.pathname === '/api/pacientes' && init.method === 'POST') postagens++;
+    throw new Error('Rota inesperada');
+  });
+  await montarCascaParaTeste();
+  const elemento = <T extends HTMLElement>(nome: string) => document.getElementById(nome) as T;
+  await vi.waitFor(() =>
+    expect(elemento<HTMLFieldSetElement>('login-fields').disabled).toBe(false),
+  );
+  elemento<HTMLInputElement>('email').value = 'tecnica@example.test';
+  elemento<HTMLInputElement>('password').value = 'senha-ficticia';
+  elemento('login-form').dispatchEvent(new Event('submit', { cancelable: true }));
+  await vi.waitFor(() => expect(elemento('patients-view').hidden).toBe(false));
+  elemento('new-patient-link').click();
+  await vi.waitFor(() =>
+    expect(document.querySelector<HTMLButtonElement>('[data-acao="encerrar"]')).not.toBeNull(),
+  );
+  document.querySelector<HTMLButtonElement>('[data-acao="encerrar"]')?.click();
+  await vi.waitFor(() => expect(elemento<HTMLButtonElement>('create-submit').disabled).toBe(false));
+  const formulario = elemento<HTMLFormElement>('create-form');
+  expect(formulario.noValidate).toBe(true);
+  formulario.requestSubmit();
+  await vi.waitFor(() =>
+    expect(elemento('name-error').textContent).toBe('Informe o nome com até 200 caracteres.'),
+  );
+  expect(elemento('preferred-error').textContent).toBeTruthy();
+  expect(document.activeElement).toBe(elemento('patient-name'));
+  expect(elemento<HTMLInputElement>('patient-name').placeholder).toMatch(/^ex\.: /);
+  expect(postagens).toBe(0);
+});

@@ -6507,6 +6507,14 @@ async function cadastrar(evento: SubmitEvent): Promise<void> {
     invalidarLeiturasCarteira();
     atualizarResumoCarteira();
     aviso('create-feedback', 'Caso cadastrado.', 'success');
+    // Caderno v2, ADM-05: o diálogo ficava aberto e vazio depois de cadastrar. Fecha e o
+    // aviso de sucesso fica na lista; o foco volta a quem abriu o diálogo.
+    const dialogoCadastro = document.querySelector<HTMLDialogElement>('#cadastro-dialogo');
+    if (dialogoCadastro?.open) {
+      dialogoCadastro.close();
+      // O sucesso fica na lista; o diálogo reabre limpo (revisão do #327).
+      aviso('create-feedback', '');
+    }
     void consultarCadastro();
     const atualizou = await carregarPacientes();
     if (versao !== revisao) return;

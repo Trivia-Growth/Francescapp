@@ -92,7 +92,7 @@ function CampoContato({
         <input
           id={idValor}
           type={email ? 'email' : 'tel'}
-          placeholder={email ? 'lara@exemplo.test' : 'ex.: (11) 98765-4321'}
+          placeholder={email ? 'ex.: lara@exemplo.test' : 'ex.: (11) 98765-4321'}
           className={classesCampo(invalido)}
           maxLength={254}
           autoComplete="off"
