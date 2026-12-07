@@ -174,9 +174,7 @@ export function PassagemTurnoTela({
   const tituloEtapa = useRef<HTMLHeadingElement>(null);
   const [etapa, definirEtapa] = useState<1 | 2 | 3>(1);
   const [erroResumo, definirErroResumo] = useState('');
-  const [diaPassagem] = useState(() =>
-    new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(new Date()),
-  );
+  const [diaPassagem, definirDiaPassagem] = useState('');
 
   function mudarEtapa(proxima: 1 | 2 | 3) {
     flushSync(() => definirEtapa(proxima));
@@ -270,7 +268,7 @@ export function PassagemTurnoTela({
         fora((destino) => destino.alteracaoPendente?.(false));
       }
       // Uma atualização solicitada depois deste GET exige a projeção mais recente.
-      if (atualizacaoPendente.current?.aborted === false) return;
+      if (atualizacaoPendente.current?.aborted === false) return consultada;
       const publicarLeitura = () => {
         passagemRef.current = consultada;
         definirPassagem(consultada);
@@ -294,12 +292,13 @@ export function PassagemTurnoTela({
       };
       if (revalidacao) flushSync(publicarLeitura);
       else publicarLeitura();
+      return consultada;
     },
     [capturarEditor, fora, pacienteId, servico, turno.turno_id],
   );
 
   const executar = useCallback(
-    async (acao: () => Promise<void>, sinal?: AbortSignal) => {
+    async (acao: () => Promise<unknown>, sinal?: AbortSignal) => {
       if (ocupadaRef.current || sinal?.aborted) return;
       definirOcupada(true);
       definirTravado(true);
@@ -466,9 +465,9 @@ export function PassagemTurnoTela({
         comando.entrada,
         comando.chave,
       );
-      await carregar();
+      const consultada = await carregar();
       if (encerramentoGuiado) {
-        const vigente = passagemRef.current?.propria;
+        const vigente = consultada.propria;
         if (
           vigente?.registro_id !== publicada.registro_id ||
           vigente.versao_passagem !== publicada.versao_passagem
@@ -492,6 +491,11 @@ export function PassagemTurnoTela({
         resumo?.focus();
         return;
       }
+    }
+    if (etapa === 2) {
+      definirDiaPassagem(
+        new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(new Date()),
+      );
     }
     mudarEtapa(etapa === 1 ? 2 : 3);
   }
@@ -706,7 +710,7 @@ export function PassagemTurnoTela({
                         <>
                           <TrechoPassagem titulo="Resumo" texto={iniciais.atividade} />
                           <TrechoPassagem titulo="Pendências" texto={iniciais.proximo} />
-                          <Linha>{`Passagem de ${diaPassagem.split('-').reverse().join('/')} · ${areaPassagem}`}</Linha>
+                          <Linha>{`Passagem de ${(pendente?.entrada.conteudo.data ?? diaPassagem).split('-').reverse().join('/')} · ${areaPassagem}`}</Linha>
                           <Linha>
                             Ao confirmar, a equipe receberá o resumo e o turno será encerrado.
                           </Linha>

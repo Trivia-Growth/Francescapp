@@ -1,3 +1,4 @@
+import type { EncerrarTurnoDoHoje } from './hoje-profissional.js';
 import type { AcessoPortalFamilia } from './portal-familia.js';
 import { RevisaoPlanoAssincrona } from './revisao-plano-assincrona.js';
 import { LembretesRelatorioAssincronos } from './relatorio-mensal-assincrona.js';
@@ -1525,7 +1526,7 @@ function SecaoExecucaoTurno({
   pendente,
   comTurno,
   confirmarAberturaNoBotao,
-  iniciarEncerramento,
+  turnoParaEncerrar,
   m,
 }: {
   pacienteId: string;
@@ -1534,7 +1535,7 @@ function SecaoExecucaoTurno({
   pendente: (valor: boolean) => void;
   comTurno: boolean;
   confirmarAberturaNoBotao?: boolean;
-  iniciarEncerramento?: boolean;
+  turnoParaEncerrar?: string;
   m: ModulosTurno;
 }) {
   const [tela, definirTela] = useState<ReactElement | null>(null);
@@ -1594,7 +1595,7 @@ function SecaoExecucaoTurno({
       },
       conversao,
       confirmarAberturaNoBotao,
-      iniciarEncerramento,
+      turnoParaEncerrar,
       exportaCaso:
         atual.usuario.perfil === 'administrador' || gestaoDoCaso(atual, pacienteId) === true,
       // FR-073/FR-078/FR-079. Criados sob demanda: a seção da ficha não faz pedido nenhum
@@ -1629,7 +1630,7 @@ function SecaoExecucaoTurno({
     pendente,
     comTurno,
     confirmarAberturaNoBotao,
-    iniciarEncerramento,
+    turnoParaEncerrar,
     m,
   ]);
 
@@ -1957,13 +1958,13 @@ async function comunicacaoDoPortalAtiva(portal: AcessoPortalFamilia): Promise<bo
   }
 }
 
+type IntencaoFicha = AtalhoCaso | 'novo-objetivo' | 'abrir-turno-hoje' | EncerrarTurnoDoHoje;
+
 function secoesDaFicha(
   paciente: PacienteFicha,
   atual: Sessao,
   acessoPerdido: (erro: unknown) => boolean,
-  intencao: {
-    atual: AtalhoCaso | 'novo-objetivo' | 'abrir-turno-hoje' | 'encerrar-turno-hoje' | undefined;
-  },
+  intencao: { atual?: IntencaoFicha },
   comandosEquipe: ComandosDetalheEquipe,
 ): SecaoFicha[] {
   const acessoPerdidoDocumentos = (erro: unknown) => {
@@ -2541,8 +2542,9 @@ function secoesDaFicha(
       // Visibilidade organiza a ficha; autorização continua no servidor e banco.
       compor: async (pendente) => {
         const confirmarAberturaNoBotao = intencao.atual === 'abrir-turno-hoje';
-        const iniciarEncerramento = intencao.atual === 'encerrar-turno-hoje';
-        if (confirmarAberturaNoBotao || iniciarEncerramento) intencao.atual = undefined;
+        const turnoParaEncerrar =
+          typeof intencao.atual === 'object' ? intencao.atual.turnoParaEncerrar : undefined;
+        if (confirmarAberturaNoBotao || turnoParaEncerrar) intencao.atual = undefined;
         return createElement(SecaoExecucaoTurno, {
           pacienteId: paciente.id,
           nomeCaso: paciente.nome_preferencia ?? paciente.nome,
@@ -2550,7 +2552,7 @@ function secoesDaFicha(
           pendente,
           comTurno: true,
           confirmarAberturaNoBotao,
-          iniciarEncerramento,
+          turnoParaEncerrar,
           m: await carregarTurno(),
         });
       },
@@ -2924,7 +2926,7 @@ function abrirFicha(
   paciente: PacienteFicha,
   secao: string | undefined,
   empilhar: boolean,
-  atalhoInicial?: AtalhoCaso | 'abrir-turno-hoje' | 'encerrar-turno-hoje',
+  atalhoInicial?: IntencaoFicha,
   edicaoInicial?: PacienteEdicao,
 ): void {
   encerrarResumoCarteira();
@@ -2946,14 +2948,7 @@ function abrirFicha(
   casca.atualizarNavegacao({ pessoa: paciente.nome });
   let primeira = empilhar;
   const abertura = consultaFicha;
-  const intencao = {
-    atual: atalhoInicial as
-      | AtalhoCaso
-      | 'novo-objetivo'
-      | 'abrir-turno-hoje'
-      | 'encerrar-turno-hoje'
-      | undefined,
-  };
+  const intencao: { atual?: IntencaoFicha } = { atual: atalhoInicial };
   const modo = modoDeAcessoAtual();
   const acoesEquipe: AcaoFichaEquipe[] =
     atual.usuario.perfil !== 'familia' && (modo === 'google' || modo === 'interno')
@@ -5180,7 +5175,7 @@ function mostrarHome(): void {
         const diario = destino === 'registrar-evolucao';
         abrirFicha(
           pessoa,
-          diario ? 'diario' : destino === 'encerrar-turno-hoje' ? 'meu-turno' : destino,
+          diario ? 'diario' : 'meu-turno',
           true,
           confirmarAbertura ? 'abrir-turno-hoje' : destino,
         );

@@ -152,7 +152,7 @@ it('abre diretamente o encerramento do turno em andamento', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Encerrar turno', exact: true }));
   expect(aoAbrir).toHaveBeenCalledWith(
     { ...ana, nome_preferencia: null },
-    'encerrar-turno-hoje',
+    { turnoParaEncerrar: turno.id },
     false,
   );
 });

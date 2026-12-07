@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { fireEvent, render, within } from '@testing-library/react';
-import { createElement } from 'react';
+import { createElement, type ComponentProps } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { PassagemTurnoTela } from './passagem-turno.js';
 import { FalhaApi } from './api.ts';
@@ -38,7 +38,13 @@ const referencia = {
   publicado_em: '2026-11-18T11:00:00Z',
   conteudo: { data: '2026-11-18', area: 'Área configurada', atividade: 'Síntese fictícia' },
 };
-function preparar(dados: PassagemTurno, encerramentoGuiado = false) {
+function preparar(
+  dados: PassagemTurno,
+  encerramentoGuiado = false,
+  acompanharRevalidacao?: ComponentProps<
+    typeof PassagemTurnoTela
+  >['opcoes']['acompanharRevalidacao'],
+) {
   const servico = criarServicoTurnoHttp(() => ({ usuario_id: usuario, session_id: usuario }));
   vi.spyOn(servico, 'consultarPassagem').mockResolvedValue(dados);
   vi.spyOn(servico, 'registrarCiencia').mockRejectedValue(new Error('Falha fictícia'));
@@ -49,7 +55,7 @@ function preparar(dados: PassagemTurno, encerramentoGuiado = false) {
       turno,
       servico,
       encerramentoGuiado,
-      opcoes: { acessoPerdido: vi.fn(), encerrar },
+      opcoes: { acessoPerdido: vi.fn(), encerrar, acompanharRevalidacao },
     }),
   );
   return { raiz: painel.container, servico, desmontar: painel.unmount, encerrar };
@@ -159,13 +165,18 @@ it.each([true, false])(
       recebimento: null,
       area_passagem: 'Área configurada',
     };
-    const { raiz, servico, encerrar } = preparar(dados, true);
+    let revalidar: ((sinal: AbortSignal) => Promise<void>) | undefined;
+    const { raiz, servico, encerrar } = preparar(dados, true, (revalidacao) => {
+      revalidar = revalidacao;
+      return () => {};
+    });
     const publicar = vi
       .spyOn(servico, 'publicarPassagem')
       .mockImplementation(async (_, __, entrada) => {
         if (!publica) throw new Error('Falha de publicação');
         const propria = { ...referencia, conteudo: { ...entrada.conteudo } };
         vi.mocked(servico.consultarPassagem).mockResolvedValue({ ...dados, propria });
+        await revalidar?.(new AbortController().signal);
         return propria;
       });
     const tela = within(raiz);

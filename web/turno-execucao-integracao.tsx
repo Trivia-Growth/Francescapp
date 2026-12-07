@@ -27,7 +27,7 @@ type Opcoes = {
   conversao?: PortasConversaoOcorrencia;
   criarServicosFicha?(): ServicosFichaPlantao;
   confirmarAberturaNoBotao?: boolean;
-  iniciarEncerramento?: boolean;
+  turnoParaEncerrar?: string;
   /** Repassado a `ExecucaoTurno`: só CM responsável vigente e Administradora exportam o caso. */
   exportaCaso?: boolean;
 };
@@ -82,7 +82,7 @@ export function TurnoComExecucao({
           : {}),
         localizacao,
         confirmarAberturaNoBotao: opcoes.confirmarAberturaNoBotao,
-        iniciarEncerramento: opcoes.iniciarEncerramento,
+        turnoParaEncerrar: opcoes.turnoParaEncerrar,
         painelLocalizacao: (
           <details
             className="meu-turno-localizacao"

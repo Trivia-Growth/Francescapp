@@ -6,7 +6,11 @@ import {
   rotuloTipoCompromisso,
 } from '../packages/contracts/src/compromisso-caso.js';
 import type { PortasContato } from './contato-coordenacao.js';
-import { HojeProfissional, type PropsHojeProfissional } from './hoje-profissional.js';
+import {
+  HojeProfissional,
+  type EncerrarTurnoDoHoje,
+  type PropsHojeProfissional,
+} from './hoje-profissional.js';
 import { RegistroRapido } from './registro-rapido.js';
 import { criarServicoDiarioHttp } from './servico-diario-http.js';
 import { criarServicoTranscricaoHttp } from './servico-transcricao-http.js';
@@ -29,7 +33,7 @@ export type PropsHoje = Pick<
   listarCasos(cursor: string | undefined, sinal: AbortSignal): Promise<PaginaCarteira>;
   aoAbrir(
     pessoa: Pessoa,
-    destino: 'meu-turno' | 'registrar-evolucao' | 'encerrar-turno-hoje',
+    destino: 'meu-turno' | 'registrar-evolucao' | EncerrarTurnoDoHoje,
     confirmar?: boolean,
   ): Promise<void>;
   aoRegistrar(pacienteId: string): void;
@@ -78,10 +82,10 @@ export function TelaHoje({
     <HojeProfissional
       {...props}
       compromissos={props.compromissos ?? compromissos}
-      aoTurno={(item, encerrar) =>
+      aoTurno={(item, acao) =>
         aoAbrir(
           { id: item.paciente_id, nome: item.paciente_nome, nome_preferencia: null },
-          encerrar ? 'encerrar-turno-hoje' : 'meu-turno',
+          acao === 'encerrar' ? { turnoParaEncerrar: item.id } : 'meu-turno',
           item.tipo === 'previsto',
         )
       }
