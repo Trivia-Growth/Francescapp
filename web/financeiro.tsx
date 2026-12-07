@@ -1,3 +1,6 @@
+import { flushSync } from 'react-dom';
+import type { DicaDeUso } from './dicas-de-uso.js';
+import { DicaContextual } from './componentes/ui/dica-contextual.js';
 import {
   type RetomadaFinanceiro as Retomada,
   retomadaFinanceiro,
@@ -163,11 +166,15 @@ export function CampoDataFinanceiro({
   rotulo,
   entrada,
   valorInicial,
+  erro,
+  aoAlterar,
 }: {
   rotulo: string;
   entrada: RefObject<HTMLInputElement | null>;
   /** Data ISO retomada (filtro retomável da Apuração). */
   valorInicial?: string;
+  erro?: string;
+  aoAlterar?: () => void;
 }) {
   return (
     <CampoData
@@ -176,6 +183,9 @@ export function CampoDataFinanceiro({
       rotulo={rotulo}
       required
       defaultValue={valorInicial}
+      placeholder="ex.: dd/mm/aaaa"
+      erro={erro}
+      aoAlterar={aoAlterar}
       classeEnvelope="mb-0 min-w-0"
     />
   );
@@ -290,6 +300,7 @@ function Consulta<T>({
   filtro,
   ciclo,
   rotuloBotao,
+  dica,
   textos,
   aoConsultar,
   vazio,
@@ -300,6 +311,7 @@ function Consulta<T>({
   filtro: ReactNode;
   ciclo: Ciclo<T>;
   rotuloBotao: string;
+  dica?: DicaDeUso;
   textos: { carregando: string; vazio: string; erro: string };
   aoConsultar: () => void;
   vazio: (dados: T) => boolean;
@@ -321,7 +333,10 @@ function Consulta<T>({
           : '';
   return (
     <section className={CLASSES_CARTAO}>
-      <h3 className={CLASSES_TITULO_CARTAO}>{titulo}</h3>
+      <div className="flex items-center">
+        <h3 className={CLASSES_TITULO_CARTAO}>{titulo}</h3>
+        {dica ? <DicaContextual dica={dica} rotulo={titulo} /> : null}
+      </div>
       <div className="flex min-w-0 flex-wrap items-end gap-sistema-3">
         {filtro}
         <BotaoOcupavel ocupado={ocupado} peso="secundario" aoAtivar={aoConsultar}>
@@ -622,7 +637,10 @@ function Valores({
         className={`m-0 max-w-none ${CLASSES_CARTAO}`}
         onSubmit={(e) => void registrar(e)}
       >
-        <h3 className={CLASSES_TITULO_CARTAO}>Registrar novo valor</h3>
+        <div className="flex flex-wrap items-center">
+          <h3 className={CLASSES_TITULO_CARTAO}>Registrar novo valor por turno</h3>
+          <DicaContextual dica="valorTurno" rotulo="Valor por turno" />
+        </div>
         <CampoTexto
           rotulo="Valor por turno"
           entrada={dinheiro}
@@ -630,10 +648,17 @@ function Valores({
           required
           inputMode="decimal"
           autoComplete="off"
-          placeholder="0,00"
+          placeholder="ex.: 150,00"
         />
         <CampoDataFinanceiro rotulo="Início da vigência" entrada={inicio} />
-        <CampoTexto rotulo="Motivo" entrada={motivo} type="text" required maxLength={2000} />
+        <CampoTexto
+          rotulo="Motivo"
+          placeholder="Reajuste do valor em dezembro"
+          entrada={motivo}
+          type="text"
+          required
+          maxLength={2000}
+        />
         <div className="flex min-w-0 flex-wrap items-center gap-sistema-3">
           <BotaoOcupavel ocupado={gravando} tipo="submit" peso="principal">
             Registrar valor
@@ -900,7 +925,14 @@ function Despesas({
         }}
       >
         <h3 className={CLASSES_TITULO_CARTAO}>Registrar despesa</h3>
-        <CampoTexto rotulo="Descrição" entrada={descricao} type="text" required maxLength={2000} />
+        <CampoTexto
+          rotulo="Descrição"
+          placeholder="Material para atividade de coordenação motora"
+          entrada={descricao}
+          type="text"
+          required
+          maxLength={2000}
+        />
         <CampoTexto
           rotulo="Valor"
           entrada={dinheiro}
@@ -908,7 +940,7 @@ function Despesas({
           required
           inputMode="decimal"
           autoComplete="off"
-          placeholder="0,00"
+          placeholder="ex.: 150,00"
         />
         <CampoDataFinanceiro rotulo="Data" entrada={data} />
         <EscolhaPorNome
@@ -921,6 +953,7 @@ function Despesas({
         />
         <CampoTexto
           rotulo="Autorização aplicável"
+          placeholder="Aprovado pela coordenação em 05/12/2026"
           entrada={autorizacao}
           type="text"
           required
@@ -959,10 +992,18 @@ function Apuracao({ servico, contexto }: { servico: ServicoFinanceiro; contexto:
   const inicio = useRef<HTMLInputElement>(null);
   const fim = useRef<HTMLInputElement>(null);
   const ciclo = useCiclo<ApuracaoRepasse>();
+  const [erros, definirErros] = useState<{ inicio?: string; fim?: string }>({});
+  const [primeiroDia] = useState(competenciaAtual);
+  const ultimoDia = new Date(
+    Date.UTC(Number(primeiroDia.slice(0, 4)), Number(primeiroDia.slice(5, 7)), 0),
+  )
+    .toISOString()
+    .slice(0, 10);
   return (
     <>
       <Consulta
-        titulo="Apuração de repasse"
+        titulo="Pagamento por turnos"
+        dica="apuracao"
         filtro={
           <form
             noValidate
@@ -982,12 +1023,16 @@ function Apuracao({ servico, contexto }: { servico: ServicoFinanceiro; contexto:
             <CampoDataFinanceiro
               rotulo="Início do período"
               entrada={inicio}
-              valorInicial={contexto.retomado?.apuracao?.inicio}
+              valorInicial={contexto.retomado?.apuracao?.inicio ?? primeiroDia}
+              erro={erros.inicio}
+              aoAlterar={() => definirErros({})}
             />
             <CampoDataFinanceiro
               rotulo="Fim do período"
               entrada={fim}
-              valorInicial={contexto.retomado?.apuracao?.fim}
+              valorInicial={contexto.retomado?.apuracao?.fim ?? ultimoDia}
+              erro={erros.fim}
+              aoAlterar={() => definirErros({})}
             />
           </form>
         }
@@ -999,18 +1044,31 @@ function Apuracao({ servico, contexto }: { servico: ServicoFinanceiro; contexto:
           erro: 'Não foi possível apurar o período.',
         }}
         aoConsultar={() => {
+          const primeiro = inicio.current?.value ?? '';
+          const ultimo = fim.current?.value ?? '';
+          const erroInicio = primeiro ? '' : 'Escolha o início do período.';
+          const erroFim = !ultimo
+            ? 'Escolha o fim do período.'
+            : primeiro > ultimo
+              ? 'Escolha um fim no mesmo dia ou depois do início.'
+              : '';
+          if (erroInicio || erroFim) {
+            flushSync(() => definirErros({ inicio: erroInicio, fim: erroFim }));
+            (erroInicio ? inicio : fim).current?.focus();
+            return;
+          }
           contexto.lembrar?.({
             apuracao: {
               profissional: profissional.trim(),
-              inicio: inicio.current?.value ?? '',
-              fim: fim.current?.value ?? '',
+              inicio: primeiro,
+              fim: ultimo,
             },
           });
           void ciclo.executar(() =>
             servico.consultarApuracao({
               profissional_usuario_id: profissional.trim(),
-              periodo_inicio: inicio.current?.value ?? '',
-              periodo_fim: fim.current?.value ?? '',
+              periodo_inicio: primeiro,
+              periodo_fim: ultimo,
             }),
           );
         }}
@@ -1157,13 +1215,12 @@ export function TelaFinanceiro({
     >
       <header className="administracao-cabecalho">
         <div>
-          <h2>Financeiro do cuidado</h2>
+          <h2 id="tour-financeiro-titulo">Financeiro do cuidado</h2>
           <p>
             {receita
-              ? 'Cobranças e recebimentos de cada família, valores combinados por turno, despesas de cada caso e apuração de repasse.'
-              : 'Valores combinados por turno, despesas de cada caso e apuração de repasse.'}{' '}
-            Escolha a pessoa ou o caso pelo nome. Quem cuida do caso não vê esta área, e esta área
-            não mostra nada do prontuário; cada consulta é conferida no servidor.
+              ? 'Cobranças e recebimentos de cada família, valores combinados por turno, despesas de cada caso e pagamentos por turno.'
+              : 'Valores combinados por turno, despesas de cada caso e pagamentos por turno.'}{' '}
+            Use o nome da pessoa para encontrar o caso.
           </p>
         </div>
       </header>
@@ -1178,7 +1235,12 @@ export function TelaFinanceiro({
       >
         <FaixaAbas aria-label="Seções do financeiro" tabIndex={-1}>
           {abas.map((item) => (
-            <Aba key={item.id} value={item.id} disabled={gravando && item.id !== aba}>
+            <Aba
+              key={item.id}
+              value={item.id}
+              disabled={gravando && item.id !== aba}
+              data-tour-aba-financeiro={item.id}
+            >
               {item.rotulo}
             </Aba>
           ))}

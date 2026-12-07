@@ -86,7 +86,8 @@ SOFTWARE.
     <div id="casca-barra"></div>
     <main id="conteudo" tabindex="-1">
       <div id="estado-rede-raiz" class="contents"></div>
-      <p id="revalidacao-status" class="before:inline-block before:size-[.8em] before:me-[.6em] before:rounded-full before:border-2 before:border-current before:border-r-transparent before:content-[''] before:animate-[loading-reveal_0s_linear_300ms_backwards,loading-spin_.8s_linear_300ms_infinite] mb-4 rounded-[7px] bg-(--panel) px-[14px] py-3 text-(length:--texto-2) data-[tone=error]:text-(--error)" role="status" aria-live="polite" hidden>Verificando seu acesso…</p>
+      <div id="atualizacao-raiz" class="contents"></div>
+      <p id="revalidacao-status" class="before:inline-block before:size-[.8em] before:me-[.6em] before:rounded-full before:border-2 before:border-current before:border-r-transparent before:content-[''] before:animate-[loading-reveal_0s_linear_300ms_backwards,loading-spin_.8s_linear_300ms_infinite] mb-4 rounded-[7px] bg-(--panel) px-[14px] py-3 text-(length:--texto-2) data-[tone=error]:text-(--error)" role="status" aria-live="polite" hidden></p>
       <section id="login-view" class="acesso-layout" aria-labelledby="login-title">
         <picture class="acesso-imagem">
           <source media="(max-width: 699px)" srcset="./assets/acesso-poltrona-retrato.webp">
@@ -174,19 +175,19 @@ SOFTWARE.
                e a lista em outra. O cadastro abre no diálogo gerido por
                `web/painel-cadastro.ts` e aparece como folha no celular. -->
           <div class="mb-sistema-5 flex flex-wrap items-center justify-between gap-sistema-3">
-            <div><h2 id="patients-title" class="sr-only" tabindex="-1">Pessoas acompanhadas</h2><p id="scope-description" class="m-0 text-corpo text-sistema-texto-secundario">Cadastros disponíveis para seu acesso.</p></div>
-            <a id="new-patient-link" class="max-sm:w-full" data-peso="principal" href="#cadastro" hidden>Novo paciente</a>
+            <div><h2 id="patients-title" class="sr-only" tabindex="-1">Área de casos</h2><p id="scope-description" class="m-0 text-corpo text-sistema-texto-secundario">Cadastros disponíveis para seu acesso.</p></div>
+            <a id="new-patient-link" class="max-sm:w-full" data-peso="principal" href="#cadastro" hidden>Novo caso</a>
           </div>
           <section id="agenda-individual" aria-label="Minha agenda" hidden></section>
           <div id="workspace" class="min-w-0">
             <section class="min-w-0" aria-labelledby="list-title">
-              <h2 id="list-title" class="sr-only">Lista de pacientes</h2>
+              <h2 id="list-title" class="sr-only">Lista de casos</h2>
               <div class="flex flex-wrap items-start gap-sistema-3">
                 <div id="busca" class="min-w-0 basis-full min-[761px]:flex-1" hidden>
                   <div class="grid gap-sistema-1">
                     <label class="mb-sistema-1 text-controle" for="busca-pacientes">Buscar por nome</label>
                     <input id="busca-pacientes" type="search" autocomplete="off" maxlength="200" aria-describedby="busca-aviso">
-                    <p id="busca-aviso" class="m-0 text-meta text-sistema-texto-secundario">Filtra os pacientes desta página enquanto você digita.</p>
+                    <p id="busca-aviso" class="m-0 text-meta text-sistema-texto-secundario">Busca nesta página enquanto você digita.</p>
                   </div>
                 </div>
                 <button id="reload-patients" class="min-[761px]:max-[1199px]:mt-sistema-6" data-peso="secundario" type="button">Atualizar lista</button>
@@ -195,10 +196,10 @@ SOFTWARE.
               <div id="casca-orientacao-familiar"></div>
               <p id="list-status" class="my-sistema-4 text-meta text-sistema-texto-secundario data-[tone=error]:text-sistema-erro" role="status" aria-live="polite" aria-atomic="true"></p>
               <div id="carteira-carregando" class="grid gap-sistema-2 [&>span]:h-14 [&>span]:rounded-sistema-controle [&>span]:bg-sistema-hoje" aria-hidden="true" hidden><span></span><span></span></div>
-              <div id="list-empty" class="grid gap-sistema-2 rounded-dialogo bg-francescato-papel p-sistema-4 shadow-francescato-superficie" hidden><h3 id="list-empty-title" class="m-0 font-sans text-lg font-semibold">Nenhum paciente nesta lista</h3><p id="empty-description" class="m-0 max-w-texto text-corpo text-sistema-texto-secundario">Nenhum cadastro disponível para seu acesso.</p></div>
-              <p id="busca-vazia" class="m-0 rounded-superficie border border-sistema-divisor bg-sistema-superficie p-sistema-4 text-corpo text-sistema-texto-secundario" hidden>Nenhum paciente desta página corresponde ao que você digitou. Avance para as próximas páginas para continuar procurando.</p>
+              <div id="list-empty" class="grid gap-sistema-2 rounded-dialogo bg-francescato-papel p-sistema-4 shadow-francescato-superficie" hidden><h3 id="list-empty-title" class="m-0 font-sans text-lg font-semibold">Nenhum caso nesta lista</h3><p id="empty-description" class="m-0 max-w-texto text-corpo text-sistema-texto-secundario">Nenhum cadastro disponível para seu acesso.</p></div>
+              <p id="busca-vazia" class="m-0 rounded-superficie border border-sistema-divisor bg-sistema-superficie p-sistema-4 text-corpo text-sistema-texto-secundario" hidden>Nenhum caso desta página corresponde ao que você digitou. Avance para as próximas páginas para continuar procurando.</p>
               <div id="patients-body" class="min-w-0 rounded-superficie border border-sistema-divisor bg-sistema-superficie px-sistema-3" hidden></div>
-              <nav id="pagination" class="mt-sistema-5 flex flex-wrap items-center justify-end gap-sistema-2" aria-label="Páginas de pacientes" hidden>
+              <nav id="pagination" class="mt-sistema-5 flex flex-wrap items-center justify-end gap-sistema-2" aria-label="Páginas de casos" hidden>
                 <button id="previous-page" class="flex-1 sm:flex-none" data-peso="secundario" type="button">Página anterior</button>
                 <span id="page-number" class="-order-1 w-full text-center text-meta text-sistema-texto-secundario sm:order-none sm:w-auto"></span>
                 <button id="next-page" class="flex-1 sm:flex-none" data-peso="secundario" type="button">Próxima página</button>
@@ -209,10 +210,10 @@ SOFTWARE.
             <section id="cadastro" class="flex min-h-0 max-h-full flex-1 flex-col" aria-labelledby="create-title" hidden>
               <div class="flex shrink-0 items-start justify-between gap-sistema-3 border-b border-sistema-divisor px-sistema-4 pt-sistema-5 pb-sistema-4 md:px-sistema-5">
                 <div class="min-w-0">
-                  <h2 id="create-title" class="m-0 font-serifada text-4 leading-[1.2] font-semibold" tabindex="-1">Novo paciente</h2>
+                  <h2 id="create-title" class="m-0 font-serifada text-4 leading-[1.2] font-semibold" tabindex="-1">Novo caso</h2>
                   <p class="mt-sistema-2 mb-0 text-meta text-sistema-texto-secundario">Todos os campos são obrigatórios: identificação, ao menos um contato, a situação e quem acompanha o caso.</p>
                 </div>
-                <button id="cadastro-fechar" class="min-w-alvo-toque shrink-0" type="button" aria-label="Fechar">×</button>
+                <button id="cadastro-fechar" class="min-h-alvo-toque min-w-alvo-toque shrink-0" type="button" aria-label="Fechar">×</button>
               </div>
               <!-- Nascimento, situação e responsável usam validação no envio. O foco
                    de erro vai ao controle visível, e servidor e banco conferem a entrada. -->
@@ -220,15 +221,15 @@ SOFTWARE.
                 <div id="cadastro-corpo" class="min-h-0 flex-1 overflow-y-auto overscroll-contain p-sistema-4 md:p-sistema-5" tabindex="0">
                   <div id="cadastro-campos-erro" class="contents"></div>
                   <fieldset id="create-fields" class="m-0 grid min-w-0 grid-cols-1 gap-sistema-4 border-0 p-0">
-                    <legend class="sr-only">Dados do paciente</legend>
+                    <legend class="sr-only">Dados da pessoa acompanhada</legend>
                     <div class="grid min-w-0 grid-cols-1 gap-sistema-1">
                       <label class="mb-sistema-1 flex flex-wrap items-baseline justify-between gap-sistema-1 text-controle" for="patient-name">Nome <span class="text-meta text-sistema-texto-secundario">obrigatório</span></label>
-                      <input id="patient-name" name="nome" type="text" required maxlength="200" autocomplete="off" aria-describedby="name-error">
+                      <input id="patient-name" name="nome" type="text" placeholder="Helena Martins" required maxlength="200" autocomplete="off" aria-describedby="name-error">
                       <span id="name-error" class="text-meta text-sistema-erro empty:hidden"></span>
                     </div>
                     <div class="grid min-w-0 grid-cols-1 gap-sistema-1">
                       <label class="mb-sistema-1 flex flex-wrap items-baseline justify-between gap-sistema-1 text-controle" for="preferred-name">Nome de preferência <span class="text-meta text-sistema-texto-secundario">obrigatório</span></label>
-                      <input id="preferred-name" name="nome_preferencia" type="text" required maxlength="200" autocomplete="off" aria-describedby="preferred-error">
+                      <input id="preferred-name" name="nome_preferencia" type="text" placeholder="Lena" required maxlength="200" autocomplete="off" aria-describedby="preferred-error">
                       <span id="preferred-error" class="text-meta text-sistema-erro empty:hidden"></span>
                     </div>
                     <div class="grid min-w-0 grid-cols-1 gap-sistema-1">
@@ -255,11 +256,11 @@ SOFTWARE.
                       <div id="manager-retry-controle" class="contents"></div>
                     </div>
                   </fieldset>
-                  <p id="create-feedback" class="my-sistema-4 wrap-anywhere text-corpo data-[tone=error]:text-sistema-erro data-[tone=success]:text-sistema-sucesso empty:my-0" role="status" aria-live="polite" aria-atomic="true"></p>
-                  <p class="mt-sistema-4 mb-0 text-meta text-sistema-texto-secundario">O cadastro não cria conta nem concede acesso ao paciente ou a familiares.</p>
+                  <p class="mt-sistema-4 mb-0 text-meta text-sistema-texto-secundario">Para dar acesso a um familiar, use Acesso da família na ficha do caso.</p>
                 </div>
+                <p id="create-feedback" class="mx-sistema-4 mt-sistema-3 mb-2 wrap-anywhere text-corpo data-[tone=error]:text-sistema-erro data-[tone=success]:text-sistema-sucesso empty:hidden" role="status" aria-live="polite" aria-atomic="true"></p>
                 <div id="cadastro-acoes" class="flex shrink-0 flex-col-reverse gap-sistema-2 border-t border-sistema-divisor bg-sistema-superficie px-sistema-4 pt-sistema-4 pb-[calc(var(--spacing-sistema-4)+env(safe-area-inset-bottom,0px))] md:flex-row md:flex-wrap md:items-center md:justify-end md:px-sistema-5 md:pb-sistema-4">
-                  <button id="create-submit" data-peso="principal" type="submit">Cadastrar paciente</button>
+                  <button id="create-submit" data-peso="principal" type="submit">Cadastrar caso</button>
                 </div>
               </form>
             </section>
@@ -283,7 +284,7 @@ SOFTWARE.
           <div id="regras-conteudo" class="grid max-w-[78ch] gap-[20px] max-[560px]:gap-4 [&>*]:min-w-0"></div>
         </section>
 
-        <section id="ficha-view" class="min-w-0 [contain:inline-size]" aria-label="Ficha do paciente" hidden></section>
+        <section id="ficha-view" class="min-w-0 [contain:inline-size]" aria-label="Ficha do caso" hidden></section>
       </section>
 
       <section id="logout-view" class="data-[encerrando]:before:inline-block data-[encerrando]:before:size-[.8em] data-[encerrando]:before:me-[.6em] data-[encerrando]:before:rounded-full data-[encerrando]:before:border-2 data-[encerrando]:before:border-current data-[encerrando]:before:border-r-transparent data-[encerrando]:before:content-[''] data-[encerrando]:before:animate-[loading-reveal_0s_linear_300ms_backwards,loading-spin_.8s_linear_300ms_infinite] mx-auto max-w-[680px] px-[24px] py-[72px]" aria-labelledby="logout-title" hidden>
@@ -291,7 +292,7 @@ SOFTWARE.
         <p id="logout-feedback" class="text-(length:--texto-2) wrap-anywhere not-empty:my-4 data-[tone=error]:text-(--error) data-[tone=success]:text-(--primary)" role="status" aria-live="polite" aria-atomic="true"></p>
         <button id="retry-logout" data-peso="principal" type="button" hidden>Tentar encerrar novamente</button>
       </section>
-      <noscript><p class="mx-auto my-[32px] p-5">Ative JavaScript para entrar e consultar pacientes. Nenhum acesso ou cadastro funciona sem conexão com o serviço.</p></noscript>
+      <noscript><p class="mx-auto my-[32px] p-5">Ative JavaScript para entrar e consultar casos. Nenhum acesso ou cadastro funciona sem conexão com o serviço.</p></noscript>
     </main>
     <div id="raiz-react"></div>
     <footer id="rodape" class="[body:has(#login-view:not([hidden]))_&]:hidden [body:has(#patients-view:not([hidden]))_&]:ms-(--largura-casca) [body:has(#patients-view:not([hidden]))_&]:me-0 [body:has(#patients-view:not([hidden]))_&]:pl-[4%] max-[1024px]:[body:has(#patients-view:not([hidden]))_&]:px-(--recuo-casca) mx-[5%] flex flex-wrap justify-between gap-x-[24px] gap-y-2 py-[22px] text-(length:--texto-1) text-(--muted) max-[760px]:mx-[22px]">FFCMApp <span>Francescato · Family Case Management</span><span id="rodape-ambiente" class="rounded-[20px] bg-(--areia-superficie) px-3 py-1 text-(length:--texto-1) font-semibold text-(--areia-texto) max-[760px]:rounded-controle max-[760px]:py-[6px] max-[760px]:order-3 max-[760px]:basis-full max-[760px]:text-center max-[760px]:[body:has(#patients-view:not([hidden]))_&]:px-2 max-[760px]:[body:has(#patients-view:not([hidden]))_&]:py-[3px]">Ambiente de teste · dados fictícios</span></footer>

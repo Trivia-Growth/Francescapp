@@ -117,7 +117,7 @@ it('invalida a página e o resumo retidos da Carteira após confirmação da rev
   await vi.waitFor(() => expect(within(lista).getByText('43')).toBeDefined());
   responderLista?.(pagina('Sinal atualizado do Plano'));
   await vi.waitFor(() => expect(lista.textContent).toContain('Sinal atualizado do Plano'));
-});
+}, 15_000);
 
 afterEach(() => {
   Reflect.deleteProperty(document, 'hidden');

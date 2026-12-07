@@ -1,5 +1,7 @@
 import { cva } from 'class-variance-authority';
 import type { ComponentPropsWithRef, ReactNode } from 'react';
+import type { DicaDeUso } from '../../dicas-de-uso.js';
+import { DicaContextual } from './dica-contextual.js';
 import { juntar } from './juntar.js';
 
 /** Campo de texto: rótulo acima, controle, dica e erro na mesma coluna
@@ -31,7 +33,7 @@ export const classeControle = juntar(
    começa em 120 px e cresce na vertical. */
 const estiloCampo = cva(
   [
-    'block w-full border px-sistema-4 py-2.5',
+    'block w-full min-w-0 border px-sistema-4 py-2.5',
     'bg-sistema-superficie text-sistema-texto caret-sistema-acao',
     'font-sans text-corpo placeholder:text-sistema-texto-secundario',
     'disabled:bg-sistema-fundo-desabilitado disabled:text-sistema-desabilitado',
@@ -75,6 +77,7 @@ export type PropsEnvelope = {
   marcaRotulo?: string;
   /** A linha que explica o campo, abaixo dele. */
   dica?: string;
+  dicaContextual?: DicaDeUso;
   /** Frase do erro. Vazia significa sem erro: o nó continua montado. */
   erro?: string;
   className?: string;
@@ -90,22 +93,36 @@ export function EnvelopeCampo({
   idControle = id,
   marcaRotulo,
   dica,
+  dicaContextual,
   erro,
   className,
   children,
 }: PropsEnvelope) {
+  const rotuloDoCampo = (
+    <label
+      id={idRotulo}
+      htmlFor={idControle}
+      className={juntar(
+        'flex flex-wrap items-baseline gap-x-sistema-3 gap-y-sistema-1 m-0 mb-sistema-1 text-controle',
+        dicaContextual ? 'mb-0' : 'justify-between',
+      )}
+    >
+      <span>{rotulo}</span>
+      {marcaRotulo ? (
+        <span className="text-sistema-texto-secundario text-meta">{marcaRotulo}</span>
+      ) : null}
+    </label>
+  );
   return (
     <div className={juntar('grid min-w-0 gap-sistema-1 mb-4', className)}>
-      <label
-        id={idRotulo}
-        htmlFor={idControle}
-        className="flex flex-wrap items-baseline justify-between gap-x-sistema-3 gap-y-sistema-1 m-0 mb-sistema-1 text-controle"
-      >
-        <span>{rotulo}</span>
-        {marcaRotulo ? (
-          <span className="text-sistema-texto-secundario text-meta">{marcaRotulo}</span>
-        ) : null}
-      </label>
+      {dicaContextual ? (
+        <div className="flex min-w-0 flex-wrap items-center gap-x-sistema-1">
+          {rotuloDoCampo}
+          <DicaContextual dica={dicaContextual} rotulo={rotulo} />
+        </div>
+      ) : (
+        rotuloDoCampo
+      )}
       {children}
       {dica ? (
         <p id={`${id}-dica`} className="m-0 max-w-texto text-sistema-texto-secundario text-meta">
@@ -134,6 +151,7 @@ export type PropsCampo = Omit<ComponentPropsWithRef<'input'>, 'id' | 'type'> & {
   tipo?: string;
   marcaRotulo?: string;
   dica?: string;
+  dicaContextual?: DicaDeUso;
   erro?: string;
   /** Classe do invólucro; o `className` continua indo para o controle. */
   classeEnvelope?: string;
@@ -145,6 +163,7 @@ export function Campo({
   tipo = 'text',
   marcaRotulo,
   dica,
+  dicaContextual,
   erro,
   classeEnvelope,
   className,
@@ -156,6 +175,7 @@ export function Campo({
       rotulo={rotulo}
       marcaRotulo={marcaRotulo}
       dica={dica}
+      dicaContextual={dicaContextual}
       erro={erro}
       className={classeEnvelope}
     >

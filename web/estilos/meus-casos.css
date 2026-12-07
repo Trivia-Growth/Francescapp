@@ -207,6 +207,7 @@
 }
 
 .meus-casos-acao {
+  min-block-size: 44px;
   display: inline-flex;
   align-items: center;
   gap: 6px;

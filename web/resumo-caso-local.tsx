@@ -53,7 +53,7 @@ export function ResumoCasoLocal({ dados }: { dados: DadosResumoCasoLocal }) {
   const secao = (titulo: string, linhas: string[]) => secoes.push({ titulo, linhas });
   if (dados.paciente) {
     const paciente = dados.paciente;
-    secao('Paciente', [
+    secao('Pessoa acompanhada', [
       `Nome: ${paciente.name}`,
       ...(paciente.birthDate ? [`Nascimento: ${dataVisivel(paciente.birthDate)}`] : []),
       ...(paciente.phone ? [`Telefone: ${paciente.phone}`] : []),

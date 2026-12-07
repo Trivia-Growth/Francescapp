@@ -17,7 +17,7 @@ it('oferece campo rotulado e comunica alterações, inclusive limpeza', () => {
   const buscar = vi.fn();
   render(createElement(BuscaPacientesLocal, { aoBuscar: buscar }), { container: raiz });
   const campo = raiz.querySelector('input');
-  expect(campo?.labels?.[0]?.textContent).toContain('Buscar paciente por nome ou nome preferido');
+  expect(campo?.labels?.[0]?.textContent).toContain('Buscar pessoa acompanhada por nome');
   if (!campo) throw new Error('Campo de busca ausente');
   fireEvent.input(campo, { target: { value: 'Maria' } });
   fireEvent.input(campo, { target: { value: '' } });

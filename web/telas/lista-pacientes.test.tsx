@@ -66,6 +66,10 @@ it('mostra a projeção administrativa mesmo sem filtros administrativos e abre 
   expect(linhas[1]?.textContent).toContain('Motivo indisponível');
   expect(linhas[1]?.textContent).toContain('Sem responsável indicado');
   expect(linhas[1]?.textContent).toContain('A completar');
+  expect(screen.getAllByText(/Não é avaliação clínica/)).toHaveLength(1);
+  expect(
+    within(tabela).getByRole('button', { name: /Ajuda sobre A completar no caso de Bruno/ }),
+  ).toBeTruthy();
   expect(container.querySelector('select[name="responsavel"]')).toBeNull();
   expect(container.querySelector('select[name="situacao"]')).toBeNull();
   fireEvent.click(within(tabela).getByRole('button', { name: /^Abrir ficha de Aninha Fictícia/ }));
@@ -147,7 +151,7 @@ it('mostra até três casos de atenção do recorte local e restaura cada atalho
     ],
   });
   const apoio = within(screen.getByRole('region', { name: 'Casos que exigem atenção' }));
-  expect(apoio.getByText('Até 3 casos do recorte desta página.')).toBeTruthy();
+  expect(apoio.getByText('Até 3 casos desta página.')).toBeTruthy();
   expect(apoio.getAllByRole('link')).toHaveLength(3);
   expect(apoio.queryByText('Elisa')).toBeNull();
   expect(apoio.queryByText(/Bruno/)).toBeNull();
@@ -173,18 +177,18 @@ it('busca na página por nome preferido e informa que outras páginas ficam fora
   const usuario = userEvent.setup();
   const { props } = montar();
   const busca = screen.getByRole('searchbox', {
-    name: 'Buscar paciente por nome ou nome preferido',
+    name: 'Buscar pessoa acompanhada por nome',
   });
   await usuario.type(busca, 'aninha ficticia');
   expect(screen.getByText('1 de 2 nesta página correspondem à busca.')).toBeTruthy();
-  expect(screen.queryByRole('button', { name: /Bruno/ })).toBeNull();
+  expect(screen.queryByRole('button', { name: /^Abrir ficha de Bruno/ })).toBeNull();
   expect(props.aoFiltrar).not.toHaveBeenCalled();
 
   await usuario.clear(busca);
   await usuario.type(busca, 'inexistente');
   expect(screen.getByText('Nenhuma correspondência nesta página.')).toBeTruthy();
   await usuario.click(screen.getByRole('button', { name: 'Limpar busca' }));
-  expect(screen.getByRole('button', { name: /Bruno/ })).toBeTruthy();
+  expect(screen.getByRole('button', { name: /^Abrir ficha de Bruno/ })).toBeTruthy();
 });
 
 it('mantém visível o recorte ativo com o painel recolhido e entrega mudanças ao chamador', () => {
@@ -266,7 +270,7 @@ it('um registro que não pode ser apresentado degrada sozinho', () => {
     montar({ pacientes: [quebrado, BRUNO], aoFalharLinha });
     expect(aoFalharLinha).toHaveBeenCalledTimes(1);
     expect(screen.getByText(/Este registro não pôde ser apresentado/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Bruno/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Abrir ficha de Bruno/ })).toBeTruthy();
   } finally {
     consoleError.mockRestore();
   }
@@ -307,14 +311,16 @@ const DADOS_CARTEIRA: ResumoCarteira = {
 
 it('mantém indicadores e distribuição da carteira quando muda a busca, o filtro ou a página', async () => {
   const { atualizar } = montar({ resumoCarteira: { estado: 'pronto', dados: DADOS_CARTEIRA } });
-  const indicadores = within(screen.getByRole('region', { name: 'Carteira autorizada' }));
+  const indicadores = within(
+    screen.getByRole('region', { name: 'Casos disponíveis para sua conta' }),
+  );
   expect(indicadores.getByText('Casos ativos').nextElementSibling?.textContent).toBe('0');
   expect(
     indicadores.getByText('Casos aguardando retorno de encaminhamento').nextElementSibling
       ?.textContent,
   ).toBe('6');
   expect(indicadores.getByText(/30.*nov.*6.*dez.*2026/)).toBeTruthy();
-  expect(indicadores.queryByText('Total de casos na carteira')).toBeNull();
+  expect(indicadores.queryByText('Total de casos')).toBeNull();
   const distribuicao = within(screen.getByRole('region', { name: 'Distribuição por situação' }));
   expect(distribuicao.getByText('28')).toBeTruthy();
   expect(distribuicao.getByText('A completar').nextElementSibling?.textContent).toBe('3');
@@ -349,7 +355,7 @@ it('preserva o foco no título após repetir o resumo, inclusive se falhar de no
   const carregando = { estado: 'carregando' } as const;
   const pronto = { estado: 'pronto', dados: DADOS_CARTEIRA } as const;
   const { atualizar } = montar({ resumoCarteira: erro });
-  const titulo = screen.getByRole('heading', { name: 'Carteira autorizada' });
+  const titulo = screen.getByRole('heading', { name: 'Casos disponíveis para sua conta' });
   const tentar = () => screen.getByRole('button', { name: 'Tentar novamente' });
 
   tentar().focus();
@@ -442,7 +448,7 @@ it('preserva a seleção da Home e mantém resultados de apoio fora do seletor',
   });
   expect(screen.queryByRole('group', { name: 'Filtros rápidos' })).toBeNull();
   expect(screen.queryByRole('region', { name: 'Próximos compromissos' })).toBeNull();
-  expect(screen.queryByRole('region', { name: 'Carteira autorizada' })).toBeNull();
+  expect(screen.queryByRole('region', { name: 'Casos disponíveis para sua conta' })).toBeNull();
   expect(screen.queryByRole('link', { name: /Abrir pendências/ })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Novo caso' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: /^Registrar evolução de Aninha/ }));
@@ -590,7 +596,7 @@ it('omite colunas sem projeção e retira dados ricos ao voltar ao modo compatí
   expect(screen.queryByText('Carla Fictícia')).toBeNull();
   atualizar({ casosRicos: undefined } as Partial<PropsListaPacientes>);
   expect(screen.queryByText('CASO-0001')).toBeNull();
-  expect(screen.getByText('Busca restrita à página.')).toBeTruthy();
+  expect(screen.getByText('Busca nesta página.')).toBeTruthy();
 });
 
 it('separa digitação e termo aplicado e entrega a busca integral por Enter e botão', async () => {
@@ -726,7 +732,7 @@ it('oferece nova tentativa de etapas, devolve o foco ao título e anuncia vazio 
   expect(props.aoFiltrar).not.toHaveBeenCalled();
   atualizar({ distribuicaoEtapas: { estado: 'carregando' } });
   expect(painel.getByText('Carregando a distribuição por etapa…')).toBeTruthy();
-  expect(painel.queryByText('Nenhum caso na carteira autorizada.')).toBeNull();
+  expect(painel.queryByText('Nenhum caso disponível para sua conta.')).toBeNull();
   atualizar({
     distribuicaoEtapas: {
       estado: 'pronta',
@@ -738,5 +744,5 @@ it('oferece nova tentativa de etapas, devolve o foco ao título e anuncia vazio 
     },
   });
   expect(document.activeElement).toBe(titulo);
-  expect(painel.getByText('Nenhum caso na carteira autorizada.')).toBeTruthy();
+  expect(painel.getByText('Nenhum caso disponível para sua conta.')).toBeTruthy();
 });

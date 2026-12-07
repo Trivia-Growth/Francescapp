@@ -121,7 +121,7 @@ it('compartilha o resumo em voo entre Seu dia e a carteira e repete só o agrega
   expect(leiturasPaciente.every((caminho) => caminho === '/api/pacientes')).toBe(true);
   responderResumo[0]?.(new Response(null, { status: 503 }));
 
-  const region = within(casos.getByRole('region', { name: 'Carteira autorizada' }));
+  const region = within(casos.getByRole('region', { name: 'Casos disponíveis para sua conta' }));
   await vi.waitFor(() => expect(region.getByRole('alert')).toBeDefined());
   expect(casos.getByRole('button', { name: /Pessoa fictícia/ })).toBeDefined();
   const antesDaTentativa = leiturasPaciente.length;
@@ -346,7 +346,7 @@ it('reconcilia a semana sem Date e cancela a próxima verificação ao sair do p
   expect(casos.queryByText('3')).toBeNull();
 
   irPara('#carteira/documentos');
-  expect(casos.queryByRole('region', { name: 'Carteira autorizada' })).toBeNull();
+  expect(casos.queryByRole('region', { name: 'Casos disponíveis para sua conta' })).toBeNull();
   await vi.advanceTimersByTimeAsync(300_000);
   expect(pedidos).toEqual([...pedidosIniciais, caminhoResumo, caminhoResumo]);
 });
@@ -366,7 +366,7 @@ it('interrompe a reconciliação automática sem Date após uma falha', async ()
   const casos = within(document.getElementById('lista-view') as HTMLElement);
   await vi.waitFor(() => expect(casos.getByText('3')).toBeDefined());
   await vi.advanceTimersByTimeAsync(300_000);
-  const painel = within(casos.getByRole('region', { name: 'Carteira autorizada' }));
+  const painel = within(casos.getByRole('region', { name: 'Casos disponíveis para sua conta' }));
   await vi.waitFor(() => expect(painel.getByRole('alert')).toBeDefined());
 
   await vi.advanceTimersByTimeAsync(600_000);

@@ -86,7 +86,7 @@ it.each([
       await liberarCatalogo();
       expect(painel.queryByRole('heading', { name: tituloEditor })).toBeNull();
     } else {
-      await painel.findByText('Nenhum registro no diário deste paciente ainda.');
+      await painel.findByText('Ainda não há registros no diário deste caso.');
       if (atalho) {
         expect(painel.queryByRole('heading', { name: tituloEditor })).toBeNull();
         await liberarCatalogo();

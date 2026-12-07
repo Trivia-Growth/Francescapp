@@ -1,3 +1,4 @@
+import { DicaContextual } from './componentes/ui/dica-contextual.js';
 import {
   type FormEvent,
   type ReactNode,
@@ -348,6 +349,7 @@ function EditorEtapa({
           Motivo (opcional)
           <textarea
             value={motivo}
+            placeholder="O plano de cuidado foi combinado com a família"
             maxLength={500}
             className="min-h-alvo-toque rounded border border-sistema-contorno"
             onChange={(evento) => {
@@ -568,14 +570,17 @@ export function EtapaEAndamento({
                       {historico ? 'Fechar histórico' : 'Ver histórico de etapas'}
                     </Botao>
                     {podeEditarEtapa(atual) && !editando && resultado !== 'recusada' ? (
-                      <Botao
-                        aoAtivar={() => {
-                          definirResultado(undefined);
-                          definirEditando(true);
-                        }}
-                      >
-                        Alterar etapa
-                      </Botao>
+                      <>
+                        <Botao
+                          aoAtivar={() => {
+                            definirResultado(undefined);
+                            definirEditando(true);
+                          }}
+                        >
+                          Alterar etapa
+                        </Botao>
+                        <DicaContextual dica="alterarEtapa" rotulo="Alterar etapa" />
+                      </>
                     ) : null}
                   </div>
                 ) : null}

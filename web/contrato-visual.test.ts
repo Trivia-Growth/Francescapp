@@ -257,9 +257,9 @@ it.each([
   ['pagina-desktop', '2.25rem', '2.5rem', '600'],
   ['secao', '1.5rem', '1.75rem', '600'],
   ['item', '1.125rem', '1.5rem', '600'],
-  ['corpo', '0.9375rem', '1.375rem', '400'],
+  ['corpo', '1rem', '1.375rem', '400'],
   ['controle', '0.875rem', '1.25rem', '600'],
-  ['meta', '0.8125rem', '1.25rem', '500'],
+  ['meta', '0.875rem', '1.25rem', '500'],
 ] as const)(
   'expõe tamanho, entrelinha e peso do papel tipográfico %s',
   (papel, tamanho, entrelinha, peso) => {

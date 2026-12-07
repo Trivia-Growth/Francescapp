@@ -260,6 +260,10 @@ body:has(#login-view:not([hidden])) .acesso-assinatura {
   body:has(#login-view:not([hidden])) .acesso-assinatura {
     width: 10.5rem;
   }
+  .acesso-layout {
+    gap: var(--espaco-2);
+    padding-block-start: var(--espaco-1);
+  }
   #login-title {
     font-size: 2.25rem;
   }
@@ -267,7 +271,7 @@ body:has(#login-view:not([hidden])) .acesso-assinatura {
     margin-block-start: var(--espaco-2);
   }
   .acesso-cartao {
-    padding: var(--espaco-3);
+    padding: var(--espaco-2) var(--espaco-3);
   }
   .acesso-cartao h2 {
     margin-block-end: var(--espaco-2);

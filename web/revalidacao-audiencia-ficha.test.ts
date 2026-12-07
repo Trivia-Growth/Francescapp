@@ -230,7 +230,7 @@ it.each([
     texto: 'Nada registrado',
   },
   { secao: 'plano', dados: planoVazio, texto: 'Nenhum objetivo' },
-  { secao: 'tarefas', dados: [], texto: 'Nenhuma tarefa encontrada' },
+  { secao: 'tarefas', dados: [], texto: 'Nenhuma tarefa neste caso' },
 ])(
   'cancela a reconfirmação de $secao e ignora sua resposta tardia',
   async ({ secao, dados, texto }) => {

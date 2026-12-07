@@ -45,6 +45,8 @@ type OpcoesRelatorios = {
    * dos registros continua sendo a de FR-062; quem não alcança a ficha vê o campo como
    * não disponível, sem que o teor seja revelado. */
   fichaDoPlantao?(turnoId: string): Promise<FichaDoPlantao | null>;
+  /** Só o CM responsável vigente e a Administradora exportam o caso (decisão de 06/12/2026). */
+  exportaCaso?: boolean;
 };
 type Pagina = {
   relatorio: RelatorioTurnoPublico;
@@ -78,6 +80,7 @@ export function RelatoriosTurno({
   acessoPerdido,
   alteracaoPendente,
   fichaDoPlantao,
+  exportaCaso = false,
 }: OpcoesRelatorios & { servico: ServicoTurnoExecucao }) {
   const { viva, ocupadaRef, ocupada, definirOcupada, perdida, falha, status, definirStatus } =
     usarProtocoloTurno('', acessoPerdido);
@@ -280,7 +283,10 @@ export function RelatoriosTurno({
   function consultar(formulario: HTMLFormElement) {
     if (ocupadaRef.current) return;
     try {
-      if (!['turno', 'diario', 'semanal', 'caso'].includes(tipo) || (familia && tipo === 'caso'))
+      if (
+        !['turno', 'diario', 'semanal', 'caso'].includes(tipo) ||
+        ((familia || !exportaCaso) && tipo === 'caso')
+      )
         throw new Error();
       const de = instanteTurno(valorDe(formulario, 'inicio'));
       const ate = instanteTurno(valorDe(formulario, 'fim'));
@@ -364,7 +370,9 @@ export function RelatoriosTurno({
               <option value="turno">Relatório de um turno</option>
               <option value="diario">Consolidado diário</option>
               <option value="semanal">Consolidado de sete dias</option>
-              {familia ? null : <option value="caso">Exportação do caso por período</option>}
+              {familia || !exportaCaso ? null : (
+                <option value="caso">Exportação do caso por período</option>
+              )}
             </SelecaoAprimorada>
             <CampoDeData
               id="relatorios-turno-inicio"

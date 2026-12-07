@@ -150,7 +150,7 @@ test('Linha do tempo distingue datas e mostra um nome de área longo por inteiro
 
 test('Família não abre a Linha do tempo técnica por link direto', async ({ page }) => {
   const consultas = await abrir(page, true);
-  await expect(page.getByRole('tab', { name: 'Dados do paciente' })).toHaveAttribute(
+  await expect(page.getByRole('tab', { name: 'Dados da pessoa acompanhada' })).toHaveAttribute(
     'aria-selected',
     'true',
   );

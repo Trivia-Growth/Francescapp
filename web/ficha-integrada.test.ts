@@ -177,7 +177,7 @@ it('não consulta o endpoint de paciente para profissional fora da página carre
   const caminhos = preparar('profissional', []);
   await montarCascaParaTeste();
   await vi.waitFor(() =>
-    expect(el('workspace-feedback').textContent).toContain('Escolha o paciente na lista'),
+    expect(el('workspace-feedback').textContent).toContain('Escolha o caso na lista'),
   );
   expect(el('ficha-view').hidden).toBe(true);
   expect(el('lista-view').hidden).toBe(false);
@@ -352,7 +352,7 @@ it('mostra à família só os dados do paciente vinculado', async () => {
   // Orientações (sem Mais seções — `destinosPrimarios` exige "visao" para dividir e família
   // não tem).
   expect([...document.querySelectorAll('[role="tab"]')].map((aba) => aba.textContent)).toEqual([
-    'Dados do paciente',
+    'Dados da pessoa acompanhada',
     'Diário',
     'Relatórios do cuidado',
     'Relatório do mês',
@@ -448,7 +448,9 @@ it('mostra a situação de cada pessoa na lista do Administrador, inclusive "a c
   expect(comSituacao?.lastElementChild?.textContent).toMatch(/Situação\s*Ativo$/);
   expect(comSituacao?.textContent).toContain('Helena Souza');
   const aCompletar = document.querySelector<HTMLElement>(linha(B))?.closest('tr');
-  expect(aCompletar?.lastElementChild?.textContent).toMatch(/Situação\s*A completar$/);
+  expect(aCompletar?.lastElementChild?.querySelector('[data-tom]')?.textContent).toBe(
+    'A completar',
+  );
   expect(aCompletar?.textContent).toContain('Bruno Costa');
 });
 

@@ -246,7 +246,7 @@ function estadoInicial(): Estado {
     // vazia davam a impressão de tela quebrada.
     paginacaoOculta: true,
     tentarOculto: false,
-    explicacao: 'Conferindo se há alguma concessão aguardando resposta…',
+    explicacao: 'Verificando se há algum acesso aguardando resposta…',
     recuperarDesabilitado: false,
     recuperando: false,
     concederDesabilitado: true,
@@ -558,7 +558,7 @@ export function TelaSelecaoProfissional({
               !nome ||
               !(await confirmar(
                 {
-                  titulo: `${pendente.acao === 'revogar' ? 'Revogação' : 'Concessão'} anterior para ${nome}: ${encontrado.revogado ? 'revogada' : 'ativa'}. Confere?`,
+                  titulo: `${pendente.acao === 'revogar' ? 'Encerramento de acesso' : 'Acesso'} anterior para ${nome}: ${encontrado.revogado ? 'revogada' : 'ativa'}. Confere?`,
                   detalhe:
                     'Confirmar encerra a conferência e libera novas alterações de vínculo. Cancelar mantém tudo como está.',
                   acao: 'Confere, pode seguir',
@@ -585,7 +585,7 @@ export function TelaSelecaoProfissional({
       } catch (erro) {
         if (!e.ativa || acessoPerdido(erro)) return;
         e.explicacao =
-          'Não foi possível concluir a conferência. Confira o paciente correspondente e tente de novo.';
+          'Não foi possível concluir a conferência. Confira o caso correspondente e tente de novo.';
       } finally {
         e.recuperando = false;
         e.verificando = false;
@@ -610,7 +610,7 @@ export function TelaSelecaoProfissional({
       e.liberado = false;
       e.concederDesabilitado = true;
       e.concedendo = true;
-      e.explicacao = 'Enviando concessão…';
+      e.explicacao = 'Liberando acesso…';
       repintar();
       const usuario = valorSelecionado();
       const razao = motivo.value;
@@ -623,13 +623,12 @@ export function TelaSelecaoProfissional({
             e.pendenciaConcessao = false;
             informarPendencia();
           }
-          e.explicacao = 'Concessão enviada. Confira o resultado antes de continuar.';
+          e.explicacao = 'Pedido de acesso enviado. Confira o resultado antes de continuar.';
           void atualizarVinculos().catch(() => {});
         })
         .catch((erro) => {
           if (e.ativa && !acessoPerdido(erro))
-            e.explicacao =
-              'Não deu para saber se a concessão foi registrada. Confira antes de tentar de novo.';
+            e.explicacao = 'Confira se o acesso foi liberado antes de tentar de novo.';
         })
         .finally(() => {
           e.concedendo = false;
@@ -805,7 +804,7 @@ export function TelaSelecaoProfissional({
         >
           Tentar consultar vínculos novamente
         </Botao>
-        <p>Conclua a conferência acima antes de alterar vínculos.</p>
+        <p>Confira se há um pedido anterior pendente para voltar a editar os acessos.</p>
       </section>
       {/* biome-ignore lint/a11y/useSemanticElements: idem. */}
       <p className={classeStatus} role="status" aria-live="polite">
@@ -845,8 +844,14 @@ export function TelaSelecaoProfissional({
         Tentar novamente
       </Botao>
       <label className="grid grid-cols-[minmax(0,1fr)] gap-[7px]">
-        Motivo da concessão
-        <textarea ref={motivoRef} required maxLength={4000} className="min-h-[100px] resize-y" />
+        Por que esta pessoa precisa de acesso?
+        <textarea
+          ref={motivoRef}
+          placeholder="Vai acompanhar a fonoaudiologia do caso"
+          required
+          maxLength={4000}
+          className="min-h-[100px] resize-y placeholder:text-sistema-texto-secundario"
+        />
       </label>
       <p>{e.explicacao}</p>
       <Botao

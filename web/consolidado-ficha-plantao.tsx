@@ -70,7 +70,7 @@ function textoResposta(
   if (!resposta) return null;
   const fontes: Record<string, string> = {
     observacao_direta: 'observação direta do profissional',
-    relato_paciente: 'relato do paciente',
+    relato_paciente: 'relato da pessoa acompanhada',
     relato_familiar: 'relato de familiar',
     documento: 'documento',
   };

@@ -68,6 +68,9 @@ type Opcoes = {
   /** FR-073/FR-080. Serviços da ficha de plantão, criados sob demanda para que a seção
    * não faça pedido nenhum enquanto o profissional não a abrir. */
   criarServicosFicha?(): ServicosFichaPlantao;
+  /** Decisão do dono de 06/12/2026: a exportação do caso é só do CM responsável vigente e da
+   * Administradora. Esconder a opção não autoriza nada — o banco recusa os demais. */
+  exportaCaso?: boolean;
 };
 type Consulta = Parameters<ServicoTurnoExecucao['consultar']>[0];
 type Cursor = Awaited<ReturnType<ServicoTurnoExecucao['consultar']>>['proximo_cursor'];
@@ -108,7 +111,7 @@ type Estado = {
   status: string;
 };
 
-const classeGrupo = 'm-0 grid min-w-0 gap-sistema-3 border-0 p-0';
+const classeGrupo = 'm-0 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-sistema-3 border-0 p-0';
 const classeCartao =
   'min-w-0 rounded-superficie border border-sistema-divisor bg-sistema-superficie p-sistema-4 sm:p-sistema-5';
 const classeLegenda = 'mb-sistema-3 p-0 wrap-anywhere text-controle';
@@ -834,7 +837,7 @@ export function ExecucaoTurno({
         Conferir registro enviado
       </Botao>
       <Formulario className="w-full min-w-0 max-w-[70ch] my-[20px]" aoEnviar={consultarSerie}>
-        <div className={classeCartao}>
+        <div className={`${classeCartao} max-[374px]:px-sistema-1`}>
           <fieldset disabled={travaLeitura} className={classeGrupo}>
             <legend className={classeLegenda}>Consultar série de registros</legend>
             <SelecaoTurno
@@ -939,6 +942,7 @@ export function ExecucaoTurno({
           turno={turno}
           acessoPerdido={acessoPerdidoFilho}
           alteracaoPendente={pendente('pdf')}
+          exportaCaso={opcoes.exportaCaso === true}
           {...(opcoes.criarServicosFicha ? { fichaDoPlantao } : {})}
         />
       </details>

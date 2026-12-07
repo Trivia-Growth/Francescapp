@@ -19,7 +19,7 @@ const rascunho: ListaRelatorioMensal = {
   relatorios: [
     {
       relatorio_id: '55000000-0000-4000-8000-000000000001',
-      competencia: '2026-12-01',
+      competencia: '2026-11-01',
       versao: 1,
       estado: 'rascunho',
       origem: 'ia',
@@ -42,7 +42,7 @@ it('rascunho não oferece publicar; a revisão envia o texto editado', async () 
     }),
   );
   const campo = await screen.findByLabelText(
-    'Texto do relatório de dezembro de 2026',
+    'Texto do relatório de novembro de 2026',
     {},
     { timeout: 5000 },
   );
@@ -58,7 +58,7 @@ it('rascunho não oferece publicar; a revisão envia o texto editado', async () 
   await waitFor(() => expect(gravar).toHaveBeenCalledOnce(), { timeout: 5000 });
   expect(gravar.mock.calls[0]?.[1]).toEqual({
     acao: 'revisar',
-    competencia: '2026-12-01',
+    competencia: '2026-11-01',
     versao: 1,
     texto: 'Texto revisado pela case manager.',
   });

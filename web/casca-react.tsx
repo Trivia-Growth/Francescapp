@@ -3,6 +3,7 @@ import { createPortal, flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { Confirmacoes } from './confirmacao.js';
 import type { PacienteLista } from '../packages/contracts/src/cadastro.js';
+import { avisoSinalOperacional } from '../packages/contracts/src/pendencia.js';
 import { EstadoDeRede } from './estado-rede.js';
 import { hashFicha, lerRotaFicha, type RotaFicha } from './ficha-paciente.js';
 import { lerDestaqueAgenda } from './rota-compromisso.js';
@@ -232,7 +233,12 @@ function Casca({
       )}
       {createPortal(
         <PainelCasca>
-          <LinhasCarteira pacientes={carteira.pacientes} aoAbrir={carteira.abrir} />
+          <>
+            <LinhasCarteira pacientes={carteira.pacientes} aoAbrir={carteira.abrir} />
+            {carteira.pacientes.some((paciente) => paciente.sinal) ? (
+              <p className="francescato-escopo">{avisoSinalOperacional}</p>
+            ) : null}
+          </>
         </PainelCasca>,
         carteira.raiz,
       )}

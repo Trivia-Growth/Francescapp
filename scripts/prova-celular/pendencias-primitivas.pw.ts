@@ -131,9 +131,7 @@ test('Visão e Pendências conservam o motivo integral e a data confirmada pelo 
   await expect(resumo.getByText(motivo, { exact: false })).toBeVisible();
   expect((await conferirAxe(page, 'Visão do caso — 320 px')).toleradas).toEqual([]);
   await resumo.getByRole('link', { name: 'Ver em Pendências' }).click();
-  await expect(
-    painel.getByRole('heading', { name: 'Pendências e sinal do acompanhamento' }),
-  ).toBeVisible();
+  await expect(painel.getByRole('heading', { name: 'Pendências do caso' })).toBeVisible();
 
   const conteudo = painel.getByText(motivo, { exact: true });
   const medidas = await conteudo.evaluate((no) => ({
@@ -149,7 +147,7 @@ test('Visão e Pendências conservam o motivo integral e a data confirmada pelo 
     '999px',
   );
 
-  const botao = painel.getByRole('button', { name: 'Salvar periodicidade' });
+  const botao = painel.getByRole('button', { name: 'Salvar intervalo' });
   await expect(botao).toHaveCSS('border-radius', '9px');
   await conferirAlinhamentoDaData(painel.locator('[data-aprimorada=data]'));
   expect((await conferirAxe(page, 'Pendências e acordo — 320 px')).toleradas).toEqual([]);
@@ -171,7 +169,7 @@ test('Profissional lê a periodicidade sem permissão de alterá-la', async ({ p
   await page.goto(`${origem}/#paciente/${caso}/pendencias`);
   const painel = page.getByRole('tabpanel');
   await expect(painel.getByText(/Atualizar o caso a cada 14 dias/)).toBeVisible();
-  await expect(painel.getByRole('button', { name: 'Salvar periodicidade' })).toHaveCount(0);
+  await expect(painel.getByRole('button', { name: 'Salvar intervalo' })).toHaveCount(0);
   expect(consultas).not.toContain(`${caminho}/acordo`);
 });
 

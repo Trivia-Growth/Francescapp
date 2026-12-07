@@ -65,11 +65,11 @@ type Mudanca = { item: Acesso; acao: 'revogar' | 'reativar' };
 const formatarInstante = (valor: string) =>
   new Date(valor).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
 const escopoDaConta =
-  'A conta vale para entrar no sistema; o acesso a cada caso depende de concessão na Ficha.';
+  'A conta permite entrar no aplicativo. Para dar acesso a um caso, abra a ficha.';
 // O perfil Financeiro não recebe concessão de caso (o banco recusa o vínculo): dizer que ele
 // "depende de concessão na Ficha" mandaria a Administradora procurar um passo que não existe.
 const escopoFinanceiro =
-  'Acesso só ao financeiro de todos os casos, sem conteúdo clínico e sem concessão na Ficha. Entra por e-mail e senha; por Google, use o convite de Equipe.';
+  'Acesso só ao financeiro de todos os casos, sem acesso à ficha do caso. Entra por e-mail e senha; por Google, use o convite de Equipe.';
 
 function resultadoDaConta(estado: Acesso['estado'], funcao: FuncaoConta): string {
   const contaCriada =
@@ -631,7 +631,10 @@ export function TelaAcessos({
       >
         <AreaTexto
           id="acesso-motivo-mudanca"
-          rotulo={mudanca?.acao === 'reativar' ? 'Motivo da reativação' : 'Motivo da revogação'}
+          rotulo={mudanca?.acao === 'reativar' ? 'Motivo da reativação' : 'Motivo do encerramento'}
+          placeholder={
+            mudanca?.acao === 'reativar' ? 'Voltou a acompanhar o caso' : 'A pessoa saiu da equipe'
+          }
           marcaRotulo="obrigatório"
           required
           maxLength={500}
@@ -668,6 +671,7 @@ export function TelaAcessos({
                 <Campo
                   id="acesso-nome"
                   rotulo="Nome"
+                  placeholder="Lara Martins"
                   marcaRotulo="obrigatório"
                   required
                   maxLength={200}
@@ -680,6 +684,7 @@ export function TelaAcessos({
               <Campo
                 id="acesso-email"
                 rotulo="E-mail usado para entrar"
+                placeholder="lara@exemplo.test"
                 tipo="email"
                 marcaRotulo="obrigatório"
                 required
@@ -716,6 +721,7 @@ export function TelaAcessos({
               <SelecaoAprimorada
                 id="acesso-metodo"
                 rotulo="Como esta pessoa entrará"
+                dicaContextual="metodoAcesso"
                 marcaRotulo="obrigatório"
                 required
                 value={metodo}
@@ -741,6 +747,7 @@ export function TelaAcessos({
                 <Campo
                   id="acesso-senha"
                   rotulo="Senha inicial (pelo menos 12 caracteres)"
+                  placeholder="Uma frase longa, fácil de lembrar"
                   tipo="password"
                   marcaRotulo={interno ? 'obrigatório' : 'não usada neste método'}
                   required={interno}
@@ -756,7 +763,9 @@ export function TelaAcessos({
               <div className="min-[1100px]:col-span-2">
                 <AreaTexto
                   id="acesso-motivo"
-                  rotulo="Motivo da concessão"
+                  rotulo="Por que esta pessoa precisa de acesso?"
+                  placeholder="Vai acompanhar a fonoaudiologia do caso"
+                  dicaContextual="motivoAcesso"
                   marcaRotulo="obrigatório"
                   required
                   maxLength={500}

@@ -1,3 +1,4 @@
+import { DicaContextual } from './componentes/ui/dica-contextual.js';
 import {
   ArrowRight,
   BookOpen,
@@ -40,6 +41,7 @@ type CompromissoDoPainel = { id: string; titulo: string; inicio: string };
 
 export type AgendaEditorial =
   | { estado: 'carregando' }
+  | { estado: 'sem-conexao'; aoConectar: () => void }
   | { estado: 'erro'; aoTentarNovamente?: () => void }
   | { estado: 'pronta'; periodo: string; compromissos: readonly CompromissoDoPainel[] };
 
@@ -113,6 +115,18 @@ export function PainelAgendaEditorial({
       {leitura.estado === 'carregando' ? (
         <EsperaComForma forma="lista" rotulo="Carregando compromissos…" quantidade={limite ?? 3} />
       ) : null}
+      {leitura.estado === 'sem-conexao' ? (
+        <div className="flex flex-wrap items-center gap-sistema-2">
+          <p>Agenda ainda não configurada. Conecte sua agenda Google para ver os compromissos.</p>
+          <button
+            type="button"
+            className="francescato-link min-h-alvo-toque"
+            onClick={leitura.aoConectar}
+          >
+            Conectar agenda
+          </button>
+        </div>
+      ) : null}
       {leitura.estado === 'erro' ? (
         <FalhaDeLeitura titulo="A agenda está indisponível." repetir={leitura.aoTentarNovamente} />
       ) : null}
@@ -184,7 +198,7 @@ function FalhaDeLeitura({
 
 function Fila({ pacientes }: { pacientes: readonly PacienteLista[] }) {
   return (
-    <ul className="francescato-fila" aria-label="Pessoas com sinal operacional">
+    <ul className="francescato-fila" aria-label="Casos para acompanhar">
       {pacientes.map((paciente) => {
         const nomePessoa = paciente.nome_preferencia ?? paciente.nome;
         return (
@@ -195,7 +209,9 @@ function Fila({ pacientes }: { pacientes: readonly PacienteLista[] }) {
               </span>
               <span>
                 <strong>{nomePessoa}</strong>
-                {paciente.sinal?.motivos.length ? (
+                {paciente.sinal?.estado === 'informacao_insuficiente' ? (
+                  <small>Combinar frequência de atualização</small>
+                ) : paciente.sinal?.motivos.length ? (
                   paciente.sinal.motivos.map((motivo) => <small key={motivo}>{motivo}</small>)
                 ) : (
                   <small>Abrir pendências do caso</small>
@@ -230,7 +246,7 @@ function CasosDaHome({
     <section className="francescato-painel francescato-home-casos" aria-labelledby="home-casos">
       <header className="francescato-painel-cabecalho">
         <Titulo id="home-casos" tabIndex={-1} ref={titulo}>
-          <Folder size={22} aria-hidden="true" /> Pessoas acompanhadas
+          <Folder size={22} aria-hidden="true" /> Casos
         </Titulo>
         <a className="francescato-link" href="#carteira">
           Ver todos os casos <ArrowRight size={16} aria-hidden="true" />
@@ -260,14 +276,14 @@ function CasosDaHome({
               <p className="francescato-escopo">
                 {exibidos.length < pacientes.length
                   ? `Exibindo ${exibidos.length} de ${pacientes.length} casos da primeira página.`
-                  : 'Primeira página da carteira.'}
+                  : 'Primeira página de casos.'}
               </p>
             ) : null}
             <table className="francescato-home-tabela" aria-labelledby="home-casos">
               <thead>
                 <tr>
                   <th scope="col">Pessoa</th>
-                  <th scope="col">Andamento operacional</th>
+                  <th scope="col">Acompanhamento</th>
                 </tr>
               </thead>
               <tbody>
@@ -297,9 +313,20 @@ function CasosDaHome({
                           </span>
                           <ChevronRight size={16} aria-hidden="true" />
                         </a>
+                        {situacao === null ? (
+                          <DicaContextual dica="aCompletar" rotulo="A completar" />
+                        ) : null}
                       </td>
                       <td>
-                        {sinal ? (
+                        {sinal?.estado === 'informacao_insuficiente' ? (
+                          <div className="flex flex-wrap items-center">
+                            <span>Frequência de atualização a combinar</span>
+                            <DicaContextual
+                              dica="periodicidade"
+                              rotulo="Frequência de atualização"
+                            />
+                          </div>
+                        ) : sinal ? (
                           <div className="francescato-home-sinal">
                             <span data-estado={sinal.estado}>
                               {rotulosEstadoSinal[sinal.estado]}
@@ -307,7 +334,7 @@ function CasosDaHome({
                             <small>{sinal.motivos.join(' · ')}</small>
                           </div>
                         ) : (
-                          <small>Sinal indisponível</small>
+                          <small>Sem informação de acompanhamento</small>
                         )}
                       </td>
                     </tr>
@@ -315,12 +342,9 @@ function CasosDaHome({
                 })}
               </tbody>
             </table>
-            {exibidos.some((paciente) => paciente.sinal) ? (
-              <p className="francescato-escopo">{avisoSinalOperacional}</p>
-            ) : null}
           </>
         ) : (
-          <p>Nenhuma pessoa disponível na carteira.</p>
+          <p>Nenhum caso disponível.</p>
         )
       ) : null}
     </section>
@@ -541,7 +565,6 @@ export function TelaHomeProfissional({
             (pendencias.value.itens.length ? (
               <>
                 <Fila pacientes={pendencias.value.itens.slice(0, LIMITE_FILA_HOME)} />
-                <p className="francescato-escopo">{avisoSinalOperacional}</p>
                 {pendencias.value.itens.length > LIMITE_FILA_HOME ? (
                   <p className="francescato-escopo">
                     Exibindo {LIMITE_FILA_HOME} de {pendencias.value.itens.length} casos da primeira
@@ -579,12 +602,12 @@ export function TelaHomeProfissional({
           <div className="francescato-home-destaques-corpo">
             {semAcordo.length > 0 ? (
               <section aria-labelledby="home-sem-acordo">
-                <h4 id="home-sem-acordo">Esperando combinar</h4>
+                <h4 id="home-sem-acordo">Frequência de atualização a combinar</h4>
                 <p className="francescato-escopo">
-                  Casos sem periodicidade acordada na primeira página da carteira.
+                  Casos da primeira página que ainda precisam combinar quando a equipe faz um
+                  registro.
                 </p>
                 <Fila pacientes={semAcordo.slice(0, LIMITE_CASOS_HOME)} />
-                <p className="francescato-escopo">{avisoSinalOperacional}</p>
                 {semAcordo.length > LIMITE_CASOS_HOME ? (
                   <a className="francescato-link" href="#carteira">
                     Ver todos os casos <ArrowRight size={16} aria-hidden="true" />
@@ -635,6 +658,10 @@ export function TelaHomeProfissional({
           </p>
         </section>
       </div>
+      {(pagina?.status === 'fulfilled' && pagina.value.itens.some(({ sinal }) => sinal)) ||
+      (pendencias?.status === 'fulfilled' && pendencias.value.itens.length > 0) ? (
+        <p className="francescato-escopo">{avisoSinalOperacional}</p>
+      ) : null}
     </section>
   );
 }

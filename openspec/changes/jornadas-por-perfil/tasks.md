@@ -101,6 +101,11 @@ Corte aprovado pela coordenação em 05/12/2026 (design §2): **J4a** neste prim
 - [x] 6.5 Equipe do caso pelo CM responsável: barreira de acesso, conceder e revogar `acesso_paciente`, listar vínculos e catálogo de profissionais, com o gate `cadastro.gere_caso` e testes SQL positivos e negativos (CM de outro caso, ex-responsável, profissional comum, revogação). Evidência: `scripts/local/com-trava.sh ffcm-banco scripts/local/pg.sh scripts/testar-equipe-caso-local.sh` → saída 0 (05/12/2026), com titular e substituto aceitos; CM de outro caso, responsável sem vínculo, profissional comum, família, ex-responsável, substituição caduca (inclusive com reserva aberta antes) e vínculo revogado recusados sem efeito e auditados; Administradora inalterada. Rollback provado localmente (corpos e ACL de volta ao md5 anterior).
 - [ ] 6.6 Seção Equipe com acesso na Gestão do caso para o CM responsável e ativação da J4b. Tela e prova conectada ok e revisão independente PASS (05/12/2026, ver `estado.md`); pendente: pr-pronto e CI verde.
 
+**J4c · Exportação só do CM responsável e da Administradora** (`claude/exportacao-cm-admin`, decisão do dono de 06/12/2026)
+
+- [x] 6.7 Gate da exportação: `api.exportacao_operacao_privada` passa a exigir, da profissional, vínculo vigente E ser case manager atual do caso (`cadastro.case_manager_atual`), nas três ações (registrar, confirmar entrega, listar). Migration `20261214700000` por âncora única, rollback em `supabase/drafts`. A Ficha já oferecia a seção só a quem gere o caso (J4a); teste de tela novo em `web/integracao-visao-acesso.test.ts`. Evidência em `estado.md` (06/12/2026).
+- [ ] 6.8 Ativação da J4c: revisão independente PASS, `verificar:pr`, `verificar:ativacao`, `verificar:banco --todos` e pr-pronto feitos (07/12/2026, `estado.md`). Pendentes: CI verde e o roteiro "Como testar" na pilha conectada.
+
 **Aceite:** cenários de FR-102 e FR-103.
 
 ## 7. J5 · Compromissos do caso (FR-104) · G · onda 2
@@ -226,14 +231,16 @@ Corte aprovado pela coordenação em 05/12/2026 (design §2): **J4a** neste prim
 
 ## 15. J13 · Tour de primeiro acesso (FR-111) · P/M · onda 4
 
-**Objetivo:** 3 a 5 passos por perfil, levando à primeira ação.
+**Objetivo vigente:** 5 a 8 passos por perfil com destaque, levando à primeira ação.
 **Servidor:** `identidade.preferencia_usuario` com a marca de tour concluído por perfil. Rota `GET/POST /api/tour` no domínio `tour` da agregadora (E12), RPC `api.tour_primeiro_acesso` `security definer`. O servidor escolhe o tour (Administradora, Case Manager, Profissional, Financeiro, Família); o cliente nunca o informa. Interruptor `ffcm.tour.ativo`, desligado por padrão.
 **Dependências:** primeiras ações existentes (J3, J4, J10, J8).
 
 - [x] 15.1 Rascunhar os passos do tour por perfil e submeter ao solicitante. Implementar só após a revisão. **(06/12/2026)** O pedido da coordenação do item Orca 27 autorizou implementar direto; os passos estão em `web/tour-passos.ts` e entram no PR para o solicitante aprovar com as capturas. Cada passo nomeia só o que existe na `main`.
 - [x] 15.2 Implementação acessível, pular e reabrir. Ativação.
   - Migration `20261211100000_tour_primeiro_acesso.sql` (faixa reservada, renumerar acima da `main` no merge) e prova SQL `supabase/tests/tour_primeiro_acesso_local.sql`, positiva e negativa de audiência (ver `estado.md`).
-  - `Dialogo` (Radix) com foco, Esc e leitor de tela; `web/tour-primeiro-acesso.tsx`, `web/tour-montagem.tsx`; "Rever o tour" em "Como funciona". Sem biblioteca de tour.
+  - Versão original: `Dialogo` (Radix) com foco, Esc e leitor de tela; `web/tour-primeiro-acesso.tsx`, `web/tour-montagem.tsx`; "Rever o tour" em "Como funciona". Sem biblioteca de tour.
+- [x] 15.4 Item 34: roteiro contextual por perfil, destaques, acessibilidade e retomada.
+- [x] 15.5 Item 34: prova por perfil a 390/1440 px e revisão independente. Evidências e limitações em `estado.md`.
 - [ ] 15.3 Ligar `ffcm.tour.ativo` em produção depois da aprovação do solicitante. Operação remota: fora desta mudança, exige autorização.
 
 ---

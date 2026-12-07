@@ -115,7 +115,7 @@ it('limpa senha antes da chamada e cerca resposta perdida sem repetir escrita, i
     ['E-mail', 'nova@example.test'],
     ['Função', 'case_manager'],
     ['Como', 'interno'],
-    ['Motivo', 'Teste fictício'],
+    ['Por que esta pessoa precisa de acesso?', 'Teste fictício'],
   ])
     preencher(p.raiz, nome, valor);
   const senha = preencher(p.raiz, 'Senha', 'senha-ficticia-sem-valor');
@@ -142,7 +142,7 @@ it('limpa senha antes da chamada e cerca resposta perdida sem repetir escrita, i
   await vi.waitFor(() =>
     expect(seguinte.raiz.textContent).toContain('Nenhuma senha foi reenviada'),
   );
-  expect(seguinte.raiz.textContent).toContain('o acesso a cada caso depende de concessão na Ficha');
+  expect(seguinte.raiz.textContent).toContain('Para dar acesso a um caso, abra a ficha.');
   expect(seguinte.criar).not.toHaveBeenCalled();
   expect(seguinte.consultar).toHaveBeenCalledWith(id);
 });
@@ -160,13 +160,13 @@ it('cria conta interna do Financeiro com o escopo próprio, sem mandar conceder 
     campo(p.raiz, 'Como').querySelector<HTMLOptionElement>('option[value="google_workspace"]')
       ?.disabled,
   ).toBe(true);
-  const dica = 'Acesso só ao financeiro de todos os casos, sem conteúdo clínico';
+  const dica = 'Acesso só ao financeiro de todos os casos, sem acesso à ficha do caso';
   expect(p.raiz.textContent).toContain(dica);
   for (const [nome, valor] of [
     ['Nome', 'Financeiro fictício'],
     ['E-mail', 'financeiro@example.test'],
     ['Como', 'interno'],
-    ['Motivo', 'Teste fictício'],
+    ['Por que esta pessoa precisa de acesso?', 'Teste fictício'],
   ])
     preencher(p.raiz, nome, valor);
   preencher(p.raiz, 'Senha', 'senha-ficticia-sem-valor');
@@ -182,7 +182,7 @@ it('cria conta interna do Financeiro com o escopo próprio, sem mandar conceder 
   expect(p.criar).toHaveBeenCalledOnce();
   expect(p.criar.mock.calls[0]?.[0]).toMatchObject({ funcao: 'financeiro', metodo: 'interno' });
   expect(regiao(p.raiz).textContent).toContain(dica);
-  expect(regiao(p.raiz).textContent).not.toContain('depende de concessão na Ficha');
+  expect(regiao(p.raiz).textContent).not.toContain('Para dar acesso a um caso, abra a ficha.');
 });
 it('Google não envia senha e função não ganha valor padrão', async () => {
   const p = preparar();
@@ -217,7 +217,7 @@ it('rejeição definitiva libera novo cadastro, mas GET nulo após incerteza nã
     ['E-mail', 'nova@example.test'],
     ['Função', 'familia'],
     ['Como', 'google_workspace'],
-    ['Motivo', 'Teste fictício'],
+    ['Por que esta pessoa precisa de acesso?', 'Teste fictício'],
   ])
     preencher(p.raiz, nome, valor);
   p.criar.mockRejectedValueOnce(new FalhaApi('conflito', 409));
@@ -365,7 +365,7 @@ it.each([
     ['E-mail', 'nova@example.test'],
     ['Função', 'familia'],
     ['Como', 'interno'],
-    ['Motivo', 'Teste fictício'],
+    ['Por que esta pessoa precisa de acesso?', 'Teste fictício'],
   ])
     preencher(raiz, nome, valor);
   preencher(raiz, 'Senha', 'senha-ficticia-sem-valor');

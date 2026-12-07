@@ -55,6 +55,7 @@ export function CampoData({
   rotulo,
   marcaRotulo,
   dica,
+  dicaContextual,
   erro,
   classeEnvelope,
   disabled,
@@ -64,6 +65,7 @@ export function CampoData({
   onFocus,
   value,
   defaultValue,
+  placeholder = 'ex.: dd/mm/aaaa',
   aoAlterar,
   'aria-label': nome,
   'aria-labelledby': rotuladoPor,
@@ -215,7 +217,7 @@ export function CampoData({
           data-valor-visivel=""
           inputMode="numeric"
           autoComplete="off"
-          placeholder="dd/mm/aaaa"
+          placeholder={placeholder}
           maxLength={10}
           disabled={disabled}
           readOnly={readOnly}
@@ -333,6 +335,7 @@ export function CampoData({
       rotulo={rotulo}
       marcaRotulo={marcaRotulo}
       dica={dica}
+      dicaContextual={dicaContextual}
       erro={erro}
       className={classeEnvelope}
     >

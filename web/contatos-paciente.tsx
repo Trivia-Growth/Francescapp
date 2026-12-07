@@ -252,7 +252,7 @@ export function TelaContatoPaciente({
           definirListaConteudo({ tipo: 'erro', texto: 'Não foi possível carregar os contatos.' });
         definirRecuperarVisivel(true);
         definirStatus(
-          'Não foi possível concluir a conferência. Se o envio foi de outro paciente, abra o cadastro dele antes de continuar.',
+          'Não foi possível concluir a conferência. Se o envio foi de outro caso, abra o cadastro desse caso antes de continuar.',
         );
       });
     } finally {
@@ -372,6 +372,7 @@ export function TelaContatoPaciente({
               id="contato-valor"
               name="valor"
               rotulo={tipoContato === 'email' ? 'E-mail' : 'Telefone'}
+              placeholder={tipoContato === 'email' ? 'lara@exemplo.test' : 'ex.: (11) 98765-4321'}
               classeEnvelope="m-0"
               tipo={tipoContato === 'email' ? 'email' : 'tel'}
               maxLength={tipoContato === 'email' ? 254 : 32}

@@ -478,7 +478,7 @@ export default function PainelNotasFiscais({
                 rotulo="Valor em reais"
                 name="valor"
                 inputMode="decimal"
-                placeholder="0,00"
+                placeholder="ex.: 0,00"
                 required
               />
             </div>

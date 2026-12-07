@@ -69,10 +69,10 @@ function CampoContato({
       data-contato={numero}
       className="grid min-w-0 gap-sistema-2 sm:grid-cols-[minmax(6rem,8rem)_minmax(0,1fr)]"
     >
-      <label className="sr-only" htmlFor={idTipo}>
-        Tipo do contato {numero}
-      </label>
-      <div>
+      <div className="grid min-w-0 gap-sistema-1">
+        <label className="m-0 text-controle" htmlFor={idTipo}>
+          Tipo
+        </label>
         <SelecaoAprimorada
           id={idTipo}
           aria-label={`Tipo do contato ${numero}`}
@@ -85,18 +85,20 @@ function CampoContato({
           <option value="telefone">Telefone</option>
         </SelecaoAprimorada>
       </div>
-      <label className="sr-only" htmlFor={idValor}>
-        Contato {numero}
-      </label>
-      <input
-        id={idValor}
-        type={email ? 'email' : 'tel'}
-        placeholder={email ? 'nome@exemplo.org' : '+55 11 90000-0000'}
-        className={classesCampo(invalido)}
-        maxLength={254}
-        autoComplete="off"
-        aria-invalid={invalido || undefined}
-      />
+      <div className="grid min-w-0 gap-sistema-1">
+        <label className="m-0 text-controle" htmlFor={idValor}>
+          Contato {numero}
+        </label>
+        <input
+          id={idValor}
+          type={email ? 'email' : 'tel'}
+          placeholder={email ? 'lara@exemplo.test' : 'ex.: (11) 98765-4321'}
+          className={classesCampo(invalido)}
+          maxLength={254}
+          autoComplete="off"
+          aria-invalid={invalido || undefined}
+        />
+      </div>
       <Botao
         peso="secundario"
         marca="remover-contato"
@@ -286,6 +288,7 @@ export function CamposCasoNovo({
         <CampoData
           ref={nascimento}
           id="birth-date"
+          placeholder="ex.: dd/mm/aaaa"
           name="data_nascimento"
           max={new Date().toISOString().slice(0, 10)}
           aria-labelledby="birth-label"

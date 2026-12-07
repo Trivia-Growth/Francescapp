@@ -593,7 +593,7 @@ async function medirRetornoDeAtencao(pagina, rede, formato, medir) {
   if (formato.width === 390) await atalho.tap();
   else await atalho.click();
   await pagina.waitForURL('**/#paciente/**/pendencias');
-  await pagina.getByRole('heading', { name: 'Pendências e sinal do acompanhamento' }).waitFor();
+  await pagina.getByRole('heading', { name: 'Pendências do caso' }).waitFor();
   await rede.estabilizar();
   const desde = rede.rede.length;
   await interagir(pagina.locator(voltar), 'casos', formato);

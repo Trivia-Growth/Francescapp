@@ -222,7 +222,7 @@ test('link direto do Cadastro não expõe a seção nem consulta o cadastro para
   const ficha = page.locator('#ficha-view');
   await expect(ficha.locator('#ficha-title')).toHaveText('Ângela Souza Ficcional');
   const abas = ficha.getByRole('tablist').getByRole('tab');
-  await expect(abas.first()).toHaveText('Dados do paciente');
+  await expect(abas.first()).toHaveText('Dados da pessoa acompanhada');
   await expect(abas.first()).toHaveAttribute('aria-selected', 'true');
   await expect(ficha.getByText('Mais seções', { exact: true })).toHaveCount(0);
   await expect(ficha.getByRole('tab', { name: 'Cadastro' })).toHaveCount(0);
@@ -257,11 +257,15 @@ for (const largura of [320, 1440]) {
     const ficha = page.locator('#ficha-view');
     await conferirLarguraDaMarca(ficha.locator('[data-situacao=ativo]'));
     const painel = ficha.getByRole('tabpanel');
-    await conferirLarguraDaMarca(painel.getByText('Informação insuficiente', { exact: true }));
-    await ficha.getByRole('tab', { name: 'Pendências' }).click();
+    await conferirLarguraDaMarca(painel.getByText('Frequência a combinar', { exact: true }));
+    const ajuda = painel.getByRole('button', { name: 'Ajuda sobre Frequência de atualização' });
+    await ajuda.press('Enter');
     await expect(
-      painel.getByRole('heading', { name: 'Pendências e sinal do acompanhamento' }),
-    ).toBeVisible();
-    await conferirLarguraDaMarca(painel.getByText('Informação insuficiente', { exact: true }));
+      page.getByRole('dialog', { name: 'Ajuda sobre Frequência de atualização' }),
+    ).toHaveAccessibleDescription(/Ainda não foi combinado/);
+    await page.keyboard.press('Escape');
+    await ficha.getByRole('tab', { name: 'Pendências' }).click();
+    await expect(painel.getByRole('heading', { name: 'Pendências do caso' })).toBeVisible();
+    await conferirLarguraDaMarca(painel.getByText('Frequência a combinar', { exact: true }));
   });
 }

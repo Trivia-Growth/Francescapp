@@ -243,7 +243,7 @@ try {
         await pagina.goto(`${origem}/#paciente/${outroCaso}/anamnese`);
         await expect(pagina).toHaveURL(/#carteira$/);
         await expect(
-          pagina.getByText('Não foi possível reabrir a ficha. Escolha o paciente na lista.'),
+          pagina.getByText('Não foi possível reabrir a ficha. Escolha o caso na lista.'),
         ).toBeVisible();
         await expect(pagina.getByText('Marina fictícia')).toHaveCount(0);
         await pagina.screenshot({ path: join(evidencias, `${perfil}-caso-negado-${width}.png`) });

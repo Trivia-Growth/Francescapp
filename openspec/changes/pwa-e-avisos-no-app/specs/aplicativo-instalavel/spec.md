@@ -28,6 +28,14 @@ O encerramento de sessão SHALL limpar o que o aplicativo mantiver no aparelho. 
 - **WHEN** uma pessoa acessa o sistema pelo navegador do celular
 - **THEN** um aviso discreto leva ao guia. A dispensa é lembrada no navegador sem vínculo com a sessão ou a identidade. Em modo aplicativo, o aviso não aparece.
 
+#### Scenario: Troca de versão com a aba aberta
+- **WHEN** o navegador encontra um novo build com a casca aberta
+- **THEN** a pessoa pode usar Atualizar para ativar o worker e recarregar quando a tela estiver segura. Se estiver digitando ou aguardando a confirmação de uma gravação, a casca mantém o trabalho em memória. Uma nova navegação com rede recebe o documento da publicação atual.
+
+#### Scenario: A API exige uma versão mais recente
+- **WHEN** uma resposta de API informa um mínimo superior à versão da interface
+- **THEN** a casca tenta recarregar na próxima navegação sem alterações pendentes, com limite por versão para evitar recargas em laço.
+
 #### Scenario: Casca disponível sem rede
 - **WHEN** o aplicativo é aberto sem conexão
 - **THEN** a casca da interface carrega a partir do aparelho e cada área de conteúdo apresenta estado de indisponibilidade por falta de rede

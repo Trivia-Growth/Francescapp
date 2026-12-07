@@ -38,7 +38,7 @@ Fatos do código que condicionam o desenho:
 | 14 | O profissional vê os compromissos dos colegas do mesmo caso, só horário e tipo | J5 |
 | 15 | Remarcação pela família com antecedência mínima de 24 h | J6 |
 | 16 | Relatório mensal: rascunho escrito por IA a partir dos registros do mês, que o CM revisa e publica (complemento de 04/12) | J11 |
-| 17 | Tour de 3 a 5 passos no primeiro acesso de cada perfil, mostrando a primeira ação | J13 |
+| 17 | Tour de 5 a 8 passos no primeiro acesso de cada perfil, com destaque e primeira ação | J13 |
 | 18 | Busca global: caso, pessoa, documento, compromisso, respeitando o acesso | J14 |
 | 19 | App instalável (PWA) | J15 |
 | 20 | Tom por perfil | J16 |
@@ -65,7 +65,7 @@ O gate "responsável vigente" vale para os casos em que o usuário é `responsav
 Decisões da coordenação de 05/12/2026 (J4):
 
 - **Responsável e vínculo andam juntos.** No banco, responsabilidade (`cadastro.case_manager_atual`) não implica vínculo (`cadastro.acesso_paciente`), e a substituição declara que não concede acesso (FR-037). "Meus casos" e a Gestão do caso exigem as duas coisas: responsável vigente (titular ou substituto vigente) **e** vínculo vigente. A Administradora continua com tudo. A fonte única é `cadastro.gere_caso(usuario, paciente)`. Responsável sem vínculo nos dados é inconsistência a mostrar à Administradora para corrigir o vínculo, sem conceder acesso (pendência abaixo).
-- **Exportação não muda.** A D3 ampliou os poderes do CM responsável e não revogou a decisão de 12/11/2026: qualquer profissional com vínculo vigente continua exportando, e o CM responsável já está coberto. O negativo de "profissional comum" vale só para Acesso da família e Equipe do caso. A coordenação leva ao dono, na revisão de sábado, se a exportação deve ser restrita.
+- **Exportação restrita (revisão do dono, 06/12/2026).** Exportar o caso, confirmar a entrega e listar as exportações passam a ser só do CM responsável vigente (titular ou substituto vigente, com vínculo) e da Administradora; a profissional com vínculo que não gere o caso é recusada no banco, com a recusa auditada. Substitui a decisão de 12/11/2026 e a da coordenação de 05/12/2026 ("exportação não muda"). Migration `20261214700000`, J4c.
 - **Corte em duas fatias.** J4a: gate único, "Meus casos" e Gestão do caso com Acesso da família (listar, pré-autorizar e cancelar) e Exportação. J4b: Equipe do caso pelo CM (barreira, conceder, revogar e listas), reaproveitando o mesmo gate.
 - **Contratos com J3 e J9.** "Meus casos" chama `operacao.motivos_atencao(uuid[])` (J3) e `operacao.proximas_revisoes_plano(uuid[])` (J9) só se existirem e se o owner de J4 tiver EXECUTE; antes disso o campo fica ausente, nunca falso. Quem entrar depois concede o EXECUTE pelo owner da função (as duas ordens de merge provadas localmente).
 - **Convite familiar segue desligado.** As rotas do convite e das pré-autorizações continuam atrás do gate fixo `integracaoComprovada = false`. A J4a amplia o gate no banco (pré-autorizar, cancelar, listar) e a Ficha mostra a seção ao CM responsável, com a mesma indisponibilidade honesta que a Administradora vê hoje. Registrar o convite continua só da Administradora até a integração ser comprovada.
@@ -307,7 +307,7 @@ Decisões confirmadas pela coordenação em 05/12/2026, a partir do pedido do do
 
 - Nenhuma decisão de produto em aberto. Os passos do tour serão rascunhados para revisão (tarefa 15.1).
 - Benchmark (05/12/2026): validação jurídica do catálogo de termos (B8) e escolha e licença dos instrumentos pela equipe (B9), antes de dados reais. Os demais itens seguem os defaults acima.
-- J4 (05/12/2026): se a exportação deve ser restrita ao CM responsável (hoje, qualquer profissional com vínculo; revisão do dono no sábado). Alerta à Administradora para responsável sem vínculo, sem conceder acesso (onde mostrar: Central da J3).
+- J4 (05/12/2026): ~~se a exportação deve ser restrita ao CM responsável~~ decidido pelo dono em 06/12/2026: só CM responsável e Administradora (J4c). Alerta à Administradora para responsável sem vínculo, sem conceder acesso (onde mostrar: Central da J3).
 
 ## J10 · Limites de acesso e retenção
 
@@ -340,3 +340,22 @@ A J5 alimentará a propriedade opcional `compromissos` do Hoje com `id`, `tipo` 
 - Sessão e atestado ligam gravação ao ator, caso e operação. Revogação durante o fluxo e troca do caso exigem nova validação no banco. As RPCs privadas limitam o alcance, e a Ficha descarta a leitura quando perde a autorização.
 - Leitura direta ou promoção de audiência poderia expor conteúdo da coordenação ou a justificativa. O Diário aplica o vínculo e mantém o contato interno mesmo em nova versão. A justificativa usa grants próprios e nunca é concedida ao papel da Central.
 - Retentativa e falha entre escritas poderiam duplicar ou deixar tarefa sem contato. A composição usa a transação e a idempotência do Diário e da tarefa, e a classificação usa versão esperada sob bloqueio do caso.
+
+### J13 · Destaque no elemento real (item 34)
+
+O balão usa Radix e os botões do Design System. O recorte mede o alvo no DOM
+e escurece o entorno com CSS, sem duplicar a informação da tela. O texto e os
+seletores ficam em `web/tour-passos.ts`. Os alvos respeitam a disponibilidade
+das telas e controles renderizados pela casca. A montagem aguarda outro diálogo
+fechar. O navegador guarda o identificador estável do último passo, por conta
+e roteiro, até pular ou concluir. O servidor continua sendo a fonte de verdade
+da marca final e da disponibilidade. O atalho de revisão fica em Como funciona.
+
+Os passos que explicam uma seção medem o bloco pelo seu nome acessível, incluindo
+textos e controles no recorte. O entorno usa a tinta do Design System a 62% e
+o recorte recebe o contorno dourado. O balão tem uma seta voltada ao alvo. No
+desktop o espaço útil decide a posição ao redor do alvo. No celular o balão
+fica ancorado acima da navegação fixa, que continua visível para os passos
+sobre seus botões. O tour rola o conteúdo para mostrar o recorte acima do balão.
+Para uma seção maior que a área disponível, o recorte acompanha a porção
+visível da seção, começando pelo seu título.
