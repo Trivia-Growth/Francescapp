@@ -84,7 +84,8 @@ export function criarControleTour(destino: HTMLElement): ControleTour {
       if (document.documentElement.hasAttribute('data-entrada-familiar-pendente')) return;
       const hash = window.location.hash;
       const homeEquipe = tour !== 'familia' && tour !== 'financeiro' && (!hash || hash === '#home');
-      const entradaFamiliar = tour === 'familia' && (!hash || hash.startsWith('#paciente/'));
+      const entradaFamiliar =
+        tour === 'familia' && (!hash || (hash.startsWith('#paciente/') && hash.endsWith('/dados')));
       if (
         (revisao || homeEquipe || entradaFamiliar || tour === 'financeiro') &&
         !encontrarAlvo(definicao.pronto)

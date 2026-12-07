@@ -169,7 +169,10 @@ async function percorrer(
   );
   const contagem = dialogo.locator('.tour-contagem');
   const passos = Number((await contagem.innerText()).match(/de (\d+)/)?.[1]);
-  assert.ok(passos >= 5 && passos <= 8, `${tour} ${largura}px: ${passos} passos visíveis`);
+  assert.ok(
+    passos >= 5 && passos <= 8,
+    `${tour} ${largura}px: ${passos} passos visíveis em ${new URL(pagina.url()).hash}`,
+  );
   async function conferirDestaque() {
     await expect
       .poll(() =>
