@@ -265,6 +265,46 @@ begin
  raise notice 'VS_FASE_3B_TECNICA_OK';
 end $$;
 
+-- FASE 3c: sessão encerrada não altera a inscrição compartilhada --------------------------------
+do $$
+declare g uuid:='5e100000-0000-4000-8000-000000000001';
+ antiga uuid:=pg_temp.vs_s(2); ativa uuid:=pg_temp.vs_s(4); outra uuid:=pg_temp.vs_s(5);
+ endpoint text:='https://fcm.googleapis.com/fcm/send/varias-sessoes-fixture';
+ credenciais jsonb:=jsonb_build_object('endpoint',endpoint,'p256dh','B'||repeat('A',86),'segredo',repeat('Q',22));
+ dispositivo jsonb:=jsonb_build_object('endpoint',endpoint); acao text; r jsonb; encerradas uuid[];
+begin
+ update identidade.configuracao_sistema set valor='true' where chave='ffcm.avisos_aparelho.ativo';
+ perform pg_temp.rv_claims(g,ativa,'oauth');
+ set local role authenticated;
+ r:=api.avisos_aparelho(ativa,gen_random_uuid(),'inscrever',credenciais);
+ encerradas:=api.sessoes_cookie_encerradas(array[antiga,ativa,'5e800000-0000-4000-8000-000000000049'::uuid]);
+ reset role;
+ if r->>'inscrito' is distinct from 'true' or encerradas is distinct from array[antiga] then
+  raise exception '3C_INSCRICAO_OU_PODA'; end if;
+ foreach acao in array array['inscrever','consultar','remover'] loop
+  perform pg_temp.rv_claims(g,antiga,'oauth');
+  set local role authenticated;
+  r:=api.avisos_aparelho(antiga,gen_random_uuid(),acao,case when acao='inscrever' then credenciais else dispositivo end);
+  reset role;
+  if r#>>'{erro,codigo}' is distinct from 'nao_autenticado' then raise exception '3C_ENCERRADA_AGE_%',acao; end if;
+ end loop;
+ if (select sessao_id from identidade.inscricao_aparelho where inscricao_aparelho.endpoint=dispositivo->>'endpoint')
+  is distinct from ativa then raise exception '3C_INSCRICAO_ALTERADA'; end if;
+ perform pg_temp.rv_claims(g,outra,'oauth');
+ set local role authenticated;
+ r:=api.avisos_aparelho(outra,gen_random_uuid(),'consultar',dispositivo);
+ reset role;
+ if r->>'inscrito' is distinct from 'true'
+  or (select sessao_id from identidade.inscricao_aparelho where inscricao_aparelho.endpoint=dispositivo->>'endpoint')
+  is distinct from outra then raise exception '3C_VIGENTE_NAO_REASSUMIU'; end if;
+ perform pg_temp.rv_claims(g,outra,'oauth');
+ set local role authenticated;
+ r:=api.avisos_aparelho(outra,gen_random_uuid(),'remover',dispositivo);
+ reset role;
+ if r->>'inscrito' is distinct from 'false' then raise exception '3C_REMOCAO_EXPLICITA'; end if;
+ raise notice 'VS_FASE_3C_AVISOS_E_PODA_OK';
+end $$;
+
 -- FASE 4: trocar o perfil derruba todas -------------------------------------------------------
 do $$
 declare g uuid:='5e100000-0000-4000-8000-000000000001'; i integer;

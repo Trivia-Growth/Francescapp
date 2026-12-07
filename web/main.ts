@@ -97,11 +97,7 @@ import { criarServicoPendenciasHttp } from './servico-pendencias-http.js';
 import { desativarCascaOffline, limparAparelho, registrarCascaOffline } from './casca-offline.js';
 import { iniciarAtualizacaoCasca } from './atualizacao-casca.js';
 import { AvisoAtualizacao } from './aviso-atualizacao.js';
-import {
-  escutarAberturaDeAviso,
-  type ServicoAvisosAparelho,
-  sairDoAparelho,
-} from './avisos-aparelho.js';
+import { escutarAberturaDeAviso, type ServicoAvisosAparelho } from './avisos-aparelho.js';
 import {
   anteciparDnsGoogle,
   consumirTemposLoginGoogle,
@@ -6628,8 +6624,7 @@ async function sair(): Promise<void> {
   elemento('logout-title').focus();
   aviso('logout-feedback', 'Encerrando sessão no serviço…');
   try {
-    // Sair do aparelho desliga os avisos nele (item 36), enquanto a sessão ainda vale.
-    await sairDoAparelho(servicoAvisosAparelho);
+    // A assinatura física é compartilhada. A sessão encerrada deixa de receber no servidor.
     const resultado = await api.sair();
     // Só depois do encerramento confirmado: `api.sair()` e a nova tentativa dependem das marcas
     // de sessão. Sem `await` de propósito — a parte síncrona (armazenamentos) já terminou aqui, e

@@ -28,3 +28,13 @@ Uma conta SHALL poder manter até 5 sessões vigentes, em abas do mesmo navegado
 
 - **WHEN** a entrada nova, somada às sessões das outras abas, passaria do orçamento de bytes
 - **THEN** saem os cookies das sessões que renovaram há mais tempo, até caber, e a aba cuja sessão saiu volta à entrada. Quando a credencial de uma sessão descartada da própria conta ainda é válida, a Edge tenta encerrá-la pela RPC de saída, que audita o encerramento
+
+#### Scenario: operações simultâneas no mesmo navegador
+
+- **WHEN** abas com o frontend atualizado iniciam entradas, retornos Google, renovações ou saídas simultâneas
+- **THEN** cada mutação de cookies usa o estado deixado pela operação anterior, cookies encerrados saem antes da seleção por tamanho e uma sessão que ultrapassaria sozinha 10 KiB é recusada
+
+#### Scenario: avisos no mesmo aparelho
+
+- **WHEN** uma sessão sai ou é encerrada pelo teto ou descarte
+- **THEN** ela deixa de receber avisos e de poder alterar a inscrição. Uma sessão vigente pode continuar usando a assinatura compartilhada e desligá-la explicitamente

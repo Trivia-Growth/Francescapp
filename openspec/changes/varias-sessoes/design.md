@@ -6,6 +6,10 @@ Ver `proposal.md` (levantamento de onde a sessão única estava imposta).
 
 **D1 — Navegador: orçamento em bytes, não em contagem de abas.** O risco que a expiração evitava é o cabeçalho `Cookie` passar do limite da plataforma (18.920 bytes derrubaram a origem; ~14 KB com três sessões ainda funcionavam). O orçamento (10 KiB para todas as sessões do navegador, a nova inclusa) mede o risco real: com sessões de ~4,7 KB cabem duas abas; com sessões menores, mais. Ordem de saída: `expires_at` do cookie (a sessão que renovou por último fica). Sessão ilegível sai sempre. O verificador PKCE de outro fluxo continua intocado.
 
+Entradas, renovações e saídas do cliente web usam a mesma trava Web Locks na origem. O retorno Google exibe uma página curta e conclui o fluxo em POST same-origin pela mesma fila. O código fica num cookie transitório HttpOnly restrito ao callback. A troca PKCE e o consumo único continuam no Auth. A saída que passa pela fila expira só os cookies do fluxo cujo JWT encerrou a sessão. Clientes legados conservam a proteção contra respostas tardias e deixam a expiração para a poda.
+
+A entrada e a renovação aplicam o orçamento a todos os cookies de sessão presentes no pedido mais os cookies a gravar. Quando existe disputa pelo orçamento, a poda consulta apenas os tombstones de cada conta autenticada. Descarta os cookies encerrados antes de ordenar e, ao cortar por tamanho, segue descartando as sessões mais antigas. Se a sessão a gravar exceder o teto sozinha, a Edge recusa a gravação e tenta encerrar a sessão. A garantia de concorrência se aplica ao frontend atualizado com Web Locks. Os alvos do build Vite 8 têm suporte à API. O iOS instalado exige 16.4 para avisos. [Vite](https://vite.dev/config/build-options.html#build-target), [WebKit](https://webkit.org/blog/12445/new-webkit-features-in-safari-15-4/), [Mozilla](https://developer.mozilla.org/en-US/docs/Mozilla/Firefox/Releases/96).
+
 **D2 — Banco: teto de 5 por conta num gatilho `AFTER INSERT` em `identidade.sessao`.** Um ponto só, que cobre as quatro admissões (Google, técnica, interna, familiar) e qualquer admissão futura, em vez de repetir a regra em cada RPC. A nova sempre fica (excluída da contagem de saída); saem as mais antigas por `admitida_em`. O encerramento usa `encerrada_em`, o mesmo campo da saída: todas as conferências de sessão já o recusam.
 
 O [Supabase Auth documenta sessão única por conta e limites de duração](https://supabase.com/docs/guides/auth/sessions#limiting-session-lifetime-and-number-of-allowed-sessions-per-user). O teto de cinco com encerramento auditado usa a tabela de admissões existente e não requer recursos pagos adicionais.
@@ -25,6 +29,7 @@ O [Supabase Auth documenta sessão única por conta e limites de duração](http
 | Acúmulo ilimitado de sessões | Teto de 5 por conta, a mais antiga sai. A Edge tenta encerrar sessões que perderam o cookie | SQL fases 3 e 3b, e2e passo 3 e Vitest |
 | `session_id` forjado no cookie para encerrar sessão alheia | Gateway exige o JWT da sessão descartada e o banco exige o alvo igual ao `session_id` do JWT | SQL fase 2, e2e passos 2 e 3 e Vitest |
 | `authenticated` forjar encerramento, sessão ou evento | Sem grant de UPDATE/INSERT; policy do evento exige o dono do gatilho | SQL fase 7 |
+| Sessão encerrada toma ou remove a inscrição antes de o Auth expirar | A RPC de avisos só altera a inscrição com a própria linha de sessão local vigente travada | SQL fase 3c |
 | Cookie estourar o cabeçalho e derrubar a origem | Orçamento de bytes na entrada | Vitest `cookie-sessao-acumulada.test.ts` |
 | Aba de outra sessão do mesmo navegador usar o cookie errado | Já mitigado: cookie por fluxo e `x-sessao` por aba (sem mudança) | Testes existentes de `x-sessao` |
 
@@ -34,8 +39,8 @@ O [Supabase Auth documenta sessão única por conta e limites de duração](http
 - O evento `encerrar_sessao_excedente` usa um `request_id` próprio: o gatilho não conhece o pedido da admissão. A admissão que o causou é a `admitir_sessao_*` da mesma conta no mesmo instante.
 - A limpeza de cookies descartados acontece após a admissão. O teto pode encerrar a sessão mais antiga antes da limpeza. Cookies sem credencial válida e falhas da chamada deixam a sessão no banco até o encerramento.
 - A trava por conta serializa o teto. O e2e envia duas entradas concorrentes por conexões distintas.
-- Avisos no aparelho: a inscrição pertence ao navegador, acompanha a sessão que consultou por último e a saída desliga os avisos naquele aparelho, conforme o comportamento existente.
+- Avisos no aparelho: a inscrição pertence ao navegador e acompanha a sessão vigente que consultou por último. Saída ou descarte bloqueiam o envio para a sessão encerrada e preservam a assinatura física. O banco trava a sessão local vigente durante toda a mutação e conserva a remoção explícita por uma sessão vigente. A varredura e a renovação da inscrição seguem a regra existente.
 
 ## Reversão
 
-`drop trigger sessao_limite_ativas on identidade.sessao`, drop da função, das policies e do papel (comentário da migration). No servidor, voltar `responderSessaoNova` a expirar todas as outras sessões. Sessões encerradas pelo teto continuam encerradas.
+Restaurar a definição anterior de `api.avisos_aparelho` e remover as funções de trava de avisos e consulta de tombstones apenas ao reverter a migration inteira. Remover o gatilho, a função, as policies e o papel do teto conforme o comentário da migration. Para voltar ao retorno Google por navegação direta, reverter o handler da Edge junto com a remoção da página de retorno do front. Os encerramentos auditados continuam válidos.

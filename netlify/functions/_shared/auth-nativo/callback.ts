@@ -1,7 +1,18 @@
+import {
+  parseCookieHeader,
+  serializeCookieHeader,
+  stringFromBase64URL,
+  stringToBase64URL,
+} from '@supabase/ssr';
 import { criarErroPublicoSemCampos } from '../../../../packages/contracts/src/erros.ts';
 import { sessaoNativaSchema } from '../../../../packages/contracts/src/identidade.ts';
 import type { FonteDeConfiguracao } from '../../../../supabase/functions/_shared/configuracao.ts';
-import { cookiesDeLimpezaDaTentativa, criarContextoAuthNativo, fluxoValido } from './cliente.ts';
+import {
+  carregarConfiguracaoAuthNativo,
+  cookiesDeLimpezaDaTentativa,
+  criarContextoAuthNativo,
+  fluxoValido,
+} from './cliente.ts';
 import { registrarFalhaOperacional } from '../falha-operacional.ts';
 
 /** Cookies ficam retidos no contexto até a autorização no banco. Erros não
@@ -28,7 +39,7 @@ export async function concluirGoogleNativo(request: Request, fonte: FonteDeConfi
         resposta.headers.append('Set-Cookie', cookie);
       }
     }
-    return resposta;
+    return fluxoEncerrado === undefined ? resposta : limparRetorno(resposta, fluxoEncerrado);
   };
   const falha = (fluxoEncerrado?: string) =>
     encerrarTentativa(
@@ -59,6 +70,25 @@ export async function concluirGoogleNativo(request: Request, fonte: FonteDeConfi
       fluxoEncerrado,
     );
   const url = new URL(request.url);
+  const postar = request.method === 'POST';
+  const nomeRetorno = (fluxo: string) => `ffcm-retorno-google-${fluxo}`;
+  const cookieRetorno = (fluxo: string, valor: string, maxAge: number) =>
+    serializeCookieHeader(nomeRetorno(fluxo), valor, {
+      path: '/api/auth/callback',
+      httpOnly: true,
+      secure: url.protocol === 'https:',
+      sameSite: 'strict',
+      maxAge,
+    });
+  const retorno = (fluxo: string) =>
+    parseCookieHeader(request.headers.get('cookie') ?? '').find(
+      ({ name }) => name === nomeRetorno(fluxo),
+    )?.value;
+  const limparRetorno = (resposta: Response, fluxo: string) => {
+    if (retorno(fluxo) !== undefined)
+      resposta.headers.append('Set-Cookie', cookieRetorno(fluxo, '', 0));
+    return resposta;
+  };
   // O fragmento não chega ao servidor; um fragmento vazio impede sua herança no redirect.
   if (
     request.method === 'GET' &&
@@ -71,7 +101,7 @@ export async function concluirGoogleNativo(request: Request, fonte: FonteDeConfi
       status: 303,
       headers: { ...headers, Location: '/?acesso=indisponivel#' },
     });
-  const fluxo = url.searchParams.get('fluxo');
+  const fluxo = postar ? request.headers.get('x-fluxo') : url.searchParams.get('fluxo');
   const parametrosErro = ['error', 'error_code', 'error_description', 'fluxo'];
   if (
     request.method === 'GET' &&
@@ -87,22 +117,42 @@ export async function concluirGoogleNativo(request: Request, fonte: FonteDeConfi
     (url.searchParams.get('error_description')?.length ?? 0) <= 2048
   )
     return falha(fluxo);
-  const code = url.searchParams.get('code');
-  const flowId = url.searchParams.get('sb_flow_id');
+  let consulta = url.searchParams;
+  if (postar && fluxoValido(fluxo)) {
+    try {
+      const config = carregarConfiguracaoAuthNativo(fonte);
+      if (
+        url.origin !== config.origem ||
+        request.headers.get('origin') !== config.origem ||
+        url.search
+      )
+        return erro('entrada_invalida', 422);
+      const pendente = retorno(fluxo);
+      if (!pendente || pendente.length > 3_000) return erro('entrada_invalida', 422);
+      const [codigo, estado] = stringFromBase64URL(pendente).split('\n');
+      consulta = new URLSearchParams({ fluxo, code: codigo ?? '' });
+      if (estado) consulta.set('sb_flow_id', estado);
+    } catch {
+      return erro('servico_indisponivel', 503);
+    }
+  }
+  const code = consulta.get('code');
+  const flowId = consulta.get('sb_flow_id');
   if (
-    request.method !== 'GET' ||
-    url.searchParams.getAll('fluxo').length !== 1 ||
+    (request.method !== 'GET' && !postar) ||
+    consulta.getAll('fluxo').length !== 1 ||
     !fluxoValido(fluxo) ||
+    consulta.get('fluxo') !== fluxo ||
     url.pathname !== '/api/auth/callback' ||
     url.hash ||
-    url.searchParams.getAll('code').length !== 1 ||
+    consulta.getAll('code').length !== 1 ||
     !code ||
     code.length > 2048 ||
     !/^[!-~]+$/.test(code) ||
-    Array.from(url.searchParams.keys()).some(
+    Array.from(consulta.keys()).some(
       (nome) => nome !== 'code' && nome !== 'sb_flow_id' && nome !== 'fluxo',
     ) ||
-    url.searchParams.getAll('sb_flow_id').length > 1 ||
+    consulta.getAll('sb_flow_id').length > 1 ||
     (flowId !== null && !/^[A-Za-z0-9_-]{8,64}$/.test(flowId))
   ) {
     // Uma navegação de volta do Google que cai aqui é uma PESSOA olhando a tela, não um
@@ -118,11 +168,36 @@ export async function concluirGoogleNativo(request: Request, fonte: FonteDeConfi
         rota: 'auth-callback',
         etapa: 'resposta',
         request_id: crypto.randomUUID(),
-        causa: `parametros_${[...new Set(url.searchParams.keys())].sort().join('-') || 'nenhum'}`,
+        causa: `parametros_${[...new Set(consulta.keys())].sort().join('-') || 'nenhum'}`,
       });
       return falha();
     }
+    if (postar && fluxoValido(fluxo) && url.pathname === '/api/auth/callback' && !url.search)
+      return falha(fluxo);
     return erro('entrada_invalida', 422);
+  }
+
+  if (!postar) {
+    try {
+      if (url.origin !== carregarConfiguracaoAuthNativo(fonte).origem)
+        return erro('entrada_invalida', 422);
+    } catch {
+      return falha();
+    }
+    // O código permanece opaco para o JavaScript. O POST coordenado continua exigindo
+    // a tentativa PKCE original e o GoTrue continua consumindo o código uma única vez.
+    return new Response(
+      `<!doctype html><html lang="pt-BR" data-fluxo="${fluxo}"><meta charset="utf-8"><title>Concluindo a entrada</title><p>Concluindo a entrada…</p><script src="/retorno-google.js" defer></script></html>`,
+      {
+        headers: {
+          ...headers,
+          'Content-Type': 'text/html; charset=utf-8',
+          'Content-Security-Policy':
+            "default-src 'none'; script-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'",
+          'Set-Cookie': cookieRetorno(fluxo, stringToBase64URL(`${code}\n${flowId ?? ''}`), 120),
+        },
+      },
+    );
   }
 
   try {
@@ -166,11 +241,12 @@ export async function concluirGoogleNativo(request: Request, fonte: FonteDeConfi
       normalizada.data.session.provider_refresh_token
     )
       return falha(fluxo);
-    return await contexto.responderSessaoNova(
+    const resposta = await contexto.responderSessaoNova(
       new Response(null, { status: 303, headers: { Location: `/?fluxo=${fluxo}#` } }),
       autorizada.data,
       requestId,
     );
+    return limparRetorno(resposta, fluxo);
   } catch {
     return falha(fluxo);
   }

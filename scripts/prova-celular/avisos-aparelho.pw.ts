@@ -85,6 +85,10 @@ async function preparar(
     const { origin, pathname } = new URL(pedido.url());
     if (origin !== origem) return rota.abort();
     if (!pathname.startsWith('/api/')) return rota.continue();
+    if (pathname === '/api/sessao/sair')
+      return rota.fulfill({
+        json: envelope({ encerrada_localmente: true, pendencia_externa: false }),
+      });
     if (pathname === '/api/sessao')
       return rota.fulfill({
         json: envelope({
@@ -182,7 +186,7 @@ test.describe('celular', () => {
     expect(pedidos).toEqual([]);
   });
 
-  test('push simulado: só o tipo na notificação, clique abre a rota e sair desliga', async ({
+  test('push simulado: só o tipo na notificação, clique abre a rota e sair preserva a assinatura compartilhada', async ({
     page,
     context,
   }) => {
@@ -260,14 +264,11 @@ test.describe('celular', () => {
     // No celular, "Sair" fica no menu "Mais".
     await page.getByRole('button', { name: 'Mais', exact: true }).click();
     await page.getByRole('button', { name: 'Sair', exact: true }).click();
-    await expect
-      .poll(() => pedidos.some((p) => p.acao === 'remover' && p.endpoint === ENDPOINT))
-      .toBe(true);
-    await expect
-      .poll(() =>
-        page.evaluate(() => (window as unknown as { provaCancelada?: boolean }).provaCancelada),
-      )
-      .toBe(true);
+    await expect(page.getByRole('heading', { name: 'Entre na sua conta' })).toBeVisible();
+    expect(pedidos.some((p) => p.acao === 'remover')).toBe(false);
+    expect(
+      await page.evaluate(() => (window as unknown as { provaCancelada?: boolean }).provaCancelada),
+    ).not.toBe(true);
   });
 });
 

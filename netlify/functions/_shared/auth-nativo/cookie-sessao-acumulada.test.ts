@@ -40,8 +40,12 @@ const sessao = {
 };
 const exp = Math.floor(Date.now() / 1000) + 3600;
 const token = `${Buffer.from('{"alg":"HS256"}').toString('base64url')}.${Buffer.from(JSON.stringify({ sub: id, exp })).toString('base64url')}.ZmFrZQ`;
+let bytesDoPerfil = 0;
+let encerradas: string[] = [];
 
 beforeEach(() => {
+  encerradas = [];
+  bytesDoPerfil = 0;
   vi.stubEnv('FFCM_AUTH_ATIVADO', 'true');
   vi.stubEnv('FFCM_AUTH_INTERNO_ATIVADO', 'true');
   vi.stubEnv('FFCM_SUPABASE_URL', 'https://projeto-ficticio.supabase.co');
@@ -51,6 +55,9 @@ beforeEach(() => {
     'fetch',
     vi.fn(async (entrada: RequestInfo | URL, _init?: RequestInit) => {
       const url = new URL(String(entrada));
+      const perfil = bytesDoPerfil
+        ? { ...usuario, user_metadata: { prova: 'a'.repeat(bytesDoPerfil) } }
+        : usuario;
       if (url.pathname === '/auth/v1/token')
         return Response.json({
           access_token: token,
@@ -58,12 +65,14 @@ beforeEach(() => {
           token_type: 'bearer',
           expires_in: 3600,
           expires_at: exp,
-          user: usuario,
+          user: perfil,
         });
-      if (url.pathname === '/auth/v1/user') return Response.json(usuario);
+      if (url.pathname === '/auth/v1/user') return Response.json(perfil);
       if (url.pathname === '/rest/v1/rpc/admitir_sessao_interna_nativa')
         return Response.json(sessao);
       if (url.pathname === '/rest/v1/rpc/encerrar_sessao_nativa') return Response.json(true);
+      if (url.pathname === '/rest/v1/rpc/sessoes_cookie_encerradas')
+        return Response.json(encerradas);
       throw new Error('Rota fictícia inesperada.');
     }),
   );
@@ -84,14 +93,18 @@ function encerramentosPedidos() {
     }));
 }
 
-async function entrar(cookie: string) {
-  const resposta = await auth(
+function pedirEntrada(cookie: string) {
+  return auth(
     new Request(`${origem}/api/auth/interno`, {
       method: 'POST',
       headers: { origin: origem, 'content-type': 'application/json', 'x-fluxo': fluxo, cookie },
       body: JSON.stringify({ email: usuario.email, senha: 'senha-ficticia' }),
     }),
   );
+}
+
+async function entrar(cookie: string) {
+  const resposta = await pedirEntrada(cookie);
   expect(resposta.status).toBe(200);
   return resposta.headers.getSetCookie();
 }
@@ -192,6 +205,44 @@ it('descarta o cookie de outra conta sem usar o token dela na saída', async () 
 it('não pede encerramento quando todas as outras abas cabem', async () => {
   await entrar(sessaoDeOutraAba(fluxoAntigo, exp, 3_000));
   expect(encerramentosPedidos()).toEqual([]);
+});
+
+it('cookie recente encerrado no banco não ocupa o orçamento da sessão anterior vigente', async () => {
+  const sid = '77777777-7777-4777-8777-777777777777';
+  encerradas = [sid];
+  const antiga = sessaoDeOutraAba(fluxoAntigo, exp - 60);
+  const fluxoRecente = 'DDDDDDDDDDDDDDDDDDDDDD';
+  const recente = sessaoDeOutraAba(fluxoRecente, exp, 4_600, sid);
+  const cookies = await entrar(`${antiga}; ${recente}`);
+  expect(expirado(cookies, `ffcm-auth-${fluxoRecente}.0`)).toBe(true);
+  expect(expirado(cookies, `ffcm-auth-${fluxoAntigo}.0`)).toBe(false);
+  expect(encerramentosPedidos()).toEqual([]);
+});
+
+it('não preenche espaço com cookie antigo após a primeira exclusão por tamanho', async () => {
+  const antiga = sessaoDeOutraAba(fluxoAntigo, exp - 60, 1_100);
+  const fluxoRecente = 'DDDDDDDDDDDDDDDDDDDDDD';
+  const recente = sessaoDeOutraAba(
+    fluxoRecente,
+    exp,
+    8_400,
+    '77777777-7777-4777-8777-777777777777',
+  );
+  const cookies = await entrar(`${antiga}; ${recente}`);
+  expect(expirado(cookies, `ffcm-auth-${fluxoRecente}.0`)).toBe(true);
+  expect(expirado(cookies, `ffcm-auth-${fluxoAntigo}`)).toBe(true);
+});
+
+it('recusa uma sessão que sozinha não cabe sem apagar cookies de outros fluxos', async () => {
+  bytesDoPerfil = 8_800;
+  const resposta = await pedirEntrada(sessaoDeOutraAba(fluxoAntigo, exp));
+  expect(resposta.status).toBe(503);
+  const cookies = resposta.headers.getSetCookie();
+  expect(cookies.length).toBeGreaterThan(0);
+  expect(cookies.every((c) => c.startsWith(`ffcm-auth-${fluxo}.`) && /Max-Age=0/i.test(c))).toBe(
+    true,
+  );
+  expect(encerramentosPedidos()).toHaveLength(1);
 });
 
 it('a falha do encerramento não impede a entrada', async () => {

@@ -151,18 +151,25 @@ export async function renovarAcessoNativo(
     contexto.gravarSessaoNoCookie(giro.data.session);
     const novo = await verificar(giro.data.session.access_token);
     if (novo.estado === 'indisponivel')
-      return contexto.responder(erro('servico_indisponivel', 503));
+      return await contexto.responderSessaoNova(
+        erro('servico_indisponivel', 503),
+        { session_id: atual.sessionId, usuario: { id: atual.usuarioId } },
+        requestId,
+      );
     if (novo.estado !== 'valido' || novo.sessionId !== sessaoAlvo)
       return erro('nao_autenticado', 401, apagar());
 
     const admissao = await admitir(novo.usuarioId);
-    if (admissao === 'erro') return contexto.responder(erro('servico_indisponivel', 503));
     if (admissao === 'negada') return erro('nao_autenticado', 401, apagar());
-    return contexto.responder(
-      Response.json(
-        { dados: { expira_em: novo.expiraEm, renovado: true }, request_id: requestId },
-        { headers: cabecalhosBase },
-      ),
+    return await contexto.responderSessaoNova(
+      admissao === 'erro'
+        ? erro('servico_indisponivel', 503)
+        : Response.json(
+            { dados: { expira_em: novo.expiraEm, renovado: true }, request_id: requestId },
+            { headers: cabecalhosBase },
+          ),
+      { session_id: novo.sessionId, usuario: { id: novo.usuarioId } },
+      requestId,
     );
   } catch {
     return erro('servico_indisponivel', 503);

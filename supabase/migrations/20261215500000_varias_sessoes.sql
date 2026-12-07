@@ -3,7 +3,7 @@
 -- O banco já aceitava mais de uma sessão vigente por conta: cada admissão grava a sua linha em
 -- identidade.sessao e nenhuma regra encerra as outras. A "sessão única" vinha do navegador (os
 -- cookies das outras abas eram expirados a cada entrada, em auth-nativo/cliente.ts). Esta
--- migration acrescenta só o teto que impede o acúmulo:
+-- migration acrescenta o teto que impede o acúmulo e reforça a validação na inscrição de avisos:
 --
 -- - no máximo 5 sessões vigentes (sem revogada_em nem encerrada_em) por conta. Ao admitir a
 --   sexta, a mais antiga pela admissão é encerrada (encerrada_em), como numa saída, e a nova
@@ -106,4 +106,136 @@ create trigger sessao_limite_ativas after insert on identidade.sessao
 
 revoke create on schema identidade from ffcmapp_sessoes_limite_owner;
 revoke ffcmapp_sessoes_limite_owner from current_user granted by current_user;
+
+-- O owner de Auth já pode ler e travar apenas a própria sessão pela RLS. A função
+-- interna liga a trava da linha à mutação da inscrição, inclusive contra o teto.
+grant ffcmapp_auth_nativo_owner, ffcmapp_avisos_aparelho_api_owner to current_user
+  with inherit false, set true granted by current_user;
+grant create on schema api, identidade to ffcmapp_auth_nativo_owner;
+grant create on schema api to ffcmapp_avisos_aparelho_api_owner;
+
+set local role ffcmapp_auth_nativo_owner;
+create function identidade.travar_sessao_local_vigente(p_sessao uuid) returns boolean
+language plpgsql security definer set search_path = '' set row_security = on as $$
+begin
+  perform 1 from identidade.sessao s
+    where s.session_id = p_sessao and s.usuario_id = auth_privado.uid()
+      and p_sessao::text = auth_privado.jwt()->>'session_id'
+      and s.encerrada_em is null and s.revogada_em is null
+    for share;
+  return found;
+end $$;
+revoke all on function identidade.travar_sessao_local_vigente(uuid) from public, anon, authenticated, service_role;
+grant execute on function identidade.travar_sessao_local_vigente(uuid) to ffcmapp_avisos_aparelho_api_owner;
+
+-- A poda só vê tombstones da conta autenticada, mesmo que o JWT de uma
+-- sessão descartada daquela conta já tenha vencido.
+create function api.sessoes_cookie_encerradas(p_sessoes uuid[]) returns uuid[]
+language sql stable security definer set search_path = '' set row_security = on as $$
+  select array(
+    select s.session_id from identidade.sessao s
+    where s.session_id = any (p_sessoes[1:20]) and s.usuario_id = auth_privado.uid()
+      and (s.encerrada_em is not null or s.revogada_em is not null)
+  )
+$$;
+revoke all on function api.sessoes_cookie_encerradas(uuid[]) from public, anon, authenticated, service_role;
+grant execute on function api.sessoes_cookie_encerradas(uuid[]) to authenticated;
+
+select set_config('role', current_setting('ffcmapp.varias_sessoes_migrador'), true);
+set local role ffcmapp_avisos_aparelho_api_owner;
+
+create or replace function api.avisos_aparelho(
+  p_sessao_id uuid, p_request_id uuid, p_acao text, p_inscricao jsonb default null
+) returns jsonb language plpgsql security definer set search_path = '' set row_security = on
+set timezone = 'UTC' set lock_timeout = '5s' as $$
+declare
+  ator uuid := auth_privado.uid();
+  ator_auditado uuid;
+  perfil text;
+  erro text;
+  ligado boolean;
+  destino text := p_inscricao->>'endpoint';
+  gravou boolean := false;
+  inscrito boolean := false;
+begin
+  if p_request_id is null or p_acao is null or p_acao not in ('consultar', 'inscrever', 'remover')
+    or (p_acao = 'consultar' and p_inscricao is not null and p_inscricao - 'endpoint' <> '{}'::jsonb)
+    or (p_acao = 'inscrever' and (jsonb_typeof(p_inscricao) is distinct from 'object'
+      or p_inscricao - array['endpoint', 'p256dh', 'segredo'] <> '{}'::jsonb
+      or jsonb_typeof(p_inscricao->'p256dh') is distinct from 'string'
+      or jsonb_typeof(p_inscricao->'segredo') is distinct from 'string'))
+    or (p_acao = 'remover' and (jsonb_typeof(p_inscricao) is distinct from 'object'
+      or p_inscricao - 'endpoint' <> '{}'::jsonb))
+    or (p_inscricao is not null and (jsonb_typeof(p_inscricao->'endpoint') is distinct from 'string'
+      or length(destino) > 1024)) then
+    return '{"erro":{"codigo":"entrada_invalida"}}';
+  end if;
+
+  <<autorizar>>
+  begin
+    if ator is null or p_sessao_id is null or p_sessao_id::text is distinct from auth_privado.jwt()->>'session_id'
+      or bloqueios_auth.travar(ator, p_sessao_id) is distinct from true
+      or not identidade.travar_sessao_local_vigente(p_sessao_id)
+      or not exists (select 1 from auth_privado.sessoes() s where s.id = p_sessao_id and s.user_id = ator
+        and (s.not_after is null or s.not_after > clock_timestamp())) then
+      erro := 'nao_autenticado'; exit autorizar;
+    end if;
+    select u.perfil into perfil from public.usuario u where u.id = ator and u.ativo;
+    -- Desligar é permitido à sessão vigente da própria conta; ligar exige perfil que recebe algo.
+    if perfil is null or (p_acao = 'inscrever' and perfil not in ('familia', 'profissional', 'administrador')) then
+      erro := 'sem_permissao'; exit autorizar;
+    end if;
+    ligado := operacao.avisos_aparelho_ligado('{}');
+    if p_acao = 'inscrever' then
+      if not ligado then erro := 'nao_encontrado'; exit autorizar; end if;
+      perform identidade.inscricao_aparelho_liberar(destino, ator);
+      insert into identidade.inscricao_aparelho (usuario_id, sessao_id, endpoint, p256dh, segredo)
+        values (ator, p_sessao_id, destino, p_inscricao->>'p256dh', p_inscricao->>'segredo')
+        on conflict (endpoint) do update set sessao_id = excluded.sessao_id, p256dh = excluded.p256dh,
+          segredo = excluded.segredo
+          where inscricao_aparelho.usuario_id = excluded.usuario_id;
+      -- Até 10 aparelhos por pessoa: o mais antigo sai.
+      delete from identidade.inscricao_aparelho where id in (
+        select i.id from identidade.inscricao_aparelho i where i.usuario_id = ator
+        order by i.criado_em desc, i.id offset 10);
+      gravou := true;
+    elsif p_acao = 'remover' then
+      delete from identidade.inscricao_aparelho i where i.usuario_id = ator and i.endpoint = destino;
+      gravou := found;
+    end if;
+    -- Mesma conta, sessão nova, mesmo aparelho (o endpoint prova o aparelho): a inscrição passa
+    -- a valer pela sessão atual. Sem isso, a tela diria "ligado" e a reserva não entregaria.
+    if p_acao = 'consultar' and destino is not null then
+      update identidade.inscricao_aparelho i set sessao_id = p_sessao_id
+        where i.usuario_id = ator and i.endpoint = destino and i.sessao_id <> p_sessao_id;
+      gravou := found;
+    end if;
+    inscrito := destino is not null and exists (select 1 from identidade.inscricao_aparelho i
+      where i.usuario_id = ator and i.endpoint = destino);
+    if not exists (select 1 from auth_privado.sessoes() s where s.id = p_sessao_id and s.user_id = ator
+      and (s.not_after is null or s.not_after > clock_timestamp())) then
+      if gravou then raise insufficient_privilege; end if;
+      erro := 'nao_autenticado';
+    end if;
+  exception when check_violation then
+    erro := 'entrada_invalida';
+  end autorizar;
+
+  if gravou or erro is not null then
+    select id into ator_auditado from public.usuario where id = ator;
+    insert into auditoria.evento
+      (id, ator_usuario_id, operador_restrito, acao, tipo_objeto, objeto_id, resultado, request_id)
+      values (gen_random_uuid(), ator_auditado, case when ator_auditado is null then 'sistema.auth_nativo' end,
+        'api.avisos_aparelho', 'usuario', null,
+        case when erro is null then 'permitido' else 'negado' end, p_request_id);
+  end if;
+  if erro is not null then return jsonb_build_object('erro', jsonb_build_object('codigo', erro)); end if;
+  return jsonb_build_object('ativo', ligado and perfil in ('familia', 'profissional', 'administrador'),
+    'inscrito', inscrito);
+end $$;
+
+select set_config('role', current_setting('ffcmapp.varias_sessoes_migrador'), true);
+revoke create on schema api, identidade from ffcmapp_auth_nativo_owner;
+revoke create on schema api from ffcmapp_avisos_aparelho_api_owner;
+revoke ffcmapp_auth_nativo_owner, ffcmapp_avisos_aparelho_api_owner from current_user granted by current_user;
 commit;

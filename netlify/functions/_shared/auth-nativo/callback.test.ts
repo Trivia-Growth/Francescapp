@@ -43,6 +43,28 @@ async function callback() {
   return new Request(url, { headers: { cookie } });
 }
 
+async function finalizar(pedido: Request) {
+  const inicio = await concluirGoogleNativo(pedido, fonte);
+  expect(inicio.status).toBe(200);
+  expect(await inicio.text()).not.toContain(new URL(pedido.url).searchParams.get('code'));
+  const cookieRetorno = inicio.headers.getSetCookie()[0] ?? '';
+  expect(cookieRetorno).toContain('HttpOnly');
+  expect(cookieRetorno).toContain('SameSite=Strict');
+  return concluirGoogleNativo(
+    new Request(new URL('/api/auth/callback', pedido.url), {
+      method: 'POST',
+      headers: {
+        origin: fonte.FFCM_APP_ORIGIN,
+        'x-fluxo': new URL(pedido.url).searchParams.get('fluxo') ?? '',
+        cookie: [pedido.headers.get('cookie'), cookieRetorno.split(';')[0]]
+          .filter(Boolean)
+          .join('; '),
+      },
+    }),
+    fonte,
+  );
+}
+
 function fornecedor(
   opcoes: {
     admissao?: unknown;
@@ -98,7 +120,7 @@ function fornecedor(
  * nunca pode emitir cookie de sessão nem apagar a sessão já existente. */
 function somenteVerificadoresExpirados(resposta: Response): void {
   for (const cookie of resposta.headers.getSetCookie()) {
-    expect(cookie.split('=')[0] ?? '').toMatch(/-code-verifier(?:\.\d+)?$/);
+    expect(cookie.split('=')[0] ?? '').toMatch(/-code-verifier(?:\.\d+)?$|^ffcm-retorno-google-/);
     expect(cookie).toMatch(/(?:^|;\s*)Max-Age=0(?:;|$)/i);
   }
 }
@@ -106,10 +128,32 @@ function somenteVerificadoresExpirados(resposta: Response): void {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('callback nativo com SDK real e transporte HTTP fictício', () => {
+  it('não consome código sem um POST same-origin com o cookie transitório', async () => {
+    const pedido = await callback();
+    const rede = fornecedor();
+    const inicio = await concluirGoogleNativo(pedido, fonte);
+    expect(inicio.status).toBe(200);
+    expect(rede).not.toHaveBeenCalled();
+    const url = new URL('/api/auth/callback', pedido.url);
+    const fluxo = 'abcdefghijklmnopqrstuv';
+    const transitório = inicio.headers.getSetCookie()[0]?.split(';')[0] ?? '';
+    for (const [origin, cookie] of [
+      ['https://outra.example.test', transitório],
+      [url.origin, ''],
+    ] as const) {
+      const resposta = await concluirGoogleNativo(
+        new Request(url, { method: 'POST', headers: { origin, cookie, 'x-fluxo': fluxo } }),
+        fonte,
+      );
+      expect(resposta.status).toBe(422);
+    }
+    expect(rede).not.toHaveBeenCalled();
+  });
+
   it('publica somente sessão Auth autorizada, nunca tokens Google, com retorno fixo', async () => {
     const pedido = await callback();
     const rede = fornecedor();
-    const resposta = await concluirGoogleNativo(pedido, fonte);
+    const resposta = await finalizar(pedido);
     expect(resposta.status).toBe(303);
     expect(resposta.headers.get('location')).toBe('/?fluxo=abcdefghijklmnopqrstuv#');
     expect(new URL('/#', `${pedido.url}#segredo`).href).toBe(`${fonte.FFCM_APP_ORIGIN}/#`);
@@ -136,7 +180,9 @@ describe('callback nativo com SDK real e transporte HTTP fictício', () => {
     for (const cookie of cookies) {
       expect(cookie).toContain('HttpOnly');
       expect(cookie).toContain('Secure');
-      expect(cookie).toContain('SameSite=Lax');
+      expect(cookie).toContain(
+        cookie.startsWith('ffcm-retorno-google-') ? 'SameSite=Strict' : 'SameSite=Lax',
+      );
       expect(cookie).not.toContain('Domain=');
     }
     expect(rede).toHaveBeenCalledTimes(4);
@@ -167,7 +213,7 @@ describe('callback nativo com SDK real e transporte HTTP fictício', () => {
     async ({ destino, ...opcoes }) => {
       const pedido = await callback();
       fornecedor(opcoes);
-      const resposta = await concluirGoogleNativo(pedido, fonte);
+      const resposta = await finalizar(pedido);
       expect(resposta.status).toBe(303);
       somenteVerificadoresExpirados(resposta);
       expect(resposta.headers.get('location')).toBe(destino);
@@ -180,7 +226,7 @@ describe('callback nativo com SDK real e transporte HTTP fictício', () => {
       const pedido = await callback();
       pedido.headers.append('cookie', '; sb-projeto-ficticio-auth-token=sessao-anterior-ficticia');
       const rede = fornecedor({ falha });
-      const resposta = await concluirGoogleNativo(pedido, fonte);
+      const resposta = await finalizar(pedido);
       expect(resposta.status).toBe(303);
       somenteVerificadoresExpirados(resposta);
       expect(resposta.headers.get('location')).toBe('/?acesso=indisponivel#');
@@ -195,7 +241,7 @@ describe('callback nativo com SDK real e transporte HTTP fictício', () => {
     const url = new URL(pedido.url);
     url.searchParams.set('sb_flow_id', 'outro-fluxo-inexistente');
     const rede = fornecedor();
-    const resposta = await concluirGoogleNativo(new Request(url, pedido), fonte);
+    const resposta = await finalizar(new Request(url, pedido));
     expect(resposta.status).toBe(303);
     somenteVerificadoresExpirados(resposta);
     expect(rede).not.toHaveBeenCalled();
@@ -301,7 +347,7 @@ describe('limpeza da tentativa encerrada', () => {
         ? { falha }
         : { admissao: { ...autorizada, usuario: { ...autorizada.usuario, ativo: false } } },
     );
-    return { pedido, resposta: await concluirGoogleNativo(pedido, fonte) };
+    return { pedido, resposta: await finalizar(pedido) };
   }
 
   function expirados(resposta: Response): string[] {
@@ -317,7 +363,13 @@ describe('limpeza da tentativa encerrada', () => {
     expect(resposta.headers.get('location')).toBe('/?acesso=indisponivel#');
     const limpos = expirados(resposta);
     expect(limpos.length).toBeGreaterThan(0);
-    expect(limpos.every((nome) => nome.startsWith('ffcm-auth-abcdefghijklmnopqrstuv'))).toBe(true);
+    expect(
+      limpos.every(
+        (nome) =>
+          nome === 'ffcm-retorno-google-abcdefghijklmnopqrstuv' ||
+          nome.startsWith('ffcm-auth-abcdefghijklmnopqrstuv'),
+      ),
+    ).toBe(true);
     // O cookie existia antes e deixa de ocupar o cabeçalho da próxima tentativa.
     expect(pedido.headers.get('cookie')).toContain('ffcm-auth-abcdefghijklmnopqrstuv');
   });
@@ -339,9 +391,9 @@ describe('limpeza da tentativa encerrada', () => {
       { headers: { cookie: `${sessao}=base64-sessao-ficticia; ${sessao}.0=continuacao` } },
     );
     fornecedor({ falha: 'troca' });
-    const resposta = await concluirGoogleNativo(pedido, fonte);
+    const resposta = await finalizar(pedido);
     expect(resposta.headers.get('location')).toBe('/?acesso=indisponivel#');
-    expect(expirados(resposta)).toEqual([]);
+    expect(expirados(resposta)).toEqual(['ffcm-retorno-google-abcdefghijklmnopqrstuv']);
   });
 
   // A recusa do banco tem destino próprio desde 24/11/2026; a limpeza da tentativa
@@ -357,7 +409,9 @@ describe('limpeza da tentativa encerrada', () => {
     for (const cookie of resposta.headers.getSetCookie()) {
       expect(cookie).toContain('HttpOnly');
       expect(cookie).toContain('Secure');
-      expect(cookie).toContain('SameSite=Lax');
+      expect(cookie).toContain(
+        cookie.startsWith('ffcm-retorno-google-') ? 'SameSite=Strict' : 'SameSite=Lax',
+      );
       expect(cookie).toContain('Path=/');
       expect(cookie).not.toContain('Domain=');
     }

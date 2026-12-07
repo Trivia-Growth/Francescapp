@@ -6,6 +6,16 @@
 
 PR #329 em draft, na mesma branch aberta a partir da `origin/main` em `1444acd2`. O teto de cinco sessões por conta e a limpeza de cookies foram validados em bancada. A limpeza reutiliza a RPC de saída com o JWT da sessão descartada, sem abrir uma operação para que uma sessão encerre outra.
 
+## Correções da revisão de `5e6e3dba`
+
+- A Edge aplica a ordem D1 em entradas e renovações. Quando o cabeçalho disputa o orçamento, a consulta restrita remove tombstones da própria conta da seleção. A sessão que sozinha não cabe recebe 503 e seus cookies ficam expirados. A saída coordenada apaga só o alvo validado no servidor.
+- Web Locks serializa as mutações na origem, incluindo o POST same-origin do retorno Google. Continuam valendo a tentativa PKCE, o consumo de código pelo Auth e a revalidação ao retornar à aba. A sincronização de saída entre abas que compartilham a sessão aparece na próxima revalidação, incluindo a primeira consulta após recarregar.
+- A RPC de avisos exige a própria sessão local vigente e a trava durante a mutação. O logout preserva a assinatura física compartilhada. A prova SQL sobre a referência restaurada passou com `VS_FASE_3C_AVISOS_E_PODA_OK`: sessão encerrada não consulta, inscreve nem remove, outra sessão vigente reassume e a remoção explícita funciona.
+- Foram aprovados 69 testes focais, incluindo paridade de autenticação, e a repetição dos quatro arquivos afetados pelo ajuste de orçamento e callback, com 66 testes.
+- O Chromium conectado passou os passos 1 a 7 tanto no modo padrão quanto em ES256. Três entradas pela interface compartilharam o mesmo pote de cookies e a fila preservou as duas recentes dentro de 10 KiB. No modo ES256, duas renovações concorrentes mantiveram o orçamento. Um novo login ficou na fila durante a resposta da saída. A página real de retorno Google aguardou a fila para o POST com provedor simulado.
+- A prova conectada bloqueia service workers. A prova focal `pnpm run verificar:celular --grep 'push simulado' avisos-aparelho.pw.ts` passou com service worker ativo e um provedor de push fictício. O logout foi confirmado e não pediu remoção nem cancelou a assinatura no navegador. A entrega externa de push e um login com o Google real não fazem parte desta bancada.
+- Web Locks está disponível nos alvos padrão do Vite 8 e no iOS 16.4+ que o projeto usa para avisos em PWA. A verificação de compatibilidade foi documental para Safari e Firefox. Sem a API, a entrada legada e as barreiras do servidor continuam disponíveis, com orçamento por resposta. A garantia de concorrência do jar exige o cliente atualizado com a API.
+
 ## Última tarefa concluída
 
 - **1.4–1.5** — O navegador preserva sessões dentro do orçamento de 10 KiB. Ao descartar um cookie da mesma conta, a Edge tenta encerrar a sessão com a credencial daquele cookie. O Vitest de cookies, callback, callback concorrente, entrada interna, técnica e serialização passou (6 arquivos, 55 testes). Cobertura nova de credencial da sessão descartada, cookie duplicado da mesma sessão, cookie de outra conta e falha da limpeza.
