@@ -211,7 +211,7 @@ it('bloqueia nova tentativa quando envio perde resposta', async () => {
   ) as HTMLButtonElement;
   botao.click();
   await vi.waitFor(() =>
-    expect(raiz.textContent).toContain('Não deu para saber se a concessão foi registrada'),
+    expect(raiz.textContent).toContain('Confira se o acesso foi liberado antes de tentar de novo'),
   );
   expect(botao.disabled).toBe(true);
 });

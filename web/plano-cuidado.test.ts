@@ -259,7 +259,7 @@ it('impede reconhecimento de resultado de criação de outro paciente', async ()
   await vi.waitFor(() => expect(raiz.textContent).toContain('Continuar'));
   const recuperar = [...raiz.querySelectorAll('button')].find((b) => b.textContent === 'Continuar');
   recuperar?.click();
-  await vi.waitFor(() => expect(raiz.textContent).toContain('outro paciente'));
+  await vi.waitFor(() => expect(raiz.textContent).toContain('outro caso'));
   expect(raiz.textContent).not.toContain(outro);
   expect(ciclo.reconhecer).not.toHaveBeenCalled();
   expect(ciclo.liberar).not.toHaveBeenCalled();

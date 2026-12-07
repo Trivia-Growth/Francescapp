@@ -187,7 +187,7 @@ it('impede reconhecimento de resultado de outro paciente', async () => {
     vi.fn(),
   );
   raiz.querySelector('button')?.click();
-  await vi.waitFor(() => expect(raiz.textContent).toContain('outro paciente'));
+  await vi.waitFor(() => expect(raiz.textContent).toContain('outro caso'));
   expect(raiz.textContent).not.toContain(outro);
   expect(ciclo.reconhecer).not.toHaveBeenCalled();
   /* Reescrito em 25/11/2026, junto com a migração para React, e a garantia ficou a mesma.

@@ -84,7 +84,7 @@ const superficies = [
     papel: 'case_manager',
     hash: `${ficha}/visao`,
     moldura: '#ficha-title',
-    acao: (p) => p.getByRole('button', { name: 'Alterar etapa' }),
+    acao: (p) => p.getByRole('button', { name: 'Alterar etapa', exact: true }),
   },
   {
     nome: 'familia',

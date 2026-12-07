@@ -838,7 +838,7 @@ test('anexar documento aguarda vínculo e audiência e uma confirmação atrasad
   liberar();
   resposta = 'negada';
   await linha.click();
-  await expect(page.locator('#workspace-feedback')).toContainText('Escolha o paciente');
+  await expect(page.locator('#workspace-feedback')).toContainText('Escolha o caso');
   await expect(page.locator('#ficha-view')).toBeHidden();
   expect(chamadas).toEqual([`${caminho}/vinculo`, `${caminho}/vinculo`]);
 
