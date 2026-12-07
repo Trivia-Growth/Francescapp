@@ -4,7 +4,7 @@
 
 ## Onde está
 
-Tarefas 1–4 concluídas. Roteiro "Fechar o mês" implementado, revisado (revisão independente) e provado de ponta a ponta na pilha local com a conta Financeiro. Falta a tarefa 5 (ativação: `verificar:ativacao`, `verificar:pr`, `pr-pronto`).
+Tarefas 1–4 concluídas. Roteiro "Fechar o mês" implementado, revisado (revisão independente) e provado de ponta a ponta na pilha local com a conta Financeiro. Tarefa 5: revisão e `verificar:ativacao` feitos; selo `verificar:pr` e `pr-pronto` em seguida.
 
 ## Última tarefa concluída
 
@@ -16,6 +16,12 @@ Tarefas 1–4 concluídas. Roteiro "Fechar o mês" implementado, revisado (revis
   - Vitest: `web/fechar-mes.test.ts` 9/9, `web/financeiro-fechar-mes.test.tsx` 5/5, `web/navegacao-casca.test.tsx` 20/20, suítes web do Financeiro 140/140.
 - Revisão independente (subagente, diff e spec): sem chamada nova nem rota clínica. Corrigidos: troca de família/passo bloqueada durante gravação (risco de duplicar recebimento); recarga mantém o último dado do mês (painel e aviso não somem); retomada lida ao montar (voltar de outra aba repõe mês/passo/conferidos); lote antigo para de pedir; contagem de notas sem a linha extra; "Saldo do mês" no resumo, igual à aba; `aria-controls` só com o passo aberto; texto de recarga no design.
 
+## Ativação (07/12/2026, main com o #298 integrada)
+
+- `pnpm run verificar:ativacao` (com `~/.deno/bin` no PATH) → saída 0: lint, typecheck, typecheck Deno, Vitest (contratos 215, cadastro 137 + 9 pulados, funções 423 + 6, proxy 998 + 16, web 1428), build, PWA, migrations, ambiente, celular (Playwright 294 passados, 14 pulados preexistentes).
+- Sem migration nem SQL: `verificar:banco` não tem suíte afetada pelo diff.
+- Roteiro "Como testar" = a prova conectada acima (`FECHAR_MES_CONECTADA_OK`).
+
 ## Limitações e pendências de confirmação
 
 - **Negativa clínica do Financeiro nesta prova:** a ficha do caso respondeu 503 também para a Administradora (controle positivo) nesta pilha, então o 503 do Financeiro não prova recusa. O roteiro não chama rota clínica (conferido nas requisições da página); a negativa clínica do perfil segue provada em SQL pela fase B de `financeiro-perfil-proprio`.
@@ -24,7 +30,7 @@ Tarefas 1–4 concluídas. Roteiro "Fechar o mês" implementado, revisado (revis
 
 ## Próximo passo
 
-Tarefa 5: `verificar:ativacao`, `verificar:banco` (sem migration; nenhuma suíte afetada esperada), selo `verificar:pr`, `pr-pronto`.
+Selo `verificar:pr` e `scripts/pr-pronto.sh` no PR #307; depois, teste do solicitante e merge com autorização.
 
 ## Decisões vigentes
 
