@@ -510,11 +510,14 @@ export function TelaSelecaoProfissional({
       e.explicacao = 'Conferindo acesso…';
       repintar();
       try {
+        let conferido = '';
         let estadoBarreira = await ciclo.consultar();
         if (!e.ativa) return;
         if (!estadoBarreira.resultado_pendente) {
+          // Reserva já decidida (confirmada ou cancelada) é encerrada sem perguntar: não há
+          // envio em voo. Só a ABERTA pode ser de outra aba (caderno v2, CM-04).
           if (
-            estadoBarreira.reserva &&
+            estadoBarreira.reserva?.estado === 'aberta' &&
             !(await confirmar(
               {
                 titulo: 'Encerrar a tentativa em andamento?',
@@ -553,21 +556,13 @@ export function TelaSelecaoProfissional({
             await identificarProfissionais();
             if (!e.ativa) return;
             const nome = encontrado && nomesProfissionais.get(encontrado.usuario_id.toLowerCase());
-            if (
-              !encontrado ||
-              !nome ||
-              !(await confirmar(
-                {
-                  titulo: `${pendente.acao === 'revogar' ? 'Encerramento de acesso' : 'Acesso'} anterior para ${nome}: ${encontrado.revogado ? 'revogada' : 'ativa'}. Confere?`,
-                  detalhe:
-                    'Confirmar encerra a conferência e libera novas alterações de vínculo. Cancelar mantém tudo como está.',
-                  acao: 'Confere, pode seguir',
-                  cancelar: 'Não confere',
-                },
-                sinal,
-              ))
-            )
-              throw new Error('Confirmação necessária');
+            // O resultado já é definitivo no servidor: em vez de um diálogo que trava a tela
+            // pedindo "Confere?", a tela informa o que foi conferido (caderno v2, CM-04).
+            conferido = `${pendente.acao === 'revogar' ? 'Encerramento de acesso' : 'Acesso'} ${
+              nome ? `de ${nome} ` : ''
+            }confirmado: ${encontrado ? (encontrado.revogado ? 'revogado' : 'ativo') : 'confira a lista'}.`;
+          } else {
+            conferido = 'O pedido anterior não foi gravado; nada mudou na equipe.';
           }
           await ciclo.reconhecer();
           if (!e.ativa) return;
@@ -580,7 +575,7 @@ export function TelaSelecaoProfissional({
         if (!e.ativa) return;
         e.liberado = true;
         revogacao.reconciliar();
-        e.explicacao = 'Tudo conferido. Você já pode conceder acesso.';
+        e.explicacao = `${conferido ? `${conferido} ` : ''}Tudo conferido. Você já pode conceder acesso.`;
         e.concederDesabilitado = !valorSelecionado();
       } catch (erro) {
         if (!e.ativa || acessoPerdido(erro)) return;
@@ -606,7 +601,14 @@ export function TelaSelecaoProfissional({
 
     function conceder() {
       const motivo = motivoRef.current;
-      if (!e.liberado || !valorSelecionado() || !motivo?.value.trim()) return;
+      if (!e.liberado || !valorSelecionado() || !motivo) return;
+      if (!motivo.value.trim()) {
+        // Caderno v2, CM-04: conceder sem motivo não dizia nada.
+        e.explicacao = 'Escreva por que esta pessoa precisa de acesso para conceder.';
+        repintar();
+        motivo.focus();
+        return;
+      }
       e.liberado = false;
       e.concederDesabilitado = true;
       e.concedendo = true;
@@ -623,8 +625,12 @@ export function TelaSelecaoProfissional({
             e.pendenciaConcessao = false;
             informarPendencia();
           }
-          e.explicacao = 'Pedido de acesso enviado. Confira o resultado antes de continuar.';
-          void atualizarVinculos().catch(() => {});
+          // A conferência do resultado roda sozinha (caderno v2, CM-04): sem "Conferir
+          // novamente" depois de cada concessão.
+          e.explicacao = 'Pedido de acesso enviado. Conferindo o resultado…';
+          queueMicrotask(() => {
+            if (e.ativa) void verificarPendente();
+          });
         })
         .catch((erro) => {
           if (e.ativa && !acessoPerdido(erro))
@@ -641,6 +647,8 @@ export function TelaSelecaoProfissional({
       e.liberado = false;
       e.concederDesabilitado = true;
       repintar();
+      // A revogação segue com o painel dela (conferência e mensagem próprias); conferir aqui
+      // ao mesmo tempo disputaria a mensagem final (revisão independente do PR #318).
       return ciclo.revogar(pacienteId, acessoId, dados);
     }
 
@@ -733,6 +741,11 @@ export function TelaSelecaoProfissional({
       paginaAnterior,
       paginaSeguinte,
       selecionarParaRevogacao,
+      /** Quem já tem vínculo ativo não aparece de novo no seletor (caderno v2, CM-04). */
+      jaNaEquipe: (usuarioId: string) =>
+        vinculosExibidos.some(
+          (item) => !item.revogado && item.usuarioId.toLowerCase() === usuarioId.toLowerCase(),
+        ),
     };
   }
 
@@ -820,11 +833,13 @@ export function TelaSelecaoProfissional({
         defaultValue=""
       >
         {e.vazio ? <option value="">{e.vazio}</option> : null}
-        {e.opcoes.map((opcao) => (
-          <option key={opcao.valor} value={opcao.valor}>
-            {opcao.rotulo}
-          </option>
-        ))}
+        {e.opcoes
+          .filter((opcao) => !p.jaNaEquipe(opcao.valor))
+          .map((opcao) => (
+            <option key={opcao.valor} value={opcao.valor}>
+              {opcao.rotulo}
+            </option>
+          ))}
       </SelecaoAprimorada>
       <Botao
         hidden={e.paginacaoOculta}

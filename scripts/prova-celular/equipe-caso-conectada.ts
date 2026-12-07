@@ -238,6 +238,11 @@ try {
       const secao = pagina.locator('[data-secao="equipe"]');
       await expect(secao).toBeVisible({ timeout: 15_000 });
       await conferir(pagina);
+      // Caderno v2, CM-04: recarregar no endereço da Equipe abre a seção, sem "sem acesso".
+      await pagina.reload();
+      await expect(secao).toBeVisible({ timeout: 15_000 });
+      await expect(pagina.getByText('Você não tem acesso a esta seção.')).toHaveCount(0);
+      await conferir(pagina);
       await expect(secao.getByRole('listitem').filter({ hasText: 'Ana Cuidado' })).toBeVisible();
       const opcoes = await secao.locator('#profissional-selecionado option').allTextContents();
       assert.ok(opcoes.includes('Bea Coordenacao'), opcoes.join(','));
@@ -274,7 +279,11 @@ try {
           ),
           '1',
         );
-        await secao.getByRole('button', { name: 'Conferir novamente' }).click();
+        // Caderno v2, CM-04: a conferência depois de conceder roda sozinha, sem diálogo.
+        await expect(secao.getByText(/Acesso de Bea Coordenacao confirmado: ativo\./)).toBeVisible({
+          timeout: 15_000,
+        });
+        await expect(pagina.getByRole('dialog')).toHaveCount(0);
         await conferir(pagina);
         await pagina.screenshot({
           path: join(saida, `build-equipe-concedido-${largura}.png`),

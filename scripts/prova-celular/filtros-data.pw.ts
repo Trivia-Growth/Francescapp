@@ -202,6 +202,12 @@ test('Ficha renova a seleção de profissional ao avançar a página', async ({ 
       json: envelope({ itens, proximo_cursor: cursor ? null : 'pagina-ficticia' }),
     });
   });
+  // Sem vínculo ativo: quem já está na equipe não é oferecido de novo (caderno v2, CM-04), e
+  // este teste precisa de alguém para escolher na primeira página.
+  await page.route(
+    (url) => url.pathname.startsWith('/api/') && url.pathname.endsWith('/vinculos-profissionais'),
+    (rota) => rota.fulfill({ json: envelope({ itens: [], proximo_cursor: null }) }),
+  );
   await page.goto(`${origem}/#paciente/${caso}/equipe`);
   const proxima = page.getByRole('button', { name: 'Próxima página' });
   await expect(proxima).toBeVisible();
