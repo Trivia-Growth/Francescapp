@@ -4,6 +4,7 @@ import { createElement } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import './public/casca-regras.js';
 import './public/sw-reversao.js';
+import { iniciarAtualizacaoCasca } from './atualizacao-casca.js';
 import {
   ENDERECO_WORKER,
   limparAparelho,
@@ -497,4 +498,27 @@ it('continua registrando onde Trusted Types não existe', async () => {
   } as unknown as Navigator;
   expect(await registrarCascaOffline(navegador, {} as Window)).toBe('registrada');
   expect(registros).toEqual([ENDERECO_WORKER]);
+});
+
+it('pede confirmação antes de descartar a edição em diálogo sem elemento form', async () => {
+  // A remarcação familiar usa uma caixa de diálogo sem form.
+  const dialogo = document.createElement('div');
+  dialogo.setAttribute('role', 'dialog');
+  const campo = document.createElement('textarea');
+  dialogo.append(campo);
+  document.body.append(dialogo);
+  const confirmarDescarte = vi.fn(async () => false);
+  const controle = iniciarAtualizacaoCasca({
+    operacaoPendente: () => false,
+    confirmarDescarte,
+    exibir: () => undefined,
+  });
+
+  campo.value = 'Motivo fictício da remarcação';
+  campo.dispatchEvent(new Event('input', { bubbles: true }));
+  await controle.atualizar();
+
+  expect(confirmarDescarte).toHaveBeenCalledOnce();
+  expect(campo.value).toBe('Motivo fictício da remarcação');
+  dialogo.remove();
 });

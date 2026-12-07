@@ -37,7 +37,9 @@ export function iniciarAtualizacaoCasca({
     if (
       campo instanceof HTMLElement &&
       campo.matches(CAMPOS_EDITAVEIS) &&
-      (campo.closest('form') || campo.isContentEditable)
+      (campo.closest('form, dialog, [role="dialog"]') ||
+        campo instanceof HTMLTextAreaElement ||
+        campo.isContentEditable)
     ) {
       editados.add(campo);
       edicao++;

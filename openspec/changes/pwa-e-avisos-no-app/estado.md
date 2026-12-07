@@ -15,3 +15,5 @@ O cabeçalho `x-ffcm-versao-minima-front`, confirmado pela coordenação, acompa
 **Evidência.** Passaram 22 Vitest focais de casca e Edge, incluindo permissão, recusa e cookies no redirecionamento do Auth. Cinco cenários Chromium com dois builds reais passaram, incluindo rascunho em outra aba, recarga por incompatibilidade e limite contra laço. Os dois cenários de navegação passaram novamente após cobrir as mudanças de endereço da casca. `verificar:pwa` confirmou o worker sob CSP/Trusted Types e a casca offline com 23 recursos públicos e nenhum `/api/` em cache. Capturas 390/1440 em `test-results/atualizacao-pwa/` no worktree.
 
 **Próximo passo.** Gates de ativação e CI do PR #299. Continuam abertas as provas da mudança maior em iPhone e Android físicos.
+
+A revisão do fluxo de edição incluiu diálogos sem elemento `form`, como o pedido de remarcação familiar. Esses campos também entram na proteção da recarga.
