@@ -13,6 +13,13 @@ import {
   paginaListaCasosSchema,
   type ItemListaCasos,
 } from '../../../packages/contracts/src/lista-casos.ts';
+import { resumoCarteiraSchema } from '../../../packages/contracts/src/cadastro.ts';
+import { distribuicaoEtapasCasoSchema } from '../../../packages/contracts/src/etapas-caso.ts';
+import {
+  consultaTelaListaSchema,
+  telaListaSchema,
+  type TelaLista,
+} from '../../../packages/contracts/src/tela-lista.ts';
 import { conteudoPlanoSchema } from '../../../packages/contracts/src/plano-cuidado.ts';
 import {
   campoCifradoSchema,
@@ -100,7 +107,8 @@ function normalizar(texto: string) {
   return texto.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('pt-BR');
 }
 
-async function lerConsulta(request: Request): Promise<Consulta> {
+/** Corpo JSON de até 4 KB, sem consulta na URL (rota rica e tela). */
+async function lerCorpoJson(request: Request): Promise<unknown> {
   const url = new URL(request.url);
   if (
     url.search ||
@@ -126,15 +134,20 @@ async function lerConsulta(request: Request): Promise<Consulta> {
       bytes.set(value, tamanho);
       tamanho += value.length;
     }
-    return consultaListaCasosSchema.parse(
-      JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, tamanho))),
-    );
+    return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, tamanho)));
   } catch (erro) {
     cancelar();
     throw erro instanceof FalhaLista ? erro : new FalhaLista('entrada_invalida');
   } finally {
     request.signal.removeEventListener('abort', cancelar);
   }
+}
+
+async function lerConsulta(request: Request): Promise<Consulta> {
+  const corpo = await lerCorpoJson(request);
+  const consulta = consultaListaCasosSchema.safeParse(corpo);
+  if (!consulta.success) throw new FalhaLista('entrada_invalida');
+  return consulta.data;
 }
 
 async function nomeResponsavel(responsavel: MetadadosCaso['responsavel'], cifra: Cofre['cifra']) {
@@ -267,6 +280,50 @@ async function projetarAcao(
           ? null
           : { tipo: 'revisao_objetivo', data: prazo },
   };
+}
+
+/** Item da Lista a partir da página decifrada e dos metadados do enriquecimento (rota rica e
+ * tela). `agenda` nula com consulta exigida deixa a próxima ação indisponível. */
+async function projetarItens(
+  selecionados: readonly ItemListaCasos[],
+  detalhes: ReadonlyMap<string, MetadadosCaso>,
+  agenda: ReadonlyMap<string, string> | null,
+  opcoes: { administrador: boolean; cifra: Cofre['cifra']; sinal: AbortSignal; hoje: string },
+): Promise<ItemListaCasos[]> {
+  const { administrador, cifra, sinal, hoje } = opcoes;
+  const itens: ItemListaCasos[] = [];
+  for (const item of selecionados) {
+    if (sinal.aborted) throw new FalhaLista('servico_indisponivel');
+    const caso = detalhes.get(item.id);
+    if (caso?.codigo == null) {
+      itens.push(item);
+      continue;
+    }
+    const acao = await projetarAcao(caso, hoje, cifra, sinal);
+    const compromisso = caso.agenda_eventos
+      .flatMap((id) => {
+        const data = agenda?.get(id);
+        return data === undefined ? [] : [data];
+      })
+      .sort()[0];
+    if (compromisso !== undefined && (!acao.proxima_acao || compromisso < acao.proxima_acao.data))
+      acao.proxima_acao = { tipo: 'compromisso', data: compromisso };
+    const agendaIndisponivel =
+      caso.agenda_indisponivel || (caso.agenda_requer_consulta && agenda === null);
+    itens.push({
+      ...item,
+      codigo: caso.codigo,
+      ...(administrador
+        ? { responsavel_nome: await nomeResponsavel(caso.responsavel, cifra) }
+        : {}),
+      ultimo_contato: caso.ultimo_contato,
+      ...acao,
+      ...(agendaIndisponivel
+        ? ({ proxima_acao: null, proxima_acao_estado: 'indisponivel' } as const)
+        : {}),
+    });
+  }
+  return itens;
 }
 
 /** Traduz a resposta do cliente RPC de Etapas para a lista. Falha técnica (prazo do banco,
@@ -463,38 +520,12 @@ export async function consultarListaCasos(
         : null;
     // Intersecta só eventos futuros e revalida os vínculos após a janela de rede.
     if (agenda?.size) detalhes = await enriquecer(ids, true, [...agenda.keys()]);
-    const itens: ItemListaCasos[] = [];
-    for (const item of selecionados) {
-      pararSeCancelado();
-      const caso = detalhes.get(item.id);
-      if (caso?.codigo == null) {
-        itens.push(item);
-        continue;
-      }
-      const acao = await projetarAcao(caso, hoje, cofre.cifra, request.signal);
-      const compromisso = caso.agenda_eventos
-        .flatMap((id) => {
-          const data = agenda?.get(id);
-          return data === undefined ? [] : [data];
-        })
-        .sort()[0];
-      if (compromisso !== undefined && (!acao.proxima_acao || compromisso < acao.proxima_acao.data))
-        acao.proxima_acao = { tipo: 'compromisso', data: compromisso };
-      const agendaIndisponivel =
-        caso.agenda_indisponivel || (caso.agenda_requer_consulta && agenda === null);
-      itens.push({
-        ...item,
-        codigo: caso.codigo,
-        ...(administrador
-          ? { responsavel_nome: await nomeResponsavel(caso.responsavel, cofre.cifra) }
-          : {}),
-        ultimo_contato: caso.ultimo_contato,
-        ...acao,
-        ...(agendaIndisponivel
-          ? ({ proxima_acao: null, proxima_acao_estado: 'indisponivel' } as const)
-          : {}),
-      });
-    }
+    const itens = await projetarItens(selecionados, detalhes, agenda, {
+      administrador,
+      cifra: cofre.cifra,
+      sinal: request.signal,
+      hoje,
+    });
     // A revalidação da sessão corre junto com Etapas, a última conferência de vínculo, em vez
     // de depois dela (diagnóstico de 05/12/2026: cada RPC em série custava segundos com a Nano
     // em swap). Etapas continua depois da projeção, na mesma fronteira de antes, e confere
@@ -544,6 +575,189 @@ export async function consultarListaCasos(
       atual.perfil !== identidade.perfil
     )
       return erro('nao_autenticado');
+    return Response.json({ dados, request_id: requestId }, { headers });
+  } catch (falha) {
+    return erro(falha instanceof FalhaLista ? falha.codigo : 'servico_indisponivel');
+  }
+}
+
+const blocoBanco = z.union([
+  z.strictObject({ estado: z.literal('ok'), dados: z.unknown() }),
+  z.strictObject({ estado: z.enum(['sem_permissao', 'indisponivel', 'erro']) }),
+]);
+const respostaTelaSchema = z.union([
+  z.strictObject({
+    versao: z.literal(1),
+    perfil: z.enum(['administrador', 'profissional']),
+    request_id: uuidSchema,
+    pagina: blocoBanco,
+    enriquecimento: blocoBanco,
+    etapas: blocoBanco,
+    resumo: blocoBanco,
+    distribuicao_etapas: blocoBanco,
+  }),
+  z.strictObject({
+    erro: z.strictObject({
+      codigo: z.enum(['nao_autenticado', 'sem_permissao', 'entrada_invalida', 'indisponivel']),
+    }),
+  }),
+]);
+type BlocoSemDados = { estado: 'sem_permissao' | 'indisponivel' | 'erro' };
+
+/** Lista de casos em um pedido (bff-lista): uma RPC (`api.tela_lista`) com página, enriquecimento,
+ * etapas, resumo e distribuição na mesma transação; a projeção e a decifra são as da rota rica.
+ * Busca, motivo, cursor e a interseção com a agenda Google ficam na rota rica. */
+export async function consultarTelaLista(
+  request: Request,
+  portas: {
+    identidade: Identidade;
+    cofre: Cofre;
+    metadados(requestId: string): {
+      key_id: string;
+      request_id: string;
+      emitido_em: string;
+      expira_em: string;
+    };
+    executarTela(argumentos: {
+      p_sessao_id: string;
+      p_request_id: string;
+      p_comando: Record<string, unknown>;
+    }): Promise<unknown>;
+  },
+): Promise<Response> {
+  const requestId = crypto.randomUUID();
+  const erro = (codigo: CodigoErro) =>
+    Response.json(criarErroPublicoSemCampos(codigo, requestId), {
+      status: statusErroHttp[codigo],
+      headers,
+    });
+  const { identidade, cofre, metadados } = portas;
+  const vinculo = { usuarioId: identidade.usuario_id, sessaoId: identidade.session_id };
+  const administrador = identidade.perfil === 'administrador';
+  try {
+    if (identidade.perfil !== 'administrador' && identidade.perfil !== 'profissional')
+      return erro('sem_permissao');
+    const consulta = consultaTelaListaSchema.safeParse(await lerCorpoJson(request));
+    if (!consulta.success) return erro('entrada_invalida');
+    const { limite, filtros } = consulta.data;
+    if (!administrador && (filtros?.responsavel !== undefined || filtros?.situacao !== undefined))
+      return erro('sem_permissao');
+    const entrada = { limite, ...(filtros ? { filtros } : {}), request_id: requestId };
+    const prova = resultadoAtestacaoSchema.parse(
+      await cofre.atestador.atestarEntrada(
+        {
+          ...metadados(requestId),
+          usuario_id: vinculo.usuarioId,
+          session_id: vinculo.sessaoId,
+          operacao: 'api.tela_lista',
+        },
+        entrada,
+      ),
+    );
+    const carteira = await prepararCarteiraExperimental(
+      {
+        contexto: {
+          ...metadados(requestId),
+          usuario_id: vinculo.usuarioId,
+          session_id: vinculo.sessaoId,
+        },
+        consulta: { limite, ...(filtros && Object.keys(filtros).length ? { filtros } : {}) },
+      },
+      cofre.atestador,
+    );
+    if (request.signal.aborted) return erro('servico_indisponivel');
+    const resposta = respostaTelaSchema.parse(
+      await portas.executarTela({
+        p_sessao_id: vinculo.sessaoId,
+        p_request_id: requestId,
+        p_comando: {
+          entrada: { ...entrada, atestado: prova.atestado },
+          entrada_canonica: prova.entradaCanonica,
+          dados_canonicos: prova.dadosCanonicos,
+          carteira: carteira.p_entrada,
+        },
+      }),
+    );
+    if ('erro' in resposta)
+      return erro(
+        resposta.erro.codigo === 'indisponivel' ? 'nao_encontrado' : resposta.erro.codigo,
+      );
+    if (resposta.request_id !== requestId || resposta.perfil !== identidade.perfil)
+      throw new Error();
+
+    let pagina: TelaLista['pagina'];
+    let agenda: TelaLista['agenda'] = 'nao_requer';
+    if (resposta.pagina.estado !== 'ok') pagina = resposta.pagina as BlocoSemDados;
+    else {
+      const decifrada = await processarCarteiraExperimental(
+        { ok: true, dados: resposta.pagina.dados, request_id: requestId },
+        { requestId, limite, signal: request.signal, situacaoPermitida: administrador },
+        cofre.cifra,
+      );
+      if (!decifrada.ok) throw new Error();
+      let itens: ItemListaCasos[] = decifrada.dados.itens as ItemListaCasos[];
+      const ids = itens.map(({ id }) => id);
+      // Recusa ou falha do enriquecimento e de Etapas tratadas como na rota rica: a recusa vira a
+      // recusa do pedido; a falha, `servico_indisponivel`. Só Etapas desligado (ou não pedido,
+      // sem caso clínico) segue sem a coluna.
+      if (resposta.enriquecimento.estado === 'sem_permissao') return erro('sem_permissao');
+      if (resposta.enriquecimento.estado === 'erro') throw new Error();
+      if (resposta.etapas.estado === 'sem_permissao') return erro('sem_permissao');
+      if (resposta.etapas.estado === 'erro') throw new Error();
+      if (resposta.enriquecimento.estado === 'ok') {
+        const metadadosLidos = z
+          .array(metadadosCasoSchema)
+          .max(loteBusca)
+          .parse(resposta.enriquecimento.dados);
+        if (
+          metadadosLidos.length !== ids.length ||
+          metadadosLidos.some(
+            (item, i) => item.id !== ids[i] || (!administrador && item.responsavel !== null),
+          )
+        )
+          throw new Error();
+        const detalhes = new Map(metadadosLidos.map((item) => [item.id, item]));
+        if (metadadosLidos.some(({ agenda_requer_consulta }) => agenda_requer_consulta))
+          agenda = 'consultar';
+        itens = await projetarItens(itens, detalhes, null, {
+          administrador,
+          cifra: cofre.cifra,
+          sinal: request.signal,
+          hoje: diaCivil.format(new Date()),
+        });
+      }
+      if (resposta.etapas.estado === 'ok') {
+        const etapas = etapasSchema.parse(resposta.etapas.dados);
+        const porId = new Map(etapas.itens.map(({ paciente_id, etapa }) => [paciente_id, etapa]));
+        if (porId.size !== ids.length || ids.some((id) => !porId.has(id))) throw new Error();
+        for (const item of itens) item.etapa = porId.get(item.id);
+      }
+      const proximo = decifrada.dados.proximo_cursor;
+      pagina = {
+        estado: 'ok',
+        dados: paginaListaCasosSchema.parse({
+          itens,
+          proximo_cursor: proximo === null ? null : await cofre.cursor.emitir(proximo, vinculo),
+        }),
+      };
+    }
+    const dados = telaListaSchema.parse({
+      versao: 1,
+      perfil: resposta.perfil,
+      pagina,
+      resumo:
+        resposta.resumo.estado === 'ok'
+          ? { estado: 'ok', dados: resumoCarteiraSchema.parse(resposta.resumo.dados) }
+          : resposta.resumo,
+      distribuicao_etapas:
+        resposta.distribuicao_etapas.estado === 'ok'
+          ? {
+              estado: 'ok',
+              dados: distribuicaoEtapasCasoSchema.parse(resposta.distribuicao_etapas.dados),
+            }
+          : resposta.distribuicao_etapas,
+      agenda,
+    });
     return Response.json({ dados, request_id: requestId }, { headers });
   } catch (falha) {
     return erro(falha instanceof FalhaLista ? falha.codigo : 'servico_indisponivel');
