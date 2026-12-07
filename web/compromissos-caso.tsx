@@ -455,7 +455,8 @@ export function FormularioCompromisso({
   );
 }
 
-/** Pedidos de remarcação abertos nos casos que a pessoa gere. Some quando não há pedido. */
+/** Pedidos de remarcação abertos nos casos que a pessoa gere e os que expiraram sem resposta
+ * nos últimos 7 dias (decisão de 07/12/2026). Some quando não há nenhum dos dois. */
 export function PedidosRemarcacao({
   servico,
   revalidacao,
@@ -467,6 +468,7 @@ export function PedidosRemarcacao({
 }) {
   const id = useId();
   const [pedidos, definirPedidos] = useState<RemarcacoesCaso['itens']>([]);
+  const [expirados, definirExpirados] = useState<RemarcacoesCaso['expirados']>([]);
   const [escolhido, definirEscolhido] = useState<{
     pedido: RemarcacoesCaso['itens'][number];
     decisao: 'aceitar' | 'recusar';
@@ -481,16 +483,20 @@ export function PedidosRemarcacao({
     const controle = new AbortController();
     void servico.lerRemarcacoes(controle.signal).then(
       (r) => {
-        if (!controle.signal.aborted) definirPedidos(r.itens);
+        if (controle.signal.aborted) return;
+        definirPedidos(r.itens);
+        definirExpirados(r.expirados);
       },
       () => {
-        if (!controle.signal.aborted) definirPedidos([]);
+        if (controle.signal.aborted) return;
+        definirPedidos([]);
+        definirExpirados([]);
       },
     );
     return () => controle.abort();
   }, [servico, revalidacao]);
 
-  if (!pedidos.length && !escolhido) return null;
+  if (!pedidos.length && !expirados.length && !escolhido) return null;
 
   function abrir(pedido: RemarcacoesCaso['itens'][number], decisao: 'aceitar' | 'recusar') {
     const base = pedido.sugestao_inicio ?? pedido.inicio;
@@ -540,9 +546,11 @@ export function PedidosRemarcacao({
     <section className="agenda-remarcacoes" aria-labelledby={`${id}-titulo`}>
       <h3 id={`${id}-titulo`}>
         <CalendarClock size={20} aria-hidden /> Pedidos de remarcação
-        <span className="agenda-remarcacoes-contagem">{pedidos.length}</span>
+        {pedidos.length ? (
+          <span className="agenda-remarcacoes-contagem">{pedidos.length}</span>
+        ) : null}
       </h3>
-      <ul>
+      <ul hidden={!pedidos.length}>
         {pedidos.map((pedido) => (
           <li key={pedido.id} data-pedido-id={pedido.id}>
             <div>
@@ -566,6 +574,29 @@ export function PedidosRemarcacao({
           </li>
         ))}
       </ul>
+      {pedidos.length ? null : (
+        <p className="agenda-remarcacoes-vazio">Nenhum pedido aguardando resposta.</p>
+      )}
+      {expirados.length ? (
+        <div className="agenda-remarcacoes-expirados">
+          <h4 id={`${id}-expirados`}>Expiraram sem resposta (últimos 7 dias)</h4>
+          <ul aria-labelledby={`${id}-expirados`}>
+            {expirados.map((pedido) => (
+              <li key={pedido.id} data-pedido-id={pedido.id}>
+                <div>
+                  <strong>
+                    {rotuloTipoCompromisso[pedido.tipo]} · {pedido.paciente_nome}
+                  </strong>
+                  <span>Era em {formatarDataHora(pedido.inicio)}</span>
+                  <span>
+                    Pedido em {formatarDataHora(pedido.criado_em)}; a família foi avisada.
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       <Dialogo
         aberto={Boolean(escolhido)}
         aoFechar={() => definirEscolhido(undefined)}

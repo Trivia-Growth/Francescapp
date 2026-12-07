@@ -27,7 +27,8 @@ const progresso: ProgressoObjetivos = {
       objetivo_id: objetivo,
       descricao: 'Sair de casa com autonomia',
       estado: 'em andamento',
-      medida: { linhaBase: '0 vezes por semana', resultadoEsperado: '2 vezes por semana' },
+      situacaoInicial: 'Sai de casa 0 vezes por semana',
+      medida: { resultadoEsperado: '2 vezes por semana' },
       publico: true,
       niveis: [
         {

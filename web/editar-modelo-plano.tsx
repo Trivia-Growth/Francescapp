@@ -48,20 +48,14 @@ export default function EditorModeloPlano({
       revisado: new FormData(form).has('revisado'),
       objetivos: objetivos.map(({ chave }) => {
         const indicador = valorDe(form, `${chave}-indicador`).trim();
-        const linhaBase = valorDe(form, `${chave}-linha`).trim();
+        const situacaoInicial = valorDe(form, `${chave}-situacao`).trim();
         const resultadoEsperado = valorDe(form, `${chave}-resultado`).trim();
         return {
           descricao: valorDe(form, `${chave}-descricao`),
           area: valorDe(form, `${chave}-area`),
           ...(indicador ? { indicador } : {}),
-          ...(linhaBase || resultadoEsperado
-            ? {
-                medida: {
-                  ...(linhaBase ? { linhaBase } : {}),
-                  ...(resultadoEsperado ? { resultadoEsperado } : {}),
-                },
-              }
-            : {}),
+          ...(situacaoInicial ? { situacaoInicial } : {}),
+          ...(resultadoEsperado ? { medida: { resultadoEsperado } } : {}),
         };
       }),
       tarefas: tarefas.map(({ chave }) => ({ descricao: valorDe(form, chave) })),
@@ -133,11 +127,11 @@ export default function EditorModeloPlano({
                 defaultValue={valor?.indicador}
               />
               <Campo
-                id={`${chave}-linha`}
-                rotulo="Linha de base sugerida"
-                name={`${chave}-linha`}
+                id={`${chave}-situacao`}
+                rotulo="Situação inicial sugerida"
+                name={`${chave}-situacao`}
                 maxLength={500}
-                defaultValue={valor?.medida?.linhaBase}
+                defaultValue={valor?.situacaoInicial}
               />
               <Campo
                 id={`${chave}-resultado`}

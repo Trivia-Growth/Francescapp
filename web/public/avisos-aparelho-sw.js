@@ -16,6 +16,8 @@
     relatorio_mes: 'O relatório do mês está disponível',
     compromisso_confirmado: 'Um compromisso foi confirmado',
     compromisso_remarcado: 'Um compromisso foi remarcado',
+    // Decisão de 07/12/2026.
+    remarcacao_expirada: 'Seu pedido de remarcação expirou sem resposta',
     familia_relatou: 'A família relatou algo no Diário',
     caso_atencao: 'Um caso passou a pedir atenção',
     tarefa_atribuida: 'Uma tarefa foi atribuída a você',
