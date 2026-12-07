@@ -13,7 +13,8 @@
 --    `com_acesso = false` para o CM reatribuir, e a tarefa sai de "Minhas tarefas" dele.
 -- 4. A Administradora passa a LER as tarefas de qualquer caso (como a D5), com a leitura auditada
 --    pelo mesmo evento `permitido` da listagem; gravar conteúdo continua só da profissional com
---    vínculo. Remendo por âncora única em `api.tarefa_cuidado_operacao_privada`.
+--    vínculo. Remendo por âncora única em `api.tarefa_cuidado_operacao_privada` e no bloco de
+--    tarefas da tela agregada da ficha (`operacao.tela_ficha_bloco`), que acompanha a rota.
 --
 -- Operações de `api.tarefa_atribuicao` (admissão por `operacao.central_admitir`, atestado e
 -- sessão; recusa e aceite auditados):
@@ -389,6 +390,11 @@ $depois$
   perform 1 from cadastro.acesso_paciente ap where ap.paciente_id=paciente and ap.usuario_id=ator and ap.revogada_em is null for share;
  end if;
  if not found then$depois$);
+
+-- A tela agregada da ficha (bff-ficha) decide o bloco de tarefas por perfil; acompanha a rota.
+select pg_temp.remendar('operacao.tela_ficha_bloco(text,uuid,text,uuid,boolean,uuid)',
+  $antes$    when 'tarefas' then p_perfil = 'profissional'$antes$,
+  $depois$    when 'tarefas' then p_perfil in ('profissional', 'administrador')$depois$);
 
 drop function pg_temp.remendar(text, text, text);
 commit;

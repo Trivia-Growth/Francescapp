@@ -34,6 +34,12 @@ As tarefas 1 a 4 estão concluídas (inclusive a conversão sem texto, 3b). Falt
   - O snapshot de paridade de autenticação foi atualizado; só entraram as duas rotas novas.
   - `web/compromissos-caso.test.tsx` falha também na main entre 23h e meia-noite (cria compromisso para daqui a 1 h, que cai no dia seguinte). É dependente de horário e não vem desta fatia.
 
+- O segundo `verificar:pr` (07/12) pegou mais duas coisas:
+  - Colisão de IDs da fixture com `revogar_conta_gerenciada_concorrencia_producao`, que grava com commit. Os prefixos passaram a `a81…`/`a82…`/`a84…`/`a85…`/`a8b…`.
+  - Paridade da tela agregada da ficha (bff-ficha): `operacao.tela_ficha_bloco` ainda recusava tarefas à Administradora. Corrigido pela mesma âncora única, com o inverso no rollback.
+  - As expectativas de `tela_ficha_matriz_producao` e `tela_ficha_producao` foram atualizadas para a decisão (a): a Administradora lê tarefas com evento `permitido`.
+  - `scripts/local/base-producao.sh` (todas as migrations novas e todas as provas `*_producao`) saiu com código 0.
+
 ## Próximo passo
 
 - Ativação (tarefa 5): `verificar:pr`, `verificar:ativacao`, pr-pronto e CI.

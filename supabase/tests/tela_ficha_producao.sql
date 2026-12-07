@@ -154,10 +154,11 @@ begin
   raise exception 'TELA_FICHA_D5_AUDITORIA';
  end if;
 
- -- 3. Bloco que o perfil não lê: recusa só do bloco, com o evento negado da rota.
+ -- 3. Tarefas da Administradora: até 06/12/2026 era o exemplo de bloco recusado; desde a decisão
+ --    (a) de tarefas-por-conta ela lê as tarefas de qualquer caso, com o evento permitido da rota.
  t := pg_temp.tf_tela('A',caso1,array['tarefas']);
- if t#>'{r,blocos,tarefas}' <> '{"estado":"sem_permissao"}' or t->'ev' <> jsonb_build_array(jsonb_build_array('api.ler_tarefas_cuidado','negado','paciente',caso1)) then
-  raise exception 'TELA_FICHA_BLOCO_NEGADO: %',t;
+ if t#>>'{r,blocos,tarefas,estado}' is distinct from 'ok' or t->'ev' <> jsonb_build_array(jsonb_build_array('api.ler_tarefas_cuidado','permitido','paciente',caso1)) then
+  raise exception 'TELA_FICHA_TAREFAS_ADMIN: %',t;
  end if;
  if (pg_temp.tf_tela('P',caso1))#>'{r,blocos}' ? 'situacao' then raise exception 'TELA_FICHA_SITUACAO_PROFISSIONAL'; end if;
 

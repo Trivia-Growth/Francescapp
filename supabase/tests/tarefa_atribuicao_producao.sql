@@ -127,82 +127,82 @@ end $$;
 -- Atores: Administradora A; CM C titular de P1; S substituta vigente de P1 (vinculada); profissional P (P1, não CM); Q (P1, alvo);
 -- R profissional sem vínculo; D titular de P2 e vinculada a P1; T titular de P3 sem vínculo;
 -- Família G (P1); Financeiro F (o banco já impede vínculo ao Financeiro).
-select pg_temp.ta_ator('81000000-0000-4000-8000-00000000000a','82000000-0000-4000-8000-00000000000a','administrador');
-select pg_temp.ta_ator('81000000-0000-4000-8000-00000000000c','82000000-0000-4000-8000-00000000000c','profissional');
-select pg_temp.ta_ator('81000000-0000-4000-8000-00000000000b','82000000-0000-4000-8000-00000000000b','profissional');
-select pg_temp.ta_ator('81000000-0000-4000-8000-000000000001','82000000-0000-4000-8000-000000000001','profissional');
-select pg_temp.ta_ator('81000000-0000-4000-8000-000000000002','82000000-0000-4000-8000-000000000002','profissional');
-select pg_temp.ta_ator('81000000-0000-4000-8000-00000000000d','82000000-0000-4000-8000-00000000000d','profissional');
-select pg_temp.ta_ator('81000000-0000-4000-8000-000000000007','82000000-0000-4000-8000-000000000007','profissional');
-select pg_temp.ta_ator('81000000-0000-4000-8000-00000000000f','82000000-0000-4000-8000-00000000000f','financeiro');
-select pg_temp.ta_ator('81000000-0000-4000-8000-000000000005','82000000-0000-4000-8000-000000000005','profissional');
-select pg_temp.ta_familia('81000000-0000-4000-8000-000000000006','82000000-0000-4000-8000-000000000006');
-insert into operacao.lote_teste(id,identificacao,responsavel_usuario_id) values('8b000000-0000-4000-8000-000000000001','lote-ta','81000000-0000-4000-8000-00000000000a');
-insert into operacao.configuracao_lote_teste(lote_teste_id) values('8b000000-0000-4000-8000-000000000001') on conflict do nothing;
+select pg_temp.ta_ator('a8100000-0000-4000-8000-00000000000a','a8200000-0000-4000-8000-00000000000a','administrador');
+select pg_temp.ta_ator('a8100000-0000-4000-8000-00000000000c','a8200000-0000-4000-8000-00000000000c','profissional');
+select pg_temp.ta_ator('a8100000-0000-4000-8000-00000000000b','a8200000-0000-4000-8000-00000000000b','profissional');
+select pg_temp.ta_ator('a8100000-0000-4000-8000-000000000001','a8200000-0000-4000-8000-000000000001','profissional');
+select pg_temp.ta_ator('a8100000-0000-4000-8000-000000000002','a8200000-0000-4000-8000-000000000002','profissional');
+select pg_temp.ta_ator('a8100000-0000-4000-8000-00000000000d','a8200000-0000-4000-8000-00000000000d','profissional');
+select pg_temp.ta_ator('a8100000-0000-4000-8000-000000000007','a8200000-0000-4000-8000-000000000007','profissional');
+select pg_temp.ta_ator('a8100000-0000-4000-8000-00000000000f','a8200000-0000-4000-8000-00000000000f','financeiro');
+select pg_temp.ta_ator('a8100000-0000-4000-8000-000000000005','a8200000-0000-4000-8000-000000000005','profissional');
+select pg_temp.ta_familia('a8100000-0000-4000-8000-000000000006','a8200000-0000-4000-8000-000000000006');
+insert into operacao.lote_teste(id,identificacao,responsavel_usuario_id) values('a8b00000-0000-4000-8000-000000000001','lote-ta','a8100000-0000-4000-8000-00000000000a');
+insert into operacao.configuracao_lote_teste(lote_teste_id) values('a8b00000-0000-4000-8000-000000000001') on conflict do nothing;
 insert into cadastro.paciente(id,nome_cifrado,criado_por_usuario_id) values
- ('84000000-0000-4000-8000-000000000001',pg_temp.ta_env(),'81000000-0000-4000-8000-00000000000a'),
- ('84000000-0000-4000-8000-000000000002',pg_temp.ta_env(),'81000000-0000-4000-8000-00000000000a'),
- ('84000000-0000-4000-8000-000000000003',pg_temp.ta_env(),'81000000-0000-4000-8000-00000000000a');
+ ('a8400000-0000-4000-8000-000000000001',pg_temp.ta_env(),'a8100000-0000-4000-8000-00000000000a'),
+ ('a8400000-0000-4000-8000-000000000002',pg_temp.ta_env(),'a8100000-0000-4000-8000-00000000000a'),
+ ('a8400000-0000-4000-8000-000000000003',pg_temp.ta_env(),'a8100000-0000-4000-8000-00000000000a');
 insert into cadastro.acesso_paciente(id,paciente_id,usuario_id,concedido_por_usuario_id,motivo_concessao_cifrado)
- select gen_random_uuid(),v.p::uuid,v.u::uuid,'81000000-0000-4000-8000-00000000000a',pg_temp.ta_env()
+ select gen_random_uuid(),v.p::uuid,v.u::uuid,'a8100000-0000-4000-8000-00000000000a',pg_temp.ta_env()
  from (values
-  ('84000000-0000-4000-8000-000000000001','81000000-0000-4000-8000-00000000000c'),
-  ('84000000-0000-4000-8000-000000000001','81000000-0000-4000-8000-00000000000b'),
-  ('84000000-0000-4000-8000-000000000001','81000000-0000-4000-8000-000000000001'),
-  ('84000000-0000-4000-8000-000000000001','81000000-0000-4000-8000-00000000000d'),
-  ('84000000-0000-4000-8000-000000000001','81000000-0000-4000-8000-000000000006'),
-  ('84000000-0000-4000-8000-000000000001','81000000-0000-4000-8000-000000000005'),
-  ('84000000-0000-4000-8000-000000000002','81000000-0000-4000-8000-00000000000d'),
-  ('84000000-0000-4000-8000-000000000003','81000000-0000-4000-8000-000000000007')) v(p,u);
-update cadastro.acesso_paciente set revogada_em=clock_timestamp(),revogado_por_usuario_id='81000000-0000-4000-8000-00000000000a',
+  ('a8400000-0000-4000-8000-000000000001','a8100000-0000-4000-8000-00000000000c'),
+  ('a8400000-0000-4000-8000-000000000001','a8100000-0000-4000-8000-00000000000b'),
+  ('a8400000-0000-4000-8000-000000000001','a8100000-0000-4000-8000-000000000001'),
+  ('a8400000-0000-4000-8000-000000000001','a8100000-0000-4000-8000-00000000000d'),
+  ('a8400000-0000-4000-8000-000000000001','a8100000-0000-4000-8000-000000000006'),
+  ('a8400000-0000-4000-8000-000000000001','a8100000-0000-4000-8000-000000000005'),
+  ('a8400000-0000-4000-8000-000000000002','a8100000-0000-4000-8000-00000000000d'),
+  ('a8400000-0000-4000-8000-000000000003','a8100000-0000-4000-8000-000000000007')) v(p,u);
+update cadastro.acesso_paciente set revogada_em=clock_timestamp(),revogado_por_usuario_id='a8100000-0000-4000-8000-00000000000a',
   motivo_revogacao_cifrado=pg_temp.ta_env()
- where paciente_id='84000000-0000-4000-8000-000000000003' and usuario_id='81000000-0000-4000-8000-000000000007';
+ where paciente_id='a8400000-0000-4000-8000-000000000003' and usuario_id='a8100000-0000-4000-8000-000000000007';
 with titulares(p,r) as (values
-  ('84000000-0000-4000-8000-000000000001'::uuid,'81000000-0000-4000-8000-00000000000c'::uuid),
-  ('84000000-0000-4000-8000-000000000002'::uuid,'81000000-0000-4000-8000-00000000000d'::uuid),
-  ('84000000-0000-4000-8000-000000000003'::uuid,'81000000-0000-4000-8000-000000000007'::uuid)),
+  ('a8400000-0000-4000-8000-000000000001'::uuid,'a8100000-0000-4000-8000-00000000000c'::uuid),
+  ('a8400000-0000-4000-8000-000000000002'::uuid,'a8100000-0000-4000-8000-00000000000d'::uuid),
+  ('a8400000-0000-4000-8000-000000000003'::uuid,'a8100000-0000-4000-8000-000000000007'::uuid)),
  evento as (insert into auditoria.evento(id,ator_usuario_id,acao,tipo_objeto,objeto_id,resultado,request_id)
-  select gen_random_uuid(),'81000000-0000-4000-8000-00000000000a','fixture','acompanhamento_caso',p,'permitido',gen_random_uuid() from titulares
+  select gen_random_uuid(),'a8100000-0000-4000-8000-00000000000a','fixture','acompanhamento_caso',p,'permitido',gen_random_uuid() from titulares
   returning id,objeto_id)
 insert into cadastro.acompanhamento_caso(id,paciente_id,versao,situacao,responsavel_usuario_id,auditoria_id,ator_usuario_id)
- select gen_random_uuid(),t.p,1,'ativo',t.r,ev.id,'81000000-0000-4000-8000-00000000000a'
+ select gen_random_uuid(),t.p,1,'ativo',t.r,ev.id,'a8100000-0000-4000-8000-00000000000a'
  from titulares t join evento ev on ev.objeto_id=t.p;
 -- S é substituta vigente do CM de P1.
 with evento as (insert into auditoria.evento(id,ator_usuario_id,acao,tipo_objeto,objeto_id,resultado,request_id)
- values(gen_random_uuid(),'81000000-0000-4000-8000-00000000000a','fixture','substituicao_case_manager','84000000-0000-4000-8000-000000000001','permitido',gen_random_uuid())
+ values(gen_random_uuid(),'a8100000-0000-4000-8000-00000000000a','fixture','substituicao_case_manager','a8400000-0000-4000-8000-000000000001','permitido',gen_random_uuid())
  returning id)
 insert into cadastro.substituicao_case_manager(id,paciente_id,versao,responsavel_usuario_id,substituto_usuario_id,inicio,fim,motivo_cifrado,auditoria_id,registrada_por_usuario_id)
- select gen_random_uuid(),'84000000-0000-4000-8000-000000000001',1,'81000000-0000-4000-8000-00000000000c','81000000-0000-4000-8000-000000000005',
-  clock_timestamp()-interval '1 day',clock_timestamp()+interval '7 days',pg_temp.ta_env(),evento.id,'81000000-0000-4000-8000-00000000000a' from evento;
+ select gen_random_uuid(),'a8400000-0000-4000-8000-000000000001',1,'a8100000-0000-4000-8000-00000000000c','a8100000-0000-4000-8000-000000000005',
+  clock_timestamp()-interval '1 day',clock_timestamp()+interval '7 days',pg_temp.ta_env(),evento.id,'a8100000-0000-4000-8000-00000000000a' from evento;
 -- Tarefas antigas (responsável em texto dentro do envelope): T1 e T2 em P1, T3 em P2, T4 em P3.
 insert into cadastro.tarefa_cuidado(id,paciente_id) values
- ('85000000-0000-4000-8000-000000000001','84000000-0000-4000-8000-000000000001'),
- ('85000000-0000-4000-8000-000000000002','84000000-0000-4000-8000-000000000001'),
- ('85000000-0000-4000-8000-000000000003','84000000-0000-4000-8000-000000000002'),
- ('85000000-0000-4000-8000-000000000004','84000000-0000-4000-8000-000000000003');
+ ('a8500000-0000-4000-8000-000000000001','a8400000-0000-4000-8000-000000000001'),
+ ('a8500000-0000-4000-8000-000000000002','a8400000-0000-4000-8000-000000000001'),
+ ('a8500000-0000-4000-8000-000000000003','a8400000-0000-4000-8000-000000000002'),
+ ('a8500000-0000-4000-8000-000000000004','a8400000-0000-4000-8000-000000000003');
 insert into cadastro.tarefa_cuidado_versao(id,tarefa_id,versao,conteudo_cifrado,criado_por_usuario_id)
- select gen_random_uuid(),t.id,1,pg_temp.ta_env(),'81000000-0000-4000-8000-00000000000b' from cadastro.tarefa_cuidado t
- where t.id::text like '85000000-%';
+ select gen_random_uuid(),t.id,1,pg_temp.ta_env(),'a8100000-0000-4000-8000-00000000000b' from cadastro.tarefa_cuidado t
+ where t.id::text like 'a8500000-%';
 create temporary table ta_conteudo_antes on commit drop as
- select v.id,v.conteudo_cifrado from cadastro.tarefa_cuidado_versao v where v.tarefa_id::text like '85000000-%';
+ select v.id,v.conteudo_cifrado from cadastro.tarefa_cuidado_versao v where v.tarefa_id::text like 'a8500000-%';
 
 -- FASE A: positivas -------------------------------------------------------------------------
 do $$
-declare a uuid:='81000000-0000-4000-8000-00000000000a'; sa uuid:='82000000-0000-4000-8000-00000000000a';
- c uuid:='81000000-0000-4000-8000-00000000000c'; sc uuid:='82000000-0000-4000-8000-00000000000c';
- p uuid:='81000000-0000-4000-8000-00000000000b'; sp uuid:='82000000-0000-4000-8000-00000000000b';
- q uuid:='81000000-0000-4000-8000-000000000001'; sq uuid:='82000000-0000-4000-8000-000000000001';
- p1 uuid:='84000000-0000-4000-8000-000000000001';
- t1 uuid:='85000000-0000-4000-8000-000000000001'; t2 uuid:='85000000-0000-4000-8000-000000000002';
+declare a uuid:='a8100000-0000-4000-8000-00000000000a'; sa uuid:='a8200000-0000-4000-8000-00000000000a';
+ c uuid:='a8100000-0000-4000-8000-00000000000c'; sc uuid:='a8200000-0000-4000-8000-00000000000c';
+ p uuid:='a8100000-0000-4000-8000-00000000000b'; sp uuid:='a8200000-0000-4000-8000-00000000000b';
+ q uuid:='a8100000-0000-4000-8000-000000000001'; sq uuid:='a8200000-0000-4000-8000-000000000001';
+ p1 uuid:='a8400000-0000-4000-8000-000000000001';
+ t1 uuid:='a8500000-0000-4000-8000-000000000001'; t2 uuid:='a8500000-0000-4000-8000-000000000002';
  r jsonb;
 begin
  -- Antes de qualquer atribuição: lista vazia, CM pode atribuir e vê as contas elegíveis.
  r:=pg_temp.ta_ok(pg_temp.ta_consultar(c,sc,p1),'CM_CONSULTA_VAZIA');
  if r->'pode_atribuir' is distinct from 'true'::jsonb or r->'atribuicoes' <> '[]'::jsonb
   or not (r->'contas') @> jsonb_build_array(jsonb_build_object('id',q,'elegivel',true))
-  or (r->'contas') @> jsonb_build_array(jsonb_build_object('id','81000000-0000-4000-8000-000000000006'))
-  or (r->'contas') @> jsonb_build_array(jsonb_build_object('id','81000000-0000-4000-8000-00000000000f'))
-  or (r->'contas') @> jsonb_build_array(jsonb_build_object('id','81000000-0000-4000-8000-000000000002')) then
+  or (r->'contas') @> jsonb_build_array(jsonb_build_object('id','a8100000-0000-4000-8000-000000000006'))
+  or (r->'contas') @> jsonb_build_array(jsonb_build_object('id','a8100000-0000-4000-8000-00000000000f'))
+  or (r->'contas') @> jsonb_build_array(jsonb_build_object('id','a8100000-0000-4000-8000-000000000002')) then
   raise exception 'CM_CONSULTA_VAZIA %',r;
  end if;
  r:=pg_temp.ta_ok(pg_temp.ta_atribuir(c,sc,p1,t1,0,q),'CM_ATRIBUI');
@@ -227,25 +227,25 @@ begin
  if r->'tarefas' <> '[]'::jsonb then raise exception 'MINHAS_Q_REATRIBUIDA %',r; end if;
  if (select count(*) from cadastro.tarefa_atribuicao)<>3 then raise exception 'ATRIBUICOES_GRAVADAS'; end if;
  -- A substituta vigente também gere o caso.
- r:=pg_temp.ta_ok(pg_temp.ta_atribuir('81000000-0000-4000-8000-000000000005','82000000-0000-4000-8000-000000000005',p1,t2,1,c),'SUBSTITUTA_ATRIBUI');
+ r:=pg_temp.ta_ok(pg_temp.ta_atribuir('a8100000-0000-4000-8000-000000000005','a8200000-0000-4000-8000-000000000005',p1,t2,1,c),'SUBSTITUTA_ATRIBUI');
  if not (r->'atribuicoes') @> jsonb_build_array(jsonb_build_object('tarefa_id',t2,'versao',2)) then raise exception 'SUBSTITUTA_VERSAO %',r; end if;
  raise notice 'FASE_A_POSITIVAS_OK';
 end $$;
 
 -- FASE B: negativas -------------------------------------------------------------------------
 do $$
-declare a uuid:='81000000-0000-4000-8000-00000000000a'; sa uuid:='82000000-0000-4000-8000-00000000000a';
- c uuid:='81000000-0000-4000-8000-00000000000c'; sc uuid:='82000000-0000-4000-8000-00000000000c';
- p uuid:='81000000-0000-4000-8000-00000000000b'; sp uuid:='82000000-0000-4000-8000-00000000000b';
- q uuid:='81000000-0000-4000-8000-000000000001';
- r0 uuid:='81000000-0000-4000-8000-000000000002'; sr uuid:='82000000-0000-4000-8000-000000000002';
- d uuid:='81000000-0000-4000-8000-00000000000d'; sd uuid:='82000000-0000-4000-8000-00000000000d';
- t uuid:='81000000-0000-4000-8000-000000000007'; st uuid:='82000000-0000-4000-8000-000000000007';
- g uuid:='81000000-0000-4000-8000-000000000006'; sg uuid:='82000000-0000-4000-8000-000000000006';
- f uuid:='81000000-0000-4000-8000-00000000000f'; sf uuid:='82000000-0000-4000-8000-00000000000f';
- p1 uuid:='84000000-0000-4000-8000-000000000001'; p3 uuid:='84000000-0000-4000-8000-000000000003';
- t1 uuid:='85000000-0000-4000-8000-000000000001'; t3 uuid:='85000000-0000-4000-8000-000000000003';
- t4 uuid:='85000000-0000-4000-8000-000000000004';
+declare a uuid:='a8100000-0000-4000-8000-00000000000a'; sa uuid:='a8200000-0000-4000-8000-00000000000a';
+ c uuid:='a8100000-0000-4000-8000-00000000000c'; sc uuid:='a8200000-0000-4000-8000-00000000000c';
+ p uuid:='a8100000-0000-4000-8000-00000000000b'; sp uuid:='a8200000-0000-4000-8000-00000000000b';
+ q uuid:='a8100000-0000-4000-8000-000000000001';
+ r0 uuid:='a8100000-0000-4000-8000-000000000002'; sr uuid:='a8200000-0000-4000-8000-000000000002';
+ d uuid:='a8100000-0000-4000-8000-00000000000d'; sd uuid:='a8200000-0000-4000-8000-00000000000d';
+ t uuid:='a8100000-0000-4000-8000-000000000007'; st uuid:='a8200000-0000-4000-8000-000000000007';
+ g uuid:='a8100000-0000-4000-8000-000000000006'; sg uuid:='a8200000-0000-4000-8000-000000000006';
+ f uuid:='a8100000-0000-4000-8000-00000000000f'; sf uuid:='a8200000-0000-4000-8000-00000000000f';
+ p1 uuid:='a8400000-0000-4000-8000-000000000001'; p3 uuid:='a8400000-0000-4000-8000-000000000003';
+ t1 uuid:='a8500000-0000-4000-8000-000000000001'; t3 uuid:='a8500000-0000-4000-8000-000000000003';
+ t4 uuid:='a8500000-0000-4000-8000-000000000004';
  antes bigint:=(select count(*) from cadastro.tarefa_atribuicao);
 begin
  perform pg_temp.ta_erro(pg_temp.ta_atribuir(p,sp,p1,t1,2,q),'sem_permissao','PROFISSIONAL_NAO_CM_ATRIBUI');
@@ -284,10 +284,10 @@ end $$;
 
 -- FASE C: revogação e acesso direto ---------------------------------------------------------
 do $$
-declare a uuid:='81000000-0000-4000-8000-00000000000a';
- c uuid:='81000000-0000-4000-8000-00000000000c'; sc uuid:='82000000-0000-4000-8000-00000000000c';
- p uuid:='81000000-0000-4000-8000-00000000000b'; sp uuid:='82000000-0000-4000-8000-00000000000b';
- p1 uuid:='84000000-0000-4000-8000-000000000001'; t1 uuid:='85000000-0000-4000-8000-000000000001';
+declare a uuid:='a8100000-0000-4000-8000-00000000000a';
+ c uuid:='a8100000-0000-4000-8000-00000000000c'; sc uuid:='a8200000-0000-4000-8000-00000000000c';
+ p uuid:='a8100000-0000-4000-8000-00000000000b'; sp uuid:='a8200000-0000-4000-8000-00000000000b';
+ p1 uuid:='a8400000-0000-4000-8000-000000000001'; t1 uuid:='a8500000-0000-4000-8000-000000000001';
  r jsonb; negou boolean;
 begin
  update cadastro.acesso_paciente set revogada_em=clock_timestamp(),revogado_por_usuario_id=a,motivo_revogacao_cifrado=pg_temp.ta_env()
@@ -321,11 +321,11 @@ end $$;
 
 -- FASE D: leitura das tarefas pela Administradora -------------------------------------------
 do $$
-declare a uuid:='81000000-0000-4000-8000-00000000000a'; sa uuid:='82000000-0000-4000-8000-00000000000a';
- c uuid:='81000000-0000-4000-8000-00000000000c'; sc uuid:='82000000-0000-4000-8000-00000000000c';
- g uuid:='81000000-0000-4000-8000-000000000006'; sg uuid:='82000000-0000-4000-8000-000000000006';
- f uuid:='81000000-0000-4000-8000-00000000000f'; sf uuid:='82000000-0000-4000-8000-00000000000f';
- p1 uuid:='84000000-0000-4000-8000-000000000001';
+declare a uuid:='a8100000-0000-4000-8000-00000000000a'; sa uuid:='a8200000-0000-4000-8000-00000000000a';
+ c uuid:='a8100000-0000-4000-8000-00000000000c'; sc uuid:='a8200000-0000-4000-8000-00000000000c';
+ g uuid:='a8100000-0000-4000-8000-000000000006'; sg uuid:='a8200000-0000-4000-8000-000000000006';
+ f uuid:='a8100000-0000-4000-8000-00000000000f'; sf uuid:='a8200000-0000-4000-8000-00000000000f';
+ p1 uuid:='a8400000-0000-4000-8000-000000000001';
  r jsonb;
 begin
  r:=pg_temp.ta_tarefas(a,sa,'api.ler_tarefas_cuidado',jsonb_build_object('paciente_id',p1));
@@ -344,9 +344,9 @@ begin
  r:=pg_temp.ta_tarefas(f,sf,'api.ler_tarefas_cuidado',jsonb_build_object('paciente_id',p1));
  if r->>'ok' = 'true' then raise exception 'FINANCEIRO_LEU_TAREFAS %',r; end if;
  -- Nenhuma versão nova e nenhum envelope alterado: o texto antigo do responsável segue onde estava.
- if exists(select 1 from cadastro.tarefa_cuidado_versao v where v.tarefa_id::text like '85000000-%'
+ if exists(select 1 from cadastro.tarefa_cuidado_versao v where v.tarefa_id::text like 'a8500000-%'
     and not exists(select 1 from ta_conteudo_antes x where x.id=v.id and x.conteudo_cifrado=v.conteudo_cifrado))
-  or (select count(*) from cadastro.tarefa_cuidado_versao v where v.tarefa_id::text like '85000000-%')<>(select count(*) from ta_conteudo_antes) then
+  or (select count(*) from cadastro.tarefa_cuidado_versao v where v.tarefa_id::text like 'a8500000-%')<>(select count(*) from ta_conteudo_antes) then
   raise exception 'CONTEUDO_ANTIGO_ALTERADO';
  end if;
  -- Efeito declarado (D5): a prova de autorização da leitura também admite a Administradora.

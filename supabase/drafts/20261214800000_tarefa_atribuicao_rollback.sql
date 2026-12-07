@@ -73,6 +73,9 @@ $antes$
 $depois$
  perform 1 from cadastro.acesso_paciente ap where ap.paciente_id=paciente and ap.usuario_id=ator and ap.revogada_em is null for share;
  if not found then$depois$);
+select pg_temp.remendar('operacao.tela_ficha_bloco(text,uuid,text,uuid,boolean,uuid)',
+  $antes$    when 'tarefas' then p_perfil in ('profissional', 'administrador')$antes$,
+  $depois$    when 'tarefas' then p_perfil = 'profissional'$depois$);
 drop function pg_temp.remendar(text, text, text);
 drop policy tarefa_owner_paciente_administradora on cadastro.paciente;
 drop policy tarefa_insert_so_profissional on cadastro.tarefa_cuidado;
