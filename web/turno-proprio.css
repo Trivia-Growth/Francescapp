@@ -177,6 +177,12 @@
   }
 }
 
+@container (width < 21rem) {
+  .meu-turno-abertura {
+    gap: var(--espaco-1);
+  }
+}
+
 @container (min-width: 37rem) {
   .meu-turno-horas {
     grid-template-columns: minmax(12rem, 1.5fr) repeat(3, minmax(0, 1fr));

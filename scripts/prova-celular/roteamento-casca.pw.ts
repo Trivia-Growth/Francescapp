@@ -183,7 +183,7 @@ test('link antigo, consulta da URL, histórico e foco da gaveta', async ({ page 
   });
   await page.goto('/web/index.html?agenda=conectada#administracao/configuracao');
   const admin = page.getByRole('heading', { name: 'Administração', level: 1 });
-  const carteira = page.getByRole('heading', { name: 'Casos', exact: true });
+  const carteira = page.getByRole('heading', { name: 'Casos', level: 2, exact: true });
   const menu = page.getByRole('navigation', { name: 'Área de trabalho' }).getByRole('button', {
     name: 'Mais',
     exact: true,
@@ -528,7 +528,7 @@ test('trilho revela rótulo e preserva foco ao cruzar 1024 px', async ({ page })
       : rota.fulfill({ status: 404, json: { codigo: 'nao_encontrado' } });
   });
   await page.goto('/web/index.html#carteira');
-  const titulo = page.getByRole('heading', { name: 'Casos', exact: true });
+  const titulo = page.getByRole('heading', { name: 'Casos', level: 2, exact: true });
   await expect(titulo).toBeFocused();
   await page.getByRole('button', { name: 'Compactar navegação' }).click();
   const link = page.getByRole('link', { name: 'Casos', exact: true });
