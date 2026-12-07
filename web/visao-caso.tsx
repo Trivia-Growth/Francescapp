@@ -576,7 +576,7 @@ export function TelaVisaoCaso({
                       <div className="flex flex-wrap items-center">
                         <MarcaEstado data-estado={sinal.estado}>
                           {sinal.estado === 'informacao_insuficiente'
-                            ? 'Frequência de atualização a combinar'
+                            ? 'Frequência a combinar'
                             : rotulosEstadoSinal[sinal.estado]}
                         </MarcaEstado>
                         {sinal.estado === 'informacao_insuficiente' ? (

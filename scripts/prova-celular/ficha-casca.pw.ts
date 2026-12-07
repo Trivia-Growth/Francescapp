@@ -107,10 +107,14 @@ for (const secao of ['anamnese', 'diario', 'documentos']) {
       liberarModulo = resolver;
     });
     const moduloDaSecao = secao === 'documentos' ? 'documentos-caso' : secao;
-    await page.route(`**/web/${moduloDaSecao}.tsx`, async (rota) => {
-      await espera;
-      await rota.continue();
-    });
+    const caminhoModulo = `/web/${moduloDaSecao}.tsx`;
+    await page.route(
+      (url) => url.pathname === caminhoModulo,
+      async (rota) => {
+        await espera;
+        await rota.continue();
+      },
+    );
     let leiturasDaSecao = 0;
     await page.route('**/api/**', (rota) => {
       if (new URL(rota.request().url()).pathname === `/api/pacientes/${PACIENTE_IDS[0]}/${secao}`)
@@ -120,7 +124,9 @@ for (const secao of ['anamnese', 'diario', 'documentos']) {
         ? rota.fulfill({ json: fixture })
         : rota.fulfill({ status: 404, json: { codigo: 'nao_encontrado' } });
     });
-    const modulo = page.waitForRequest(`**/web/${moduloDaSecao}.tsx`);
+    const modulo = page.waitForRequest(
+      (pedido) => new URL(pedido.url()).pathname === caminhoModulo,
+    );
     await page.goto(`/web/index.html#paciente/${PACIENTE_IDS[0]}/${secao}`);
     const painel = page.locator('#ficha-painel');
     try {

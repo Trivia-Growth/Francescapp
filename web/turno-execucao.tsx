@@ -108,7 +108,7 @@ type Estado = {
   status: string;
 };
 
-const classeGrupo = 'm-0 grid min-w-0 gap-sistema-3 border-0 p-0';
+const classeGrupo = 'm-0 grid min-w-0 grid-cols-[minmax(0,1fr)] gap-sistema-3 border-0 p-0';
 const classeCartao =
   'min-w-0 rounded-superficie border border-sistema-divisor bg-sistema-superficie p-sistema-4 sm:p-sistema-5';
 const classeLegenda = 'mb-sistema-3 p-0 wrap-anywhere text-controle';

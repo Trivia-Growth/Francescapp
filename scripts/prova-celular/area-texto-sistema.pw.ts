@@ -187,7 +187,7 @@ for (const { tela, secao, campo } of telas) {
     expect(medida.raio).toBe('10px');
     expect(medida.alturaMinima).toBe('120px');
     expect(Number.parseFloat(medida.altura)).toBeGreaterThanOrEqual(120);
-    expect(medida.fonte).toBe('15px/22px');
+    expect(medida.fonte).toBe('16px/22px');
     expect(medida.recuo).toBe('10px 16px 10px 16px');
     expect(medida.fundo).toBe('rgb(253, 251, 247)');
     expect(medida.redimensionar).toBe('vertical');

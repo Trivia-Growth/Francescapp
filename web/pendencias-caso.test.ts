@@ -147,9 +147,7 @@ it('sem periodicidade acordada o estado é informação insuficiente, nunca "em 
     },
     () => {},
   );
-  await vi.waitFor(() =>
-    expect(raiz.textContent).toContain('Frequência de atualização a combinar'),
-  );
+  await vi.waitFor(() => expect(raiz.textContent).toContain('Frequência a combinar'));
   expect(raiz.textContent).toContain('Não é avaliação clínica');
   expect(raiz.textContent).not.toContain('Compromissos operacionais em dia');
 });

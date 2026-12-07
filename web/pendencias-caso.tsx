@@ -498,7 +498,7 @@ export function TelaPendenciasCaso({
             <div className="flex flex-wrap items-center">
               <MarcaEstado className="justify-self-start">
                 {sinal.estado === 'informacao_insuficiente'
-                  ? 'Frequência de atualização a combinar'
+                  ? 'Frequência a combinar'
                   : rotulosEstadoSinal[sinal.estado]}
               </MarcaEstado>
               {sinal.estado === 'informacao_insuficiente' ? (

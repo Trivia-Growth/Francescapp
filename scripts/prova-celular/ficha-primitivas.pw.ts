@@ -257,9 +257,7 @@ for (const largura of [320, 1440]) {
     const ficha = page.locator('#ficha-view');
     await conferirLarguraDaMarca(ficha.locator('[data-situacao=ativo]'));
     const painel = ficha.getByRole('tabpanel');
-    await conferirLarguraDaMarca(
-      painel.getByText('Frequência de atualização a combinar', { exact: true }),
-    );
+    await conferirLarguraDaMarca(painel.getByText('Frequência a combinar', { exact: true }));
     const ajuda = painel.getByRole('button', { name: 'Ajuda sobre Frequência de atualização' });
     await ajuda.press('Enter');
     await expect(
@@ -268,8 +266,6 @@ for (const largura of [320, 1440]) {
     await page.keyboard.press('Escape');
     await ficha.getByRole('tab', { name: 'Pendências' }).click();
     await expect(painel.getByRole('heading', { name: 'Pendências do caso' })).toBeVisible();
-    await conferirLarguraDaMarca(
-      painel.getByText('Frequência de atualização a combinar', { exact: true }),
-    );
+    await conferirLarguraDaMarca(painel.getByText('Frequência a combinar', { exact: true }));
   });
 }

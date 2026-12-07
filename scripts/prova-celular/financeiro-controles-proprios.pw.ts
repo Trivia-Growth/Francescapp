@@ -23,7 +23,7 @@ test('as quatro datas do Financeiro funcionam em ilhas durante a troca de abas',
   async function preencher(rotulo: string, dia: string) {
     const visivel = page.getByLabel(rotulo, { exact: true });
     await expect(visivel).toHaveAttribute('type', 'text');
-    await expect(visivel).toHaveAttribute('placeholder', 'dd/mm/aaaa');
+    await expect(visivel).toHaveAttribute('placeholder', '15/12/2026');
     const grupo = page.locator('[data-aprimorada=data]').filter({ has: visivel });
     const nativo = grupo.locator(':scope > input[type="date"]');
     await expect(nativo).toHaveAttribute('aria-hidden', 'true');

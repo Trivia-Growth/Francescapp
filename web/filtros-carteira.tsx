@@ -343,7 +343,7 @@ export function SinalCarteira({ sinal }: { sinal: SinalCarteiraDoCaso }) {
         }
       >
         {sinal.estado === 'informacao_insuficiente'
-          ? 'Frequência de atualização a combinar'
+          ? 'Frequência a combinar'
           : rotulosEstadoSinal[sinal.estado]}
       </MarcaEstado>
       {sinal.estado !== 'informacao_insuficiente' ? (
