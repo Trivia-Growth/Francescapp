@@ -9,6 +9,7 @@ const tipoAvisoFamiliaSchema = z.enum([
   'compromisso',
   'plano_revisado',
   'relatorio_mensal',
+  'remarcacao_expirada',
 ]);
 
 export const marcarAvisoFamiliaSchema = z

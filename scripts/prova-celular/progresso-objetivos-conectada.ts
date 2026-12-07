@@ -25,6 +25,8 @@ const apiEquipe = `/api/progresso-objetivos/${caso}`;
 const apiFamilia = `/api/familiar/pacientes/${caso}/progresso-objetivos`;
 const publico = 'Sair de casa com mais autonomia';
 const interno = 'Ajustar a rotina de medicação';
+const situacaoUnida =
+  'Não sai de casa sem a família. · Linha de base: Sai de casa 0 vezes por semana';
 const observacaoInterna = 'Saiu duas vezes com a cuidadora; observação só da equipe.';
 
 const sql = (entrada: string) =>
@@ -206,6 +208,7 @@ async function contextoDaPessoa(
 type Leitura = {
   objetivos: {
     descricao: string;
+    situacaoInicial: string;
     medida: unknown;
     niveis: { nivel: number; observacao?: string | null; autor_usuario_id?: string }[];
   }[];
@@ -219,8 +222,12 @@ try {
     const pagina = await contexto.newPage();
     await pagina.goto(`${origem}/#paciente/${caso}/plano`);
     const painel = pagina.getByRole('region', { name: 'Progresso dos objetivos' });
-    await expect(painel.getByText(publico)).toBeVisible();
-    await expect(painel.getByText('Sai de casa 0 vezes por semana')).toBeVisible();
+    // Primeira carga da ficha com a VM sob carga passa de 5 s (07/12/2026).
+    await expect(painel.getByText(publico)).toBeVisible({ timeout: 30_000 });
+    // Versão gravada com a antiga linha de base (envelope cifrado, sem reescrita): a leitura
+    // junta o texto na situação inicial e o rótulo "Linha de base" sai da tela.
+    await expect(painel.getByText(situacaoUnida)).toBeVisible();
+    await expect(pagina.locator('dt', { hasText: 'Linha de base' })).toHaveCount(0);
     await expect(painel.getByText('Ainda sem nível registrado').first()).toBeVisible();
     await capturar(pagina, `build-plano-progresso-antes-${largura}`);
 
@@ -296,6 +303,26 @@ try {
     await contexto.close();
   }
 
+  // Formulário do objetivo: sem campo "Linha de base"; a situação inicial já vem unida.
+  for (const largura of [390, 1440]) {
+    const { contexto } = await contextoDaPessoa(navegador, 2, largura, 'google');
+    const pagina = await contexto.newPage();
+    await pagina.goto(`${origem}/#paciente/${caso}/plano`);
+    // O primeiro objetivo do plano é o público (ordem de criação).
+    await pagina
+      .getByRole('button', { name: 'Revisar objetivo' })
+      .first()
+      .click({ timeout: 30_000 });
+    const situacao = pagina.getByLabel('Situação inicial', { exact: true });
+    await expect(situacao).toHaveValue(situacaoUnida);
+    await expect(pagina.getByLabel('Linha de base')).toHaveCount(0);
+    await situacao.scrollIntoViewIfNeeded();
+    await pagina.screenshot({
+      path: join(saida, `build-formulario-situacao-inicial-${largura}.png`),
+    });
+    await contexto.close();
+  }
+
   // Administradora lê, sem registrar.
   {
     const { contexto, headers } = await contextoDaPessoa(navegador, 1, 1440, 'google');
@@ -325,6 +352,8 @@ try {
       dados.objetivos[0]?.niveis.map((n) => n.nivel),
       [1],
     );
+    assert.equal(dados.objetivos[0]?.situacaoInicial, situacaoUnida);
+    assert.ok(!JSON.stringify(dados).includes('linhaBase'));
     assert.ok(!JSON.stringify(dados).includes('observacao'));
     assert.ok(!JSON.stringify(dados).includes('autor_usuario_id'));
     const equipe = await contexto.request.get(origem + apiEquipe, { headers });
@@ -340,6 +369,7 @@ try {
     const painel = pagina.getByRole('region', { name: 'Progresso dos objetivos' });
     await expect(painel.locator('.progresso-selo', { hasText: 'Acima do esperado' })).toBeVisible();
     await expect(painel.getByText('Aonde queremos chegar')).toBeVisible();
+    await expect(painel.getByText(situacaoUnida)).toBeVisible();
     await expect(pagina.getByText(interno)).toHaveCount(0);
     await expect(pagina.getByText(observacaoInterna)).toHaveCount(0);
     await capturar(pagina, `build-familia-progresso-${largura}`);

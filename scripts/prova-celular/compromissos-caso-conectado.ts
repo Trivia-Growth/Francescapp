@@ -470,6 +470,120 @@ try {
     'Aceite do CM: versão 2, anterior preservada, local mantido, família vê o novo horário.',
   );
 
+  // 5. Decisão de 07/12/2026: pedido aberto que chega ao início do compromisso expira sem
+  // resposta. Só quem pediu recebe o aviso (sino e aparelho); quem gere o caso vê na fila.
+  const E = crypto.randomUUID();
+  const pedidoE = crypto.randomUUID();
+  const motivoE = await cifra.cifrar('Motivo fictício', {
+    tabela: 'cadastro.pedido_remarcacao',
+    registro_id: pedidoE,
+    campo: 'motivo',
+    formato: 1,
+  });
+  const aparelho = (n: number) =>
+    `insert into identidade.inscricao_aparelho(usuario_id,sessao_id,endpoint,p256dh,segredo)
+      values('${pessoa(n)}','${sessao(n)}','https://fcm.googleapis.com/fcm/send/prova-${n}','B${'A'.repeat(86)}','${'Q'.repeat(22)}')
+      on conflict (endpoint) do nothing;`;
+  sql(`
+begin;
+update identidade.configuracao_sistema set valor='true' where chave='ffcm.avisos_aparelho.ativo';
+${[2, 4, 6, 7].map(aparelho).join('\n')}
+insert into cadastro.compromisso_caso(id,paciente_id,criado_por_usuario_id) values('${E}','${p31}','${pessoa(4)}');
+insert into cadastro.compromisso_caso_versao(id,compromisso_id,paciente_id,versao,tipo,profissional_usuario_id,
+  inicio,fim,modalidade,audiencia,situacao,autor_usuario_id)
+  values(gen_random_uuid(),'${E}','${p31}',1,'consulta','${pessoa(2)}',now()-interval '30 minutes',
+    now()+interval '30 minutes','online','equipe_e_familia','previsto','${pessoa(4)}');
+insert into cadastro.pedido_remarcacao(id,compromisso_id,paciente_id,versao_compromisso,solicitante_usuario_id,motivo_cifrado,criado_em)
+  values('${pedidoE}','${E}','${p31}',1,'${pessoa(6)}',${literal(JSON.stringify(motivoE))},now()-interval '2 days');
+delete from operacao.aviso_aparelho_fila;
+commit;`);
+  assert.equal(sql('select operacao.remarcacoes_expirar()'), '1');
+  assert.equal(
+    sql(`select estado from cadastro.pedido_remarcacao where id='${pedidoE}'`),
+    'sem_resposta',
+  );
+  assert.equal(
+    sql(
+      `select string_agg(usuario_id || ' ' || tipo || ' ' || rota, ',') from operacao.aviso_aparelho_fila`,
+    ),
+    `${pessoa(6)} remarcacao_expirada #paciente/${p31}/agenda-familiar/${E}`,
+  );
+  assert.equal(sql('select operacao.remarcacoes_expirar()'), '0');
+  registrar(
+    'Expiração sem resposta: pedido vira sem_resposta; só a família que pediu entra na fila do aparelho.',
+  );
+
+  const famE = await abrir(6, 'interno', 1440);
+  const sinoE = await (await get(famE.request, 6, `/api/familiar/pacientes/${p31}/avisos`)).json();
+  assert.ok(
+    sinoE.dados.itens.some(
+      (i: { tipo: string; origem_id: string; lido: boolean }) =>
+        i.tipo === 'remarcacao_expirada' && i.origem_id === pedidoE && !i.lido,
+    ),
+    JSON.stringify(sinoE),
+  );
+  await famE.close();
+  const outraFamilia = await abrir(7, 'interno', 1440);
+  const sinoAlheio = await get(outraFamilia.request, 7, `/api/familiar/pacientes/${p31}/avisos`);
+  assert.equal(sinoAlheio.status(), 403);
+  await outraFamilia.close();
+  const profE = await abrir(2, 'google', 1440);
+  const filaProfE = await (await get(profE.request, 2, '/api/agenda/remarcacoes')).json();
+  assert.deepEqual(filaProfE.dados.expirados, []);
+  await profE.close();
+  registrar(
+    'Sino: a família que pediu vê o aviso; família de outro caso 403; profissional sem gestão não vê.',
+  );
+
+  for (const largura of [390, 1440]) {
+    const fam = await abrir(6, 'interno', largura);
+    const pagina = await fam.newPage();
+    pagina.setDefaultTimeout(20_000);
+    await pagina.goto(`${origem}/#paciente/${p31}/agenda-familiar`);
+    await expect(
+      pagina.getByText('Seu pedido de remarcação expirou sem resposta da equipe.'),
+    ).toBeVisible();
+    await pagina.screenshot({
+      path: join(saida, `sem-resposta-familia-agenda-${largura}.png`),
+      animations: 'disabled',
+    });
+    // O sino fica no Portal da família (seção "Dados da pessoa acompanhada").
+    await pagina.goto(`${origem}/#paciente/${p31}/dados`);
+    await pagina.getByRole('button', { name: /^Avisos \d+ não lidos?$/ }).click();
+    const sino = pagina.getByRole('region', { name: 'Central de avisos' });
+    await expect(
+      sino.getByText('Seu pedido de remarcação expirou sem resposta', { exact: true }),
+    ).toBeVisible();
+    await expect(sino.getByRole('link', { name: 'Ver agenda' }).first()).toBeVisible();
+    await pagina.screenshot({
+      path: join(saida, `sem-resposta-familia-sino-${largura}.png`),
+      animations: 'disabled',
+    });
+    await fam.close();
+
+    const cm = await abrir(4, 'google', largura);
+    const paginaCm = await cm.newPage();
+    paginaCm.setDefaultTimeout(20_000);
+    await paginaCm.goto(`${origem}/#agenda`);
+    const expiradosCm = paginaCm.getByRole('list', {
+      name: 'Expiraram sem resposta (últimos 7 dias)',
+    });
+    await expect(expiradosCm.locator(`[data-pedido-id="${pedidoE}"]`)).toContainText(
+      'Gabriel fictício',
+    );
+    await expiradosCm.scrollIntoViewIfNeeded();
+    await paginaCm.screenshot({
+      path: join(saida, `sem-resposta-cm-agenda-${largura}.png`),
+      animations: 'disabled',
+    });
+    assert.equal(
+      await paginaCm.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+      true,
+    );
+    await cm.close();
+  }
+  registrar('Telas sem resposta: agenda e sino da família, fila do CM, a 390 e 1440 px.');
+
   // 4. Revogação: o profissional perde a leitura do caso.
   sql(`update cadastro.acesso_paciente set revogada_em=clock_timestamp(), revogado_por_usuario_id='${pessoa(1)}',
     motivo_revogacao_cifrado=motivo_concessao_cifrado where paciente_id='${p31}' and usuario_id='${pessoa(2)}'`);

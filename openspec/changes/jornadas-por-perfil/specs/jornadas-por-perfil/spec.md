@@ -100,7 +100,7 @@ O produto SHALL manter compromissos do caso versionados, com tipo, profissional,
 
 **Fase de origem**: Evolução.
 
-O familiar com acesso vigente SHALL poder pedir a remarcação de um compromisso visível a ele, com motivo e sugestão opcional, somente quando faltarem 24 horas ou mais para o início. O Case Manager responsável SHALL aceitar, gerando nova versão do compromisso, ou recusar com motivo. Cada desfecho SHALL gerar aviso à família.
+O familiar com acesso vigente SHALL poder pedir a remarcação de um compromisso visível a ele, com motivo e sugestão opcional, somente quando faltarem 24 horas ou mais para o início. O Case Manager responsável SHALL aceitar, gerando nova versão do compromisso, ou recusar com motivo. Cada desfecho SHALL gerar aviso à família. Se o compromisso começar com o pedido ainda aberto, o pedido SHALL expirar sem resposta (decisão do dono de 07/12/2026): só quem pediu, com acesso vigente, SHALL receber o aviso "Seu pedido de remarcação expirou sem resposta" no aplicativo e no aparelho, sem nome nem conteúdo, e quem gere o caso SHALL ver os pedidos expirados sem resposta nos últimos 7 dias na fila de remarcações, sem aviso extra.
 
 #### Scenario: Pedido dentro do prazo é registrado
 - **WHEN** o familiar pede remarcação de um compromisso que começa em 48 horas
@@ -113,6 +113,10 @@ O familiar com acesso vigente SHALL poder pedir a remarcação de um compromisso
 #### Scenario: Aceite gera nova versão e aviso
 - **WHEN** o CM aceita o pedido com novo horário
 - **THEN** o compromisso recebe nova versão, a anterior permanece consultável e a família recebe aviso de compromisso alterado
+
+#### Scenario: Pedido sem resposta expira e avisa só quem pediu
+- **WHEN** o compromisso começa com o pedido de remarcação ainda aberto
+- **THEN** o pedido expira sem resposta, quem pediu recebe o aviso no sino e no aparelho (se ativado), outra família do caso, família de outro caso e a equipe não recebem, e o CM responsável vê o pedido em "Expiraram sem resposta (últimos 7 dias)"
 
 ### Requirement: FR-106 — Avisos à família dentro do aplicativo
 

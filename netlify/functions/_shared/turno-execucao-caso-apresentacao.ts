@@ -7,7 +7,7 @@ import {
   validarRedeCuidado,
 } from '../../../packages/contracts/src/rede-cuidado.ts';
 import { conteudoDiarioSchema } from '../../../packages/contracts/src/diario.ts';
-import { objetivoSchema } from '../../../packages/contracts/src/plano-cuidado.ts';
+import { objetivoGravadoSchema } from '../../../packages/contracts/src/plano-cuidado.ts';
 import { tarefaCuidadoSchema } from '../../../packages/contracts/src/tarefa-cuidado.ts';
 import { conteudoEncaminhamentoSchema } from '../../../packages/contracts/src/encaminhamento.ts';
 import { conteudoOrientacaoSchema } from '../../../packages/contracts/src/orientacao.ts';
@@ -51,7 +51,6 @@ function campos(valor: Record<string, unknown>): string {
       if (k === 'medida') {
         const medida = objeto(v);
         const rotulosMedida: Record<string, string> = {
-          linhaBase: 'Linha de base',
           resultadoEsperado: 'Resultado esperado',
           prazo: 'Prazo do resultado',
         };
@@ -145,7 +144,7 @@ export function apresentarFonteCaso(fonte: string, valor: unknown): string {
     }
     case 'objetivo':
       return [
-        campos(objetivoSchema.parse(r.objetivo)),
+        campos(objetivoGravadoSchema.parse(r.objetivo)),
         ...(r.motivo !== undefined ? [`Motivo da revisão: ${z.string().parse(r.motivo)}`] : []),
       ].join('\n');
     case 'tarefa':

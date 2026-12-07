@@ -57,6 +57,7 @@ const estadoPedido: Record<NonNullable<CompromissoFamilia['pedido']>['estado'], 
   aceito: 'Remarcação aceita. O horário acima já é o novo.',
   recusado: 'A equipe não conseguiu remarcar.',
   expirado: 'A equipe mudou este compromisso depois do seu pedido. Confira o horário.',
+  sem_resposta: 'Seu pedido de remarcação expirou sem resposta da equipe.',
 };
 
 function DetalheCompromissoCaso({

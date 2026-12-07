@@ -650,7 +650,8 @@ function ConteudoPasso({
             return (
               <>
                 <p className={CLASSES_LINHA_META}>
-                  Para cada turno encerrado, decida se vira cobrança avulsa ou se não é cobrado.
+                  Para cada turno encerrado, lance o avulso ou toque em “Não cobrar”. O turno não
+                  cobrado fica no extrato da família como cobrança cancelada, com o motivo.
                 </p>
                 <FamiliasPendentes
                   itens={comTurnos}

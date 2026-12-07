@@ -391,7 +391,7 @@ try {
       const tarefa = pagina
         .getByRole('heading', { name: 'Tarefa do modelo' })
         .locator('xpath=ancestor::section[1]');
-      await tarefa.getByRole('button', { name: 'Conferir e liberar', exact: true }).click();
+      // Caderno v2: a conferência de Tarefas roda sozinha, sem "Conferir e liberar".
       await expect(tarefa.getByLabel('Descrição', { exact: true })).toHaveValue(
         modelo.tarefas[0].descricao,
       );
