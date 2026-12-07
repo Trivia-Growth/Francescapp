@@ -568,7 +568,7 @@ async function medirRetornoDeAtencao(pagina, rede, formato, medir) {
   await apoio.getByRole('link').first().waitFor();
   await gatilho.click();
   await filtro.selectOption('abertas');
-  await pagina.getByText('2 pessoas nesta página.', { exact: true }).waitFor();
+  await pagina.getByText('2 casos nesta página.', { exact: true }).waitFor();
   await gatilho.click();
   const recorteAtivo = filtros.locator('.francescato-filtros-recorte');
   await recorteAtivo.waitFor();
@@ -576,7 +576,7 @@ async function medirRetornoDeAtencao(pagina, rede, formato, medir) {
   assert.equal(await recorteAtivo.evaluate((n) => getComputedStyle(n).clipPath), 'none');
   if (formato.width === 390) await captura(pagina, 'recorte-ativo', formato);
   await pagina.getByRole('button', { name: 'Próxima', exact: true }).click();
-  await pagina.getByText('20 pessoas nesta página.', { exact: true }).waitFor();
+  await pagina.getByText('20 casos nesta página.', { exact: true }).waitFor();
   await busca.fill('Prova 7');
   const atalho = apoio.getByRole('link', {
     name: /Abrir pendências de Ângela Ficcional de Prova 7/,

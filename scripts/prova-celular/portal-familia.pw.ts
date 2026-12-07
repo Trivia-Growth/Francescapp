@@ -41,7 +41,7 @@ test('zero vínculos orienta e vários exigem uma escolha antes de qualquer GET 
     await expect(paginaVazia.getByRole('heading', { name: 'Meu acompanhamento' })).toBeVisible();
     await expect(paginaVazia.getByText(/fale com a equipe pelo canal que já usa/)).toBeVisible();
     await expect(paginaVazia.getByRole('button', { name: 'Atualizar lista' })).toBeVisible();
-    await expect(paginaVazia.getByText('0 pessoas nesta página.')).toHaveCount(0);
+    await expect(paginaVazia.getByText('0 casos nesta página.')).toHaveCount(0);
     expect(estado.pedidos.map(({ pathname }) => pathname)).toEqual([sessoes.familiar, vinculos]);
   } finally {
     await vazio.close();

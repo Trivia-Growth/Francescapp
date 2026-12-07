@@ -6147,7 +6147,7 @@ async function abrirFichaPelaRota(): Promise<void> {
         // Caderno v2, CM-X: o caso não está na lista da conta (de outro responsável ou sem
         // vínculo). Não parecer falha do sistema; falha de leitura continua dizendo que falhou.
         listaLida
-          ? 'Este caso não aparece na sua lista de casos. Escolha um caso na lista.'
+          ? 'Este caso não aparece na sua lista de casos. Escolha o caso na lista.'
           : 'Não foi possível reabrir a ficha. Escolha o caso na lista.',
         'error',
       );
