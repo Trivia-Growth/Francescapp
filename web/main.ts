@@ -4190,7 +4190,7 @@ function navegacaoAdministrativa(areas: readonly AreaAdministracao[]) {
 const avisoModeloPendente = 'As alterações não salvas no modelo de plano serão descartadas.';
 let modeloAdminPendente = false;
 let painelAdministracao: { area: string; desmontar: () => void } | null = null;
-let vistaReact: 'regras' | null = null;
+let vistaReact: 'regras' | 'instalacao' | null = null;
 
 /** A área aberta que já não consta entre as permitidas é desmontada e a pessoa volta à
  * Carteira, no mesmo passo em que a autorização muda. */
@@ -4211,7 +4211,7 @@ function fecharAdministracao(): void {
 }
 
 function fecharRegras(): void {
-  if (vistaReact === 'regras') {
+  if (vistaReact !== null) {
     casca.desenhar(null);
     vistaReact = null;
   }
@@ -5222,7 +5222,7 @@ function mostrarAdministracao(areaId: string, focarTitulo = false): void {
   );
 }
 
-function mostrarRegras(): void {
+function mostrarRegras(vista: 'regras' | 'instalacao'): void {
   if (!sessao) return;
   encerrarResumoCarteira();
   fecharFicha();
@@ -5235,16 +5235,25 @@ function mostrarRegras(): void {
   fecharCarteiraEditorial();
   elemento('regras-view').hidden = false;
   marcarNavegacao('regras');
-  if (vistaReact === 'regras') return;
-  vistaReact = 'regras';
-  casca.desenhar({
-    tipo: 'regras',
-    destino: elemento('regras-conteudo'),
-    servico: criarServicoRegrasAtendimentoHttp(identidadeAtual),
-    // Mesma regra que libera a área Configuração, onde estes textos são editados.
-    podeEditar: sessao.usuario.perfil === 'administrador',
-  });
-  document.getElementById('titulo-casca')?.focus();
+  if (vistaReact === vista) return;
+  vistaReact = vista;
+  const destino = elemento('regras-conteudo');
+  elemento('regras-introducao').hidden = vista === 'instalacao';
+  elemento('regras-view').setAttribute(
+    'aria-labelledby',
+    vista === 'instalacao' ? 'instalacao-titulo' : 'regras-title',
+  );
+  casca.desenhar(
+    vista === 'instalacao'
+      ? { tipo: 'instalacao', destino }
+      : {
+          tipo: 'regras',
+          destino,
+          servico: criarServicoRegrasAtendimentoHttp(identidadeAtual),
+          // Mesma regra que libera a área Configuração, onde estes textos são editados.
+          podeEditar: sessao.usuario.perfil === 'administrador',
+        },
+  );
 }
 
 /** `#home` é a rota inicial, então o endereço sem fragmento é dela: entrar na aplicação
@@ -5256,6 +5265,10 @@ function irPara(hash: string, focarTitulo: boolean | Element = false): void {
 }
 
 function focarTituloCasca(): void {
+  if (vistaReact === 'instalacao') {
+    elemento('instalacao-titulo').focus();
+    return;
+  }
   if (!listaView.hidden && usaCarteiraEditorial() && destinoCasca === 'carteira') {
     const titulo = raizCasos.querySelector<HTMLElement>('[data-titulo-carteira]');
     if (titulo) {
@@ -5406,8 +5419,9 @@ function navegarPelaRota(focarTitulo: boolean | Element = false): void {
       mostrarAgendaOperacao(Boolean(focarTitulo));
       return;
     case 'regras':
+    case 'instalacao':
       retornoDoSeletor = null;
-      mostrarRegras();
+      mostrarRegras(rota.tipo);
       return;
     case 'home':
       if (ficha && retornoHome) voltarParaLista();
