@@ -113,6 +113,8 @@ import {
 } from './home-profissional.js';
 import type { PropsHoje } from './hoje-profissional-vinculo.js';
 import { PainelMeusCasos } from './meus-casos.js';
+import { BotaoDarAcessoCm } from './dar-acesso-cm.js';
+import type { CasoEscolhido } from './dar-acesso-execucao.js';
 import { gereOCaso, type MeusCasos } from '../packages/contracts/src/meus-casos.js';
 import { type ServicoCentral, TelaCentralAdministradora } from './central-administradora.js';
 import type { OrigemFocoCarteira } from './telas/lista-pacientes.js';
@@ -3705,6 +3707,7 @@ function encerrarAbertura(): void {
 
 function mostrarAcesso(mensagem = '', tom: 'error' | 'success' | 'neutral' = 'neutral') {
   encerrarAbertura();
+  fecharDarAcessoCm();
   leituraEntradaFamiliar = null;
   marcarEntradaFamiliar();
   ciclo = null;
@@ -4076,6 +4079,27 @@ const areasAdministracao: AreaAdministracao[] = [
           },
         },
         nomeDoUsuario: nomeDoUsuarioNaEquipe.consultar,
+      });
+    },
+  },
+  {
+    // FR-125: um lugar só para conta, convite e casos. Quem decide cada envio é o servidor.
+    id: 'dar-acesso',
+    rotulo: 'Dar acesso a alguém',
+    disponivel: (atual) =>
+      atual.usuario.perfil === 'administrador' &&
+      atual.capacidades.includes('administrar_concessoes'),
+    carregar: async () => {
+      const [{ AssistenteDarAcesso }, { criarServicoVinculoFamiliaHttp }] = await Promise.all([
+        import('./dar-acesso.js'),
+        import('./servico-vinculo-familia-http.js'),
+      ]);
+      return createElement(AssistenteDarAcesso, {
+        modo: 'administracao',
+        api,
+        acessos: criarServicoAcessosHttp(identidadeAtual),
+        vinculoFamilia: criarServicoVinculoFamiliaHttp(identidadeAtual),
+        acessoPerdido,
       });
     },
   },
@@ -4459,6 +4483,42 @@ function sondarGestaoDoCaso(
   );
 }
 
+/** FR-125: o diálogo do CM vive numa raiz própria, fora do Seu dia (que é redesenhado
+ *  quando uma mudança de acesso é confirmada). `sair`, `mostrarAcesso` e a troca de
+ *  identidade em `aplicarSessao` o fecham: os nomes dos casos não ficam sobre a entrada. */
+let arvoreDarAcesso: ReturnType<typeof createRoot> | null = null;
+function fecharDarAcessoCm(): void {
+  arvoreDarAcesso?.render(null);
+}
+async function abrirDarAcessoCm(
+  atual: Sessao,
+  casos: readonly CasoEscolhido[],
+  perdeuAcesso: (erro: unknown) => void,
+): Promise<void> {
+  const [{ DialogoDarAcessoCm }, { criarServicoVinculoFamiliaHttp }, { derivarIdEquipeCaso }] =
+    await Promise.all([
+      import('./dar-acesso-cm.js'),
+      import('./servico-vinculo-familia-http.js'),
+      import('./id-equipe-caso.js'),
+    ]);
+  if (sessao !== atual) return;
+  arvoreDarAcesso ??= createRoot(document.body.appendChild(document.createElement('div')));
+  const fechar = fecharDarAcessoCm;
+  arvoreDarAcesso.render(
+    createElement(DialogoDarAcessoCm, {
+      casosGeridos: casos,
+      api,
+      vinculoFamilia: criarServicoVinculoFamiliaHttp(identidadeAtual),
+      derivarId: derivarIdEquipeCaso,
+      acessoPerdido: (erro: unknown) => {
+        fechar();
+        perdeuAcesso(erro);
+      },
+      aoFechar: fechar,
+    }),
+  );
+}
+
 function painelMeusCasos() {
   const atual = sessao;
   if (!atual || atual.usuario.perfil !== 'profissional' || !homeEditorial) return undefined;
@@ -4471,6 +4531,12 @@ function painelMeusCasos() {
     aoConfirmar: (dados) => {
       if (sessao === atual) registrarGestaoDosCasos(atual, dados.casos);
     },
+    // FR-125 (D3): o CM responsável dá acesso à equipe e à família dos casos que gere.
+    acaoGestao: (casos) =>
+      createElement(BotaoDarAcessoCm, {
+        casosGeridos: casos,
+        aoAbrir: (escolhidos) => void abrirDarAcessoCm(atual, escolhidos, perdeuAcesso),
+      }),
   });
 }
 
@@ -5466,6 +5532,7 @@ function aplicarSessao(atual: Sessao): void {
   );
   const mudouEscopo = Boolean(sessao && assinaturaSessao(sessao) !== assinaturaSessao(atual));
   if (trocouIdentidade || mudouEscopo) {
+    fecharDarAcessoCm();
     const areaVigente = painelAdministracao?.area;
     if (areaVigente && !areasDisponiveis(atual).some(({ id }) => id === areaVigente))
       trocarRota('#carteira');
@@ -6270,6 +6337,7 @@ async function cadastrar(evento: SubmitEvent): Promise<void> {
 
 async function sair(): Promise<void> {
   encerrarAbertura();
+  fecharDarAcessoCm();
   const pendencia = pendenciaFicha();
   if (logoutOcupado) return;
   if (pendencia && !(await confirmarSaidaDaSecao(pendencia.mensagem))) return;
