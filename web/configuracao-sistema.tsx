@@ -227,7 +227,8 @@ export function TelaConfiguracaoSistema({
   };
 
   // Chegada por "Ajustar regra": abre no ajuste pedido, com foco no campo (caderno v2, ADM-04).
-  const ajustePedido = useRef(tomarAjustePedido());
+  const [pedidoNaMontagem] = useState(tomarAjustePedido);
+  const ajustePedido = useRef(pedidoNaMontagem);
   useEffect(() => {
     const chave = ajustePedido.current;
     if (!chave || !tela.itens.some((item) => item.chave === chave)) return;

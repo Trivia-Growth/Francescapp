@@ -184,7 +184,12 @@ function PainelAtencao({
             className="francescato-link"
             href="#administracao/configuracao"
             data-tour-alvo="ajustar-regra"
-            onClick={() => pedirAjuste(CHAVE_REGRA_ATENCAO)}
+            onClick={(evento) => {
+              // Aberto em outra aba (Ctrl, Shift, botão do meio): o pedido não fica pendurado aqui.
+              if (evento.ctrlKey || evento.metaKey || evento.shiftKey || evento.button !== 0)
+                return;
+              pedirAjuste(CHAVE_REGRA_ATENCAO);
+            }}
           >
             <SlidersHorizontal size={16} aria-hidden="true" /> Ajustar regra
           </a>
