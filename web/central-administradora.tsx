@@ -165,7 +165,11 @@ function PainelAtencao({
             </span>
           ) : null}
         </Titulo>
-        <a className="francescato-link" href="#administracao/configuracao">
+        <a
+          className="francescato-link"
+          href="#administracao/configuracao"
+          data-tour-alvo="ajustar-regra"
+        >
           <SlidersHorizontal size={16} aria-hidden="true" /> Ajustar regra
         </a>
       </header>

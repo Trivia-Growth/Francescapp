@@ -11,11 +11,12 @@ export type DefinicaoTour = {
   primeiraAcao: { rotulo: string; hash?: string };
 };
 
-const carteira: PassoTour = {
+const casos: PassoTour = {
   id: 'carteira',
   alvo: '#nav-carteira',
-  titulo: 'Pessoas acompanhadas',
-  texto: 'Abra a lista de pessoas para consultar a ficha e as áreas do caso disponíveis para você.',
+  titulo: 'Casos',
+  texto:
+    'Escolha a pessoa acompanhada para abrir a ficha do caso e consultar as áreas disponíveis para você.',
 };
 const busca: PassoTour = {
   id: 'busca',
@@ -61,7 +62,13 @@ export const tours: Record<Tour, DefinicaoTour> = {
         alvo: '#central-atencao',
         titulo: 'Pedem atenção',
         texto:
-          'Veja os casos que precisam de acompanhamento e o motivo de cada alerta. Abra um caso para tratar a pendência.',
+          'Veja quem tem pendência vencida, espera retorno da equipe ou está há mais tempo sem registro. Abra o caso para tratar a pendência.',
+      },
+      {
+        id: 'ajustar-regra',
+        alvo: '[data-tour-alvo="ajustar-regra"]',
+        titulo: 'Ajustar regra',
+        texto: 'Mude quantos dias sem registro fazem um caso pedir atenção.',
       },
       {
         id: 'operacao',
@@ -69,7 +76,7 @@ export const tours: Record<Tour, DefinicaoTour> = {
         titulo: 'Operação hoje',
         texto: 'Confira os números de casos e turnos e acompanhe a carga de cada Case Manager.',
       },
-      carteira,
+      casos,
       {
         id: 'novo-caso',
         alvo: '[data-tour-alvo="novo-caso"]',
@@ -78,11 +85,11 @@ export const tours: Record<Tour, DefinicaoTour> = {
       },
       agenda,
       {
-        id: 'administracao',
-        alvo: '#nav-administracao, #toggle-sidebar',
-        titulo: 'Administração',
+        id: 'equipe',
+        alvo: '#nav-equipe, #toggle-sidebar',
+        titulo: 'Equipe',
         texto:
-          'Abra Administração para ajustar configurações e gerenciar acessos. No celular, essa opção fica no menu.',
+          'Em Equipe, use Convidar alguém para dar acesso ao aplicativo. No celular, abra o menu para encontrar Equipe.',
       },
       ajuda,
     ],
@@ -102,7 +109,7 @@ export const tours: Record<Tour, DefinicaoTour> = {
       },
       fila,
       {
-        ...carteira,
+        ...casos,
         texto:
           'Abra a ficha da pessoa para acompanhar o plano, conferir os objetivos e registrar a revisão quando for a hora.',
       },
@@ -111,7 +118,7 @@ export const tours: Record<Tour, DefinicaoTour> = {
       busca,
       ajuda,
     ],
-    primeiraAcao: { rotulo: 'Abrir pessoas acompanhadas', hash: '#carteira' },
+    primeiraAcao: { rotulo: 'Abrir casos', hash: '#carteira' },
   },
   profissional: {
     titulo: 'Primeiros passos no plantão',
@@ -122,7 +129,8 @@ export const tours: Record<Tour, DefinicaoTour> = {
         id: 'turno',
         alvo: '#hoje-turno',
         titulo: 'Meu turno',
-        texto: 'Veja seu plantão de hoje e abra ou retome o turno quando ele estiver disponível.',
+        texto:
+          'Abra ou retome o plantão pelo Seu dia. Quando terminar, deixe um resumo para quem assume o próximo turno.',
       },
       {
         id: 'registro',
@@ -131,7 +139,7 @@ export const tours: Record<Tour, DefinicaoTour> = {
         texto: 'Escolha a pessoa atendida e registre o que aconteceu durante o cuidado.',
       },
       {
-        ...carteira,
+        ...casos,
         texto:
           'Abra a ficha da pessoa para consultar o plano e registrar a evolução no Diário. Em Meu turno, você abre e encerra o plantão.',
       },
@@ -141,37 +149,39 @@ export const tours: Record<Tour, DefinicaoTour> = {
       busca,
       ajuda,
     ],
-    primeiraAcao: { rotulo: 'Ver pessoas acompanhadas', hash: '#carteira' },
+    primeiraAcao: { rotulo: 'Abrir casos', hash: '#carteira' },
   },
   financeiro: {
     titulo: 'Primeiros passos no financeiro',
-    entrada: '#administracao/financeiro/valores',
+    entrada: '#administracao/financeiro/mensal',
     pronto: '#tour-financeiro-titulo',
     passos: [
       {
         id: 'financeiro',
         alvo: '#tour-financeiro-titulo',
         titulo: 'Financeiro do cuidado',
-        texto: 'Use as abas para consultar registros financeiros e conferir a apuração do cuidado.',
+        texto:
+          'No fechamento do mês, confira as cobranças e os recebimentos, apure o repasse e consulte as notas fiscais.',
       },
       {
         id: 'mensal',
         alvo: '[data-tour-aba-financeiro="mensal"]',
         titulo: 'Cobranças do mês',
-        texto: 'Confira as cobranças da competência e acompanhe o recebimento.',
+        texto:
+          'Escolha o mês, revise os turnos que serão cobrados e confira o que ainda falta receber.',
       },
       {
         id: 'familias',
         alvo: '[data-tour-aba-financeiro="familias"]',
         titulo: 'Extrato da família',
-        texto: 'Consulte o histórico financeiro por família.',
+        texto: 'Escolha a família para consultar cobranças e registrar o que foi recebido.',
       },
       {
         id: 'valores',
         alvo: '[data-tour-aba-financeiro="valores"]',
         titulo: 'Valor por turno',
         texto:
-          'Consulte ou registre o valor acordado para um profissional e a data em que ele passa a valer.',
+          'Consulte quanto cada profissional recebe por turno. Se o valor mudar, registre o novo com a data em que começa a valer.',
       },
       {
         id: 'despesas',
@@ -184,7 +194,8 @@ export const tours: Record<Tour, DefinicaoTour> = {
         id: 'apuracao',
         alvo: '[data-tour-aba-financeiro="apuracao"]',
         titulo: 'Apuração',
-        texto: 'Confira o valor dos turnos encerrados por profissional no período escolhido.',
+        texto:
+          'Escolha o profissional e o período. A apuração soma os turnos encerrados para calcular o pagamento.',
       },
       {
         id: 'notas',
@@ -194,7 +205,7 @@ export const tours: Record<Tour, DefinicaoTour> = {
       },
       ajuda,
     ],
-    primeiraAcao: { rotulo: 'Abrir o valor por turno', hash: '#administracao/financeiro/valores' },
+    primeiraAcao: { rotulo: 'Ver cobranças do mês', hash: '#administracao/financeiro/mensal' },
   },
   familia: {
     titulo: 'Boas-vindas ao acompanhamento',
@@ -207,13 +218,13 @@ export const tours: Record<Tour, DefinicaoTour> = {
         alvo: '#nav-carteira',
         titulo: 'Meu acompanhamento',
         texto:
-          'Aqui você abre o acompanhamento de quem você cuida e encontra o que a equipe compartilha.',
+          'Aqui você acompanha o cuidado de quem você ama e vê o que a equipe compartilha com você.',
       },
       {
         id: 'relatar',
-        alvo: '[data-atalho-do-portal][href$="/diario"], #nav-diario',
-        titulo: 'Diário',
-        texto: 'Leia as atualizações da equipe e conte o que você observou no dia a dia.',
+        alvo: '[data-atalho-do-portal][href$="/diario"]',
+        titulo: 'Relatar no Diário',
+        texto: 'Conte à equipe algo que você observou no dia a dia do cuidado.',
       },
       {
         id: 'documentos',
@@ -239,7 +250,12 @@ export const tours: Record<Tour, DefinicaoTour> = {
         titulo: 'Atualizações do cuidado',
         texto: 'Leia o que a equipe publicou sobre o cuidado em ordem de data.',
       },
-      busca,
+      {
+        id: 'avisos',
+        alvo: '.avisos-familia-sino',
+        titulo: 'Avisos',
+        texto: 'Abra Avisos para ler as respostas e novidades da equipe.',
+      },
       ajuda,
     ],
     primeiraAcao: { rotulo: 'Começar' },

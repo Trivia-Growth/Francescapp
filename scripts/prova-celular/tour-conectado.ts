@@ -399,7 +399,7 @@ try {
     assert.equal((await (await direto('/api/tour')).json()).dados.tour, 'financeiro');
     await pagina.goto(`${origem}/#administracao/financeiro/valores`);
     await percorrer(pagina, 'financeiro', largura, 'concluir', true);
-    await expect(pagina).toHaveURL(/#administracao\/financeiro\/valores$/);
+    await expect(pagina).toHaveURL(/#administracao\/financeiro\/mensal$/);
     assert.match(marca(2), /tour\.financeiro:concluido/);
     assert.deepEqual(falhas, []);
     await contexto.close();
