@@ -1,7 +1,7 @@
 ## 1. Superfície e formulário
 
 - [x] 1.1 Implementar transação e RPCs da pré-anamnese (FR-003; uso único, expiração, revogação, limitação, alçada e auditoria). Provar privilégios e casos positivos/negativos por perfil no PostgreSQL local.
-- [ ] 1.2 Servir formulário público em passos pelo link e a operação profissional da Anamnese. Exercitar validação, cifra e incorporação campo a campo em conflito e revogação (FR-003).
+- [x] 1.2 Servir formulário público em passos pelo link e a operação profissional da Anamnese. Exercitar validação, cifra e incorporação campo a campo em conflito e revogação (FR-003).
 - [ ] 1.3 Conferir integração por Anamnese e cadastro guiado, prova conectada local com dados fictícios e capturas 390/1440 (FR-003, P16).
 
 ## 2. Fechamento da fatia textual

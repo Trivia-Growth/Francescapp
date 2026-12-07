@@ -3,7 +3,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 maxima=$(cat supabase/referencia/producao/versao-maxima.txt)
-# Inclui supabase/migrations/20261215500000_pre_anamnese_link.sql na cadeia atual.
+# Inclui supabase/migrations/20261218100000_pre_anamnese_link.sql na cadeia atual.
 # shellcheck disable=SC2046
 set -- $(ls supabase/migrations/*.sql | awk -F/ -v m="$maxima" 'substr($NF,1,14) > m') \
   supabase/tests/pre_anamnese_producao.sql

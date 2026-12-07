@@ -194,6 +194,9 @@ const tipos: Readonly<Record<string, string>> = {
 function servirArquivo(caminhoUrl: string, res: ServerResponse): void {
   const pedido = normalize(decodeURIComponent(caminhoUrl.split('?')[0] ?? '/'));
   let arquivo = join(dist, pedido);
+  if (arquivo.startsWith(dist) && existsSync(arquivo) && statSync(arquivo).isDirectory()) {
+    arquivo = join(arquivo, 'index.html');
+  }
   if (!arquivo.startsWith(dist) || !existsSync(arquivo) || statSync(arquivo).isDirectory()) {
     arquivo = join(dist, 'index.html');
   }

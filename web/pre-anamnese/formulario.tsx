@@ -1,0 +1,351 @@
+import { useEffect, useRef, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import {
+  caminhoPreAnamnesePublica,
+  camposPreAnamnese,
+  limiteRespostaPreAnamnese,
+  relatoPreAnamneseSchema,
+  rotulosPreAnamnese,
+  tokenPreAnamneseSchema,
+  type CampoPreAnamnese,
+  type RelatoPreAnamnese,
+} from '../../packages/contracts/src/pre-anamnese.js';
+import './tela.css';
+
+const campos: Readonly<Record<CampoPreAnamnese, { dica: string; exemplo: string }>> = {
+  identificacao: {
+    dica: 'Escreva o nome da pessoa que vai receber o acompanhamento e como ela prefere ser chamada.',
+    exemplo: 'Lara Alves, que prefere ser chamada de Lara.',
+  },
+  motivo: {
+    dica: 'Conte o que levou vocês a buscar acompanhamento agora.',
+    exemplo: 'Após a alta, precisamos de apoio na adaptação em casa.',
+  },
+  encaminhamento: {
+    dica: 'Indique quem sugeriu o acompanhamento, se houve encaminhamento.',
+    exemplo: 'A equipe do ambulatório sugeriu procurar a coordenação.',
+  },
+  historia: {
+    dica: 'Conte quando a demanda começou e o que já ajudou até aqui.',
+    exemplo: 'A rotina mudou no início do semestre e as manhãs ficaram mais difíceis.',
+  },
+  potencialidades: {
+    dica: 'Pense em interesses, habilidades e recursos que ajudam no cotidiano.',
+    exemplo: 'Gosta de desenhar e se organiza bem com um quadro de tarefas.',
+  },
+  rotina: {
+    dica: 'Descreva um dia comum e em quais momentos há necessidade de apoio.',
+    exemplo: 'Vai à escola de manhã e precisa de ajuda para organizar a mochila.',
+  },
+  saude: {
+    dica: 'Informe os acompanhamentos e tratamentos que a família conhece.',
+    exemplo: 'Faz acompanhamento de fisioterapia uma vez por semana.',
+  },
+  relacoes: {
+    dica: 'Conte com quem a pessoa convive e quem costuma participar do cuidado.',
+    exemplo: 'Mora com a mãe. A avó acompanha parte das consultas.',
+  },
+  rede: {
+    dica: 'Liste pessoas, serviços ou instituições que já dão apoio.',
+    exemplo: 'A professora e a equipe da unidade de saúde ajudam na rotina.',
+  },
+  expectativas: {
+    dica: 'Diga o que vocês esperam do acompanhamento e quais mudanças são prioritárias.',
+    exemplo: 'Queremos que consiga participar mais das atividades em família.',
+  },
+};
+
+const total = camposPreAnamnese.length + 2;
+type Abertura = 'verificando' | 'pronta' | 'indisponivel' | 'falha' | 'recebida';
+
+async function pedir(
+  token: string,
+  sinal: AbortSignal,
+  relato?: RelatoPreAnamnese,
+): Promise<Response> {
+  return fetch(caminhoPreAnamnesePublica, {
+    method: 'POST',
+    credentials: 'omit',
+    cache: 'no-store',
+    redirect: 'error',
+    referrerPolicy: 'no-referrer',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(relato ? { acao: 'enviar', token, relato } : { acao: 'validar', token }),
+    signal: AbortSignal.any([sinal, AbortSignal.timeout(20_000)]),
+  });
+}
+
+function Formulario({ tokenInicial }: { tokenInicial: string | null }) {
+  const token = useRef(tokenInicial);
+  const titulo = useRef<HTMLHeadingElement>(null);
+  const [abertura, definirAbertura] = useState<Abertura>(
+    tokenInicial ? 'verificando' : 'indisponivel',
+  );
+  const [novaTentativa, definirNovaTentativa] = useState(0);
+  const [passo, definirPasso] = useState(0);
+  const [nome, definirNome] = useState('');
+  const [vinculo, definirVinculo] = useState<'familiar' | 'responsavel' | ''>('');
+  const [respostas, definirRespostas] = useState<Partial<Record<CampoPreAnamnese, string>>>({});
+  const [enviando, definirEnviando] = useState(false);
+  const [mensagem, definirMensagem] = useState('');
+  const [incerto, definirIncerto] = useState(false);
+  const controlador = useRef<AbortController | null>(null);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: contador reinicia a validação manual.
+  useEffect(() => {
+    if (!token.current) return;
+    const controle = new AbortController();
+    const conferir = async () => {
+      try {
+        const resposta = await pedir(token.current ?? '', controle.signal);
+        if (controle.signal.aborted) return;
+        definirAbertura(
+          resposta.ok ? 'pronta' : resposta.status === 404 ? 'indisponivel' : 'falha',
+        );
+        if (resposta.status === 429) definirMensagem('Aguarde um minuto e tente novamente.');
+      } catch {
+        if (!controle.signal.aborted) definirAbertura('falha');
+      }
+    };
+    void conferir();
+    return () => controle.abort();
+  }, [novaTentativa]);
+
+  useEffect(() => () => controlador.current?.abort(), []);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: mover o foco ao título ao trocar de etapa ou de estado.
+  useEffect(() => titulo.current?.focus(), [passo, abertura]);
+
+  const campo = camposPreAnamnese[passo - 1];
+  const fim = passo === total - 1;
+
+  async function enviar() {
+    if (!token.current || controlador.current) return;
+    const dados = relatoPreAnamneseSchema.safeParse({
+      informante: { nome, vinculo },
+      respostas: Object.fromEntries(Object.entries(respostas).filter(([, valor]) => valor.trim())),
+    });
+    if (!dados.success) {
+      definirMensagem('Confira a identificação e as respostas antes de enviar.');
+      return;
+    }
+    const controle = new AbortController();
+    controlador.current = controle;
+    definirEnviando(true);
+    definirMensagem('');
+    try {
+      const resposta = await pedir(token.current, controle.signal, dados.data);
+      if (controle.signal.aborted) return;
+      if (resposta.ok) {
+        token.current = null;
+        definirRespostas({});
+        definirNome('');
+        definirVinculo('');
+        definirAbertura('recebida');
+      } else if (resposta.status === 404 && !incerto) {
+        token.current = null;
+        definirAbertura('indisponivel');
+      } else if (resposta.status === 429) {
+        definirMensagem('Aguarde um minuto e tente enviar novamente.');
+      } else if (resposta.status === 422) {
+        definirMensagem('As respostas ficaram longas demais para enviar. Volte e reduza o texto.');
+      } else {
+        definirIncerto(true);
+        definirMensagem(
+          'O envio ainda não foi confirmado. Se continuar assim, peça à coordenação para conferir o recebimento.',
+        );
+      }
+    } catch {
+      if (!controle.signal.aborted) {
+        definirIncerto(true);
+        definirMensagem('Sem confirmação de envio. Verifique a conexão e tente novamente.');
+      }
+    } finally {
+      controlador.current = null;
+      if (!controle.signal.aborted) definirEnviando(false);
+    }
+  }
+
+  function avancar() {
+    definirMensagem('');
+    if (passo === 0 && (!nome.trim() || !vinculo)) {
+      definirMensagem('Informe seu nome e sua relação com a pessoa atendida.');
+    } else if (campo === 'identificacao' && !respostas.identificacao?.trim()) {
+      definirMensagem('Informe o nome da pessoa atendida.');
+    } else if (fim) {
+      void enviar();
+    } else {
+      definirPasso(passo + 1);
+    }
+  }
+
+  const mensagemDeEstado = {
+    verificando: 'Verificando o link…',
+    pronta: '',
+    indisponivel:
+      'Este link não está disponível. Se ainda precisar responder, fale com a coordenação do cuidado.',
+    falha: 'Não conseguimos verificar o link agora. Confira a conexão e tente novamente.',
+    recebida: 'A coordenação do cuidado recebeu suas respostas.',
+  }[abertura];
+
+  return (
+    <main>
+      <header>
+        <span className="marca">Francescato</span>
+        <span>Pré-anamnese</span>
+      </header>
+      {abertura === 'pronta' ? (
+        <>
+          <div className="progresso">
+            <label htmlFor="passos">
+              Passo {passo + 1} de {total}
+            </label>
+            <progress id="passos" value={passo + 1} max={total} />
+          </div>
+          <form
+            autoComplete="off"
+            onSubmit={(evento) => {
+              evento.preventDefault();
+              avancar();
+            }}
+          >
+            <h1 ref={titulo} tabIndex={-1}>
+              {campo
+                ? rotulosPreAnamnese[campo]
+                : fim
+                  ? 'Confira suas respostas'
+                  : 'Quem está respondendo?'}
+            </h1>
+            {passo === 0 ? (
+              <>
+                <p>
+                  Suas respostas ajudam a coordenação a preparar a avaliação. Preencha nesta aba até
+                  enviar.
+                </p>
+                <label htmlFor="informante">Seu nome</label>
+                <input
+                  id="informante"
+                  value={nome}
+                  maxLength={100}
+                  required
+                  onChange={(evento) => definirNome(evento.target.value)}
+                  placeholder="Ex.: Marta Alves"
+                />
+                <label htmlFor="vinculo">Sua relação com a pessoa atendida</label>
+                <select
+                  id="vinculo"
+                  value={vinculo}
+                  required
+                  onChange={(evento) =>
+                    definirVinculo(
+                      evento.target.value === 'familiar'
+                        ? 'familiar'
+                        : evento.target.value === 'responsavel'
+                          ? 'responsavel'
+                          : '',
+                    )
+                  }
+                >
+                  <option value="">Selecione</option>
+                  <option value="familiar">Familiar</option>
+                  <option value="responsavel">Responsável</option>
+                </select>
+              </>
+            ) : campo ? (
+              <>
+                <label htmlFor="resposta">{campos[campo].dica}</label>
+                <textarea
+                  id="resposta"
+                  key={campo}
+                  maxLength={limiteRespostaPreAnamnese}
+                  required={campo === 'identificacao'}
+                  value={respostas[campo] ?? ''}
+                  onChange={(evento) =>
+                    definirRespostas({ ...respostas, [campo]: evento.target.value })
+                  }
+                  placeholder={campos[campo].exemplo}
+                  rows={5}
+                />
+                {campo !== 'identificacao' ? (
+                  <p className="opcional">Você pode seguir sem responder.</p>
+                ) : null}
+              </>
+            ) : (
+              <>
+                <p>
+                  Depois do envio, o link será encerrado. Use Voltar para ajustar suas respostas.
+                </p>
+                <dl>
+                  {camposPreAnamnese.flatMap((item) =>
+                    respostas[item]?.trim()
+                      ? [
+                          <dt key={`${item}-titulo`}>{rotulosPreAnamnese[item]}</dt>,
+                          <dd key={item}>{respostas[item]}</dd>,
+                        ]
+                      : [],
+                  )}
+                </dl>
+              </>
+            )}
+            {mensagem ? (
+              <p role="alert" className="alerta">
+                {mensagem}
+              </p>
+            ) : null}
+            <footer>
+              {passo > 0 ? (
+                <button
+                  type="button"
+                  disabled={enviando}
+                  className="secundario"
+                  onClick={() => {
+                    definirMensagem('');
+                    definirPasso(passo - 1);
+                  }}
+                >
+                  Voltar
+                </button>
+              ) : null}
+              <button type="submit" disabled={enviando}>
+                {enviando ? 'Enviando…' : fim ? 'Enviar respostas' : 'Continuar'}
+              </button>
+            </footer>
+          </form>
+        </>
+      ) : (
+        <section className="estado">
+          <h1 ref={titulo} tabIndex={-1}>
+            {abertura === 'recebida' ? 'Respostas enviadas' : 'Pré-anamnese'}
+          </h1>
+          <output>{mensagemDeEstado}</output>
+          {abertura === 'falha' ? (
+            <>
+              {mensagem ? (
+                <p role="alert" className="alerta">
+                  {mensagem}
+                </p>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => {
+                  definirAbertura('verificando');
+                  definirMensagem('');
+                  definirNovaTentativa(novaTentativa + 1);
+                }}
+              >
+                Tentar novamente
+              </button>
+            </>
+          ) : null}
+        </section>
+      )}
+    </main>
+  );
+}
+
+const resultadoToken = tokenPreAnamneseSchema.safeParse(location.hash.slice(1));
+if (location.hash || location.search) history.replaceState(null, '', location.pathname);
+const raiz = document.getElementById('pre-anamnese');
+if (raiz)
+  createRoot(raiz).render(
+    <Formulario tokenInicial={resultadoToken.success ? resultadoToken.data : null} />,
+  );

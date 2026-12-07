@@ -82,7 +82,7 @@ grant select, update (janela,tentativas) on operacao.pre_anamnese_limite to ffcm
 grant select (id), update (versao) on cadastro.paciente to ffcmapp_pre_anamnese_owner;
 grant select (paciente_id,usuario_id,revogada_em), update (revogada_em)
   on cadastro.acesso_paciente to ffcmapp_pre_anamnese_owner;
-grant insert (id,ator_usuario_id,operador_restrito,acao,tipo_objeto,objeto_id,resultado,request_id)
+grant insert (id,ator_usuario_id,operador_restrito,acao,tipo_objeto,objeto_id,paciente_id,resultado,request_id)
   on auditoria.evento to ffcmapp_pre_anamnese_owner;
 
 create policy pre_anamnese_link_select on cadastro.pre_anamnese_link for select
@@ -181,9 +181,9 @@ begin
     where id = link.id and expira_em > agora;
   if not found then return sem_link; end if;
 
-  insert into auditoria.evento (id, operador_restrito, acao, tipo_objeto, objeto_id, resultado, request_id)
+  insert into auditoria.evento (id, operador_restrito, acao, tipo_objeto, objeto_id, paciente_id, resultado, request_id)
     values (gen_random_uuid(), 'pre_anamnese.link', 'pre_anamnese.enviar', 'pre_anamnese', link.id,
-      'permitido', (entrada->>'request_id')::uuid);
+      link.paciente_id, 'permitido', (entrada->>'request_id')::uuid);
   return '{"recebido":true}';
 end $$;
 
@@ -303,9 +303,10 @@ begin
     end case;
   end if;
 
-  insert into auditoria.evento (id, ator_usuario_id, acao, tipo_objeto, objeto_id, resultado, request_id)
+  insert into auditoria.evento (id, ator_usuario_id, acao, tipo_objeto, objeto_id, paciente_id, resultado, request_id)
     values (gen_random_uuid(), ator, 'pre_anamnese.' || acao, 'pre_anamnese',
-      case when codigo is null then alvo end, case when codigo is null then 'permitido' else 'negado' end, req);
+      case when codigo is null then alvo end, case when codigo is null then paciente end,
+      case when codigo is null then 'permitido' else 'negado' end, req);
   if acao = 'revisar' and resposta->>'ok' = 'false' then return resposta; end if;
   if codigo is not null then return jsonb_build_object('erro',jsonb_build_object('codigo',codigo)); end if;
   return resposta;

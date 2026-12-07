@@ -2586,6 +2586,14 @@ function secoesDaFicha(
             consultarAnamneseParaFicha: api.consultarAnamneseParaFicha.bind(api),
             consultarHistoricoAnamnese: api.consultarHistoricoAnamnese.bind(api),
             salvarAnamnese: aoConfirmarGravacaoNaCarteira(api.salvarAnamnese.bind(api)),
+            ...(atual.usuario.perfil === 'profissional'
+              ? {
+                  operarPreAnamnese: (
+                    entrada: Parameters<typeof api.operarPreAnamnese>[1],
+                    sinal?: AbortSignal,
+                  ) => api.operarPreAnamnese(paciente.id, entrada, sinal),
+                }
+              : {}),
           },
           acessoPerdido,
           alteracaoPendente: pendente,

@@ -10,6 +10,7 @@
     "*.tsx",
     "ui/*.ts",
     "ponte/*.ts",
+    "pre-anamnese/*.tsx",
     "componentes/**/*.ts",
     "componentes/**/*.tsx"
   ],

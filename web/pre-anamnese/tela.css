@@ -1,0 +1,150 @@
+@import "../public/convite-familiar/fundamentos.css";
+
+@font-face {
+  font-family: "Cormorant Garamond";
+  src: url("../assets/fonts/cormorant-garamond-latin.woff2") format("woff2");
+  font-display: swap;
+}
+@font-face {
+  font-family: "DM Sans";
+  src: url("../assets/fonts/dm-sans-latin.woff2") format("woff2");
+  font-display: swap;
+}
+
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--wash);
+  color: var(--ink);
+  font: 1rem / 1.55 var(--font-body);
+}
+main {
+  width: min(100% - 2rem, 42rem);
+  margin: clamp(1rem, 6vw, 4.5rem) auto 2rem;
+}
+header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  padding: 0 0.125rem 0.65rem;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+}
+.marca {
+  font: 700 1.85rem / 1 var(--font-display);
+  color: var(--primary);
+}
+.progresso {
+  display: grid;
+  gap: 0.45rem;
+  margin-block: 1.25rem 0.9rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+progress {
+  width: 100%;
+  height: 0.45rem;
+  accent-color: var(--brand-olive);
+}
+form,
+.estado {
+  display: grid;
+  gap: 0.75rem;
+  padding: clamp(1rem, 5vw, 2rem);
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--white);
+}
+.estado {
+  margin-top: 1.25rem;
+}
+h1 {
+  margin: 0 0 0.35rem;
+  font: 700 clamp(2rem, 6vw, 3rem) / 1.05 var(--font-display);
+  color: var(--primary);
+  overflow-wrap: anywhere;
+}
+p,
+dl,
+dd {
+  margin: 0;
+}
+dd {
+  margin-bottom: 0.75rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+dt,
+label {
+  font-weight: 600;
+}
+input,
+textarea,
+select,
+button {
+  min-width: 0;
+  min-height: var(--controle-md);
+  font: inherit;
+}
+input,
+textarea,
+select {
+  width: 100%;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius-field);
+  background: var(--white);
+  color: var(--ink);
+}
+textarea {
+  resize: vertical;
+}
+input::placeholder,
+textarea::placeholder {
+  opacity: 1;
+  color: var(--muted);
+}
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 0.65rem;
+}
+button {
+  width: fit-content;
+  border: 1px solid var(--primary);
+  border-radius: 999px;
+  padding: 0.55rem 1.15rem;
+  background: var(--primary);
+  color: var(--white);
+  cursor: pointer;
+}
+button:hover {
+  background: var(--primary-hover);
+}
+.secundario {
+  color: var(--primary);
+  background: transparent;
+}
+.secundario:hover {
+  background: var(--soft);
+}
+button:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+:focus-visible {
+  outline: 2px solid var(--foco);
+  outline-offset: 3px;
+}
+.opcional {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.alerta {
+  color: #843329;
+}

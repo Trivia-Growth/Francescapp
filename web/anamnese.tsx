@@ -29,7 +29,7 @@
  * porque o rastreador dele já considera o valor conhecido e não anuncia mudança nenhuma.
  */
 import { LoaderCircle } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import {
   salvarAnamneseSchema,
@@ -43,6 +43,7 @@ import { CampoData } from './componentes/ui/campo-data.js';
 import { Campo } from './componentes/ui/campo.js';
 import { Esqueleto } from './componentes/ui/esqueleto.js';
 import { SelecaoAprimorada } from './componentes/ui/selecao-aprimorada.js';
+import { PainelPreAnamnese, type OperarPreAnamnese } from './painel-pre-anamnese.js';
 import './estilos/tema.css';
 import { Formulario } from './telas/formulario.js';
 
@@ -88,6 +89,7 @@ type Servico = (
 ) & {
   consultarHistoricoAnamnese?(pacienteId: string, antesVersao?: number): Promise<Anamnese | null>;
   salvarAnamnese(pacienteId: string, entrada: SalvarAnamnese, chave: string): Promise<Anamnese>;
+  operarPreAnamnese?: OperarPreAnamnese;
 };
 
 type SecaoServidor = NonNullable<Anamnese['secoes']>[number];
@@ -186,6 +188,9 @@ export function TelaAnamnese({
   const [consulta, definirConsulta] = useState<Consulta>({ fase: 'carregando' });
   const [tentativaConsulta, definirTentativaConsulta] = useState(0);
   const [descartada, definirDescartada] = useState(false);
+  const [rascunhoAberto, definirRascunhoAberto] = useState(false);
+  const [emRevisao, definirEmRevisao] = useState(false);
+  const [edicaoIncorporada, definirEdicaoIncorporada] = useState(0);
 
   const [secoes, definirSecoes] = useState<readonly SecaoServidor[]>([]);
   const [entradas, definirEntradas] = useState<Entrada[]>([]);
@@ -226,7 +231,10 @@ export function TelaAnamnese({
   const envelope = useRef<HTMLDivElement>(null);
 
   const avisarPendente = useRef(alteracaoPendente);
-  avisarPendente.current = alteracaoPendente;
+  avisarPendente.current = (pendente) => {
+    if (servico.operarPreAnamnese) definirRascunhoAberto(pendente);
+    alteracaoPendente(pendente);
+  };
   const avisarPerda = useRef(acessoPerdido);
   avisarPerda.current = acessoPerdido;
   const servicoAtual = useRef(servico);
@@ -879,9 +887,28 @@ export function TelaAnamnese({
   };
 
   return (
-    <div ref={envelope} className="min-w-0">
-      {conteudo()}
-    </div>
+    <>
+      {servico.operarPreAnamnese ? (
+        <PainelPreAnamnese
+          operar={servico.operarPreAnamnese}
+          acessoPerdido={descartarAcesso}
+          versao={versaoRef.current}
+          secoes={secoes}
+          podeRevisar={
+            consulta.fase === 'pronta' && consulta.podeEditar && !rascunhoAberto && !travado
+          }
+          emRevisao={definirEmRevisao}
+          aoIncorporar={(resultado) => {
+            aplicar(resultado);
+            definirEdicaoIncorporada((versao) => versao + 1);
+          }}
+          aoRecarregar={() => definirTentativaConsulta((tentativa) => tentativa + 1)}
+        />
+      ) : null}
+      <div ref={envelope} className="min-w-0" inert={emRevisao}>
+        <Fragment key={edicaoIncorporada}>{conteudo()}</Fragment>
+      </div>
+    </>
   );
 }
 

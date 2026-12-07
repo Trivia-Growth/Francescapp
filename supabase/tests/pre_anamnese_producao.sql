@@ -174,10 +174,12 @@ begin
   perform pg_temp.pa_asserir((select campos_revisados=array['identificacao'] from cadastro.pre_anamnese_link where id=link),
     'revisão em conflito não deixa metadado');
   perform pg_temp.pa_asserir((select count(*)=1 from auditoria.evento where tipo_objeto='pre_anamnese'
-    and objeto_id=link and acao='pre_anamnese.enviar' and resultado='permitido' and operador_restrito='pre_anamnese.link'),
+    and objeto_id=link and paciente_id=caso and acao='pre_anamnese.enviar' and resultado='permitido'
+    and operador_restrito='pre_anamnese.link'),
     'auditoria de um envio');
   perform pg_temp.pa_asserir(exists(select 1 from auditoria.evento where tipo_objeto='pre_anamnese'
-    and objeto_id=link and acao='pre_anamnese.revisar' and resultado='permitido' and ator_usuario_id=pg_temp.pa_id(1)),
+    and objeto_id=link and paciente_id=caso and acao='pre_anamnese.revisar' and resultado='permitido'
+    and ator_usuario_id=pg_temp.pa_id(1)),
     'auditoria da revisão');
   perform pg_temp.pa_asserir(pg_temp.pa_cm(1,11,'emitir',jsonb_build_object('id',pg_temp.pa_id(22),'digest',repeat('2',64))) ? 'id',
     'nova emissão após receber');
