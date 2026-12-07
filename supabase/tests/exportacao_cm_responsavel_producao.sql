@@ -7,6 +7,7 @@
 -- Decisão do dono de 06/12/2026: exportar o caso é só do CM responsável vigente (titular ou
 -- substituto vigente, com vínculo) e da Administradora.
 -- Fase A: positivas — Administradora, CM titular e CM substituto vigente listam e registram.
+-- Fase A também confirma a entrega de uma exportação registrada (CM titular).
 -- Fase B: negativas — profissional com vínculo (antes exportava), CM titular sem vínculo
 -- vigente, CM de OUTRO caso, substituto com a substituição encerrada, Família e Financeiro; cada
 -- recusa é `sem_permissao`, sem dado, com o evento `negado` na auditoria.
@@ -75,6 +76,10 @@ create function pg_temp.ex_registrar(ator uuid,sid uuid,paciente uuid) returns j
  select pg_temp.ex_rpc(ator,sid,'api.registrar_exportacao',jsonb_build_object('paciente_id',paciente,
   'registro_id',gen_random_uuid(),'chave_idempotencia','ex-'||gen_random_uuid(),'digest_idempotencia',repeat('c',43),
   'finalidade','acompanhamento','destinatario_cifrado',pg_temp.ex_env(),'proposito_cifrado',pg_temp.ex_env())) $$;
+create function pg_temp.ex_confirmar(ator uuid,sid uuid,paciente uuid,exportacao uuid) returns jsonb language sql as $$
+ select pg_temp.ex_rpc(ator,sid,'api.confirmar_entrega_exportacao',jsonb_build_object('paciente_id',paciente,
+  'registro_id',gen_random_uuid(),'chave_idempotencia','ex-'||gen_random_uuid(),'digest_idempotencia',repeat('c',43),
+  'exportacao_id',exportacao,'ato','entregue')) $$;
 create function pg_temp.ex_ok(r jsonb,rotulo text) returns void language plpgsql as $$
 begin
  if r->>'ok' is distinct from 'true' then raise exception '%_POSITIVA %',rotulo,r; end if;
@@ -162,6 +167,8 @@ begin
  perform pg_temp.ex_ok(pg_temp.ex_listar('71000000-0000-4000-8000-000000000005','72000000-0000-4000-8000-000000000005',p1),'CM_SUBSTITUTO_LISTA');
  perform pg_temp.ex_ok(pg_temp.ex_registrar('71000000-0000-4000-8000-000000000005','72000000-0000-4000-8000-000000000005',p1),'CM_SUBSTITUTO_REGISTRA');
  perform pg_temp.ex_ok(pg_temp.ex_listar('71000000-0000-4000-8000-00000000000d','72000000-0000-4000-8000-00000000000d',p2),'CM_OUTRO_CASO_NO_PROPRIO');
+ perform pg_temp.ex_ok(pg_temp.ex_confirmar('71000000-0000-4000-8000-00000000000c','72000000-0000-4000-8000-00000000000c',p1,
+  (select x.id from cadastro.exportacao_caso x where x.paciente_id=p1 order by x.criado_em limit 1)),'CM_TITULAR_CONFIRMA');
  raise notice 'FASE_A_POSITIVAS_OK';
 end $$;
 
@@ -169,8 +176,14 @@ end $$;
 do $$
 declare p1 uuid:='74000000-0000-4000-8000-000000000001'; p3 uuid:='74000000-0000-4000-8000-000000000003';
  antes bigint;
+ exportacao uuid:=(select x.id from cadastro.exportacao_caso x where x.paciente_id='74000000-0000-4000-8000-000000000001' order by x.criado_em limit 1);
+ entregas bigint;
 begin
  select count(*) into antes from cadastro.exportacao_caso where paciente_id=p1;
+ select count(*) into entregas from cadastro.exportacao_entrega;
+ -- Confirmar entrega também é exportar: o profissional não CM é recusado.
+ perform pg_temp.ex_negado(pg_temp.ex_confirmar('71000000-0000-4000-8000-00000000000b','72000000-0000-4000-8000-00000000000b',p1,exportacao),'PROFISSIONAL_VINCULADO_CONFIRMA');
+ if (select count(*) from cadastro.exportacao_entrega)<>entregas then raise exception 'NEGATIVA_GRAVOU_ENTREGA'; end if;
  -- Profissional com vínculo vigente que não é CM: exportava até 06/12/2026.
  perform pg_temp.ex_negado(pg_temp.ex_listar('71000000-0000-4000-8000-00000000000b','72000000-0000-4000-8000-00000000000b',p1),'PROFISSIONAL_VINCULADO_LISTA');
  perform pg_temp.ex_negado(pg_temp.ex_registrar('71000000-0000-4000-8000-00000000000b','72000000-0000-4000-8000-00000000000b',p1),'PROFISSIONAL_VINCULADO_REGISTRA');

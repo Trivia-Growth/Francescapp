@@ -1587,6 +1587,8 @@ function SecaoExecucaoTurno({
       },
       conversao,
       confirmarAberturaNoBotao,
+      exportaCaso:
+        atual.usuario.perfil === 'administrador' || gestaoDoCaso(atual, pacienteId) === true,
       // FR-073/FR-078/FR-079. Criados sob demanda: a seção da ficha não faz pedido nenhum
       // antes de ser aberta. Esconder a seção não autoriza nada — servidor e banco decidem.
       criarServicosFicha: () => ({
