@@ -16,13 +16,15 @@ A checagem `FFCM_BANCO_SEM_PULO=1 pnpm run verificar:banco --todos` encerrou com
 
 A rodada conectada após a revisão confirmou recusa sem gravação para cada um dos cinco interruptores do repasse, para CM inativo e para perfis sem alçada. Confirmou leitura do #300 no modo somente leitura, indisponibilidade com a leitura desligada, cadastro e concessão comuns, duas chamadas concorrentes com um único resultado, auditoria consultável por caso e rollback dos eventos. Também confirmou o termo interno, a gravação e releitura do responsável legal, o progresso, a sequência, a retomada e a retirada do guia e da tarefa após a revogação normal com a mesma sessão clínica aberta. As capturas de 390 e 1440 px foram conferidas. No mesmo código, `FFCM_BANCO_PARALELO=1 FFCM_BANCO_SEM_PULO=1 pnpm run verificar:banco` passou. As duas suítes aplicáveis e o ensaio de 102 arquivos passaram, com uma falha esperada da cadeia antiga. A prova do #300 confirmou um repasse dentro do limite de 500 após semear 501 atribuições anteriores.
 
+A prova da reserva do identificador passou pelo mesmo papel que cria tarefas comuns. A inserção usual foi aceita, a combinação reservada foi recusada, e o repasse continuou no resultado com 501 atribuições anteriores. O banco afetado e a prova conectada completa passaram novamente com a nova política.
+
 ## Próximo passo
 
-Submeter o SHA das correções à reverificação da coordenação junto com as provas afetadas. Manter o PR em rascunho até a revisão e os gates de ativação. Revisões independentes de padrões e especificação concluídas com correções de identificação sem prova, Anamnese, troca de titular, sessão renovada e destinos de tarefas.
+Rever o SHA que reserva o identificador do repasse e executar os gates de ativação antes de tirar o PR de rascunho. Revisões independentes de padrões e especificação concluídas com correções de identificação sem prova, Anamnese, troca de titular, sessão renovada e destinos de tarefas.
 
 ## Bloqueadores
 
-- A prova conectada foi repetida com sucesso após a paginação. A revisão da coordenação no SHA publicado `37421555` pediu controles de escrita para o repasse, eventos listados na auditoria por caso e proteção contra o limite de 500 atribuições. O PR segue em rascunho até a reverificação do novo SHA. O Deploy Preview antigo do Netlify falhou no #330 e também no #318.
+- A prova conectada foi repetida com sucesso após a paginação. A revisão da coordenação no SHA publicado `37421555` pediu controles de escrita para o repasse, eventos listados na auditoria por caso e proteção contra o limite de 500 atribuições. A coordenação confirmou as correções no SHA `de97aa6e`. A revisão de padrões encontrou complementarmente que uma tarefa comum podia usar a combinação que identifica o repasse. O banco agora reserva essa combinação e protege dados legados com uma verificação prévia. O Deploy Preview antigo do Netlify falhou no #330 e também no #318.
 - A prova conectada gravou Termo e responsável legal. Percorreu Anamnese, Saúde, Rotina e Síntese sem salvar dados nesses passos. O Google Drive foi substituído por dublê local.
 
 ## Decisões vigentes nesta mudança

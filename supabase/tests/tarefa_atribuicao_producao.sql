@@ -369,6 +369,8 @@ end $$;
 do $$
 declare
  a uuid:='a8100000-0000-4000-8000-00000000000a';
+ c uuid:='a8100000-0000-4000-8000-00000000000c';
+ sc uuid:='a8200000-0000-4000-8000-00000000000c';
  d uuid:='a8100000-0000-4000-8000-00000000000d';
  sd uuid:='a8200000-0000-4000-8000-00000000000d';
  p1 uuid:='a8400000-0000-4000-8000-000000000001';
@@ -376,6 +378,17 @@ declare
  evento uuid:=gen_random_uuid();
  r jsonb;
 begin
+ -- A mesma profissional pode criar uma tarefa comum, mas não pode usar o
+ -- identificador que o #300 e a Visão reconhecem como evidência de repasse.
+ perform pg_temp.ta_claims(c,sc);
+ set local role ffcmapp_tarefa_owner;
+ insert into cadastro.tarefa_cuidado(id,paciente_id) values(gen_random_uuid(),p1);
+ begin
+  insert into cadastro.tarefa_cuidado(id,paciente_id) values(p1,p1);
+  raise exception 'TAREFA_COMUM_USOU_IDENTIFICADOR_RESERVADO';
+ exception when insufficient_privilege then null;
+ end;
+ reset role;
  insert into auditoria.evento(id,ator_usuario_id,acao,tipo_objeto,objeto_id,resultado,request_id)
   values(evento,a,'fixture.limite_repasse','paciente',p1,'permitido',gen_random_uuid());
  with tarefas as (

@@ -13,3 +13,8 @@ Na fase Inicial, o sistema SHALL entregar ao CM indicado e com vínculo vigente 
 
 - **WHEN** o CM consulta “Minhas tarefas” com a leitura do #300 ativa
 - **THEN** o sistema SHALL permitir a consulta mesmo com a escrita desligada e SHALL priorizar os repasses antes do limite da coleção. Se a leitura do #300 estiver desligada, a rota SHALL sinalizar indisponibilidade.
+
+#### Scenario: Uma tarefa comum não confirma a identificação
+
+- **WHEN** a equipe grava uma tarefa comum de acompanhamento
+- **THEN** o banco SHALL reservar o identificador do repasse para a admissão e o guia SHALL usar apenas a tarefa de repasse como evidência da identificação.

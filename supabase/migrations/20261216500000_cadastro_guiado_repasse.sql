@@ -1,6 +1,25 @@
 begin;
 set local lock_timeout = '5s';
 
+-- O UUID do caso é reservado à tarefa de repasse. A leitura do #300 e o
+-- progresso do guia usam essa igualdade como evidência da admissão.
+lock table cadastro.tarefa_cuidado in share row exclusive mode;
+do $guia$
+declare
+ seguranca_anterior text := current_setting('row_security');
+begin
+ -- A verificação não pode omitir linhas por RLS. Havendo registro antigo
+ -- com a combinação, a migration para sem reclassificar ou alterar dados.
+ perform set_config('row_security','off',true);
+ if exists (select 1 from cadastro.tarefa_cuidado where id = paciente_id) then
+  raise exception 'IDENTIFICADOR_DE_REPASSE_JA_USADO';
+ end if;
+ perform set_config('row_security',seguranca_anterior,true);
+end $guia$;
+create policy cadastro_guiado_identificador_reservado on cadastro.tarefa_cuidado
+  as restrictive for insert to public
+  with check (id <> paciente_id or current_user = 'ffcmapp_api_cadastro_owner');
+
 -- O papel do cadastro só é exercido pela RPC atestada. As permissões de gravação
 -- do domínio de tarefas continuam as mesmas, inclusive a recusa à Administradora.
 grant select (usuario_id, funcao, estado), update (estado)
