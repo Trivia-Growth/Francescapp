@@ -1,0 +1,333 @@
+// Várias sessões por conta (change `varias-sessoes`) · prova conectada: GoTrue real, Edge `auth`
+// real (entrada e saída), agregadora `api`, servidor local com o build do web e navegadores
+// Playwright em contextos separados (cada contexto é um aparelho; duas páginas no mesmo contexto
+// são duas abas do mesmo navegador). Rodar só pela pilha descartável
+// (scripts/e2e-conectado/varias-sessoes.sh). Dados fictícios.
+//
+// 1. A conta interna entra numa aba (A1); a segunda aba do MESMO navegador entra (A2) com o
+//    cookie da primeira no pedido, e a resposta não expira o cookie da primeira. Outro aparelho
+//    (B) entra. As três abas mostram "Seu dia".
+// 2. A aba A1 sai: só ela volta à entrada; A2 e B continuam.
+// 3. Teto: mais quatro entradas deixam seis sessões vigentes; a mais antiga (A2) é encerrada
+//    e auditada, e B continua.
+// 4. A Administradora revoga a conta: B e outro aparelho (C) caem no pedido seguinte.
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { chromium, expect } from '@playwright/test';
+import {
+  cabecalhoAssinaturaProxy,
+  derivarSegredoDoPrefixo,
+  prefixoDaAssinatura,
+  variavelAssinaturaProxy,
+} from '../../supabase/functions/_shared/edge/assinatura-proxy.ts';
+import { assinarComoNetlify } from '../../supabase/functions/_shared/edge/assinatura-proxy.teste-apoio.ts';
+import { criarCifraAutenticada } from '../../supabase/functions/_shared/cifra-autenticada.ts';
+import { criarSessaoFicticia } from '../paridade-edge/sessao-ficticia.ts';
+import { pessoa, sessao } from '../paridade-edge/tipos.ts';
+
+const {
+  FFCM_SUPABASE_URL: supabaseUrl,
+  FFCM_SUPABASE_ANON_KEY: anon,
+  FFCM_PROVA_JWT_SECRET: segredoJwt,
+  FFCM_SUPABASE_AUTH_SECRET_KEY: chaveServico,
+  FFCM_PILHA_PROJETO: projeto = 'ffcmapp',
+  FFCM_PROVA_AUTH_BASE: baseAuth,
+  FFCM_PROVA_ORIGEM: origem,
+} = process.env;
+assert.ok(supabaseUrl && anon && segredoJwt && chaveServico && baseAuth && origem);
+assert.equal(new URL(supabaseUrl).hostname, '127.0.0.1', 'Só contra a pilha local.');
+assert.equal(new URL(origem).hostname, 'localhost', 'Só contra o servidor local.');
+const email = 'profissional-varias-sessoes-e2e@example.test';
+const senha = 'senha-ficticia-varias-sessoes-e2e!';
+const operacao = crypto.randomUUID();
+const fluxo = (letra) => letra.repeat(22);
+
+const sql = (entrada) =>
+  execFileSync(
+    'docker',
+    [
+      'exec',
+      '-i',
+      `supabase_db_${projeto}`,
+      'psql',
+      '-XAtq',
+      '-U',
+      'supabase_admin',
+      '-d',
+      'postgres',
+      '-v',
+      'ON_ERROR_STOP=1',
+    ],
+    { input: entrada, encoding: 'utf8' },
+  ).trim();
+const textoSql = (valor) => `'${valor.replaceAll("'", "''")}'`;
+const chave = (nome) =>
+  new Uint8Array(
+    Buffer.from(
+      sql(`select decrypted_secret from vault.decrypted_secrets where name=${textoSql(nome)}`),
+      'base64',
+    ),
+  );
+const cifra = criarCifraAutenticada({
+  keyIdAtiva: 'fixture-v1',
+  chavesDeCifra: { 'fixture-v1': chave('ffcmapp.cifra.fixture-v1') },
+  chaveHmac: chave('ffcmapp.cifra.fixture-hmac'),
+});
+const envelope = async (valor, campo) =>
+  textoSql(
+    JSON.stringify(
+      await cifra.cifrar(valor, {
+        tabela: 'identidade.acesso_gerenciado',
+        registro_id: operacao,
+        campo,
+        formato: 1,
+      }),
+    ),
+  );
+
+/** Pedido à Edge `auth` (Deno à parte), assinado como a regra `/api/auth/*` da Netlify. */
+async function pedirAuth(caminho, headers, corpo) {
+  const assinatura = await assinarComoNetlify(
+    { site_url: origem },
+    {
+      segredo: await derivarSegredoDoPrefixo(
+        process.env[variavelAssinaturaProxy],
+        'auth',
+        prefixoDaAssinatura(caminho),
+      ),
+    },
+  );
+  const resposta = await fetch(`${baseAuth}/auth${caminho}`, {
+    method: 'POST',
+    headers: {
+      ...headers,
+      Origin: origem,
+      'Content-Type': 'application/json',
+      [cabecalhoAssinaturaProxy]: assinatura,
+      'x-region': 'sa-east-1',
+    },
+    body: JSON.stringify(corpo),
+    redirect: 'manual',
+  });
+  return { status: resposta.status, json: await resposta.json().catch(() => null), resposta };
+}
+/** `Set-Cookie` da resposta → cookies vigentes (nome → valor) e nomes expirados. */
+function lerSetCookie(resposta) {
+  const gravados = new Map();
+  const expirados = [];
+  for (const cookie of resposta.headers.getSetCookie()) {
+    const [par] = cookie.split('; ');
+    const nome = par.slice(0, par.indexOf('='));
+    if (/Max-Age=0/i.test(cookie)) expirados.push(nome);
+    else gravados.set(nome, par.slice(par.indexOf('=') + 1));
+  }
+  return { gravados, expirados };
+}
+/** A entrada real: `POST /api/auth/interno` na Edge `auth`, com os cookies que o navegador
+ *  já tem. Devolve a sessão admitida e os cookies da aba nova. */
+async function entrar(f, cookiesDoNavegador = new Map()) {
+  const r = await pedirAuth(
+    '/api/auth/interno',
+    {
+      'x-fluxo': f,
+      ...(cookiesDoNavegador.size
+        ? { Cookie: [...cookiesDoNavegador].map(([n, v]) => `${n}=${v}`).join('; ') }
+        : {}),
+    },
+    { email, senha },
+  );
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  const { gravados, expirados } = lerSetCookie(r.resposta);
+  assert.ok([...gravados.keys()].some((n) => n.startsWith(`ffcm-auth-${f}`)));
+  return { sessionId: r.json.dados.session_id, fluxo: f, cookies: gravados, expirados };
+}
+
+const navegador = await chromium.launch();
+const aparelho = async (...abas) => {
+  const contexto = await navegador.newContext({ locale: 'pt-BR', serviceWorkers: 'block' });
+  await contexto.route('**/*', (rota) =>
+    new URL(rota.request().url()).origin === origem ? rota.continue() : rota.abort(),
+  );
+  const paginas = [];
+  for (const aba of abas) {
+    await contexto.addCookies(
+      [...aba.cookies].map(([name, value]) => ({ name, value, url: origem })),
+    );
+    const pagina = await contexto.newPage();
+    await pagina.addInitScript(
+      ({ f, sid }) => {
+        sessionStorage.setItem('modo-acesso', 'interno');
+        sessionStorage.setItem('fluxo-interno', f);
+        sessionStorage.setItem('sessao-interno', sid);
+      },
+      { f: aba.fluxo, sid: aba.sessionId },
+    );
+    paginas.push(pagina);
+  }
+  return paginas;
+};
+const seuDia = (pagina) => pagina.getByRole('heading', { level: 1, name: 'Seu dia', exact: true });
+/** Abre (ou recarrega) a aba e espera a resposta de `/api/sessao`. */
+async function abrir(pagina) {
+  const resposta = pagina.waitForResponse((r) => new URL(r.url()).pathname === '/api/sessao');
+  if (pagina.url().startsWith(origem)) await pagina.reload();
+  else await pagina.goto(`${origem}/`);
+  return (await resposta).status();
+}
+async function dentro(pagina, rotulo) {
+  assert.equal(await abrir(pagina), 200, `${rotulo}: /api/sessao`);
+  await expect(seuDia(pagina), rotulo).toBeVisible();
+}
+async function fora(pagina, rotulo) {
+  assert.equal(await abrir(pagina), 401, `${rotulo}: /api/sessao`);
+  await expect(seuDia(pagina), rotulo).toHaveCount(0);
+}
+const vigentes = (usuario) =>
+  Number(
+    sql(
+      `select count(*) from identidade.sessao where usuario_id='${usuario}' and revogada_em is null and encerrada_em is null`,
+    ),
+  );
+
+try {
+  // Conta interna ativa (profissional): estado final do caminho de Acessos.
+  sql(`insert into identidade.configuracao_sistema(id,chave,valor,tipo,rotulo,exposicao)
+values (gen_random_uuid(),'ffcm.acessos.ativo','true','booleano','Prova várias sessões','servidor')
+on conflict (chave) do update set valor='true';`);
+  const criado = await fetch(`${supabaseUrl}/auth/v1/admin/users`, {
+    method: 'POST',
+    headers: {
+      apikey: chaveServico,
+      Authorization: `Bearer ${chaveServico}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      email,
+      password: senha,
+      email_confirm: true,
+      app_metadata: { ffcm_provisionamento_id: operacao },
+    }),
+  }).then(async (r) => ({ status: r.status, json: await r.json() }));
+  assert.equal(criado.status, 200, JSON.stringify(criado.json));
+  const usuario = criado.json.id;
+  sql(`begin;
+insert into public.usuario(id,perfil) values('${usuario}','profissional');
+insert into identidade.concessao_equipe(id,email_cifrado,email_hmac,perfil,metodo,estado,usuario_id,criado_por_usuario_id,motivo_cifrado,vinculada_em)
+ values('${operacao}',${await envelope(email, 'email')},identidade.email_auth_hmac_nativo('${usuario}'),'profissional','interno','vinculada','${usuario}','${pessoa(1)}',${await envelope('Prova', 'motivo')},clock_timestamp());
+insert into identidade.acesso_gerenciado(operacao_id,usuario_id,nome_cifrado,email_cifrado,motivo_cifrado,email_hmac,funcao,metodo,estado,concessao_id,criado_por_usuario_id,chave_idempotencia,digest_idempotencia)
+ values('${operacao}','${usuario}',${await envelope('Iara Profissional Fictícia', 'nome')},${await envelope(email, 'email')},${await envelope('Prova', 'motivo')},
+ identidade.email_auth_hmac_nativo('${usuario}'),'profissional','interno','ativo','${operacao}','${pessoa(1)}','e2e-varias-${operacao}','${'v'.repeat(43)}');
+commit;`);
+
+  // 1. Duas abas do mesmo navegador e outro aparelho.
+  const a1 = await entrar(fluxo('A'));
+  const a2 = await entrar(fluxo('Q'), a1.cookies);
+  const daPrimeira = [...a1.cookies.keys()];
+  assert.deepEqual(
+    a2.expirados.filter((n) => daPrimeira.includes(n)),
+    [],
+    'a segunda entrada expirou o cookie da primeira aba',
+  );
+  const b = await entrar(fluxo('B'));
+  assert.equal(new Set([a1.sessionId, a2.sessionId, b.sessionId]).size, 3);
+  assert.equal(vigentes(usuario), 3);
+  const [abaA1, abaA2] = await aparelho(a1, a2);
+  const [abaB] = await aparelho(b);
+  await dentro(abaA1, 'A1');
+  await dentro(abaA2, 'A2');
+  await dentro(abaB, 'B');
+  console.log(
+    '1. duas abas do mesmo navegador (a 2ª entrada não expira o cookie da 1ª) e outro aparelho: as três em "Seu dia"',
+  );
+
+  // 2. A1 sai pela rota real; só ela cai.
+  const negativa = await pedirAuth(
+    '/api/sessao/sair',
+    {
+      Cookie: [...a1.cookies].map(([n, v]) => `${n}=${v}`).join('; '),
+      'x-fluxo': a1.fluxo,
+      'x-sessao': b.sessionId,
+    },
+    {},
+  );
+  assert.equal(negativa.status, 401, 'o cookie de A1 não encerra a sessão de B');
+  await dentro(abaB, 'B depois da tentativa de A1 encerrar B');
+  const saida = await pedirAuth(
+    '/api/sessao/sair',
+    {
+      Cookie: [...a1.cookies].map(([n, v]) => `${n}=${v}`).join('; '),
+      'x-fluxo': a1.fluxo,
+      'x-sessao': a1.sessionId,
+    },
+    {},
+  );
+  assert.equal(saida.status, 200, JSON.stringify(saida.json));
+  await fora(abaA1, 'A1 depois de sair');
+  await dentro(abaA2, 'A2 depois de A1 sair');
+  await dentro(abaB, 'B depois de A1 sair');
+  assert.equal(vigentes(usuario), 2);
+  console.log(
+    '2. A1 sai: só A1 volta à entrada; A2 (mesmo navegador) e B seguem. O cookie de A1 não encerra B (401)',
+  );
+
+  // 3. Teto de cinco: com A2 e B vigentes, mais quatro entradas → seis → A2 (a mais antiga) sai.
+  const novas = [];
+  for (const letra of ['C', 'D', 'E', 'F']) novas.push(await entrar(fluxo(letra)));
+  assert.equal(vigentes(usuario), 5);
+  assert.equal(
+    sql(
+      `select encerrada_em is not null from identidade.sessao where session_id='${a2.sessionId}'`,
+    ),
+    't',
+  );
+  assert.equal(
+    sql(
+      `select count(*) from auditoria.evento where acao='encerrar_sessao_excedente' and ator_usuario_id='${usuario}' and objeto_id='${a2.sessionId}'`,
+    ),
+    '1',
+  );
+  await fora(abaA2, 'A2 depois do teto');
+  await dentro(abaB, 'B depois do teto');
+  console.log(
+    '3. teto: na sexta sessão vigente a mais antiga (A2) é encerrada e auditada; B segue e restam 5',
+  );
+
+  // 4. A Administradora revoga a conta: B e C caem no pedido seguinte.
+  const [abaC] = await aparelho(novas[0]);
+  await dentro(abaC, 'C antes da revogação');
+  const admin = await criarSessaoFicticia({ supabaseUrl, anon, segredoJwt }, 1, {
+    fluxo: fluxo('Z'),
+  });
+  const revogada = await fetch(`${origem}/api/acessos/operacoes/${operacao}`, {
+    method: 'POST',
+    headers: {
+      Cookie: admin.cabecalhoCookie,
+      'X-Sessao': sessao(1),
+      'X-Fluxo': fluxo('Z'),
+      Origin: origem,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ acao: 'revogar', motivo: 'Desligamento fictício da prova' }),
+  }).then(async (r) => ({ status: r.status, json: await r.json().catch(() => null) }));
+  assert.equal(revogada.status, 200, JSON.stringify(revogada.json));
+  assert.equal(revogada.json.dados.estado, 'revogado');
+  await fora(abaB, 'B depois da revogação');
+  await fora(abaC, 'C depois da revogação');
+  assert.equal(vigentes(usuario), 0);
+  console.log('4. revogação da conta: B e C (aparelhos diferentes) caem no pedido seguinte');
+
+  // Trilha: cada entrada, a saída e o encerramento pelo teto ficaram auditados.
+  const trilha = sql(
+    `select string_agg(acao||':'||n, ',' order by acao) from (select acao, count(*) n from auditoria.evento
+     where ator_usuario_id='${usuario}' and acao in ('admitir_sessao_gerenciada','encerrar_sessao_nativa','encerrar_sessao_excedente')
+     group by acao) x`,
+  );
+  assert.equal(
+    trilha,
+    'admitir_sessao_gerenciada:7,encerrar_sessao_excedente:1,encerrar_sessao_nativa:1',
+  );
+  console.log(`   trilha de auditoria da conta: ${trilha}`);
+} finally {
+  await navegador.close();
+}
+console.log('varias-sessoes: ok');

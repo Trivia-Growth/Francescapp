@@ -13,11 +13,21 @@ import {
 } from '../../../../supabase/functions/_shared/configuracao.ts';
 import {
   cookiesDaSessao,
+  expiracaoDaSessaoNoCookie,
   lerTokensDoCookie,
   nomeCookieSessao,
   sessaoVencendoNoCookie,
 } from './sessao-cookie.ts';
 import { tokenLocalLigado } from './token-acesso-local.ts';
+
+/**
+ * Teto, em bytes (`nome=valor; `), das sessões que um navegador guarda ao mesmo tempo, somando a
+ * da aba que acabou de entrar. Com sessões de ~4,7 KB cabem duas abas entradas; com sessões
+ * menores, mais. Fica bem abaixo dos ~14 KB que ainda funcionavam em 22/11/2026 (três sessões) e
+ * dos 18.920 bytes que derrubaram a origem: a aba entrando enquanto outra está no meio de uma
+ * entrada ainda acrescenta o verificador PKCE, e o perfil Google pode crescer.
+ */
+export const ORCAMENTO_SESSOES_NAVEGADOR_BYTES = 10_240;
 
 /** Só rejeições de credenciais são 401; falhas desconhecidas permanecem indisponíveis. */
 export function credencialAuthRejeitada(erro: { name: string; status?: number }): boolean {
@@ -164,28 +174,52 @@ export function criarContextoAuthNativo(
     },
   });
   /**
-   * Cookies de sessão já estabelecidos no navegador que pertencem a OUTRO fluxo.
+   * Cookies de sessão de OUTRAS abas deste navegador que não cabem mais no orçamento.
    *
-   * O nome do cookie carrega o fluxo (`ffcm-auth-<fluxo>`), então cada entrada bem-sucedida
-   * grava um nome inédito e **nunca** sobrescreve o anterior. Sem expiração explícita eles
-   * ficam 400 dias no navegador, somando cerca de 4,6 KB por entrada. Na quarta entrada o
-   * cabeçalho `Cookie` passa do limite da plataforma e TODA requisição à origem — inclusive
-   * a página estática — volta `HTTP 400` antes de chegar a esta função. O navegador fica
-   * inutilizável para o aplicativo e não há como se recuperar de dentro dele: a limpeza tem
-   * de ser manual, nas configurações do Chrome. Observado em 22/11/2026 com oito cookies
-   * (18.920 bytes) em `ffcmapp.netlify.app`.
+   * O nome do cookie carrega o fluxo (`ffcm-auth-<fluxo>`), e cada aba entra com o seu: uma
+   * entrada nova nunca sobrescreve a sessão de outra aba. Sem limite, porém, eles ficam 400 dias
+   * no navegador, somando cerca de 4,6 KB por entrada. Na quarta entrada o cabeçalho `Cookie`
+   * passou do limite da plataforma e TODA requisição à origem — inclusive a página estática —
+   * voltou `HTTP 400` antes de chegar a esta função. O navegador fica inutilizável para o
+   * aplicativo e não há como se recuperar de dentro dele: a limpeza tem de ser manual, nas
+   * configurações do Chrome. Observado em 22/11/2026 com oito cookies (18.920 bytes) em
+   * `ffcmapp.netlify.app`.
+   *
+   * Até 07/12/2026 toda entrada expirava as sessões das outras abas (uma sessão por navegador).
+   * Desde então (change `varias-sessoes`), as outras abas continuam enquanto o total das sessões
+   * do navegador, com a nova, couber em `ORCAMENTO_SESSOES_NAVEGADOR_BYTES`. Ficam as que
+   * renovaram por último; a mais antiga sai primeiro, e a ilegível sai sempre.
    *
    * O `-code-verifier` de outro fluxo é preservado: ele pertence a uma entrada ainda em
    * andamento, dura dez minutos e some sozinho. O cookie do próprio fluxo também fica de
    * fora, porque é o que está sendo gravado agora.
    */
-  function sessoesDeOutrosFluxos(): string[] {
-    const nomes: string[] = [];
+  async function sessoesDeOutrosFluxosForaDoOrcamento(): Promise<string[]> {
+    const tamanho = (nomes: readonly string[]) =>
+      nomes.reduce((total, nome) => total + nome.length + (cookies.get(nome)?.length ?? 0) + 2, 0);
+    const porFluxo = new Map<string, string[]>();
+    const doAtual: string[] = [];
     for (const nome of cookies.keys()) {
       const parte = /^ffcm-auth-([A-Za-z0-9_-]{22})(\.\d+)?$/.exec(nome);
-      if (parte?.[1] && parte[1] !== fluxo) nomes.push(nome);
+      if (!parte?.[1]) continue;
+      if (parte[1] === fluxo) doAtual.push(nome);
+      else porFluxo.set(parte[1], [...(porFluxo.get(parte[1]) ?? []), nome]);
     }
-    return nomes;
+    const outros = await Promise.all(
+      Array.from(porFluxo, async ([outro, nomes]) => ({
+        nomes,
+        tamanho: tamanho(nomes),
+        expiraEm: await expiracaoDaSessaoNoCookie(cookies, `ffcm-auth-${outro}`),
+      })),
+    );
+    outros.sort((a, b) => (b.expiraEm ?? 0) - (a.expiraEm ?? 0));
+    let usado = tamanho(doAtual);
+    const expirar: string[] = [];
+    for (const { nomes, tamanho: bytes, expiraEm } of outros) {
+      if (expiraEm !== null && usado + bytes <= ORCAMENTO_SESSOES_NAVEGADOR_BYTES) usado += bytes;
+      else expirar.push(...nomes);
+    }
+    return expirar;
   }
 
   return {
@@ -221,17 +255,18 @@ export function criarContextoAuthNativo(
       return alteracoes.size > 0;
     },
     /**
-     * Resposta de uma entrada recém-concluída: além dos cookies do SDK, expira as sessões
-     * de fluxos anteriores deste navegador.
+     * Resposta de uma entrada recém-concluída: além dos cookies do SDK, expira as sessões de
+     * outras abas deste navegador que passam do orçamento (`sessoesDeOutrosFluxosForaDoOrcamento`).
      *
-     * Consequência deliberada: um navegador passa a guardar uma sessão por vez. Entrar de
-     * novo numa segunda aba encerra a sessão da primeira *neste aparelho* — o registro no
-     * banco não é afetado. Entradas concorrentes continuam intactas: o cookie de um fluxo
-     * que ainda não terminou não está neste pedido, portanto não é alcançado aqui.
+     * As outras abas que cabem continuam entradas (várias sessões por conta, 07/12/2026). A aba
+     * cuja sessão sai do navegador passa a receber 401 e volta à entrada; o registro dela no banco
+     * continua até sair, vencer ou ser encerrado pelo teto de sessões da conta. Entradas
+     * concorrentes continuam intactas: o cookie de um fluxo que ainda não terminou não está neste
+     * pedido, portanto não é alcançado aqui.
      */
-    responderSessaoNova(resposta: Response): Response {
+    async responderSessaoNova(resposta: Response): Promise<Response> {
       const comCookies = this.responder(resposta);
-      for (const nome of sessoesDeOutrosFluxos())
+      for (const nome of await sessoesDeOutrosFluxosForaDoOrcamento())
         comCookies.headers.append(
           'Set-Cookie',
           serializeCookieHeader(nome, '', {

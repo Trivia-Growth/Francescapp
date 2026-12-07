@@ -61,6 +61,15 @@ export async function sessaoVencendoNoCookie(
   return typeof expira !== 'number' || expira - agoraSegundos < MARGEM_SESSAO_VENCENDO_SEGUNDOS;
 }
 
+/** `expires_at` da sessão gravada no cookie (o da última renovação), ou `null` se ilegível. */
+export async function expiracaoDaSessaoNoCookie(
+  cookies: ReadonlyMap<string, string>,
+  nome: string,
+): Promise<number | null> {
+  const expira = (await lerSessaoDoCookie(cookies, nome))?.expires_at;
+  return typeof expira === 'number' && Number.isFinite(expira) ? expira : null;
+}
+
 async function lerSessaoDoCookie(
   cookies: ReadonlyMap<string, string>,
   nome: string,

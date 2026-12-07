@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { createChunks, stringToBase64URL } from '@supabase/ssr';
 import auth from '../../auth.ts';
+import { ORCAMENTO_SESSOES_NAVEGADOR_BYTES } from './cliente.ts';
 
 /** O nome do cookie de sessão carrega o fluxo (`ffcm-auth-<fluxo>`), e cada entrada
  * bem-sucedida grava um nome inédito. Sem expirar os anteriores, cada entrada deixava para
@@ -9,6 +11,9 @@ import auth from '../../auth.ts';
  * Esse estado não se recupera sozinho: o 400 acontece na borda, antes de qualquer função
  * nossa, então nem a entrada seguinte consegue limpar nada. A única saída é apagar os
  * cookies à mão no navegador. Observado em 22/11/2026 com oito cookies (18.920 bytes).
+ *
+ * Desde 07/12/2026 (várias sessões por conta) a entrada nova não expira mais as sessões das
+ * outras abas: só as que passam do orçamento do navegador, das mais antigas para as mais novas.
  *
  * Dados fictícios. */
 
@@ -85,7 +90,53 @@ function expirado(cookies: string[], nome: string): boolean {
   );
 }
 
-it('expira a sessão deixada por uma entrada anterior do mesmo navegador', async () => {
+/** Cookie de sessão de outra aba no formato do `@supabase/ssr`, com `expires_at` próprio e o
+ * tamanho de uma sessão real (~4,6 KB, em dois pedaços). */
+function sessaoDeOutraAba(f: string, expiraEm: number, tamanho = 4_600): string {
+  const sessao = { access_token: 'a'.repeat(tamanho), refresh_token: 'r', expires_at: expiraEm };
+  return createChunks(`ffcm-auth-${f}`, `base64-${stringToBase64URL(JSON.stringify(sessao))}`)
+    .map(({ name, value }) => `${name}=${value}`)
+    .join('; ');
+}
+
+it('mantém a sessão de outra aba do mesmo navegador (duas abas entradas)', async () => {
+  const outra = sessaoDeOutraAba(fluxoAntigo, exp, 3_000);
+  const cookies = await entrar(outra);
+  for (const par of outra.split('; '))
+    expect(expirado(cookies, par.slice(0, par.indexOf('=')))).toBe(false);
+});
+
+it('fora do orçamento, expira a sessão mais antiga e mantém a que renovou por último', async () => {
+  const fluxoRecente = 'DDDDDDDDDDDDDDDDDDDDDD';
+  const antiga = sessaoDeOutraAba(fluxoAntigo, exp - 3_000);
+  const recente = sessaoDeOutraAba(fluxoRecente, exp - 60);
+  // As duas juntas, mais a nova, não cabem; uma delas cabe.
+  expect(antiga.length + recente.length).toBeGreaterThan(ORCAMENTO_SESSOES_NAVEGADOR_BYTES - 2_000);
+  const cookies = await entrar(`${antiga}; ${recente}`);
+  for (const par of antiga.split('; '))
+    expect(expirado(cookies, par.slice(0, par.indexOf('=')))).toBe(true);
+  for (const par of recente.split('; '))
+    expect(expirado(cookies, par.slice(0, par.indexOf('=')))).toBe(false);
+});
+
+it('nunca passa do orçamento, mesmo com muitas sessões acumuladas por versões anteriores', async () => {
+  const fluxos = ['FFFFFFFFFFFFFFFFFFFFFF', 'GGGGGGGGGGGGGGGGGGGGGG', 'HHHHHHHHHHHHHHHHHHHHHH'];
+  const outras = fluxos.map((f, i) => sessaoDeOutraAba(f, exp - i * 100));
+  const cookies = await entrar(outras.join('; '));
+  const mantidos = outras
+    .flatMap((o) => o.split('; '))
+    .filter((par) => !expirado(cookies, par.slice(0, par.indexOf('='))));
+  const doAtual = cookies
+    .filter((c) => c.startsWith(`ffcm-auth-${fluxo}`))
+    .map((c) => c.split(';')[0] ?? '');
+  const total = [...mantidos, ...doAtual].reduce((t, par) => t + par.length + 2, 0);
+  expect(total).toBeLessThanOrEqual(ORCAMENTO_SESSOES_NAVEGADOR_BYTES);
+  // A que renovou por último (primeiro fluxo) é a que fica.
+  expect(mantidos.every((par) => par.startsWith(`ffcm-auth-${fluxos[0]}`))).toBe(true);
+  expect(mantidos.length).toBeGreaterThan(0);
+});
+
+it('expira a sessão ilegível de outra aba', async () => {
   const cookies = await entrar(
     `ffcm-auth-${fluxoAntigo}.0=base64-ficticio-parte-0; ffcm-auth-${fluxoAntigo}.1=base64-ficticio-parte-1`,
   );

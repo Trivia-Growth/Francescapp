@@ -165,7 +165,7 @@ export async function concluirGoogleNativo(request: Request, fonte: FonteDeConfi
       normalizada.data.session.provider_refresh_token
     )
       return falha(fluxo);
-    return contexto.responderSessaoNova(
+    return await contexto.responderSessaoNova(
       new Response(null, { status: 303, headers: { Location: `/?fluxo=${fluxo}#` } }),
     );
   } catch {
