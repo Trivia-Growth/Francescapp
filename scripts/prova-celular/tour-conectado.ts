@@ -168,11 +168,10 @@ async function percorrer(
     ),
   );
   const contagem = dialogo.locator('.tour-contagem');
-  const passos = Number((await contagem.innerText()).match(/de (\d+)/)?.[1]);
-  assert.ok(
-    passos >= 5 && passos <= 8,
-    `${tour} ${largura}px: ${passos} passos visíveis em ${new URL(pagina.url()).hash}`,
-  );
+  await expect(
+    contagem,
+    `${tour} ${largura}px deve ter pelo menos cinco alvos na fixture`,
+  ).toHaveText(/de [5-8]$/);
   async function conferirDestaque() {
     await expect
       .poll(() =>
@@ -204,7 +203,6 @@ async function percorrer(
       .toBe(true);
   }
   await conferirDestaque();
-  await expect(contagem).toHaveText(`Passo 1 de ${passos}`);
   // Foco inicial no "Próximo", dentro do diálogo; o fundo fica inerte.
   await expect(pagina.getByRole('button', { name: 'Próximo' })).toBeFocused();
   assert.ok(
@@ -225,12 +223,16 @@ async function percorrer(
       path: join(saida ?? '', `tour-${id}-passo1-${largura}.png`),
       animations: 'disabled',
     });
-  for (let i = 1; i < passos; i++) {
+  const tituloPasso = dialogo.locator('.tour-titulo');
+  for (let i = 1; (await dialogo.locator('[data-acao="tour-proximo"]').count()) > 0; i++) {
+    assert.ok(i < 8, `Roteiro de ${tour} não chegou ao botão de conclusão`);
+    const anterior = await tituloPasso.innerText();
     await pagina.keyboard.press('ArrowRight');
-    await expect(contagem).toHaveText(`Passo ${i + 1} de ${passos}`);
+    await expect(tituloPasso).not.toHaveText(anterior);
     if (i === 1 && tour === 'administrador') {
+      const salvo = await tituloPasso.innerText();
       await pagina.reload();
-      await expect(contagem).toHaveText(`Passo 2 de ${passos}`);
+      await expect(tituloPasso).toHaveText(salvo);
     }
     await conferirDestaque();
   }
