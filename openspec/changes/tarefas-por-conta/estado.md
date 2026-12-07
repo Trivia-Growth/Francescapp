@@ -27,6 +27,8 @@ As tarefas 1 a 4 estão concluídas (inclusive a conversão sem texto, 3b). Falt
   - C: revogação, grants e imutabilidade.
   - D: a Administradora lê com auditoria e não grava (corpo e RLS); a profissional segue lendo; Família e Financeiro são recusados; o envelope antigo fica intocado.
 
+- Revisão do diff de correções (ead9f44e): PASS. Ajustes feitos depois dela: cenário da conversão no spec delta e mensagem neutra quando a atribuição pós-conversão falha (a conversão pode ter voltado como repetição). Registrado: cada abertura da conversão faz uma consulta auditada de responsáveis; o contrato estrito da conversão exige front e borda no mesmo lote do release.
+
 ## Próximo passo
 
 - Ativação (tarefa 5): `verificar:pr`, `verificar:ativacao`, pr-pronto e CI.

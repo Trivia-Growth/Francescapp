@@ -26,6 +26,10 @@ O responsável da tarefa SHALL ser uma conta ativa da equipe com vínculo vigent
 - **WHEN** uma tarefa criada antes da mudança é exibida
 - **THEN** o texto do responsável aparece como foi escrito, até que o CM ou a Administradora atribua uma conta
 
+#### Scenario: Conversão de registro em tarefa sem responsável em texto
+- **WHEN** um registro do Diário ou uma ocorrência do turno é convertido em tarefa
+- **THEN** a tarefa nova não grava responsável em texto; se quem converte gere o caso, pode escolher opcionalmente uma conta elegível, atribuída logo após a conversão; senão, a tarefa nasce sem responsável
+
 #### Scenario: Administradora lê e atribui
 - **WHEN** a Administradora abre a seção Tarefas de um caso
 - **THEN** ela lê as tarefas com a leitura auditada e pode atribuir o responsável, sem criar nem editar o conteúdo

@@ -51,9 +51,11 @@ export async function atribuirNaConversao(
     await portas.atribuir(tarefaId, responsavelId);
     return null;
   } catch (erro) {
+    // A conversão pode ter voltado como repetição de outra tarefa: a mensagem não afirma que a
+    // tarefa ficou sem responsável, só manda conferir.
     return erro instanceof FalhaApi && erro.codigo === 'responsavel_invalido'
-      ? 'Tarefa criada. A conta escolhida não pode ser responsável agora; atribua na seção Tarefas.'
-      : 'Tarefa criada sem responsável. Atribua o responsável na seção Tarefas.';
+      ? 'Conversão registrada. A conta escolhida não pode ser responsável agora; confira na seção Tarefas.'
+      : 'Conversão registrada, mas o responsável não foi confirmado. Confira na seção Tarefas.';
   }
 }
 
