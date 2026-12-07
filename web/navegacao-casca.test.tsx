@@ -233,6 +233,26 @@ it('cada item da lateral leva a um destino próprio, sem atalhos "Escolher caso 
   expect(new Set(ids).size).toBe(ids.length);
 });
 
+// Um nome só por audiência: a família lê "Relatório do mês" na lateral, como na ficha; a equipe,
+// "Relatório à família" (pela busca, já que a lateral não repete as seções do caso).
+it('a família vê o relatório como "Relatório do mês" na lateral', () => {
+  montar(
+    {
+      familia: true,
+      perfil: 'Familiar',
+      entradaFamiliar: 'escolher',
+      pessoa: 'Pessoa fictícia',
+      caso: { id, secoes: ['dados', 'diario', 'relatorio-mensal'], secao: 'diario' },
+    },
+    1440,
+  );
+  const nav = within(screen.getByRole('navigation', { name: 'Navegação principal' }));
+  expect(nav.getByRole('link', { name: 'Relatório do mês' }).getAttribute('href')).toBe(
+    `#paciente/${id}/relatorio-mensal`,
+  );
+  expect(nav.queryByRole('link', { name: /^Relatório (mensal|à família)$/ })).toBeNull();
+});
+
 it.each([390, 1440])(
   'o perfil financeiro recebe só destinos sem conteúdo clínico a %s px',
   (largura) => {

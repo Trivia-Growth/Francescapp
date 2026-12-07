@@ -55,6 +55,7 @@ import type { CatalogoEquipe } from './selecao-profissional.js';
 import { correspondeBuscaPacienteLocal } from './busca-pacientes-local.js';
 import {
   ACESSO_NEGADO_SECAO,
+  destinosPrimarios,
   hashFicha,
   lerRotaFicha,
   secaoConhecidaDaFicha,
@@ -2985,29 +2986,6 @@ function secoesDaFicha(
     },
   });
   return secoes;
-}
-
-/** Abas fixas da ficha da equipe (item 34, problema 8): a única navegação do caso. Cada
- * perfil só vê as que já recebe em `secoesDaFicha`; o restante fica em "Mais", agrupado por
- * tarefa. Tarefas fica logo depois de Pendências (atribuição por conta, 07/12/2026).
- *
- * Família não tem "Visão do caso" e sua lista é curta: sem "visao" como âncora, a ficha usa
- * a faixa única (`ficha-paciente.ts` cai nela quando nenhum id de `primarias` bate). */
-const abasFixasDaFicha = [
-  'visao',
-  'diario',
-  'plano',
-  'pendencias',
-  'tarefas',
-  'documentos',
-  'linha-tempo',
-  'meu-turno',
-] as const;
-
-function destinosPrimarios(secoes: SecaoFicha[]): string[] {
-  const disponiveis = new Set(secoes.map((secao) => secao.id));
-  if (!disponiveis.has('visao')) return [];
-  return abasFixasDaFicha.filter((id) => disponiveis.has(id));
 }
 
 /** Seção mostrada quando a recusa foi anunciada: escolher outra retira o aviso. */

@@ -46,5 +46,6 @@ As tarefas 1.1 e 1.2 estão concluídas. Próximo passo: aceite do solicitante n
 ## Decisões e pendências
 
 - A bancada `jornadas-lateral-conectada.sh` estava desatualizada em relação à assinatura do proxy em `servidor-local.ts`. Foi corrigida e passou a aceitar `FFCM_JORNADAS_ROTEIRO`.
-- **Pendente de decisão:** a família mantém "Relatório mensal" na lateral e "Relatório do mês" na ficha.
+- **Ajustes da coordenação (tarefa 1.3):** a família lê "Relatório do mês" na lateral e na ficha (teste em `navegacao-casca.test.tsx`). As abas fixas por perfil foram para `destinosPrimarios` em `web/ficha-paciente.ts`, com teste por perfil: profissional; Administradora com e sem Tarefas; família sem abas fixas.
+- **Dependência do #300:** em 07/12/2026 o #300 (tarefas por conta) ainda não está na `main`. Ele acrescenta a seção `tarefas` para o administrador em `secoesDaFicha`, e a aba Tarefas aparece logo depois de Pendências sem outra mudança. Ao integrar, atualizar a lista do administrador em `web/ficha-integrada.test.ts`.
 - **Limitação observada:** a 390 px cabem cerca de três abas antes do esmaecido. As demais aparecem pela rolagem lateral.

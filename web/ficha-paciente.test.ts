@@ -6,6 +6,7 @@ import type { Ficha } from './ficha-paciente.js';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { aguardarConfirmacao } from './confirmacao-prova.js';
 import {
+  destinosPrimarios,
   hashFicha,
   iniciais,
   lerRotaFicha,
@@ -543,4 +544,56 @@ it('uma Ficha de leitura mantém Plano e Diário no índice sem anunciar escrita
   expect(aba('diario')).toBeTruthy();
   expect(aba('plano')).toBeTruthy();
   expect(aba('documentos')).toBeTruthy();
+});
+
+// Item 34, problema 8: abas fixas por perfil vêm só do que a audiência entrega. A Administradora
+// ganha Tarefas, logo depois de Pendências, assim que recebe a seção (atribuição por conta, #300).
+it.each([
+  {
+    perfil: 'profissional',
+    secoes: [
+      'visao',
+      'diario',
+      'plano',
+      'pendencias',
+      'tarefas',
+      'documentos',
+      'linha-tempo',
+      'meu-turno',
+      'rede',
+    ],
+    abas: [
+      'visao',
+      'diario',
+      'plano',
+      'pendencias',
+      'tarefas',
+      'documentos',
+      'linha-tempo',
+      'meu-turno',
+    ],
+  },
+  {
+    perfil: 'administrador com Tarefas',
+    secoes: [
+      'visao',
+      'linha-tempo',
+      'diario',
+      'plano',
+      'tarefas',
+      'execucao-cuidado',
+      'cadastro',
+      'pendencias',
+      'documentos',
+    ],
+    abas: ['visao', 'diario', 'plano', 'pendencias', 'tarefas', 'documentos', 'linha-tempo'],
+  },
+  {
+    perfil: 'administrador sem Tarefas',
+    secoes: ['visao', 'diario', 'plano', 'pendencias', 'documentos', 'linha-tempo', 'cadastro'],
+    abas: ['visao', 'diario', 'plano', 'pendencias', 'documentos', 'linha-tempo'],
+  },
+  { perfil: 'família', secoes: ['dados', 'diario', 'documentos'], abas: [] },
+])('abas fixas da ficha para $perfil', ({ secoes, abas }) => {
+  expect(destinosPrimarios(secoes.map((id) => ({ id })))).toEqual(abas);
 });

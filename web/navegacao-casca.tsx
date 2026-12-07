@@ -780,8 +780,8 @@ export function NavegacaoCasca({
       ? lista.flatMap(({ id, rotulo, Icone }) => {
           if (!caso.secoes.includes(id) || (familia && id === 'meu-turno')) return [];
           const hash = destinoDaFicha(caso.id, id);
-          // A família conserva o rótulo de sempre (item 34: navegação da família sem mudança).
-          const nome = familia && id === 'relatorio-mensal' ? 'Relatório mensal' : rotulo;
+          // Um nome só por audiência: a família lê "Relatório do mês", como na própria ficha.
+          const nome = familia && id === 'relatorio-mensal' ? 'Relatório do mês' : rotulo;
           return hash
             ? [{ id, rotulo: nome, Icone, hash, ativo: caso.secao === id, contextual: !familia }]
             : [];

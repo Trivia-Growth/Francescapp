@@ -8,7 +8,7 @@ Item 34, problema 8 da avaliação de usabilidade de 12/2026. A ficha do caso ti
 - Sai o seletor "Seções · …". "Mais" mostra a seção aberta ali ("Mais · Rede de cuidado"), abre sobre o conteúdo e fecha com Esc, toque fora ou escolha.
 - No celular, a mesma faixa rola de lado, com borda esmaecida e a aba atual trazida à vista; "Mais" fica fixo à direita.
 - A lateral global e a gaveta "Mais" do app deixam de repetir as seções do caso para a equipe. A busca do topo continua achando-as.
-- Um nome só para o relatório da equipe: "Relatório à família" (aba, título do painel, lembretes do Seu dia).
+- Um nome só por audiência: "Relatório à família" para a equipe (aba, título do painel, lembretes do Seu dia) e "Relatório do mês" para a família (lateral e ficha).
 
 ## Capabilities
 
@@ -18,4 +18,4 @@ Item 34, problema 8 da avaliação de usabilidade de 12/2026. A ficha do caso ti
 
 ## Impact
 
-Somente interface: `web/ficha.tsx`, `web/main.ts` (abas fixas), `web/navegacao-casca.tsx`, `web/relatorio-mensal.tsx` e estilos. Ids das seções e endereços `#paciente/<id>/<seção>` não mudam; autorização, audiência por perfil, tela única da ficha e leituras sob demanda ficam intactas. Família sem mudança (decisão da coordenação de 07/12/2026).
+Somente interface: `web/ficha.tsx`, `web/main.ts` (abas fixas), `web/navegacao-casca.tsx`, `web/relatorio-mensal.tsx` e estilos. Ids das seções e endereços `#paciente/<id>/<seção>` não mudam; autorização, audiência por perfil, tela única da ficha e leituras sob demanda ficam intactas. Família sem mudança de navegação (decisão da coordenação de 07/12/2026), só o rótulo do relatório na lateral.
