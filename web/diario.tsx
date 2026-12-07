@@ -1165,6 +1165,8 @@ export function TelaDiario({
   const pendenteTopoFamiliarRef = useRef(false);
   const salvandoTopoFamiliarRef = useRef(false);
   const envelopeEditorRef = useRef<HTMLDivElement>(null);
+  const confirmacaoMensagemRef = useRef<HTMLParagraphElement>(null);
+  const focarConfirmacaoMensagem = useRef(false);
   const primeiraTrocaFamiliarRef = useRef(true);
   const focoInicialEvolucao = useRef(focarEvolucao);
   // Uma reconsulta em segundo plano mantém a lista e os editores abertos.
@@ -1265,6 +1267,7 @@ export function TelaDiario({
   };
 
   function aoConcluirEdicaoPrincipal(aviso: string) {
+    focarConfirmacaoMensagem.current = solicitarRetorno && editorFamiliar.tipo === 'novo';
     flushSync(() => {
       definirMensagemTopo(aviso);
       if (ehFamilia) definirEditorFamiliar({ tipo: 'novo' });
@@ -1292,6 +1295,13 @@ export function TelaDiario({
   useEffect(() => {
     if (primeiraTrocaFamiliarRef.current) {
       primeiraTrocaFamiliarRef.current = false;
+      return;
+    }
+    if (focarConfirmacaoMensagem.current) {
+      focarConfirmacaoMensagem.current = false;
+      const confirmacao = confirmacaoMensagemRef.current;
+      confirmacao?.focus({ preventScroll: true });
+      confirmacao?.scrollIntoView?.({ block: 'center' });
       return;
     }
     const no = envelopeEditorRef.current?.querySelector<HTMLElement>('input, textarea');
@@ -1401,7 +1411,9 @@ export function TelaDiario({
       </p>
       {mensagemTopo ? (
         // biome-ignore lint/a11y/useSemanticElements: idem.
-        <p role="status">{mensagemTopo}</p>
+        <p ref={confirmacaoMensagemRef} tabIndex={-1} role="status">
+          {mensagemTopo}
+        </p>
       ) : null}
       {!ehFamilia && contato ? (
         <div>
