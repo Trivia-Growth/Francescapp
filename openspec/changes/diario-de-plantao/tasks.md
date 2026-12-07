@@ -421,3 +421,10 @@ testes); `pnpm run verificar:celular` (14 cenários); `pnpm run verificar:rapido
   e `turno-execucao-projecao.ts` são de outra frente e não foram tocados.
 - As provas aqui são locais e com dublês de Auth/Vault. Nenhuma migração foi aplicada
   remotamente e nenhuma flag foi ligada.
+
+## 10. Diário da AT — F3 (item 37)
+
+- [ ] 10.1 Registrar a origem da abertura sem escala e oferecer as respostas textuais da ficha, com prova SQL de autorização e ensaio da migração.
+- [ ] 10.2 Entregar o formulário na ordem do papel, chips do catálogo, múltiplas pendências, rascunho automático e atalho do turno próprio, com testes afetados.
+- [ ] 10.3 Demonstrar a jornada conectada e registrar capturas a 390 e 1440 px. Fazer revisão independente de padrões e aderência ao requisito, corrigir achados e acompanhar CI.
+- [ ] 10.4 Executar o roteiro de ativação, registrar a evidência e tirar o PR de draft via script do projeto.

@@ -3,34 +3,38 @@
 ## Purpose
 
 Dar ao Acompanhante Terapêutico e à enfermagem a ficha de plantão que já usam em papel
-como superfície única de registro, gravando em cada tabela canônica existente, e
+como superfície única de registro, com respostas próprias para o diário narrativo, e
 apresentar o consolidado diário nesse mesmo formato. O sistema registra o que pessoas
 identificadas observaram e executaram; não produz diagnóstico, gravidade, risco nem
 decisão clínica.
 
 ## ADDED Requirements
 
-### Requirement: FR-073 — Registrar o plantão por uma ficha única que grava nas tabelas canônicas existentes
+### Requirement: FR-073 — Registrar o plantão por uma ficha única
 
-**Fase de origem**: Evolução.
+**Fase de origem**: Evolução. **Recorte aprovado em 07/12/2026**: Diário da AT (F3).
 
-O produto SHALL oferecer ao profissional do turno aberto uma ficha de plantão única que
-reúne os campos do Diário de acompanhamento. Cada campo SHALL ser persistido na tabela
-canônica já existente para o seu conteúdo, sem criar armazenamento paralelo para
-alimentação, medicação ou intercorrência. A submissão SHALL ser atômica: ou todos os
-registros da ficha são gravados, ou nenhum é.
+A ficha SHALL apresentar Paciente, Data, Profissional, Plantão (diurno/noturno),
+Estado emocional, Rotina, Atividades, Alimentação, Medicação, Intercorrências,
+Observações e Pendências na ordem do modelo inicial, com Encaminhamentos opcional.
+A submissão SHALL ser atômica, com autoria e vínculo ao turno e ao caso.
 
-#### Scenario: Ficha preenchida grava em cada tabela canônica
-- **WHEN** profissional com vínculo ativo e turno aberto envia ficha fictícia com rotina, alimentação, medicação administrada e intercorrência
-- **THEN** cada conteúdo é persistido na sua tabela canônica, vinculado ao turno, ao caso e ao autor identificado, sem criar cópia em outra tabela
+#### Scenario: A AT escreve o diário sem prescrição cadastrada
+- **WHEN** profissional vinculada abre o seu plantão e escreve Rotina, Alimentação, Medicação e Intercorrências
+- **THEN** os textos são gravados como respostas cifradas e versionadas da ficha, sem exigir prescrição ou lançamento de execução do cuidado
+
+#### Scenario: Abertura em caso vinculado sem escala
+- **WHEN** a AT escolhe um caso de seus vínculos e abre seu turno sem escala vigente
+- **THEN** o turno abre com o marcador de origem sem escala e a ficha fica acessível
+- **AND** profissional sem vínculo ativo não consegue abrir turno no caso
 
 #### Scenario: Falha parcial não deixa meia-ficha
 - **WHEN** a gravação de um dos registros da ficha falha
 - **THEN** nenhum registro da ficha é persistido, a interface informa a falha sem sucesso falso e o rascunho permanece recuperável
 
-#### Scenario: Ficha não duplica conteúdo já registrado isoladamente
-- **WHEN** o mesmo turno recebeu antes um registro avulso de refeição e a ficha é enviada em seguida
-- **THEN** a ficha apresenta o registro existente e o retifica por versão quando alterado, sem criar segunda linha para o mesmo evento
+#### Scenario: Registro estruturado anterior permanece íntegro
+- **WHEN** a ficha textual é publicada para plantão com eventos estruturados anteriores
+- **THEN** as anotações do diário não criam, corrigem nem duplicam eventos estruturados
 
 #### Scenario: Ficha sem vínculo ativo é negada
 - **WHEN** pessoa sem vínculo ativo no caso, com acesso revogado ou de perfil familiar envia a ficha, inclusive por acesso direto ao servidor ou ao banco
@@ -45,6 +49,10 @@ autor e no mesmo turno, sob a autorização do caso. O rascunho NÃO SHALL ser a
 como registro publicado nem alcançar a audiência familiar. Toda alteração após a
 publicação SHALL gerar versão nova com motivo e autor, preservando a versão anterior,
 sem sobrescrever nem apagar.
+
+#### Scenario: Edição na ficha salva automaticamente
+- **WHEN** a AT preenche a ficha no celular e pausa a digitação
+- **THEN** a interface salva o rascunho no servidor e sinaliza quando o salvamento foi confirmado
 
 #### Scenario: Rascunho recuperado pelo autor
 - **WHEN** o profissional salva a ficha incompleta e volta à tela depois
@@ -97,6 +105,10 @@ estado emocional SHALL ser tratado como observação declarada, NÃO como medida
 escala validada ou pontuação. O sistema NÃO SHALL derivar desses campos diagnóstico,
 gravidade, risco, tendência ou alerta.
 
+#### Scenario: Seleção por chips
+- **WHEN** o catálogo tem termos ativos
+- **THEN** a profissional pode tocar em um termo para registrar a observação
+
 #### Scenario: Estado emocional registrado como observação declarada
 - **WHEN** o profissional registra o estado emocional observado no plantão fictício
 - **THEN** o registro é persistido com o observador identificado, o instante e o rótulo de observação declarada, sem pontuação, escala ou classificação
@@ -121,6 +133,10 @@ O produto SHALL permitir que o profissional escreva pendências do plantão, com
 instante e situação explícita de aberta ou resolvida. A pendência escrita SHALL ser
 distinguível das pendências derivadas de FR-027/FR-028 em toda superfície. O sistema NÃO
 SHALL fechar pendência escrita por tempo decorrido, consulta ou inferência.
+
+#### Scenario: Mais de uma pendência no mesmo plantão
+- **WHEN** a profissional inclui várias pendências na ficha
+- **THEN** cada texto é registrado como uma pendência distinta e recuperado no rascunho até a publicação
 
 #### Scenario: Pendência escrita registrada
 - **WHEN** o profissional escreve uma pendência fictícia na ficha do plantão
