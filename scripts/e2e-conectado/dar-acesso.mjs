@@ -493,7 +493,18 @@ try {
     assert.deepEqual(erros, []);
     await contexto.close();
   }
-  console.log('D. Financeiro novo (e-mail e senha): conta criada, sem casos');
+  const fabioId = sql(
+    `select usuario_id from identidade.acesso_gerenciado where funcao='financeiro' and estado='aguardando_confirmacao_email' order by criado_em desc limit 1`,
+  );
+  assert.match(fabioId, /^[0-9a-f-]{36}$/);
+  assert.equal(sql(`select perfil from public.usuario where id='${fabioId}'`), 'financeiro');
+  assert.equal(
+    sql(`select count(*) from cadastro.acesso_paciente where usuario_id='${fabioId}'`),
+    '0',
+  );
+  console.log(
+    'D. Financeiro novo (e-mail e senha): conta Financeiro criada no banco, nenhum vínculo de caso',
+  );
 
   // A Ana faz o primeiro acesso (código + senha): o catálogo passa a mostrar o nome dela.
   const anaSessao = await primeiroAcesso(ana.email, 'G'.repeat(22));
@@ -553,7 +564,7 @@ try {
     await expect(dialogo).toHaveCount(0);
     // A área da Administração não existe para o CM: o endereço direto não monta a tela.
     await pagina.goto(`${origem}/#administracao/dar-acesso`);
-    await pagina.waitForTimeout(2_000);
+    await expect(pagina.getByRole('heading', { level: 1 })).toBeVisible();
     await expect(pagina.locator('[data-tela="dar-acesso"]')).toHaveCount(0);
     assert.deepEqual(erros, []);
     await contexto.close();
@@ -573,15 +584,64 @@ try {
   // ── F. Negativas pela API com sessões reais ──
   const fabioSessao = await primeiroAcesso(fabio.email, 'H'.repeat(22));
   const cm = await equipe(2, 'I'.repeat(22));
-  const antes = sql('select count(*) from cadastro.acesso_paciente');
-  const negar = async (rotulo, headers, caminho, corpo) => {
-    const r = await pedir(caminho, headers, corpo);
-    assert.ok(
-      [401, 403, 404].includes(r.status) && r.status !== 200,
-      `${rotulo}: ${r.status} ${JSON.stringify(r.json)}`,
+  const contar = () =>
+    sql(
+      "select (select count(*) from cadastro.acesso_paciente)::text || '/' || (select count(*) from identidade.acesso_gerenciado) || '/' || (select count(*) from identidade.concessao_equipe)",
     );
-    assert.notEqual(r.status, 404, `${rotulo}: esperado 403/401, veio 404`);
-    return r.status;
+  const antes = contar();
+  // 403 exato: a sessão foi reconhecida e a operação recusada (sessão quebrada daria 401).
+  const negar = async (rotulo, headers, caminho, corpo, extra) => {
+    const r = await pedir(caminho, { ...headers, ...(extra ?? {}) }, corpo);
+    assert.equal(r.status, 403, `${rotulo}: ${r.status} ${JSON.stringify(r.json)}`);
+  };
+  // Escritas que o assistente usa: corpo bem formado; o servidor recusa e nada muda no banco.
+  const escritas = async (rotulo, headers, paciente) => {
+    const chave = { 'x-chave-idempotencia': crypto.randomUUID() };
+    await negar(
+      `${rotulo} · criar conta`,
+      headers,
+      '/api/acessos',
+      {
+        operacao_id: crypto.randomUUID(),
+        nome: 'Intrusa Fictícia',
+        email: 'intrusa-dar-acesso@example.test',
+        funcao: 'profissional',
+        metodo: 'interno',
+        senha,
+        motivo: 'x',
+      },
+      chave,
+    );
+    const convite = await pedir(
+      '/api/admin/concessoes-equipe',
+      { ...headers, ...chave },
+      {
+        entrada: {
+          email: 'intrusa2-dar-acesso@example.test',
+          perfil: 'profissional',
+          metodo: 'google_workspace',
+          motivo: 'x',
+        },
+        reserva_id: crypto.randomUUID(),
+        geracao_reserva: 1,
+      },
+    );
+    assert.notEqual(convite.status, 200, `${rotulo} · convite: ${JSON.stringify(convite.json)}`);
+    const vinculoEquipe = await pedir(
+      `/api/pacientes/${paciente}/acessos`,
+      { ...headers, ...chave },
+      {
+        entrada: { usuario_id: pessoa(4), motivo: 'x', acesso_id: crypto.randomUUID() },
+        reserva_id: crypto.randomUUID(),
+        geracao_reserva: 1,
+      },
+    );
+    assert.notEqual(
+      vinculoEquipe.status,
+      200,
+      `${rotulo} · vínculo: ${JSON.stringify(vinculoEquipe.json)}`,
+    );
+    return `${rotulo}: convite ${convite.status}, vínculo ${vinculoEquipe.status}`;
   };
   const vinculo = (paciente) => ({
     paciente_id: paciente,
@@ -589,6 +649,15 @@ try {
     email: helena.email,
     motivo: 'x',
   });
+  // Controles positivos: as mesmas sessões leem o que lhes cabe.
+  assert.equal((await pedir('/api/pacientes?limite=25', anaSessao)).status, 200, 'controle Ana');
+  assert.equal((await pedir('/api/familiar/pacientes', familia)).status, 200, 'controle família');
+  assert.equal(
+    (await pedir(`/api/pacientes/${gabriel}/equipe-catalogo`, cm.headers)).status,
+    200,
+    'controle CM',
+  );
+  const estados = [];
   for (const [rotulo, headers] of [
     ['profissional comum', anaSessao],
     ['financeiro', fabioSessao],
@@ -601,6 +670,7 @@ try {
     );
     await negar(`${rotulo} · acesso da família`, headers, '/api/vinculo-familia', vinculo(gabriel));
     await negar(`${rotulo} · lista de Acessos`, headers, '/api/acessos');
+    estados.push(await escritas(rotulo, headers, gabriel));
   }
   await negar(
     'CM no caso alheio · catálogo',
@@ -609,9 +679,11 @@ try {
   );
   await negar('CM no caso alheio · família', cm.headers, '/api/vinculo-familia', vinculo(marina));
   await negar('CM · lista de Acessos', cm.headers, '/api/acessos');
-  assert.equal(sql('select count(*) from cadastro.acesso_paciente'), antes);
+  estados.push(await escritas('CM no caso alheio', cm.headers, marina));
+  assert.equal(contar(), antes, 'acesso_paciente/acesso_gerenciado/concessao_equipe mudaram');
+  console.log(`   escritas recusadas (status): ${estados.join('; ')}`);
   console.log(
-    'F. negativas: profissional comum, Financeiro e Família recusados no catálogo, no acesso da família e em Acessos; CM recusado no caso alheio e em Acessos; nada mudou',
+    'F. negativas (403 com controles positivos): profissional comum, Financeiro e Família recusados no catálogo, no acesso da família, em Acessos e nas escritas de conta, convite e vínculo; CM recusado no caso alheio e em Acessos; contas, convites e vínculos inalterados',
   );
 } finally {
   await navegador.close();

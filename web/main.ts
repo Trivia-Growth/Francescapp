@@ -3702,6 +3702,7 @@ function encerrarAbertura(): void {
 
 function mostrarAcesso(mensagem = '', tom: 'error' | 'success' | 'neutral' = 'neutral') {
   encerrarAbertura();
+  fecharDarAcessoCm();
   leituraEntradaFamiliar = null;
   marcarEntradaFamiliar();
   ciclo = null;
@@ -4478,8 +4479,12 @@ function sondarGestaoDoCaso(
 }
 
 /** FR-125: o diálogo do CM vive numa raiz própria, fora do Seu dia (que é redesenhado
- *  quando uma mudança de acesso é confirmada). Fecha sozinho se a sessão mudar. */
+ *  quando uma mudança de acesso é confirmada). `sair`, `mostrarAcesso` e a troca de
+ *  identidade em `aplicarSessao` o fecham: os nomes dos casos não ficam sobre a entrada. */
 let arvoreDarAcesso: ReturnType<typeof createRoot> | null = null;
+function fecharDarAcessoCm(): void {
+  arvoreDarAcesso?.render(null);
+}
 async function abrirDarAcessoCm(
   atual: Sessao,
   casos: readonly CasoEscolhido[],
@@ -4493,7 +4498,7 @@ async function abrirDarAcessoCm(
     ]);
   if (sessao !== atual) return;
   arvoreDarAcesso ??= createRoot(document.body.appendChild(document.createElement('div')));
-  const fechar = () => arvoreDarAcesso?.render(null);
+  const fechar = fecharDarAcessoCm;
   arvoreDarAcesso.render(
     createElement(DialogoDarAcessoCm, {
       casosGeridos: casos,
@@ -5521,6 +5526,7 @@ function aplicarSessao(atual: Sessao): void {
   );
   const mudouEscopo = Boolean(sessao && assinaturaSessao(sessao) !== assinaturaSessao(atual));
   if (trocouIdentidade || mudouEscopo) {
+    fecharDarAcessoCm();
     const areaVigente = painelAdministracao?.area;
     if (areaVigente && !areasDisponiveis(atual).some(({ id }) => id === areaVigente))
       trocarRota('#carteira');
@@ -6325,6 +6331,7 @@ async function cadastrar(evento: SubmitEvent): Promise<void> {
 
 async function sair(): Promise<void> {
   encerrarAbertura();
+  fecharDarAcessoCm();
   const pendencia = pendenciaFicha();
   if (logoutOcupado) return;
   if (pendencia && !(await confirmarSaidaDaSecao(pendencia.mensagem))) return;

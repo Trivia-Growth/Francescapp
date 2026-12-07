@@ -53,7 +53,6 @@ import {
 import './estilos/tema.css';
 import type { ServicoAcessos } from './servico-acessos-http.js';
 import type { ServicoVinculoFamilia } from './servico-vinculo-familia-http.js';
-import { CaixaDeMarcacao } from './telas/caixa-de-marcacao.js';
 
 type Identidade = { usuario_id: string; session_id: string };
 
@@ -72,6 +71,8 @@ export type PropsDarAcesso =
       /** Dentro de um diálogo que já tem título: o cabeçalho próprio não é desenhado. */
       embutido?: boolean;
       aoFechar?(): void;
+      /** Avisa quem hospeda que há envio em curso (o diálogo não fecha no meio dele). */
+      aoMudarOcupacao?(ocupado: boolean): void;
     });
 
 /* ------------------------------------------------------------------------------------------
@@ -360,10 +361,15 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
   const [status, definirStatus] = useState('');
   const [ocupado, definirOcupado] = useState(false);
   const ocupadoRef = useRef(false);
-  const ocupar = useCallback((valor: boolean) => {
-    ocupadoRef.current = valor;
-    definirOcupado(valor);
-  }, []);
+  const avisarOcupacao = props.modo === 'case_manager' ? props.aoMudarOcupacao : undefined;
+  const ocupar = useCallback(
+    (valor: boolean) => {
+      ocupadoRef.current = valor;
+      definirOcupado(valor);
+      avisarOcupacao?.(valor);
+    },
+    [avisarOcupacao],
+  );
 
   // Passo 1 (Administradora)
   const [nome, definirNome] = useState('');
@@ -714,7 +720,13 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
         controlador.current?.signal,
       );
       if (!mesmaSessao()) return;
-      definirResultado({ plano, execucao });
+      // A senha não fica guardada no resultado: só o que a tela final precisa.
+      let semSenha: PlanoAcesso = plano;
+      if (plano.tipo === 'nova') {
+        const { senha: _descartada, ...resto } = plano;
+        semSenha = resto;
+      }
+      definirResultado({ plano: semSenha, execucao });
       definirStatus('');
       requestAnimationFrame(() => tituloRef.current?.focus());
     } catch (erro) {
@@ -836,21 +848,29 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
           ) : null}
           <div className="grid gap-1">
             {casosVisiveis.map((caso) => (
-              <CaixaDeMarcacao
+              <label
                 key={caso.id}
-                id={`${base}-caso-${caso.id}`}
-                rotulo={caso.nome}
-                checked={escolhidos.has(caso.id)}
-                onChange={(evento) => {
-                  const marcado = evento.currentTarget.checked;
-                  definirEscolhidos((anterior) => {
-                    const novo = new Set(anterior);
-                    if (marcado) novo.add(caso.id);
-                    else novo.delete(caso.id);
-                    return novo;
-                  });
-                }}
-              />
+                htmlFor={`${base}-caso-${caso.id}`}
+                className="mb-0 flex min-h-[46px] cursor-pointer flex-nowrap items-center justify-start gap-3 font-normal"
+              >
+                <input
+                  id={`${base}-caso-${caso.id}`}
+                  type="checkbox"
+                  checked={escolhidos.has(caso.id)}
+                  onChange={(evento) => {
+                    const marcado = evento.currentTarget.checked;
+                    definirErros((anteriores) => ({ ...anteriores, casos: undefined }));
+                    definirEscolhidos((anterior) => {
+                      const novo = new Set(anterior);
+                      if (marcado) novo.add(caso.id);
+                      else novo.delete(caso.id);
+                      return novo;
+                    });
+                  }}
+                  className="h-5 w-5 flex-none accent-sistema-acao"
+                />
+                <span className="text-(length:--texto-2) leading-[1.4]">{caso.nome}</span>
+              </label>
             ))}
             {casosVisiveis.length === 0 ? (
               <p className="m-0 text-(length:--texto-2) text-texto-suave">

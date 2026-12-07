@@ -31,7 +31,7 @@ export type PlanoAcesso =
       email: string;
       perfil: PerfilAcesso;
       entrada: EntradaAcesso;
-      /** Só no método interno. Some do plano depois do envio. */
+      /** Só no método interno. A tela a retira antes de guardar o resultado. */
       senha?: string;
       casos: readonly CasoEscolhido[];
       motivo: string;
@@ -107,20 +107,22 @@ export class EnvioRecusado extends Error {
 export class EnvioIncerto extends Error {}
 
 /** Recusa HTTP coerente: o servidor respondeu e disse "não". Qualquer outra falha é incerta. */
-function recusaCoerente(erro: unknown): erro is FalhaApi {
+const RECUSAS_DOS_VINCULOS = [
+  'entrada_invalida',
+  'conflito',
+  'conflito_idempotencia',
+  'nao_encontrado',
+  'limite_excedido',
+] as const;
+/** Os mesmos três códigos com que a tela Acessos libera a operação de conta guardada. */
+const RECUSAS_DA_CONTA = ['entrada_invalida', 'conflito', 'conflito_idempotencia'] as const;
+function recusaCoerente(
+  erro: unknown,
+  codigos: readonly string[] = RECUSAS_DOS_VINCULOS,
+): erro is FalhaApi {
   if (!(erro instanceof FalhaApi) || erro.exigeReautenticacao) return false;
   const esperado = (statusErroHttp as Record<string, number | undefined>)[erro.codigo];
-  return (
-    esperado !== undefined &&
-    esperado === erro.status &&
-    [
-      'entrada_invalida',
-      'conflito',
-      'conflito_idempotencia',
-      'nao_encontrado',
-      'limite_excedido',
-    ].includes(erro.codigo)
-  );
+  return esperado !== undefined && esperado === erro.status && codigos.includes(erro.codigo);
 }
 
 const nomeDoCaso = (casos: readonly CasoEscolhido[], id: string) =>
@@ -131,7 +133,7 @@ const nomeDoCaso = (casos: readonly CasoEscolhido[], id: string) =>
 export async function liberarBarreiraAcesso(
   ciclo: CicloAcesso,
   opcoes: {
-    nosso: string | null;
+    nosso: Readonly<{ acesso: string; caso: string }> | null;
     casos: readonly CasoEscolhido[];
     perguntar: PortasExecucao['perguntar'];
     sinal?: AbortSignal;
@@ -158,10 +160,13 @@ export async function liberarBarreiraAcesso(
   }
   const pendente = estado.resultado_pendente;
   if (pendente) {
+    // Só o resultado do próprio envio: mesma concessão, mesmo caso e ação de conceder.
     const doEnvio =
       pendente.resultado === 'confirmada' &&
+      pendente.acao === 'conceder' &&
       opcoes.nosso !== null &&
-      pendente.acesso_id?.toLowerCase() === opcoes.nosso.toLowerCase();
+      pendente.acesso_id?.toLowerCase() === opcoes.nosso.acesso.toLowerCase() &&
+      pendente.paciente_id.toLowerCase() === opcoes.nosso.caso.toLowerCase();
     if (pendente.resultado === 'confirmada' && !doEnvio) {
       const caso = nomeDoCaso(opcoes.casos, pendente.paciente_id);
       const alvo = caso ? `no caso ${caso}` : 'em outro caso';
@@ -410,7 +415,7 @@ export async function executarPlano(
   }
 
   const ciclo = portas.cicloAcesso;
-  let nosso: string | null = null;
+  let nosso: { acesso: string; caso: string } | null = null;
   for (const caso of plano.casos) {
     const id = `caso:${caso.id}`;
     try {
@@ -425,7 +430,7 @@ export async function executarPlano(
         usuario_id: usuarioParaCasos,
         motivo: plano.motivo,
       });
-      nosso = acesso.id;
+      nosso = { acesso: acesso.id, caso: caso.id };
       marcar(passos, id, 'feito');
     } catch (erro) {
       return parar(id, erro, (e) => fraseDaRecusaDeVinculo(e, false));
@@ -494,7 +499,7 @@ export function criarPortaConta(
     try {
       resultado = await portas.criar(dados, novaChave());
     } catch (erro) {
-      if (recusaCoerente(erro)) armazenamento.removeItem(chave);
+      if (recusaCoerente(erro, RECUSAS_DA_CONTA)) armazenamento.removeItem(chave);
       throw erro;
     }
     if (resultado.operacao_id.toLowerCase() !== dados.operacao_id.toLowerCase())
@@ -558,7 +563,14 @@ export async function procurarConta(
 ): Promise<ContaExistente | null> {
   const alvo = email.trim().toLowerCase();
   const [acesso, equipe] = await Promise.all([
-    todasAsPaginas(portas.listarAcessos, (item) => item.email.toLowerCase() === alvo),
+    // Cadastro recusado (`conflito`, `falha_confirmada`) não é conta: o e-mail fica livre.
+    todasAsPaginas(
+      portas.listarAcessos,
+      (item) =>
+        item.email.toLowerCase() === alvo &&
+        item.estado !== 'conflito' &&
+        item.estado !== 'falha_confirmada',
+    ),
     todasAsPaginas(portas.listarEquipe, (item) => item.email.toLowerCase() === alvo),
   ]);
   if (!acesso && !equipe) return null;

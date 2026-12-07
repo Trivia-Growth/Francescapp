@@ -6,7 +6,7 @@
  * cada envio; os casos oferecidos são os que `meus-casos` já confirmou como geridos.
  */
 import { UserPlus } from 'lucide-react';
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useRef } from 'react';
 import type { ClienteFFCM } from './api.js';
 import { Botao } from './componentes/ui/botao.js';
 import { Dialogo } from './componentes/ui/dialogo.js';
@@ -47,10 +47,14 @@ export function DialogoDarAcessoCm({
   acessoPerdido(erro: unknown): void;
   aoFechar(): void;
 }) {
+  // Esc ou "×" no meio de um envio esconderiam o resultado: enquanto envia, não fecha.
+  const ocupado = useRef(false);
   return (
     <Dialogo
       aberto
-      aoFechar={aoFechar}
+      aoFechar={() => {
+        if (!ocupado.current) aoFechar();
+      }}
       titulo="Dar acesso a alguém"
       descricao="Para alguém da equipe ou da família acompanhar os casos de que você é responsável."
       medida="conteudo"
@@ -65,6 +69,9 @@ export function DialogoDarAcessoCm({
           derivarId={derivarId}
           acessoPerdido={acessoPerdido}
           aoFechar={aoFechar}
+          aoMudarOcupacao={(valor) => {
+            ocupado.current = valor;
+          }}
         />
       </Suspense>
     </Dialogo>

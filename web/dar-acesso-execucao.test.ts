@@ -173,6 +173,28 @@ describe('executarPlano', () => {
     expect(r.passos[0]?.situacao).toBe('nao_feito');
   });
 
+  it('resultado pendente de outro caso não é reconhecido sozinho, mesmo com o acesso_id certo', async () => {
+    // Achado da revisão: o reconhecimento automático confere ação e caso, não só o id.
+    const { liberarBarreiraAcesso } = await import('./dar-acesso-execucao.js');
+    const ciclo = cicloAcessoFalso({
+      pendente: {
+        acesso_id: '50000000-0000-4000-8000-000000000001',
+        paciente_id: CASO_B.id,
+        resultado: 'confirmada',
+      },
+    });
+    const perguntar = vi.fn(async () => false);
+    await expect(
+      liberarBarreiraAcesso(ciclo as never, {
+        nosso: { acesso: '50000000-0000-4000-8000-000000000001', caso: CASO_A.id },
+        casos: [CASO_A, CASO_B],
+        perguntar,
+      }),
+    ).rejects.toBeInstanceOf(Error);
+    expect(perguntar).toHaveBeenCalledTimes(1);
+    expect(ciclo.reconhecer).not.toHaveBeenCalled();
+  });
+
   it('reserva aberta em outra aba vira pergunta concreta antes de encerrar', async () => {
     const ciclo = cicloAcessoFalso({ reserva: true });
     const perguntar = vi.fn(async () => true);
@@ -399,6 +421,16 @@ describe('procurarConta', () => {
       tipo: 'sem_casos',
       motivo: expect.stringMatching(/primeira vez com o Google/),
     });
+  });
+
+  it('cadastro recusado antes não prende o e-mail: a busca o ignora', async () => {
+    const recusado = conta('falha_confirmada', { email: 'ana@example.test' });
+    expect(
+      await procurarConta('ana@example.test', {
+        listarAcessos: pagina([recusado]),
+        listarEquipe: pagina([]),
+      }),
+    ).toBeNull();
   });
 
   it('família só recebe casos depois do código; ninguém encontrado é conta nova', async () => {
