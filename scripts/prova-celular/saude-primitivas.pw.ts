@@ -145,7 +145,7 @@ test('Família não abre o Histórico de saúde interno nem consulta a rota téc
 }) => {
   const consultas = await preparar(page, true);
   const ficha = page.locator('#ficha-view');
-  await expect(ficha.getByRole('tab', { name: 'Dados do paciente' })).toHaveAttribute(
+  await expect(ficha.getByRole('tab', { name: 'Dados da pessoa acompanhada' })).toHaveAttribute(
     'aria-selected',
     'true',
   );

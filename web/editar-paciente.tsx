@@ -321,7 +321,7 @@ export function TelaEdicaoPaciente({
           if (resultado.paciente_id.toLowerCase() !== pacienteId.toLowerCase()) {
             flushSync(() => {
               definirStatus(
-                'A edição aguardando resposta é de outro paciente. Abra o cadastro dele para conferir antes de continuar aqui.',
+                'A edição aguardando resposta é de outro caso. Abra o cadastro desse caso para conferir antes de continuar aqui.',
               );
               definirRecuperarVisivel(false);
             });
@@ -484,15 +484,16 @@ export function TelaEdicaoPaciente({
             disabled={bloqueada && !camposLiberados}
             className="m-0 grid min-w-0 gap-sistema-3 border-0 p-0"
           >
-            <legend className="sr-only">Editar paciente</legend>
+            <legend className="sr-only">Editar cadastro</legend>
             <p aria-hidden="true" className="m-0 font-sans text-item">
-              Editar paciente
+              Editar cadastro
             </p>
             <Campo
               id="edicao-nome"
               classeEnvelope={campoCadastro}
               name="nome"
               rotulo="Nome"
+              placeholder="Helena Martins"
               required
               maxLength={200}
               defaultValue={paciente.nome}
@@ -503,6 +504,7 @@ export function TelaEdicaoPaciente({
               classeEnvelope={campoCadastro}
               name="preferencia"
               rotulo="Nome de preferência"
+              placeholder="Lena"
               maxLength={200}
               defaultValue={paciente.nome_preferencia ?? ''}
               onInput={() => avisarPendente.current(true)}
@@ -512,6 +514,7 @@ export function TelaEdicaoPaciente({
               classeEnvelope={campoCadastro}
               name="nascimento"
               rotulo="Data de nascimento"
+              placeholder="ex.: dd/mm/aaaa"
               defaultValue={paciente.data_nascimento ?? ''}
               onInput={() => avisarPendente.current(true)}
             />
@@ -552,6 +555,7 @@ export function TelaEdicaoPaciente({
               classeEnvelope={campoCadastro}
               name="motivo"
               rotulo="Motivo da alteração"
+              placeholder="Passou a usar o nome Lena nos atendimentos"
               required
               maxLength={500}
               onInput={() => avisarPendente.current(true)}

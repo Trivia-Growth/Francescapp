@@ -78,11 +78,11 @@ function clicarNaLista(raiz: HTMLElement, texto: string): void {
   alvo.click();
 }
 
-it('abre o painel de vínculo ao clicar em "Vincular paciente" na lista', async () => {
+it('abre o painel de vínculo ao clicar em "Vincular caso" na lista', async () => {
   const { raiz, desmontar } = montar();
   await vi.waitFor(() => expect(raiz.textContent).toContain('Consulta fictícia'));
-  clicarNaLista(raiz, 'Vincular paciente');
-  await vi.waitFor(() => expect(raiz.textContent).toContain('Vincular compromisso a paciente'));
+  clicarNaLista(raiz, 'Vincular caso');
+  await vi.waitFor(() => expect(raiz.textContent).toContain('Vincular compromisso ao caso'));
   expect(raiz.querySelector('section')?.hidden).toBe(false);
   desmontar();
 });

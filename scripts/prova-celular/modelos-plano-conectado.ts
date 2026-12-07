@@ -333,7 +333,7 @@ try {
     assert.equal(tarefasCaso(), antesTarefas);
 
     if (largura === 1440) {
-      await pagina.getByRole('button', { name: 'Conferir e liberar', exact: true }).click();
+      await pagina.getByRole('button', { name: 'Continuar', exact: true }).click();
       await expect(
         pagina.getByRole('button', { name: 'Adicionar objetivo', exact: true }),
       ).toBeEnabled();
@@ -365,9 +365,9 @@ try {
       await expect(descartar).toBeVisible();
       await expect(pagina.getByText('Salvo no caso', { exact: true })).toHaveCount(0);
       await descartar.click();
-      await pagina.getByRole('button', { name: 'Conferir e liberar', exact: true }).click();
+      await pagina.getByRole('button', { name: 'Continuar', exact: true }).click();
       await expect(pagina.getByText('Salvo no caso', { exact: true })).toBeVisible();
-      await pagina.getByRole('button', { name: 'Entendi, liberar novo objetivo' }).click();
+      await pagina.getByRole('button', { name: 'Continuar' }).click();
       const objetivoSalvo = pagina.getByRole('article').filter({
         has: pagina.getByRole('heading', { name: objetivoAdaptado, exact: true }),
       });

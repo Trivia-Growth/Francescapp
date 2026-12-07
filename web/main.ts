@@ -684,7 +684,7 @@ async function entrarNaCasca(atual: Sessao): Promise<void> {
   }
   patientsView.hidden = false;
   casca.atualizarNavegacao({ visivel: true });
-  document.title = 'FFCMApp | Pacientes';
+  document.title = 'FFCMApp | Casos';
   await abrirPelaRota();
 }
 
@@ -805,7 +805,7 @@ const descarteAnamnese =
   'Há alterações de anamnese não confirmadas. Ao sair, elas serão descartadas e um salvamento incerto não poderá ser confirmado nesta tela. Deseja continuar?';
 const descarteTarefa = 'Há dados de tarefa não confirmados. Deseja sair?';
 const descarteEquipe =
-  'Há um motivo de concessão não confirmado. Ao sair, ele será descartado. Deseja continuar?';
+  'Há um pedido de acesso sem confirmação. Ao sair, ele será descartado. Deseja continuar?';
 const descarteSaude =
   'Há alterações do histórico de saúde não confirmadas. Ao sair, elas serão descartadas e um salvamento incerto não poderá ser confirmado nesta tela. Deseja continuar?';
 const descarteCrise =
@@ -1981,7 +1981,7 @@ function secoesDaFicha(
     return [
       {
         id: 'dados',
-        rotulo: 'Dados do paciente',
+        rotulo: 'Dados da pessoa acompanhada',
         portalFamiliar: true,
         compor: async (_pendente, pontos) => {
           const [{ PortalFamilia }, { TelaDadosFamiliar }] = await Promise.all([
@@ -2866,7 +2866,7 @@ function secoesDaFicha(
  * escrita ainda — adicionar quando o caso existir.
  *
  * A decisão é sobre a ficha de 17 seções (Administrador/Profissional); família não tem
- * "Visão do caso" e sua lista é curta (hoje: Dados do paciente, Diário). Sem "visao" como
+ * "Visão do caso" e sua lista é curta (hoje: Dados da pessoa acompanhada, Diário). Sem "visao" como
  * âncora, o par "faixa primária + Mais seções" não faz sentido para essa lista — por isso
  * exige "visao" para ativar a divisão, e `ficha-paciente.ts` já cai na faixa única quando
  * nenhum id de `primarias` bate com nada (ver sua robustez para id obsoleto). */
@@ -3146,7 +3146,7 @@ const usuariosCadastroSemConfirmacao = new Set<string>();
 // ação principal, como alternativa — que é o que ele é: enquanto o cadastro anterior não
 // for conferido, "Cadastrar paciente" fica desabilitado e este é o único caminho adiante.
 // Não sobe para o corpo porque o corpo rola: a ação que destrava o formulário não pode
-// depender de alguém rolar até ela. A explicação continua em `#create-feedback`, no corpo,
+// depender de alguém rolar até ela. A explicação fica em `#create-feedback`, junto à ação,
 // e o botão aponta para ela por `aria-describedby`.
 const recuperarCadastro = botao({ rotulo: '', peso: 'secundario' });
 recuperarCadastro.setAttribute('aria-describedby', 'create-feedback');
@@ -3175,14 +3175,14 @@ async function consultarCadastro(): Promise<void> {
           : 'O cadastro enviado antes não foi salvo.',
         'neutral',
       );
-      recuperarCadastro.textContent = 'Entendi, liberar o cadastro';
+      recuperarCadastro.textContent = 'Continuar';
       recuperarCadastro.dataset.acao = 'reconhecer';
     } else {
       aviso(
         'create-feedback',
-        'Há um cadastro em andamento nesta conta. Conclua a conferência para liberar um novo; isso encerra o que estiver aberto em outras abas.',
+        'Continue para conferir se há um cadastro pendente antes de abrir outro. Isso encerra cadastros abertos em outras abas.',
       );
-      recuperarCadastro.textContent = 'Conferir e liberar';
+      recuperarCadastro.textContent = 'Continuar';
       recuperarCadastro.dataset.acao = 'encerrar';
     }
     recuperarCadastro.hidden = false;
@@ -3340,7 +3340,9 @@ function atualizarAgenda(conexaoConfirmada?: 'conectado'): void {
       if (signal.aborted) return;
       agendaConfiguravel = estado === 'desconectado';
       if (agendaConfiguravel) {
-        publicarAgenda();
+        publicarAgenda({
+          leitura: { estado: 'sem-conexao', aoConectar: () => abrirAgendaDetalhada() },
+        });
         return;
       }
       const inicio = new Date(`${dia}T00:00:00-03:00`);
@@ -3666,7 +3668,7 @@ function apagarPacientes(): void {
   marcarNavegacao('home');
   createFields.disabled = false;
   createButton.disabled = false;
-  createButton.textContent = 'Cadastrar paciente';
+  createButton.textContent = 'Cadastrar caso';
   nameInput.removeAttribute('aria-invalid');
   elemento('name-error').textContent = '';
   preferredInput.removeAttribute('aria-invalid');
@@ -4934,7 +4936,7 @@ function desenharCarteiraEditorial(): void {
       ...(!selecionando && !registration.hidden ? { aoCadastrar: abrirCadastroEditorial } : {}),
       nivelTitulo: 2,
     }),
-    !selecionando && agendaConfiguravel
+    !selecionando && agendaConfiguravel && agendaEditorial?.leitura.estado !== 'sem-conexao'
       ? createElement(
           'button',
           {
@@ -5562,17 +5564,17 @@ function aplicarSessao(atual: Sessao): void {
   registration.hidden = !podeCadastrar;
   newPatientLink.hidden = !podeCadastrar;
   const familia = atual.usuario.perfil === 'familia';
-  patientsView.setAttribute('aria-label', familia ? 'Acompanhamento familiar' : 'Pacientes');
-  elemento('list-title').textContent = familia ? 'Quem você acompanha' : 'Lista de pacientes';
+  patientsView.setAttribute('aria-label', familia ? 'Acompanhamento familiar' : 'Área de casos');
+  elemento('list-title').textContent = familia ? 'Quem você acompanha' : 'Lista de casos';
   elemento('list-empty-title').textContent = familia
     ? 'Nenhum acompanhamento por enquanto'
-    : 'Nenhum paciente nesta lista';
-  pagination.setAttribute('aria-label', familia ? 'Páginas da lista' : 'Páginas de pacientes');
+    : 'Nenhum caso nesta lista';
+  pagination.setAttribute('aria-label', familia ? 'Páginas da lista' : 'Páginas de casos');
   elemento('scope-description').textContent = familia
     ? 'Veja o que a equipe compartilha sobre quem você acompanha.'
     : atual.capacidades.includes('consultar_carteira_integral')
-      ? 'Consulte os pacientes e mantenha o cadastro organizado.'
-      : 'Pacientes disponíveis conforme seus vínculos de acesso.';
+      ? 'Consulte os casos e mantenha os cadastros atualizados.'
+      : 'Casos disponíveis para sua conta.';
 }
 
 async function entrar(evento: SubmitEvent): Promise<void> {
@@ -5603,7 +5605,7 @@ async function entrar(evento: SubmitEvent): Promise<void> {
     }
     patientsView.hidden = false;
     casca.atualizarNavegacao({ visivel: true });
-    document.title = 'FFCMApp | Pacientes';
+    document.title = 'FFCMApp | Casos';
     aviso('login-feedback', '');
     await abrirPelaRota();
   } catch (erro) {
@@ -5654,7 +5656,7 @@ async function entrarFamiliar(evento: SubmitEvent): Promise<void> {
     }
     patientsView.hidden = false;
     casca.atualizarNavegacao({ visivel: true });
-    document.title = 'FFCMApp | Pacientes';
+    document.title = 'FFCMApp | Casos';
     aviso('familiar-feedback', '');
     await abrirPelaRota();
   } catch (erro) {
@@ -5824,7 +5826,7 @@ async function abrirFichaPelaRota(): Promise<void> {
       mostrarCarteira();
       aviso(
         'workspace-feedback',
-        'Não foi possível reabrir a ficha. Escolha o paciente na lista.',
+        'Não foi possível reabrir a ficha. Escolha o caso na lista.',
         'error',
       );
       return;
@@ -5851,7 +5853,7 @@ async function abrirFichaPelaRota(): Promise<void> {
     if (atalho) focarTituloCasca();
     aviso(
       'workspace-feedback',
-      `${mensagemFalha(erro)} Escolha o paciente na lista para abrir a ficha.`,
+      `${mensagemFalha(erro)} Escolha o caso na lista para abrir a ficha.`,
       'error',
     );
   }
@@ -5908,14 +5910,14 @@ function publicarPaginaCarteira(resultado: Awaited<ReturnType<ClienteFFCM['lista
       ? 'Se você esperava ver um acompanhamento, fale com a equipe pelo canal que já usa.'
       : 'Use os botões da lista para escolher outra página.'
     : pagina > 0 && resultado.proximo_cursor
-      ? 'Nenhum paciente nesta página. Use a página anterior ou a próxima para continuar a consulta.'
+      ? 'Nenhum caso nesta página. Use a página anterior ou a próxima para continuar a consulta.'
       : pagina > 0
-        ? 'Nenhum paciente nesta página. Volte à página anterior para continuar a consulta.'
+        ? 'Nenhum caso nesta página. Volte à página anterior para continuar a consulta.'
         : resultado.proximo_cursor
-          ? 'Nenhum paciente nesta página. Avance para continuar a consulta.'
+          ? 'Nenhum caso nesta página. Avance para continuar a consulta.'
           : !registration.hidden
-            ? 'Cadastre o primeiro paciente informando todos os campos exigidos.'
-            : 'Nenhum paciente foi disponibilizado para seu acesso nesta consulta.';
+            ? 'Para cadastrar o primeiro caso, preencha os campos obrigatórios.'
+            : 'Nenhum caso disponível para você nesta consulta.';
   const quantidade = resultado.itens.length;
   const rotulo = familia
     ? quantidade === 1
@@ -6002,7 +6004,7 @@ async function carregarPacientes(): Promise<boolean> {
       listEmpty.hidden = true;
       aviso(
         'list-status',
-        sessao.usuario.perfil === 'familia' ? 'Carregando a lista…' : 'Consultando pacientes…',
+        sessao.usuario.perfil === 'familia' ? 'Carregando a lista…' : 'Consultando casos…',
       );
     }
     const resultado = await pedido;
@@ -6232,15 +6234,15 @@ async function cadastrar(evento: SubmitEvent): Promise<void> {
     pagina = 0;
     invalidarLeiturasCarteira();
     atualizarResumoCarteira();
-    aviso('create-feedback', 'Paciente cadastrado.', 'success');
+    aviso('create-feedback', 'Caso cadastrado.', 'success');
     void consultarCadastro();
     const atualizou = await carregarPacientes();
     if (versao !== revisao) return;
     aviso(
       'workspace-feedback',
       atualizou
-        ? 'Paciente cadastrado. Lista atualizada.'
-        : 'Paciente cadastrado. A lista ainda precisa ser atualizada.',
+        ? 'Caso cadastrado. Lista atualizada.'
+        : 'Caso cadastrado. A lista ainda precisa ser atualizada.',
       'success',
     );
   } catch (erro) {
@@ -6497,6 +6499,7 @@ async function revalidarAcesso(): Promise<void> {
     }
     if (versao !== revisao) return;
     if (versao === revisao && sessao && !document.hidden && !revalidacaoPendente) {
+      revalidacaoStatus.textContent = '';
       revalidacaoStatus.hidden = true;
       acoesRevalidacao.hidden = true;
       suspenderLeituraDaVisao(false);
@@ -6512,7 +6515,7 @@ async function revalidarAcesso(): Promise<void> {
       }
       if (focoAposLoginOculto) {
         focoAposLoginOculto = false;
-        document.title = 'FFCMApp | Pacientes';
+        document.title = 'FFCMApp | Casos';
         if (ficha) ficha.focarTitulo();
         else focarTituloCasca();
       }
@@ -6596,12 +6599,12 @@ function buscarNaCarteira(texto: string): void {
   if (buscaTexto.trim())
     aviso(
       'list-status',
-      `${pacientesFiltrados().length} de ${pacientesDaPagina.length} pacientes desta página correspondem à busca.`,
+      `${pacientesFiltrados().length} de ${pacientesDaPagina.length} casos desta página correspondem à busca.`,
     );
   else
     aviso(
       'list-status',
-      `${pacientesDaPagina.length} ${pacientesDaPagina.length === 1 ? 'paciente nesta página' : 'pacientes nesta página'}.`,
+      `${pacientesDaPagina.length} ${pacientesDaPagina.length === 1 ? 'caso nesta página' : 'casos nesta página'}.`,
     );
 }
 buscaCampo.addEventListener('input', () => buscarNaCarteira(buscaCampo.value));
@@ -6904,7 +6907,7 @@ async function restaurarSessao(): Promise<void> {
     patientsView.hidden = false;
     encerrarAbertura();
     casca.atualizarNavegacao({ visivel: true });
-    document.title = 'FFCMApp | Pacientes';
+    document.title = 'FFCMApp | Casos';
     await abrirPelaRota();
   } catch (erro) {
     if (versao !== revisao) return;

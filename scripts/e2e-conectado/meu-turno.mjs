@@ -177,7 +177,7 @@ export async function provarTurno({
   const confirmar = (pagina) =>
     turno(pagina).getByRole('checkbox', { name: /Confirmo que desejo abrir/ });
   const passagem = (pagina) =>
-    turno(pagina).getByRole('button', { name: 'Passagem e encerramento' });
+    turno(pagina).getByRole('button', { name: 'Passagem e encerramento', exact: true });
   const post = (pagina, sufixo) => {
     const resposta = pagina.waitForResponse((resposta) =>
       mutacao(resposta, `${caminho()}/${sufixo}`),
@@ -528,7 +528,7 @@ export async function provarTurno({
           .fill(data);
         const caminhoPassagem = `${caminho()}/${aberto.turno_id}/passagem`;
         const botaoPublicar = turno(pagina).getByRole('button', {
-          name: 'Publicar síntese de passagem',
+          name: 'Publicar resumo para o próximo turno',
         });
         const publicacao = post(pagina, `${aberto.turno_id}/passagem`);
         const releitura = pagina.waitForResponse(

@@ -476,7 +476,7 @@ it('mantém o andamento no erro incerto do Plano e o invalida só após o recibo
       )?.state.data;
   expect(retido()).toBeDefined();
   ficha().getByRole('link', { name: 'Ver plano completo' }).click();
-  const conferir = await ficha().findByRole('button', { name: 'Conferir e liberar' });
+  const conferir = await ficha().findByRole('button', { name: 'Continuar' });
   conferir.click();
   await ficha().findByText('Não foi possível conferir agora. Tente novamente.');
   expect(retido()).toBeDefined();
@@ -827,7 +827,7 @@ it.each([
   });
   await montarCascaParaTeste();
   await ficha().findByText('2 de 4 objetivos vigentes atingidos');
-  const mensagemPendencias = 'Nenhuma pendência operacional em aberto.';
+  const mensagemPendencias = 'Nenhuma pendência em aberto.';
   await painel().findByText(mensagemPendencias);
   const { clienteConsultas } = await import('./consultas.js');
   // A Etapa e o andamento sustentam a intenção no mesmo caso e nunca são descartados aqui.
@@ -969,7 +969,7 @@ it('com a tela ligada, a Visão lê a primeira dobra e os blocos de baixo em doi
     expect(chamadas.some(({ pathname }) => pathname === `/api/telas/ficha/${ana}/blocos`)).toBe(
       true,
     );
-    expect(painel().getByText('Nenhuma anamnese registrada ainda.')).toBeDefined();
+    expect(painel().getByText('A equipe ainda não registrou a história do cuidado.')).toBeDefined();
   });
   const caminhos = chamadas.map(({ pathname }) => pathname);
   expect(caminhos.filter((c) => c === `/api/telas/ficha/${ana}`)).toHaveLength(1);

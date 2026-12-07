@@ -406,17 +406,17 @@ export function GestaoExecucaoTurno({
       </div>
       {!carregado ? null : !podeGerir ? (
         <p className="m-0">
-          Gestão de fundamentos e concessões disponível ao Administrador ou case manager atual com
+          O administrador ou o case manager atual pode gerenciar os registros e acessos se tiver
           vínculo no caso.
         </p>
       ) : (
         <div key={geracao} className="grid min-w-0 gap-4">
           <div className={classeCartao}>
             <fieldset disabled={travado} className={classeGrupo}>
-              <legend className={classeLegenda}>Concessão de registro de medicação</legend>
+              <legend className={classeLegenda}>Acesso ao registro de medicação</legend>
               <p className="m-0 max-w-[68ch]">
-                A concessão não comprova habilitação profissional. O servidor confere vínculo e
-                permissão vigentes em cada ato.
+                A habilitação profissional é uma exigência separada. A cada ação, o app confere se o
+                vínculo e a permissão continuam válidos.
               </p>
               {profissionais.map((pessoa) => (
                 <p
@@ -424,7 +424,7 @@ export function GestaoExecucaoTurno({
                   className="m-0 flex min-w-0 flex-wrap items-center gap-3"
                 >
                   <span>
-                    {`${pessoa.nome ?? 'Colaborador sem identificação disponível'} · ${pessoa.concedida ? 'Concedida' : 'Não concedida'}`}
+                    {`${pessoa.nome ?? 'Colaborador sem identificação disponível'} · ${pessoa.concedida ? 'Com acesso' : 'Sem acesso'}`}
                   </span>
                   <Botao
                     aoAtivar={() => {
@@ -434,7 +434,7 @@ export function GestaoExecucaoTurno({
                       };
                       const chave = crypto.randomUUID();
                       iniciar(
-                        'concessão de medicação',
+                        'acesso ao registro de medicação',
                         () => servico.concederMedicacao(entrada, chave),
                         async () =>
                           (await consultarTodosProfissionaisPara(pessoa.usuario_id))?.concedida ===
@@ -442,7 +442,7 @@ export function GestaoExecucaoTurno({
                       );
                     }}
                   >
-                    {pessoa.concedida ? 'Revogar concessão' : 'Conceder registro'}
+                    {pessoa.concedida ? 'Retirar acesso' : 'Liberar registro'}
                   </Botao>
                 </p>
               ))}
@@ -518,6 +518,7 @@ export function GestaoExecucaoTurno({
                   />
                   <CampoTurno
                     rotulo="Fundamento registrado"
+                    placeholder="Autorização escrita assinada pela pessoa responsável"
                     nome="fundamento"
                     longo
                     valor={registro?.fundamento ?? ''}
@@ -566,6 +567,7 @@ export function GestaoExecucaoTurno({
                     />
                     <CampoTurno
                       rotulo="Referência informativa (opcional)"
+                      placeholder="Use a unidade indicada no aparelho"
                       nome="referencia"
                       longo
                       obrigatorio={false}

@@ -1,3 +1,4 @@
+import { DicaContextual } from './componentes/ui/dica-contextual.js';
 /** Meu turno compõe a execução e a passagem com uma chave por consulta do turno.
  * O protocolo reserva, confirma e reconhece na época devolvida pelo servidor.
  * A reconciliação precede o encerramento e a consulta precede o reconhecimento. */
@@ -854,19 +855,25 @@ export function TelaTurnoProprio({
           </Botao>
         ) : null}
         {turnoVisivel ? (
-          <Botao
-            aria-controls="meu-turno-passagem"
-            aria-expanded={passagemVisivel}
-            aria-disabled={ocupada}
-            aoAtivar={abrirPassagem}
-          >
-            <NotebookPen aria-hidden="true" size={18} />
-            {turnoAberto ? 'Passagem e encerramento' : 'Ver passagem do turno'}
-          </Botao>
+          <div className="col-span-full flex min-w-0 items-center gap-sistema-2">
+            <Botao
+              className="min-w-0 grow"
+              aria-controls="meu-turno-passagem"
+              aria-expanded={passagemVisivel}
+              aria-disabled={ocupada}
+              aoAtivar={abrirPassagem}
+            >
+              <NotebookPen aria-hidden="true" size={18} />
+              {turnoAberto ? 'Passagem e encerramento' : 'Ver passagem do turno'}
+            </Botao>
+            {turnoAberto ? (
+              <DicaContextual dica="passagemTurno" rotulo="Passagem e encerramento" />
+            ) : null}
+          </div>
         ) : null}
         {turnoAberto ? (
           <p className="meu-turno-nota">
-            Encerrar exige síntese de passagem publicada e vinculada ao turno.
+            Publique o resumo para o próximo turno antes de encerrar.
           </p>
         ) : null}
       </div>
@@ -925,7 +932,7 @@ export function TelaTurnoProprio({
         inert={ocupada}
       >
         {execucaoAberta && conteudo.tipo !== 'nenhum' ? (
-          <Superficie>
+          <Superficie className="max-[374px]:[&>div]:px-sistema-2">
             <div key={turnoVisivel?.turno_id ?? 'sem-turno'}>
               {opcoes.renderizarExecucao?.(turnoVisivel, alteracaoExecucao, acompanharExecucao)}
             </div>

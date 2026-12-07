@@ -76,7 +76,7 @@ test('Família consulta relatórios sem exportação de caso e cancela a leitura
     );
     await consultar.click();
     await pedido;
-    await page.getByRole('tab', { name: 'Dados do paciente' }).click();
+    await page.getByRole('tab', { name: 'Dados da pessoa acompanhada' }).click();
     await expect(page.locator('body')).toHaveAttribute('data-consulta-relatorio-abortada', 'sim');
     await expect(painel.locator('[data-secao]')).toHaveAttribute('data-secao', 'dados');
   } finally {

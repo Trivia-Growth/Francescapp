@@ -357,7 +357,7 @@ if (process.env.FFCM_PROVAR_EQUIPE_REDESIGN === '1') {
         await pagina.goto(`${origem}/#paciente/${caso}/visao`);
         await expect(pagina.locator('#ficha-title')).toHaveText(nomes[0]);
         await expect(pagina.getByRole('region', { name: 'Etapa atual' })).toBeVisible();
-        const alterar = pagina.getByRole('button', { name: 'Alterar etapa' });
+        const alterar = pagina.getByRole('button', { name: 'Alterar etapa', exact: true });
         if (n === 2) await expect(alterar).toHaveCount(0);
         else await expect(alterar).toBeVisible();
       } finally {

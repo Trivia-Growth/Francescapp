@@ -63,7 +63,7 @@ const destinos = {
   carteira: {
     id: 'carteira',
     hash: '#carteira',
-    rotulo: 'Pessoas acompanhadas',
+    rotulo: 'Casos',
     Icone: UsersRound,
   },
   administracao: {
@@ -514,7 +514,7 @@ function BuscaDestinos({
                         seguir(evento, carteira.hash ?? '#carteira', () => fechar(true))
                       }
                     >
-                      Pessoas acompanhadas
+                      Casos
                     </a>
                   </>
                 ) : null}
@@ -858,7 +858,14 @@ export function NavegacaoCasca({
   const utilidades: LinkCasca[] = [
     { ...destinos.regras, ativo: estado.destino === 'regras' },
     ...(familia && caso && !vinculoUnico
-      ? [{ id: 'escolher', rotulo: 'Escolher pessoa', hash: '#carteira', Icone: UsersRound }]
+      ? [
+          {
+            id: 'escolher',
+            rotulo: 'Escolher pessoa acompanhada',
+            hash: '#carteira',
+            Icone: UsersRound,
+          },
+        ]
       : []),
   ];
   const frequentesFamilia = familia
@@ -919,7 +926,7 @@ export function NavegacaoCasca({
         seguir={seguir}
         trilho={trilho}
         rotuloVisivel={
-          compacto ? (!familia && link.id === 'carteira' ? 'Pessoas' : link.curto) : undefined
+          compacto ? (!familia && link.id === 'carteira' ? 'Casos' : link.curto) : undefined
         }
       />
     ));

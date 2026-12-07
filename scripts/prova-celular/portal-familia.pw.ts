@@ -123,7 +123,7 @@ test('feed e Plano independentes, cursor opaco e marca explícita com corte e id
   await page.getByRole('tab', { name: 'Plano de cuidado' }).click();
   await expect(page.locator('#ficha-painel').getByText(tituloObjetivo)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Novo objetivo' })).toHaveCount(0);
-  await page.getByRole('tab', { name: 'Dados do paciente' }).click();
+  await page.getByRole('tab', { name: 'Dados da pessoa acompanhada' }).click();
   await atualizacoes.getByRole('button', { name: 'Tentar marcar como visto' }).click();
   await expect(atualizacoes.getByRole('button', { name: 'Atualizações marcadas' })).toBeVisible();
   expect(estado.posts).toHaveLength(2);
@@ -159,7 +159,7 @@ test('navegação por teclado chega ao relato textual, preserva rascunho e abre 
   await expect(page.getByRole('heading', { name: 'Registrar no diário' })).toBeVisible();
   const descricao = page.getByLabel('O que aconteceu? (obrigatória)', { exact: true });
   await descricao.fill(relato);
-  await page.getByRole('tab', { name: 'Dados do paciente' }).click();
+  await page.getByRole('tab', { name: 'Dados da pessoa acompanhada' }).click();
   const dialogo = page.getByRole('dialog');
   await expect(dialogo).toBeVisible();
   await page.keyboard.press('Escape');
@@ -246,7 +246,7 @@ test('recupera 503 por região, 401 isolado do Plano e 404 da flag pelo percurso
   estado.fecharFlag = true;
   estado.planoFalha = undefined;
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Dados do paciente' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Dados da pessoa acompanhada' })).toBeVisible();
   await expect(
     page.getByText('Não conseguimos abrir as atualizações agora. Tente de novo em instantes.'),
   ).toHaveCount(0);
@@ -283,7 +283,7 @@ test('descarte em troca de caso, resposta tardia e revogação do vínculo', asy
   estado.revogado = gabriel.id;
   const liberarPlano = segurar(planoGabriel);
   try {
-    await page.getByRole('tab', { name: 'Dados do paciente' }).click();
+    await page.getByRole('tab', { name: 'Dados da pessoa acompanhada' }).click();
     await expect(page).toHaveURL(/#carteira$/);
     await expect(page.locator('#ficha-view')).toBeHidden();
     await expect(page.getByText(tituloObjetivo)).toHaveCount(0);
@@ -309,7 +309,7 @@ test('a expiração confirmada remove o conteúdo e descarta a marca em voo', as
     await expect.poll(() => estado.posts.length).toBe(1);
     estado.sessaoExpirou = true;
     await page.getByRole('tab', { name: 'Plano de cuidado' }).click();
-    await page.getByRole('tab', { name: 'Dados do paciente' }).click();
+    await page.getByRole('tab', { name: 'Dados da pessoa acompanhada' }).click();
     await expect(page.locator('#ficha-view')).toBeHidden();
   } finally {
     liberarMarca();
@@ -331,7 +331,7 @@ test('Documento recusado conserva apenas o metadado e o destino reaparece em out
   await page.getByText(gabriel.nome, { exact: true }).click();
   await page.getByRole('link', { name: /^Documento disponível/ }).press('Enter');
   await expect(page.locator('#workspace-feedback')).toContainText('Esta área não está liberada');
-  await page.getByRole('tab', { name: 'Dados do paciente' }).click();
+  await page.getByRole('tab', { name: 'Dados da pessoa acompanhada' }).click();
   const portal = page.locator('[data-portal-familia]');
   await expect(portal.getByText('Documento compartilhado', { exact: true })).toBeVisible();
   await expect(page.locator('#ficha-view').getByRole('link', { name: /Documento/ })).toHaveCount(0);
@@ -414,7 +414,7 @@ test('negações do Plano e do Diário removem também a prévia e as ações co
   const { estado } = await instalarPortal(page.context(), baseURL);
   await page.goto('/web/index.html');
   const painel = page.locator('#ficha-view');
-  const dados = painel.getByRole('tab', { name: 'Dados do paciente' });
+  const dados = painel.getByRole('tab', { name: 'Dados da pessoa acompanhada' });
   await expect(painel.getByText(tituloObjetivo)).toBeVisible();
   estado.planoFalha = 'sem_permissao';
   await painel.getByRole('link', { name: 'Ver Plano de cuidado' }).press('Enter');

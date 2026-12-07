@@ -57,7 +57,7 @@ it.each(['conectado', 'desconectado'] as const)(
     );
     await vi.waitFor(() =>
       expect(raiz.textContent).toContain(
-        estado === 'conectado' ? 'Nenhum compromisso' : 'Agenda desconectada',
+        estado === 'conectado' ? 'Nenhum compromisso' : 'Agenda ainda não configurada',
       ),
     );
     expect(raiz.textContent).toContain('A nova autorização da agenda não foi concluída');
@@ -76,7 +76,7 @@ it.each(['?agenda=outro-valor', '?agenda=autorizar-novamente&agenda=outro-valor'
   async (parametros) => {
     window.history.replaceState(null, '', `/${parametros}`);
     const raiz = montar('desconectado');
-    await vi.waitFor(() => expect(raiz.textContent).toContain('Agenda desconectada'));
+    await vi.waitFor(() => expect(raiz.textContent).toContain('Agenda ainda não configurada'));
     expect(raiz.textContent).not.toContain('A nova autorização da agenda não foi concluída');
   },
 );

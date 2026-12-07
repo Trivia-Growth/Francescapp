@@ -59,6 +59,7 @@ export type PedidoDialogo = {
   /** `formulario` 560px, `conteudo` 720px, `decisao` 420px. No celular todas viram folha. */
   medida?: MedidaSobreposicao;
   acoes?: readonly AcaoDialogo[];
+  avisoAcoes?: string;
   /** Botão de fechar no cabeçalho. Decisão nunca tem: a resposta é uma das ações. */
   comFechar?: boolean;
   classe?: string;
@@ -72,6 +73,7 @@ export function Dialogo({
   descricao,
   medida = 'formulario',
   acoes = [],
+  avisoAcoes,
   comFechar,
   classe,
   children,
@@ -140,6 +142,11 @@ export function Dialogo({
           {acao.rotulo}
         </Botao>
       ))}
+      {avisoAcoes ? (
+        <p className="m-0 basis-full text-meta text-sistema-texto-secundario md:order-first">
+          {avisoAcoes}
+        </p>
+      ) : null}
     </>
   ) : null;
 

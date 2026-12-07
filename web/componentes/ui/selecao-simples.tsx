@@ -1,3 +1,4 @@
+import type { DicaDeUso } from '../../dicas-de-uso.js';
 import type { ComponentPropsWithRef } from 'react';
 import { EnvelopeCampo, classeControle, descritores } from './campo.js';
 import { juntar } from './juntar.js';
@@ -23,6 +24,7 @@ export type PropsSelecaoSimples = Omit<ComponentPropsWithRef<'select'>, 'id'> & 
   rotulo: string;
   marcaRotulo?: string;
   dica?: string;
+  dicaContextual?: DicaDeUso;
   erro?: string;
   classeEnvelope?: string;
 };
@@ -32,6 +34,7 @@ export function SelecaoSimples({
   rotulo,
   marcaRotulo,
   dica,
+  dicaContextual,
   erro,
   classeEnvelope,
   className,
@@ -44,6 +47,7 @@ export function SelecaoSimples({
       rotulo={rotulo}
       marcaRotulo={marcaRotulo}
       dica={dica}
+      dicaContextual={dicaContextual}
       erro={erro}
       className={classeEnvelope}
     >

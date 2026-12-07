@@ -152,6 +152,7 @@ function CampoObjetivo({
   rotulo: string;
   name: string;
   defaultValue?: string;
+  placeholder?: string;
   onInput: () => void;
   tipo?: 'text' | 'number';
   area?: boolean;
@@ -269,6 +270,7 @@ function CamposExtras({
             id={`${id}-${campo.campo_id}`}
             rotulo={campo.nome}
             name={`extra-${campo.campo_id}`}
+            placeholder="ex.: dd/mm/aaaa"
             defaultValue={valorInicial}
             onInput={onDirty}
           />
@@ -720,6 +722,7 @@ function FormularioObjetivo({
         <legend className="mb-sistema-3 p-0 text-controle">Dados do objetivo</legend>
         <CampoObjetivo
           rotulo="Objetivo"
+          placeholder="Caminhar até o jardim com apoio"
           area
           name="descricao"
           defaultValue={atual?.objetivo.descricao ?? sugestao?.descricao}
@@ -727,18 +730,21 @@ function FormularioObjetivo({
         />
         <CampoObjetivo
           rotulo="Área"
+          placeholder="Fisioterapia"
           name="area"
           defaultValue={atual?.objetivo.area ?? sugestao?.area}
           onInput={onDirty}
         />
         <CampoObjetivo
           rotulo="Responsável"
+          placeholder="Lara Martins"
           name="responsavel"
           defaultValue={atual?.objetivo.responsavel}
           onInput={onDirty}
         />
         <CampoObjetivo
           rotulo="Situação inicial"
+          placeholder="Caminha 5 minutos com apoio"
           area
           name="situacaoInicial"
           defaultValue={atual?.objetivo.situacaoInicial}
@@ -746,6 +752,7 @@ function FormularioObjetivo({
         />
         <CampoObjetivo
           rotulo="Como observar o progresso"
+          placeholder="Registrar o tempo de caminhada"
           area
           name="observacaoProgresso"
           defaultValue={atual?.objetivo.observacaoProgresso ?? sugestao?.indicador}
@@ -754,6 +761,7 @@ function FormularioObjetivo({
         <CampoData
           id={`${id}-revisao`}
           rotulo="Data de revisão"
+          placeholder="ex.: dd/mm/aaaa"
           required
           name="dataRevisao"
           defaultValue={atual?.objetivo.dataRevisao}
@@ -790,6 +798,7 @@ function FormularioObjetivo({
           </p>
           <CampoObjetivo
             rotulo="Linha de base"
+            placeholder="ex.: 5 minutos com apoio"
             name="medidaLinhaBase"
             required={false}
             defaultValue={atual?.objetivo.medida?.linhaBase ?? sugestao?.medida?.linhaBase}
@@ -797,6 +806,7 @@ function FormularioObjetivo({
           />
           <CampoObjetivo
             rotulo="Resultado esperado"
+            placeholder="ex.: 10 minutos com apoio"
             name="medidaResultadoEsperado"
             required={false}
             defaultValue={
@@ -807,6 +817,7 @@ function FormularioObjetivo({
           <CampoData
             id={`${id}-prazo-medida`}
             rotulo="Prazo do resultado"
+            placeholder="ex.: dd/mm/aaaa"
             name="medidaPrazo"
             defaultValue={atual?.objetivo.medida?.prazo}
             onInput={onDirty}
@@ -814,7 +825,13 @@ function FormularioObjetivo({
         </fieldset>
         <CamposExtras bloqueios={bloqueios} ativos={ativos} onDirty={onDirty} />
         {atual ? (
-          <CampoObjetivo rotulo="Motivo da revisão" area name="motivo" onInput={onDirty} />
+          <CampoObjetivo
+            rotulo="Motivo da revisão"
+            placeholder="Já alcançou o tempo combinado"
+            area
+            name="motivo"
+            onInput={onDirty}
+          />
         ) : null}
       </fieldset>
       <div className="flex min-w-0 flex-wrap justify-end gap-sistema-3">
@@ -1098,7 +1115,7 @@ function BarreiraPlano({
 }) {
   const [fase, definirFase] = useState<FaseBarreira>('inicial');
   const [aviso, definirAviso] = useState(
-    'Antes de criar um objetivo, confira se já existe algum envio aguardando resposta.',
+    'Continue para conferir se um objetivo anterior ainda está aguardando confirmação.',
   );
   const reconhecidoRef = useRef(false);
 
@@ -1122,7 +1139,7 @@ function BarreiraPlano({
         if (situacao.resultado_pendente.paciente_id.toLowerCase() !== pacienteId.toLowerCase()) {
           flushSync(() => {
             definirAviso(
-              'O envio aguardando resposta é de outro paciente. Abra o plano dele para conferir antes de continuar aqui.',
+              'O envio aguardando resposta é de outro caso. Abra o plano desse caso para conferir antes de continuar aqui.',
             );
             definirFase('pendente-outro');
             definirOcupado(false);
@@ -1193,7 +1210,7 @@ function BarreiraPlano({
           aria-busy={ocupado || undefined}
           aoAtivar={fase === 'pendente-mesmo' ? reconhecerPendente : conferirPrimeiraVez}
         >
-          {fase === 'pendente-mesmo' ? 'Entendi, liberar novo objetivo' : 'Conferir e liberar'}
+          Continuar
           {ocupado ? <Indicador /> : null}
         </Botao>
       </div>

@@ -87,10 +87,42 @@ test('agenda do profissional é removida da casca ao mudar o perfil na revalida�
 
   profissional = false;
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-  await expect(page.getByRole('heading', { name: 'Pessoas acompanhadas', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Casos', level: 1 })).toBeVisible();
   await expect(agenda).toBeHidden();
   await expect(agenda).toBeEmpty();
   await expect(page.locator('.francescato-agenda')).toHaveCount(0);
+});
+
+test('agenda confirmada como desconectada oferece Conectar agenda no Seu dia', async ({ page }) => {
+  await page.addInitScript(() => {
+    sessionStorage.setItem('modo-acesso', 'google');
+    sessionStorage.setItem('fluxo-google', 'AAAAAAAAAAAAAAAAAAAAAA');
+  });
+  await page.route('**/api/sessao', (rota) =>
+    rota.fulfill({
+      json: envelope({
+        ...sessaoAdministrador,
+        capacidades: [],
+        usuario: { ...sessaoAdministrador.usuario, perfil: 'profissional' },
+      }),
+    }),
+  );
+  await page.route('**/api/agenda/google/conexao', (rota) =>
+    rota.fulfill({ json: { estado: 'desconectado' } }),
+  );
+  const consultas: string[] = [];
+  page.on('request', (pedido) => {
+    if (new URL(pedido.url()).pathname === '/api/agenda/google/compromissos')
+      consultas.push(pedido.url());
+  });
+  await page.goto('/web/index.html#carteira');
+  const editorial = page.locator('.francescato-agenda');
+  const conectar = editorial.getByRole('button', { name: 'Conectar agenda', exact: true });
+  await expect(conectar).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Configurar agenda', exact: true })).toHaveCount(0);
+  expect(consultas).toHaveLength(0);
+  await conectar.click();
+  await expect(page.locator('#agenda-individual')).toBeVisible();
 });
 
 test('desconexão pendente retira os compromissos editoriais e bloqueia nova leitura na recarga', async ({

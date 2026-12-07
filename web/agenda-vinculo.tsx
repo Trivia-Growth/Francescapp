@@ -159,14 +159,14 @@ export function VinculoAgenda({ cabecalhos, listar, atualizado, registrar }: Pro
     estadoTexto = 'Este compromisso já possui outro vínculo. Procure a equipe responsável.';
   else if (vinculacao.fase === 'confirmada') estadoTexto = 'Vínculo confirmado.';
   else if (vinculacao.fase === 'falhou')
-    estadoTexto = 'Não foi possível confirmar o vínculo. Tente novamente com o mesmo paciente.';
+    estadoTexto = 'Não foi possível confirmar o vínculo. Tente novamente com o mesmo caso.';
   else if (pacientes.fase === 'erro')
-    estadoTexto = 'Não foi possível consultar pacientes. Feche e tente novamente.';
+    estadoTexto = 'Não foi possível consultar os casos. Feche e tente novamente.';
   else if (pacientes.fase === 'pronto')
     estadoTexto = pacientes.itens.length
-      ? 'Escolha o paciente para vincular.'
-      : 'Nenhum paciente disponível nesta página.';
-  else estadoTexto = 'Consultando pacientes…';
+      ? 'Escolha o caso para vincular.'
+      : 'Nenhum caso disponível nesta página.';
+  else estadoTexto = 'Consultando casos…';
 
   return (
     <section
@@ -178,11 +178,11 @@ export function VinculoAgenda({ cabecalhos, listar, atualizado, registrar }: Pro
         tabIndex={-1}
         className="m-0 wrap-anywhere text-secao focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sistema-foco"
       >
-        Vincular compromisso a paciente
+        Vincular compromisso ao caso
       </h3>
       <p className="m-0">
-        Selecione um paciente disponível para seu acesso. Nenhum dado do paciente será enviado ao
-        Google.
+        Selecione um caso disponível para seu acesso. Nenhum dado da pessoa acompanhada será enviado
+        ao Google.
       </p>
       <p className="m-0">{evento}</p>
       {/* biome-ignore lint/a11y/useSemanticElements: `role="status"` é o gancho que as telas e as provas já usam. */}

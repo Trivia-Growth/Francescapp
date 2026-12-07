@@ -88,7 +88,7 @@ test('Equipe alterna entre lista e tabela a 719/720 px e preserva a paginação 
     'Pessoa',
     'Função',
     'Conta',
-    'Concessão',
+    'Acesso',
   ]);
   await expect(linhasLista.first().locator('dd')).toHaveText([
     emailLongo,
@@ -112,7 +112,7 @@ test('Equipe alterna entre lista e tabela a 719/720 px e preserva a paginação 
     'Pessoa',
     'Função',
     'Conta',
-    'Concessão',
+    'Acesso',
   ]);
   await expect(linhasTabela.first().locator('th, td')).toHaveText([
     emailLongo,

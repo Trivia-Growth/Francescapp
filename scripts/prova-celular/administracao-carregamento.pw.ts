@@ -108,7 +108,7 @@ test('erro de renderização não desmonta a casca e oferece nova tentativa', as
     await import(caminho);
     await new Promise(requestAnimationFrame);
   }, '/web/configuracao-sistema.tsx');
-  await expect(page.getByRole('link', { name: 'Pessoas acompanhadas' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Casos', exact: true })).toBeVisible();
   await expect(page.getByText('Tente abrir a área de novo.')).toBeVisible();
   await page.evaluate(() => Reflect.set(window, 'painelRecuperado', true));
   await page.getByRole('button', { name: 'Tentar novamente' }).click();

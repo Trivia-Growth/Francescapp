@@ -337,6 +337,27 @@ describe('estados das telas financeiras (tarefa 4.1)', () => {
   });
 });
 
+it('preenche o mês da apuração e explica a data apagada antes de consultar', async () => {
+  const raiz = document.createElement('div');
+  const consultarApuracao = vi.fn<ServicoFinanceiro['consultarApuracao']>();
+  const desmontar = montarFinanceiro(raiz, servicoFalso({ consultarApuracao }), {
+    profissionalPadrao: profissional,
+  });
+  abrirAba(raiz, 'Apuração');
+  const campos = Array.from(raiz.querySelectorAll<HTMLInputElement>('input[data-valor-visivel]'));
+  const [inicio, fim] = campos;
+  if (!inicio || !fim) throw new Error('Campos de período ausentes.');
+  expect(inicio.value).toMatch(/^01\/\d{2}\/\d{4}$/);
+  expect(fim.value.slice(2)).toBe(inicio.value.slice(2));
+  fireEvent.change(fim, { target: { value: '' } });
+  fireEvent.click(botao(raiz, 'Apurar período'));
+  expect(raiz.textContent).toContain('Escolha o fim do período.');
+  expect(fim.getAttribute('aria-invalid')).toBe('true');
+  expect(document.activeElement).toBe(fim);
+  expect(consultarApuracao).not.toHaveBeenCalled();
+  desmontar();
+});
+
 describe('falha de persistência na despesa na interface (tarefa 2.7)', () => {
   async function prepararDespesa(registrarDespesa: ServicoFinanceiro['registrarDespesa']) {
     const raiz = document.createElement('div');

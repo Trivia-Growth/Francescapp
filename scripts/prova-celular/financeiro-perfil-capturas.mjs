@@ -287,7 +287,7 @@ try {
       await expect(pagina.getByText(/Total R\$\s400,00/)).toBeVisible();
       await capturar('financeiro-repasses');
 
-      for (const nome of ['Seu dia', 'Pessoas acompanhadas', 'Meu turno', 'Abrir Diário'])
+      for (const nome of ['Seu dia', 'Casos', 'Meu turno', 'Abrir Diário'])
         await expect(pagina.getByRole('link', { name: nome, exact: true })).toHaveCount(0);
       expect(rede.filter((pedido) => clinico.test(pedido))).toEqual([]);
     });

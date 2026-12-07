@@ -620,7 +620,9 @@ export function PassagemTurnoTela({
                 ) : null}
                 <div className="meu-turno-passagem-acao">
                   <Botao peso="principal" tipo="submit" disabled={versaoDivergente || travado}>
-                    {pendente ? 'Repetir publicação pendente' : 'Publicar síntese de passagem'}
+                    {pendente
+                      ? 'Repetir publicação pendente'
+                      : 'Publicar resumo para o próximo turno'}
                   </Botao>
                 </div>
               </Formulario>

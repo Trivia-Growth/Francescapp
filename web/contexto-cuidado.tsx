@@ -47,16 +47,16 @@ const ROTULOS: Record<CategoriaContexto, string> = {
   barreiras: 'Barreiras',
   preferencias: 'Preferências',
   pontos_fortes: 'Pontos fortes',
-  importante_para_paciente: 'O que o paciente considera importante',
+  importante_para_paciente: 'O que a pessoa considera importante',
 };
 
 const AJUDA: Record<CategoriaContexto, string> = {
-  rotina: 'Como são os dias do paciente: horários, hábitos e compromissos fixos.',
+  rotina: 'Como são os dias da pessoa acompanhada: horários, hábitos e compromissos fixos.',
   recursos: 'O que já apoia o cuidado: pessoas, serviços, benefícios, equipamentos.',
   barreiras: 'O que dificulta o cuidado: distância, custo, falta de apoio, saúde.',
-  preferencias: 'Como o paciente prefere ser cuidado, abordado e informado.',
-  pontos_fortes: 'Capacidades e qualidades do paciente que o cuidado pode usar.',
-  importante_para_paciente: 'O que o próprio paciente diz que mais importa para ele.',
+  preferencias: 'Como a pessoa prefere receber cuidados e informações.',
+  pontos_fortes: 'Capacidades e qualidades da pessoa acompanhada que o cuidado pode usar.',
+  importante_para_paciente: 'O que a própria pessoa diz que mais importa para ela.',
 };
 
 export type ObjetivoDisponivel = { id: string; titulo: string };

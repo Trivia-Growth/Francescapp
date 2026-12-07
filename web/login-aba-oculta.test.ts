@@ -73,7 +73,7 @@ it.each([true, false])(
     if (autorizada) {
       await vi.waitFor(() => expect(el('patients-view').hidden).toBe(false));
       expect(listas).toBe(1);
-      expect(document.title).toBe('FFCMApp | Pacientes');
+      expect(document.title).toBe('FFCMApp | Casos');
       expect(document.activeElement).toBe(document.querySelector('[data-titulo-carteira]'));
     } else {
       await vi.waitFor(() => expect(el('login-view').hidden).toBe(false));

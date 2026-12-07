@@ -424,11 +424,11 @@ it('anuncia carregamento até consulta inicial concluir antes de declarar diári
     true,
   );
   expect(raiz.textContent).toContain('Carregando o diário');
-  expect(raiz.textContent).not.toContain('Nenhum registro');
+  expect(raiz.textContent).not.toContain('Ainda não há registros no diário');
   expect(raiz.querySelector('[aria-busy="true"]')).not.toBeNull();
   resolver([]);
   await esperar();
-  expect(raiz.textContent).toContain('Nenhum registro');
+  expect(raiz.textContent).toContain('Ainda não há registros no diário');
   expect(raiz.textContent).not.toContain('Carregando o diário');
   expect(raiz.querySelector('[aria-busy="false"]')).not.toBeNull();
   desmontar();
@@ -477,6 +477,6 @@ it('mantém rascunho salvo enquanto consulta anterior ainda está pendente', asy
   await esperar();
   expect(raiz.textContent).toContain('Novo rascunho');
   expect(raiz.textContent).toContain('Retomar rascunho');
-  expect(raiz.textContent).not.toContain('Nenhum registro');
+  expect(raiz.textContent).not.toContain('Ainda não há registros no diário');
   desmontar();
 });

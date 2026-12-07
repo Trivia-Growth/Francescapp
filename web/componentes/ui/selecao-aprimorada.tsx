@@ -1,3 +1,4 @@
+import type { DicaDeUso } from '../../dicas-de-uso.js';
 import { ChevronDown } from 'lucide-react';
 import {
   type ComponentPropsWithRef,
@@ -17,6 +18,7 @@ type PropsSelecaoAprimorada = Omit<ComponentPropsWithRef<'select'>, 'id' | 'mult
   rotulo?: string;
   marcaRotulo?: string;
   dica?: string;
+  dicaContextual?: DicaDeUso;
   erro?: string;
   classeEnvelope?: string;
 };
@@ -29,6 +31,7 @@ export function SelecaoAprimorada({
   rotulo,
   marcaRotulo,
   dica,
+  dicaContextual,
   erro,
   classeEnvelope,
   children,
@@ -295,6 +298,7 @@ export function SelecaoAprimorada({
       rotulo={rotulo}
       marcaRotulo={marcaRotulo}
       dica={dica}
+      dicaContextual={dicaContextual}
       erro={erro}
       className={classeEnvelope}
     >

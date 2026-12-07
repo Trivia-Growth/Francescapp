@@ -60,7 +60,7 @@ it('família abre o Diário na própria ficha (7 seções, sem "Mais seções")'
 
   const abas = document.querySelectorAll('[role="tab"]');
   expect([...abas].map((aba) => aba.textContent)).toEqual([
-    'Dados do paciente',
+    'Dados da pessoa acompanhada',
     'Diário',
     'Relatórios do cuidado',
     'Relatório do mês',

@@ -1,3 +1,4 @@
+import { DicaContextual } from './componentes/ui/dica-contextual.js';
 import { ChevronRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { PacienteLista } from '../packages/contracts/src/cadastro.js';
@@ -147,16 +148,21 @@ function LinhaCaso({
   const nomeProjetado = modoRico ? paciente.responsavel_nome : undefined;
   const situacaoAgrupada = modoRico && mostrarResponsavel && mostrarSituacao;
   const seloSituacao = mostrarSituacao ? (
-    <MarcaEstado
-      className="francescato-caso-situacao"
-      tom={situacao === 'ativo' ? 'padrao' : 'suave'}
-    >
-      {situacao === null
-        ? 'A completar'
-        : situacao === undefined
-          ? 'Situação indisponível'
-          : rotulosSituacao[situacao]}
-    </MarcaEstado>
+    <span className="inline-flex flex-wrap items-center">
+      <MarcaEstado
+        className="francescato-caso-situacao"
+        tom={situacao === 'ativo' ? 'padrao' : 'suave'}
+      >
+        {situacao === null
+          ? 'A completar'
+          : situacao === undefined
+            ? 'Situação indisponível'
+            : rotulosSituacao[situacao]}
+      </MarcaEstado>
+      {situacao === null ? (
+        <DicaContextual dica="aCompletar" rotulo={`A completar no caso de ${nome}`} />
+      ) : null}
+    </span>
   ) : null;
   return (
     <>
@@ -202,6 +208,14 @@ function LinhaCaso({
             <SinalCarteira sinal={sinal} />
             <ChevronRight size={18} aria-hidden="true" />
           </a>
+        ) : sinal?.estado === 'informacao_insuficiente' ? (
+          <div className="flex min-w-0 flex-wrap items-center">
+            <SinalCarteira sinal={sinal} />
+            <DicaContextual
+              dica="periodicidade"
+              rotulo={`Frequência de atualização no caso de ${nome}`}
+            />
+          </div>
         ) : sinal ? (
           <SinalCarteira sinal={sinal} />
         ) : (
@@ -354,7 +368,7 @@ export function LinhasCarteira({
     <ListaRotulada
       itens={pacientes}
       chave={(paciente) => paciente.id}
-      rotulo="Pacientes retornados pelo serviço para seu acesso atual"
+      rotulo="Casos disponíveis para sua conta"
       colunas={[
         {
           titulo: 'Pessoa',

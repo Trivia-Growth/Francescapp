@@ -115,7 +115,7 @@ test('Auditoria envia o limite inicial digitado e retira o filtro ao apagar', as
   ]) {
     const campo = page.locator(seletor);
     await expect(campo).toBeVisible();
-    await expect(campo).toHaveCSS('font-size', '15px');
+    await expect(campo).toHaveCSS('font-size', '16px');
   }
 
   // Os campos editáveis preservam 16px em dispositivos de toque para evitar zoom no iOS.
@@ -269,7 +269,7 @@ test('Cadastro mantém os controles React ao carregar a equipe e adicionar conta
     await page.locator('#lista-view').getByRole('button', { name: 'Novo caso' }).click();
     const dialogo = page.locator('#cadastro-dialogo');
     await expect(dialogo).toBeVisible();
-    await dialogo.getByRole('button', { name: 'Conferir e liberar' }).click();
+    await dialogo.getByRole('button', { name: 'Continuar' }).click();
     await conferirControlesNativos(page, '#cadastro');
     await expect(dialogo.locator('#add-contact-controle')).toHaveCSS('display', 'contents');
     await conferirAxe(page, 'filtros-data — cadastro de paciente');
@@ -292,7 +292,7 @@ test('Cadastro mantém os controles React ao carregar a equipe e adicionar conta
     liberarEquipe();
     await expect(responsavel).toBeEnabled();
 
-    const criar = dialogo.getByRole('button', { name: 'Cadastrar paciente' });
+    const criar = dialogo.getByRole('button', { name: 'Cadastrar caso' });
     await expect(criar).toBeEnabled();
     await dialogo.locator('#patient-name').fill('Paciente fictício');
     await dialogo.locator('#preferred-name').fill('Fictício');
@@ -356,10 +356,10 @@ test('Cadastro mantém a ação à vista e sem rolagem horizontal a 320 px', asy
   const abrir = page.locator('#lista-view').getByRole('button', { name: 'Novo caso' });
   await abrir.click();
 
-  const dialogo = page.getByRole('dialog', { name: 'Novo paciente' });
+  const dialogo = page.getByRole('dialog', { name: 'Novo caso' });
   await expect(dialogo.locator('#create-title')).toBeFocused();
-  await dialogo.getByRole('button', { name: 'Conferir e liberar' }).click();
-  const cadastrar = dialogo.getByRole('button', { name: 'Cadastrar paciente' });
+  await dialogo.getByRole('button', { name: 'Continuar' }).click();
+  const cadastrar = dialogo.getByRole('button', { name: 'Cadastrar caso' });
   await expect(cadastrar).toBeEnabled();
   for (const [controle, raio] of [
     [cadastrar, '9px'],

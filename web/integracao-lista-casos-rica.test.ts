@@ -394,7 +394,7 @@ it.each([401, 403, 404, 503])('classifica HTTP %i na checagem da lista rica', as
     expect(fallback.url.searchParams.has('cursor')).toBe(false);
     expect(props().casosRicos).toBeUndefined();
     expect(props().pacientes).toEqual([]);
-    const buscaLocal = casos.getByRole('searchbox', { name: /Buscar paciente por nome/ });
+    const buscaLocal = casos.getByRole('searchbox', { name: /Buscar pessoa acompanhada por nome/ });
     expect(document.activeElement).toBe(buscaLocal);
     fallback.responder(paginaBasica('Modo compatível'));
     await vi.waitFor(() => expect(props().pacientes[0]?.nome).toBe('Modo compatível'));

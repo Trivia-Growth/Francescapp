@@ -145,7 +145,7 @@ async function confirmarFolha(pagina: Page) {
      ter o raio do campo e a fonte do corpo, o que só acontece com as utilitárias carregadas. */
   const campo = pagina.getByRole('textbox').and(pagina.locator('input:visible')).first();
   await expect(campo).toHaveCSS('border-top-left-radius', '10px');
-  await expect(campo).toHaveCSS('font-size', '15px');
+  await expect(campo).toHaveCSS('font-size', '16px');
 }
 
 async function capturar(pagina: Page, nome: string, alvo: Locator) {
@@ -187,7 +187,7 @@ for (const { tela, secao, campo } of telas) {
     expect(medida.raio).toBe('10px');
     expect(medida.alturaMinima).toBe('120px');
     expect(Number.parseFloat(medida.altura)).toBeGreaterThanOrEqual(120);
-    expect(medida.fonte).toBe('15px/22px');
+    expect(medida.fonte).toBe('16px/22px');
     expect(medida.recuo).toBe('10px 16px 10px 16px');
     expect(medida.fundo).toBe('rgb(253, 251, 247)');
     expect(medida.redimensionar).toBe('vertical');

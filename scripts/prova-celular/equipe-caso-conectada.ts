@@ -261,7 +261,9 @@ try {
       if (largura === 1440) {
         // Concede pela tela, com motivo, e revoga em seguida (ciclo da barreira inteiro).
         await secao.locator('#profissional-selecionado').selectOption(u4, { force: true });
-        await secao.getByLabel('Motivo da concessão').fill('Cobertura fictícia da semana.');
+        await secao
+          .getByLabel('Por que esta pessoa precisa de acesso?')
+          .fill('Cobertura fictícia da semana.');
         await secao.getByRole('button', { name: 'Conceder acesso' }).click();
         await expect(
           secao.getByRole('listitem').filter({ hasText: 'Bea Coordenacao' }),
