@@ -455,6 +455,7 @@ it('a conta do Financeiro tem lateral própria, sem caso, prontuário nem Seu di
       .getAllByRole('link')
       .map((link) => link.textContent),
   ).toEqual([
+    'Fechar o mês',
     'Cobranças do mês',
     'Extrato da família',
     'Valor por turno',

@@ -8,6 +8,7 @@
 import { ROTA_INSTALACAO } from './instalacao.js';
 
 export type AbaFinanceiro =
+  | 'fechar-mes'
   | 'mensal'
   | 'familias'
   | 'valores'
@@ -25,6 +26,12 @@ export const destinosFinanceiro: readonly {
   curto: string;
   hash: string;
 }[] = [
+  {
+    aba: 'fechar-mes',
+    curto: 'Fechar',
+    rotulo: 'Fechar o mês',
+    hash: `${ROTA_FINANCEIRO}/fechar-mes`,
+  },
   { aba: 'mensal', curto: 'Mês', rotulo: 'Cobranças do mês', hash: `${ROTA_FINANCEIRO}/mensal` },
   {
     aba: 'familias',
@@ -49,7 +56,7 @@ export const destinosFinanceiro: readonly {
 ];
 
 const ROTA =
-  /^#administracao\/financeiro(?:\/(mensal|familias|valores|despesas|apuracao|notas-fiscais))?$/;
+  /^#administracao\/financeiro(?:\/(fechar-mes|mensal|familias|valores|despesas|apuracao|notas-fiscais))?$/;
 
 /** A aba pedida pelo endereço, ou null quando o endereço não escolhe aba. */
 export function abaDaRotaFinanceira(hash: string): AbaFinanceiro | null {

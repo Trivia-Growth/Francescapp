@@ -37,6 +37,7 @@ import {
   X,
   CalendarRange,
   BookUser,
+  ListChecks,
 } from 'lucide-react';
 import {
   type KeyboardEvent as EventoTecladoReact,
@@ -145,6 +146,7 @@ export type EstadoNavegacao = {
 };
 
 const iconesFinanceiro = {
+  'fechar-mes': ListChecks,
   mensal: CalendarRange,
   familias: BookUser,
   valores: Wallet,
