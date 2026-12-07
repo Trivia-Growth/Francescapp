@@ -713,7 +713,7 @@ function CorpoFicha({
                         defaultChecked={estado === estadoInicial}
                         required={campo.obrigatorio}
                       />
-                      <span className="inline-flex min-h-11 items-center rounded-full border border-sistema-divisor px-4 peer-checked:border-current peer-checked:font-semibold pointer-events-none">
+                      <span className="pointer-events-none relative z-10 inline-flex min-h-11 items-center rounded-full border border-sistema-divisor px-4 peer-checked:border-current peer-checked:bg-sistema-hoje peer-checked:font-semibold">
                         {estado}
                       </span>
                     </label>

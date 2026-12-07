@@ -143,7 +143,11 @@ async function preparar(page: Page, opcoes: Opcoes = {}) {
       case '/api/sessao':
         return dados({
           ...sessaoAdministrador,
-          usuario: { ...sessaoAdministrador.usuario, perfil },
+          usuario: {
+            ...sessaoAdministrador.usuario,
+            perfil,
+            funcao: perfil === 'profissional' ? 'case_manager' : perfil,
+          },
           capacidades: [],
         });
       case `${base}/vinculo`:
