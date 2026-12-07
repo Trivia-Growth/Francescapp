@@ -28,6 +28,8 @@ export const dicasDeUso = {
   revisarRelatorio:
     'Confirma que você leu e corrigiu o texto. Só depois disso dá para publicar à família.',
   saldoMes: 'Quanto foi cobrado e ainda não foi recebido neste mês.',
+  fecharMes:
+    'Um passo de cada vez: cobranças, recebimentos, turnos, despesas, apuração, notas e o resumo. Dá para voltar e corrigir depois.',
   semDecisaoCobranca: 'Turno que ainda não foi marcado como cobrado ou não cobrado da família.',
   avulsos: 'Cobranças fora da mensalidade, como uma sessão extra.',
   apuracao:

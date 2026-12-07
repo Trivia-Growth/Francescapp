@@ -610,7 +610,8 @@ type BlocoSemDados = { estado: 'sem_permissao' | 'indisponivel' | 'erro' };
 export async function consultarTelaLista(
   request: Request,
   portas: {
-    identidade: Identidade;
+    /** Só o token foi conferido na Edge: o perfil vem da RPC, que admite a sessão. */
+    identidade: { usuario_id: string; session_id: string };
     cofre: Cofre;
     metadados(requestId: string): {
       key_id: string;
@@ -633,15 +634,14 @@ export async function consultarTelaLista(
     });
   const { identidade, cofre, metadados } = portas;
   const vinculo = { usuarioId: identidade.usuario_id, sessaoId: identidade.session_id };
-  const administrador = identidade.perfil === 'administrador';
   try {
-    if (identidade.perfil !== 'administrador' && identidade.perfil !== 'profissional')
-      return erro('sem_permissao');
     const consulta = consultaTelaListaSchema.safeParse(await lerCorpoJson(request));
     if (!consulta.success) return erro('entrada_invalida');
     const { limite, filtros } = consulta.data;
-    if (!administrador && (filtros?.responsavel !== undefined || filtros?.situacao !== undefined))
-      return erro('sem_permissao');
+    // Filtros da Administradora: o perfil só é conhecido na resposta; o banco recusa a página
+    // para o Profissional (entrada inválida) e aqui a recusa vira 403, como na rota rica.
+    const filtroDeAdministradora =
+      filtros?.responsavel !== undefined || filtros?.situacao !== undefined;
     const entrada = { limite, ...(filtros ? { filtros } : {}), request_id: requestId };
     const prova = resultadoAtestacaoSchema.parse(
       await cofre.atestador.atestarEntrada(
@@ -680,10 +680,14 @@ export async function consultarTelaLista(
     );
     if ('erro' in resposta)
       return erro(
-        resposta.erro.codigo === 'indisponivel' ? 'nao_encontrado' : resposta.erro.codigo,
+        resposta.erro.codigo === 'indisponivel'
+          ? 'nao_encontrado'
+          : resposta.erro.codigo === 'entrada_invalida' && filtroDeAdministradora
+            ? 'sem_permissao'
+            : resposta.erro.codigo,
       );
-    if (resposta.request_id !== requestId || resposta.perfil !== identidade.perfil)
-      throw new Error();
+    if (resposta.request_id !== requestId) throw new Error();
+    const administrador = resposta.perfil === 'administrador';
 
     let pagina: TelaLista['pagina'];
     let agenda: TelaLista['agenda'] = 'nao_requer';

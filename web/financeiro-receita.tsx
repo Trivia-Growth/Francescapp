@@ -302,7 +302,7 @@ const reais = (centavos: number | null) =>
   centavos === null ? '' : (centavos / 100).toFixed(2).replace('.', ',');
 
 /** Totais em destaque: número na fonte editorial, rótulo discreto. */
-function Totais({
+export function Totais({
   itens,
 }: { itens: { rotulo: string; valor: string; destaque?: boolean; dica?: DicaDeUso }[] }) {
   return (
@@ -421,12 +421,15 @@ export function PainelMensal({
   competenciaInicial,
   abrirFamilia,
   aoGravar,
+  mesFixo = false,
 }: {
   receita: ServicoReceita;
   contexto: Contexto;
   competenciaInicial: string;
   abrirFamilia: (pacienteId: string, competencia: string) => void;
   aoGravar: (gravando: boolean) => void;
+  /** Roteiro "Fechar o mês" (FR-126): o mês vem do roteiro, sem seletor nem "Consultar". */
+  mesFixo?: boolean;
 }) {
   const atual = competenciaDe(new Date());
   const [competencia, definirCompetencia] = useState(competenciaInicial);
@@ -436,7 +439,7 @@ export function PainelMensal({
   const anterior = useRef<ExtratoReceita | null>(null);
   const consultar = (aviso?: string) => {
     definirRecarga({ ativa: aviso !== undefined, aviso: aviso ?? '' });
-    contexto.lembrar?.({ mensal: { competencia } });
+    if (!mesFixo) contexto.lembrar?.({ mensal: { competencia } });
     return ciclo.executar(() => receita.consultarExtrato(competencia));
   };
   // biome-ignore lint/correctness/useExhaustiveDependencies: abre já consultado, uma vez.
@@ -479,23 +482,28 @@ export function PainelMensal({
       <h3 id="financeiro-mensal-titulo" className={CLASSES_TITULO_CARTAO}>
         Cobranças do mês
       </h3>
-      <div className="flex min-w-0 flex-wrap items-end gap-sistema-3">
-        <div className="min-w-0 flex-[1_1_14rem]">
-          <Escolha
-            rotulo="Mês"
-            valor={competencia}
-            aoMudar={definirCompetencia}
-            opcoes={competenciasRecentes(atual).map((c) => ({ valor: c, rotulo: mesLegivel(c) }))}
-          />
+      {mesFixo ? null : (
+        <div className="flex min-w-0 flex-wrap items-end gap-sistema-3">
+          <div className="min-w-0 flex-[1_1_14rem]">
+            <Escolha
+              rotulo="Mês"
+              valor={competencia}
+              aoMudar={definirCompetencia}
+              opcoes={competenciasRecentes(atual).map((c) => ({
+                valor: c,
+                rotulo: mesLegivel(c),
+              }))}
+            />
+          </div>
+          <BotaoOcupavel
+            ocupado={estado.fase === 'carregando'}
+            peso="secundario"
+            aoAtivar={() => void consultar()}
+          >
+            Consultar o mês
+          </BotaoOcupavel>
         </div>
-        <BotaoOcupavel
-          ocupado={estado.fase === 'carregando'}
-          peso="secundario"
-          aoAtivar={() => void consultar()}
-        >
-          Consultar o mês
-        </BotaoOcupavel>
-      </div>
+      )}
       <Recado texto={status} somenteLeitor={Boolean(dados && casos.length === 0)} />
       <Esqueleto ocupado={ocupado}>
         {dados ? (
