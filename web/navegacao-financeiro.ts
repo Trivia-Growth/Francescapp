@@ -5,6 +5,8 @@
  *  Como funciona. Esconder destinos é conforto, não autorização: cada rota clínica continua
  *  negada no servidor e no banco para este perfil. */
 
+import { ROTA_INSTALACAO } from './instalacao.js';
+
 export type AbaFinanceiro =
   | 'mensal'
   | 'familias'
@@ -56,7 +58,7 @@ export function abaDaRotaFinanceira(hash: string): AbaFinanceiro | null {
 
 /** Endereços que a conta do Financeiro abre; qualquer outro volta para a área financeira. */
 export function rotaDoFinanceiro(hash: string): boolean {
-  return ROTA.test(hash) || hash === '#regras';
+  return ROTA.test(hash) || hash === '#regras' || hash === ROTA_INSTALACAO;
 }
 
 /** Aviso de troca de endereço feita por `history` (sem `hashchange`), para quem mostra a aba

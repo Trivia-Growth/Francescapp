@@ -9,6 +9,7 @@ import {
   limparAparelho,
   NOME_POLITICA,
   PREFIXOS_PRESERVADOS,
+  PREFERENCIA_AVISO_INSTALACAO,
   registrarCascaOffline,
 } from './casca-offline.js';
 import { EstadoDeRede } from './estado-rede.js';
@@ -278,6 +279,8 @@ it('encerramento de sessão apaga armazenamentos, caches e bancos do aplicativo'
   localStorage.setItem('preferencia-lista', 'compacta');
   localStorage.setItem(`ffcm-agenda-operacao-incerta:${usuarioA}`, '1');
   localStorage.setItem('ffcm-agenda-operacao-incerta', '1');
+  localStorage.setItem(PREFERENCIA_AVISO_INSTALACAO, '1');
+  localStorage.setItem(`${PREFERENCIA_AVISO_INSTALACAO}:sessao`, sessionId);
   const { armazem, conteudo } = criarArmazem();
   conteudo.set(regras.VERSAO, new Map([['/index.html', 'casca']]));
   const apagados: string[] = [];
@@ -297,7 +300,12 @@ it('encerramento de sessão apaga armazenamentos, caches e bancos do aplicativo'
   expect(localStorage.getItem('preferencia-lista')).toBeNull();
   expect(localStorage.getItem('ffcm-agenda-operacao-incerta')).toBeNull();
   expect(localStorage.getItem(`ffcm-agenda-operacao-incerta:${usuarioA}`)).toBe('1');
-  expect(relatorio.preservadas).toEqual([`ffcm-agenda-operacao-incerta:${usuarioA}`]);
+  expect(localStorage.getItem(PREFERENCIA_AVISO_INSTALACAO)).toBe('1');
+  expect(localStorage.getItem(`${PREFERENCIA_AVISO_INSTALACAO}:sessao`)).toBeNull();
+  expect(relatorio.preservadas).toEqual([
+    `ffcm-agenda-operacao-incerta:${usuarioA}`,
+    PREFERENCIA_AVISO_INSTALACAO,
+  ]);
   expect([...conteudo.keys()]).toEqual([]);
   expect(apagados).toEqual(['ffcm-rascunhos']);
   expect(relatorio).toMatchObject({

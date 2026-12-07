@@ -30,6 +30,8 @@ Depende de 0.4.
 - [x] 1.5 (19/11/2026) `registrarCascaOffline` devolve `sem-suporte` quando não há `navigator.serviceWorker` e `falhou` quando o registro é recusado, sem lançar erro, sem escrever na tela e sem condicionar o uso à instalação; `web/main.ts` chama com `void`. Não há mensagem sobre instalar em `web/index.html`. Evidência: `web/casca-offline.test.ts`, "não bloqueia o uso quando o aparelho não registra o service worker". Mesma execução de 1.2.
 - [x] 1.6 (19/11/2026) Reversão implementada em `web/public/sw-reversao.js` e documentada abaixo. Evidência local: `web/casca-offline.test.ts`, "a versão de reversão apaga os caches e cancela o registro instalado" — apaga todos os caches da origem, chama `registration.unregister()` e manda as páginas abertas recarregarem. Mesma execução de 1.2. **Limite:** provado com dublês de `caches`/`clients`/`registration`; a reversão em navegador real não foi executada aqui.
 
+- [x] 1.7 Entregar o guia Instalar o app em Como funciona, com seleção por aparelho, aviso dispensável no celular e confirmação nativa quando oferecida (FR-071). Sete cenários Chromium focais, 37 Vitest e a prova do PWA no build passaram. Capturas 390/1440 e limites em `estado.md`.
+
 ### Procedimento de reversão do service worker (tarefa 1.6)
 
 Retirar o código **não** remove um worker já instalado: o que está no aparelho continua
