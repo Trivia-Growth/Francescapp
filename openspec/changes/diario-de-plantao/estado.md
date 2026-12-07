@@ -85,14 +85,17 @@ pode estar indisponível.
 
 A confirmação de uma publicação incerta continua disponível depois de encerrar
 o turno e reenvia a mesma chave e o mesmo conteúdo. Se a consulta do catálogo de
-papéis falhar, a correção mantém o papel gravado.
+papéis falhar, a correção mantém a seleção da ficha ou do rascunho recuperado,
+inclusive quando a AT já retirou o papel.
 
 A prova `DIARIO_AT_CONECTADO_OK` passou com Chromium em 390 px, Auth, PostgREST,
 Edge Deno e Supavisor em pilha descartável. Duas abas publicaram e corrigiram a
 mesma ficha. A comparação apresentou os textos divergentes da pendência, e o banco
-guardou uma única pendência nova além das duas originais. A interrupção simulada
-da resposta recuperou o recibo da primeira publicação tanto no navegador quanto
-via HTTP com o turno já encerrado. A correção gravou o papel original apesar do
+guardou uma única pendência nova além das duas originais. Após a interrupção
+simulada da resposta, o Chromium recuperou o recibo antes de encerrar. A chamada
+HTTP recuperou o mesmo recibo com o turno encerrado. O Vitest verificou que
+o botão reenvia os mesmos dados mesmo após a tela receber o turno encerrado.
+A correção gravou o papel original apesar do
 503 simulado no catálogo. Na versão 1, a AT releu o estado emocional, o papel e os
 horários da janela publicada e da abertura pelo servidor. Outro caso recebeu 403
 ao consultar o rascunho encerrado e a versão histórica. A captura e a largura
@@ -103,6 +106,11 @@ Passaram 69 testes afetados em sete arquivos, `pnpm run verificar:rapido` e
 `FFCM_BANCO_PARALELO=1 pnpm run verificar:banco` passou 1/1, com provas de perfil,
 vínculo e revogação. O ensaio aplicou as três migrações no esquema de produção
 restaurado em banco local descartável.
+
+Os dois eixos aprovaram `0e33bf6e` sem bloqueadores. No ajuste final do papel
+declarado, o Vitest da ficha passou 14 cenários, incluindo o rascunho com o papel
+removido e o catálogo indisponível. A repetição de `DIARIO_AT_CONECTADO_OK`
+passou e atualizou as duas capturas.
 
 Para repetir na worktree, com Node e dependências do projeto:
 

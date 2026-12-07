@@ -965,12 +965,7 @@ function CorpoFicha({
   const papeisLongos = (papeis ?? []).filter(
     (item) => item.ativo && item.nome.trim().length > LIMITE_ROTULO,
   );
-  const papelExibido =
-    (papeis === null
-      ? (rascunho?.papel_declarado ?? publicada?.papel_declarado)
-      : rascunho
-        ? rascunho.papel_declarado
-        : publicada?.papel_declarado) ?? '';
+  const papelExibido = (rascunho ? rascunho.papel_declarado : publicada?.papel_declarado) ?? '';
   const opcoesPapeis = papeisOferecidos.map(({ nome }) => ({ valor: nome, rotulo: nome }));
   if (papelExibido && !opcoesPapeis.some(({ valor }) => valor === papelExibido))
     opcoesPapeis.push({ valor: papelExibido, rotulo: `${papelExibido} (já registrado)` });
@@ -1021,7 +1016,7 @@ function CorpoFicha({
                   <>
                     <input type="hidden" name="papel" value={papelExibido} />
                     <p className={classeTexto}>
-                      Catálogo de papéis indisponível. O papel registrado é mantido.
+                      Catálogo de papéis indisponível. A seleção atual é mantida.
                     </p>
                   </>
                 ) : null}

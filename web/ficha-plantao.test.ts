@@ -442,11 +442,27 @@ it('verifica o mesmo recibo quando uma publicação incerta é seguida de encerr
   expect(publicar.mock.calls[1]).toEqual(publicar.mock.calls[0]);
 });
 
-it('mantém o papel publicado na correção quando o catálogo está indisponível', async () => {
+it.each([
+  {
+    cenario: 'mantém o papel publicado quando a ficha ainda não tem rascunho',
+    rascunho: null,
+    papelEsperado: 'Acompanhante terapêutico',
+  },
+  {
+    cenario: 'mantém a seleção vazia guardada no rascunho de correção',
+    rascunho: {
+      revisao: '7f1c0001-0000-4000-8000-000000000001',
+      atualizado_em: '2026-11-20T15:30:00.000Z',
+      conteudo: {},
+    },
+    papelEsperado: undefined,
+  },
+])('$cenario durante uma falha no catálogo', async ({ rascunho, papelEsperado }) => {
   const publicar = vi.fn().mockResolvedValue({ ficha: null, pendencias: [] });
   const api = servicos({
     publicar,
     salvarRascunho: vi.fn().mockResolvedValue(null),
+    consultarRascunho: vi.fn().mockResolvedValue(rascunho),
     consultar: vi.fn().mockResolvedValue({
       ficha: {
         registro_id: turnoId,
@@ -472,10 +488,10 @@ it('mantém o papel publicado na correção quando o catálogo está indisponív
     }),
   );
   await tela.findByText(/Catálogo de papéis indisponível/);
-  expect(tela.getByText('Papel declarado: Acompanhante terapêutico')).toBeDefined();
+  expect(tela.getByText(`Papel declarado: ${papelEsperado ?? 'Não informado'}`)).toBeDefined();
   const motivo = tela.getByRole('textbox', { name: 'Motivo da correção' });
   fireEvent.input(motivo, { target: { value: 'Complemento fictício.' } });
   fireEvent.submit(motivo.closest('form') as HTMLFormElement);
   await vi.waitFor(() => expect(publicar).toHaveBeenCalledOnce());
-  expect(publicar.mock.calls[0]?.[1].conteudo.papel_declarado).toBe('Acompanhante terapêutico');
+  expect(publicar.mock.calls[0]?.[1].conteudo.papel_declarado).toBe(papelEsperado);
 });
