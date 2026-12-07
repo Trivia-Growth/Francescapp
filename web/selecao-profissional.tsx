@@ -647,11 +647,9 @@ export function TelaSelecaoProfissional({
       e.liberado = false;
       e.concederDesabilitado = true;
       repintar();
-      const resultado = await ciclo.revogar(pacienteId, acessoId, dados);
-      queueMicrotask(() => {
-        if (e.ativa) void verificarPendente();
-      });
-      return resultado;
+      // A revogação segue com o painel dela (conferência e mensagem próprias); conferir aqui
+      // ao mesmo tempo disputaria a mensagem final (revisão independente do PR #318).
+      return ciclo.revogar(pacienteId, acessoId, dados);
     }
 
     function pendenteRevogacao(pendente: boolean) {
