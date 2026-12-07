@@ -38,6 +38,7 @@ type PropsCampoData = Omit<
   value?: string;
   defaultValue?: string;
   aoAlterar?: (iso: string) => void;
+  aoEditarData?: (estado: 'vazia' | 'invalida' | 'valida') => void;
 };
 
 const PASSOS: Record<string, readonly [dias: number, meses: number]> = {
@@ -67,6 +68,7 @@ export function CampoData({
   defaultValue,
   placeholder = 'ex.: dd/mm/aaaa',
   aoAlterar,
+  aoEditarData,
   'aria-label': nome,
   'aria-labelledby': rotuladoPor,
   'aria-invalid': invalida = erro ? true : undefined,
@@ -149,6 +151,7 @@ export function CampoData({
     // O consumidor React recebe o ISO pela interface do campo. Eventos retornam ao
     // nativo para os formulários que ainda leem ou escutam o nó diretamente.
     if (campo.value !== anterior) aoAlterar?.(campo.value);
+    aoEditarData?.(campo.value ? 'valida' : visivel ? 'invalida' : 'vazia');
     campo.dispatchEvent(new Event('input', { bubbles: true }));
     if (iso) campo.dispatchEvent(new Event('change', { bubbles: true }));
   }

@@ -233,6 +233,8 @@ function FormularioRelatoFamiliar({
     rascunhoExistente?.origem_conteudo ?? 'texto',
   );
   const mensagem = solicitarRetorno && !rascunhoExistente;
+  const dataInvalida = useRef(false);
+  const detalhesData = useRef<HTMLDetailsElement>(null);
   const [erroMensagem, definirErroMensagem] = useState('');
   const [erroData, definirErroData] = useState('');
   const [aviso, definirAviso] = useState('');
@@ -284,14 +286,10 @@ function FormularioRelatoFamiliar({
       descricaoEl?.focus();
       return;
     }
-    const dataVisivel = mensagem
-      ? no?.querySelector<HTMLInputElement>(`[id="${idData}-texto"]`)
-      : undefined;
-    if (dataVisivel?.value && !dataEl?.value) {
-      const detalhes = dataVisivel.closest('details');
-      if (detalhes) detalhes.open = true;
+    if (mensagem && dataInvalida.current) {
+      if (detalhesData.current) detalhesData.current.open = true;
       definirErroData('Informe uma data válida ou deixe em branco.');
-      dataVisivel.focus();
+      dataEl?.focus();
       return;
     }
     const dataPadrao = mensagem ? new Date().toLocaleDateString('sv-SE') : '';
@@ -364,13 +362,16 @@ function FormularioRelatoFamiliar({
             {montarEntradaPorAudio ? (
               <AudioOuAtalho montar={montarEntradaPorAudio} onTexto={aoReceberDitado} />
             ) : null}
-            <details>
+            <details ref={detalhesData}>
               <summary className="w-fit cursor-pointer text-controle text-sistema-texto-secundario">
                 Informar data (opcional)
               </summary>
               <CampoData
                 id={idData}
                 rotulo="Data do acontecimento"
+                aoEditarData={(estado) => {
+                  dataInvalida.current = estado === 'invalida';
+                }}
                 dica="Em branco, fica a data de hoje."
                 erro={erroData}
               />
