@@ -14,9 +14,11 @@ export function criarRotaExportacoes(
   let entrada: ReturnType<typeof criarEntradaExportacaoNativa> | undefined;
   let dependencias: DependenciasNativas | undefined;
 
-  /** Interruptor fixo, agora LIGADO (FR-032/FR-033), em 13/11/2026. Quem pode exportar já foi
-   * decidido pelo solicitante — administrador e a profissional do caso, com `acesso_paciente`
-   * vigente travado na transação — e a fatia não decifra nada no servidor. Exercitado antes de
+  /** Interruptor fixo, agora LIGADO (FR-032/FR-033), em 13/11/2026. Quem pode exportar é
+   * decidido no banco, a cada chamada: desde a decisão do dono de 06/12/2026, a Administradora e
+   * o case manager responsável vigente do caso (titular ou substituto), com `acesso_paciente`
+   * vigente travado na transação (migration `20261214700000`); a rota não repete a regra. A fatia
+   * não decifra nada no servidor. Exercitado antes de
    * ligar: a cadeia SQL em PostgreSQL descartável, com os negativos de audiência e a recusa por
    * vínculo revogado. NÃO exercitado: a tela autenticada em produção, e duas decisões seguem
    * abertas (o formato consultável e quem confere a entrega), registradas em `tasks.md`. A

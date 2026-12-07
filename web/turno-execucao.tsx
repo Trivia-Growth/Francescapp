@@ -68,6 +68,9 @@ type Opcoes = {
   /** FR-073/FR-080. Serviços da ficha de plantão, criados sob demanda para que a seção
    * não faça pedido nenhum enquanto o profissional não a abrir. */
   criarServicosFicha?(): ServicosFichaPlantao;
+  /** Decisão do dono de 06/12/2026: a exportação do caso é só do CM responsável vigente e da
+   * Administradora. Esconder a opção não autoriza nada — o banco recusa os demais. */
+  exportaCaso?: boolean;
 };
 type Consulta = Parameters<ServicoTurnoExecucao['consultar']>[0];
 type Cursor = Awaited<ReturnType<ServicoTurnoExecucao['consultar']>>['proximo_cursor'];
@@ -939,6 +942,7 @@ export function ExecucaoTurno({
           turno={turno}
           acessoPerdido={acessoPerdidoFilho}
           alteracaoPendente={pendente('pdf')}
+          exportaCaso={opcoes.exportaCaso === true}
           {...(opcoes.criarServicosFicha ? { fichaDoPlantao } : {})}
         />
       </details>

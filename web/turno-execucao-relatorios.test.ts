@@ -58,6 +58,18 @@ it('família dispõe de turno/diário/semanal e não recebe opção exportação
   expect(raiz.querySelector('input[name="latitude"]')).toBeNull();
 });
 
+// Decisão do dono de 06/12/2026: só o CM responsável vigente e a Administradora exportam o caso.
+it.each([
+  [false, false],
+  [true, true],
+])('equipe com exportaCaso=%s vê a exportação do caso: %s', (exportaCaso, oferece) => {
+  const raiz = document.createElement('div');
+  document.body.append(raiz);
+  renderizarRelatorios(raiz, {} as ServicoTurnoExecucao, { exportaCaso, acessoPerdido: vi.fn() });
+  const opcao = [...raiz.querySelectorAll('select')][0]?.querySelector('option[value="caso"]');
+  expect(opcao !== null && opcao !== undefined).toBe(oferece);
+});
+
 it('cada paciente entrega seu próprio serviço ao painel já na montagem', () => {
   registrarMontagem.mockClear();
   const criarServico = vi.spyOn(transporte, 'criarServicoTurnoExecucaoHttp');

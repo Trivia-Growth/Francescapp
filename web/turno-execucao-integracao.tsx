@@ -27,6 +27,8 @@ type Opcoes = {
   conversao?: PortasConversaoOcorrencia;
   criarServicosFicha?(): ServicosFichaPlantao;
   confirmarAberturaNoBotao?: boolean;
+  /** Repassado a `ExecucaoTurno`: só CM responsável vigente e Administradora exportam o caso. */
+  exportaCaso?: boolean;
 };
 
 export function TurnoComExecucao({
