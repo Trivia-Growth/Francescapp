@@ -179,3 +179,50 @@ export function criarCicloTarefaCuidado(portas: Portas, novoId = () => crypto.ra
     },
   };
 }
+
+type ResultadoPendente = NonNullable<
+  ReturnType<typeof consultaBarreiraTarefaSchema.parse>['resultado_pendente']
+>;
+type CicloConferivel = Pick<
+  ReturnType<typeof criarCicloTarefaCuidado>,
+  'consultar' | 'encerrar' | 'reconhecer' | 'liberar'
+>;
+
+/** Conferência da barreira sem clique (caderno v2, CM-05/CM-12): consulta, reconhece os
+ *  resultados já DEFINIDOS (salvo ou não salvo) e devolve quais foram, para a tela informar, e
+ *  cerca a barreira encerrando uma vez. As chamadas são as do protocolo; só deixam de esperar
+ *  um clique. Reserva ABERTA é envio em curso (talvez noutra aba): sem `encerrarAberta`, a
+ *  conferência não a encerra sozinha e devolve `motivo: 'em_andamento'`; com ele (a pessoa
+ *  pediu de novo), encerra uma vez, como o antigo "Conferir e liberar". */
+export async function conferirBarreiraTarefas(
+  ciclo: CicloConferivel,
+  { encerrarAberta = false }: { encerrarAberta?: boolean } = {},
+): Promise<{
+  liberada: boolean;
+  motivo?: 'em_andamento';
+  reconhecidos: ResultadoPendente[];
+}> {
+  const reconhecidos: ResultadoPendente[] = [];
+  let encerrou = false;
+  for (let volta = 0; volta < 6; volta++) {
+    const situacao = await ciclo.consultar();
+    if (situacao.resultado_pendente) {
+      reconhecidos.push(situacao.resultado_pendente);
+      await ciclo.reconhecer();
+      continue;
+    }
+    const aberta = situacao.reserva?.estado === 'aberta';
+    if (aberta && (encerrou || !encerrarAberta))
+      return { liberada: false, motivo: 'em_andamento', reconhecidos };
+    // Sem reconhecimento, só o encerramento cerca a barreira (exigido por `liberar`).
+    if (situacao.reserva || (!encerrou && reconhecidos.length === 0)) {
+      if (encerrou) return { liberada: false, motivo: 'em_andamento', reconhecidos };
+      encerrou = true;
+      await ciclo.encerrar();
+      continue;
+    }
+    ciclo.liberar();
+    return { liberada: true, reconhecidos };
+  }
+  return { liberada: false, reconhecidos };
+}
