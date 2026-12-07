@@ -124,7 +124,7 @@ begin
  return r;
 end $$;
 
--- Atores: Administradora A; CM C titular de P1; profissional P (P1, não CM); Q (P1, alvo);
+-- Atores: Administradora A; CM C titular de P1; S substituta vigente de P1 (vinculada); profissional P (P1, não CM); Q (P1, alvo);
 -- R profissional sem vínculo; D titular de P2 e vinculada a P1; T titular de P3 sem vínculo;
 -- Família G (P1); Financeiro F (o banco já impede vínculo ao Financeiro).
 select pg_temp.ta_ator('81000000-0000-4000-8000-00000000000a','82000000-0000-4000-8000-00000000000a','administrador');
@@ -135,6 +135,7 @@ select pg_temp.ta_ator('81000000-0000-4000-8000-000000000002','82000000-0000-400
 select pg_temp.ta_ator('81000000-0000-4000-8000-00000000000d','82000000-0000-4000-8000-00000000000d','profissional');
 select pg_temp.ta_ator('81000000-0000-4000-8000-000000000007','82000000-0000-4000-8000-000000000007','profissional');
 select pg_temp.ta_ator('81000000-0000-4000-8000-00000000000f','82000000-0000-4000-8000-00000000000f','financeiro');
+select pg_temp.ta_ator('81000000-0000-4000-8000-000000000005','82000000-0000-4000-8000-000000000005','profissional');
 select pg_temp.ta_familia('81000000-0000-4000-8000-000000000006','82000000-0000-4000-8000-000000000006');
 insert into operacao.lote_teste(id,identificacao,responsavel_usuario_id) values('8b000000-0000-4000-8000-000000000001','lote-ta','81000000-0000-4000-8000-00000000000a');
 insert into operacao.configuracao_lote_teste(lote_teste_id) values('8b000000-0000-4000-8000-000000000001') on conflict do nothing;
@@ -150,6 +151,7 @@ insert into cadastro.acesso_paciente(id,paciente_id,usuario_id,concedido_por_usu
   ('84000000-0000-4000-8000-000000000001','81000000-0000-4000-8000-000000000001'),
   ('84000000-0000-4000-8000-000000000001','81000000-0000-4000-8000-00000000000d'),
   ('84000000-0000-4000-8000-000000000001','81000000-0000-4000-8000-000000000006'),
+  ('84000000-0000-4000-8000-000000000001','81000000-0000-4000-8000-000000000005'),
   ('84000000-0000-4000-8000-000000000002','81000000-0000-4000-8000-00000000000d'),
   ('84000000-0000-4000-8000-000000000003','81000000-0000-4000-8000-000000000007')) v(p,u);
 update cadastro.acesso_paciente set revogada_em=clock_timestamp(),revogado_por_usuario_id='81000000-0000-4000-8000-00000000000a',
@@ -165,6 +167,13 @@ with titulares(p,r) as (values
 insert into cadastro.acompanhamento_caso(id,paciente_id,versao,situacao,responsavel_usuario_id,auditoria_id,ator_usuario_id)
  select gen_random_uuid(),t.p,1,'ativo',t.r,ev.id,'81000000-0000-4000-8000-00000000000a'
  from titulares t join evento ev on ev.objeto_id=t.p;
+-- S é substituta vigente do CM de P1.
+with evento as (insert into auditoria.evento(id,ator_usuario_id,acao,tipo_objeto,objeto_id,resultado,request_id)
+ values(gen_random_uuid(),'81000000-0000-4000-8000-00000000000a','fixture','substituicao_case_manager','84000000-0000-4000-8000-000000000001','permitido',gen_random_uuid())
+ returning id)
+insert into cadastro.substituicao_case_manager(id,paciente_id,versao,responsavel_usuario_id,substituto_usuario_id,inicio,fim,motivo_cifrado,auditoria_id,registrada_por_usuario_id)
+ select gen_random_uuid(),'84000000-0000-4000-8000-000000000001',1,'81000000-0000-4000-8000-00000000000c','81000000-0000-4000-8000-000000000005',
+  clock_timestamp()-interval '1 day',clock_timestamp()+interval '7 days',pg_temp.ta_env(),evento.id,'81000000-0000-4000-8000-00000000000a' from evento;
 -- Tarefas antigas (responsável em texto dentro do envelope): T1 e T2 em P1, T3 em P2, T4 em P3.
 insert into cadastro.tarefa_cuidado(id,paciente_id) values
  ('85000000-0000-4000-8000-000000000001','84000000-0000-4000-8000-000000000001'),
@@ -217,6 +226,9 @@ begin
  r:=pg_temp.ta_ok(pg_temp.ta_minhas(q,sq),'MINHAS_Q');
  if r->'tarefas' <> '[]'::jsonb then raise exception 'MINHAS_Q_REATRIBUIDA %',r; end if;
  if (select count(*) from cadastro.tarefa_atribuicao)<>3 then raise exception 'ATRIBUICOES_GRAVADAS'; end if;
+ -- A substituta vigente também gere o caso.
+ r:=pg_temp.ta_ok(pg_temp.ta_atribuir('81000000-0000-4000-8000-000000000005','82000000-0000-4000-8000-000000000005',p1,t2,1,c),'SUBSTITUTA_ATRIBUI');
+ if not (r->'atribuicoes') @> jsonb_build_array(jsonb_build_object('tarefa_id',t2,'versao',2)) then raise exception 'SUBSTITUTA_VERSAO %',r; end if;
  raise notice 'FASE_A_POSITIVAS_OK';
 end $$;
 
@@ -255,6 +267,8 @@ begin
  -- Tarefa de outro caso pelo caso que o CM gere, e versão vencida.
  perform pg_temp.ta_erro(pg_temp.ta_atribuir(c,sc,p1,t3,0,q),'entrada_invalida','TAREFA_DE_OUTRO_CASO');
  perform pg_temp.ta_erro(pg_temp.ta_atribuir(c,sc,p1,t1,1,q),'conflito_versao','VERSAO_VENCIDA');
+ perform pg_temp.ta_erro(pg_temp.ta_atr(c,sc,'atribuir',jsonb_build_object('paciente_id',p1,'tarefa_id',t1,'id',gen_random_uuid(),
+  'versao',-1,'responsavel_usuario_id',q)),'entrada_invalida','VERSAO_NEGATIVA');
  -- Sem atestado válido: recusa antes de qualquer leitura.
  perform pg_temp.ta_claims(c,sc);
  begin
@@ -335,6 +349,18 @@ begin
   or (select count(*) from cadastro.tarefa_cuidado_versao v where v.tarefa_id::text like '85000000-%')<>(select count(*) from ta_conteudo_antes) then
   raise exception 'CONTEUDO_ANTIGO_ALTERADO';
  end if;
+ -- Efeito declarado (D5): a prova de autorização da leitura também admite a Administradora.
+ r:=pg_temp.ta_tarefas(a,sa,'api.ler_tarefas_cuidado',jsonb_build_object('paciente_id',p1,'autorizacao_somente',true));
+ if r->>'ok' is distinct from 'true' or r->'dados' <> '[]'::jsonb then raise exception 'ADMIN_AUTORIZACAO_SOMENTE %',r; end if;
+ -- Defesa em profundidade: mesmo fora do corpo, o RLS recusa a Administradora gravando conteúdo.
+ perform pg_temp.ta_claims(a,sa);
+ begin
+  set local role ffcmapp_tarefa_owner;
+  insert into cadastro.tarefa_cuidado(id,paciente_id) values(gen_random_uuid(),p1);
+  reset role;
+  raise exception 'ADMIN_INSERIU_TAREFA_PELO_RLS';
+ exception when insufficient_privilege then reset role;
+ end;
  raise notice 'FASE_D_ADMIN_LEITURA_OK';
 end $$;
 

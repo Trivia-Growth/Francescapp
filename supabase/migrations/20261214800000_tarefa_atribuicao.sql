@@ -202,14 +202,15 @@ begin
       responsavel := (entrada->>'responsavel_usuario_id')::uuid;
     end if;
   exception when invalid_text_representation or numeric_value_out_of_range then
-    return '{"erro":{"codigo":"entrada_invalida"}}';
+    recusa := 'entrada_invalida';
   end;
-  if paciente is null or (gravar and (tarefa is null or id_registro is null or responsavel is null
-    or versao_esperada is null or versao_esperada not between 0 and 2147483646)) then
-    return '{"erro":{"codigo":"entrada_invalida"}}';
+  -- Entrada inválida depois da admissão também é recusa auditada.
+  if recusa is null and (paciente is null or (gravar and (tarefa is null or id_registro is null
+    or responsavel is null or versao_esperada is null or versao_esperada not between 0 and 2147483646))) then
+    recusa := 'entrada_invalida';
   end if;
 
-  if perfil not in ('administrador', 'profissional') then recusa := 'sem_permissao'; end if;
+  if recusa is null and perfil not in ('administrador', 'profissional') then recusa := 'sem_permissao'; end if;
   if recusa is null then
     -- A gravação serializa as atribuições do caso pela linha do paciente.
     if gravar then
@@ -301,6 +302,15 @@ revoke create on schema api from ffcmapp_tarefa_atribuicao_owner;
 revoke ffcmapp_tarefa_atribuicao_owner from current_user;
 
 -- 4. A Administradora lê as tarefas (D5) ----------------------------------------------------
+-- Defesa em profundidade: as policies de INSERT do conteúdo dependiam só da visibilidade do
+-- paciente, que a policy da Administradora amplia. Estas restritivas exigem, no banco, que só a
+-- profissional grave tarefa e versão, independentemente do corpo da função.
+create policy tarefa_insert_so_profissional on cadastro.tarefa_cuidado as restrictive for insert
+  to ffcmapp_tarefa_owner with check (exists (select 1 from public.usuario u
+    where u.id = (select auth_privado.uid()) and u.ativo and u.perfil = 'profissional'));
+create policy tarefa_versao_insert_so_profissional on cadastro.tarefa_cuidado_versao as restrictive for insert
+  to ffcmapp_tarefa_owner with check (exists (select 1 from public.usuario u
+    where u.id = (select auth_privado.uid()) and u.ativo and u.perfil = 'profissional'));
 -- Política permissiva nova para o dono das tarefas: com ela a Administradora ativa enxerga o
 -- caso; as políticas da profissional ficam intactas. A sessão e o perfil seguem conferidos no
 -- corpo, e gravar continua recusado à Administradora pelo remendo abaixo.

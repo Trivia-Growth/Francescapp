@@ -1265,6 +1265,7 @@ function comporConversaoDaFicha(
       atual: () => identidadeDaConversao() !== null,
       acessoPerdido,
       consultar: () => servico.consultar(pacienteId, origem.diario_registro_id),
+      responsaveis: portasResponsavelConversao(pacienteId),
       converter: (entrada, chave) =>
         servico.converter(pacienteId, origem.diario_registro_id, entrada, chave),
       contexto: async () => {
@@ -1292,6 +1293,20 @@ function comporConversaoDaFicha(
     aoConcluir,
     comando,
   });
+}
+
+/** Responsável por conta na conversão em tarefa (06/12/2026): a RPC só devolve contas
+ * elegíveis a quem gere o caso e confere a alçada de novo ao atribuir. */
+function portasResponsavelConversao(pacienteId: string) {
+  return {
+    consultar: () => api.consultarResponsaveisTarefas(pacienteId),
+    atribuir: (tarefaId: string, responsavelId: string) =>
+      api.atribuirTarefa(pacienteId, {
+        tarefa_id: tarefaId,
+        versao: 0,
+        responsavel_usuario_id: responsavelId,
+      }),
+  };
 }
 
 async function comporSecaoTarefas(
@@ -1562,6 +1577,7 @@ function SecaoExecucaoTurno({
     const servico = m.criarServicoTurnoExecucaoHttp(pacienteId, identidadeDaSecao);
     const tarefas = m.criarServicoTarefasHttp(identidadeDaSecao);
     const conversao = {
+      responsaveis: portasResponsavelConversao(pacienteId),
       consultar: (registroId: string) =>
         servico.consultarConversaoOcorrencia({ registro_id: registroId }),
       contexto: async () => {

@@ -103,6 +103,11 @@ it('sem a leitura de responsáveis, as tarefas seguem com o texto e nenhuma cont
   await screen.findByText('Responsável: Enfermagem da manhã');
   expect(screen.getByText('Responsável: Sem responsável')).toBeDefined();
   expect(seletor(antiga)).toBeNull();
+  expect(
+    screen.getByText(
+      'Não foi possível carregar os responsáveis por conta agora. Tente novamente para ver ou atribuir.',
+    ),
+  ).toBeDefined();
 });
 
 it('marca o responsável sem acesso ao caso para reatribuir', async () => {
@@ -212,4 +217,25 @@ it('Minhas tarefas vazio não lê tarefas de caso nenhum', async () => {
   );
   await screen.findByText('Nenhuma tarefa em aberto atribuída a você.');
   expect(lerTarefas).not.toHaveBeenCalled();
+});
+
+it('editar a tarefa antiga preserva o texto do responsável', async () => {
+  const atualizarTarefa = vi.fn().mockResolvedValue(undefined);
+  render(
+    createElement(TelaTarefasCuidado, {
+      pacienteId: caso,
+      servico: { consultarTarefas: vi.fn().mockResolvedValue(registros), atualizarTarefa },
+      acessoPerdido: vi.fn(),
+      alteracaoPendente: vi.fn(),
+    }),
+  );
+  await screen.findByText('Responsável: Enfermagem da manhã');
+  const grupo = cartao('Tarefa fictícia 1').getByRole('group', {
+    name: 'Editar tarefa: Tarefa fictícia 1',
+  });
+  const formulario = grupo.closest('form') as HTMLFormElement;
+  fireEvent.click(within(formulario).getByRole('button', { name: 'Salvar tarefa' }));
+  await waitFor(() => expect(atualizarTarefa).toHaveBeenCalledTimes(1));
+  expect(atualizarTarefa.mock.calls[0]?.[1]).toBe(antiga);
+  expect(atualizarTarefa.mock.calls[0]?.[4]).toMatchObject({ responsavel: 'Enfermagem da manhã' });
 });

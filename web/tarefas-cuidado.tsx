@@ -533,6 +533,7 @@ export function TelaTarefasCuidado({
   const [filtroEstado, definirFiltroEstado] = useState('');
   const [filtroPrioridade, definirFiltroPrioridade] = useState('');
   const [responsaveis, definirResponsaveis] = useState<ResponsaveisTarefas | null>(null);
+  const [responsaveisFalharam, definirResponsaveisFalharam] = useState(false);
 
   const servicoAtual = useRef(servico);
   servicoAtual.current = servico;
@@ -565,6 +566,9 @@ export function TelaTarefasCuidado({
     // continuações assíncronas abaixo precisam de `flushSync`.
     definirFase({ fase: 'carregando' });
     // O responsável por conta é complementar: se a leitura falhar, as tarefas seguem com o texto.
+    // A leitura anterior não vale para outro caso nem para a nova tentativa.
+    definirResponsaveis(null);
+    definirResponsaveisFalharam(false);
     const porta = servicoAtual.current.responsaveis;
     if (porta && !sugestao)
       porta.consultar(pacienteId).then(
@@ -572,7 +576,7 @@ export function TelaTarefasCuidado({
           if (valida) flushSync(() => definirResponsaveis(dados));
         },
         (erro: unknown) => {
-          if (valida && !descartarAcesso(erro)) flushSync(() => definirResponsaveis(null));
+          if (valida && !descartarAcesso(erro)) flushSync(() => definirResponsaveisFalharam(true));
         },
       );
     servicoAtual.current.consultarTarefas(pacienteId).then(
@@ -794,6 +798,13 @@ export function TelaTarefasCuidado({
           {responsaveis?.pode_atribuir
             ? 'Você consulta as tarefas e escolhe o responsável. Criar e editar fica com a equipe do caso.'
             : 'Consulta disponível. Criação e edição ainda indisponíveis.'}
+        </p>
+      ) : null}
+
+      {responsaveisFalharam ? (
+        <p className="m-0 text-(length:--texto-1) text-texto-suave">
+          Não foi possível carregar os responsáveis por conta agora. Tente novamente para ver ou
+          atribuir.
         </p>
       ) : null}
 

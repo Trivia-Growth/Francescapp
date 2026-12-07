@@ -136,7 +136,6 @@ it('recusa área não configurada antes de carregar cofre ou assinar', async () 
         motivo: 'Fictício',
         data_atencao: '2026-11-18',
         encaminhamento: 'Fictício',
-        responsavel: 'Fictício',
         prazo: '2026-11-19',
         prioridade: 'baixa',
         area: 'Área inexistente',

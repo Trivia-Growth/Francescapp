@@ -1,25 +1,35 @@
 # Estado — tarefas-por-conta
 
-**Atualizado em:** 06/12/2026 · **Branch:** `claude/tarefas-por-conta` · **Por:** Claude
+**Atualizado em:** 06/12/2026 · **Branch:** `claude/tarefas-por-conta` · PR #300 · **Por:** Claude
 
 ## Onde está
 
-As tarefas 1 a 3 estão implementadas e provadas localmente. Falta a revisão independente.
+As tarefas 1 a 4 estão concluídas (inclusive a conversão sem texto, 3b). Falta a ativação (tarefa 5). PR #300 em draft.
 
 ## Última tarefa concluída
 
-- `tasks.md` 3. Telas.
-- Evidências (06/12/2026):
-  - `scripts/local/com-trava.sh banco scripts/testar-tarefa-atribuicao-producao-local.sh` saiu com código 0, sobre o esquema de produção mais as migrations novas, com as fases A a D:
-    - A: CM e Administradora (sem vínculo) atribuem; o CM atribui a si mesmo. A consulta do caso por quem tem vínculo devolve só os nomes atribuídos, sem a lista elegível. "Minhas tarefas" acompanha a reatribuição.
-    - B: recusados com auditoria e sem gravação o profissional não CM, o CM de outro caso, o titular sem vínculo, quem não tem vínculo, o Financeiro e a Administradora em "Minhas tarefas". Recusados como `responsavel_invalido` a conta sem vínculo, a Família, o Financeiro e a Administradora sem vínculo. Tarefa de outro caso dá `entrada_invalida`; versão vencida dá `conflito_versao`; sem atestado, recusa.
-    - C: depois da revogação, `com_acesso=false`, a conta deixa de ser elegível e sai de "Minhas tarefas". Nenhum grant direto na tabela, e linhas imutáveis.
-    - D: a Administradora lê as tarefas com o evento `permitido` e é recusada ao gravar. A profissional segue lendo; Família e Financeiro são recusados. Nenhum envelope antigo mudou (texto preservado).
-  - Vitest: `web/tarefas-responsavel.test.tsx` (7), `web/tarefas-cuidado.test.ts`, `web/ficha-integrada.test.ts`, `netlify/functions/_shared/encaminhamento-api.test.ts` e os demais afetados passaram. `deno check` das funções `api` e `tarefas-cuidado` saiu com código 0. O `netlify.toml` foi regenerado e as duas regras novas reaproveitam variáveis de assinatura existentes.
+- `tasks.md` 4. Revisão independente: PASS, nenhum achado bloqueante. Tratados:
+  - Policies RESTRICTIVE de INSERT em `tarefa_cuidado` e `tarefa_cuidado_versao`: só a profissional grava, mesmo fora do corpo da função. Prova na fase D: a Administradora inserindo pelo papel dono é barrada pelo RLS (o grant existe; sem a policy, passaria).
+  - A entrada inválida depois da admissão passou a ser recusa auditada (fase B, `VERSAO_NEGATIVA`).
+  - O rollback concede e revoga a membership de forma condicional, como a migration.
+  - A tela zera os responsáveis a cada recarga e mostra aviso quando a leitura deles falha.
+  - Testes novos:
+    - substituta vigente atribui (fase A);
+    - `autorizacao_somente` da Administradora (fase D, efeito declarado na proposta);
+    - edição da tarefa antiga preserva o texto (`web/tarefas-responsavel.test.tsx`).
+- Evidências (06/12/2026, depois de integrar a main com o #293):
+  - `scripts/local/com-trava.sh banco scripts/testar-tarefa-atribuicao-producao-local.sh` saiu com código 0, com as fases A a D.
+  - Vitest: `web/tarefas-responsavel.test.tsx` (8), `web/tarefas-cuidado.test.ts`, `web/conversao-diario.test.ts` (13, com o seletor só para quem gere o caso) e os testes de conversão de contrato e Netlify (64 no conjunto) passaram.
+  - `deno check` das funções `api` e `tarefas-cuidado` saiu com código 0.
+- Fases da prova SQL:
+  - A: CM, substituta e Administradora atribuem. Quem só tem vínculo consulta sem a lista elegível. "Minhas tarefas" acompanha a atribuição.
+  - B: recusados com auditoria o profissional não CM, o CM de outro caso, o titular sem vínculo, quem não tem vínculo, o Financeiro e a Administradora em "Minhas tarefas". Responsável inelegível dá `responsavel_invalido`; tarefa de outro caso e versão negativa dão `entrada_invalida`; há também conflito de versão e chamada sem atestado.
+  - C: revogação, grants e imutabilidade.
+  - D: a Administradora lê com auditoria e não grava (corpo e RLS); a profissional segue lendo; Família e Financeiro são recusados; o envelope antigo fica intocado.
 
 ## Próximo passo
 
-- Revisão independente (tarefa 4) e, depois, ativação (tarefa 5).
+- Ativação (tarefa 5): `verificar:pr`, `verificar:ativacao`, pr-pronto e CI.
 
 ## Bloqueadores
 
@@ -33,5 +43,5 @@ As tarefas 1 a 3 estão implementadas e provadas localmente. Falta a revisão in
 
 ## Pendente de confirmação do solicitante
 
-- A conversão de registro do Diário em tarefa (`turno-execucao-conversao.tsx`, `conversao-diario.tsx`) continua pedindo o responsável em texto. Falta decidir se ela deixa de pedir (e o CM atribui depois) nesta fatia ou numa próxima.
+- A decisão 2 permite que a Administradora com vínculo seja responsável, mas "Minhas tarefas" é só da profissional, no Hoje. A Administradora não tem lista própria das tarefas que recebe. Fica como achado para o dono.
 - A contagem de tarefas por caso em "Meus casos" não entrou; o bloco "Minhas tarefas" agrupa por caso.

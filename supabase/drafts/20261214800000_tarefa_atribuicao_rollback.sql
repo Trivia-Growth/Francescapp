@@ -75,6 +75,8 @@ $depois$
  if not found then$depois$);
 drop function pg_temp.remendar(text, text, text);
 drop policy tarefa_owner_paciente_administradora on cadastro.paciente;
+drop policy tarefa_insert_so_profissional on cadastro.tarefa_cuidado;
+drop policy tarefa_versao_insert_so_profissional on cadastro.tarefa_cuidado_versao;
 revoke execute on function cadastro.gere_caso(uuid, uuid) from ffcmapp_tarefa_owner;
 
 grant ffcmapp_tarefa_atribuicao_owner to current_user with inherit false, set true;
@@ -92,6 +94,8 @@ drop policy atribuicao_usuario on public.usuario;
 drop policy atribuicao_concessao on identidade.concessao_equipe;
 drop policy atribuicao_nome on identidade.acesso_gerenciado;
 drop policy atribuicao_auditoria on auditoria.evento;
+drop policy atribuicao_leitura on cadastro.tarefa_atribuicao;
+drop policy atribuicao_gravacao on cadastro.tarefa_atribuicao;
 drop table cadastro.tarefa_atribuicao;
 drop function cadastro.tarefa_atribuicao_imutavel();
 revoke all on cadastro.tarefa_cuidado, cadastro.paciente, cadastro.acesso_paciente, public.usuario,
@@ -99,10 +103,27 @@ revoke all on cadastro.tarefa_cuidado, cadastro.paciente, cadastro.acesso_pacien
 revoke execute on function auth_privado.uid(), cadastro.gere_caso(uuid, uuid) from ffcmapp_tarefa_atribuicao_owner;
 drop function cadastro.alcanca_tarefas_caso(uuid, uuid);
 revoke usage on schema auth_privado, operacao, cadastro, auditoria, identidade, public, api from ffcmapp_tarefa_atribuicao_owner;
-grant ffcmapp_central_atencao_owner to current_user with inherit false, set true;
+-- Membership temporária só quando o migrador ainda não a tem (mesma guarda da migration).
+do $$
+begin
+  if not pg_has_role(current_user, 'ffcmapp_central_atencao_owner', 'SET') then
+    if exists (select 1 from pg_auth_members where roleid = 'ffcmapp_central_atencao_owner'::regrole
+      and member = current_user::regrole and grantor = current_user::regrole) then
+      raise exception 'MEMBERSHIP_CONCEDENTE_EXISTENTE_SEM_SET';
+    end if;
+    execute format('grant ffcmapp_central_atencao_owner to %I with inherit false, set true granted by %I',
+      current_user, current_user);
+    perform set_config('ffcmapp.tarefa_atribuicao_membro_temporario', 'true', true);
+  end if;
+end $$;
 set local role ffcmapp_central_atencao_owner;
 revoke execute on function operacao.central_admitir(uuid,uuid,jsonb,text,text[]) from ffcmapp_tarefa_atribuicao_owner;
 select set_config('role', current_setting('ffcmapp.tarefa_atribuicao_migrador'), true);
-revoke ffcmapp_central_atencao_owner from current_user;
+do $$
+begin
+  if current_setting('ffcmapp.tarefa_atribuicao_membro_temporario', true) = 'true' then
+    execute format('revoke ffcmapp_central_atencao_owner from %I granted by %I', current_user, current_user);
+  end if;
+end $$;
 drop role ffcmapp_tarefa_atribuicao_owner;
 rollback;
