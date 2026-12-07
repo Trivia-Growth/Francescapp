@@ -2,7 +2,7 @@
  *
  * O que NÃO mudou, de propósito (VIS-018):
  *
- * - **Nenhuma frase mudou de palavra.**
+ * - As frases da barreira mudaram no caderno v2 (07/12/2026); as demais seguem iguais.
  * - O protocolo de barreira (`ciclo-tarefa-cuidado.ts`: consultar, encerrar, reconhecer,
  *   liberar) é o mesmo. Desde o caderno v2 (07/12/2026) a conferência roda sozinha
  *   (`conferirBarreiraTarefas`) ao abrir e depois de cada gravação: reconhece os resultados
@@ -427,33 +427,36 @@ function BarreiraTarefas({
   const [ocupado, definirOcupado] = useState(true);
   const emCurso = useRef(false);
 
-  const conferir = useCallback(() => {
-    if (emCurso.current) return;
-    emCurso.current = true;
-    void conferirBarreiraTarefas(ciclo).then(
-      ({ liberada, reconhecidos }) => {
-        emCurso.current = false;
-        if (liberada) {
-          aoLiberar(textoReconhecidos(reconhecidos, depoisDeSalvar));
-          return;
-        }
-        flushSync(() => {
-          definirAviso(
-            'Outro envio de tarefa está em andamento, talvez em outra aba. Aguarde um instante e confira de novo.',
-          );
-          definirOcupado(false);
-        });
-      },
-      (erro: unknown) => {
-        emCurso.current = false;
-        if (descartarAcesso(erro)) return;
-        flushSync(() => {
-          definirAviso('Não foi possível conferir agora. Tente novamente.');
-          definirOcupado(false);
-        });
-      },
-    );
-  }, [ciclo, aoLiberar, descartarAcesso, depoisDeSalvar]);
+  const conferir = useCallback(
+    (encerrarAberta = false) => {
+      if (emCurso.current) return;
+      emCurso.current = true;
+      void conferirBarreiraTarefas(ciclo, { encerrarAberta }).then(
+        ({ liberada, reconhecidos }) => {
+          emCurso.current = false;
+          if (liberada) {
+            aoLiberar(textoReconhecidos(reconhecidos, depoisDeSalvar));
+            return;
+          }
+          flushSync(() => {
+            definirAviso(
+              'Há um envio de tarefa em andamento, talvez em outra aba. Aguarde e confira de novo; conferir agora encerra esse envio, que não será salvo.',
+            );
+            definirOcupado(false);
+          });
+        },
+        (erro: unknown) => {
+          emCurso.current = false;
+          if (descartarAcesso(erro)) return;
+          flushSync(() => {
+            definirAviso('Não foi possível conferir agora. Tente novamente.');
+            definirOcupado(false);
+          });
+        },
+      );
+    },
+    [ciclo, aoLiberar, descartarAcesso, depoisDeSalvar],
+  );
 
   useEffect(() => {
     conferir();
@@ -474,7 +477,7 @@ function BarreiraTarefas({
                 definirOcupado(true);
                 definirAviso('Conferindo tarefas…');
               });
-              conferir();
+              conferir(true);
             }}
           >
             Conferir de novo

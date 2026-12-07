@@ -79,7 +79,7 @@ it('resultado de tarefa pendente é conferido aqui e o contato com tarefa segue,
   });
 });
 
-it('envio de tarefa em curso noutra aba segura o contato, mas o rascunho fica', async () => {
+it('envio de tarefa em curso noutra aba segura o contato sem encerrá-lo sozinho; o rascunho fica', async () => {
   const aberta = {
     epoca: 2,
     reserva: { id: pendente.reserva_id, estado: 'aberta' },
@@ -94,7 +94,11 @@ it('envio de tarefa em curso noutra aba segura o contato, mas o rascunho fica', 
   };
   const { tela, aoConcluir } = montar(api);
   fireEvent.click(tela.getByRole('button', { name: /Registrar contato/ }));
-  await tela.findByText(/Outro envio de tarefa está em andamento/);
+  await tela.findByText(/Há um envio de tarefa em andamento/);
+  // O envio da outra aba não é encerrado sem a pessoa pedir de novo.
+  expect(api.encerrarBarreiraTarefa).not.toHaveBeenCalled();
+  fireEvent.click(tela.getByRole('button', { name: /Registrar contato/ }));
+  await vi.waitFor(() => expect(api.encerrarBarreiraTarefa).toHaveBeenCalledOnce());
   expect(api.registrarContatoCoordenacao).not.toHaveBeenCalled();
   expect(aoConcluir).not.toHaveBeenCalled();
   expect((tela.getByLabelText('Resumo') as HTMLTextAreaElement).value).toBe(

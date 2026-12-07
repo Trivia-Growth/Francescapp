@@ -58,6 +58,7 @@ export function FormularioContato({
   const form = useRef<HTMLFormElement>(null);
   const requisicao = useRef<AbortController | null>(null);
   const tentativa = useRef<{ entrada: EntradaContato; chave: string } | null>(null);
+  const encerrarEnvioAberto = useRef(false);
   const [rede, definirRede] = useState<PessoaRede[]>([]);
   const [quando] = useState(agoraLocal);
   const [gerarTarefa, definirGerarTarefa] = useState(false);
@@ -245,14 +246,20 @@ export function FormularioContato({
         // Caderno v2, CM-12: a conferência da barreira de Tarefas roda aqui mesmo, sem
         // mandar a pessoa a Tarefas (o que descartava o rascunho). Só um envio de tarefa em
         // curso agora, talvez noutra aba, segura o contato; o rascunho continua na tela.
-        const { liberada, reconhecidos } = await conferirBarreiraTarefas(ciclo);
+        // Reserva aberta (envio em curso, talvez noutra aba) só é encerrada quando a pessoa
+        // registra de novo depois do aviso: consentimento explícito, como no clique antigo.
+        const { liberada, reconhecidos } = await conferirBarreiraTarefas(ciclo, {
+          encerrarAberta: encerrarEnvioAberto.current,
+        });
         perdida = reconhecidos.some((r) => r.resultado === 'cancelada');
         if (!liberada) {
+          encerrarEnvioAberto.current = true;
           definirAviso(
-            'Outro envio de tarefa está em andamento, talvez em outra aba. Seu rascunho continua aqui: aguarde um instante e registre de novo.',
+            `${perdida ? 'Uma alteração de tarefa enviada antes não foi salva: confira em Tarefas. ' : ''}Há um envio de tarefa em andamento, talvez em outra aba. Seu rascunho continua aqui: aguarde e registre de novo. Registrar de novo encerra esse envio, que não será salvo.`,
           );
           return;
         }
+        encerrarEnvioAberto.current = false;
         await ciclo.gravar(pacienteId, crypto.randomUUID(), 0, {
           descricao: entrada.data.proximoPasso,
           responsavel,
@@ -295,7 +302,9 @@ export function FormularioContato({
         } else {
           if (tarefa) await concluirReserva(tarefa, 'cancelada');
           tentativa.current = null;
-          definirAviso(mensagemFalha(erro));
+          definirAviso(
+            `${perdida ? 'Uma alteração de tarefa enviada antes não foi salva: confira em Tarefas. ' : ''}${mensagemFalha(erro)}`,
+          );
         }
       }
     } finally {

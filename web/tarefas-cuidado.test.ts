@@ -118,7 +118,7 @@ it('depois de salvar, volta liberado com "Tarefa salva." sem pedir conferência'
   expect(raiz.querySelector('button')?.textContent).not.toContain('Conferir');
 });
 
-it('envio de tarefa em curso noutra aba: não insiste e oferece conferir de novo', async () => {
+it('envio de tarefa em curso noutra aba: não o encerra sozinho; só o clique encerra', async () => {
   const raiz = document.createElement('div');
   const aberta = {
     epoca: 2,
@@ -142,14 +142,13 @@ it('envio de tarefa em curso noutra aba: não insiste e oferece conferir de novo
     { consultarTarefas: vi.fn().mockResolvedValue([]), criarTarefa: vi.fn(), ciclo },
     vi.fn(),
   );
-  await vi.waitFor(() =>
-    expect(raiz.textContent).toContain('Outro envio de tarefa está em andamento'),
-  );
-  expect(ciclo.encerrar).toHaveBeenCalledOnce();
+  await vi.waitFor(() => expect(raiz.textContent).toContain('Há um envio de tarefa em andamento'));
+  expect(ciclo.encerrar).not.toHaveBeenCalled();
   expect(ciclo.liberar).not.toHaveBeenCalled();
   expect(raiz.querySelector('form')).toBeNull();
   [...raiz.querySelectorAll('button')].find((b) => b.textContent === 'Conferir de novo')?.click();
   await vi.waitFor(() => expect(raiz.querySelector('form')).not.toBeNull());
+  expect(ciclo.encerrar).toHaveBeenCalledOnce();
   expect(ciclo.liberar).toHaveBeenCalledOnce();
 });
 
