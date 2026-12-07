@@ -1,10 +1,10 @@
 # Estado — caderno-v2-fluxos-e-telas
 
-**Atualizado em:** 07/12/2026 · **Por:** Claude (worker Orca, item 35) · Relatório de origem: execução 1 do caderno v2 (automação, 07/12/2026).
+**Atualizado em:** 07/12/2026 · **Por:** Codex (worker Orca, item 35) · Relatório de origem: execução 1 do caderno v2 (automação, 07/12/2026).
 
 ## Onde está
 
-PRs pequenos a partir de `origin/main`, todos em draft: #314 (A5), #315 (A7/A8, este), #317 (A11 + "1 dia"), #318 (A9 + parte do I7), #322 (textos: I8, I9, I12, I18, I19 em parte), #325 (visual: I1, I2, I21), #326 (Diário: I10, I14), #327 (Novo caso: I3). Este arquivo é o registro da frente; os demais PRs trazem sua evidência na descrição.
+#314 (A5), #315 (A7/A8), #317 (A11 + "1 dia") e #318 (A9 + parte do I7) integrados à `main`. O #322 reúne textos (I8, I9, I12, I18, I19 em parte), visual (#325, I1/I2/I21), Diário (#326, I10/I14) e Novo caso (#327, I3). Os três PRs absorvidos foram fechados e suas branches são ancestrais do #322. A integração de `origin/main` na revisão `16afa6a8` incorporou o #318, sem mudanças próprias em migrations ou permissões.
 
 ## Evidência por PR (07/12/2026)
 
@@ -28,14 +28,15 @@ PRs pequenos a partir de `origin/main`, todos em draft: #314 (A5), #315 (A7/A8, 
 
 ## Próximo passo
 
-Ativação de cada PR (`verificar:pr`, `scripts/pr-pronto.sh`, `verificar:ativacao`, roteiro Como testar), conforme a coordenação.
+Validar o #322 consolidado com `verificar:pr`, `scripts/pr-pronto.sh`, `verificar:ativacao`, roteiro Como testar e provas positivas/negativas. Conferir os checks do HEAD e encaminhá-lo à coordenação.
 
 ## Bloqueadores e pendências
 
-- Nenhum PR ativado: a CI do GitHub (`verificar-ativacao`) só roda fora de draft. O check `netlify/ffcmapp-old` falha também em PRs já integrados (#310, #311): não é desta frente.
+- O check do preview legado `netlify/ffcmapp-old` falhou em #322 no HEAD `382284ee` e também nos PRs integrados #310 e #311. Conferir os checks do GitHub no novo HEAD após a ativação.
 - Prova conectada só no #318; #314 e #315 provados por Vitest e bancada.
-- Incomoda não feitos (pedem decisão ou são funcionalidade nova): I4 (rede caída após o envio do Novo caso), I5 (login na 2ª aba derruba a 1ª: sessão), I6 (assistente Dar acesso: caso já concedido desmarcado, código do caso, texto para o CM), I7 (nomes derivados do e-mail no seletor: vem do catálogo), I11 (campo de data da família não limpa com selecionar tudo), I13 (aviso do relatório abre outro mês), I15 (pessoa travada no registro rápido do turno: parece intencional), I16 (Abrir turno no Hoje; síntese do encerramento longe), I17 (compromisso pela busca e avisos genéricos de agenda à família), I19 em parte (Apuração no mês corrente, erro do recebimento longe do campo), I20 (aviso de tarefa atribuída; quem concluiu a tarefa).
-- Decisão do dono: renomear a seção "Anamnese" para "História do cuidado" (a tabela de textos só troca o resumo da Visão). B1 (Adm sem vínculo escreve no Diário) segue com o dono.
+- Incomoda não feitos (pedem decisão ou são funcionalidade nova): I5 (login na 2ª aba derruba a 1ª: sessão), I6 (assistente Dar acesso: caso já concedido desmarcado, código do caso, texto para o CM), I7 (nomes derivados do e-mail no seletor: vem do catálogo), I13 (aviso do relatório abre outro mês), I15 (pessoa travada no registro rápido do turno: parece intencional), I16 (Abrir turno no Hoje; síntese do encerramento longe), I17 (compromisso pela busca e avisos genéricos de agenda à família), I19 em parte (Apuração no mês corrente, erro do recebimento longe do campo), I20 (aviso de tarefa atribuída; quem concluiu a tarefa).
+- I4 (rede caída ao cadastrar) e I11 (prova da data da família) integrados no #328. B1 (Administradora sem vínculo escreve no Diário) segue com o dono.
+- Manter o nome "Anamnese" na seção. A tabela de textos reserva "História do cuidado" ao resumo da Visão.
 
 ## Decisões vigentes
 
