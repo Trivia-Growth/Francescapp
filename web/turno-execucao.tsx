@@ -834,7 +834,7 @@ export function ExecucaoTurno({
         Conferir registro enviado
       </Botao>
       <Formulario className="w-full min-w-0 max-w-[70ch] my-[20px]" aoEnviar={consultarSerie}>
-        <div className={classeCartao}>
+        <div className={`${classeCartao} max-[374px]:px-sistema-1`}>
           <fieldset disabled={travaLeitura} className={classeGrupo}>
             <legend className={classeLegenda}>Consultar série de registros</legend>
             <SelecaoTurno

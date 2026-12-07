@@ -287,7 +287,7 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .meu-turno-atalhos > :is([aria-controls="meu-turno-passagem"], .meu-turno-nota) {
+  .meu-turno-atalhos > .meu-turno-nota {
     grid-column: 1 / -1;
   }
 

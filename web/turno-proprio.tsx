@@ -855,7 +855,7 @@ export function TelaTurnoProprio({
           </Botao>
         ) : null}
         {turnoVisivel ? (
-          <div className="flex min-w-0 items-center gap-sistema-2">
+          <div className="col-span-full flex min-w-0 items-center gap-sistema-2">
             <Botao
               className="min-w-0 grow"
               aria-controls="meu-turno-passagem"
@@ -932,7 +932,7 @@ export function TelaTurnoProprio({
         inert={ocupada}
       >
         {execucaoAberta && conteudo.tipo !== 'nenhum' ? (
-          <Superficie>
+          <Superficie className="max-[374px]:[&>div]:px-sistema-2">
             <div key={turnoVisivel?.turno_id ?? 'sem-turno'}>
               {opcoes.renderizarExecucao?.(turnoVisivel, alteracaoExecucao, acompanharExecucao)}
             </div>

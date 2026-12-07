@@ -33,7 +33,7 @@ export const classeControle = juntar(
    começa em 120 px e cresce na vertical. */
 const estiloCampo = cva(
   [
-    'block w-full border px-sistema-4 py-2.5',
+    'block w-full min-w-0 border px-sistema-4 py-2.5',
     'bg-sistema-superficie text-sistema-texto caret-sistema-acao',
     'font-sans text-corpo placeholder:text-sistema-texto-secundario',
     'disabled:bg-sistema-fundo-desabilitado disabled:text-sistema-desabilitado',
