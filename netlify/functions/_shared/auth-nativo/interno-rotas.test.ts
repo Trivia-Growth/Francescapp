@@ -64,10 +64,12 @@ function fornecedor(metodo: 'interno' | 'google_workspace' = 'interno') {
       });
     if (url.pathname === '/auth/v1/user') return Response.json(identidade);
     if (url.pathname === '/auth/v1/logout') return new Response(null, { status: 204 });
-    if (
-      url.pathname === '/rest/v1/rpc/admitir_sessao_interna_nativa' ||
-      url.pathname === '/rest/v1/rpc/consultar_sessao_pedido_nativa'
-    )
+    if (url.pathname === '/rest/v1/rpc/admitir_sessao_com_poda')
+      return Response.json({
+        sessao: JSON.parse(String(init?.body)).p_tipo === 'interna' ? sessao : null,
+        encerradas: [],
+      });
+    if (url.pathname === '/rest/v1/rpc/consultar_sessao_pedido_nativa')
       return Response.json(sessao);
     if (url.pathname === '/rest/v1/rpc/confirmar_email_acesso_interno_nativo')
       return Response.json({
@@ -75,10 +77,8 @@ function fornecedor(metodo: 'interno' | 'google_workspace' = 'interno') {
         usuario_id: id,
         request_id: JSON.parse(String(init?.body)).p_request_id,
       });
-    if (url.pathname === '/rest/v1/rpc/admitir_sessao_nativa') return Response.json(null);
     if (url.pathname === '/rest/v1/rpc/materializar_acesso_familiar_nativa')
       return Response.json(false);
-    if (url.pathname === '/rest/v1/rpc/admitir_sessao_familiar_nativa') return Response.json(null);
     throw new Error('Rota fictícia inesperada.');
   });
   vi.stubGlobal('fetch', rede);
@@ -104,7 +104,11 @@ it('SDK real usa password/admissão interna e cookie de fluxo distinto; familiar
   );
   expect((await leitura.json()).dados.usuario.perfil).toBe('familia');
   expect(
-    rede.mock.calls.some(([url]) => String(url).includes('admitir_sessao_interna_nativa')),
+    rede.mock.calls.some(
+      ([url, init]) =>
+        String(url).endsWith('/admitir_sessao_com_poda') &&
+        JSON.parse(String(init?.body)).p_tipo === 'interna',
+    ),
   ).toBe(true);
 });
 it('OTP numérico com SDK real não usa PKCE/cookies e nunca admite sessão de aplicação', async () => {
@@ -143,7 +147,11 @@ it('flag interna desabilitada não pode ser contornada pela entrada técnica leg
   expect(legado.status).toBe(401);
   expect(legado.headers.getSetCookie()).toEqual([]);
   expect(
-    rede.mock.calls.some(([url]) => String(url).includes('admitir_sessao_interna_nativa')),
+    rede.mock.calls.some(
+      ([url, init]) =>
+        String(url).endsWith('/admitir_sessao_com_poda') &&
+        JSON.parse(String(init?.body)).p_tipo === 'interna',
+    ),
   ).toBe(false);
 });
 it.each(['interno', 'google_workspace'] as const)(
@@ -158,10 +166,18 @@ it.each(['interno', 'google_workspace'] as const)(
     expect(resposta.status).toBe(401);
     expect(resposta.headers.getSetCookie()).toEqual([]);
     expect(
-      rede.mock.calls.some(([url]) => String(url).includes('admitir_sessao_familiar_nativa')),
+      rede.mock.calls.some(
+        ([url, init]) =>
+          String(url).endsWith('/admitir_sessao_com_poda') &&
+          JSON.parse(String(init?.body)).p_tipo === 'familiar',
+      ),
     ).toBe(true);
     expect(
-      rede.mock.calls.some(([url]) => String(url).includes('admitir_sessao_interna_nativa')),
+      rede.mock.calls.some(
+        ([url, init]) =>
+          String(url).endsWith('/admitir_sessao_com_poda') &&
+          JSON.parse(String(init?.body)).p_tipo === 'interna',
+      ),
     ).toBe(false);
   },
 );

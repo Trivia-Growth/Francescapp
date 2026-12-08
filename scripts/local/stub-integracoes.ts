@@ -30,6 +30,7 @@ export type OpcoesStub = Readonly<{
   dominio?: string;
   perderRespostaAgenda?: boolean;
   falharTranscricao?: boolean;
+  antesDeTrocarAgendaInstitucional?: () => void;
 }>;
 
 const escopoAgenda = 'https://www.googleapis.com/auth/calendar.events';
@@ -42,7 +43,10 @@ export async function iniciarStubIntegracoes(opcoes: OpcoesStub = {}) {
   const jwk = { ...(await exportJWK(publicKey)), kid: 'stub-ficticio', alg: 'RS256', use: 'sig' };
   const renovacoes = new Set<string>();
   const eventos = new Map<string, Record<string, unknown>>();
-  const codigos = new Map<string, { nonce: string; desafio: string; clientId: string }>();
+  const codigos = new Map<
+    string,
+    { nonce: string; desafio: string; clientId: string; escopos: string; institucional: boolean }
+  >();
 
   const json = (res: ServerResponse, corpo: unknown, status = 200, extra = {}) => {
     res.writeHead(status, { 'content-type': 'application/json', ...extra });
@@ -76,7 +80,13 @@ export async function iniciarStubIntegracoes(opcoes: OpcoesStub = {}) {
       )
         return json(res, { error: 'invalid_request' }, 400);
       const codigo = randomBytes(24).toString('base64url');
+      const escopos = p.get('scope') ?? '';
+      const institucional = escopos
+        .split(' ')
+        .includes('https://www.googleapis.com/auth/calendar.app.created');
       codigos.set(codigo, {
+        escopos,
+        institucional,
         nonce: p.get('nonce') ?? '',
         desafio: p.get('code_challenge') ?? '',
         clientId: p.get('client_id') ?? '',
@@ -84,7 +94,7 @@ export async function iniciarStubIntegracoes(opcoes: OpcoesStub = {}) {
       const volta = new URL(destino);
       volta.searchParams.set('code', codigo);
       volta.searchParams.set('state', p.get('state') ?? '');
-      volta.searchParams.set('scope', `openid email ${escopoAgenda}`);
+      volta.searchParams.set('scope', institucional ? escopos : `openid email ${escopoAgenda}`);
       res.writeHead(302, { location: volta.href });
       return res.end();
     }
@@ -108,10 +118,11 @@ export async function iniciarStubIntegracoes(opcoes: OpcoesStub = {}) {
         createHash('sha256').update(verificador).digest('base64url') !== pedido.desafio
       )
         return json(res, { error: 'invalid_grant' }, 400);
+      if (pedido.institucional) opcoes.antesDeTrocarAgendaInstitucional?.();
       const agora = Math.floor(Date.now() / 1000);
       const idToken = await new SignJWT({
         nonce: pedido.nonce,
-        email: 'pessoa-ficticia@example.test',
+        email: pedido.institucional ? `agenda@${dominio}` : 'pessoa-ficticia@example.test',
         email_verified: true,
         hd: dominio,
       })
@@ -129,7 +140,7 @@ export async function iniciarStubIntegracoes(opcoes: OpcoesStub = {}) {
         refresh_token: refreshToken,
         id_token: idToken,
         expires_in: 3600,
-        scope: `openid email ${escopoAgenda}`,
+        scope: pedido.institucional ? pedido.escopos : `openid email ${escopoAgenda}`,
         token_type: 'Bearer',
       });
     }

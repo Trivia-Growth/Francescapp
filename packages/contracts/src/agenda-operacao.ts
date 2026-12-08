@@ -40,3 +40,28 @@ export const agendaOperacaoSchema = z
 
 export type FiltrosAgendaOperacao = z.infer<typeof filtrosAgendaOperacaoSchema>;
 export type ItemAgendaOperacao = z.infer<typeof agendaOperacaoSchema>[number];
+
+/** Diagnóstico agregado da conexão institucional. Nenhum identificador de caso ou profissional. */
+export const estadoAgendaEspelhoSchema = z
+  .object({
+    conectada: z.boolean(),
+    pendentes: z.number().int().nonnegative(),
+    mais_antiga_em: z.iso.datetime({ offset: true }).nullable(),
+    resultados: z.record(z.string(), z.number().int().nonnegative()),
+    despacho: z
+      .enum([
+        'aguardando_edge',
+        'ok',
+        'falhas_na_fila',
+        'refresh_falhou',
+        'edge_falhou',
+        'cron_sem_configuracao',
+        'cron_falhou',
+        'transporte_falhou',
+        'sem_credencial',
+      ])
+      .nullable(),
+    despacho_em: z.iso.datetime({ offset: true }).nullable(),
+  })
+  .strict();
+export type EstadoAgendaEspelho = z.infer<typeof estadoAgendaEspelhoSchema>;

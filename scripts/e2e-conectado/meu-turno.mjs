@@ -173,7 +173,8 @@ export async function provarTurno({
   const caminho = (n = 1) => `/api/pacientes/${caso(n)}/turnos`;
   const passagemAutomatica = process.env.FFCM_PROVA_TURNO_PASSAGEM_AUTOMATICA === '1';
   const rota = (n = 1) => `${origem}/#paciente/${caso(n)}/meu-turno`;
-  const abrirTurno = (pagina) => turno(pagina).getByRole('button', { name: 'Abrir meu turno' });
+  const abrirTurno = (pagina) =>
+    turno(pagina).getByRole('button', { name: /^(Abrir meu turno|Abrir plantão)$/ });
   const confirmar = (pagina) =>
     turno(pagina).getByRole('checkbox', { name: /Confirmo que desejo abrir/ });
   const passagem = (pagina) =>

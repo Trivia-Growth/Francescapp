@@ -104,26 +104,15 @@ for (const viewport of VIEWPORTS) {
       ).toEqual([]);
     });
 
-    test('ficha — audiência por campo e medicação sem texto livre cabem na tela', async ({
-      page,
-    }) => {
+    test('ficha — medicação em texto e chips cabem na tela', async ({ page }) => {
       await page.goto(`${origem}/scripts/prova-celular/ficha-plantao.html`);
-      const medicacao = page.locator('fieldset').filter({ hasText: 'Medicação' }).first();
-      await expect(medicacao).toBeVisible();
-      // Medicação é prescrição e administração, não linha de texto: não há campo aqui.
-      await expect(medicacao.locator('textarea, input')).toHaveCount(0);
+      const medicacao = page.getByRole('textbox', { name: 'Medicação' });
+      await medicacao.fill('Relatou a medicação da manhã.');
+      await page.getByRole('radio', { name: 'Tranquilo' }).check();
+      await expect(page.getByText('Rascunho salvo.')).toBeVisible();
       const caixa = await medicacao.boundingBox();
-      const atividades = page.locator('fieldset').filter({ hasText: 'Atividades' }).first();
-      await expect(atividades.getByText('A família autorizada pode ler este campo.')).toBeVisible();
-      const observacoes = page.locator('fieldset').filter({ hasText: 'Observações' }).first();
-      await expect(
-        observacoes.getByText('Nota interna da equipe. A família não lê este campo.'),
-      ).toBeVisible();
-      await conferirAxe(page, `ficha-plantao — audiência e medicação ${viewport.nome}`);
-      const largura = await medirLargura(page);
-      registrar(`ficha — audiência e medicação ${viewport.nome}`, { caixa, largura });
+      await conferirAxe(page, `ficha-plantao — texto e chips ${viewport.nome}`);
       expect(caixa?.width ?? 0).toBeLessThanOrEqual(viewport.width);
-      expect(largura.documentoScrollWidth).toBeLessThanOrEqual(largura.janelaInnerWidth);
     });
   });
 }
@@ -142,10 +131,12 @@ test('ficha — trocar seleções e recarregar não derruba a tela', async ({ pa
   await page.goto(`${origem}/scripts/prova-celular/ficha-plantao.html`);
   await expect(page.getByText('Ficha em branco')).toBeVisible();
   await conferirAxe(page, 'ficha-plantao — ficha inicial (1280x720)');
+  await page.getByText('Preenchimento fora do horário', { exact: true }).click();
   const declarar = /^Preenchi fora do horário do plantão/;
   await escolher(page, declarar, 'Sim — declarar a janela real que cumpri');
   await escolher(page, declarar, 'Não');
   await escolher(page, /^Plantão/, 'Noturno');
+  await expect(page.getByText('Rascunho salvo.')).toBeVisible();
   await page.getByRole('button', { name: 'Recarregar a ficha' }).click();
   await expect(page.getByText('Ficha em branco')).toBeVisible();
   await conferirAxe(page, 'ficha-plantao — após trocar seleções e recarregar (1280x720)');

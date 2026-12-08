@@ -5,8 +5,10 @@ const controles = vi.hoisted(() => ({ liberarAntigo: () => {}, antigoAguardando:
 
 vi.mock('./cliente.ts', () => ({
   fluxoValido: (fluxo: string | null) => fluxo !== null && /^[A-Za-z0-9_-]{22}$/.test(fluxo),
-  criarContextoAuthNativo(request: Request, _fonte: unknown, fluxo: string) {
-    const codigo = new URL(request.url).searchParams.get('code');
+  carregarConfiguracaoAuthNativo: () => ({ origem: 'https://app.example.test' }),
+  cookiesDeLimpezaDaTentativa: () => [],
+  criarContextoAuthNativo(_request: Request, _fonte: unknown, fluxo: string) {
+    const codigo = fluxo.startsWith('a') ? 'antigo' : 'recente';
     const antigo = codigo === 'antigo';
     const id = antigo
       ? '11111111-1111-4111-8111-111111111111'
@@ -31,21 +33,20 @@ vi.mock('./cliente.ts', () => ({
             return { data: { session, user: { id } }, error: null };
           },
         },
-        schema: () => ({
-          rpc: async () => ({
-            data: {
-              session_id: '33333333-3333-4333-8333-333333333333',
-              usuario: { id, perfil: 'profissional', ativo: true, versao: 1 },
-              capacidades: ['consultar_pacientes_vinculados'],
-            },
-            error: null,
-          }),
-        }),
       },
+      admitirSessao: async () => ({
+        data: {
+          session_id: '33333333-3333-4333-8333-333333333333',
+          usuario: { id, perfil: 'profissional', ativo: true, versao: 1 },
+          capacidades: ['consultar_pacientes_vinculados'],
+        },
+        error: null,
+      }),
       responder(response: Response) {
         response.headers.append('Set-Cookie', `ffcm-auth-${fluxo}=${codigo}; HttpOnly; Secure`);
         return response;
       },
+      prepararCookiesDaSessao: async () => true,
       responderSessaoNova(response: Response) {
         return this.responder(response);
       },
@@ -62,9 +63,26 @@ it('mantém cookies de fluxos distintos quando callbacks terminam em ordem inver
   });
   const fluxoAntigo = 'aaaaaaaaaaaaaaaaaaaaaa';
   const fluxoRecente = 'bbbbbbbbbbbbbbbbbbbbbb';
-  const pedido = (codigo: string, fluxo: string) =>
-    new Request(`https://app.example.test/api/auth/callback?code=${codigo}&fluxo=${fluxo}`);
-  const antigo = concluirGoogleNativo(pedido('antigo', fluxoAntigo), {});
+  async function finalizar(codigo: string, fluxo: string) {
+    const url = new URL('/api/auth/callback', 'https://app.example.test');
+    const retorno = await concluirGoogleNativo(
+      new Request(`${url.href}?code=${codigo}&fluxo=${fluxo}`),
+      {},
+    );
+    expect(retorno.status).toBe(303);
+    return concluirGoogleNativo(
+      new Request(url, {
+        method: 'POST',
+        headers: {
+          origin: url.origin,
+          'x-fluxo': fluxo,
+          cookie: retorno.headers.getSetCookie()[0]?.split(';')[0] ?? '',
+        },
+      }),
+      {},
+    );
+  }
+  const antigo = finalizar('antigo', fluxoAntigo);
   await Promise.race([
     esperando,
     antigo.then(() => {
@@ -72,19 +90,19 @@ it('mantém cookies de fluxos distintos quando callbacks terminam em ordem inver
     }),
   ]);
   try {
-    const recente = await concluirGoogleNativo(pedido('recente', fluxoRecente), {});
+    const recente = await finalizar('recente', fluxoRecente);
     expect(recente.status).toBe(303);
     expect(recente.headers.get('location')).toBe(`/?fluxo=${fluxoRecente}#`);
-    expect(recente.headers.getSetCookie()).toEqual([
+    expect(recente.headers.getSetCookie()).toContain(
       `ffcm-auth-${fluxoRecente}=recente; HttpOnly; Secure`,
-    ]);
+    );
   } finally {
     controles.liberarAntigo();
   }
   const respostaAntiga = await antigo;
   expect(respostaAntiga.status).toBe(303);
   expect(respostaAntiga.headers.get('location')).toBe(`/?fluxo=${fluxoAntigo}#`);
-  expect(respostaAntiga.headers.getSetCookie()).toEqual([
+  expect(respostaAntiga.headers.getSetCookie()).toContain(
     `ffcm-auth-${fluxoAntigo}=antigo; HttpOnly; Secure`,
-  ]);
+  );
 });

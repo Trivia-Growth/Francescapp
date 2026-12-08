@@ -21,7 +21,7 @@ type Identidade = { usuario_id: string; session_id: string };
 type Nome = keyof typeof fichaPlantaoHttp;
 
 export type ServicoFichaPlantao = {
-  consultar(paciente: string, turno: string): Promise<ResultadoFichaPlantao>;
+  consultar(paciente: string, turno: string, versao?: number): Promise<ResultadoFichaPlantao>;
   /** FR-077 / decisão 0.5: pendências ESCRITAS do caso, de todos os plantões, para a
    * carteira mostrá-las ao lado das quatro derivadas com a origem visível. */
   listarPendencias(paciente: string): Promise<PendenciaPlantaoHttp[]>;
@@ -30,6 +30,7 @@ export type ServicoFichaPlantao = {
     paciente: string,
     turno: string,
     conteudo: ConteudoFichaPlantao,
+    esperado: { revisao: string | null; versaoFicha: number },
   ): Promise<RascunhoFichaPlantaoProjetado>;
   publicar(
     paciente: string,
@@ -106,7 +107,10 @@ export function criarServicoFichaPlantaoHttp(
     if (rota.metodo !== 'GET') headers.set('Content-Type', 'application/json');
     try {
       // Caminho absoluto: dublês de rede de outras telas já quebraram com caminho relativo.
-      const resposta = await buscarProtegido(new URL(caminho, window.location.origin).toString(), {
+      const url = new URL(caminho, window.location.origin);
+      if (nome === 'consultar' && 'versao' in corpo && corpo.versao !== undefined)
+        url.searchParams.set('versao', String(corpo.versao));
+      const resposta = await buscarProtegido(url.toString(), {
         method: rota.metodo,
         headers,
         ...(rota.metodo === 'GET' ? {} : { body: JSON.stringify(corpo) }),
@@ -166,8 +170,11 @@ export function criarServicoFichaPlantaoHttp(
     }
   };
   return {
-    consultar: async (paciente, turno) =>
-      (await enviar('consultar', {}, { paciente, turno })) as ResultadoFichaPlantao,
+    consultar: async (paciente, turno, versao) =>
+      (await enviar('consultar', versao === undefined ? {} : { versao }, {
+        paciente,
+        turno,
+      })) as ResultadoFichaPlantao,
     listarPendencias: async (paciente) =>
       (
         (await enviar('listarPendencias', {}, { paciente })) as {
@@ -176,10 +183,15 @@ export function criarServicoFichaPlantaoHttp(
       ).pendencias,
     consultarRascunho: async (paciente, turno) =>
       (await enviar('consultarRascunho', {}, { paciente, turno })) as RascunhoFichaPlantaoProjetado,
-    salvarRascunho: async (paciente, turno, conteudo) =>
+    salvarRascunho: async (paciente, turno, conteudo, esperado) =>
       (await enviar(
         'salvarRascunho',
-        { turno_id: turno, conteudo },
+        {
+          turno_id: turno,
+          conteudo,
+          rascunho_esperado: esperado.revisao,
+          versao_ficha_esperada: esperado.versaoFicha,
+        },
         { paciente, turno },
         crypto.randomUUID(),
       )) as RascunhoFichaPlantaoProjetado,

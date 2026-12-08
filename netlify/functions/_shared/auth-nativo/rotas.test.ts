@@ -50,9 +50,10 @@ function fornecedor() {
     expect(JSON.parse(String(init?.body))).toEqual(
       url.pathname === '/rest/v1/rpc/consultar_sessao_pedido_nativa'
         ? { p_request_id: expect.any(String), p_rota: 'GET /api/sessao' }
-        : { p_request_id: expect.any(String) },
+        : { p_request_id: expect.any(String), p_tipo: 'equipe', p_candidatas: [] },
     );
-    if (url.pathname === '/rest/v1/rpc/admitir_sessao_nativa') return Response.json(autorizada);
+    if (url.pathname === '/rest/v1/rpc/admitir_sessao_com_poda')
+      return Response.json({ sessao: autorizada, encerradas: [] });
     if (url.pathname === '/rest/v1/rpc/consultar_sessao_pedido_nativa') {
       if (falha === 'banco')
         return Response.json({ message: 'detalhe confidencial fictício' }, { status: 500 });
@@ -89,8 +90,21 @@ async function entrar() {
       .getSetCookie()
       .map((cookie) => cookie.split(';')[0])
       .join('; ');
-  const resposta = await auth(new Request(callback, { headers: { cookie: cookies(inicio) } }));
+  const retorno = await auth(new Request(callback, { headers: { cookie: cookies(inicio) } }));
+  expect(retorno.status).toBe(303);
+  expect(retorno.headers.get('location')).toBe(`/retorno-google.html?fluxo=${fluxo}#`);
+  const resposta = await auth(
+    new Request(`${origem}/api/auth/callback`, {
+      method: 'POST',
+      headers: {
+        origin: origem,
+        'x-fluxo': fluxo,
+        cookie: `${cookies(inicio)}; ${cookies(retorno)}`,
+      },
+    }),
+  );
   expect(resposta.status).toBe(303);
+  expect(resposta.headers.get('location')).toBe(`/?fluxo=${fluxo}#`);
   return cookies(resposta);
 }
 

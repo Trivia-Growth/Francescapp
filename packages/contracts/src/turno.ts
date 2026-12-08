@@ -26,6 +26,7 @@ export const turnoSchema = z
     situacao: z.enum(['aberto', 'encerrado']),
     versao: versaoTurnoSchema,
     parametros: parametrosTurnoSchema,
+    sem_escala: z.boolean().nullable().optional(),
   })
   .strict()
   .refine(

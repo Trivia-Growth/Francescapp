@@ -113,11 +113,7 @@ import { criarServicoPendenciasHttp } from './servico-pendencias-http.js';
 import { desativarCascaOffline, limparAparelho, registrarCascaOffline } from './casca-offline.js';
 import { iniciarAtualizacaoCasca } from './atualizacao-casca.js';
 import { AvisoAtualizacao } from './aviso-atualizacao.js';
-import {
-  escutarAberturaDeAviso,
-  type ServicoAvisosAparelho,
-  sairDoAparelho,
-} from './avisos-aparelho.js';
+import { escutarAberturaDeAviso, type ServicoAvisosAparelho } from './avisos-aparelho.js';
 import {
   anteciparDnsGoogle,
   consumirTemposLoginGoogle,
@@ -1786,6 +1782,8 @@ function SecaoExecucaoTurno({
     };
     const opcoes = {
       usuarioId: atual.usuario.id,
+      diarioNoTurno:
+        atual.usuario.perfil === 'profissional' && atual.usuario.funcao !== 'case_manager',
       administrador: atual.usuario.perfil === 'administrador',
       acessoPerdido: (erro?: unknown) => {
         if (ativa) acessoPerdido(erro ?? new FalhaApi('nao_autenticado', 401));
@@ -1818,6 +1816,7 @@ function SecaoExecucaoTurno({
         ficha: m.criarServicoFichaPlantaoHttp(identidadeDaSecao),
         modelo: criarServicoModeloFormularioHttp(identidadeDaSecao, 'ficha_plantao'),
         papeis: criarServicoPapelDeclaradoHttp(identidadeDaSecao),
+        estados: criarServicoEstadoEmocionalHttp(identidadeDaSecao),
       }),
     };
     definirTela(
@@ -1829,7 +1828,12 @@ function SecaoExecucaoTurno({
             execucao: servico,
             opcoes,
           })
-        : createElement(m.ExecucaoTurno, { pacienteId, turno: null, servico, opcoes }),
+        : createElement(m.ExecucaoTurno, {
+            pacienteId,
+            turno: null,
+            servico,
+            opcoes: { ...opcoes, diarioNoTurno: false, nomeCaso },
+          }),
     );
     return () => {
       // A ficha troca o painel com flushSync. Os filhos terminam o desmonte no
@@ -6990,8 +6994,7 @@ async function sair(): Promise<void> {
   elemento('logout-title').focus();
   aviso('logout-feedback', 'Encerrando sessão no serviço…');
   try {
-    // Sair do aparelho desliga os avisos nele (item 36), enquanto a sessão ainda vale.
-    await sairDoAparelho(servicoAvisosAparelho);
+    // A assinatura física é compartilhada. A sessão encerrada deixa de receber no servidor.
     const resultado = await api.sair();
     // Só depois do encerramento confirmado: `api.sair()` e a nova tentativa dependem das marcas
     // de sessão. Sem `await` de propósito — a parte síncrona (armazenamentos) já terminou aqui, e

@@ -1,16 +1,11 @@
 // @vitest-environment jsdom
-import { render } from '@testing-library/react';
+import { cleanup, fireEvent, render } from '@testing-library/react';
 import { createElement, type ComponentProps } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { FichaPlantao, type ServicosFichaPlantao } from './ficha-plantao.js';
 import type { CampoExtraCatalogoGeneralizado } from '../packages/contracts/src/campo-extra-catalogo.ts';
 import type { Turno } from '../packages/contracts/src/turno.ts';
 import { FalhaApi } from './api.ts';
-
-/** Dados fictícios. Os testes provam comportamento de tela: os quatro estados, o rascunho
- * recuperável do servidor, a exigência de turno aberto, a marcação de audiência por campo e
- * a recusa de transformar medicação em texto livre. Não substituem nenhuma prova de
- * autorização de servidor ou de banco. */
 
 const paciente = '20000000-0000-4000-8000-000000000001';
 const turnoId = '20000000-0000-4000-8000-000000000002';
@@ -75,6 +70,10 @@ function servicos(sobrepor: Partial<ServicosFichaPlantao['ficha']> = {}): Servic
       ...sobrepor,
     },
     modelo: { consultar: vi.fn().mockResolvedValue(modelo), gravar: vi.fn() },
+    estados: {
+      consultar: vi.fn().mockResolvedValue([{ estado: 'Tranquilo', ativo: true }]),
+      gravar: vi.fn(),
+    },
     papeis: {
       consultar: vi.fn().mockResolvedValue([
         {
@@ -95,14 +94,6 @@ const botao = (raiz: HTMLElement, texto: string) => {
   if (!item) throw new Error(texto);
   return item;
 };
-const grupo = (raiz: HTMLElement, legenda: string) => {
-  const item = [...raiz.querySelectorAll('fieldset')].find(
-    (f) => f.querySelector('legend')?.textContent === legenda,
-  );
-  if (!item) throw new Error(legenda);
-  return item;
-};
-
 function renderizarFicha(
   raiz: HTMLElement,
   servicos: ServicosFichaPlantao,
@@ -112,10 +103,11 @@ function renderizarFicha(
 }
 
 afterEach(() => {
+  cleanup();
   vi.restoreAllMocks();
 });
 
-it('carrega, mostra o vazio só após consulta real e marca a audiência de cada campo', async () => {
+it('carrega a ficha e oferece medicação em texto ao lado do catálogo de emoções', async () => {
   const raiz = document.createElement('div');
   document.body.append(raiz);
   const api = servicos();
@@ -125,12 +117,10 @@ it('carrega, mostra o vazio só após consulta real e marca a audiência de cada
     expect(raiz.textContent).toContain('Ficha em branco. Nada foi publicado neste plantão ainda.'),
   );
   expect(api.ficha.consultar).toHaveBeenCalledWith(paciente, turnoId);
-  expect(grupo(raiz, 'Atividades').textContent).toContain('A família autorizada pode ler');
-  expect(grupo(raiz, 'Observações').textContent).toContain('Nota interna da equipe');
-  // Medicação não vira texto livre: prescrição e administração continuam separadas.
-  expect(grupo(raiz, 'Medicação').querySelector('textarea')).toBeNull();
-  expect(grupo(raiz, 'Medicação').querySelector('input')).toBeNull();
-  expect(grupo(raiz, 'Medicação').textContent).toContain('registros separados');
+  expect(raiz.querySelector('input[type="radio"][value="Tranquilo"]')).not.toBeNull();
+  expect(
+    raiz.querySelector('textarea[name="texto-7f1c0001-0000-4000-8000-000000000005"]'),
+  ).not.toBeNull();
   // Nenhuma leitura clínica derivada: não há rótulo de gravidade, risco, alerta, tendência
   // nem sugestão de conduta produzido pelo sistema a partir de campo nenhum.
   expect(raiz.textContent).not.toMatch(/(gravidade|risco|alerta|tendência|conduta)\s*:/i);
@@ -167,7 +157,9 @@ it('recupera o rascunho guardado no servidor sem publicar nada', async () => {
   });
   renderizarFicha(raiz, api, { pacienteId: paciente, turno, acessoPerdido: vi.fn() });
   await vi.waitFor(() => expect(raiz.textContent).toContain('Rascunho não publicado recuperado'));
-  const texto = grupo(raiz, 'Atividades').querySelector('textarea');
+  const texto = raiz.querySelector<HTMLTextAreaElement>(
+    'textarea[name="texto-7f1c0001-0000-4000-8000-000000000003"]',
+  );
   expect(texto?.value).toBe('Caminhada fictícia no corredor.');
   expect(api.ficha.publicar).not.toHaveBeenCalled();
 });
@@ -185,7 +177,9 @@ it('guarda o rascunho no servidor, nunca no navegador', async () => {
   });
   renderizarFicha(raiz, api, { pacienteId: paciente, turno, acessoPerdido: vi.fn() });
   await vi.waitFor(() => expect(raiz.textContent).toContain('Ficha em branco'));
-  const texto = grupo(raiz, 'Observações').querySelector('textarea');
+  const texto = raiz.querySelector<HTMLTextAreaElement>(
+    'textarea[name="texto-7f1c0001-0000-4000-8000-000000000007"]',
+  );
   if (!texto) throw new Error('Campo ausente');
   texto.value = 'Observação fictícia do plantão.';
   botao(raiz, 'Guardar rascunho').click();
@@ -195,7 +189,7 @@ it('guarda o rascunho no servidor, nunca no navegador', async () => {
     observacoes: { texto: 'Observação fictícia do plantão.', visibilidade: 'interna' },
   });
   expect(localStorage.length).toBe(0);
-  expect(raiz.textContent).toContain('Ele é só seu e não aparece em relatório nenhum.');
+  await vi.waitFor(() => expect(raiz.textContent).toContain('Rascunho salvo.'));
 });
 
 it('publica uma ficha por plantão, com o turno como registro, e informa a falha sem sucesso falso', async () => {
@@ -206,7 +200,9 @@ it('publica uma ficha por plantão, com o turno como registro, e informa a falha
   });
   renderizarFicha(raiz, api, { pacienteId: paciente, turno, acessoPerdido: vi.fn() });
   await vi.waitFor(() => expect(raiz.textContent).toContain('Ficha em branco'));
-  const texto = grupo(raiz, 'Atividades').querySelector('textarea');
+  const texto = raiz.querySelector<HTMLTextAreaElement>(
+    'textarea[name="texto-7f1c0001-0000-4000-8000-000000000003"]',
+  );
   if (!texto) throw new Error('Campo ausente');
   texto.value = 'Atividade fictícia.';
   raiz.querySelector('form')?.requestSubmit();
@@ -254,7 +250,9 @@ it('campo obrigatório vazio bloqueia a publicação e a correção exige motivo
     expect(raiz.textContent).toContain('Preencha o campo obrigatório: Observações.'),
   );
   expect(api.ficha.publicar).not.toHaveBeenCalled();
-  const texto = grupo(raiz, 'Observações').querySelector('textarea');
+  const texto = raiz.querySelector<HTMLTextAreaElement>(
+    'textarea[name="texto-7f1c0001-0000-4000-8000-000000000007"]',
+  );
   if (!texto) throw new Error('Campo ausente');
   texto.value = 'Correção fictícia.';
   enviar();
@@ -319,4 +317,181 @@ it('pendência escrita aparece com origem declarada e a resolução exige o que 
   resolucao?.dispatchEvent(new Event('submit', { cancelable: true }));
   await vi.waitFor(() => expect(raiz.textContent).toContain('Descreva o que foi feito.'));
   expect(api.ficha.resolverPendencia).not.toHaveBeenCalled();
+});
+
+it('salva automaticamente duas pendências, a anotação livre e o chip selecionado', async () => {
+  const api = servicos({ salvarRascunho: vi.fn().mockResolvedValue(null) });
+  const tela = render(
+    createElement(FichaPlantao, {
+      servicos: api,
+      pacienteId: paciente,
+      turno,
+      acessoPerdido: vi.fn(),
+    }),
+  );
+  const medicacao = await tela.findByRole('textbox', { name: 'Medicação' });
+  fireEvent.input(medicacao, { target: { value: 'Anotação fictícia da manhã.' } });
+  fireEvent.click(tela.getByRole('radio', { name: 'Tranquilo' }));
+  const adicionar = tela.getByRole('button', { name: 'Adicionar pendência' });
+  fireEvent.click(adicionar);
+  fireEvent.input(tela.getByRole('textbox', { name: 'Pendência 1' }), {
+    target: { value: 'Primeira' },
+  });
+  fireEvent.click(adicionar);
+  fireEvent.input(tela.getByRole('textbox', { name: 'Pendência 2' }), {
+    target: { value: 'Segunda' },
+  });
+  await tela.findByText('Rascunho salvo.');
+  expect(api.ficha.salvarRascunho).toHaveBeenCalledExactlyOnceWith(
+    paciente,
+    turnoId,
+    {
+      respostas: [
+        {
+          campo_id: '7f1c0001-0000-4000-8000-000000000005',
+          texto: 'Anotação fictícia da manhã.',
+          fonte: 'observacao_direta',
+          visibilidade: 'interna',
+        },
+      ],
+      estado_emocional: { estado: 'Tranquilo', instante_ocorrencia: expect.any(String) },
+      pendencias: ['Primeira', 'Segunda'].map((texto) => ({
+        pendencia_id: expect.any(String),
+        conteudo: { texto, fonte: 'observacao_direta', visibilidade: 'interna' },
+      })),
+    },
+    { revisao: null, versaoFicha: 0 },
+  );
+  expect(api.ficha.publicar).not.toHaveBeenCalled();
+});
+
+it('mantém a edição recusada e atualiza o modelo completo ao recarregar', async () => {
+  const publicar = vi.fn().mockRejectedValueOnce(new FalhaApi('conflito_versao', 409));
+  const api = servicos({ publicar, salvarRascunho: vi.fn().mockResolvedValue(null) });
+  const tela = render(
+    createElement(FichaPlantao, {
+      servicos: api,
+      pacienteId: paciente,
+      turno,
+      acessoPerdido: vi.fn(),
+    }),
+  );
+  const medicacao = await tela.findByRole('textbox', { name: 'Medicação' });
+  fireEvent.input(medicacao, { target: { value: 'Última edição fictícia.' } });
+  fireEvent.submit(medicacao.closest('form') as HTMLFormElement);
+  await tela.findByText(/O modelo da ficha ou a versão publicada mudou/);
+  expect(api.ficha.salvarRascunho).toHaveBeenCalledOnce();
+  expect(publicar.mock.calls[0]?.[1].campos_extras_catalogo).toEqual(
+    Object.fromEntries(modelo.map((campo) => [campo.campo_id, campo.versao])),
+  );
+  vi.mocked(api.modelo.consultar).mockResolvedValue(
+    modelo.map((campo) => ({ ...campo, versao: 2 })),
+  );
+  fireEvent.click(tela.getByRole('button', { name: 'Recarregar a ficha' }));
+  await tela.findByText(/Versão e modelo atualizados/);
+  const atual = tela.getByRole('textbox', { name: 'Medicação' }) as HTMLTextAreaElement;
+  expect(atual.value).toBe('Última edição fictícia.');
+  fireEvent.submit(atual.closest('form') as HTMLFormElement);
+  await vi.waitFor(() => expect(publicar).toHaveBeenCalledTimes(2));
+  expect(publicar.mock.calls[1]?.[1].campos_extras_catalogo).toEqual(
+    Object.fromEntries(modelo.map((campo) => [campo.campo_id, 2])),
+  );
+});
+
+it('abre a ficha com autor resolvido e texto disponível quando o catálogo emocional falha', async () => {
+  const api = servicos({
+    consultar: vi.fn().mockResolvedValue({
+      ficha: null,
+      pendencias: [],
+      autor_nome: 'Profissional fictícia',
+    }),
+  });
+  vi.mocked(api.estados.consultar).mockRejectedValue(new FalhaApi('servico_indisponivel', 503));
+  const tela = render(
+    createElement(FichaPlantao, {
+      servicos: api,
+      pacienteId: paciente,
+      turno,
+      acessoPerdido: vi.fn(),
+    }),
+  );
+  await tela.findByText(/Catálogo de estado emocional indisponível/);
+  expect(tela.getByText('Profissional fictícia')).toBeDefined();
+  expect(tela.getByRole('textbox', { name: 'Medicação' })).toBeDefined();
+});
+
+it('verifica o mesmo recibo quando uma publicação incerta é seguida de encerramento', async () => {
+  const publicar = vi
+    .fn()
+    .mockRejectedValueOnce(new FalhaApi('pendencia_externa'))
+    .mockResolvedValueOnce({ ficha: null, pendencias: [] });
+  const api = servicos({ publicar });
+  const props = { servicos: api, pacienteId: paciente, turno, acessoPerdido: vi.fn() };
+  const tela = render(createElement(FichaPlantao, props));
+  const publicarBotao = await tela.findByRole('button', { name: 'Publicar ficha do plantão' });
+  fireEvent.submit(publicarBotao.closest('form') as HTMLFormElement);
+  await tela.findByRole('button', { name: 'Confirmar publicação' });
+  tela.rerender(
+    createElement(FichaPlantao, {
+      ...props,
+      turno: { ...turno, situacao: 'encerrado', encerrado_em: '2026-11-20T16:00:00.000Z' },
+    }),
+  );
+  fireEvent.click(tela.getByRole('button', { name: 'Confirmar publicação' }));
+  await vi.waitFor(() => expect(publicar).toHaveBeenCalledTimes(2));
+  expect(publicar.mock.calls[1]).toEqual(publicar.mock.calls[0]);
+});
+
+it.each([
+  {
+    cenario: 'mantém o papel publicado quando a ficha ainda não tem rascunho',
+    rascunho: null,
+    papelEsperado: 'Acompanhante terapêutico',
+  },
+  {
+    cenario: 'mantém a seleção vazia guardada no rascunho de correção',
+    rascunho: {
+      revisao: '7f1c0001-0000-4000-8000-000000000001',
+      atualizado_em: '2026-11-20T15:30:00.000Z',
+      conteudo: {},
+    },
+    papelEsperado: undefined,
+  },
+])('$cenario durante uma falha no catálogo', async ({ rascunho, papelEsperado }) => {
+  const publicar = vi.fn().mockResolvedValue({ ficha: null, pendencias: [] });
+  const api = servicos({
+    publicar,
+    salvarRascunho: vi.fn().mockResolvedValue(null),
+    consultarRascunho: vi.fn().mockResolvedValue(rascunho),
+    consultar: vi.fn().mockResolvedValue({
+      ficha: {
+        registro_id: turnoId,
+        turno_id: turnoId,
+        versao: 1,
+        papel_declarado: 'Acompanhante terapêutico',
+        periodo: 'diurno',
+        estado_emocional: null,
+        atividades: null,
+        observacoes: null,
+        respostas: [],
+      },
+      pendencias: [],
+    }),
+  });
+  vi.mocked(api.papeis.consultar).mockRejectedValue(new FalhaApi('servico_indisponivel', 503));
+  const tela = render(
+    createElement(FichaPlantao, {
+      servicos: api,
+      pacienteId: paciente,
+      turno,
+      acessoPerdido: vi.fn(),
+    }),
+  );
+  await tela.findByText(/Catálogo de papéis indisponível/);
+  expect(tela.getByText(`Papel declarado: ${papelEsperado ?? 'Não informado'}`)).toBeDefined();
+  const motivo = tela.getByRole('textbox', { name: 'Motivo da correção' });
+  fireEvent.input(motivo, { target: { value: 'Complemento fictício.' } });
+  fireEvent.submit(motivo.closest('form') as HTMLFormElement);
+  await vi.waitFor(() => expect(publicar).toHaveBeenCalledOnce());
+  expect(publicar.mock.calls[0]?.[1].conteudo.papel_declarado).toBe(papelEsperado);
 });

@@ -16,20 +16,22 @@ decisão aqui.
 
 ## D1 — Atomicidade: a ficha grava em várias tabelas numa só transação de banco
 
-**Decisão.** A submissão da ficha é **uma** chamada a uma operação privada nova,
-`operacao.ficha_plantao_operacao_privada`, sob owner dedicado
-`ffcmapp_ficha_plantao_owner`. Essa operação executa, na mesma transação, as gravações
-em `turno_execucao_registro` e nas tabelas `turno_*_versao` correspondentes, mais os
-campos novos do plantão. O servidor não faz N chamadas. Vale a atomicidade nativa do
-PostgreSQL: ou tudo comita, ou nada comita. A auditoria obrigatória entra na mesma
-transação, no padrão já usado em `*_auditoria_obrigatoria.sql`.
+**Decisão F3 (07/12/2026).** A submissão grava em uma transação o diário narrativo cifrado,
+sua autoria, as pendências e a auditoria. Rotina, Alimentação, Medicação, Intercorrências e
+Encaminhamentos usam as respostas cifradas e versionadas do modelo. Os eventos canônicos
+anteriores permanecem em seus contratos próprios. A seleção emocional continua ligada à
+observação canônica correspondente.
 
-**Se uma parte falhar:** a transação inteira é revertida, a interface informa a falha
-sem sucesso falso, e o rascunho permanece recuperável para nova tentativa (FR-073,
-cenário "Falha parcial não deixa meia-ficha"; FR-074). A idempotência segue o par
-`chave`/`digest` já existente em `operacao.turno_execucao_recibo`: reenvio da mesma
-chave com o mesmo digest devolve o mesmo resultado; com digest diferente devolve
-`conflito_idempotencia`.
+A publicação revalida o retrato completo do catálogo e confere a versão da ficha e a revisão
+do rascunho que será consumido. A gravação automática também confere versão e revisão.
+Quando duas abas gravam a partir da mesma revisão, a segunda recebe conflito. A recarga
+consulta o retrato remoto e mantém a edição local em memória para conferência. A escolha
+explícita adota a revisão atual. Uma pendência que a outra aba já publicou fica no histórico.
+Se a AT escolher guardar uma alteração local nela, o texto segue como nova pendência.
+
+A idempotência usa a chave e o digest do recibo da ficha. Em caso de resposta incerta, o
+reenvio do mesmo pedido verifica o próprio recibo, inclusive após encerrar o plantão. Se
+qualquer parte falhar, o banco reverte a publicação e mantém o rascunho.
 
 **Alternativa descartada — o servidor orquestra as chamadas existentes uma a uma.**
 Reaproveitaria handlers prontos, mas cada chamada é sua própria transação: uma falha no
@@ -56,13 +58,13 @@ aditivos, em vez de criar um catálogo próprio:
    `api.gravar_campo_extra_plano` ganham irmãs com escopo no corpo do pedido. As
    literais antigas continuam existindo e continuam significando `plano_cuidado`;
    nenhuma chamada em produção muda de significado.
-3. **Revalidação do snapshot extraída para função chamável**. Hoje a revalidação do
-   retrato id→versão sob `for share` está **injetada no corpo de
-   `api.plano_cuidado_operacao_privada` por substituição de âncora textual**. Essa
-   injeção é o ponto frágil: um segundo consumidor repetiria a substituição e a
-   divergência entre as duas cópias seria silenciosa. A revalidação vira
-   `operacao.campo_extra_revalidar_snapshot(escopo, snapshot)`, chamada pelos dois
-   caminhos, com o mesmo `for share` e a mesma recusa com `conflito`.
+3. **Revalidação no escopo da ficha**. A F3 usa um lock transacional do escopo,
+   compartilhado com as alterações administrativas do catálogo, inclusive inclusões.
+   A publicação compara todos os pares campo e versão, incluindo campos nativos,
+   vazios e desativados. Sob o mesmo lock, o banco exige respostas para os campos
+   ativos e obrigatórios. O Plano mantém sua revisão anterior com
+   `operacao.campo_extra_revalidar_snapshot(escopo, snapshot)`, que trava com
+   `for share` as linhas referidas no retrato.
 
 **Colunas novas do catálogo**, as quatro lacunas levantadas: `ordem integer`
 (apresentação determinística, hoje a listagem é por `criado_em`), `obrigatorio boolean
@@ -225,6 +227,11 @@ substituído pelo informado (é o que FR-055 já determina). A tolerância de at
 sendo a configuração administrada `ffcm.turno.tolerancia_atraso_minutos`; fora dela, a
 abertura retroativa é recusada e vira assunto de coordenação, não de produto.
 
+Na F3, cada nova versão publicada guarda a indicação de retroatividade e os dois
+limites da janela declarada vigentes na publicação. A consulta histórica mostra essa
+janela ao lado da abertura registrada pelo servidor. Versões anteriores à migração
+podem ter dados históricos indisponíveis.
+
 **SUPOSIÇÃO CONSERVADORA (S1):** que exista um teto para a abertura retroativa, e que ele
 seja a tolerância administrada já existente, em vez de um parâmetro novo. É o
 comportamento mais restritivo compatível com o que está no banco hoje. Se a cliente
@@ -254,10 +261,10 @@ consolidado, exportação ou audiência familiar alcança a tabela — o grant s
 existe para os owners de relatório. A linha é removida na publicação bem-sucedida da
 ficha, dentro da mesma transação de D1.
 
-O rascunho **não** é versionado e **não** entra na trilha de versões: ele não é registro,
-é trabalho em andamento. O histórico de edição exigido pela seção 12 é o das versões
-publicadas (FR-074, cenários de edição com motivo), que já é o padrão append-only do
-produto.
+Cada gravação substitui a linha do rascunho e sua revisão. A revisão é o identificador
+opaco que também vincula o envelope cifrado à gravação vigente. O histórico de edição
+exigido pela seção 12 é o das versões publicadas (FR-074, cenários de edição com motivo),
+seguindo o padrão append-only do produto.
 
 **SUPOSIÇÃO CONSERVADORA (S2):** o rascunho não tem prazo de expiração automática. Apagar
 trabalho de alguém por tempo decorrido é perda de dado silenciosa, e nenhum requisito pede

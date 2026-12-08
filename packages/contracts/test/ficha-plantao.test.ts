@@ -88,7 +88,14 @@ describe('ficha de plantão — conteúdo', () => {
 });
 
 describe('ficha de plantão — submissão', () => {
-  const base = { turno_id: turno, registro_id: registro, versao_esperada: 0, conteudo };
+  const base = {
+    turno_id: turno,
+    registro_id: registro,
+    versao_esperada: 0,
+    conteudo,
+    rascunho_esperado: null,
+    campos_extras_catalogo: {},
+  };
 
   it('aceita a primeira versão sem motivo', () => {
     expect(submissaoFichaPlantaoSchema.parse(base).versao_esperada).toBe(0);

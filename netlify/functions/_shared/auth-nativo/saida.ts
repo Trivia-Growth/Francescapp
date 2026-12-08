@@ -68,12 +68,14 @@ export async function encerrarSessaoNativa(request: Request, fonte: FonteDeConfi
     } catch {
       pendencia = true;
     }
-    return Response.json(
-      {
-        dados: { encerrada_localmente: true, pendencia_externa: pendencia },
-        request_id: requestId,
-      },
-      { headers },
+    return contexto.responderSaida(
+      Response.json(
+        {
+          dados: { encerrada_localmente: true, pendencia_externa: pendencia },
+          request_id: requestId,
+        },
+        { headers },
+      ),
     );
   } catch {
     return erro('servico_indisponivel', 503);

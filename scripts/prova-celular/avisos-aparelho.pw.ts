@@ -38,11 +38,13 @@ async function preparar(
   pagina: Page,
   perfil: 'profissional' | 'financeiro' | 'familia' = 'profissional',
   permissaoInicial: NotificationPermission = 'default',
+  opcoes: { sessao?: string; assinaturaCompartilhada?: boolean } = {},
 ) {
   const pedidos: Pedido[] = [];
-  let inscrito = false;
+  const sessao = opcoes.sessao ?? sessaoAdministrador.session_id;
+  let inscrito = opcoes.assinaturaCompartilhada ?? false;
   await pagina.addInitScript(
-    ({ sessao, endpoint, permissao }) => {
+    ({ sessao, endpoint, permissao, assinaturaCompartilhada }) => {
       sessionStorage.setItem('modo-acesso', 'tecnica');
       sessionStorage.setItem('fluxo-tecnico', 'AAAAAAAAAAAAAAAAAAAAAA');
       sessionStorage.setItem('sessao-tecnica', sessao);
@@ -58,14 +60,16 @@ async function preparar(
         return resposta;
       };
       const chave = `B${'A'.repeat(86)}`;
+      let assinaturaFisica = assinaturaCompartilhada;
       PushManager.prototype.getSubscription = async () => {
-        if (localStorage.getItem('prova:inscrito') !== '1') return null;
+        if (!assinaturaFisica && localStorage.getItem('prova:inscrito') !== '1') return null;
         return {
           endpoint,
           toJSON: () => ({ endpoint, keys: { p256dh: chave, auth: 'Q'.repeat(22) } }),
           unsubscribe: async () => {
             // A saída limpa o armazenamento local: a marca fica na janela.
             (window as unknown as { provaCancelada?: boolean }).provaCancelada = true;
+            assinaturaFisica = false;
             localStorage.removeItem('prova:inscrito');
             return true;
           },
@@ -78,17 +82,27 @@ async function preparar(
         return (await this.getSubscription()) as PushSubscription;
       };
     },
-    { sessao: sessaoAdministrador.session_id, endpoint: ENDPOINT, permissao: permissaoInicial },
+    {
+      sessao,
+      endpoint: ENDPOINT,
+      permissao: permissaoInicial,
+      assinaturaCompartilhada: opcoes.assinaturaCompartilhada ?? false,
+    },
   );
   await pagina.route('**/*', async (rota) => {
     const pedido = rota.request();
     const { origin, pathname } = new URL(pedido.url());
     if (origin !== origem) return rota.abort();
     if (!pathname.startsWith('/api/')) return rota.continue();
+    if (pathname === '/api/sessao/sair')
+      return rota.fulfill({
+        json: envelope({ encerrada_localmente: true, pendencia_externa: false }),
+      });
     if (pathname === '/api/sessao')
       return rota.fulfill({
         json: envelope({
           ...sessaoAdministrador,
+          session_id: sessao,
           usuario: { ...sessaoAdministrador.usuario, perfil },
         }),
       });
@@ -182,12 +196,13 @@ test.describe('celular', () => {
     expect(pedidos).toEqual([]);
   });
 
-  test('push simulado: só o tipo na notificação, clique abre a rota e sair desliga', async ({
+  test('push simulado: só o tipo na notificação, clique abre a rota e sair preserva a assinatura compartilhada', async ({
     page,
     context,
   }) => {
-    const pedidos = await preparar(page, 'profissional', 'granted');
-    await page.addInitScript(() => localStorage.setItem('prova:inscrito', '1'));
+    const pedidos = await preparar(page, 'profissional', 'granted', {
+      assinaturaCompartilhada: true,
+    });
     await page.goto(`${origem}/#regras`);
     await expect(page.getByRole('heading', { name: 'Como funciona' }).first()).toBeVisible();
     const sw = await worker(context);
@@ -257,17 +272,38 @@ test.describe('celular', () => {
     await expect(page).toHaveURL(new RegExp(`#paciente/${CASO}/pendencias$`));
 
     await page.goto(`${origem}/#regras`);
+    const outra = await context.newPage();
+    const pedidosOutra = await preparar(outra, 'profissional', 'granted', {
+      sessao: '44444444-4444-4444-8444-444444444444',
+      assinaturaCompartilhada: true,
+    });
+    await outra.goto(`${origem}/#regras`);
+    await expect.poll(() => pedidosOutra.some((p) => p.endpoint === ENDPOINT)).toBe(true);
+    await page.bringToFront();
     // No celular, "Sair" fica no menu "Mais".
     await page.getByRole('button', { name: 'Mais', exact: true }).click();
     await page.getByRole('button', { name: 'Sair', exact: true }).click();
-    await expect
-      .poll(() => pedidos.some((p) => p.acao === 'remover' && p.endpoint === ENDPOINT))
-      .toBe(true);
+    await expect(page.getByRole('heading', { name: 'Entre na sua conta' })).toBeVisible();
+    expect(pedidos.some((p) => p.acao === 'remover')).toBe(false);
+    expect(
+      await page.evaluate(() => (window as unknown as { provaCancelada?: boolean }).provaCancelada),
+    ).not.toBe(true);
+    const consultasDaOutra = pedidosOutra.length;
+    await outra.bringToFront();
+    await outra.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await expect.poll(() => pedidosOutra.length).toBeGreaterThan(consultasDaOutra);
+    expect(pedidosOutra.at(-1)).toEqual({ acao: 'consultar', endpoint: ENDPOINT });
+    await expect(convite(outra)).toBeHidden();
+    await sw.evaluate(() =>
+      self.dispatchEvent(
+        new PushEvent('push', { data: JSON.stringify({ t: 'tarefa_atribuida', r: '#home' }) }),
+      ),
+    );
     await expect
       .poll(() =>
-        page.evaluate(() => (window as unknown as { provaCancelada?: boolean }).provaCancelada),
+        sw.evaluate(() => (self as unknown as { provaMostradas: unknown[] }).provaMostradas.length),
       )
-      .toBe(true);
+      .toBe(4);
   });
 });
 
