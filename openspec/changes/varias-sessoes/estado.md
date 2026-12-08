@@ -14,6 +14,11 @@ PR #329 pronto para revisão do solicitante. Os pareceres independentes aprovara
 - O roteiro conectado Chromium ES256 do PR passou no mesmo SHA. Exercitou abas no mesmo navegador e em contextos separados, logout da sessão compartilhada na revalidação, renovação, retorno Google com PKCE e provedor fictício, limite de cookies, teto auditado e revogação em aparelhos diferentes. O SQL confirmou as fases 1–7, incluindo admissão atômica e FR-125.
 - `scripts/pr-pronto.sh 329` retirou o draft com o SHA publicado e selado. A confirmação da integração com a base atual depende da CI de Qualidade. O preview `ffcmapp-old` falhou, e o caminho hospedado segue pendente. Safari, iOS e Firefox têm evidência documental.
 
+## Ordem da migration na main após #333
+
+- A migration de sessões foi renumerada para `20261217500000_varias_sessoes.sql` após a entrada de #333 na main `aa64f47c`, cuja última versão era `20261217100200`. A comparação byte a byte confirmou que o SQL da migration permaneceu igual ao de `39e81fce`.
+- O ensaio local sobre a referência restaurada aplicou as migrations da main, incluindo as três da Agenda, e depois a de sessões, como `postgres` em PostgreSQL descartável sem rede. A prova de sessões passou as fases 1–7, incluindo admissão atômica, FR-125, revogação e acesso direto. O snapshot para o ensaio veio de `git archive`, sem alteração em outro checkout.
+
 ## Correção da revisão de `995b24a2`
 
 - A aderência aprovou `995b24a2`. O eixo de padrões pediu o bloqueio de entrega quando uma conta Google gerenciada passa a apresentar outro e-mail verificado no mesmo domínio. Login e reserva agora usam o mesmo cálculo sobre o endereço normalizado. A reserva recebe só o resultado da comparação com o cadastro, e a chave continua com o papel privado de HMAC.
@@ -21,7 +26,7 @@ PR #329 pronto para revisão do solicitante. Os pareceres independentes aprovara
 
 ## Correções da revisão de `1e720836`
 
-- A migration proposta agora é `20261216510000_varias_sessoes.sql`, acima de `20261216500000_cadastro_guiado_repasse.sql`, que entrou em `origin/main` durante a validação. O ensaio local reaplicou as duas nessa ordem sobre a referência restaurada e passou as provas de sessões e cadastro guiado.
+- Nessa revisão, a migration passou a `20261216510000_varias_sessoes.sql`, acima de `20261216500000_cadastro_guiado_repasse.sql`, que entrou em `origin/main` durante a validação. O ensaio local reaplicou as duas nessa ordem sobre a referência restaurada e passou as provas de sessões e cadastro guiado.
 - `api.admitir_sessao_com_poda` reúne a admissão e a leitura dos cookies encerrados da própria conta na mesma transação. As RPCs de admissão existentes conservam autorização, auditoria e assinaturas. A Edge aplica o resultado transacional ao orçamento sem uma segunda consulta depois de admitir. A migration precisa anteceder a Edge que usa a RPC nova.
 - A reserva de avisos Google Workspace confere a unicidade da identidade, o subject, o domínio autorizado e o e-mail verificado. O SQL da referência restaurada passou `VS_FASE_3B_ADMISSAO_ATOMICA_OK`, com falha injetada depois do gatilho e cinco sessões e auditoria preservadas, e `VS_FASE_4B_GOOGLE_WORKSPACE_OK`, com entrega positiva e recusa separada para domínio e e-mail inválidos. Também passaram as demais fases 1–7.
 - Os Vitest focais cobriram 103 casos após a correção das fixtures de OTP e callback, com 25 testes na repetição dos arquivos afetados. O caso da sexta admissão continua com sucesso quando qualquer consulta de poda após o retorno da admissão falharia. A bancada conectada Chromium ES256 passou os nove passos com a RPC nova. A paridade focal Node/Deno passou 121 casos, incluindo 10 do Google com código fictício, e a prova Chromium com service worker passou (1/1). O roteiro geral continua com a divergência de Vault registrada abaixo. Safari e Firefox seguem documentais, e a rota hospedada ainda não foi exercitada.

@@ -1,5 +1,5 @@
 \set ON_ERROR_STOP on
--- 20261216510000_varias_sessoes sobre o ESQUEMA DE PRODUÇÃO restaurado, depois de todas as
+-- 20261217500000_varias_sessoes sobre o ESQUEMA DE PRODUÇÃO restaurado, depois de todas as
 -- migrations novas (scripts/testar-varias-sessoes-producao-local.sh). Transação desfeita no fim.
 -- Dados fictícios; Vault com chave fictícia; Auth com stand-ins. Os auxiliares `rv_*` são os
 -- mesmos da prova de revogação de conta (supabase/tests/revogar_conta_gerenciada_producao.sql).

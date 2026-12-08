@@ -1,5 +1,5 @@
 #!/bin/sh
-# Várias sessões por conta (20261216510000), provado sobre o esquema de produção restaurado
+# Várias sessões por conta (20261217500000), provado sobre o esquema de produção restaurado
 # (supabase/referencia/producao) mais todas as migrations ainda não aplicadas lá, num PostgreSQL
 # Supabase descartável sem rede. Migrations como `postgres` (NOSUPERUSER), como no db push.
 # Prova: supabase/tests/varias_sessoes_producao.sql (fases 1 a 7, com 3b, 3c e 3d, desfeita no fim).
