@@ -90,7 +90,6 @@ type Servico = (
 ) & {
   consultarHistoricoAnamnese?(pacienteId: string, antesVersao?: number): Promise<Anamnese | null>;
   salvarAnamnese(pacienteId: string, entrada: SalvarAnamnese, chave: string): Promise<Anamnese>;
-  operarPreAnamnese?: OperarPreAnamnese;
 };
 
 type SecaoServidor = NonNullable<Anamnese['secoes']>[number];
@@ -174,6 +173,7 @@ type LinhaHistorico = { chave: string; tipo: 'secao' | 'resposta'; texto: string
 export function TelaAnamnese({
   pacienteId,
   servico,
+  operarPreAnamnese,
   acessoPerdido,
   alteracaoPendente,
   historicoHabilitado,
@@ -183,6 +183,7 @@ export function TelaAnamnese({
 }: {
   pacienteId: string;
   servico: Servico;
+  operarPreAnamnese?: OperarPreAnamnese;
   acessoPerdido: (erro: unknown) => void;
   alteracaoPendente: (pendente: boolean) => void;
   historicoHabilitado: boolean | Promise<boolean>;
@@ -237,7 +238,7 @@ export function TelaAnamnese({
 
   const avisarPendente = useRef(alteracaoPendente);
   avisarPendente.current = (pendente) => {
-    if (servico.operarPreAnamnese) definirRascunhoAberto(pendente);
+    if (operarPreAnamnese) definirRascunhoAberto(pendente);
     alteracaoPendente(pendente);
   };
   const avisarPerda = useRef(acessoPerdido);
@@ -315,7 +316,10 @@ export function TelaAnamnese({
   useEffect(() => {
     const no = envelope.current;
     if (!no) return;
-    const aoDigitar = () => {
+    const aoDigitar = (evento: Event) => {
+      // O editor de data também dispara input no controle nativo, já com o ISO atualizado.
+      const alvo = evento.target;
+      if (alvo instanceof HTMLInputElement && alvo.hasAttribute('data-valor-visivel')) return;
       avisarPendente.current(true);
       flushSync(() => definirResumo(resumoAgora.current()));
     };
@@ -917,9 +921,9 @@ export function TelaAnamnese({
 
   return (
     <>
-      {servico.operarPreAnamnese && (!passoCadastro || passoCadastro === 'historia') ? (
+      {operarPreAnamnese && (!passoCadastro || passoCadastro === 'historia') ? (
         <PainelPreAnamnese
-          operar={servico.operarPreAnamnese}
+          operar={operarPreAnamnese}
           acessoPerdido={descartarAcesso}
           clinica={{
             versao: versaoRef.current,
