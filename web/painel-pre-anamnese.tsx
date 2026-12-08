@@ -2,11 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import type { Anamnese, SecaoAnamnese } from '../packages/contracts/src/anamnese.js';
 import {
   camposPreAnamnese,
+  destinatarioDoRelato,
   limiteRespostaPreAnamnese,
   paginaPreAnamnese,
   rotulosPreAnamnese,
-  secaoRelatoFamiliar,
+  secaoDePreAnamnese,
+  secaoDoRelato,
   type CampoPreAnamnese,
+  type DestinatarioPreAnamnese,
   type PedidoPreAnamneseCm,
   type RelatoParaRevisao,
   type listaPreAnamneseSchema,
@@ -71,7 +74,7 @@ const normalizarPergunta = (texto: string) =>
   texto.normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase();
 
 function respostasProfissionais(secoes: readonly SecaoAnamnese[], campo: CampoPreAnamnese) {
-  const profissionais = secoes.filter((secao) => secao.id !== secaoRelatoFamiliar);
+  const profissionais = secoes.filter((secao) => !secaoDePreAnamnese(secao.id));
   const atuais = roteiroF1[campo].flatMap(([secao, pergunta]) => {
     const resposta = profissionais
       .find((item) => normalizarPergunta(item.id) === normalizarPergunta(secao))
@@ -94,21 +97,18 @@ function respostasProfissionais(secoes: readonly SecaoAnamnese[], campo: CampoPr
 
 export function PainelPreAnamnese({
   operar,
-  versao,
-  secoes,
-  podeRevisar,
-  emRevisao,
-  aoIncorporar,
-  aoRecarregar,
+  clinica,
   acessoPerdido,
 }: {
   operar: OperarPreAnamnese;
-  versao: number;
-  secoes: readonly SecaoAnamnese[];
-  podeRevisar: boolean;
-  emRevisao: (ativa: boolean) => void;
-  aoIncorporar: (resultado: Anamnese) => void;
-  aoRecarregar: () => void;
+  clinica?: {
+    versao: number;
+    secoes: readonly SecaoAnamnese[];
+    podeRevisar: boolean;
+    emRevisao: (ativa: boolean) => void;
+    aoIncorporar: (resultado: Anamnese) => void;
+    aoRecarregar: () => void;
+  };
   acessoPerdido: (erro: unknown) => boolean;
 }) {
   const [links, definirLinks] = useState<z.infer<typeof listaPreAnamneseSchema>['links'] | null>(
@@ -120,7 +120,12 @@ export function PainelPreAnamnese({
   const [relato, definirRelato] = useState<RelatoParaRevisao | null>(null);
   const [campo, definirCampo] = useState<CampoPreAnamnese>('identificacao');
   const [texto, definirTexto] = useState('');
-  const [emissao, definirEmissao] = useState<{ id: string; endereco: string } | null>(null);
+  const [emissao, definirEmissao] = useState<{
+    id: string;
+    endereco: string;
+    destinatario: DestinatarioPreAnamnese;
+  } | null>(null);
+  const [confirmarPaciente, definirConfirmarPaciente] = useState(false);
   const [aviso, definirAviso] = useState('');
   const [ocupado, definirOcupado] = useState(false);
   const [conflito, definirConflito] = useState(false);
@@ -152,9 +157,11 @@ export function PainelPreAnamnese({
   );
   const recebidos = links?.filter((link) => link.recebido_em !== null) ?? [];
   const original = relato?.relato.respostas[campo];
+  const secoes = clinica?.secoes ?? [];
+  const paciente = relato ? destinatarioDoRelato(relato.relato) === 'paciente' : false;
   const profissionais = relato ? respostasProfissionais(secoes, campo) : [];
   const vigente = secoes
-    .find((secao) => secao.id === secaoRelatoFamiliar)
+    .find((secao) => secao.id === secaoDoRelato(paciente ? 'paciente' : 'familia'))
     ?.respostas.find((resposta) => resposta.campo === rotulosPreAnamnese[campo]);
   const campos = camposPreAnamnese.filter((item) => relato?.relato.respostas[item] !== undefined);
   const incorporado = relato?.campos_revisados.includes(campo);
@@ -174,7 +181,7 @@ export function PainelPreAnamnese({
     definirOcupado(true);
     definirAviso('');
     const revisao = pedido.acao === 'revisar';
-    if (revisao) emRevisao(true);
+    if (revisao) clinica?.emRevisao(true);
     try {
       const resultado = await operar(pedido, controle.signal);
       if (controle.signal.aborted) return;
@@ -184,7 +191,12 @@ export function PainelPreAnamnese({
       } else if ('token' in resultado) {
         const endereco = new URL(paginaPreAnamnese, location.origin);
         endereco.hash = resultado.token;
-        definirEmissao({ id: resultado.id, endereco: endereco.href });
+        definirEmissao({
+          id: resultado.id,
+          endereco: endereco.href,
+          destinatario: resultado.destinatario,
+        });
+        definirConfirmarPaciente(false);
         definirLinks((anteriores) =>
           [
             {
@@ -193,6 +205,7 @@ export function PainelPreAnamnese({
               emitido_em: new Date().toISOString(),
               recebido_em: null,
               revogado_em: null,
+              destinatario: resultado.destinatario,
             },
             ...(anteriores ?? []),
           ].slice(0, 20),
@@ -225,7 +238,7 @@ export function PainelPreAnamnese({
               campos_revisados: [...anterior.campos_revisados, pedido.campo],
             },
         );
-        aoIncorporar(resultado.anamnese);
+        clinica?.aoIncorporar(resultado.anamnese);
         definirAviso('Resposta incorporada à Anamnese.');
       }
     } catch (erro: unknown) {
@@ -242,16 +255,22 @@ export function PainelPreAnamnese({
         definirAviso('A Anamnese ou o relato mudou. Atualize antes de incorporar.');
       } else {
         definirAviso(
-          pedido.acao === 'emitir' && erro instanceof FalhaApi && erro.codigo === 'conflito'
+          (pedido.acao === 'emitir' || pedido.acao === 'emitir_paciente') &&
+            erro instanceof FalhaApi &&
+            erro.codigo === 'conflito'
             ? 'Já existe um link ativo. Atualize a lista para revogá-lo, se necessário.'
-            : mensagemFalha(erro),
+            : pedido.acao === 'emitir_paciente' &&
+                erro instanceof FalhaApi &&
+                erro.codigo === 'entrada_invalida'
+              ? 'Confira se a data de nascimento cadastrada confirma que o paciente tem pelo menos 18 anos.'
+              : mensagemFalha(erro),
         );
       }
     } finally {
       controlePedido.current = null;
       if (!controle.signal.aborted) {
         definirOcupado(false);
-        if (revisao) emRevisao(false);
+        if (revisao) clinica?.emRevisao(false);
       }
     }
   }
@@ -268,17 +287,19 @@ export function PainelPreAnamnese({
   }
 
   function revisar(textoEditado?: string) {
-    if (!relato || !podeRevisar || incorporado) return;
+    if (!relato || !clinica?.podeRevisar || incorporado) return;
     void agir({
       acao: 'revisar',
       id: relato.id,
       campo,
-      versao_esperada: versao,
+      versao_esperada: clinica.versao,
       ...(textoEditado === undefined ? {} : { texto: textoEditado }),
     });
   }
 
-  if (estado === 'oculto' || estado === 'carregando') return null;
+  if (estado === 'carregando') return null;
+  if (estado === 'oculto')
+    return clinica ? null : <p>O envio por link está indisponível neste caso.</p>;
   return (
     <section
       aria-labelledby="pre-anamnese-titulo"
@@ -289,13 +310,20 @@ export function PainelPreAnamnese({
       </h3>
       {estado === 'erro' ? <p className="m-0">Não foi possível consultar os relatos.</p> : null}
       {ativo ? (
-        <p className="m-0">Link válido até {data(ativo.expira_em)} para um envio.</p>
+        <p className="m-0">
+          {ativo.destinatario === 'paciente' ? 'Link do paciente' : 'Link da família'} válido até{' '}
+          {data(ativo.expira_em)} para um envio.
+        </p>
       ) : estado === 'disponivel' && recebidos.length === 0 ? (
-        <p className="m-0">Ainda não há respostas da família.</p>
+        <p className="m-0">Ainda não há relatos recebidos.</p>
       ) : null}
       {emissao && ativo?.id === emissao.id ? (
         <div className="grid min-w-0 gap-sistema-2">
-          <label htmlFor="link-pre-anamnese">Link para compartilhar com a família</label>
+          <label htmlFor="link-pre-anamnese">
+            {emissao.destinatario === 'paciente'
+              ? 'Link para entregar diretamente ao paciente'
+              : 'Link para compartilhar com a família'}
+          </label>
           <input
             className="min-w-0"
             id="link-pre-anamnese"
@@ -304,12 +332,33 @@ export function PainelPreAnamnese({
             readOnly
           />
           <p className="m-0 text-meta text-sistema-texto-secundario">
-            Quem receber este endereço poderá enviar o formulário. Compartilhe só com o
-            destinatário.
+            {emissao.destinatario === 'paciente'
+              ? 'Entregue o link diretamente ao paciente. As respostas terão autoria autodeclarada.'
+              : 'Quem receber este endereço poderá enviar o formulário. Compartilhe só com o destinatário.'}
           </p>
           <Botao className="justify-self-start" aoAtivar={() => void copiar()}>
             Copiar link
           </Botao>
+        </div>
+      ) : null}
+      {confirmarPaciente && !ativo && estado === 'disponivel' ? (
+        <div className="grid gap-sistema-2">
+          <p className="m-0">
+            Confirme que autoriza o paciente adulto a responder sobre o próprio caso e que vai
+            entregar o link diretamente a ele.
+          </p>
+          <div className="flex flex-wrap gap-sistema-2">
+            <Botao
+              peso="principal"
+              disabled={ocupado}
+              aoAtivar={() => void agir({ acao: 'emitir_paciente', autorizar: true })}
+            >
+              Autorizar e gerar link
+            </Botao>
+            <Botao disabled={ocupado} aoAtivar={() => definirConfirmarPaciente(false)}>
+              Cancelar
+            </Botao>
+          </div>
         </div>
       ) : null}
       <div className="flex flex-wrap gap-sistema-2">
@@ -318,21 +367,29 @@ export function PainelPreAnamnese({
             <Botao disabled={ocupado} aoAtivar={() => void agir({ acao: 'revogar', id: ativo.id })}>
               Revogar link
             </Botao>
-          ) : (
-            <Botao
-              peso="principal"
-              disabled={ocupado}
-              aoAtivar={() => void agir({ acao: 'emitir' })}
-            >
-              Gerar link
-            </Botao>
+          ) : confirmarPaciente ? null : (
+            <>
+              <Botao
+                peso="principal"
+                disabled={ocupado}
+                aoAtivar={() => void agir({ acao: 'emitir' })}
+              >
+                Gerar link para a família
+              </Botao>
+              <Botao disabled={ocupado} aoAtivar={() => definirConfirmarPaciente(true)}>
+                Gerar link para paciente adulto
+              </Botao>
+            </>
           )
         ) : null}
         <Botao disabled={ocupado} aoAtivar={() => void agir({ acao: 'listar' })}>
           Atualizar relatos
         </Botao>
       </div>
-      {recebidos.length > 0 ? (
+      {recebidos.length > 0 && !clinica ? (
+        <p className="m-0">Há relatos recebidos. Continue para a Anamnese para revisá-los.</p>
+      ) : null}
+      {recebidos.length > 0 && clinica ? (
         <ul className="m-0 grid list-none gap-sistema-2 p-0">
           {recebidos.map((link) =>
             link.recebido_em ? (
@@ -343,7 +400,8 @@ export function PainelPreAnamnese({
                   aria-pressed={relato?.id === link.id}
                   aoAtivar={() => void agir({ acao: 'ler', id: link.id })}
                 >
-                  Relato de {data(link.recebido_em)}
+                  {link.destinatario === 'paciente' ? 'Relato do paciente de' : 'Relato de'}{' '}
+                  {data(link.recebido_em)}
                 </Botao>
               </li>
             ) : null,
@@ -353,9 +411,13 @@ export function PainelPreAnamnese({
       {relato ? (
         <div className="grid min-w-0 gap-sistema-3 border-t border-sistema-divisor pt-sistema-3">
           <p className="m-0 text-meta">
-            Fonte Família · {relato.relato.informante.nome} ·{' '}
-            {relato.relato.informante.vinculo === 'familiar' ? 'Familiar' : 'Responsável'}{' '}
-            autodeclarado · {data(relato.recebido_em)} · versão {relato.versao}
+            {paciente ? 'Fonte Paciente' : 'Fonte Família'} · {relato.relato.informante.nome} ·{' '}
+            {paciente
+              ? 'Autodeclaração'
+              : relato.relato.informante.vinculo === 'familiar'
+                ? 'Familiar autodeclarado'
+                : 'Responsável autodeclarado'}{' '}
+            · {data(relato.recebido_em)} · versão {relato.versao}
           </p>
           <label htmlFor="resposta-da-familia">Resposta para revisar</label>
           <select
@@ -379,7 +441,7 @@ export function PainelPreAnamnese({
           </select>
           <div className="grid min-w-0 gap-sistema-4 intermediaria:grid-cols-2">
             <div className="min-w-0 border-sistema-divisor intermediaria:border-r intermediaria:pr-sistema-4">
-              <p className="m-0 text-item">Família</p>
+              <p className="m-0 text-item">{paciente ? 'Paciente' : 'Família'}</p>
               <p className="m-0 whitespace-pre-wrap wrap-anywhere">{original}</p>
             </div>
             <div className="grid min-w-0 gap-sistema-2">
@@ -435,14 +497,18 @@ export function PainelPreAnamnese({
             <div className="flex flex-wrap gap-sistema-2">
               <Botao
                 peso="principal"
-                disabled={ocupado || !podeRevisar || conflito}
+                disabled={ocupado || !clinica?.podeRevisar || conflito}
                 aoAtivar={() => revisar()}
               >
                 Aceitar resposta
               </Botao>
               <Botao
                 disabled={
-                  ocupado || !podeRevisar || conflito || !texto.trim() || texto.trim() === original
+                  ocupado ||
+                  !clinica?.podeRevisar ||
+                  conflito ||
+                  !texto.trim() ||
+                  texto.trim() === original
                 }
                 aoAtivar={() => revisar(texto.trim())}
               >
@@ -450,7 +516,7 @@ export function PainelPreAnamnese({
               </Botao>
             </div>
           ) : null}
-          {!podeRevisar && !ocupado ? (
+          {!clinica?.podeRevisar && !ocupado ? (
             <p className="m-0 text-meta">
               Conclua as alterações da Anamnese antes de incorporar uma resposta.
             </p>
@@ -458,9 +524,9 @@ export function PainelPreAnamnese({
           {conflito ? (
             <Botao
               className="justify-self-start"
-              disabled={ocupado || !podeRevisar}
+              disabled={ocupado || !clinica?.podeRevisar}
               aoAtivar={() => {
-                aoRecarregar();
+                clinica?.aoRecarregar();
                 void agir({ acao: 'ler', id: relato.id });
               }}
             >

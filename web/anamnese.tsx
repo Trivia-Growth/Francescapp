@@ -917,21 +917,22 @@ export function TelaAnamnese({
 
   return (
     <>
-      {servico.operarPreAnamnese ? (
+      {servico.operarPreAnamnese && (!passoCadastro || passoCadastro === 'historia') ? (
         <PainelPreAnamnese
           operar={servico.operarPreAnamnese}
           acessoPerdido={descartarAcesso}
-          versao={versaoRef.current}
-          secoes={secoes}
-          podeRevisar={
-            consulta.fase === 'pronta' && consulta.podeEditar && !rascunhoAberto && !travado
-          }
-          emRevisao={definirEmRevisao}
-          aoIncorporar={(resultado) => {
-            aplicar(resultado);
-            definirEdicaoIncorporada((versao) => versao + 1);
+          clinica={{
+            versao: versaoRef.current,
+            secoes,
+            podeRevisar:
+              consulta.fase === 'pronta' && consulta.podeEditar && !rascunhoAberto && !travado,
+            emRevisao: definirEmRevisao,
+            aoIncorporar: (resultado) => {
+              aplicar(resultado);
+              definirEdicaoIncorporada((versao) => versao + 1);
+            },
+            aoRecarregar: () => definirTentativaConsulta((tentativa) => tentativa + 1),
           }}
-          aoRecarregar={() => definirTentativaConsulta((tentativa) => tentativa + 1)}
         />
       ) : null}
       <div ref={envelope} className="min-w-0" inert={emRevisao}>

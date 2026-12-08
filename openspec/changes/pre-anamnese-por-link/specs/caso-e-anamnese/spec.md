@@ -11,6 +11,19 @@ Na fase Inicial, o produto SHALL permitir que o CM responsável do caso, com ses
 - **AND** O formulário SHALL limitar tentativas e receber o núcleo textual do §4: identificação, motivo, encaminhamento, história da demanda, potencialidades/interesses/recursos, rotina, saúde/tratamentos, relações familiares, rede de apoio e expectativas/objetivos. A coleta SHALL registrar informante autodeclarado, data e versão por resposta.
 - **AND** ao enviar recebe confirmação genérica e o relato fica associado somente ao caso do link.
 
+#### Scenario: Autodeclaração do paciente adulto
+
+- **WHEN** o CM responsável vinculado confirma autorização expressa para a pessoa responder sobre o próprio caso
+- **THEN** a emissão SHALL exigir 18 anos completos pela data de nascimento cadastrada e auditar o ato de autorização, vinculando o token ao caso e ao modo paciente
+- **AND** o CM SHALL entregar diretamente o link de uso único. A pessoa preenche sem login, comprovação documental ou exposição do nascimento. O envio SHALL exigir o modo autorizado pelo token
+- **AND** após revisão explícita, o sistema SHALL registrar a fonte Paciente como autodeclaração, com data e versão do relato. A origem por autodeclaração SHALL aparecer também na revisão profissional.
+
+#### Scenario: Pré-anamnese no cadastro guiado (P16)
+
+- **WHEN** o CM titular vinculado avança após Consentimentos e o envio por link está disponível
+- **THEN** o guia SHALL oferecer gestão opcional dos links antes de Contexto e história clínica e permitir avançar sem aguardar o envio
+- **AND** o primeiro bloco da Anamnese SHALL disponibilizar a revisão lado a lado com as respostas profissionais correspondentes.
+
 #### Scenario: Link indisponível ou repetido
 
 - **WHEN** o link não existe, expirou, foi revogado ou já foi consumido
@@ -29,8 +42,14 @@ Na fase Inicial, o produto SHALL permitir que o CM responsável do caso, com ses
 #### Scenario: Edição comum após incorporar um relato
 
 - **WHEN** alguém com permissão edita a Anamnese sem passar pela revisão explícita da pré-anamnese
-- **THEN** o servidor preserva a origem de uma resposta familiar apenas se o mesmo campo continuar intacto na versão esperada
+- **THEN** o servidor preserva a origem de uma resposta da pré-anamnese apenas se o mesmo campo continuar intacto na versão esperada
 - **AND** o PATCH SHALL descartar referências de origem declaradas pelo cliente e o histórico conserva o texto e a origem das versões anteriores.
+
+#### Scenario: Guarda do original e do histórico
+
+- **WHEN** o CM revisa ou incorpora respostas ou a validade do link termina após um envio
+- **THEN** o sistema SHALL guardar a submissão original cifrada, inclusive as respostas que ficaram sem incorporação, sob a alçada vigente do caso
+- **AND** as versões da Anamnese SHALL manter a proveniência, e as solicitações do titular SHALL seguir o tratamento do FR-040.
 
 #### Scenario: Anamnese indisponível e pré-anamnese disponível
 

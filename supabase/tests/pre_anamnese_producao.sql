@@ -101,8 +101,9 @@ select pg_temp.pa_ator(6,'financeiro');
 insert into operacao.lote_teste(id,identificacao,responsavel_usuario_id)
   values(pg_temp.pa_id(99),'lote-pa',pg_temp.pa_id(4));
 insert into operacao.configuracao_lote_teste(lote_teste_id) values(pg_temp.pa_id(99)) on conflict do nothing;
-insert into cadastro.paciente(id,nome_cifrado,criado_por_usuario_id)
-  select pg_temp.pa_id(n),pg_temp.pa_cifra(),pg_temp.pa_id(4) from unnest(array[11,12]) n;
+insert into cadastro.paciente(id,nome_cifrado,data_nascimento_cifrada,criado_por_usuario_id)
+  select pg_temp.pa_id(n),pg_temp.pa_cifra(),
+    case when n=11 then pg_temp.pa_cifra() end,pg_temp.pa_id(4) from unnest(array[11,12]) n;
 insert into cadastro.acesso_paciente(id,paciente_id,usuario_id,concedido_por_usuario_id,motivo_concessao_cifrado)
   select gen_random_uuid(),pg_temp.pa_id(caso),pg_temp.pa_id(ator),pg_temp.pa_id(4),pg_temp.pa_cifra()
     from (values (11,1),(11,2),(12,3),(11,4),(11,5)) x(caso,ator);
@@ -125,7 +126,13 @@ declare
   revisao jsonb;
   digest text := repeat('1',64);
   recebido jsonb;
-  envio jsonb := jsonb_build_object('id',link,'paciente_id',caso,'digest',digest,'relato_cifrado',pg_temp.pa_cifra());
+  envio jsonb := jsonb_build_object('id',link,'paciente_id',caso,'digest',digest,
+    'relato_cifrado',pg_temp.pa_cifra(),'destinatario','familia');
+  adulto uuid := pg_temp.pa_id(24);
+  emissao_adulto jsonb := jsonb_build_object('id',adulto,'digest',repeat('4',64),
+    'autorizar',true,'nascimento_verificado',pg_temp.pa_cifra());
+  relato_adulto jsonb := jsonb_build_object('id',adulto,'paciente_id',caso,'digest',repeat('4',64),
+    'relato_cifrado',pg_temp.pa_cifra(),'destinatario','paciente');
   nega text;
   perfil integer;
 begin
@@ -137,7 +144,7 @@ begin
   perform pg_temp.pa_asserir(pg_temp.pa_cm(1,11,'emitir',jsonb_build_object('id',pg_temp.pa_id(22),'digest',repeat('2',64)))
     #>>'{erro,codigo}'='conflito','um link ativo por caso');
   foreach perfil in array array[2,3,4,5,6] loop
-    foreach nega in array array['listar','ler','emitir','revogar','revisar'] loop
+    foreach nega in array array['listar','ler','emitir','consultar_nascimento','emitir_paciente','revogar','revisar'] loop
       perform pg_temp.pa_asserir(pg_temp.pa_cm(perfil,11,nega,jsonb_build_object('id',link,'digest',digest))
         #>>'{erro,codigo}' in ('sem_permissao','nao_autenticado'), format('perfil %s operação %s',perfil,nega));
     end loop;
@@ -145,7 +152,8 @@ begin
   perform pg_temp.pa_asserir(pg_temp.pa_cm(3,12,'ler',jsonb_build_object('id',link))#>>'{erro,codigo}'='nao_encontrado',
     'CM não lê um link de outro caso pelo id');
   perform pg_temp.pa_asserir(pg_temp.pa_publica('validar',jsonb_build_object('digest',digest))=
-    jsonb_build_object('id',link,'paciente_id',caso),'identificação mínima para o servidor cifrar');
+    jsonb_build_object('id',link,'paciente_id',caso,'destinatario','familia'),
+    'identificação mínima para o servidor cifrar');
   perform pg_temp.pa_asserir(pg_temp.pa_publica('enviar',envio||jsonb_build_object('paciente_id',pg_temp.pa_id(12)))
     #>>'{erro,codigo}'='convite_indisponivel','token não autoriza outro caso');
   recebido := pg_temp.pa_publica('enviar',envio);
@@ -191,12 +199,43 @@ begin
     values(pg_temp.pa_id(23),caso,pg_temp.pa_id(1),now()-interval '8 days',now()-interval '1 day',repeat('3',64));
   perform pg_temp.pa_asserir(pg_temp.pa_publica('validar',jsonb_build_object('digest',repeat('3',64)))#>>'{erro,codigo}'='convite_indisponivel',
     'expirado indisponível');
+  perform pg_temp.pa_asserir(pg_temp.pa_cm(1,11,'consultar_nascimento')->'nascimento'=pg_temp.pa_cifra(),
+    'CM recebe apenas envelope de nascimento pela RPC atestada');
+  perform pg_temp.pa_asserir(pg_temp.pa_cm(1,11,'emitir_paciente',emissao_adulto-'autorizar')
+    #>>'{erro,codigo}'='entrada_invalida','sem autorização explícita');
+  perform pg_temp.pa_asserir(pg_temp.pa_cm(1,11,'emitir_paciente',emissao_adulto ||
+    jsonb_build_object('nascimento_verificado',pg_temp.pa_cifra() || '{"key_id":"retrato-antigo"}'))
+    #>>'{erro,codigo}'='entrada_invalida','nascimento mudou entre a leitura e a emissão');
+  perform pg_temp.pa_asserir(pg_temp.pa_cm(3,12,'emitir_paciente',emissao_adulto)
+    #>>'{erro,codigo}'='entrada_invalida','nascimento ausente');
+  perform pg_temp.pa_asserir(pg_temp.pa_cm(1,11,'emitir_paciente',emissao_adulto)
+    ->>'destinatario'='paciente','titular autoriza o modo paciente');
+  perform pg_temp.pa_asserir(exists(select 1 from auditoria.evento where paciente_id=caso
+    and objeto_id=adulto and ator_usuario_id=pg_temp.pa_id(1)
+    and acao='pre_anamnese.emitir_paciente' and resultado='permitido'),'autorização auditada');
+  perform pg_temp.pa_asserir(pg_temp.pa_publica('enviar',relato_adulto ||
+    '{"destinatario":"familia"}')#>>'{erro,codigo}'='convite_indisponivel',
+    'o modo assinado precisa corresponder ao link');
+  perform pg_temp.pa_asserir(pg_temp.pa_publica('enviar',relato_adulto)='{"recebido":true}',
+    'relato do paciente recebido');
+  perform pg_temp.pa_asserir(pg_temp.pa_publica('enviar',relato_adulto)
+    #>>'{erro,codigo}'='convite_indisponivel','link do paciente admite um envio');
+  insert into cadastro.pre_anamnese_link
+    (id,paciente_id,emitido_por,emitido_em,expira_em,token_digest,recebido_em,relato_cifrado)
+    values (pg_temp.pa_id(25),caso,pg_temp.pa_id(1),now()-interval '9 days',now()-interval '2 days',
+      repeat('5',64),now()-interval '8 days',pg_temp.pa_cifra());
+  perform pg_temp.pa_asserir(pg_temp.pa_publica('validar',jsonb_build_object('digest',repeat('5',64)))
+    #>>'{erro,codigo}'='convite_indisponivel','link expirado não abre pelo público');
+  perform pg_temp.pa_asserir(pg_temp.pa_cm(1,11,'ler',jsonb_build_object('id',pg_temp.pa_id(25)))
+    ->'relato_cifrado'=pg_temp.pa_cifra(),'original recebido e ainda não revisado sobrevive à expiração');
+  perform pg_temp.pa_asserir(pg_temp.pa_cm(2,11,'ler',jsonb_build_object('id',pg_temp.pa_id(25)))
+    #>>'{erro,codigo}'='sem_permissao','guarda do original mantém a alçada');
   update operacao.pre_anamnese_limite set janela=date_trunc('minute',clock_timestamp()),tentativas=120;
   perform pg_temp.pa_asserir(pg_temp.pa_publica('validar',jsonb_build_object('digest',digest))#>>'{erro,codigo}'='limite_excedido',
     'limite no banco');
   update cadastro.acesso_paciente set revogada_em=clock_timestamp(),revogado_por_usuario_id=pg_temp.pa_id(4),
     motivo_revogacao_cifrado=pg_temp.pa_cifra() where paciente_id=caso and usuario_id=pg_temp.pa_id(1);
-  foreach nega in array array['listar','ler','emitir','revogar','revisar'] loop
+  foreach nega in array array['listar','ler','emitir','consultar_nascimento','emitir_paciente','revogar','revisar'] loop
     perform pg_temp.pa_asserir(pg_temp.pa_cm(1,11,nega,jsonb_build_object('id',link,'digest',digest))
       #>>'{erro,codigo}'='sem_permissao', 'perdeu vínculo: '||nega);
   end loop;

@@ -1,6 +1,7 @@
 import {
   PASSOS_CADASTRO,
   passoDaAnamnese,
+  passoPreAnamnese,
   progressoCadastro,
   roteiroConfiguradoDoGuia,
   resumirProgressoCadastro,
@@ -8,7 +9,7 @@ import {
   secaoDoPassoCadastro,
   secaoInicialCadastroGuiado,
   type EvidenciasCadastro,
-  type PassoCadastro,
+  type PassoGuia,
   type ProgressoCadastro,
 } from './cadastro-guiado.js';
 import type { EncerrarTurnoDoHoje } from './hoje-profissional.js';
@@ -3249,7 +3250,11 @@ function secoesDaFicha(
     },
   });
   if (podeConduzirCadastro) {
-    const abrirGuia = async (pendente: (valor: boolean) => void, passo?: PassoCadastro) => {
+    const operarPreAnamnese = (
+      entrada: Parameters<typeof api.operarPreAnamnese>[1],
+      sinal?: AbortSignal,
+    ) => api.operarPreAnamnese(paciente.id, entrada, sinal);
+    const abrirGuia = async (pendente: (valor: boolean) => void, passo?: PassoGuia) => {
       const abertura = consultaFicha;
       const id = paciente.id;
       const identidadeDaAbertura = assinaturaSessao(atual);
@@ -3262,7 +3267,9 @@ function secoesDaFicha(
       const navegar = (secao: string) => {
         if (ativa()) seguirDestino(hashFicha(id, secao));
       };
-      const { PainelCadastroGuiado } = await import('./cadastro-guiado-painel.js');
+      const { PainelCadastroGuiado, PassoPreAnamneseGuia } = await import(
+        './cadastro-guiado-painel.js'
+      );
       try {
         await confirmarTitularDoGuia(AbortSignal.timeout(15000));
       } catch (erro) {
@@ -3270,6 +3277,27 @@ function secoesDaFicha(
         if (!semPermissao(erro)) throw erro;
         return createElement('p', { role: 'alert' }, ACESSO_NEGADO_SECAO);
       }
+      if (!ativa()) throw new Error('Ficha alterada.');
+      if (passo === passoPreAnamnese) {
+        const { PainelPreAnamnese } = await import('./painel-pre-anamnese.js');
+        return createElement(
+          PassoPreAnamneseGuia,
+          { navegar },
+          createElement(PainelPreAnamnese, {
+            operar: operarPreAnamnese,
+            acessoPerdido: (erro) => {
+              if (!exigeNovoAcesso(erro)) return false;
+              acessoPerdido(erro);
+              return true;
+            },
+          }),
+        );
+      }
+      const segueParaPreAnamnese =
+        passo === 'consentimentos' &&
+        (await operarPreAnamnese({ acao: 'listar' }, AbortSignal.timeout(5000))
+          .then((resultado) => 'links' in resultado)
+          .catch(() => false));
       if (!ativa()) throw new Error('Ficha alterada.');
       const indice = PASSOS_CADASTRO.findIndex(({ id }) => id === passo);
       const seguinte = PASSOS_CADASTRO[indice + 1];
@@ -3282,7 +3310,8 @@ function secoesDaFicha(
               aoSalvar: (dados) => {
                 if (!ativa() || ficha?.secaoAtual() !== secaoDoPassoCadastro(passo)) return;
                 atualizarProgressoDoGuia(dados);
-                navegar(seguinte ? secaoDoPassoCadastro(seguinte.id) : secaoInicialCadastroGuiado);
+                const proximo = segueParaPreAnamnese ? passoPreAnamnese : seguinte?.id;
+                navegar(proximo ? secaoDoPassoCadastro(proximo) : secaoInicialCadastroGuiado);
               },
             })
           : undefined;
@@ -3292,6 +3321,7 @@ function secoesDaFicha(
         aoRecusar: acessoPerdido,
         navegar,
         criarObjetivo: () => comandosEquipe.aoAbrirDestino('novo-objetivo'),
+        segueParaPreAnamnese,
         children,
       });
     };
@@ -3310,6 +3340,12 @@ function secoesDaFicha(
         compor: (pendente) => abrirGuia(pendente, id),
       });
     }
+    secoes.push({
+      id: secaoDoPassoCadastro(passoPreAnamnese),
+      rotulo: 'Pré-anamnese',
+      guiaCadastro: true,
+      compor: (pendente) => abrirGuia(pendente, passoPreAnamnese),
+    });
   }
   return secoes;
 }

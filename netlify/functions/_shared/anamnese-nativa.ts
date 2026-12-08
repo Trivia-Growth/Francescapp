@@ -6,7 +6,7 @@ import {
   secoesAnamneseSchema,
   type SecaoAnamnese,
 } from '../../../packages/contracts/src/anamnese.ts';
-import { secaoRelatoFamiliar } from '../../../packages/contracts/src/pre-anamnese.ts';
+import { secaoDePreAnamnese } from '../../../packages/contracts/src/pre-anamnese.ts';
 import {
   campoCifradoSchema,
   dadosAtestadoSchema,
@@ -231,11 +231,14 @@ export async function operarAnamneseNativa(
         }),
       );
       if (!/^[A-Za-z0-9_-]{43}$/.test(digest)) throw new Error();
-      const relatos = secoes.find((secao) => secao.id === secaoRelatoFamiliar);
       if (
         comando.operacao === 'gravar' &&
         comando.versao_esperada > 0 &&
-        relatos?.respostas.some((resposta) => resposta.estado === 'informado')
+        secoes.some(
+          (secao) =>
+            secaoDePreAnamnese(secao.id) &&
+            secao.respostas.some((resposta) => resposta.estado === 'informado'),
+        )
       ) {
         const anterior = await executarOperacao(
           { request_id: crypto.randomUUID(), paciente_id: pacienteId },
@@ -246,11 +249,11 @@ export async function operarAnamneseNativa(
         if (versaoAtual < comando.versao_esperada) return erro('conflito_versao');
         if (anterior.dados && versaoAtual === comando.versao_esperada) {
           const versao = await abrirAnamnese(pacienteId, anterior.dados, portas.cifra);
-          const anteriores = versao.secoes.find((secao) => secao.id === secaoRelatoFamiliar);
-          if (anteriores) {
-            const preservada = preservarOrigem(relatos, anteriores);
-            secoes = secoes.map((secao) => (secao === relatos ? preservada : secao));
-          }
+          secoes = secoes.map((secao) => {
+            if (!secaoDePreAnamnese(secao.id)) return secao;
+            const anterior = versao.secoes.find((item) => item.id === secao.id);
+            return anterior ? preservarOrigem(secao, anterior) : secao;
+          });
         }
         // Se a versão já passou, a RPC rejeita a gravação ou devolve o resultado idempotente.
       }

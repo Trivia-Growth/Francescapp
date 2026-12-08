@@ -3,11 +3,13 @@ import { createRoot } from 'react-dom/client';
 import {
   caminhoPreAnamnesePublica,
   camposPreAnamnese,
+  disponibilidadePreAnamneseSchema,
   limiteRespostaPreAnamnese,
   relatoPreAnamneseSchema,
   rotulosPreAnamnese,
   tokenPreAnamneseSchema,
   type CampoPreAnamnese,
+  type DestinatarioPreAnamnese,
   type RelatoPreAnamnese,
 } from '../../packages/contracts/src/pre-anamnese.js';
 import './tela.css';
@@ -56,6 +58,43 @@ const campos: Readonly<Record<CampoPreAnamnese, { dica: string; exemplo: string 
 };
 
 const total = camposPreAnamnese.length + 2;
+const perguntasParaPaciente: Readonly<Record<CampoPreAnamnese, { dica: string; exemplo: string }>> =
+  {
+    identificacao: { dica: 'Como você prefere ser chamado?', exemplo: 'Lara.' },
+    motivo: {
+      dica: 'O que fez você buscar acompanhamento agora?',
+      exemplo: 'Quero voltar a organizar minha rotina depois da alta.',
+    },
+    encaminhamento: { dica: 'Quem sugeriu o acompanhamento?', exemplo: 'A equipe do ambulatório.' },
+    historia: {
+      dica: 'Quando isso começou e o que já ajudou você?',
+      exemplo: 'Caminhar me ajudou.',
+    },
+    potencialidades: {
+      dica: 'Quais interesses, habilidades e recursos ajudam você?',
+      exemplo: 'Gosto de desenhar e uso uma lista para organizar o dia.',
+    },
+    rotina: {
+      dica: 'Como é seu dia e quando você precisa de apoio?',
+      exemplo: 'Trabalho de manhã e preciso de ajuda para organizar as compras.',
+    },
+    saude: {
+      dica: 'Quais acompanhamentos e tratamentos você faz?',
+      exemplo: 'Faço fisioterapia uma vez por semana.',
+    },
+    relacoes: {
+      dica: 'Com quem você convive e quem participa do seu cuidado?',
+      exemplo: 'Moro com meu irmão. Minha tia me acompanha nas consultas.',
+    },
+    rede: {
+      dica: 'Quem mais ajuda você no dia a dia?',
+      exemplo: 'A equipe da unidade de saúde e uma amiga do trabalho.',
+    },
+    expectativas: {
+      dica: 'O que você espera do acompanhamento?',
+      exemplo: 'Quero voltar a sair para encontrar amigos.',
+    },
+  };
 type Abertura = 'verificando' | 'pronta' | 'indisponivel' | 'falha' | 'recebida';
 
 async function pedir(
@@ -84,6 +123,7 @@ function Formulario({ tokenInicial }: { tokenInicial: string | null }) {
   const [novaTentativa, definirNovaTentativa] = useState(0);
   const [passo, definirPasso] = useState(0);
   const [nome, definirNome] = useState('');
+  const [destinatario, definirDestinatario] = useState<DestinatarioPreAnamnese>('familia');
   const [vinculo, definirVinculo] = useState<'familiar' | 'responsavel' | ''>('');
   const [respostas, definirRespostas] = useState<Partial<Record<CampoPreAnamnese, string>>>({});
   const [enviando, definirEnviando] = useState(false);
@@ -99,9 +139,14 @@ function Formulario({ tokenInicial }: { tokenInicial: string | null }) {
       try {
         const resposta = await pedir(token.current ?? '', controle.signal);
         if (controle.signal.aborted) return;
-        definirAbertura(
-          resposta.ok ? 'pronta' : resposta.status === 404 ? 'indisponivel' : 'falha',
-        );
+        if (resposta.ok) {
+          const dados = disponibilidadePreAnamneseSchema.parse((await resposta.json()).dados);
+          if (controle.signal.aborted) return;
+          definirDestinatario(dados.destinatario ?? 'familia');
+          definirAbertura('pronta');
+        } else {
+          definirAbertura(resposta.status === 404 ? 'indisponivel' : 'falha');
+        }
         if (resposta.status === 429) definirMensagem('Aguarde um minuto e tente novamente.');
       } catch {
         if (!controle.signal.aborted) definirAbertura('falha');
@@ -116,12 +161,14 @@ function Formulario({ tokenInicial }: { tokenInicial: string | null }) {
   useEffect(() => titulo.current?.focus(), [passo, abertura]);
 
   const campo = camposPreAnamnese[passo - 1];
+  const paciente = destinatario === 'paciente';
+  const perguntas = paciente ? perguntasParaPaciente : campos;
   const fim = passo === total - 1;
 
   async function enviar() {
     if (!token.current || controlador.current) return;
     const dados = relatoPreAnamneseSchema.safeParse({
-      informante: { nome, vinculo },
+      informante: { nome, vinculo: paciente ? 'paciente' : vinculo },
       respostas: Object.fromEntries(Object.entries(respostas).filter(([, valor]) => valor.trim())),
     });
     if (!dados.success) {
@@ -167,10 +214,14 @@ function Formulario({ tokenInicial }: { tokenInicial: string | null }) {
 
   function avancar() {
     definirMensagem('');
-    if (passo === 0 && (!nome.trim() || !vinculo)) {
-      definirMensagem('Informe seu nome e sua relação com a pessoa atendida.');
+    if (passo === 0 && (!nome.trim() || (!paciente && !vinculo))) {
+      definirMensagem(
+        paciente ? 'Informe seu nome.' : 'Informe seu nome e sua relação com a pessoa atendida.',
+      );
     } else if (campo === 'identificacao' && !respostas.identificacao?.trim()) {
-      definirMensagem('Informe o nome da pessoa atendida.');
+      definirMensagem(
+        paciente ? 'Informe como prefere ser chamado.' : 'Informe o nome da pessoa atendida.',
+      );
     } else if (fim) {
       void enviar();
     } else {
@@ -230,29 +281,35 @@ function Formulario({ tokenInicial }: { tokenInicial: string | null }) {
                   onChange={(evento) => definirNome(evento.target.value)}
                   placeholder="Ex.: Marta Alves"
                 />
-                <label htmlFor="vinculo">Sua relação com a pessoa atendida</label>
-                <select
-                  id="vinculo"
-                  value={vinculo}
-                  required
-                  onChange={(evento) =>
-                    definirVinculo(
-                      evento.target.value === 'familiar'
-                        ? 'familiar'
-                        : evento.target.value === 'responsavel'
-                          ? 'responsavel'
-                          : '',
-                    )
-                  }
-                >
-                  <option value="">Selecione</option>
-                  <option value="familiar">Familiar</option>
-                  <option value="responsavel">Responsável</option>
-                </select>
+                {paciente ? (
+                  <p>Este link é para você responder sobre seu próprio acompanhamento.</p>
+                ) : (
+                  <>
+                    <label htmlFor="vinculo">Sua relação com a pessoa atendida</label>
+                    <select
+                      id="vinculo"
+                      value={vinculo}
+                      required
+                      onChange={(evento) =>
+                        definirVinculo(
+                          evento.target.value === 'familiar'
+                            ? 'familiar'
+                            : evento.target.value === 'responsavel'
+                              ? 'responsavel'
+                              : '',
+                        )
+                      }
+                    >
+                      <option value="">Selecione</option>
+                      <option value="familiar">Familiar</option>
+                      <option value="responsavel">Responsável</option>
+                    </select>
+                  </>
+                )}
               </>
             ) : campo ? (
               <>
-                <label htmlFor="resposta">{campos[campo].dica}</label>
+                <label htmlFor="resposta">{perguntas[campo].dica}</label>
                 <textarea
                   id="resposta"
                   key={campo}
@@ -262,7 +319,7 @@ function Formulario({ tokenInicial }: { tokenInicial: string | null }) {
                   onChange={(evento) =>
                     definirRespostas({ ...respostas, [campo]: evento.target.value })
                   }
-                  placeholder={campos[campo].exemplo}
+                  placeholder={perguntas[campo].exemplo}
                   rows={5}
                 />
                 {campo !== 'identificacao' ? (

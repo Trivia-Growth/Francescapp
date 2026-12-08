@@ -1,6 +1,7 @@
 import {
   PASSOS_CADASTRO,
   type ModoPassoCadastro,
+  passoPreAnamnese,
   secaoDoCadastroGuiado,
   passoDaSecaoCadastro,
   secaoDoPassoCadastro,
@@ -91,6 +92,8 @@ export function lerRotaFicha(hash: string): RotaFicha | null {
   if (!id || !secao || !UUID.test(id)) return null;
   if (passoDaSecaoCadastro(secao)) return null;
   if (secao === secaoInicialCadastroGuiado && item) {
+    if (item === passoPreAnamnese)
+      return { id: id.toLowerCase(), secao: secaoDoPassoCadastro(passoPreAnamnese) };
     const passo = PASSOS_CADASTRO.find(({ id }) => id === item);
     return passo ? { id: id.toLowerCase(), secao: secaoDoPassoCadastro(passo.id) } : null;
   }

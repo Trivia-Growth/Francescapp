@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { calcularIdade } from '../../../packages/cadastro/src/idade.ts';
 import {
   criarContextoAuthNativo,
   carregarConfiguracaoAuthNativo,
@@ -9,11 +10,14 @@ import { comporAnamneseNativa } from '../../../netlify/functions/_shared/compor-
 import { anamneseAtiva } from '../../../netlify/functions/_shared/disponibilidade-anamnese.ts';
 import { lerJsonLimitado } from '../../../netlify/functions/_shared/ler-json-ate-8-kib.ts';
 import type { Anamnese, SecaoAnamnese } from '../../../packages/contracts/src/anamnese.ts';
+import { dataNascimentoSchema } from '../../../packages/contracts/src/cadastro.ts';
 import { chaveIdempotenciaSchema, uuidSchema } from '../../../packages/contracts/src/comum.ts';
 import { codigosErro, type CodigoErro } from '../../../packages/contracts/src/erros.ts';
 import {
   caminhoPreAnamneseCm,
   caminhoPreAnamnesePublica,
+  destinatarioDoRelato,
+  destinatarioPreAnamneseSchema,
   emissaoPreAnamneseSchema,
   listaPreAnamneseSchema,
   pedidoPreAnamneseCmSchema,
@@ -22,7 +26,7 @@ import {
   relatoPreAnamneseSchema,
   revogacaoPreAnamneseSchema,
   rotulosPreAnamnese,
-  secaoRelatoFamiliar,
+  secaoDoRelato,
   type CampoPreAnamnese,
   type RelatoParaRevisao,
 } from '../../../packages/contracts/src/pre-anamnese.ts';
@@ -35,10 +39,14 @@ import { cabecalhosErroEdge, respostaDeErroEdge } from '../_shared/edge/erro-edg
 const marcadorPublico = '1f6509eb-b68f-49a1-aadf-14b72e2358f7';
 const limitePublico = 24_000;
 const encoder = new TextEncoder();
-const identificacaoBancoSchema = z.object({ id: uuidSchema, paciente_id: uuidSchema }).strict();
+const identificacaoBancoSchema = z
+  .object({ id: uuidSchema, paciente_id: uuidSchema, destinatario: destinatarioPreAnamneseSchema })
+  .strict();
 const relatoBancoSchema = relatoParaRevisaoSchema.omit({ relato: true, versao: true }).extend({
   relato_cifrado: campoCifradoSchema,
+  destinatario: destinatarioPreAnamneseSchema,
 });
+const nascimentoBancoSchema = z.object({ nascimento: campoCifradoSchema.nullable() }).strict();
 const erroBancoSchema = z.object({
   erro: z.object({ codigo: z.enum([...codigosErro, 'convite_indisponivel']) }).strict(),
 });
@@ -80,10 +88,15 @@ export function prepararIncorporacao(
   const original = origem.relato.respostas[campo];
   if (original === undefined || origem.campos_revisados.includes(campo)) return null;
   const secoes = atual?.secoes ?? [];
-  const existente = secoes.find((secao) => secao.id === secaoRelatoFamiliar);
+  const secaoId = secaoDoRelato(destinatarioDoRelato(origem.relato));
+  const existente = secoes.find((secao) => secao.id === secaoId);
   const rotulo = rotulosPreAnamnese[campo];
   const { nome, vinculo } = origem.relato.informante;
-  const fonte = `Família · ${nome} (${vinculo === 'familiar' ? 'familiar' : 'responsável'}, autodeclarado) · relato v${origem.versao}`;
+  const informacao =
+    vinculo === 'paciente'
+      ? `Paciente · ${nome} (autodeclaração)`
+      : `Família · ${nome} (${vinculo === 'familiar' ? 'familiar' : 'responsável'}, autodeclarado)`;
+  const fonte = `${informacao} · relato v${origem.versao}`;
   const data = new Intl.DateTimeFormat('sv-SE', {
     timeZone: 'America/Sao_Paulo',
     year: 'numeric',
@@ -91,7 +104,7 @@ export function prepararIncorporacao(
     day: '2-digit',
   }).format(new Date(origem.recebido_em));
   const nova: SecaoAnamnese = {
-    id: secaoRelatoFamiliar,
+    id: secaoId,
     camposEsperados: existente?.camposEsperados ?? [],
     respostas: [
       ...(existente?.respostas.filter((item) => item.campo !== rotulo) ?? []),
@@ -199,7 +212,14 @@ export function criarRotaPreAnamnese(fonte: FonteDeConfiguracao) {
         const recusa = codigoDaRecusa(disponibilidade);
         if (recusa) return erro(recusa);
         const caso = identificacaoBancoSchema.parse(disponibilidade);
-        if (dados.acao === 'validar') return sucesso({ disponivel: true });
+        if (dados.acao === 'validar')
+          return sucesso(
+            caso.destinatario === 'paciente'
+              ? { disponivel: true, destinatario: caso.destinatario }
+              : { disponivel: true },
+          );
+        const destinatario = destinatarioDoRelato(dados.relato);
+        if (destinatario !== caso.destinatario) return erro('entrada_invalida');
         const texto = JSON.stringify(dados.relato);
         if (encoder.encode(texto).length > limitePublico) return erro('entrada_invalida');
         const relato = await cofre.cifra.cifrar(texto, aadRelato(caso.paciente_id, caso.id));
@@ -208,6 +228,7 @@ export function criarRotaPreAnamnese(fonte: FonteDeConfiguracao) {
           digest: hash,
           id: caso.id,
           paciente_id: caso.paciente_id,
+          destinatario,
           relato_cifrado: relato,
         });
         const falhaEnvio = codigoDaRecusa(envio);
@@ -255,12 +276,32 @@ export function criarRotaPreAnamnese(fonte: FonteDeConfiguracao) {
         if (resposta.error) throw new Error();
         return resposta.data as unknown;
       };
-      if (comando.acao === 'emitir') {
+      if (comando.acao === 'emitir' || comando.acao === 'emitir_paciente') {
+        let nascimentoVerificado: z.infer<typeof campoCifradoSchema> | undefined;
+        if (comando.acao === 'emitir_paciente') {
+          const registro = await executar({ acao: 'consultar_nascimento' });
+          const recusa = codigoDaRecusa(registro);
+          if (recusa) return erro(recusa);
+          const { nascimento } = nascimentoBancoSchema.parse(registro);
+          if (!nascimento) return erro('entrada_invalida');
+          const data = dataNascimentoSchema.safeParse(
+            await cofre.cifra.decifrar(nascimento, {
+              tabela: 'cadastro.paciente',
+              registro_id: pacienteId,
+              campo: 'data_nascimento',
+              formato: nascimento.formato,
+            }),
+          );
+          if (!data.success || (calcularIdade(data.data) ?? 0) < 18)
+            return erro('entrada_invalida');
+          nascimentoVerificado = nascimento;
+        }
         const tokenNovo = hex(crypto.getRandomValues(new Uint8Array(32)));
         const resultado = await executar({
-          acao: 'emitir',
+          ...comando,
           id: crypto.randomUUID(),
           digest: await digest(tokenNovo),
+          ...(nascimentoVerificado ? { nascimento_verificado: nascimentoVerificado } : {}),
         });
         const recusa = codigoDaRecusa(resultado);
         if (recusa) return erro(recusa);
@@ -280,7 +321,7 @@ export function criarRotaPreAnamnese(fonte: FonteDeConfiguracao) {
       const resultado = await executar({ acao: 'ler', id: comando.id });
       const recusa = codigoDaRecusa(resultado);
       if (recusa) return erro(recusa);
-      const { relato_cifrado, ...registro } = relatoBancoSchema.parse(resultado);
+      const { relato_cifrado, destinatario, ...registro } = relatoBancoSchema.parse(resultado);
       if (registro.id !== comando.id.toLowerCase()) return erro('servico_indisponivel');
       const relato = relatoParaRevisaoSchema.parse({
         ...registro,
@@ -289,6 +330,7 @@ export function criarRotaPreAnamnese(fonte: FonteDeConfiguracao) {
           await cofre.cifra.decifrar(relato_cifrado, aadRelato(pacienteId, registro.id)),
         ),
       });
+      if (destinatarioDoRelato(relato.relato) !== destinatario) return erro('servico_indisponivel');
       if (comando.acao === 'ler') return sucesso(relato);
       // O corpo do transporte externo já foi consumido. A Anamnese só usa os cabeçalhos.
       const pedidoAnamnese = new Request(request.url, {

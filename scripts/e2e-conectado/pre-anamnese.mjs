@@ -12,6 +12,7 @@ import {
   caminhoPreAnamnesePublica,
   rotulosPreAnamnese,
   secaoRelatoFamiliar,
+  secaoRelatoPaciente,
 } from '../../packages/contracts/src/pre-anamnese.ts';
 import { criarCifraAutenticada } from '../../supabase/functions/_shared/cifra-autenticada.ts';
 import { criarSessaoFicticia } from '../paridade-edge/sessao-ficticia.ts';
@@ -74,6 +75,26 @@ const nome = await cifra.cifrar('Lara Exemplo', {
   campo: 'nome',
   formato: 1,
 });
+const nascimento = (data) =>
+  cifra.cifrar(data, {
+    tabela: 'cadastro.paciente',
+    registro_id: caso,
+    campo: 'data_nascimento',
+    formato: 1,
+  });
+async function definirNascimento(data) {
+  const registro = data ? `'${JSON.stringify(await nascimento(data))}'` : 'null';
+  sql(`begin;
+    set local session_replication_role=replica;
+    update cadastro.paciente set data_nascimento_cifrada=${registro} where id='${caso}';
+    commit;`);
+}
+const acessoCm = crypto.randomUUID();
+const aadCm = { tabela: 'identidade.acesso_gerenciado', registro_id: acessoCm, formato: 1 };
+const [nomeCm, emailCm] = await Promise.all([
+  cifra.cifrar('CM Exemplo', { ...aadCm, campo: 'nome' }),
+  cifra.cifrar('pessoa-ficticia-2@example.test', { ...aadCm, campo: 'email' }),
+]);
 const idAnamnese = '40000000-0000-4000-8000-000000000131';
 const registroProfissional = 'A equipe já acompanha a transição para a rotina em casa.';
 const tratamentoProfissional = 'A equipe registrou acompanhamento de fisioterapia.';
@@ -123,6 +144,15 @@ sql(`
   begin;
   set local session_replication_role = replica;
   update cadastro.paciente set nome_cifrado='${JSON.stringify(nome)}' where id='${caso}';
+  -- Conta profissional ativa, sem vínculo com este caso, para a recusa do passo P16.
+  update identidade.sessao set encerrada_em=null where session_id='${sessao(4)}';
+  insert into identidade.acesso_gerenciado
+    (operacao_id,usuario_id,concessao_id,nome_cifrado,email_cifrado,motivo_cifrado,email_hmac,subject_google,
+     funcao,metodo,estado,criado_por_usuario_id,chave_idempotencia,digest_idempotencia)
+    values ('${acessoCm}','${pessoa(cm)}','30000000-0000-4000-8000-000000000002',
+      '${JSON.stringify(nomeCm)}','${JSON.stringify(emailCm)}','{}',identidade.email_auth_hmac_nativo('${pessoa(cm)}'),
+      'google-${pessoa(cm)}','case_manager','google_workspace','ativo','${pessoa(1)}',
+      'pa-local-${acessoCm}',repeat('a',43));
   set local session_replication_role = origin;
   insert into cadastro.anamnese_versao(id,paciente_id,versao,conteudo_cifrado,criado_por_usuario_id)
     values('${idAnamnese}','${caso}',1,'${JSON.stringify(anamneseInicial)}','${pessoa(cm)}');
@@ -284,7 +314,7 @@ assert.equal((await agir('listar', {}, caso, contaAdm, 1)).status, 403);
 assert.equal((await post(rotaCm(caso), { acao: 'listar' })).status, 401);
 
 const navegador = await chromium.launch();
-async function contexto(width, conta) {
+async function contexto(width, conta, n = cm) {
   const resultado = await navegador.newContext({
     locale: 'pt-BR',
     viewport: { width, height: width === 390 ? 844 : 1000 },
@@ -303,7 +333,7 @@ async function contexto(width, conta) {
         sessionStorage.setItem('fluxo-google', fluxo);
         sessionStorage.setItem('sessao-google', sid);
       },
-      { fluxo, sid: sessao(cm) },
+      { fluxo, sid: sessao(n) },
     );
   }
   return resultado;
@@ -313,8 +343,12 @@ try {
   const anamnese = await telaCm.newPage();
   await anamnese.goto(`${origem}/#paciente/${caso}/anamnese`);
   const painel = anamnese.getByRole('region', { name: 'Pré-anamnese', exact: true });
-  await expect(painel.getByRole('button', { name: 'Gerar link' })).toBeVisible({ timeout: 15_000 });
-  await painel.getByRole('button', { name: 'Gerar link' }).click();
+  const gerarLinkFamiliar = painel.getByRole('button', {
+    name: 'Gerar link para a família',
+    exact: true,
+  });
+  await expect(gerarLinkFamiliar).toBeVisible({ timeout: 15_000 });
+  await gerarLinkFamiliar.click();
   const endereco = await painel
     .getByRole('textbox', { name: 'Link para compartilhar com a família' })
     .inputValue({ timeout: 12_000 });
@@ -323,6 +357,9 @@ try {
   const validacao = await post(caminhoPreAnamnesePublica, { acao: 'validar', token });
   assert.equal(validacao.headers.get('cache-control'), 'private, no-store');
   assert.deepEqual(await sucesso(validacao, 'validação pública'), { disponivel: true });
+  const adultoComLinkFamiliar = corpoFormulario(token);
+  adultoComLinkFamiliar.relato.informante.vinculo = 'paciente';
+  assert.equal((await post(caminhoPreAnamnesePublica, adultoComLinkFamiliar)).status, 422);
   const cruzado = await post(caminhoPreAnamnesePublica, {
     ...corpoFormulario(token),
     paciente_id: outro,
@@ -373,6 +410,12 @@ try {
     await familia.close();
   }
   assert.equal((await post(caminhoPreAnamnesePublica, corpoFormulario(token))).status, 404);
+  const [primeiro] = (await sucesso(await agir('listar'), 'lista dos relatos')).links;
+  assert.ok(primeiro?.recebido_em);
+  const envelopeOriginal = sql(
+    `select relato_cifrado from cadastro.pre_anamnese_link where id='${primeiro.id}'`,
+  );
+  assert.ok(envelopeOriginal);
   await painel.getByRole('button', { name: 'Atualizar relatos' }).click();
   await painel.getByRole('button', { name: /^Relato de/ }).click();
   await expect(painel.getByText('Apoio para a adaptação em casa.')).toHaveCount(0);
@@ -412,8 +455,6 @@ try {
   await painel.getByRole('button', { name: 'Aceitar resposta' }).click();
   await expect(painel.getByRole('option', { name: 'Identificação (incorporada)' })).toHaveCount(1);
 
-  const [primeiro] = (await sucesso(await agir('listar'), 'lista dos relatos')).links;
-  assert.ok(primeiro?.recebido_em);
   const esperada = { relato_id: primeiro.id, versao: 1 };
   const versaoRevisada = await sucesso(await consultarAnamnese(), 'recarga após revisão');
   assert.equal(versaoRevisada.versao, 3);
@@ -421,6 +462,17 @@ try {
   const identificacao = campoFamiliar(versaoRevisada, 'identificacao');
   assert.deepEqual(incorporacao.origem_pre_anamnese, esperada);
   assert.deepEqual(identificacao.origem_pre_anamnese, esperada);
+  assert.equal(campoFamiliar(versaoRevisada, 'saude'), undefined);
+  const relatoPreservado = await sucesso(
+    await agir('ler', { id: primeiro.id }),
+    'original após revisão',
+  );
+  assert.equal(relatoPreservado.relato.respostas.saude, 'Faz fisioterapia.');
+  assert.deepEqual(relatoPreservado.campos_revisados.sort(), ['identificacao', 'motivo']);
+  assert.equal(
+    sql(`select relato_cifrado from cadastro.pre_anamnese_link where id='${primeiro.id}'`),
+    envelopeOriginal,
+  );
 
   // O PATCH pode gravar texto livre, mas só a revisão explícita pode atribuí-lo a um relato.
   const secoesEditadas = structuredClone(versaoRevisada.secoes);
@@ -574,6 +626,123 @@ try {
   await expect(painel.getByText(segundoTexto, { exact: true })).toHaveCount(0);
   await expect(relatoOriginal).toBeVisible();
   await expect(painel.getByText(registroProfissional, { exact: true })).toBeVisible();
+
+  await definirNascimento(null);
+  assert.equal((await agir('emitir_paciente', { autorizar: true })).status, 422);
+  await definirNascimento('2014-04-12');
+  assert.equal((await agir('emitir_paciente', { autorizar: true })).status, 422);
+  const dataAdulto = '1990-04-12';
+  await definirNascimento(dataAdulto);
+  assert.equal((await agir('emitir_paciente')).status, 422);
+  assert.equal((await agir('emitir_paciente', { autorizar: true }, outro)).status, 403);
+  assert.equal((await agir('emitir_paciente', { autorizar: true }, caso, contaAdm, 1)).status, 403);
+
+  const guia = await telaCm.newPage();
+  await guia.goto(`${origem}/#paciente/${caso}/cadastro-guiado/consentimentos`);
+  await expect(
+    guia.getByRole('heading', { name: 'Consentimentos e autorizações', exact: true }),
+  ).toBeVisible({ timeout: 20_000 });
+  await guia.getByRole('button', { name: /^(Pular por agora|Continuar)$/ }).click();
+  await expect(guia.getByRole('heading', { name: 'Pré-anamnese (opcional)' })).toBeVisible();
+  assert.match(new URL(guia.url()).hash, /\/cadastro-guiado\/pre-anamnese$/);
+  const gestaoGuiada = guia.getByRole('region', { name: 'Pré-anamnese', exact: true });
+  await expect(gestaoGuiada.getByText('Há relatos recebidos.', { exact: false })).toBeVisible();
+  await expect(gestaoGuiada.getByRole('button', { name: /^Relato/ })).toHaveCount(0);
+  await gestaoGuiada.getByRole('button', { name: 'Gerar link para paciente adulto' }).click();
+  await expect(gestaoGuiada.getByText(/Confirme que autoriza o paciente adulto/)).toBeVisible();
+  await gestaoGuiada.getByRole('button', { name: 'Autorizar e gerar link' }).click();
+  const enderecoAdulto = await gestaoGuiada
+    .getByRole('textbox', { name: 'Link para entregar diretamente ao paciente' })
+    .inputValue({ timeout: 15_000 });
+  const tokenAdulto = new URL(enderecoAdulto).hash.slice(1);
+  assert.match(tokenAdulto, /^[0-9a-f]{64}$/);
+  assert.deepEqual(
+    await sucesso(
+      await post(caminhoPreAnamnesePublica, { acao: 'validar', token: tokenAdulto }),
+      'disponibilidade para o adulto sem dados do caso',
+    ),
+    { disponivel: true, destinatario: 'paciente' },
+  );
+  assert.equal((await post(caminhoPreAnamnesePublica, corpoFormulario(tokenAdulto))).status, 422);
+  const [adulto] = (await sucesso(await agir('listar'), 'lista após emissão adulta')).links;
+  assert.equal(adulto.destinatario, 'paciente');
+  assert.equal(
+    sql(`select count(*) from auditoria.evento where objeto_id='${adulto.id}' and paciente_id='${caso}'
+      and ator_usuario_id='${pessoa(cm)}' and acao='pre_anamnese.emitir_paciente' and resultado='permitido'`),
+    '1',
+  );
+
+  const navegadorPaciente = await contexto(390);
+  const formularioPaciente = await navegadorPaciente.newPage();
+  await formularioPaciente.goto(enderecoAdulto);
+  await expect(formularioPaciente.getByText(/sobre seu próprio acompanhamento/)).toBeVisible();
+  await expect(formularioPaciente.getByRole('combobox')).toHaveCount(0);
+  await expect(formularioPaciente.getByText(dataAdulto)).toHaveCount(0);
+  await expect(formularioPaciente.getByText('Lara Exemplo')).toHaveCount(0);
+  assert.equal(new URL(formularioPaciente.url()).hash, '');
+  await formularioPaciente.getByLabel('Seu nome').fill('Lara Exemplo');
+  const avancarPaciente = formularioPaciente.getByRole('button', {
+    name: 'Continuar',
+    exact: true,
+  });
+  await avancarPaciente.click();
+  await expect(formularioPaciente.getByLabel('Como você prefere ser chamado?')).toBeVisible();
+  await formularioPaciente.getByRole('textbox').fill('Lara');
+  await avancarPaciente.click();
+  const motivoPaciente = 'Quero conversar sobre minha rotina de trabalho.';
+  await formularioPaciente.getByRole('textbox').fill(motivoPaciente);
+  await formularioPaciente.screenshot({ path: join(evidencias, 'paciente-390.png') });
+  for (let passo = 0; passo < 9; passo++) await avancarPaciente.click();
+  await formularioPaciente.getByRole('button', { name: 'Enviar respostas' }).click();
+  await expect(
+    formularioPaciente.getByRole('heading', { name: 'Respostas enviadas' }),
+  ).toBeVisible();
+  await navegadorPaciente.close();
+  const corpoAdulto = corpoFormulario(tokenAdulto, motivoPaciente);
+  corpoAdulto.relato.informante.vinculo = 'paciente';
+  assert.equal((await post(caminhoPreAnamnesePublica, corpoAdulto)).status, 404);
+  assert.equal(
+    (await sucesso(await consultarAnamnese(), 'envio adulto sem incorporação')).versao,
+    revisadaNovamente.versao,
+  );
+
+  await guia.getByRole('button', { name: 'Continuar para Anamnese' }).click();
+  await expect(
+    guia.getByRole('heading', { name: 'Anamnese — Contexto e história clínica', exact: true }),
+  ).toBeVisible();
+  const revisaoGuiada = guia.getByRole('region', { name: 'Pré-anamnese', exact: true });
+  await revisaoGuiada.getByRole('button', { name: /^Relato do paciente de/ }).click();
+  await revisaoGuiada.getByLabel('Resposta para revisar').selectOption('motivo');
+  await expect(revisaoGuiada.getByText(/Fonte Paciente.*Autodeclaração/)).toBeVisible();
+  const textoPaciente = revisaoGuiada.getByRole('paragraph').filter({ hasText: motivoPaciente });
+  await expect(textoPaciente).toBeVisible();
+  await expect(revisaoGuiada.getByText(registroProfissional, { exact: true })).toBeVisible();
+  await textoPaciente.scrollIntoViewIfNeeded();
+  await guia.screenshot({ path: join(evidencias, 'guia-1440.png') });
+  await revisaoGuiada.getByRole('button', { name: 'Aceitar resposta' }).click();
+  await expect(revisaoGuiada.getByText('Incorporação deste relato', { exact: true })).toBeVisible();
+  const comAdulto = await sucesso(await consultarAnamnese(), 'recarga da revisão adulta pelo CM');
+  const respostaDoPaciente = comAdulto.secoes
+    .find(({ id }) => id === secaoRelatoPaciente)
+    ?.respostas.find(({ campo }) => campo === rotulosPreAnamnese.motivo);
+  assert.equal(respostaDoPaciente?.valor, motivoPaciente);
+  assert.match(respostaDoPaciente.fonte, /^Paciente .*\(autodeclaração\)/);
+  assert.deepEqual(respostaDoPaciente.origem_pre_anamnese, { relato_id: adulto.id, versao: 1 });
+  assert.deepEqual(campoFamiliar(comAdulto, 'motivo'), campoFamiliar(revisadaNovamente, 'motivo'));
+  const outroProfissional = await criarSessaoFicticia({ supabaseUrl, anon, segredoJwt }, 4, {
+    fluxo,
+  });
+  assert.equal((await agir('listar', {}, caso, outroProfissional, 4)).status, 403);
+  const equipeSemAlcada = await contexto(1440, outroProfissional, 4);
+  const guiaSemAlcada = await equipeSemAlcada.newPage();
+  await guiaSemAlcada.goto(`${origem}/#paciente/${caso}/cadastro-guiado/pre-anamnese`);
+  await expect(
+    guiaSemAlcada.getByText('Você não tem acesso a esta seção.', { exact: true }),
+  ).toBeVisible({ timeout: 15_000 });
+  await expect(
+    guiaSemAlcada.getByRole('button', { name: 'Gerar link para paciente adulto' }),
+  ).toHaveCount(0);
+  await equipeSemAlcada.close();
   await telaCm.close();
 
   const transferirTitularidade = (novo, versao) => `
@@ -601,17 +770,17 @@ try {
     sql(
       `select count(*) from cadastro.pre_anamnese_link where paciente_id='${caso}' and recebido_em is not null`,
     ),
-    '2',
+    '3',
   );
   assert.equal(
     sql(`select count(*) from cadastro.anamnese_versao where paciente_id='${caso}'`),
-    String(revisadaNovamente.versao),
+    String(comAdulto.versao),
   );
   assert.equal(
     sql(
       `select count(*) from auditoria.evento where acao='pre_anamnese.enviar' and resultado='permitido'`,
     ),
-    '2',
+    '3',
   );
   assert.equal(
     sql(
@@ -620,7 +789,7 @@ try {
     '0',
   );
   console.log(
-    'PRE_ANAMNESE_CONECTADA_OK: autorização HTTP, F1, histórico, origem, revogação e capturas 390/1440',
+    'PRE_ANAMNESE_CONECTADA_OK: autorização HTTP, F1, P16, paciente adulto, histórico, revogação e capturas 390/1440',
   );
 } finally {
   await navegador.close();

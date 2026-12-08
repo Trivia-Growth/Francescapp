@@ -6,6 +6,17 @@ export const caminhoPreAnamnesePublica = '/api/anamnese/pre-anamnese';
 export const caminhoPreAnamneseCm = '/api/anamnese/pre-anamnese/:paciente_id';
 export const paginaPreAnamnese = '/pre-anamnese/';
 export const secaoRelatoFamiliar = 'Relatos da família';
+export const secaoRelatoPaciente = 'Relatos do paciente';
+export const destinatarioPreAnamneseSchema = z.enum(['familia', 'paciente']);
+export type DestinatarioPreAnamnese = z.infer<typeof destinatarioPreAnamneseSchema>;
+
+export function secaoDoRelato(destinatario: DestinatarioPreAnamnese): string {
+  return destinatario === 'paciente' ? secaoRelatoPaciente : secaoRelatoFamiliar;
+}
+
+export function secaoDePreAnamnese(secao: string): boolean {
+  return secao === secaoRelatoFamiliar || secao === secaoRelatoPaciente;
+}
 
 export const camposPreAnamnese = [
   'identificacao',
@@ -40,7 +51,7 @@ const resposta = z.string().trim().min(1).max(limiteRespostaPreAnamnese);
 const informante = z
   .object({
     nome: z.string().trim().min(1).max(100),
-    vinculo: z.enum(['familiar', 'responsavel']),
+    vinculo: z.enum(['familiar', 'responsavel', 'paciente']),
   })
   .strict();
 
@@ -53,6 +64,14 @@ export const relatoPreAnamneseSchema = z
   })
   .strict();
 export type RelatoPreAnamnese = z.infer<typeof relatoPreAnamneseSchema>;
+
+export function destinatarioDoRelato(relato: RelatoPreAnamnese): DestinatarioPreAnamnese {
+  return relato.informante.vinculo === 'paciente' ? 'paciente' : 'familia';
+}
+
+export const disponibilidadePreAnamneseSchema = z
+  .object({ disponivel: z.literal(true), destinatario: z.literal('paciente').optional() })
+  .strict();
 
 export const tokenPreAnamneseSchema = z.string().regex(/^[0-9a-f]{64}$/);
 export const pedidoPreAnamnesePublicaSchema = z.discriminatedUnion('acao', [
@@ -69,6 +88,7 @@ export const pedidoPreAnamnesePublicaSchema = z.discriminatedUnion('acao', [
 export const pedidoPreAnamneseCmSchema = z.discriminatedUnion('acao', [
   z.object({ acao: z.literal('listar') }).strict(),
   z.object({ acao: z.literal('emitir') }).strict(),
+  z.object({ acao: z.literal('emitir_paciente'), autorizar: z.literal(true) }).strict(),
   z.object({ acao: z.literal('ler'), id: uuidSchema }).strict(),
   z.object({ acao: z.literal('revogar'), id: uuidSchema }).strict(),
   z
@@ -91,6 +111,7 @@ const link = z
     expira_em: instante,
     recebido_em: instante.nullable(),
     revogado_em: instante.nullable(),
+    destinatario: destinatarioPreAnamneseSchema,
   })
   .strict();
 
@@ -100,6 +121,7 @@ export const emissaoPreAnamneseSchema = z
     id: uuidSchema,
     expira_em: instante,
     token: tokenPreAnamneseSchema,
+    destinatario: destinatarioPreAnamneseSchema,
   })
   .strict();
 export const relatoParaRevisaoSchema = z

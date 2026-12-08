@@ -6,7 +6,7 @@ Os principais riscos são compartilhamento do link com outra pessoa, incorporaç
 
 - Item 37, fatia textual em bancada local. A coordenação confirmou as regras de alçada, informante familiar autodeclarado, sete dias, uso único e compartilhamento manual.
 - A entrega depende de o CM escolher o destinatário pelo canal acordado. Quem obtém o link pode entregar um relato enquanto ele estiver válido.
-- Retenção do relato original e paciente adulto aguardam o item 41. Upload externo ficou na proposta de segunda fatia, com avaliação própria de arquivos e fornecedores.
+- O item 41 confirmou o envio autodeclarado pelo paciente adulto com autorização expressa e entrega direta pelo CM. A autoria permanece autodeclarada. A decisão preserva o original cifrado, com acesso restrito e tratamento das solicitações do titular pelo FR-040. Upload externo ficou na proposta de segunda fatia, com avaliação própria de arquivos e fornecedores.
 
 ## System model
 
@@ -64,13 +64,14 @@ A análise assume chaves do Vault e assinatura do proxy protegidas, criptografia
 
 ## Top abuse paths
 
-1. Um destinatário encaminha o link e outra pessoa o usa primeiro. A versão chega como relato familiar autodeclarado e depende de revisão.
+1. Um destinatário encaminha o link e outra pessoa o usa primeiro. O relato chega como autodeclaração e depende de revisão.
 2. Um visitante envia tentativas concorrentes para duplicar o relato ou reaproveitar o link. O banco serializa consumo e revogação.
 3. Um profissional vinculado abre outro caso, ou abre o próprio caso após perder responsabilidade. A RPC reavalia vínculo e CM.
 4. Um cliente envia nome, texto ou formato inesperado para virar comando ou HTML. O esquema limita campos e a interface renderiza texto.
 5. Um visitante satura a rota para bloquear a entrega. Limites por IP na borda e teto compartilhado no banco contêm o impacto esperado.
 6. Alguém procura tokens ou conteúdo nos logs do gateway. O token não entra na URL de transporte, os resultados são genéricos e logs não registram corpo.
 7. Um profissional usa o PATCH comum para atribuir um texto a um relato sem passar pela revisão. O servidor descarta a origem fornecida pelo cliente e restaura a referência somente quando a resposta continua intacta na versão esperada. A origem criada na revisão permanece no histórico.
+8. Alguém tenta transformar um link familiar em autodeclaração ou obter autorização com nascimento alterado. A autorização auditada exige a alçada do CM e usa o nascimento cifrado do mesmo caso. A emissão confere a atualidade desse envelope sob trava. A autorização do tipo de relato fica vinculada ao token no banco.
 
 ## Threat model table
 
@@ -83,6 +84,7 @@ A análise assume chaves do Vault e assinatura do proxy protegidas, criptografia
 | TM-005 | Internet | Tráfego automatizado | Saturar | Indisponibilidade | Rota | Proxy assinado | Superfície pública | Limite no proxy e teto no banco, observar respostas 429 | Média | Média | Média |
 | TM-006 | Logs ou cliente | Acesso a metadados | Obter link/texto | Envio indevido ou exposição | Token, relato | Vault e auditoria | Capacidade em link | Fragmento removido, no-store/no-referrer, logs sem corpo | Baixa | Alta | Média |
 | TM-007 | Equipe | Permissão de editar a Anamnese | Forjar referência de incorporação pelo PATCH | Texto atribuído ao relato errado | Proveniência | Revisão atestada e versões no banco | O PATCH aceita edição de texto e fonte livre | Ler a versão esperada sob a sessão, preservar só respostas intactas e descartar origens declaradas | Média | Média | Média |
+| TM-008 | Destinatário ou equipe | Token familiar ou emissão em curso | Trocar o modo do relato ou usar um nascimento já alterado | Relato adulto atribuído sem autorização vigente na emissão | Autorização e proveniência | Token escopado e atestado do servidor | A emissão consulta um dado cifrado | Exigir autorização auditada, comparar o envelope verificado sob trava e conferir o modo no envio | Média | Alta | Alta |
 
 ## Criticality calibration
 

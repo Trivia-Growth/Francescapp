@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { calcularIdade } from '../../../packages/cadastro/src/idade.ts';
 import { validarSecoesAnamnese } from '../../../packages/contracts/src/anamnese.ts';
 import {
   pedidoPreAnamnesePublicaSchema,
+  pedidoPreAnamneseCmSchema,
   secaoRelatoFamiliar,
+  secaoRelatoPaciente,
 } from '../../../packages/contracts/src/pre-anamnese.ts';
 import { prepararIncorporacao } from './pre-anamnese.ts';
 
@@ -20,7 +23,7 @@ const original = {
 };
 
 describe('pré-anamnese por link', () => {
-  it('só aceita o núcleo familiar e recusa alvo de caso, versão, anexos e chaves extras', () => {
+  it('aceita o núcleo textual e recusa alvo de caso, versão, anexos e chaves extras', () => {
     const pedido = { acao: 'enviar', token, relato };
     expect(pedidoPreAnamnesePublicaSchema.safeParse(pedido).success).toBe(true);
     expect(
@@ -38,6 +41,39 @@ describe('pré-anamnese por link', () => {
         relato: { ...relato, respostas: { identificacao: 'Lara', campos_admin: 'x' } },
       }).success,
     ).toBe(false);
+  });
+
+  it('exige autorização expressa e calcula maioridade no dia civil em São Paulo', () => {
+    expect(pedidoPreAnamneseCmSchema.safeParse({ acao: 'emitir_paciente' }).success).toBe(false);
+    expect(
+      pedidoPreAnamneseCmSchema.safeParse({ acao: 'emitir_paciente', autorizar: false }).success,
+    ).toBe(false);
+    expect(
+      pedidoPreAnamneseCmSchema.safeParse({ acao: 'emitir_paciente', autorizar: true }).success,
+    ).toBe(true);
+    expect(calcularIdade('2008-12-07', new Date('2026-12-07T02:59:59Z'))).toBe(17);
+    expect(calcularIdade('2008-12-07', new Date('2026-12-07T03:00:00Z'))).toBe(18);
+  });
+
+  it('incorpora a autodeclaração do paciente sem substituir o relato da família', () => {
+    const familia = prepararIncorporacao(null, original, 'motivo');
+    if (!familia) throw new Error('Relato familiar ausente.');
+    const adulto = {
+      ...original,
+      id: 'c5700000-0000-4000-8000-000000000003',
+      relato: { ...relato, informante: { nome: 'Lara Exemplo', vinculo: 'paciente' as const } },
+    };
+    const resultado = prepararIncorporacao({ versao: 1, secoes: familia }, adulto, 'motivo');
+    expect(resultado?.[0]).toEqual(familia[0]);
+    expect(resultado?.[1]).toMatchObject({
+      id: secaoRelatoPaciente,
+      respostas: [
+        {
+          fonte: 'Paciente · Lara Exemplo (autodeclaração) · relato v1',
+          origem_pre_anamnese: { relato_id: adulto.id, versao: 1 },
+        },
+      ],
+    });
   });
 
   it('incorpora apenas o campo selecionado, com origem familiar, data civil e texto revisado', () => {

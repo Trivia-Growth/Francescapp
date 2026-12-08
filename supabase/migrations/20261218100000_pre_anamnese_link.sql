@@ -5,6 +5,7 @@ create table cadastro.pre_anamnese_link (
   id uuid primary key,
   paciente_id uuid not null references cadastro.paciente(id),
   emitido_por uuid not null references public.usuario(id),
+  destinatario text not null default 'familia' check (destinatario in ('familia','paciente')),
   emitido_em timestamptz not null,
   expira_em timestamptz not null check (expira_em > emitido_em),
   token_digest text not null unique check (token_digest ~ '^[0-9a-f]{64}$'),
@@ -75,11 +76,11 @@ set local role ffcmapp_anamnese_owner;
 grant execute on function api.anamnese_privada(jsonb) to ffcmapp_pre_anamnese_owner;
 select set_config('role', current_setting('ffcmapp.pre_anamnese_migrador'), true);
 
-grant select, insert (id,paciente_id,emitido_por,emitido_em,expira_em,token_digest),
+grant select, insert (id,paciente_id,emitido_por,emitido_em,expira_em,token_digest,destinatario),
   update (revogado_em,recebido_em,relato_cifrado,campos_revisados)
   on cadastro.pre_anamnese_link to ffcmapp_pre_anamnese_owner;
 grant select, update (janela,tentativas) on operacao.pre_anamnese_limite to ffcmapp_pre_anamnese_owner;
-grant select (id), update (versao) on cadastro.paciente to ffcmapp_pre_anamnese_owner;
+grant select (id,data_nascimento_cifrada), update (versao) on cadastro.paciente to ffcmapp_pre_anamnese_owner;
 grant select (paciente_id,usuario_id,revogada_em), update (revogada_em)
   on cadastro.acesso_paciente to ffcmapp_pre_anamnese_owner;
 grant insert (id,ator_usuario_id,operador_restrito,acao,tipo_objeto,objeto_id,paciente_id,resultado,request_id)
@@ -104,7 +105,9 @@ create policy pre_anamnese_paciente_trava on cadastro.paciente for update
 create policy pre_anamnese_auditoria on auditoria.evento for insert to ffcmapp_pre_anamnese_owner
   with check (tipo_objeto = 'pre_anamnese' and
     ((ator_usuario_id = (select auth_privado.uid()) and operador_restrito is null
-      and acao in ('pre_anamnese.listar','pre_anamnese.ler','pre_anamnese.emitir','pre_anamnese.revogar','pre_anamnese.revisar'))
+      and acao in ('pre_anamnese.listar','pre_anamnese.ler','pre_anamnese.emitir',
+        'pre_anamnese.consultar_nascimento','pre_anamnese.emitir_paciente',
+        'pre_anamnese.revogar','pre_anamnese.revisar'))
      or (ator_usuario_id is null and (select auth_privado.uid()) is null
       and operador_restrito = 'pre_anamnese.link' and acao = 'pre_anamnese.enviar')));
 
@@ -163,17 +166,19 @@ begin
   end if;
 
   if acao = 'validar' then
-    select l.id, l.paciente_id into link from cadastro.pre_anamnese_link l
+    select l.id, l.paciente_id, l.destinatario into link from cadastro.pre_anamnese_link l
       where l.token_digest = entrada->>'digest' and l.expira_em > clock_timestamp()
         and l.revogado_em is null and l.recebido_em is null;
     if not found then return sem_link; end if;
-    -- Exclusivo da chamada atestada do servidor. A resposta da Edge descarta ambos.
-    return jsonb_build_object('id', link.id, 'paciente_id', link.paciente_id);
+    -- Exclusivo da chamada atestada do servidor. A Edge só informa o modo do formulário.
+    return jsonb_build_object('id', link.id, 'paciente_id', link.paciente_id,
+      'destinatario', link.destinatario);
   end if;
 
   select l.id, l.paciente_id into link from cadastro.pre_anamnese_link l
     where l.token_digest = entrada->>'digest' and l.id::text = entrada->>'id'
       and l.paciente_id::text = entrada->>'paciente_id'
+      and l.destinatario = entrada->>'destinatario'
       and l.revogado_em is null and l.recebido_em is null for update;
   if not found or jsonb_typeof(entrada->'relato_cifrado') is distinct from 'object' then return sem_link; end if;
   agora := clock_timestamp();
@@ -204,10 +209,11 @@ declare
   codigo text;
   campo text;
   dados_anamnese jsonb;
-  leitura boolean := acao in ('ler','listar');
+  alvo_destinatario text := case when acao = 'emitir_paciente' then 'paciente' else 'familia' end;
+  leitura boolean := acao in ('ler','listar','consultar_nascimento');
 begin
   if ator is null or sessao_id is null or acao is null
-    or acao not in ('listar','ler','emitir','revogar','revisar')
+    or acao not in ('listar','ler','emitir','consultar_nascimento','emitir_paciente','revogar','revisar')
     or pg_column_size(p_transporte) > 180000 or not operacao.pre_anamnese_atestada(
       p_transporte, 'pre_anamnese.' || acao, ator, sessao_id
     ) then
@@ -256,24 +262,39 @@ begin
       when 'listar' then
         select jsonb_build_object('links',coalesce(jsonb_agg(to_jsonb(l) order by emitido_em desc, id desc),'[]'))
           into resposta from (
-            select id, emitido_em, expira_em, recebido_em, revogado_em
+            select id, emitido_em, expira_em, recebido_em, revogado_em, destinatario
               from cadastro.pre_anamnese_link where paciente_id = paciente
               order by emitido_em desc,id desc limit 20
           ) l;
       when 'ler' then
+        -- A validade limita o envio. O original recebido segue disponível à revisão.
         select jsonb_build_object('id', id, 'recebido_em', recebido_em,
-          'relato_cifrado', relato_cifrado, 'campos_revisados', campos_revisados)
+          'relato_cifrado', relato_cifrado, 'campos_revisados', campos_revisados, 'destinatario', destinatario)
           into resposta from cadastro.pre_anamnese_link
           where id = alvo and paciente_id = paciente and recebido_em is not null;
         if not found then codigo := 'nao_encontrado'; end if;
-      when 'emitir' then
-        if exists (select 1 from cadastro.pre_anamnese_link where paciente_id = paciente
+      when 'consultar_nascimento' then
+        select jsonb_build_object('nascimento', p.data_nascimento_cifrada)
+          into resposta from cadastro.paciente p where p.id = paciente;
+      when 'emitir', 'emitir_paciente' then
+        -- O atestado da Edge prova a idade sobre este envelope. A trava do caso
+        -- acima impede que uma alteração simultânea do nascimento valide outro retrato.
+        if acao = 'emitir_paciente' and (
+          entrada->'autorizar' is distinct from 'true'::jsonb
+          or not exists (
+            select 1 from cadastro.paciente p where p.id = paciente
+              and p.data_nascimento_cifrada = entrada->'nascimento_verificado'
+          )
+        ) then
+          codigo := 'entrada_invalida';
+        elsif exists (select 1 from cadastro.pre_anamnese_link where paciente_id = paciente
           and revogado_em is null and recebido_em is null and expira_em > agora) then
           codigo := 'conflito';
         else
-          insert into cadastro.pre_anamnese_link (id,paciente_id,emitido_por,emitido_em,expira_em,token_digest)
-            values (alvo,paciente,ator,agora,agora + interval '168 hours',entrada->>'digest');
-          resposta := jsonb_build_object('id',alvo,'expira_em',agora + interval '168 hours');
+          insert into cadastro.pre_anamnese_link (id,paciente_id,emitido_por,emitido_em,expira_em,token_digest,destinatario)
+            values (alvo,paciente,ator,agora,agora + interval '168 hours',entrada->>'digest',alvo_destinatario);
+          resposta := jsonb_build_object('id',alvo,'expira_em',agora + interval '168 hours',
+            'destinatario',alvo_destinatario);
         end if;
       when 'revogar' then
         update cadastro.pre_anamnese_link set revogado_em = agora

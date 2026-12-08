@@ -1,4 +1,5 @@
-import { z } from 'zod';
+import type { z } from 'zod';
+import { calcularIdade } from '../../../packages/cadastro/src/idade.ts';
 import { webpValido } from '../../../packages/contracts/src/retrato-webp.ts';
 export { webpValido };
 import { conteudoEvolucaoDiarioSchema } from '../../../packages/contracts/src/diario.ts';
@@ -29,19 +30,6 @@ import { rotuloTipoCompromisso } from '../../../packages/contracts/src/compromis
 import { criarIdempotenciaNativa } from './idempotencia-nativa.ts';
 import { lerJsonLimitado } from './ler-json-ate-8-kib.ts';
 import { verificarTokenAcesso } from './auth-nativo/autenticacao-pedido.ts';
-
-const civil = new Intl.DateTimeFormat('sv-SE', {
-  dateStyle: 'short',
-  timeZone: 'America/Sao_Paulo',
-});
-
-function calcularIdade(nascimento: string) {
-  const hoje = civil.format(new Date());
-  const data = z.iso.date().parse(nascimento);
-  const idade =
-    Number(hoje.slice(0, 4)) - Number(data.slice(0, 4)) - Number(hoje.slice(5) < data.slice(5));
-  return idade >= 0 && idade <= 130 ? idade : null;
-}
 
 export function aadPublicacao(registro_id: string) {
   return {

@@ -20,6 +20,8 @@ export const PASSOS_CADASTRO = [
 ] as const;
 
 export type PassoCadastro = (typeof PASSOS_CADASTRO)[number]['id'];
+export const passoPreAnamnese = 'pre-anamnese';
+export type PassoGuia = PassoCadastro | typeof passoPreAnamnese;
 export type PassoAnamnese = 'historia' | 'funcionalidade' | 'sintese';
 export type PerguntaAnamnese = { secao: string; campo: string };
 
@@ -178,10 +180,11 @@ export function secaoDoCadastroGuiado(secao: string): boolean {
 
 export const secaoInicialCadastroGuiado = 'cadastro-guiado';
 
-export function secaoDoPassoCadastro(passo: PassoCadastro): string {
+export function secaoDoPassoCadastro(passo: PassoGuia): string {
   return `guia-${passo}`;
 }
 
-export function passoDaSecaoCadastro(secao: string): PassoCadastro | undefined {
+export function passoDaSecaoCadastro(secao: string): PassoGuia | undefined {
+  if (secao === secaoDoPassoCadastro(passoPreAnamnese)) return passoPreAnamnese;
   return PASSOS_CADASTRO.find(({ id }) => secaoDoPassoCadastro(id) === secao)?.id;
 }
