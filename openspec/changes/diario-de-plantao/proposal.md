@@ -1,5 +1,9 @@
 # Proposal
 
+## Revisão de 07/12/2026 — Diário da AT (F3, item 37)
+
+A decisão inicial de guardar Rotina, Alimentação, Medicação e Intercorrências exclusivamente como eventos estruturados foi revista. A ficha segue a ordem do Diário de acompanhamento e aceita os quatro campos como anotações livres. A AT também pode abrir plantão em caso vinculado sem escala vigente, com a origem registrada pelo servidor. Encaminhamentos é um campo opcional. A seção 8 da especificação da Edilaine fundamenta a ficha diária. As demais decisões de novembro abaixo registram a origem da mudança.
+
 ## Why
 
 A cliente entregou, em 20/11/2026, um documento de especificação funcional e a **ficha

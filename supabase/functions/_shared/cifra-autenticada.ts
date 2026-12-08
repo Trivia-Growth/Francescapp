@@ -4,6 +4,8 @@ import type {
   MetadadosAadFinanceiro,
 } from '../../../packages/contracts/src/rpc.ts';
 
+import { LIMITE_BASE64_RASCUNHO_FICHA } from '../../../packages/contracts/src/ficha-plantao.ts';
+
 export type { CampoCifrado, MetadadosAad, MetadadosAadFinanceiro };
 
 /** Todo AAD que este canonicalizador aceita. Existe um único mecanismo de AAD no repositório —
@@ -819,7 +821,10 @@ function base64UrlParaBytes(valor: unknown, tamanhoMaximo = tamanhoMaximoBase64U
   }
 }
 
-function campoValido(campo: CampoCifrado): {
+function campoValido(
+  campo: CampoCifrado,
+  limiteCiphertext: number,
+): {
   keyId: string;
   nonce: Uint8Array;
   ciphertext: Uint8Array;
@@ -835,7 +840,7 @@ function campoValido(campo: CampoCifrado): {
   }
 
   const nonce = base64UrlParaBytes(campo.nonce, 16);
-  const ciphertext = base64UrlParaBytes(campo.ciphertext);
+  const ciphertext = base64UrlParaBytes(campo.ciphertext, limiteCiphertext);
   const tag = base64UrlParaBytes(campo.tag, 24);
   if (nonce.length !== tamanhoNonce || ciphertext.length === 0 || tag.length !== tamanhoTag) {
     throw new ErroCifraAutenticada();
@@ -978,7 +983,11 @@ export function criarCifraAutenticada(
     },
 
     async decifrar(campo, aad) {
-      const envelope = campoValido(campo);
+      const limite =
+        aad?.tabela === 'cadastro.ficha_plantao_rascunho'
+          ? LIMITE_BASE64_RASCUNHO_FICHA
+          : tamanhoMaximoBase64Url;
+      const envelope = campoValido(campo, limite);
       try {
         const resultado = await cryptoSubtle().decrypt(
           {

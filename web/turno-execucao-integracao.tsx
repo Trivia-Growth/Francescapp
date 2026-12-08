@@ -11,16 +11,18 @@
  *  coleta na abertura e no encerramento; e desmontar encerra também o serviço da execução. */
 import { useCallback, useRef, useState } from 'react';
 import type { ServicoTurnoExecucao } from './servico-turno-execucao-http.ts';
+import type { Turno } from '../packages/contracts/src/turno.ts';
 import type { ServicoTurnoHttp } from './servico-turno-http.ts';
 import type { PortasConversaoOcorrencia } from './turno-execucao-conversao.js';
 import { ConsentimentoTurno, usarConsentimentoTurno } from './turno-execucao-localizacao.js';
 import { ExecucaoTurno } from './turno-execucao.js';
 import { TelaTurnoProprio } from './turno-proprio.js';
-import type { ServicosFichaPlantao } from './ficha-plantao.js';
+import { FichaPlantao, type ServicosFichaPlantao } from './ficha-plantao.js';
 
 type Opcoes = {
   usuarioId: string;
   administrador: boolean;
+  diarioNoTurno?: boolean;
   acessoPerdido(erro?: unknown): void;
   alteracaoPendente(valor: boolean): void;
   acompanharRevalidacao?(revalidar: (sinal: AbortSignal) => Promise<void>): () => void;
@@ -47,6 +49,7 @@ export function TurnoComExecucao({
   opcoes: Opcoes;
 }) {
   const opcoesRef = useRef(opcoes);
+  const servicosFicha = useRef<ServicosFichaPlantao | null>(null);
   opcoesRef.current = opcoes;
   const pendencias = useRef(new Map<string, boolean>());
   const pendente = useCallback(
@@ -98,6 +101,29 @@ export function TurnoComExecucao({
             {localizacaoAberta ? <ConsentimentoTurno controle={localizacao} /> : null}
           </details>
         ),
+        ...(opcoes.diarioNoTurno && opcoes.criarServicosFicha
+          ? {
+              renderizarDiario: (
+                atual: Turno,
+                alteracaoPendente: (valor: boolean) => void,
+                aoPublicar: () => Promise<unknown>,
+              ) => {
+                servicosFicha.current ??= opcoesRef.current.criarServicosFicha?.() ?? null;
+                return servicosFicha.current ? (
+                  <FichaPlantao
+                    key={atual.turno_id}
+                    servicos={servicosFicha.current}
+                    pacienteId={pacienteId}
+                    nomeCaso={nomeCaso}
+                    aoPublicar={aoPublicar}
+                    turno={atual}
+                    acessoPerdido={opcoes.acessoPerdido}
+                    alteracaoPendente={alteracaoPendente}
+                  />
+                ) : null;
+              },
+            }
+          : {}),
         renderizarExecucao: (atual, alteracaoPendente, acompanharRevalidacao) => (
           <ExecucaoTurno
             pacienteId={pacienteId}
@@ -105,6 +131,7 @@ export function TurnoComExecucao({
             servico={execucao}
             opcoes={{
               ...opcoes,
+              nomeCaso,
               acessoPerdido: (erro) => opcoesRef.current.acessoPerdido(erro),
               alteracaoPendente,
               acompanharRevalidacao,

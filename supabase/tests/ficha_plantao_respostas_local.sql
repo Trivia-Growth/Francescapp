@@ -254,6 +254,190 @@ do $$ declare x turno_core_estado;r2 respostas_estado;e jsonb;r jsonb;c record;a
  if (select count(*) from cadastro.turno_plantao_resposta_versao)<>antes then raise exception 'INSERT_DIRETO_PERSISTIU';end if;
 end $$;
 
+
+-- F3. Instalação e prova conectada às mesmas RPCs de produção, com identidade sintética.
+set role turno_core_migrador_fixture;
+\ir ../migrations/20261216500100_diario_at.sql
+\ir ../migrations/20261216500200_diario_at_concorrencia.sql
+\ir ../migrations/20261216500300_diario_at_leitura_e_limites.sql
+reset role;
+
+create function public.provar_abertura_diario_fixture(com_escala boolean) returns uuid
+language plpgsql as $$
+declare
+  x turno_core_estado;
+  alvo uuid := gen_random_uuid();
+  reserva uuid := gen_random_uuid();
+  e jsonb;
+  t jsonb;
+  r jsonb;
+  epoca bigint;
+begin
+  select * into strict x from turno_core_estado;
+  update cadastro.turno set situacao='encerrado', encerrado_em=clock_timestamp()
+    where profissional_usuario_id=x.profissional and situacao='aberto';
+  update identidade.configuracao_sistema set valor='"480"' where chave='ffcm.turno.duracao_padrao_minutos';
+  update identidade.configuracao_sistema set valor='"15"' where chave='ffcm.turno.tolerancia_atraso_minutos';
+  update identidade.configuracao_sistema set valor='"sinalizar_pendencia"' where chave='ffcm.turno.tratamento_nao_encerrado';
+  if com_escala then
+    insert into cadastro.turno_escala_versao
+      (escala_id,paciente_id,versao,profissional_previsto_usuario_id,inicio_previsto,fim_previsto,tipo,autor_usuario_id)
+    values(gen_random_uuid(),x.paciente,1,x.profissional,clock_timestamp()-interval '1 hour',
+      clock_timestamp()+interval '1 hour','previsto',x.cm);
+  end if;
+  perform public.acessos_claims_fixture(x.profissional,x.sid,'password');
+  select coalesce(max(b.epoca),0)+1 into epoca from operacao.barreira_turno b
+    where b.ator_usuario_id=x.profissional;
+  t := public.acessos_assinar_fixture(jsonb_build_object(
+    'request_id',gen_random_uuid(),'operacao','api.reservar_turno','epoca',epoca,
+    'reserva_id',reserva,'paciente_id',x.paciente,'turno_id',alvo,'versao_esperada',0
+  ),'api.reservar_turno');
+  set local role authenticated;
+  r := api.turno_barreira_composicao(t);
+  reset role;
+  if r#>>'{dados,estado}' is distinct from 'aberta' then
+    raise exception 'RESERVA_DIARIO_RECUSADA: %',r;
+  end if;
+  e := jsonb_build_object('request_id',gen_random_uuid(),'paciente_id',x.paciente,'turno_id',alvo,
+    'reserva_id',reserva,'geracao_reserva',epoca,'chave_idempotencia',gen_random_uuid()::text,
+    'digest_idempotencia',repeat('f',43));
+  perform public.acessos_claims_fixture(x.familiar,x.familiar_sid,'password');
+  t := public.acessos_assinar_fixture(e,'api.abrir_turno');
+  set local role authenticated;
+  r := api.turno_privado(t);
+  reset role;
+  if r#>>'{erro,codigo}' is distinct from 'sem_permissao' then
+    raise exception 'FAMILIA_ABRIU_PLANTAO: %',r;
+  end if;
+  perform public.acessos_claims_fixture(x.profissional,x.sid,'password');
+  t := public.acessos_assinar_fixture(e||jsonb_build_object(
+    'paciente_id','44000000-0000-4000-8000-000000000002'),'api.abrir_turno');
+  set local role authenticated;
+  r := api.turno_privado(t);
+  reset role;
+  if r#>>'{erro,codigo}' is distinct from 'sem_permissao' then
+    raise exception 'ABERTURA_SEM_VINCULO: %',r;
+  end if;
+  t := public.acessos_assinar_fixture(e,'api.abrir_turno');
+  set local role authenticated;
+  r := api.turno_privado(t);
+  reset role;
+  if (r#>>'{dados,sem_escala}')::boolean is distinct from not com_escala
+    or (select sem_escala from cadastro.turno where id=alvo) is distinct from not com_escala then
+    raise exception 'ORIGEM_DA_ABERTURA_INCORRETA: %',r;
+  end if;
+  if has_column_privilege('authenticated','cadastro.turno','sem_escala','UPDATE')
+    or has_column_privilege('anon','cadastro.turno','sem_escala','SELECT') then
+    raise exception 'ORIGEM_ACESSIVEL_DIRETAMENTE';
+  end if;
+  return alvo;
+end $$;
+revoke all on function public.provar_abertura_diario_fixture(boolean) from public,anon,authenticated,service_role;
+
+begin;
+select public.provar_abertura_diario_fixture(true);
+rollback;
+
+begin;
+do $$
+declare
+  x turno_core_estado;
+  alvo uuid := public.provar_abertura_diario_fixture(false);
+  e jsonb;
+  r jsonb;
+  respostas jsonb;
+  rascunho uuid := gen_random_uuid();
+  gravar_rascunho jsonb;
+  rascunho_tardio jsonb;
+  retrato jsonb;
+begin
+  select * into strict x from turno_core_estado;
+  select jsonb_agg(public.resposta_item_fixture(id,gen_random_uuid(),'observacao_direta','interna')),
+    jsonb_object_agg(id,versao) into respostas,retrato
+  from cadastro.campo_extra_plano_catalogo
+  where id in (
+    '7f1c0001-0000-4000-8000-000000000002', '7f1c0001-0000-4000-8000-000000000004',
+    '7f1c0001-0000-4000-8000-000000000005', '7f1c0001-0000-4000-8000-000000000006',
+    '7f1c0001-0000-4000-8000-000000000009'
+  );
+  update cadastro.campo_extra_plano_catalogo set obrigatorio=true,versao=versao+1
+    where id='7f1c0001-0000-4000-8000-000000000002';
+  select jsonb_object_agg(id,versao) into retrato
+    from cadastro.campo_extra_plano_catalogo where escopo='ficha_plantao';
+  r := public.ficha_pedir_fixture(jsonb_build_object('request_id',gen_random_uuid(),
+    'paciente_id',x.paciente,'turno_id',alvo,'registro_id',alvo),'api.consultar_ficha_plantao');
+  if r#>>'{dados,identidade_autor,operacao_id}' is distinct from (
+    select g.operacao_id::text from identidade.acesso_gerenciado g where g.usuario_id=x.profissional and g.estado='ativo'
+  ) or r#>'{dados,identidade_autor,nome_cifrado}' is null
+     or has_column_privilege('authenticated','identidade.acesso_gerenciado','nome_cifrado','SELECT') then
+    raise exception 'NOME_DO_AUTOR_FORA_DA_PROJECAO_AUTORIZADA';
+  end if;
+  gravar_rascunho := jsonb_build_object('request_id',gen_random_uuid(),'paciente_id',x.paciente,'turno_id',alvo,
+    'id',rascunho,'conteudo',public.acessos_envelope_fixture(),'rascunho_esperado',null,
+    'versao_ficha_esperada',0,
+    'aad',jsonb_build_object('conteudo',public.ficha_aad_fixture(rascunho,'cadastro.ficha_plantao_rascunho','conteudo')));
+  r := public.ficha_pedir_fixture(gravar_rascunho,'api.salvar_rascunho_ficha_plantao');
+  if r#>>'{dados,rascunho,rascunho_id}' is distinct from rascunho::text then
+    raise exception 'RASCUNHO_NAO_GUARDADO: %',r;
+  end if;
+  r := public.ficha_pedir_fixture(gravar_rascunho||jsonb_build_object('request_id',gen_random_uuid()),'api.salvar_rascunho_ficha_plantao');
+  if r#>>'{erro,codigo}' is distinct from 'conflito' then
+    raise exception 'OUTRA_ABA_SOBRESCREVEU_RASCUNHO: %',r;
+  end if;
+  rascunho_tardio := gravar_rascunho || jsonb_build_object('request_id',gen_random_uuid());
+  e := jsonb_build_object('request_id',gen_random_uuid(),'paciente_id',x.paciente,'turno_id',alvo,
+    'registro_id',alvo,'id',gen_random_uuid(),'versao',1,'versao_esperada',0,
+    'conteudo',jsonb_build_object('respostas',respostas),'campos_extras_catalogo',retrato,'rascunho_esperado',rascunho,
+    'aad','{}'::jsonb,'chave_idempotencia',gen_random_uuid()::text,'digest_idempotencia',repeat('s',43));
+  r := public.ficha_pedir_fixture(e || jsonb_build_object('campos_extras_catalogo',
+    retrato - '7f1c0001-0000-4000-8000-000000000007'),'api.gravar_ficha_plantao');
+  if r#>>'{erro,codigo}' is distinct from 'conflito' then
+    raise exception 'MODELO_OMITIU_CAMPO_NATIVO_VAZIO: %',r;
+  end if;
+  r := public.ficha_pedir_fixture(e || jsonb_build_object('rascunho_esperado',null),'api.gravar_ficha_plantao');
+  if r#>>'{erro,codigo}' is distinct from 'conflito' then
+    raise exception 'PUBLICOU_COM_RASCUNHO_DESATUALIZADO: %',r;
+  end if;
+  r := public.ficha_pedir_fixture(e || jsonb_build_object('conteudo','{}'::jsonb),'api.gravar_ficha_plantao');
+  if r#>>'{erro,codigo}' is distinct from 'entrada_invalida'
+     or exists(select 1 from cadastro.turno_plantao_versao where turno_id=alvo) then
+    raise exception 'CAMPO_OBRIGATORIO_OMITIDO_NA_PUBLICACAO: %',r;
+  end if;
+  r := public.ficha_pedir_fixture(e,'api.gravar_ficha_plantao');
+  if r->>'ok' is distinct from 'true' or jsonb_array_length(r#>'{dados,ficha,respostas}') is distinct from 5 then
+    raise exception 'DIARIO_TEXTUAL_NAO_PUBLICADO: %',r;
+  end if;
+  r := public.ficha_pedir_fixture(rascunho_tardio,'api.salvar_rascunho_ficha_plantao');
+  if r#>>'{erro,codigo}' is distinct from 'conflito' then
+    raise exception 'RASCUNHO_RECRIADO_APOS_PUBLICACAO: %',r;
+  end if;
+  r := public.ficha_pedir_fixture(e || jsonb_build_object('request_id',gen_random_uuid()),'api.gravar_ficha_plantao');
+  if r->>'repeticao' is distinct from 'true' then
+    raise exception 'RECIBO_NAO_RECONCILIADO: %',r;
+  end if;
+  r := public.ficha_pedir_fixture(jsonb_build_object('request_id',gen_random_uuid(),
+    'paciente_id',x.paciente,'turno_id',alvo,'registro_id',alvo,'versao',1),'api.consultar_ficha_plantao');
+  if r#>>'{dados,ficha,versao}' is distinct from '1' then
+    raise exception 'VERSAO_PUBLICADA_NAO_PROJETADA: %',r;
+  end if;
+  if has_function_privilege('authenticated',
+       'operacao.projetar_ficha_plantao(uuid,uuid,uuid,integer)','EXECUTE')
+     or has_function_privilege('anon',
+       'operacao.projetar_ficha_plantao(uuid,uuid,uuid,integer)','EXECUTE') then
+    raise exception 'PROJECAO_HISTORICA_COM_ACESSO_DIRETO';
+  end if;
+  perform public.acessos_claims_fixture(x.familiar,x.familiar_sid,'password');
+  r := public.ficha_pedir_fixture(jsonb_build_object('request_id',gen_random_uuid(),
+    'paciente_id',x.paciente,'turno_id',alvo,'registro_id',alvo,'versao',1),'api.consultar_ficha_plantao');
+  if r#>>'{erro,codigo}' is distinct from 'sem_permissao' or r ? 'dados' then
+    raise exception 'HISTORICO_EXPOSTO_A_FAMILIA: %',r;
+  end if;
+  if exists(select 1 from cadastro.turno_execucao_registro where turno_id=alvo) then
+    raise exception 'TEXTO_GEROU_EVENTO_ESTRUTURADO';
+  end if;
+end $$;
+rollback;
+
 -- O gate volta desligado: executar a matriz não declara ativação nem prova Auth real.
 update identidade.configuracao_sistema set valor='false' where chave='ffcm.turno.ativo';
 \echo FICHA_PLANTAO_RESPOSTAS_LOCAL_OK

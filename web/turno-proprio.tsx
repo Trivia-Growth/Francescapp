@@ -33,6 +33,11 @@ type OpcoesTurnoProprio = {
     alteracaoPendente: (valor: boolean) => void,
     acompanharRevalidacao: AcompanharRevalidacao,
   ): ReactNode;
+  renderizarDiario?(
+    turno: Turno,
+    alteracaoPendente: (valor: boolean) => void,
+    aoPublicar: () => Promise<unknown>,
+  ): ReactNode;
   localizacao?: {
     coletar(): Promise<DeclaracaoLocalizacao>;
     registrar(
@@ -168,6 +173,7 @@ export function TelaTurnoProprio({
 
   const execucaoPendenteRef = useRef(false);
   const registroPendenteRef = useRef(false);
+  const diarioPendenteRef = useRef(false);
   const passagemPendenteRef = useRef(false);
   const [editoresPendentes, definirEditoresPendentes] = useState({
     execucao: false,
@@ -188,6 +194,8 @@ export function TelaTurnoProprio({
   const ultimoTurnoConfirmado = useRef<Turno | null>(null);
   const [registroAbertoPara, definirRegistroAbertoPara] = useState<string | null>(null);
   const alvoRegistro = useRef<HTMLElement>(null);
+  const [diarioAbertoPara, definirDiarioAbertoPara] = useState<string | null>(null);
+  const alvoDiario = useRef<HTMLElement>(null);
   const alvoExecucao = useRef<HTMLElement>(null);
   const alvoPassagem = useRef<HTMLElement>(null);
   const tituloRef = useRef<HTMLHeadingElement>(null);
@@ -248,6 +256,7 @@ export function TelaTurnoProprio({
         execucaoPendenteRef.current ||
           passagemPendenteRef.current ||
           registroPendenteRef.current ||
+          diarioPendenteRef.current ||
           tentativaTurnoRef.current,
       ),
     );
@@ -282,6 +291,7 @@ export function TelaTurnoProprio({
         definirLeituraPassagem({ estado: 'consultando' });
         execucaoPendenteRef.current = false;
         registroPendenteRef.current = false;
+        diarioPendenteRef.current = false;
         passagemPendenteRef.current = false;
         avisarPendencia();
       }
@@ -544,6 +554,13 @@ export function TelaTurnoProprio({
     },
     [avisarPendencia],
   );
+  const alteracaoDiario = useCallback(
+    (valor: boolean) => {
+      diarioPendenteRef.current = valor;
+      avisarPendencia();
+    },
+    [avisarPendencia],
+  );
   const acessoPerdidoRegistro = useCallback((erro: unknown) => falhou(erro), [falhou]);
   const turnoVisivel = conteudo.tipo === 'turno' ? conteudo.turno : null;
   const chaveContexto = turnoVisivel?.turno_id ?? 'sem-turno';
@@ -577,6 +594,15 @@ export function TelaTurnoProprio({
     },
     [servico, pacienteId, chaveContexto, mostrar],
   );
+  const revalidarAntesDeEncerrar = Boolean(opcoes.renderizarDiario);
+  const revalidarTurnoDoDiario = useCallback(async () => {
+    const sinal = controladorRef.current?.signal;
+    if (sinal?.aborted) return;
+    const confirmado = await servico.consultar(pacienteId, chaveContexto, sinal);
+    sinal?.throwIfAborted();
+    if (!confirmado) throw new FalhaApi('servico_indisponivel');
+    mostrar(confirmado);
+  }, [servico, pacienteId, chaveContexto, mostrar]);
   const execucaoAberta = chaveContexto === execucaoAbertaPara;
   const encerramentoGuiado =
     opcoes.turnoParaEncerrar === turnoVisivel?.turno_id && Boolean(turnoVisivel);
@@ -599,6 +625,8 @@ export function TelaTurnoProprio({
       const sinal = controladorRef.current?.signal;
       if (sinal?.aborted || turno.situacao !== 'aberto') return;
       if (ocupadaRef.current || pendenteRef.current) throw new Error('Recupere operação pendente');
+      if (diarioPendenteRef.current)
+        throw new Error('Guarde o diário do plantão antes de encerrar.');
       if (registroPendenteRef.current)
         throw new Error('Salve o registro do turno antes de encerrar.');
       if (execucaoPendenteRef.current)
@@ -619,6 +647,15 @@ export function TelaTurnoProprio({
           definirPendente(true);
           throw new Error('Recupere operação pendente');
         }
+        let versaoAtual = turno.versao;
+        if (revalidarAntesDeEncerrar) {
+          const confirmado = await servico.consultar(pacienteId, turno.turno_id, sinal);
+          sinal?.throwIfAborted();
+          if (!confirmado || confirmado.situacao !== 'aberto')
+            throw new FalhaApi('conflito_versao', 409);
+          versaoAtual = confirmado.versao;
+          mostrar(confirmado);
+        }
         definirPendente(true);
         marcarTentativaTurno(true);
         const reservaId = crypto.randomUUID();
@@ -627,7 +664,7 @@ export function TelaTurnoProprio({
           reserva_id: reservaId,
           paciente_id: pacienteId,
           turno_id: turno.turno_id,
-          versao_esperada: turno.versao,
+          versao_esperada: versaoAtual,
         });
         sinal?.throwIfAborted();
         if (reserva.estado !== 'aberta') throw new Error('Reserva não confirmada');
@@ -639,7 +676,7 @@ export function TelaTurnoProprio({
             turno_id: turno.turno_id,
             reserva_id: reservaId,
             geracao_reserva: barreira.epoca,
-            versao_esperada: turno.versao,
+            versao_esperada: versaoAtual,
             sintese_registro_id: registroId,
           },
           crypto.randomUUID(),
@@ -668,6 +705,8 @@ export function TelaTurnoProprio({
       marcarTentativaTurno,
       reconciliar,
       registrarLocalizacaoPendente,
+      revalidarAntesDeEncerrar,
+      mostrar,
       falhou,
     ],
   );
@@ -909,6 +948,21 @@ export function TelaTurnoProprio({
         ) : null
       ) : null}
       <div className="meu-turno-atalhos" hidden={!turnoConfirmado}>
+        {turnoVisivel && opcoes.renderizarDiario ? (
+          <Botao
+            peso={turnoAberto ? 'principal' : 'secundario'}
+            aria-controls="meu-turno-diario"
+            aria-expanded={diarioAbertoPara === chaveContexto}
+            aria-disabled={ocupada}
+            aoAtivar={() => {
+              flushSync(() => definirDiarioAbertoPara(chaveContexto));
+              alvoDiario.current?.focus();
+            }}
+          >
+            <NotebookPen aria-hidden="true" size={18} />
+            {turnoAberto ? 'Preencher diário do plantão' : 'Ver ficha do plantão'}
+          </Botao>
+        ) : null}
         {turnoVisivel ? (
           <Botao
             aria-controls="meu-turno-registro"
@@ -925,7 +979,7 @@ export function TelaTurnoProprio({
         ) : null}
         {opcoes.renderizarExecucao ? (
           <Botao
-            peso={turnoAberto ? 'principal' : 'secundario'}
+            peso={turnoAberto && !opcoes.renderizarDiario ? 'principal' : 'secundario'}
             aria-controls="meu-turno-execucao"
             aria-expanded={execucaoAberta}
             aria-disabled={ocupada}
@@ -1007,6 +1061,20 @@ export function TelaTurnoProprio({
           />
         ) : null}
       </section>
+      {opcoes.renderizarDiario ? (
+        <section
+          id="meu-turno-diario"
+          ref={alvoDiario}
+          tabIndex={-1}
+          aria-label="Diário do plantão"
+          hidden={!turnoConfirmado || diarioAbertoPara !== chaveContexto}
+          inert={ocupada}
+        >
+          {turnoVisivel && diarioAbertoPara === chaveContexto
+            ? opcoes.renderizarDiario(turnoVisivel, alteracaoDiario, revalidarTurnoDoDiario)
+            : null}
+        </section>
+      ) : null}
       <section
         id="meu-turno-execucao"
         ref={alvoExecucao}

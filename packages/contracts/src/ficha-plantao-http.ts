@@ -2,7 +2,9 @@ import { z } from 'zod';
 import { uuidSchema } from './comum.ts';
 import {
   conteudoFichaPlantaoSchema,
+  estadoEmocionalObservadoSchema,
   fonteInformacaoSchema,
+  janelaDeclaradaSchema,
   papelDeclaradoSchema,
   periodoPlantaoSchema,
   rascunhoFichaPlantaoSchema,
@@ -28,6 +30,9 @@ export const respostaCampoPlantaoProjetadaSchema = z
 export type RespostaCampoPlantaoProjetada = z.infer<typeof respostaCampoPlantaoProjetadaSchema>;
 
 const vazio = z.object({}).strict();
+export const consultaFichaPlantaoSchema = z
+  .object({ versao: z.number().int().min(1).max(2147483647).optional() })
+  .strict();
 const instante = z.iso.datetime({ offset: true });
 
 /** Projeção já decifrada no servidor. A segregação de FR-081 é aplicada ANTES: o conteúdo
@@ -39,6 +44,7 @@ export const fichaPlantaoProjetadaSchema = z
     turno_id: uuidSchema,
     versao: z.number().int().min(1).max(2147483647),
     periodo: periodoPlantaoSchema.nullable(),
+    estado_emocional: estadoEmocionalObservadoSchema.shape.estado.nullable().optional(),
     papel_declarado: papelDeclaradoSchema.nullable(),
     atividades: respostaPlantaoSchema.nullable(),
     observacoes: respostaPlantaoSchema.nullable(),
@@ -47,6 +53,7 @@ export const fichaPlantaoProjetadaSchema = z
     registrado_em: instante,
     /** Abertura retroativa declarada (0.7): visível para quem lê o relatório. */
     retroativo: z.boolean(),
+    janela_declarada: janelaDeclaradaSchema.nullable().optional(),
   })
   .strict();
 export type FichaPlantaoProjetada = z.infer<typeof fichaPlantaoProjetadaSchema>;
@@ -74,6 +81,7 @@ export type PendenciaPlantaoHttp = z.infer<typeof pendenciaPlantaoHttpSchema>;
 export const resultadoFichaPlantaoSchema = z
   .object({
     ficha: fichaPlantaoProjetadaSchema.nullable(),
+    autor_nome: z.string().nullable().optional(),
     pendencias: z.array(pendenciaPlantaoHttpSchema).max(200),
   })
   .strict();
@@ -84,6 +92,7 @@ export const rascunhoFichaPlantaoProjetadoSchema = z
     turno_id: uuidSchema,
     conteudo: conteudoFichaPlantaoSchema,
     atualizado_em: instante,
+    revisao: uuidSchema.optional(),
     publicado: z.literal(false),
   })
   .strict()
@@ -101,7 +110,7 @@ export const fichaPlantaoHttp = {
   consultar: {
     metodo: 'GET',
     caminho: '/api/pacientes/:paciente_id/turnos/:turno_id/ficha-plantao',
-    entrada: vazio,
+    entrada: consultaFichaPlantaoSchema,
     saida: resultadoFichaPlantaoSchema,
   },
   submeter: {

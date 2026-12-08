@@ -106,6 +106,8 @@ it('recusa ficha cujo registro não é o próprio plantão: uma ficha por plant�
         turno_id: turno,
         registro_id: '60000000-0000-4000-8000-00000000000f',
         versao_esperada: 0,
+        rascunho_esperado: null,
+        campos_extras_catalogo: {},
         conteudo: {},
       },
     },
@@ -165,6 +167,8 @@ it('separa pendência escrita do conteúdo e não deixa texto livre entrar no lu
         turno_id: turno,
         registro_id: turno,
         versao_esperada: 0,
+        rascunho_esperado: null,
+        campos_extras_catalogo: {},
         conteudo: {
           periodo: 'noturno',
           papel_declarado: 'Enfermeira',
