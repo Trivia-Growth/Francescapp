@@ -4,7 +4,15 @@
 
 ## Onde está
 
-PR #329 em draft, na mesma branch aberta a partir da `origin/main` em `1444acd2`. O teto de cinco sessões por conta e a limpeza de cookies foram validados em bancada. A limpeza reutiliza a RPC de saída com o JWT da sessão descartada, sem abrir uma operação para que uma sessão encerre outra.
+PR #329 pronto para revisão do solicitante. Os pareceres independentes aprovaram o código em `39e81fce`, com merge-base `1444acd2`. O teto de cinco sessões por conta e a limpeza de cookies foram validados em bancada. A limpeza reutiliza a RPC de saída com o JWT da sessão descartada. A RPC exige o alvo da própria sessão.
+
+## Revisão e ativação local de `39e81fce`
+
+- **1.6** — Padrões e aderência aprovaram o SHA público. Conferiram o cálculo de HMAC compartilhado entre login e reserva, o grant restrito e a recusa de entrega para domínio, verificação ou endereço divergente.
+- **1.7** — `pnpm run verificar:pr` registrou o selo com 1.640 testes Vitest aprovados e dois pulados. `pnpm run verificar:ativacao` passou, incluindo build, PWA e 300 cenários Chromium automatizados, também aprovados em `verificar:pr`. Os 14 cenários visuais opcionais ficaram pulados. A prova de aviso com service worker ativo passou nas duas rodadas com push fictício.
+- `FFCM_BANCO_SEM_PULO=1 pnpm run verificar:banco --todos` aprovou 185 de 186 suítes, com a falha esperada da cadeia legada, e ensaiou as migrations sobre o esquema de referência. As três provas fora do seletor passaram separadamente em bancada: conexão Deno direta, Supavisor e regras de atendimento com fixture pública fictícia.
+- O roteiro conectado Chromium ES256 do PR passou no mesmo SHA. Exercitou abas no mesmo navegador e em contextos separados, logout da sessão compartilhada na revalidação, renovação, retorno Google com PKCE e provedor fictício, limite de cookies, teto auditado e revogação em aparelhos diferentes. O SQL confirmou as fases 1–7, incluindo admissão atômica e FR-125.
+- `scripts/pr-pronto.sh 329` retirou o draft com o SHA publicado e selado. A confirmação da integração com a base atual depende da CI de Qualidade. O preview `ffcmapp-old` falhou, e o caminho hospedado segue pendente. Safari, iOS e Firefox têm evidência documental.
 
 ## Correção da revisão de `995b24a2`
 
@@ -56,7 +64,7 @@ PR #329 em draft, na mesma branch aberta a partir da `origin/main` em `1444acd2`
 
 ## Próximo passo
 
-1.6 revisão independente do diff do PR nos eixos padrões e especificação. Após aprovação, 1.7 roda `verificar:ativacao`, `verificar:banco --todos`, o roteiro “Como testar” e o selo `verificar:pr` antes de `scripts/pr-pronto.sh`.
+Acompanhar a CI do PR #329 e o aceite do solicitante. A prova hospedada e a configuração do Auth de produção ficam nas etapas autorizadas de publicação.
 
 ## Bloqueadores
 

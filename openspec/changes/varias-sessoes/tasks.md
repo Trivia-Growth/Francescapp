@@ -5,8 +5,8 @@
 - [x] 1.3 Prova SQL sobre o esquema de produção (`scripts/testar-varias-sessoes-producao-local.sh`): duas convivem; saída de uma; teto; perfil; revogação; vínculo; acesso direto
 - [x] 1.4 Navegador: `responderSessaoNova` mantém outras abas dentro do orçamento de bytes e usa a credencial de cada sessão descartada na saída. Vitest `cookie-sessao-acumulada.test.ts`
 - [x] 1.5 Prova conectada com contextos de navegador separados (`scripts/e2e-conectado/varias-sessoes.sh`)
-- [ ] 1.6 Revisão independente (autenticação)
-- [ ] 1.7 Ativação: `verificar:ativacao`, `verificar:banco --todos` e roteiro "Como testar"
+- [x] 1.6 Revisão independente de autenticação aprovada nos eixos padrões e aderência (`39e81fce`)
+- [x] 1.7 Ativação local e roteiro "Como testar" aprovados em `39e81fce`. O selo de `verificar:pr` autorizou `scripts/pr-pronto.sh 329`
 
 ## 2. Produção (cada passo exige autorização do dono)
 
