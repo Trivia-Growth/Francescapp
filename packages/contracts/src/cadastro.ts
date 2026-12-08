@@ -156,6 +156,13 @@ export const criarPacienteSchema = z
     contatos: z.array(novoContatoSchema).min(1).max(10),
     situacao: situacaoCasoSchema,
     responsavel_id: uuidSchema,
+    cadastro_guiado: z
+      .object({
+        conceder_acesso: z.literal(true),
+        prazo: z.iso.date(),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 

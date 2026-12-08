@@ -1,3 +1,4 @@
+import { conteudoTarefaSchema } from '../../contracts/src/tarefa-cuidado.ts';
 import { criarPacienteSchema } from '../../contracts/src/cadastro.ts';
 import { campoCifradoSchema, cabecalhosMutacaoSchema } from '../../contracts/src/comum.ts';
 import {
@@ -97,6 +98,52 @@ export async function prepararComandoCriarPaciente(
     });
     const digest_idempotencia = await dependencias.idempotencia.calcularDigestIdempotencia(logico);
     const campos = await prepararPacienteCifrado(corpo, dependencias.cifra);
+    const guiado = corpo.cadastro_guiado;
+    const acessoId = guiado ? crypto.randomUUID() : undefined;
+    const registroTarefa = guiado ? crypto.randomUUID() : undefined;
+    const cadastroGuiado =
+      guiado && acessoId && registroTarefa
+        ? {
+            acesso_id: acessoId,
+            registro_tarefa_id: registroTarefa,
+            motivo_cifrado: campoCifradoSchema.parse(
+              await dependencias.cifra.cifrar(
+                'Acesso autorizado no cadastro para coordenar este caso.',
+                {
+                  tabela: 'cadastro.acesso_paciente',
+                  registro_id: acessoId,
+                  campo: 'motivo_concessao',
+                  formato: 1,
+                },
+              ),
+            ),
+            tarefa_cifrada: campoCifradoSchema.parse(
+              await dependencias.cifra.cifrar(
+                JSON.stringify(
+                  conteudoTarefaSchema.parse({
+                    tarefa: {
+                      descricao: 'Completar o cadastro do caso',
+                      prazo: guiado.prazo,
+                      prioridade: 'media',
+                      estado: 'pendente',
+                    },
+                    ator_usuario_id: contexto.usuario_id,
+                    data: contexto.emitido_em,
+                  }),
+                ),
+                {
+                  tabela: 'cadastro.tarefa_cuidado_versao',
+                  paciente_id: campos.paciente_id,
+                  tarefa_id: campos.paciente_id,
+                  registro_id: registroTarefa,
+                  versao: 1,
+                  campo: 'conteudo',
+                  formato: 1,
+                },
+              ),
+            ),
+          }
+        : undefined;
     const entrada = {
       request_id: contexto.request_id,
       chave_idempotencia: cabecalhos['x-chave-idempotencia'],
@@ -104,6 +151,7 @@ export async function prepararComandoCriarPaciente(
       auditoria_id: crypto.randomUUID(),
       ...reserva,
       ...campos,
+      ...(cadastroGuiado ? { cadastro_guiado: cadastroGuiado } : {}),
     };
     const prova = resultadoAtestacaoSchema.parse(
       await dependencias.atestador.atestarEntrada({ ...contexto, operacao }, entrada),
