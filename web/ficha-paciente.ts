@@ -1,3 +1,11 @@
+import {
+  PASSOS_CADASTRO,
+  type ModoPassoCadastro,
+  secaoDoCadastroGuiado,
+  passoDaSecaoCadastro,
+  secaoDoPassoCadastro,
+  secaoInicialCadastroGuiado,
+} from './cadastro-guiado.js';
 import type { ReactElement } from 'react';
 import type { SituacaoCaso } from '../packages/contracts/src/cadastro.js';
 
@@ -25,8 +33,11 @@ export type SecaoFicha = {
   compor?: (
     pendente: (pendente: boolean) => void,
     pontosPortal?: PontosPortalFamiliar,
+    modoCadastro?: ModoPassoCadastro,
   ) => Promise<ReactElement>;
   portalFamiliar?: true;
+  /** Passo com navegação própria, fora das abas. */
+  guiaCadastro?: true;
   /** Destino canônico anunciado pelos atalhos do Portal, visível no índice quando aberto. */
   destinoPortal?: true;
   /** Aviso de descarte quando a seção tem alteração não confirmada. */
@@ -78,6 +89,11 @@ export function lerRotaFicha(hash: string): RotaFicha | null {
   if (!encontrada) return null;
   const [, id, secao, item] = encontrada;
   if (!id || !secao || !UUID.test(id)) return null;
+  if (passoDaSecaoCadastro(secao)) return null;
+  if (secao === secaoInicialCadastroGuiado && item) {
+    const passo = PASSOS_CADASTRO.find(({ id }) => id === item);
+    return passo ? { id: id.toLowerCase(), secao: secaoDoPassoCadastro(passo.id) } : null;
+  }
   if (
     item &&
     (!['diario', 'documentos', 'rede', 'equipe', 'agenda-familiar'].includes(secao) ||
@@ -151,10 +167,12 @@ export function secaoAguardaGestao(secao: string, gestao: boolean | undefined): 
 }
 
 export function secaoConhecidaDaFicha(secao: string): boolean {
-  return SECOES_CONHECIDAS.has(secao);
+  return SECOES_CONHECIDAS.has(secao) || secaoDoCadastroGuiado(secao);
 }
 
 export function hashFicha(id: string, secao: string, item?: string): string {
+  const passo = passoDaSecaoCadastro(secao);
+  if (passo) return `#paciente/${id}/${secaoInicialCadastroGuiado}/${passo}`;
   return `#paciente/${id}/${secao}${item ? `/${item}` : ''}`;
 }
 
@@ -164,13 +182,16 @@ export function hashCompromissoFamilia(pacienteId: string, compromissoId: string
 }
 
 export function iniciais(nome: string): string {
-  const partes = nome.trim().split(/\s+/).filter(Boolean);
+  // Só letras e números contam (caderno v2, ADM-11/CM-11): "[TESTE] Família" virava "[F".
+  const partes = nome
+    .trim()
+    .split(/\s+/)
+    .map((parte) => /[\p{L}\p{N}]/u.exec(parte)?.[0] ?? '')
+    .filter(Boolean);
   const primeira = partes[0];
   if (!primeira) return '?';
   const ultima = partes.length > 1 ? partes[partes.length - 1] : '';
-  return `${Array.from(primeira)[0] ?? ''}${ultima ? (Array.from(ultima)[0] ?? '') : ''}`.toLocaleUpperCase(
-    'pt-BR',
-  );
+  return `${primeira}${ultima ?? ''}`.toLocaleUpperCase('pt-BR');
 }
 
 /** Abas fixas da ficha da equipe (item 34, problema 8): a única navegação do caso. Cada

@@ -94,7 +94,11 @@ try {
     const conferirNegacao = async (id) => {
       await destinatario.goto(`${origem}/#paciente/${id}/visao`);
       await destinatario.reload();
-      await expect(destinatario.getByText(/Não foi possível reabrir a ficha/)).toBeVisible();
+      await expect(
+        destinatario.getByText(
+          /Não foi possível reabrir a ficha|Este caso não aparece na sua lista/,
+        ),
+      ).toBeVisible();
       await expect(destinatario.locator('#ficha-view')).toBeHidden();
     };
 

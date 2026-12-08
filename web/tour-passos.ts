@@ -89,7 +89,7 @@ export const tours: Record<Tour, DefinicaoTour> = {
         alvo: '#nav-equipe, #toggle-sidebar',
         titulo: 'Equipe',
         texto:
-          'Em Equipe, use Convidar alguém para dar acesso ao aplicativo. No celular, abra o menu para encontrar Equipe.',
+          'Em Equipe você vê quem tem acesso. Para criar a conta de alguém e escolher os casos, use Administração › Dar acesso a alguém. No celular, abra o menu.',
       },
       ajuda,
     ],

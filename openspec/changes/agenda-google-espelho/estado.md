@@ -1,6 +1,6 @@
 # Estado do espelho institucional da Agenda
 
-A Fase 1 continua no PR draft #333, com base `16afa6a8`. Os dois pareceres sobre `83b5b410` confirmaram a suspensão conservadora, a recuperação da preparação, o isolamento da provisão inicial, a observação durável da ACL e as retiradas condicionais. Esta rodada corrige os dois P2 locais.
+A Fase 1 segue no PR #333. Os dois pareceres aprovaram o núcleo em `28a1f003`. A integração com a main `e4cae840` herda a estabilização do teste de data do Diário e renumera as três migrations da Agenda para `20261217100000`, `20261217100100` e `20261217100200`. O conteúdo SQL e a ordem espelho, OAuth e Cron são os mesmos do candidato aprovado.
 
 Depois do commit de início, a Edge confere de novo o prazo antes de chamar o transporte. A fila registra `prazo_antes_envio` quando a expiração comprovadamente impediu a chamada e revalida a elegibilidade na retentativa. Depois de uma chamada sem confirmação, mantém a reconciliação. Para confirmar ausência de evento ativo, o despacho valida o proprietário da agenda e lê uma coleção completa com acesso de proprietário em cada página. Perda de acesso ou paginação incompleta mantém a suspensão.
 
@@ -13,4 +13,4 @@ Depois do commit de início, a Edge confere de novo o prazo antes de chamar o tr
 
 ## Próximos gates
 
-A tarefa 1.5 aguarda a reverificação independente de padrões e aderência no SHA publicado. A migration mais alta de `origin/main` conferida foi `20261215450100`. Conferir novamente no merge. O item 43 decide a recuperação de agenda materializada com resultado indeterminado, que continua sob suspensão. A origem da importação da Fase 2 aguarda o item 42. HTTPS externo, política Workspace, convite e API Google real exigem merge e autorização explícita para prova com dados fictícios.
+A tarefa 1.5 aguarda os gates do candidato integrado. A maior migration da main na integração era `20261216500000`. Conferir novamente no merge. Pelo item 43, agenda materializada e eventos manuais são preservados sob suspensão enquanto o resultado for indeterminado. A restauração depende de confirmar a limpeza e a alçada, com intervenção autorizada quando necessária. Pelo item 42, a importação de agenda pessoal com consentimento de leitura separado segue para worktree e PR próprios após a integração da Fase 1. Aceite do solicitante, merge autorizado e prova externa com Google real continuam pendentes.

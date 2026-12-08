@@ -369,7 +369,7 @@ export function TelaListaPacientes({
           ),
         )
       : itens;
-  const contagem = `${itens.length} ${itens.length === 1 ? 'pessoa' : 'pessoas'} nesta página`;
+  const contagem = `${itens.length} ${itens.length === 1 ? 'caso' : 'casos'} nesta página`;
   const mensagem = !buscaAtiva
     ? `${contagem}.`
     : modoRico
@@ -436,7 +436,7 @@ export function TelaListaPacientes({
               {listaOcupada
                 ? paginaDisponivel
                   ? `Atualizando casos… ${mensagem}`
-                  : 'Carregando pessoas…'
+                  : 'Carregando casos…'
                 : paginaDisponivel
                   ? mensagem
                   : ''}
@@ -484,11 +484,11 @@ export function TelaListaPacientes({
                     <p>
                       {buscaAtiva
                         ? modoRico
-                          ? 'Nenhuma pessoa nesta página para a busca aplicada.'
+                          ? 'Nenhum caso nesta página para a busca aplicada.'
                           : 'Nenhuma correspondência nesta página.'
                         : temFiltro
-                          ? 'Nenhuma pessoa nesta página com os filtros aplicados.'
-                          : 'Nenhuma pessoa nesta página.'}
+                          ? 'Nenhum caso nesta página com os filtros aplicados.'
+                          : 'Nenhum caso nesta página.'}
                     </p>
                     {!seletor &&
                     !buscaAtiva &&

@@ -174,6 +174,10 @@ it('gera iniciais de nome simples, composto e vazio', () => {
   expect(iniciais('Helena Souza Fictícia')).toBe('HF');
   expect(iniciais('  lena ')).toBe('L');
   expect(iniciais('')).toBe('?');
+  // Caderno v2 (ADM-11, CM-11): sinais no começo não viram inicial.
+  expect(iniciais('[TESTE] Família')).toBe('TF');
+  expect(iniciais('(Escola) — Ana')).toBe('EA');
+  expect(iniciais('[ ] ?')).toBe('?');
 });
 
 it('monta cabeçalho, abas ARIA e a seção inicial indicada', async () => {

@@ -5,9 +5,9 @@ projeto=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$projeto"
 maxima=$(cat supabase/referencia/producao/versao-maxima.txt)
 # Migrations alcançadas pela seleção do verificar:banco:
-# supabase/migrations/20261215500000_agenda_google_espelho.sql
-# supabase/migrations/20261215500100_agenda_google_espelho_oauth.sql
-# supabase/migrations/20261215500200_agenda_google_espelho_cron.sql
+# supabase/migrations/20261217100000_agenda_google_espelho.sql
+# supabase/migrations/20261217100100_agenda_google_espelho_oauth.sql
+# supabase/migrations/20261217100200_agenda_google_espelho_cron.sql
 # shellcheck disable=SC2046
 set -- $(ls supabase/migrations/*.sql | awk -F/ -v m="$maxima" 'substr($NF,1,14) > m') \
   supabase/tests/agenda_espelho_producao.sql

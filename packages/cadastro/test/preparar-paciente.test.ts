@@ -349,3 +349,57 @@ describe('preparação interna de paciente', () => {
     expect(chamadas).toBeGreaterThan(0);
   });
 });
+
+it('cifra a tarefa de repasse para o novo caso e sela o prazo na idempotência', async () => {
+  const atestador = criarAtestadorOperacao({
+    keyId: 'atestado',
+    chave: new Uint8Array(32).fill(3),
+  });
+  const ator = 'a0000000-0000-4000-8000-000000000001';
+  const contexto = {
+    key_id: 'atestado',
+    usuario_id: ator,
+    session_id: 'b0000000-0000-4000-8000-000000000002',
+    request_id: 'c0000000-0000-4000-8000-000000000003',
+    emitido_em: '2026-12-07T12:00:00Z',
+    expira_em: '2026-12-07T12:00:20Z',
+  };
+  const preparar = async (prazo: string) =>
+    (
+      await prepararComandoCriarPaciente(
+        {
+          corpo: { ...casoNovo, cadastro_guiado: { conceder_acesso: true, prazo } },
+          reserva,
+          cabecalhos: { 'x-chave-idempotencia': 'chave-ficticia-cadastro-guiado' },
+          contexto,
+        },
+        { cifra, atestador, idempotencia },
+      )
+    ).p_entrada.entrada;
+  const entrada = await preparar('2026-12-20');
+  const guia = entrada.cadastro_guiado;
+  if (!guia) throw new Error('Repasse cifrado ausente.');
+  const aad = {
+    tabela: 'cadastro.tarefa_cuidado_versao',
+    paciente_id: entrada.paciente_id,
+    tarefa_id: entrada.paciente_id,
+    registro_id: guia.registro_tarefa_id,
+    versao: 1,
+    campo: 'conteudo',
+    formato: 1,
+  } as const;
+  expect(JSON.parse(await cifra.decifrar(guia.tarefa_cifrada, aad))).toMatchObject({
+    tarefa: {
+      descricao: 'Completar o cadastro do caso',
+      prazo: '2026-12-20',
+      prioridade: 'media',
+      estado: 'pendente',
+    },
+    ator_usuario_id: ator,
+  });
+  await expect(
+    cifra.decifrar(guia.tarefa_cifrada, { ...aad, paciente_id: responsavelId }),
+  ).rejects.toThrow();
+  expect((await preparar('2026-12-20')).digest_idempotencia).toBe(entrada.digest_idempotencia);
+  expect((await preparar('2026-12-21')).digest_idempotencia).not.toBe(entrada.digest_idempotencia);
+});

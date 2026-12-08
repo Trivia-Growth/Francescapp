@@ -862,6 +862,17 @@
   color: var(--color-francescato-claro);
 }
 
+/* Caderno v2, CM-01: o hover dos secundários (areia) vencia o fundo do chip ativo e deixava o
+   texto claro sobre bege, ilegível. O ativo mantém o fundo oliva e sublinha no hover. */
+.francescato-tela
+  .francescato-filtros-rapidos
+  button[data-peso][aria-pressed="true"]:enabled:hover {
+  background-color: var(--color-francescato-oliva);
+  color: var(--color-francescato-claro);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
 .francescato-busca {
   display: grid;
   gap: 4px;

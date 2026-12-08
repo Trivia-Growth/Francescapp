@@ -387,6 +387,7 @@ export type PropsHomeProfissional = {
   resumoCarteira?: PropsResumoCarteira;
   /** J4a: "Meus casos" do Case Manager, montado pela casca. */
   meusCasos?: ReactNode;
+  minhasTarefas?: ReactNode;
   /** Na abertura da casca, resumo e avisos têm prioridade sobre os recortes. */
   liberarRecortes?: boolean;
   /** A integração só fornece comandos liberados e resolve o contexto da pessoa. */
@@ -405,6 +406,7 @@ export function TelaHomeProfissional({
   agenda,
   resumoCarteira,
   meusCasos,
+  minhasTarefas,
   liberarRecortes = true,
   lembretesDeRevisao,
   aoCadastrar,
@@ -497,7 +499,7 @@ export function TelaHomeProfissional({
           </span>
           <span>
             <strong>Abrir casos</strong>
-            <small>Pessoas acompanhadas</small>
+            <small>Casos disponíveis para sua conta</small>
           </span>
           <ArrowRight className="francescato-atalho-seta" size={18} aria-hidden="true" />
         </a>
@@ -505,7 +507,7 @@ export function TelaHomeProfissional({
           <Atalho
             icone={<Plus size={23} aria-hidden="true" />}
             titulo="Novo caso"
-            descricao="Cadastrar pessoa"
+            descricao="Cadastrar caso"
             aoAbrir={aoCadastrar}
           />
         ) : null}
@@ -527,6 +529,7 @@ export function TelaHomeProfissional({
         ) : null}
       </nav>
       {meusCasos}
+      {minhasTarefas}
       {lembretesDeRevisao}
       <div className="francescato-home-trabalho" data-tem-agenda={agenda ? '' : undefined}>
         <section className="francescato-painel francescato-home-fila" aria-labelledby="home-fila">

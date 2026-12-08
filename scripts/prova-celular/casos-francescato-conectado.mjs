@@ -232,7 +232,7 @@ async function testarIntegracao({
           await area.locator('summary:visible').click();
           await area.getByLabel('Pendências', { exact: true }).selectOption('abertas');
           await expect(pagina.locator(linha)).toHaveCount(0);
-          await expect(area.getByText(/^Nenhuma pessoa nesta página/)).toBeVisible();
+          await expect(area.getByText(/^Nenhum caso nesta página/)).toBeVisible();
           await expect(painel.getByText('28', { exact: true })).toBeVisible();
           assert.deepEqual(erros, []);
         } finally {

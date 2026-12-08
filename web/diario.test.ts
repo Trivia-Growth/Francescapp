@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { fireEvent, render, within } from '@testing-library/react';
 import { createElement, type ComponentProps } from 'react';
-import { expect, it, vi } from 'vitest';
+import { expect, it, onTestFinished, vi } from 'vitest';
 import type { RegistroDiario } from '../packages/contracts/src/diario.ts';
 import { responderConfirmacoes } from './confirmacao-prova.js';
 import { TelaDiario, type ServicoDiarioTela } from './diario.js';
@@ -135,6 +135,10 @@ it('relato da família grava tipo relato_familiar com audiência equipe, nunca a
 });
 
 it.each([false, true])('Falar com a equipe envia com data informada: %s', async (informaData) => {
+  // Já é 7 de novembro em UTC e ainda é dia 6 em São Paulo.
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-11-07T00:30:00Z'));
+  onTestFinished(() => vi.useRealTimers());
   const salvar = vi
     .fn<ServicoDiarioTela['salvar']>()
     .mockResolvedValue(
@@ -163,7 +167,6 @@ it.each([false, true])('Falar com a equipe envia com data informada: %s', async 
   expect(salvar).not.toHaveBeenCalled();
 
   fireEvent.input(campoMensagem, { target: { value: 'Olá, como foi a semana?' } });
-  const hoje = new Date().toLocaleDateString('sv-SE');
   if (informaData) {
     fireEvent.click(tela.getByText('Informar data (opcional)'));
     const data = tela.getByLabelText('Data do acontecimento');
@@ -186,7 +189,7 @@ it.each([false, true])('Falar com a equipe envia com data informada: %s', async 
       retorno_solicitado: true,
       conteudo: {
         descricao: 'Olá, como foi a semana?',
-        dataAcontecimento: informaData ? '2026-11-05' : hoje,
+        dataAcontecimento: informaData ? '2026-11-05' : '2026-11-06',
       },
     }),
   );
@@ -595,4 +598,87 @@ it('relato da família com data futura é recusado junto ao campo, sem enviar', 
 
   expect(salvar).not.toHaveBeenCalled();
   expect(raiz.textContent).toContain('A data não pode ser depois de hoje.');
+});
+
+// Caderno v2, CM-09/FAM-02: o Diário mostrava "Data do atendimento 2026-12-05" e
+// "Aconteceu em 2026-12-07" (ISO) para a equipe e para a família.
+it('datas do registro aparecem como dd/mm/aaaa, para a equipe e para a família', async () => {
+  const raiz = document.createElement('div');
+  const relato = registro({
+    diario_registro_id: '20000000-0000-4000-8000-000000000009',
+    registro_id: '20000000-0000-4000-8000-000000000009',
+    tipo: 'relato_familiar',
+    autor_usuario_id: familiaId,
+    audiencia: 'equipe',
+    conteudo: { dataAcontecimento: '2026-12-07', descricao: 'Dormiu bem.' },
+  });
+  montarDiario(
+    raiz,
+    pacienteId,
+    profissionalId,
+    servico(async () => [registro(), relato]),
+    () => [],
+  );
+  await vi.waitFor(() => expect(raiz.textContent).toContain('05/11/2026'));
+  expect(raiz.textContent).toContain('07/12/2026');
+  expect(raiz.textContent).not.toMatch(/2026-11-05|2026-12-07/);
+});
+
+// Caderno v2, JOR-01: "Responder" abria o formulário abaixo do relato sem mover o foco, e a
+// pessoa preenchia o formulário geral do topo por engano.
+it('Responder leva o foco ao formulário da resposta', async () => {
+  const raiz = document.createElement('div');
+  document.body.append(raiz);
+  const relato = registro({
+    tipo: 'relato_familiar',
+    autor_usuario_id: familiaId,
+    audiencia: 'equipe',
+    conteudo: { dataAcontecimento: '2026-12-07', descricao: 'Dormiu bem.' },
+  });
+  const desmontar = montarDiario(
+    raiz,
+    pacienteId,
+    profissionalId,
+    servico(async () => [relato]),
+    () => [],
+  );
+  const responder = await vi.waitFor(() => {
+    const botao = [...raiz.querySelectorAll('button')].find((b) => b.textContent === 'Responder');
+    if (!botao) throw new Error('Responder ausente.');
+    return botao;
+  });
+  responder.click();
+  await vi.waitFor(() =>
+    expect(document.activeElement?.textContent).toBe('Responder ao relato da família'),
+  );
+  desmontar();
+  raiz.remove();
+});
+
+// Caderno v2, CM-09: 31/02 no Diário da equipe dizia "Informe a data do atendimento.", como se
+// o campo estivesse vazio.
+it('data impossível na evolução diz que é inválida, não que falta', async () => {
+  const raiz = document.createElement('div');
+  const salvar = vi.fn();
+  montarDiario(
+    raiz,
+    pacienteId,
+    profissionalId,
+    servico(async () => [], salvar),
+    () => [],
+  );
+  await esperar();
+  const visivel = raiz.querySelector<HTMLInputElement>('[data-valor-visivel]');
+  if (!visivel) throw new Error('Data indisponível.');
+  fireEvent.change(visivel, { target: { value: '31/02/2026' } });
+  const publicar = [...raiz.querySelectorAll('button')].find((b) => b.textContent === 'Publicar');
+  if (!publicar) throw new Error('Publicar indisponível.');
+  const formulario = publicar.closest('form');
+  if (!formulario) throw new Error('Formulário indisponível.');
+  fireEvent.submit(formulario);
+  await vi.waitFor(() =>
+    expect(raiz.textContent).toContain('Data inválida. Confira dia, mês e ano (dd/mm/aaaa).'),
+  );
+  expect(raiz.textContent).not.toContain('Informe a data do atendimento.');
+  expect(salvar).not.toHaveBeenCalled();
 });

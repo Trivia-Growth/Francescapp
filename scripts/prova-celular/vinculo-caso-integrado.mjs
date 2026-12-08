@@ -134,7 +134,11 @@ try {
       await profissional.goto(
         `${origem.origin}/?prova=${crypto.randomUUID()}#paciente/${id}/visao`,
       );
-      await expect(profissional.getByText(/Não foi possível reabrir a ficha/)).toBeVisible();
+      await expect(
+        profissional.getByText(
+          /Não foi possível reabrir a ficha|Este caso não aparece na sua lista/,
+        ),
+      ).toBeVisible();
       await expect(profissional.locator('#ficha-view')).toBeHidden();
     }
     await conferirNegacao(caso);
