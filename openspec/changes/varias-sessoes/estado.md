@@ -6,6 +6,11 @@
 
 PR #329 em draft, na mesma branch aberta a partir da `origin/main` em `1444acd2`. O teto de cinco sessões por conta e a limpeza de cookies foram validados em bancada. A limpeza reutiliza a RPC de saída com o JWT da sessão descartada, sem abrir uma operação para que uma sessão encerre outra.
 
+## Correção da revisão de `995b24a2`
+
+- A aderência aprovou `995b24a2`. O eixo de padrões pediu o bloqueio de entrega quando uma conta Google gerenciada passa a apresentar outro e-mail verificado no mesmo domínio. Login e reserva agora usam o mesmo cálculo sobre o endereço normalizado. A reserva recebe só o resultado da comparação com o cadastro, e a chave continua com o papel privado de HMAC.
+- O SQL passou as fases 1–7 sobre a referência restaurada. `VS_FASE_4B_GOOGLE_WORKSPACE_OK` confirmou a entrega válida e três recusas independentes, por domínio, verificação e endereço divergentes. `VS_FASE_7_ACESSO_DIRETO_OK` confirmou que os auxiliares continuam sem EXECUTE direto pelos papéis da API e de avisos. A paridade focal de identidade e sessão passou novamente os 121 casos Node/Deno, incluindo 10 de Google. A validação hospedada e a contraprova geral do Vault seguem pendentes.
+
 ## Correções da revisão de `1e720836`
 
 - A migration proposta agora é `20261216510000_varias_sessoes.sql`, acima de `20261216500000_cadastro_guiado_repasse.sql`, que entrou em `origin/main` durante a validação. O ensaio local reaplicou as duas nessa ordem sobre a referência restaurada e passou as provas de sessões e cadastro guiado.

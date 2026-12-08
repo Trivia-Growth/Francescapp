@@ -114,6 +114,83 @@ revoke ffcmapp_sessoes_limite_owner from current_user granted by current_user;
 alter table identidade.inscricao_aparelho add column sessoes_adicionais uuid[] not null default '{}'
   check (cardinality(sessoes_adicionais) <= 5);
 grant update (sessoes_adicionais) on identidade.inscricao_aparelho to ffcmapp_avisos_aparelho_api_owner;
+-- O mesmo cálculo atende ao login Google e à conferência da inscrição. A chave
+-- continua com o owner de HMAC. O caminho de entrega recebe só o resultado da
+-- comparação de dois valores lidos pelo avaliador interno da sessão.
+create temporary table varias_sessoes_privilegios on commit drop as
+  select has_schema_privilege('ffcmapp_acessos_owner', 'identidade', 'CREATE') tinha_create,
+    pg_has_role(current_user, 'ffcmapp_acessos_owner', 'SET') tinha_set,
+    has_schema_privilege('ffcmapp_email_hmac_owner', 'identidade', 'CREATE') tinha_create_hmac,
+    pg_has_role(current_user, 'ffcmapp_email_hmac_owner', 'SET') tinha_set_hmac;
+do $$ begin
+  if not (select tinha_set_hmac from varias_sessoes_privilegios) then
+    grant ffcmapp_email_hmac_owner to current_user with inherit false, set true granted by current_user;
+  end if;
+  if not (select tinha_create_hmac from varias_sessoes_privilegios) then
+    grant create on schema identidade to ffcmapp_email_hmac_owner;
+  end if;
+end $$;
+set local role ffcmapp_email_hmac_owner;
+create function identidade.hmac_email_concessao(p_email text, p_referencia text) returns text
+language plpgsql stable security invoker set search_path = '' as $$
+declare
+  v_email text := lower(btrim(p_email));
+  v_chave_texto text;
+  v_chave bytea;
+begin
+  if v_email is null or v_email !~ '^[!-~]+@[!-~]+$' or length(v_email) > 254 then return null; end if;
+  begin
+    select d.decrypted_secret into strict v_chave_texto from vault.decrypted_secrets d
+      where d.name = p_referencia;
+    v_chave := decode(v_chave_texto, 'base64');
+    if v_chave is null or octet_length(v_chave) <> 32 or encode(v_chave,'base64') <> v_chave_texto
+      then raise exception 'CHAVE_INVALIDA'; end if;
+  exception when others then
+    raise exception using errcode = '55000', message = 'CONFIGURACAO_HMAC_EMAIL_INDISPONIVEL';
+  end;
+  return rtrim(translate(encode(extensions.hmac(
+    convert_to('ffcmapp:hmac:v1:email-concessao:' || v_email, 'UTF8'), v_chave, 'sha256'
+  ), 'base64'), '+/', '-_'), '=');
+end $$;
+revoke all on function identidade.hmac_email_concessao(text, text) from public, anon, authenticated, service_role;
+
+create or replace function identidade.email_google_hmac_nativo() returns text
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  v_config identidade.configuracao_auth_nativo;
+  v_email text;
+begin
+  select * into strict v_config from identidade.configuracao_auth_nativo;
+  select i.identity_data ->> 'email' into v_email
+    from auth_privado.identidades() i where i.user_id = auth_privado.uid() and i.provider = 'google'
+      and i.identity_data ->> 'sub' = i.provider_id
+      and i.identity_data ->> 'email_verified' = 'true'
+      and i.identity_data #>> '{custom_claims,hd}' = v_config.dominio_workspace;
+  return identidade.hmac_email_concessao(v_email, v_config.referencia_hmac_email);
+end $$;
+
+create function identidade.email_concessao_confere(p_email text, p_hmac_cadastro text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select coalesce(p_hmac_cadastro = identidade.hmac_email_concessao(p_email, cfg.referencia_hmac_email), false)
+  from identidade.configuracao_auth_nativo cfg
+$$;
+revoke all on function identidade.email_concessao_confere(text, text) from public, anon, authenticated, service_role;
+do $$ declare dono text; begin
+  select pg_get_userbyid(proowner) into strict dono from pg_proc
+    where oid = 'identidade.sessao_aparelho_vigente(uuid,uuid)'::regprocedure;
+  execute format('grant execute on function identidade.email_concessao_confere(text,text) to %I', dono);
+end $$;
+
+select set_config('role', current_setting('ffcmapp.varias_sessoes_migrador'), true);
+do $$ begin
+  if not (select tinha_create_hmac from varias_sessoes_privilegios) then
+    revoke create on schema identidade from ffcmapp_email_hmac_owner;
+  end if;
+  if not (select tinha_set_hmac from varias_sessoes_privilegios) then
+    revoke ffcmapp_email_hmac_owner from current_user granted by current_user;
+  end if;
+end $$;
+
 -- A reserva conhece o ID gravado na inscrição, sem depender de um JWT da pessoa.
 -- Revalida a admissão e sua concessão antes de aplicar a audiência do evento.
 create or replace function identidade.sessao_aparelho_vigente(p_sessao uuid, p_usuario uuid) returns boolean
@@ -135,7 +212,10 @@ language sql stable security definer set search_path = '' as $$
         cross join identidade.configuracao_auth_nativo cfg
         where i.user_id = u.id and i.provider = 'google'
           and i.provider_id = coalesce(c.subject_google, g.subject_google)
-          and (g.usuario_id is null or g.subject_google = i.provider_id)
+          and case when g.usuario_id is null then true else
+            g.subject_google = i.provider_id
+            and identidade.email_concessao_confere(i.identity_data ->> 'email', g.email_hmac)
+          end
           and i.identity_data ->> 'sub' = i.provider_id
           and i.identity_data ->> 'email_verified' = 'true'
           and cfg.google_unico_oauth_confirmado
@@ -207,9 +287,6 @@ grant create on schema api, identidade to ffcmapp_auth_nativo_owner;
 grant create on schema api to ffcmapp_avisos_aparelho_api_owner;
 grant create on schema operacao to ffcmapp_avisos_aparelho_owner;
 -- O owner de acessos conserva o privilégio só durante a criação desta função.
-create temporary table varias_sessoes_privilegios on commit drop as
-  select has_schema_privilege('ffcmapp_acessos_owner', 'identidade', 'CREATE') tinha_create,
-    pg_has_role(current_user, 'ffcmapp_acessos_owner', 'SET') tinha_set;
 do $$ begin
   if not (select tinha_set from varias_sessoes_privilegios) then
     grant ffcmapp_acessos_owner to current_user with inherit false, set true granted by current_user;

@@ -415,7 +415,7 @@ begin
 end $$;
 
 -- Com o subject original e a conta ativa, o Google gerenciado perde acesso ao
--- mudar de domínio ou deixar de verificar o e-mail. A reserva aplica os dois negativos.
+-- mudar de domínio, perder a verificação ou apresentar outro e-mail. A reserva aplica os três negativos.
 do $$
 declare g uuid:='5e100000-0000-4000-8000-0000000000d1'; sid uuid:=gen_random_uuid();
  admin uuid:='5e100000-0000-4000-8000-00000000000a'; concessao uuid;
@@ -440,7 +440,8 @@ begin
  if not exists(select 1 from jsonb_array_elements(r) x where x->>'endpoint'=ep) then raise exception '4B_GOOGLE_ATIVO_NAO_RESERVOU'; end if;
  select identity_data into strict dados_google from auth.identities where user_id=g and provider='google';
  foreach invalida in array array[jsonb_set(dados_google,'{custom_claims,hd}','"externo.example.test"'),
-  jsonb_set(dados_google,'{email_verified}','false')] loop
+  jsonb_set(dados_google,'{email_verified}','false'),
+  jsonb_set(dados_google,'{email}','"outro-verificado@example.test"')] loop
   i:=i+1;
   update auth.identities set identity_data=invalida where user_id=g and provider='google';
   if pg_temp.vs_pedido(g,sid,'oauth') is not null then raise exception '4B_GOOGLE_PEDIDO_%',i; end if;
@@ -520,7 +521,11 @@ begin
    select ('5e600000-0000-4000-8000-'||lpad(i::text,12,'0'))::uuid,a,concessao_id,1,'google_workspace' from identidade.sessao where session_id=sa;
  end loop;
  if pg_temp.vs_vigentes(a)<>7 then raise exception '7_SEM_JWT_ENCERROU %',pg_temp.vs_vigentes(a); end if;
- if has_function_privilege('anon','api.admitir_sessao_com_poda(text,uuid,uuid[])','EXECUTE')
+ if exists(select 1 from unnest(array['anon','authenticated','service_role','ffcmapp_avisos_aparelho_executor',
+     'ffcmapp_avisos_aparelho_owner','ffcmapp_avisos_aparelho_api_owner']) papel
+   where has_function_privilege(papel,'identidade.hmac_email_concessao(text,text)','EXECUTE')
+     or has_function_privilege(papel,'identidade.email_concessao_confere(text,text)','EXECUTE'))
+  or has_function_privilege('anon','api.admitir_sessao_com_poda(text,uuid,uuid[])','EXECUTE')
   or not has_function_privilege('authenticated','api.admitir_sessao_com_poda(text,uuid,uuid[])','EXECUTE')
   or (select prosecdef from pg_proc where oid='api.admitir_sessao_com_poda(text,uuid,uuid[])'::regprocedure)
   or has_function_privilege('authenticated','api.sessoes_cookie_orfas(uuid,uuid[])','EXECUTE')
