@@ -1,5 +1,5 @@
 \set ON_ERROR_STOP on
--- 20261215500000_varias_sessoes sobre o ESQUEMA DE PRODUÇÃO restaurado, depois de todas as
+-- 20261216510000_varias_sessoes sobre o ESQUEMA DE PRODUÇÃO restaurado, depois de todas as
 -- migrations novas (scripts/testar-varias-sessoes-producao-local.sh). Transação desfeita no fim.
 -- Dados fictícios; Vault com chave fictícia; Auth com stand-ins. Os auxiliares `rv_*` são os
 -- mesmos da prova de revogação de conta (supabase/tests/revogar_conta_gerenciada_producao.sql).
@@ -265,6 +265,41 @@ begin
  raise notice 'VS_FASE_3B_TECNICA_OK';
 end $$;
 
+-- A leitura de poda ocorre após o gatilho, ainda na transação da admissão.
+-- Uma falha nessa leitura deve reverter o encerramento, a admissão e a auditoria.
+do $$
+declare t uuid:='5e700000-0000-4000-8000-000000000001';
+ antiga uuid:='5e800000-0000-4000-8000-000000000048';
+ nova uuid:=gen_random_uuid(); eventos_antes bigint;
+begin
+ select count(*) into eventos_antes from auditoria.evento where ator_usuario_id=t;
+ if pg_temp.vs_vigentes(t)<>5 or not exists(select 1 from identidade.sessao where session_id=antiga and encerrada_em is null)
+ then raise exception '3B_ATOMICA_FIXTURE'; end if;
+ insert into auth.sessions(id,user_id) values(nova,t);
+ begin
+  execute $ddl$
+    create or replace function api.sessoes_cookie_encerradas(p_sessoes uuid[]) returns uuid[]
+    language plpgsql stable security definer set search_path = '' set row_security = on as $fn$
+    begin
+      if not exists(select 1 from identidade.sessao s where s.session_id=p_sessoes[1] and s.encerrada_em is not null)
+      then raise exception '3B_ATOMICA_GATILHO_NAO_EXECUTOU'; end if;
+      raise exception using errcode='PT503', message='FALHA_FICTICIA_NA_LEITURA';
+    end $fn$
+  $ddl$;
+  perform pg_temp.rv_claims(t,nova,'password');
+  set local role authenticated;
+  perform api.admitir_sessao_com_poda('equipe',gen_random_uuid(),array[antiga]);
+  raise exception '3B_ATOMICA_FALHA_NAO_CHEGOU_AO_CLIENTE';
+ exception when sqlstate 'PT503' then
+  reset role;
+ end;
+ if pg_temp.vs_vigentes(t)<>5 or exists(select 1 from identidade.sessao where session_id=nova)
+  or exists(select 1 from identidade.sessao where session_id=antiga and encerrada_em is not null)
+  or (select count(*) from auditoria.evento where ator_usuario_id=t)<>eventos_antes
+ then raise exception '3B_ATOMICA_EFEITO_PARCIAL'; end if;
+ raise notice 'VS_FASE_3B_ADMISSAO_ATOMICA_OK';
+end $$;
+
 -- FASE 3c: sessão encerrada não altera a inscrição compartilhada --------------------------------
 do $$
 declare g uuid:='5e100000-0000-4000-8000-000000000001';
@@ -379,6 +414,45 @@ begin
  raise notice 'VS_FASE_4_PERFIL_OK';
 end $$;
 
+-- Com o subject original e a conta ativa, o Google gerenciado perde acesso ao
+-- mudar de domínio ou deixar de verificar o e-mail. A reserva aplica os dois negativos.
+do $$
+declare g uuid:='5e100000-0000-4000-8000-0000000000d1'; sid uuid:=gen_random_uuid();
+ admin uuid:='5e100000-0000-4000-8000-00000000000a'; concessao uuid;
+ ep text:='https://fcm.googleapis.com/fcm/send/google-workspace-fixture'; r jsonb;
+ dados_google jsonb; invalida jsonb; i integer:=0;
+begin
+ concessao:=pg_temp.rv_ator(g,sid,'administrador');
+ insert into identidade.acesso_gerenciado(operacao_id,usuario_id,nome_cifrado,email_cifrado,motivo_cifrado,email_hmac,
+  funcao,metodo,estado,subject_google,concessao_id,criado_por_usuario_id,chave_idempotencia,digest_idempotencia)
+ values(gen_random_uuid(),g,pg_temp.rv_env(),pg_temp.rv_env(),pg_temp.rv_env(),pg_temp.rv_hmac(g::text||'@example.test'),
+  'administrador','google_workspace','ativo','g-'||g,concessao,admin,'fixture-google-varias-sessoes',repeat('v',43));
+ if pg_temp.vs_pedido(g,sid,'oauth') is null then raise exception '4B_GOOGLE_ATIVO_INDISPONIVEL'; end if;
+ perform pg_temp.rv_claims(g,sid,'oauth');
+ set local role authenticated;
+ r:=api.avisos_aparelho(sid,gen_random_uuid(),'inscrever',jsonb_build_object('endpoint',ep,'p256dh','B'||repeat('A',86),'segredo',repeat('Q',22)));
+ reset role;
+ if r->>'inscrito' is distinct from 'true' then raise exception '4B_GOOGLE_INSCRICAO_ATIVA'; end if;
+ insert into operacao.aviso_aparelho_fila(usuario_id,tipo,rota,chave) values(g,'resumo_atencao','#home','google-antes');
+ set local role ffcmapp_avisos_aparelho_executor;
+ r:=operacao.avisos_aparelho_reservar(100);
+ reset role;
+ if not exists(select 1 from jsonb_array_elements(r) x where x->>'endpoint'=ep) then raise exception '4B_GOOGLE_ATIVO_NAO_RESERVOU'; end if;
+ select identity_data into strict dados_google from auth.identities where user_id=g and provider='google';
+ foreach invalida in array array[jsonb_set(dados_google,'{custom_claims,hd}','"externo.example.test"'),
+  jsonb_set(dados_google,'{email_verified}','false')] loop
+  i:=i+1;
+  update auth.identities set identity_data=invalida where user_id=g and provider='google';
+  if pg_temp.vs_pedido(g,sid,'oauth') is not null then raise exception '4B_GOOGLE_PEDIDO_%',i; end if;
+  insert into operacao.aviso_aparelho_fila(usuario_id,tipo,rota,chave) values(g,'resumo_atencao','#home','google-invalido-'||i);
+  set local role ffcmapp_avisos_aparelho_executor;
+  r:=operacao.avisos_aparelho_reservar(100);
+  reset role;
+  if exists(select 1 from jsonb_array_elements(r) x where x->>'endpoint'=ep) then raise exception '4B_GOOGLE_RESERVOU_%',i; end if;
+ end loop;
+ raise notice 'VS_FASE_4B_GOOGLE_WORKSPACE_OK';
+end $$;
+
 -- FASE 5: revogar a conta derruba todas -------------------------------------------------------
 do $$
 declare p uuid:='5e100000-0000-4000-8000-0000000000b1'; opp uuid:='5e300000-0000-4000-8000-0000000000b1';
@@ -446,7 +520,10 @@ begin
    select ('5e600000-0000-4000-8000-'||lpad(i::text,12,'0'))::uuid,a,concessao_id,1,'google_workspace' from identidade.sessao where session_id=sa;
  end loop;
  if pg_temp.vs_vigentes(a)<>7 then raise exception '7_SEM_JWT_ENCERROU %',pg_temp.vs_vigentes(a); end if;
- if has_function_privilege('authenticated','api.sessoes_cookie_orfas(uuid,uuid[])','EXECUTE')
+ if has_function_privilege('anon','api.admitir_sessao_com_poda(text,uuid,uuid[])','EXECUTE')
+  or not has_function_privilege('authenticated','api.admitir_sessao_com_poda(text,uuid,uuid[])','EXECUTE')
+  or (select prosecdef from pg_proc where oid='api.admitir_sessao_com_poda(text,uuid,uuid[])'::regprocedure)
+  or has_function_privilege('authenticated','api.sessoes_cookie_orfas(uuid,uuid[])','EXECUTE')
   or has_function_privilege('anon','api.sessoes_cookie_orfas(uuid,uuid[])','EXECUTE')
   or not has_schema_privilege('service_role','api','USAGE')
   or not has_function_privilege('service_role','api.sessoes_cookie_orfas(uuid,uuid[])','EXECUTE')

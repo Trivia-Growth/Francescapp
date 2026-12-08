@@ -23,10 +23,10 @@ vi.mock('./cliente.ts', () => ({
         signInWithOtp: mocks.otp,
         verifyOtp: mocks.verificar,
       },
-      schema: () => ({ rpc: mocks.rpc }),
     },
     responder: mocks.responder,
     prepararCookiesDaSessao: async () => true,
+    admitirSessao: mocks.rpc,
     responderSessaoNova: mocks.responder,
   }),
 }));
@@ -85,7 +85,7 @@ it('admite familiar interno sem vínculo pela RPC normal e publica somente cooki
   const resposta = await entrarInternoNativo(pedido(), {});
   expect(resposta.status).toBe(200);
   expect((await resposta.json()).dados).toEqual(sessao);
-  expect(mocks.rpc).toHaveBeenCalledWith('admitir_sessao_interna_nativa', expect.any(Object));
+  expect(mocks.rpc).toHaveBeenCalledWith('interna', expect.any(String));
   expect(mocks.responder).toHaveBeenCalledOnce();
 });
 // Orca 27: a conta interna do Financeiro volta da admissão com função `financeiro`. Antes desta

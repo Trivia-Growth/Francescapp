@@ -31,7 +31,7 @@ A regra de atenção da Central é separada do alcance (`operacao.motivos_atenca
 
 ## D4 — Envio
 
-pg_cron a cada minuto chama `operacao.avisos_aparelho_disparar()`, que só age com fila pendente e com `ffcmapp.push.despacho_url` e `ffcmapp.push.despacho_chave` no Vault, e faz `net.http_post` para a Edge `avisos-aparelho-envio` com a chave em `x-ffcm-despacho`. A Edge compara a chave em tempo constante, assume `ffcmapp_avisos_aparelho_executor` e chama `operacao.avisos_aparelho_reservar(100)`, que exige sessão local admitida, confere a concessão para o perfil, refaz a audiência atual e o interruptor e marca o lote como enviado (no máximo uma entrega). Assina VAPID (ES256) e cifra com WebCrypto, sem dependência nova. 404/410 removem a inscrição. A resposta e o log só têm contagens.
+pg_cron a cada minuto chama `operacao.avisos_aparelho_disparar()`, que só age com fila pendente e com `ffcmapp.push.despacho_url` e `ffcmapp.push.despacho_chave` no Vault, e faz `net.http_post` para a Edge `avisos-aparelho-envio` com a chave em `x-ffcm-despacho`. A Edge compara a chave em tempo constante, assume `ffcmapp_avisos_aparelho_executor` e chama `operacao.avisos_aparelho_reservar(100)`, que exige sessão local admitida, confere a concessão para o perfil e, para Google Workspace, o subject, o domínio e a verificação de e-mail. A reserva refaz a audiência atual e o interruptor e marca o lote como enviado (no máximo uma entrega). Assina VAPID (ES256) e cifra com WebCrypto, sem dependência nova. 404/410 removem a inscrição. A resposta e o log só têm contagens.
 
 ## D5 — Service worker
 

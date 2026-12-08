@@ -227,9 +227,7 @@ export async function concluirGoogleNativo(request: Request, fonte: FonteDeConfi
     if (!(await contexto.prepararCookiesDaSessao(identidade.data.user.id)))
       return encerrarTentativa(erro('servico_indisponivel', 503), fluxo);
     const requestId = crypto.randomUUID();
-    const admissao = await contexto.cliente
-      .schema('api')
-      .rpc('admitir_sessao_nativa', { p_request_id: requestId });
+    const admissao = await contexto.admitirSessao('equipe', requestId);
     // `error` é falha de infraestrutura; `data === null` é a recusa do banco, que é a
     // resposta normal para quem entrou com uma conta sem acesso.
     if (admissao.error) return falha(fluxo);

@@ -107,14 +107,21 @@ function fornecedor(
           : usuario,
       );
     }
-    if (url.pathname === '/rest/v1/rpc/admitir_sessao_nativa') {
+    if (url.pathname === '/rest/v1/rpc/admitir_sessao_com_poda') {
       const headers = new Headers(init?.headers);
       expect(headers.get('authorization')).toBe(`Bearer ${accessToken}`);
       expect(headers.get('content-profile')).toBe('api');
-      expect(JSON.parse(String(init?.body))).toEqual({ p_request_id: expect.any(String) });
+      expect(JSON.parse(String(init?.body))).toEqual({
+        p_request_id: expect.any(String),
+        p_tipo: 'equipe',
+        p_candidatas: [],
+      });
       if (opcoes.falha === 'banco')
         return Response.json({ message: 'falha interna ficticia' }, { status: 500 });
-      return Response.json(opcoes.admissao === undefined ? autorizada : opcoes.admissao);
+      return Response.json({
+        sessao: opcoes.admissao === undefined ? autorizada : opcoes.admissao,
+        encerradas: [],
+      });
     }
     throw new Error(`Rota ficticia inesperada: ${url.pathname}`);
   });
@@ -137,7 +144,7 @@ it('responde 503 se o cookie normalizado não couber antes de admitir', async ()
   expect(resposta.status).toBe(503);
   somenteVerificadoresExpirados(resposta);
   expect(
-    rede.mock.calls.some(([url]) => String(url).endsWith('/rest/v1/rpc/admitir_sessao_nativa')),
+    rede.mock.calls.some(([url]) => String(url).endsWith('/rest/v1/rpc/admitir_sessao_com_poda')),
   ).toBe(false);
 });
 

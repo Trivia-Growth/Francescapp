@@ -14,10 +14,10 @@ vi.mock('./cliente.ts', () => ({
     origem: 'https://app.example.test',
     cliente: {
       auth: { signInWithPassword: mocks.login, getUser: mocks.user },
-      schema: () => ({ rpc: mocks.rpc }),
     },
     responder: mocks.responder,
     prepararCookiesDaSessao: async () => true,
+    admitirSessao: mocks.rpc,
     responderSessaoNova: mocks.responder,
   }),
 }));

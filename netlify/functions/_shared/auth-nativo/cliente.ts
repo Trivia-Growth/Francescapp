@@ -357,23 +357,13 @@ export function criarContextoAuthNativo(
 
     const plano = selecionar();
     if (!plano) return null;
-    const propriaConta = grupos.get(usuarioAtual);
-    const depoisDaAdmissao = async () => {
-      // O gatilho pode tombstonar um cookie que, no plano preliminar, tomou o
-      // espaço de outra sessão vigente. Atualiza só a própria conta após o commit.
-      if (!propriaConta || !tokensAtuais || !plano.sessoes.length) return plano;
-      try {
-        const { data, error } = await clienteDaSessao(tokensAtuais.accessToken, novoSinal())
-          .schema('api')
-          .rpc('sessoes_cookie_encerradas', {
-            p_sessoes: propriaConta.map(({ sessionId }) => sessionId),
-          });
-        return error || !registrarEncerradas(propriaConta, data) ? null : selecionar();
-      } catch {
-        return null;
-      }
+    const propriaConta = plano.sessoes.length ? (grupos.get(usuarioAtual) ?? []) : [];
+    return {
+      plano,
+      candidatas: propriaConta.map(({ sessionId }) => sessionId),
+      reconciliar: (dados: unknown) =>
+        registrarEncerradas(propriaConta, dados) ? selecionar() : null,
     };
-    return { plano, depoisDaAdmissao };
   }
 
   let planoDeCookies: Awaited<ReturnType<typeof sessoesDeOutrosFluxosForaDoOrcamento>> = null;
@@ -424,14 +414,25 @@ export function criarContextoAuthNativo(
       planoDeCookies = await sessoesDeOutrosFluxosForaDoOrcamento(usuarioId.toLowerCase());
       return planoDeCookies !== null;
     },
+    async admitirSessao(tipo: 'equipe' | 'interna' | 'familiar', requestId: string) {
+      if (!planoDeCookies) throw new Error('Orçamento da sessão não conferido.');
+      const admissao = await cliente.schema('api').rpc('admitir_sessao_com_poda', {
+        p_tipo: tipo,
+        p_request_id: requestId,
+        p_candidatas: planoDeCookies.candidatas,
+      });
+      if (admissao.error) return { data: null, error: admissao.error };
+      const plano = planoDeCookies.reconciliar(admissao.data?.encerradas);
+      if (!plano) throw new Error('Resposta de admissão inválida.');
+      planoDeCookies.plano = plano;
+      return { data: admissao.data.sessao, error: null };
+    },
     async responderSessaoNova(
       resposta: Response,
       sessaoNova: { session_id: string; usuario: { id: string } },
       requestId: string,
-      operacao: 'entrada' | 'renovacao' = 'entrada',
     ): Promise<Response> {
-      const plano =
-        operacao === 'entrada' ? await planoDeCookies?.depoisDaAdmissao() : planoDeCookies?.plano;
+      const plano = planoDeCookies?.plano;
       if (!plano) {
         return Response.json(criarErroPublicoSemCampos('servico_indisponivel', requestId), {
           status: 503,

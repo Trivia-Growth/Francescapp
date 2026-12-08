@@ -53,7 +53,7 @@ beforeEach(() => {
   vi.stubEnv('FFCM_APP_ORIGIN', origem);
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (entrada: RequestInfo | URL, _init?: RequestInit) => {
+    vi.fn(async (entrada: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(String(entrada));
       const perfil = bytesDoPerfil
         ? { ...usuario, user_metadata: { prova: 'a'.repeat(bytesDoPerfil) } }
@@ -68,8 +68,13 @@ beforeEach(() => {
           user: perfil,
         });
       if (url.pathname === '/auth/v1/user') return Response.json(perfil);
-      if (url.pathname === '/rest/v1/rpc/admitir_sessao_interna_nativa')
-        return Response.json(sessao);
+      if (url.pathname === '/rest/v1/rpc/admitir_sessao_com_poda') {
+        const candidatas = JSON.parse(String(init?.body)).p_candidatas;
+        return Response.json({
+          sessao,
+          encerradas: encerradas.filter((sid) => candidatas.includes(sid)),
+        });
+      }
       if (url.pathname === '/rest/v1/rpc/encerrar_sessao_nativa') return Response.json(true);
       if (url.pathname === '/rest/v1/rpc/sessoes_cookie_encerradas')
         return Response.json(encerradas);
@@ -248,9 +253,7 @@ it('recusa uma sessão que sozinha não cabe sem apagar cookies de outros fluxos
   expect(
     vi
       .mocked(fetch)
-      .mock.calls.some(([url]) =>
-        String(url).endsWith('/rest/v1/rpc/admitir_sessao_interna_nativa'),
-      ),
+      .mock.calls.some(([url]) => String(url).endsWith('/rest/v1/rpc/admitir_sessao_com_poda')),
   ).toBe(false);
 });
 
@@ -315,9 +318,7 @@ it('recupera só a órfã antiga de outra conta e mantém a sessão ainda vigent
   expect(
     vi
       .mocked(fetch)
-      .mock.calls.some(([url]) =>
-        String(url).endsWith('/rest/v1/rpc/admitir_sessao_interna_nativa'),
-      ),
+      .mock.calls.some(([url]) => String(url).endsWith('/rest/v1/rpc/admitir_sessao_com_poda')),
   ).toBe(false);
   confirmadas = [sidOrfa];
   const cookies = await entrar(`${orfa}; ${vigente}`);
@@ -326,16 +327,22 @@ it('recupera só a órfã antiga de outra conta e mantém a sessão ainda vigent
   expect(encerramentosPedidos()).toEqual([]);
 });
 
-it('se a admissão encerrou a mais antiga, preserva a outra sessão que agora cabe', async () => {
+it('preserva a outra sessão após a sexta admissão sem depender de leitura pós-commit', async () => {
   const sidMaisAntiga = '55555555-5555-4555-8555-555555555555';
   const sidMaisNova = '66666666-6666-4666-8666-666666666666';
   const maisAntiga = sessaoDeOutraAba(fluxoAntigo, exp, 4_600, sidMaisAntiga);
   const fluxoVigente = 'DDDDDDDDDDDDDDDDDDDDDD';
   const maisNova = sessaoDeOutraAba(fluxoVigente, exp - 60, 4_600, sidMaisNova);
   const anterior = vi.mocked(fetch).getMockImplementation();
+  let admitiu = false;
   vi.mocked(fetch).mockImplementation(async (entrada, init) => {
-    if (String(entrada).endsWith('/rest/v1/rpc/admitir_sessao_interna_nativa'))
+    if (String(entrada).endsWith('/rest/v1/rpc/sessoes_cookie_encerradas') && admitiu)
+      throw new Error('leitura pós-commit indisponível');
+    if (String(entrada).endsWith('/rest/v1/rpc/admitir_sessao_com_poda')) {
+      expect(JSON.parse(String(init?.body)).p_candidatas).toEqual([sidMaisAntiga, sidMaisNova]);
+      admitiu = true;
       encerradas = [sidMaisAntiga];
+    }
     return anterior?.(entrada, init) as Promise<Response>;
   });
   const cookies = await entrar(`${maisAntiga}; ${maisNova}`);

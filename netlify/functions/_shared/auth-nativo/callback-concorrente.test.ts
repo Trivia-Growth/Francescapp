@@ -33,17 +33,15 @@ vi.mock('./cliente.ts', () => ({
             return { data: { session, user: { id } }, error: null };
           },
         },
-        schema: () => ({
-          rpc: async () => ({
-            data: {
-              session_id: '33333333-3333-4333-8333-333333333333',
-              usuario: { id, perfil: 'profissional', ativo: true, versao: 1 },
-              capacidades: ['consultar_pacientes_vinculados'],
-            },
-            error: null,
-          }),
-        }),
       },
+      admitirSessao: async () => ({
+        data: {
+          session_id: '33333333-3333-4333-8333-333333333333',
+          usuario: { id, perfil: 'profissional', ativo: true, versao: 1 },
+          capacidades: ['consultar_pacientes_vinculados'],
+        },
+        error: null,
+      }),
       responder(response: Response) {
         response.headers.append('Set-Cookie', `ffcm-auth-${fluxo}=${codigo}; HttpOnly; Secure`);
         return response;

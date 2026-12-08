@@ -130,6 +130,18 @@ language sql stable security definer set search_path = '' as $$
       and (g.usuario_id is null or (g.estado = 'ativo'
         and u.perfil = case g.funcao when 'case_manager' then 'profissional' else g.funcao end
         and (s.metodo = 'familia' or (g.metodo = s.metodo and g.concessao_id is not distinct from s.concessao_id))))
+      and (s.metodo <> 'google_workspace' or exists (
+        select 1 from auth.identities i
+        cross join identidade.configuracao_auth_nativo cfg
+        where i.user_id = u.id and i.provider = 'google'
+          and i.provider_id = coalesce(c.subject_google, g.subject_google)
+          and (g.usuario_id is null or g.subject_google = i.provider_id)
+          and i.identity_data ->> 'sub' = i.provider_id
+          and i.identity_data ->> 'email_verified' = 'true'
+          and cfg.google_unico_oauth_confirmado
+          and i.identity_data #>> '{custom_claims,hd}' = cfg.dominio_workspace
+          and (select count(*) from auth.identities j where j.user_id = u.id and j.provider = 'google') = 1
+      ))
       and ((u.perfil = 'familia' and s.concessao_id is null
         and (s.metodo = 'familia' or (g.usuario_id is not null and s.metodo in ('google_workspace', 'interno')))
         and exists (select 1 from cadastro.acesso_paciente ap where ap.usuario_id = u.id and ap.revogada_em is null))
@@ -137,9 +149,7 @@ language sql stable security definer set search_path = '' as $$
           and c.estado = 'vinculada' and c.perfil = u.perfil and c.metodo = s.metodo
           and (s.metodo <> 'interno' or g.usuario_id is not null)
           and (s.metodo <> 'tecnica' or exists (select 1 from identidade.excecao_tecnica t
-            where t.usuario_id = u.id and t.concessao_id = c.id))
-          and (s.metodo <> 'google_workspace' or exists (select 1 from auth.identities i
-            where i.user_id = u.id and i.provider = 'google' and i.provider_id = c.subject_google))))
+            where t.usuario_id = u.id and t.concessao_id = c.id))))
   )
 $$;
 grant execute on function identidade.sessao_aparelho_vigente(uuid, uuid)
@@ -344,6 +354,29 @@ language sql stable security definer set search_path = '' set row_security = on 
 $$;
 revoke all on function api.sessoes_cookie_encerradas(uuid[]) from public, anon, authenticated, service_role;
 grant execute on function api.sessoes_cookie_encerradas(uuid[]) to authenticated;
+
+-- O invocador mantém as barreiras das RPCs de admissão. Na mesma transação,
+-- lê apenas os candidatos apresentados pela Edge e pertencentes à própria conta.
+-- Se a leitura falhar, admissão, encerramento pelo teto e auditoria são revertidos.
+create function api.admitir_sessao_com_poda(p_tipo text, p_request_id uuid, p_candidatas uuid[])
+returns jsonb language plpgsql volatile security invoker set search_path = '' set row_security = on as $$
+declare admitida jsonb;
+begin
+  if p_request_id is null or p_tipo is null or p_tipo not in ('equipe', 'interna', 'familiar')
+    or p_candidatas is null or cardinality(p_candidatas) > 20 then
+    raise exception using errcode = '22023', message = 'ENTRADA_INVALIDA';
+  end if;
+  case p_tipo
+    when 'equipe' then admitida := api.admitir_sessao_nativa(p_request_id);
+    when 'interna' then admitida := api.admitir_sessao_interna_nativa(p_request_id);
+    when 'familiar' then admitida := api.admitir_sessao_familiar_nativa(p_request_id);
+  end case;
+  return jsonb_build_object('sessao', admitida, 'encerradas',
+    case when admitida is not null and cardinality(p_candidatas) > 0
+      then api.sessoes_cookie_encerradas(p_candidatas) else '{}'::uuid[] end);
+end $$;
+revoke all on function api.admitir_sessao_com_poda(text, uuid, uuid[]) from public, anon, authenticated, service_role;
+grant execute on function api.admitir_sessao_com_poda(text, uuid, uuid[]) to authenticated;
 
 select set_config('role', current_setting('ffcmapp.varias_sessoes_migrador'), true);
 set local role ffcmapp_avisos_aparelho_owner;

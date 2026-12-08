@@ -82,9 +82,7 @@ export async function entrarFamiliarNativa(request: Request, fonte: FonteDeConfi
       .schema('api')
       .rpc('materializar_acesso_familiar_nativa', { p_request_id: requestId });
     if (materializacao.error) return erro('servico_indisponivel', 503);
-    const admissao = await contexto.cliente
-      .schema('api')
-      .rpc('admitir_sessao_familiar_nativa', { p_request_id: requestId });
+    const admissao = await contexto.admitirSessao('familiar', requestId);
     if (admissao.error) return erro('servico_indisponivel', 503);
     const sessao = sessaoNativaSchema.safeParse(admissao.data);
     if (

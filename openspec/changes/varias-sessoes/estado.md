@@ -6,6 +6,13 @@
 
 PR #329 em draft, na mesma branch aberta a partir da `origin/main` em `1444acd2`. O teto de cinco sessões por conta e a limpeza de cookies foram validados em bancada. A limpeza reutiliza a RPC de saída com o JWT da sessão descartada, sem abrir uma operação para que uma sessão encerre outra.
 
+## Correções da revisão de `1e720836`
+
+- A migration proposta agora é `20261216510000_varias_sessoes.sql`, acima de `20261216500000_cadastro_guiado_repasse.sql`, que entrou em `origin/main` durante a validação. O ensaio local reaplicou as duas nessa ordem sobre a referência restaurada e passou as provas de sessões e cadastro guiado.
+- `api.admitir_sessao_com_poda` reúne a admissão e a leitura dos cookies encerrados da própria conta na mesma transação. As RPCs de admissão existentes conservam autorização, auditoria e assinaturas. A Edge aplica o resultado transacional ao orçamento sem uma segunda consulta depois de admitir. A migration precisa anteceder a Edge que usa a RPC nova.
+- A reserva de avisos Google Workspace confere a unicidade da identidade, o subject, o domínio autorizado e o e-mail verificado. O SQL da referência restaurada passou `VS_FASE_3B_ADMISSAO_ATOMICA_OK`, com falha injetada depois do gatilho e cinco sessões e auditoria preservadas, e `VS_FASE_4B_GOOGLE_WORKSPACE_OK`, com entrega positiva e recusa separada para domínio e e-mail inválidos. Também passaram as demais fases 1–7.
+- Os Vitest focais cobriram 103 casos após a correção das fixtures de OTP e callback, com 25 testes na repetição dos arquivos afetados. O caso da sexta admissão continua com sucesso quando qualquer consulta de poda após o retorno da admissão falharia. A bancada conectada Chromium ES256 passou os nove passos com a RPC nova. A paridade focal Node/Deno passou 121 casos, incluindo 10 do Google com código fictício, e a prova Chromium com service worker passou (1/1). O roteiro geral continua com a divergência de Vault registrada abaixo. Safari e Firefox seguem documentais, e a rota hospedada ainda não foi exercitada.
+
 ## Correções da revisão de `80c4b099`
 
 - Avisos gerenciados usam a versão compartilhada da trava de revogação antes de resolver conta, concessão e sessão local. A reserva exige admissão, concessão compatível com o perfil e audiência vigente. A inscrição legada sem admissão pode ser reassociada ao mesmo endpoint por uma sessão elegível e fica fora da reserva até então.

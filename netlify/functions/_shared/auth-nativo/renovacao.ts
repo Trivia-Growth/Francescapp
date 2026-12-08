@@ -157,7 +157,6 @@ export async function renovarAcessoNativo(
         erro('servico_indisponivel', 503),
         { session_id: atual.sessionId, usuario: { id: atual.usuarioId } },
         requestId,
-        'renovacao',
       );
     }
     if (novo.estado !== 'valido' || novo.sessionId !== sessaoAlvo)
@@ -176,7 +175,6 @@ export async function renovarAcessoNativo(
           ),
       { session_id: novo.sessionId, usuario: { id: novo.usuarioId } },
       requestId,
-      'renovacao',
     );
   } catch {
     return erro('servico_indisponivel', 503);
