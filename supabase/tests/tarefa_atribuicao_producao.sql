@@ -15,6 +15,7 @@
 --   `com_acesso = false`; acesso direto à tabela negado e linhas imutáveis.
 -- Fase D: leitura das tarefas pela Administradora (auditada) e escrita dela recusada; a
 --   profissional segue lendo; Família recusada; o conteúdo antigo (texto) fica intocado.
+-- Fase E: repasse do cadastro fica dentro do limite com mais de 500 atribuições antigas.
 -- Dados fictícios; Vault com chave fictícia; Auth com stand-ins.
 \c - supabase_admin
 begin;
@@ -362,6 +363,49 @@ begin
  exception when insufficient_privilege then reset role;
  end;
  raise notice 'FASE_D_ADMIN_LEITURA_OK';
+end $$;
+
+-- FASE E: prioridade do repasse antes do limite de Minhas tarefas -------------------------
+do $$
+declare
+ a uuid:='a8100000-0000-4000-8000-00000000000a';
+ c uuid:='a8100000-0000-4000-8000-00000000000c';
+ sc uuid:='a8200000-0000-4000-8000-00000000000c';
+ d uuid:='a8100000-0000-4000-8000-00000000000d';
+ sd uuid:='a8200000-0000-4000-8000-00000000000d';
+ p1 uuid:='a8400000-0000-4000-8000-000000000001';
+ p2 uuid:='a8400000-0000-4000-8000-000000000002';
+ evento uuid:=gen_random_uuid();
+ r jsonb;
+begin
+ -- A mesma profissional pode criar uma tarefa comum, mas não pode usar o
+ -- identificador que o #300 e a Visão reconhecem como evidência de repasse.
+ perform pg_temp.ta_claims(c,sc);
+ set local role ffcmapp_tarefa_owner;
+ insert into cadastro.tarefa_cuidado(id,paciente_id) values(gen_random_uuid(),p1);
+ begin
+  insert into cadastro.tarefa_cuidado(id,paciente_id) values(p1,p1);
+  raise exception 'TAREFA_COMUM_USOU_IDENTIFICADOR_RESERVADO';
+ exception when insufficient_privilege then null;
+ end;
+ reset role;
+ insert into auditoria.evento(id,ator_usuario_id,acao,tipo_objeto,objeto_id,resultado,request_id)
+  values(evento,a,'fixture.limite_repasse','paciente',p1,'permitido',gen_random_uuid());
+ with tarefas as (
+  insert into cadastro.tarefa_cuidado(id,paciente_id)
+   select gen_random_uuid(),p1 from generate_series(1,501)
+   union all select p2,p2
+   returning id,paciente_id
+ )
+ insert into cadastro.tarefa_atribuicao(id,tarefa_id,paciente_id,versao,responsavel_usuario_id,ator_usuario_id,auditoria_id)
+  select gen_random_uuid(),t.id,t.paciente_id,1,d,a,evento from tarefas t;
+
+ r:=pg_temp.ta_ok(pg_temp.ta_minhas(d,sd),'MINHAS_PRIORIZA_REPASSE');
+ if jsonb_array_length(r->'tarefas') <> 500
+  or not (r->'tarefas') @> jsonb_build_array(jsonb_build_object('paciente_id',p2,'tarefa_id',p2)) then
+  raise exception 'LIMITE_OCULTOU_REPASSE_DE_CADASTRO';
+ end if;
+ raise notice 'FASE_E_LIMITE_REPASSE_OK';
 end $$;
 
 rollback;

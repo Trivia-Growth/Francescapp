@@ -457,6 +457,7 @@ export function TelaVisaoCaso({
   acessoPerdido,
   guardadas,
   etapaEAndamento,
+  cadastroGuiado,
   confirmarVinculoFonte,
   aoRecusarDocumentos,
   acoesEquipe,
@@ -468,6 +469,7 @@ export function TelaVisaoCaso({
   acessoPerdido: (erro: unknown) => boolean;
   guardadas?: LeiturasGuardadas;
   etapaEAndamento?: ReactNode;
+  cadastroGuiado?: ReactNode;
   confirmarVinculoFonte?: (sinal: AbortSignal) => Promise<unknown>;
   aoRecusarDocumentos?: () => void;
   acoesEquipe?: readonly AcaoFichaEquipe[];
@@ -548,6 +550,7 @@ export function TelaVisaoCaso({
   return (
     <div className="visao-caso">
       <h2 className="sr-only">Visão do caso</h2>
+      {cadastroGuiado}
       {temContexto ? (
         <div className="visao-caso-contexto">
           {pendencias === undefined ? null : (

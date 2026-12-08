@@ -131,5 +131,15 @@ scripts/local/com-trava.sh testes scripts/local/guarda-local.sh node --experimen
 ```
 
 A bancada usa a pessoa fictícia 2 do lote `sessao` como AT, a pessoa fictícia 1 como
-Administradora e encerra o slot descartável ao sair. A reverificação das correções,
-o selo e a ativação seguem pendentes no PR #331. Nenhuma operação em produção.
+Administradora e encerra o slot descartável ao sair.
+
+## Integração após a validação do solicitante
+
+Lucas validou o Diário no item #40, evento `e1800`, no commit `89588138`. Os dois
+eixos independentes, o selo, a ativação e o workflow Qualidade do PR #331 passaram
+nesse commit. A integração com `ebbd834e` incorporou o PR #330 e renumerou as
+migrações do Diário para `20261216500100`, `20261216500200` e `20261216500300`,
+entre a migração do #330 e a reservada pelo PR #329.
+O SQL permanece idêntico e a suíte da ficha aponta para os novos nomes. O
+resultado das novas provas e da CI será registrado no PR para o merge pela
+coordenação. Nenhuma operação em produção.

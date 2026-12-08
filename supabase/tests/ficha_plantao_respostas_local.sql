@@ -257,9 +257,9 @@ end $$;
 
 -- F3. Instalação e prova conectada às mesmas RPCs de produção, com identidade sintética.
 set role turno_core_migrador_fixture;
-\ir ../migrations/20261216090000_diario_at.sql
-\ir ../migrations/20261216100000_diario_at_concorrencia.sql
-\ir ../migrations/20261216110000_diario_at_leitura_e_limites.sql
+\ir ../migrations/20261216500100_diario_at.sql
+\ir ../migrations/20261216500200_diario_at_concorrencia.sql
+\ir ../migrations/20261216500300_diario_at_leitura_e_limites.sql
 reset role;
 
 create function public.provar_abertura_diario_fixture(com_escala boolean) returns uuid

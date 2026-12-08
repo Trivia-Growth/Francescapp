@@ -117,6 +117,7 @@ describe('executor experimental de criação', () => {
     'limite_excedido',
     'configuracao_indisponivel',
     'pendencia_externa',
+    'repasse_cadastro_indisponivel',
   ])('não trata código não previsto como negativa definitiva: %s', async (codigo) => {
     await expect(
       executarCriacaoPacienteExperimental(
@@ -169,6 +170,35 @@ describe('executor experimental de criação', () => {
       message: 'Não foi possível processar o cadastro.',
     });
     expect(chamadas).toBe(1);
+  });
+  it('distingue bloqueio do repasse de indisponibilidade genérica no cadastro guiado', async () => {
+    const executar = (codigo: string) =>
+      executarCriacaoPacienteExperimental(
+        {
+          corpo: { ...casoNovo, cadastro_guiado: { conceder_acesso: true, prazo: '2026-12-20' } },
+          cabecalhos: { 'x-chave-idempotencia': 'chave-ficticia-123456' },
+        },
+        contexto,
+        {
+          cifra,
+          atestador,
+          idempotencia,
+          reserva,
+          rpc: {
+            async executar() {
+              return { ok: false, request_id: contexto.request_id, erro: { codigo } };
+            },
+          },
+        },
+      );
+    await expect(executar('repasse_cadastro_indisponivel')).resolves.toEqual({
+      ok: false,
+      request_id: contexto.request_id,
+      erro: { codigo: 'repasse_cadastro_indisponivel' },
+    });
+    await expect(executar('servico_indisponivel')).rejects.toMatchObject({
+      name: 'ResultadoCadastroIncerto',
+    });
   });
   it('distingue falha após chamada da RPC de falha anterior, sem repetir', async () => {
     const solicitacao = {

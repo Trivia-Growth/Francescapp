@@ -43,7 +43,11 @@ export async function executarCriacaoPacienteExperimental(
     );
     if (resultado.request_id !== requestId) throw new Error('Resposta incompatível.');
     if (!resultado.ok) {
+      const repasseIndisponivel =
+        resultado.erro.codigo === 'repasse_cadastro_indisponivel' &&
+        transporte.p_entrada.entrada.cadastro_guiado !== undefined;
       if (
+        !repasseIndisponivel &&
         ![
           'entrada_invalida',
           'sem_permissao',

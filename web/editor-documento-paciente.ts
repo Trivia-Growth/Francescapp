@@ -65,6 +65,7 @@ export function usarEditorDocumentoPaciente<T>(
   acessoPerdido: (erro: unknown) => void,
   alteracaoPendente: (pendente: boolean) => void,
   textos: TextosEditorDocumento,
+  aoSalvar?: (conteudo: T | null) => void,
 ): EditorDocumento<T> {
   const [consulta, definirConsulta] = useState<Consulta<T>>({ fase: 'carregando' });
   const [tentativaConsulta, definirTentativaConsulta] = useState(0);
@@ -152,6 +153,7 @@ export function usarEditorDocumentoPaciente<T>(
         definirConflitoVersao(false);
         definirAviso(textosAtuais.current.salvo);
       });
+      aoSalvar?.(salvo?.conteudo ?? null);
     } catch (erro: unknown) {
       if (descartarAcesso(erro)) return;
       if (resultadoIncerto(erro)) {
@@ -175,7 +177,7 @@ export function usarEditorDocumentoPaciente<T>(
         definirAviso(conflito ? textosAtuais.current.conflito : mensagemFalha(erro));
       });
     }
-  }, [pacienteId, definirPendente, descartarAcesso]);
+  }, [pacienteId, definirPendente, descartarAcesso, aoSalvar]);
 
   const enviarColetado = useCallback(
     (coletado: ColetaEditorDocumento<T>) => {
