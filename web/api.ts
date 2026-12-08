@@ -1247,7 +1247,7 @@ export class ClienteFFCM {
       rota === 'sessaoAtual' || rota === 'sessaoFamiliar'
         ? adotarSessaoAntecipada(url.pathname, headers.get('x-fluxo'))
         : undefined;
-    const buscar = () =>
+    const enviar = () =>
       buscarComVersaoFront(url, {
         method: contrato.metodo,
         headers,
@@ -1258,6 +1258,25 @@ export class ClienteFFCM {
         referrerPolicy: 'no-referrer',
         signal: sinal,
       });
+    const alteraCookies =
+      rota === 'entrarInterno' ||
+      rota === 'entrarTecnico' ||
+      rota === 'entrarFamiliar' ||
+      rota === 'renovarAcesso' ||
+      rota === 'sairSessao' ||
+      rota === 'sairFamiliar';
+    const buscar = () => {
+      if (!alteraCookies) return enviar();
+      if (!navigator.locks) {
+        // Compatibilidade de clientes sem a API. O servidor ainda valida o alvo e o orçamento.
+        return enviar();
+      }
+      return navigator.locks.request('ffcm-cookies-sessao', { signal: sinal }, () => {
+        conferirGeracao();
+        headers.set('x-ffcm-cookies-coordenados', '1');
+        return enviar();
+      });
+    };
     const escrita =
       contrato.metodo !== 'GET' &&
       rota !== 'listarCasos' &&

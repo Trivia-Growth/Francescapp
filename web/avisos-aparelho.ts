@@ -5,8 +5,7 @@ import type {
 import { PREFERENCIA_CONVITE_AVISOS } from './casca-offline.js';
 
 /** Item 36: avisos no aparelho por Web Push. Sem configurações no app: a pessoa só aceita o
- * convite (pedido de permissão do navegador) ou sai do aparelho. Quem quiser silenciar usa o
- * próprio celular. No iPhone, só existe com o app instalado na tela inicial (iOS 16.4+): fora
+ * convite pelo navegador. A entrega exige sessão vigente, e o aparelho controla a permissão. No iPhone, só existe com o app instalado na tela inicial (iOS 16.4+): fora
  * disso o navegador não oferece `PushManager`, e o convite simplesmente não aparece. */
 
 export type ServicoAvisosAparelho = (
@@ -166,32 +165,6 @@ export function dispensarConvite(ambiente: AmbienteAvisos = ambientePadrao()): v
   } catch {
     // Vale enquanto a página estiver aberta.
   }
-}
-
-/** Sair do aparelho desliga os avisos nele: retira a inscrição no servidor enquanto a sessão
- * ainda vale (com prazo curto, para não atrasar a saída) e cancela a inscrição no navegador.
- * Se o servidor não responder, o cancelamento local faz o serviço de push responder 410 no
- * próximo envio, e a inscrição sai do banco ali. */
-export async function sairDoAparelho(
-  servico: ServicoAvisosAparelho,
-  ambiente: AmbienteAvisos = ambientePadrao(),
-): Promise<void> {
-  if (!ambiente.notificacao) return;
-  const desligar = async () => {
-    const registro = await ambiente.registro(false).catch(() => undefined);
-    const inscricao = await registro?.pushManager?.getSubscription().catch(() => null);
-    if (!inscricao) return;
-    await servico(
-      { acao: 'remover', endpoint: inscricao.endpoint },
-      AbortSignal.timeout(2_500),
-    ).catch(() => undefined);
-    await inscricao.unsubscribe().catch(() => false);
-  };
-  // A saída nunca espera o push além de 3 s: encerrar a sessão vem primeiro.
-  await Promise.race([
-    desligar().catch(() => undefined),
-    new Promise<void>((resolver) => setTimeout(resolver, 3_000)),
-  ]);
 }
 
 const ROTA_AVISO = /^#(home|paciente\/[0-9a-f-]{36}\/[a-z-]{1,24}(\/[0-9a-f-]{36})?)$/;

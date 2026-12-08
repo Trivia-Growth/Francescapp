@@ -10,7 +10,7 @@ Levar ao aparelho da pessoa, fora do app, um aviso curto de que algo do seu perf
 
 **Fase de origem**: Evolução.
 
-O produto SHALL oferecer, a quem tem perfil Família, Profissional ou Administradora, um convite discreto para receber avisos no aparelho. O convite SHALL usar só o pedido de permissão do navegador e NÃO SHALL reaparecer neste navegador depois de recusado ou dispensado. O produto NÃO SHALL oferecer configuração de tipos nem de horários. Sair do aparelho SHALL desligar os avisos nele.
+O produto SHALL oferecer, a quem tem perfil Família, Profissional ou Administradora, um convite discreto para receber avisos no aparelho. O convite SHALL usar só o pedido de permissão do navegador e NÃO SHALL reaparecer neste navegador depois de recusado ou dispensado. O produto NÃO SHALL oferecer configuração de tipos nem de horários. A saída de uma sessão SHALL interromper a entrega ligada àquela sessão. A inscrição SHALL continuar disponível para sessões independentes vigentes associadas ao mesmo aparelho. Desligar os avisos pelo aparelho SHALL continuar possível.
 
 Os eventos SHALL ser fixos por perfil: Família — resposta da equipe a um relato seu, relatório do mês publicado, compromisso confirmado ou remarcado; Case Manager (inclusive a Administradora que é CM do caso, para aquele caso) — relato da família, caso que passou a pedir atenção, tarefa atribuída a ele; Profissional — tarefa atribuída a ele, turno aberto além da duração prevista e da tolerância gravadas no turno (um aviso por turno); Administradora — um resumo por dia dos casos que passaram a pedir atenção. O perfil Financeiro NÃO SHALL receber avisos.
 
@@ -37,6 +37,10 @@ Só SHALL receber quem, no momento do envio, tem a conta ativa, o perfil do tipo
 #### Scenario: Conta desativada
 - **WHEN** a conta é desativada
 - **THEN** todas as inscrições dela são removidas e a fila dela é descartada
+
+#### Scenario: Saída em uma de duas sessões associadas ao aparelho
+- **WHEN** duas sessões vigentes da mesma conta apresentaram o endpoint do aparelho e uma é encerrada
+- **THEN** a sessão encerrada deixa de autorizar entrega ou mudanças na inscrição, e o aparelho continua recebendo pela sessão que permanece vigente, inclusive após a varredura
 
 #### Scenario: Financeiro
 - **WHEN** a pessoa tem perfil Financeiro

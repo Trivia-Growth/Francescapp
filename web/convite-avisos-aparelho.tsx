@@ -22,7 +22,12 @@ export function ConviteAvisosAparelho({ servico }: { servico: ServicoAvisosApare
     const controle = new AbortController();
     situacaoConvite(servico, controle.signal).then(
       (situacao) => {
-        if (!controle.signal.aborted) definirEtapa(situacao);
+        if (!controle.signal.aborted)
+          definirEtapa((etapa) =>
+            etapa === 'ativando' || (etapa === 'ativado' && situacao === 'ligado')
+              ? etapa
+              : situacao,
+          );
       },
       () => {
         if (!controle.signal.aborted) definirEtapa('indisponivel');
@@ -87,27 +92,26 @@ export function ConviteAvisosAparelho({ servico }: { servico: ServicoAvisosApare
 }
 
 export type ControleConviteAvisos = {
-  /** Uma montagem por identidade de sessão. Financeiro não recebe nada e não é convidado. */
+  /** Preserva a montagem da mesma sessão, mas reconfere a inscrição a cada revalidação. */
   iniciar(chave: string, perfil: string, servico: ServicoAvisosAparelho): void;
   encerrar(): void;
 };
 
 export function criarControleConviteAvisos(destino: HTMLElement): ControleConviteAvisos {
   let raiz: Root | null = null;
-  let chaveAtual: string | null = null;
   return {
     iniciar(chave, perfil, servico) {
-      if (chave === chaveAtual) return;
-      chaveAtual = chave;
       raiz ??= createRoot(destino);
+      const servicoDaRevalidacao: ServicoAvisosAparelho = (pedido, sinal) => servico(pedido, sinal);
       flushSync(() =>
         raiz?.render(
-          perfil === 'financeiro' ? null : <ConviteAvisosAparelho key={chave} servico={servico} />,
+          perfil === 'financeiro' ? null : (
+            <ConviteAvisosAparelho key={chave} servico={servicoDaRevalidacao} />
+          ),
         ),
       );
     },
     encerrar() {
-      chaveAtual = null;
       if (raiz) flushSync(() => raiz?.render(null));
     },
   };

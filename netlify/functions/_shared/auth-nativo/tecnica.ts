@@ -72,9 +72,9 @@ export async function entrarTecnicaNativa(request: Request, fonte: FonteDeConfig
     const identidade = await contexto.cliente.auth.getUser();
     if (identidade.error || !identidade.data.user || identidade.data.user.id !== login.data.user.id)
       return erro('servico_indisponivel', 503);
-    const admissao = await contexto.cliente
-      .schema('api')
-      .rpc('admitir_sessao_nativa', { p_request_id: requestId });
+    if (!(await contexto.prepararCookiesDaSessao(identidade.data.user.id)))
+      return erro('servico_indisponivel', 503);
+    const admissao = await contexto.admitirSessao('equipe', requestId);
     if (admissao.error) return erro('servico_indisponivel', 503);
     const sessao = sessaoNativaSchema.safeParse(admissao.data);
     if (
@@ -83,8 +83,10 @@ export async function entrarTecnicaNativa(request: Request, fonte: FonteDeConfig
       sessao.data.usuario.id !== identidade.data.user.id
     )
       return erro('nao_autenticado', 401);
-    return contexto.responderSessaoNova(
+    return await contexto.responderSessaoNova(
       Response.json({ dados: sessao.data, request_id: requestId }, { headers }),
+      sessao.data,
+      requestId,
     );
   } catch {
     return erro('servico_indisponivel', 503);

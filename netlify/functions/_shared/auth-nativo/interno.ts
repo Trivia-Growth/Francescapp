@@ -44,9 +44,9 @@ export async function entrarInternoNativo(request: Request, fonte: FonteDeConfig
       !identidade.data.user.email_confirmed_at
     )
       return erro('nao_autenticado', 401);
-    const admissao = await contexto.cliente
-      .schema('api')
-      .rpc('admitir_sessao_interna_nativa', { p_request_id: requestId });
+    if (!(await contexto.prepararCookiesDaSessao(identidade.data.user.id)))
+      return erro('servico_indisponivel', 503);
+    const admissao = await contexto.admitirSessao('interna', requestId);
     if (admissao.error) return erro('servico_indisponivel', 503);
     const sessao = sessaoNativaSchema.safeParse(admissao.data);
     if (
@@ -56,11 +56,13 @@ export async function entrarInternoNativo(request: Request, fonte: FonteDeConfig
       request.signal.aborted
     )
       return erro('nao_autenticado', 401);
-    return contexto.responderSessaoNova(
+    return await contexto.responderSessaoNova(
       Response.json(
         { dados: sessao.data, request_id: requestId },
         { headers: cabecalhosAuthInterno },
       ),
+      sessao.data,
+      requestId,
     );
   } catch {
     return erro('servico_indisponivel', 503);
