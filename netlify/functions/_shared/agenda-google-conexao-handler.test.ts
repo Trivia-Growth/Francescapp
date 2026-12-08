@@ -1,5 +1,6 @@
 import { generateKeyPair, SignJWT } from 'jose';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { escoposEspelhoGoogle } from '../../../supabase/functions/_shared/agenda-google-oauth.ts';
 import { criarStateAgenda } from '../../../supabase/functions/_shared/agenda-google-state.ts';
 import { processarConexaoAgenda } from './agenda-google-conexao-handler.ts';
 import { criarCookieAgenda } from './agenda-google-cookie.ts';
@@ -28,9 +29,21 @@ afterEach(() => vi.unstubAllGlobals());
 async function chamarCallback(
   extras: Readonly<Record<string, string>> = {},
   dominioAssinado = dominio,
+  institucional?: { email: string; escopos?: readonly string[]; perdeSessao?: boolean },
 ) {
-  const cookie = criarCookieAgenda(new Uint8Array(32).fill(1));
-  const cookieEmitido = await cookie.emitir(state, identidade.sessaoId, null);
+  const cookie = criarCookieAgenda(new Uint8Array(32).fill(1), Boolean(institucional));
+  const escopos = institucional?.escopos ?? (institucional ? escoposEspelhoGoogle : [escopo]);
+  const autorizar = vi.fn(async (pedido: Request) =>
+    pedido.headers.get('x-sessao') === identidade.sessaoId
+      ? institucional
+        ? { usuarioId: identidade.usuarioId, sessaoId: identidade.sessaoId }
+        : identidade
+      : null,
+  );
+  if (institucional?.perdeSessao)
+    autorizar.mockResolvedValueOnce(identidade).mockResolvedValueOnce(null);
+  const stateDoFluxo = institucional ? `espelho_${state}` : state;
+  const cookieEmitido = await cookie.emitir(stateDoFluxo, identidade.sessaoId, null);
   const credenciais: string[] = [];
   const desafios = new Map<string, string>();
   const desafio = criarStateAgenda(new Uint8Array(32).fill(2), {
@@ -43,10 +56,10 @@ async function chamarCallback(
       return selado ? { selado, geracao: '1' } : null;
     },
   });
-  await desafio.registrar({ ...identidade, state, verificador, nonce });
+  await desafio.registrar({ ...identidade, state: stateDoFluxo, verificador, nonce });
 
   const idToken = await new SignJWT({
-    email: `profissional@${dominio}`,
+    email: institucional?.email ?? `profissional@${dominio}`,
     email_verified: true,
     hd: dominioAssinado,
     nonce,
@@ -63,14 +76,14 @@ async function chamarCallback(
       access_token: 'acesso-ficticio',
       refresh_token: 'refresh-ficticio',
       id_token: idToken,
-      scope: escopo,
+      scope: escopos.join(' '),
     }),
   );
   vi.stubGlobal('fetch', trocar);
 
   const url = new URL(oauth.redirectUri);
   url.search = new URLSearchParams({
-    state,
+    state: stateDoFluxo,
     iss: emissor,
     code: 'codigo-ficticio',
     scope: escopo,
@@ -84,12 +97,11 @@ async function chamarCallback(
     {
       origem,
       retorno: '/?agenda=conectada',
-      oauth,
+      oauth: institucional ? { ...oauth, escopos: escoposEspelhoGoogle } : oauth,
+      emailInstitucional: institucional ? `agenda@${dominio}` : undefined,
       state: desafio,
       cookie,
-      async autorizar(pedido) {
-        return pedido.headers.get('x-sessao') === identidade.sessaoId ? identidade : null;
-      },
+      autorizar,
       validacao: (nonceEsperado) => ({
         audienciaEsperada: oauth.clientId,
         dominioWorkspace: dominio,
@@ -127,6 +139,26 @@ describe('callback do consentimento Google Calendar', () => {
     const { resposta, credenciais, trocar } = await chamarCallback({}, 'outro.exemplo.test');
     expect(resposta.status).toBe(503);
     expect(trocar).toHaveBeenCalledOnce();
+    expect(credenciais).toEqual([]);
+  });
+});
+
+describe('consentimento institucional', () => {
+  it('aceita a conta institucional assinada sem exigir login Google da Administradora', async () => {
+    const { resposta, credenciais } = await chamarCallback({}, dominio, {
+      email: `agenda@${dominio}`,
+    });
+    expect(resposta.status).toBe(303);
+    expect(credenciais).toEqual(['refresh-ficticio']);
+  });
+
+  it.each([
+    { email: `outra@${dominio}` },
+    { email: `agenda@${dominio}`, escopos: [escopo] },
+    { email: `agenda@${dominio}`, perdeSessao: true },
+  ])('recusa conta, escopo ou sessão divergente', async (conta) => {
+    const { resposta, credenciais } = await chamarCallback({}, dominio, conta);
+    expect(resposta.status).toBe(503);
     expect(credenciais).toEqual([]);
   });
 });

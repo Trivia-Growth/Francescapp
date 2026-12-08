@@ -10,6 +10,8 @@ export type ConfiguracaoOAuthAgenda = Readonly<{
   clientId: string;
   clientSecret: string;
   redirectUri: string;
+  escopos?: readonly string[];
+  prefixoState?: 'espelho_';
 }>;
 
 export class ErroRefreshGoogleAusente extends Error {
@@ -20,6 +22,12 @@ export class ErroRefreshGoogleAusente extends Error {
 }
 
 const escopo = 'https://www.googleapis.com/auth/calendar.events';
+export const escoposEspelhoGoogle = [
+  'https://www.googleapis.com/auth/calendar.app.created',
+  'https://www.googleapis.com/auth/calendar.acls',
+  'https://www.googleapis.com/auth/calendar.calendarlist.readonly',
+] as const;
+
 const base64url = (bytes: Uint8Array) =>
   btoa(String.fromCharCode(...bytes))
     .replaceAll('+', '-')
@@ -42,7 +50,7 @@ function validarConfiguracao(config: ConfiguracaoOAuthAgenda): void {
 
 export async function iniciarConsentimentoAgenda(config: ConfiguracaoOAuthAgenda) {
   validarConfiguracao(config);
-  const state = base64url(crypto.getRandomValues(new Uint8Array(32)));
+  const state = (config.prefixoState ?? '') + base64url(crypto.getRandomValues(new Uint8Array(32)));
   const verificador = base64url(crypto.getRandomValues(new Uint8Array(32)));
   const nonce = base64url(crypto.getRandomValues(new Uint8Array(32)));
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verificador));
@@ -51,7 +59,7 @@ export async function iniciarConsentimentoAgenda(config: ConfiguracaoOAuthAgenda
     client_id: config.clientId,
     redirect_uri: config.redirectUri,
     response_type: 'code',
-    scope: `openid email ${escopo}`,
+    scope: ['openid', 'email', ...(config.escopos ?? [escopo])].join(' '),
     access_type: 'offline',
     // Reconexões precisam de novo refresh token; ausência continua falha fechada.
     prompt: 'consent',
@@ -69,8 +77,8 @@ export async function trocarCodigoAgenda(
   codigo: string,
   verificador: string,
   validacao: ConfiguracaoValidacaoIdTokenGoogle,
-  subjectEsperado: string,
-): Promise<Readonly<{ accessToken: string; refreshToken: string }>> {
+  contaEsperada: string | Readonly<{ email: string }>,
+): Promise<Readonly<{ accessToken: string; refreshToken: string; subject: string }>> {
   validarConfiguracao(config);
   if (!codigo || codigo.length > 4096 || !/^[A-Za-z0-9_-]{43}$/.test(verificador))
     throw new Error('Consentimento indisponível.');
@@ -103,20 +111,34 @@ export async function trocarCodigoAgenda(
       typeof dados.id_token !== 'string' ||
       !dados.id_token ||
       !('scope' in dados) ||
-      typeof dados.scope !== 'string' ||
-      !dados.scope.split(' ').includes(escopo)
+      typeof dados.scope !== 'string'
     )
       throw new Error();
-    if (validacao.audienciaEsperada !== config.clientId || !subjectEsperado) throw new Error();
+    const recebidos = new Set(dados.scope.split(' '));
+    if (
+      !(config.escopos ?? [escopo]).every((item) => recebidos.has(item)) ||
+      validacao.audienciaEsperada !== config.clientId ||
+      !contaEsperada
+    )
+      throw new Error();
     const identidade = await validarIdTokenGoogle(dados.id_token, validacao);
-    if (identidade.subject !== subjectEsperado) throw new Error();
+    if (
+      typeof contaEsperada === 'string'
+        ? identidade.subject !== contaEsperada
+        : identidade.email !== contaEsperada.email
+    )
+      throw new Error();
     if (
       !('refresh_token' in dados) ||
       typeof dados.refresh_token !== 'string' ||
       !dados.refresh_token
     )
       throw new ErroRefreshGoogleAusente();
-    return { accessToken: dados.access_token, refreshToken: dados.refresh_token };
+    return {
+      accessToken: dados.access_token,
+      refreshToken: dados.refresh_token,
+      subject: identidade.subject,
+    };
   } catch (erro) {
     if (erro instanceof ErroRefreshGoogleAusente) throw erro;
     throw new Error('Consentimento indisponível.');

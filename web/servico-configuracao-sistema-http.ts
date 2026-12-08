@@ -1,3 +1,8 @@
+import {
+  estadoAgendaEspelhoSchema,
+  type EstadoAgendaEspelho,
+} from '../packages/contracts/src/agenda-operacao.ts';
+import { z } from 'zod';
 import { contratosRotas } from '../packages/contracts/src/rotas.ts';
 import type {
   ConfiguracaoSistema,
@@ -15,6 +20,10 @@ type Identidade = { usuario_id: string; session_id: string };
 
 export type ServicoConfiguracaoSistema = {
   listar(): Promise<ConfiguracaoSistema[]>;
+  agendaInstitucional?: Readonly<{
+    consultar(sinal: AbortSignal): Promise<EstadoAgendaEspelho>;
+    conectar(): Promise<string>;
+  }>;
   gravar(entrada: {
     configuracao_chave: string;
     valor: ValorConfiguracao;
@@ -29,14 +38,7 @@ export function criarServicoConfiguracaoSistemaHttp(
 ): ServicoConfiguracaoSistema {
   const identidade = identidadeAtual();
   if (!identidade) throw new FalhaApi('nao_autenticado', 401);
-  const enviar = async (
-    rota:
-      | typeof contratosRotas.listarConfiguracaoSistema
-      | typeof contratosRotas.gravarConfiguracaoSistema,
-    entrada: unknown,
-    chave?: string,
-  ) => {
-    const corpo = rota.entrada.parse(entrada);
+  const cabecalhos = () => {
     const atual = identidadeAtual();
     if (
       !atual ||
@@ -66,6 +68,17 @@ export function criarServicoConfiguracaoSistemaHttp(
     )
       throw new FalhaApi('nao_autenticado', 401);
     headers.set('x-fluxo', fluxo);
+    return headers;
+  };
+  const enviar = async (
+    rota:
+      | typeof contratosRotas.listarConfiguracaoSistema
+      | typeof contratosRotas.gravarConfiguracaoSistema,
+    entrada: unknown,
+    chave?: string,
+  ) => {
+    const corpo = rota.entrada.parse(entrada);
+    const headers = cabecalhos();
     if (chave) headers.set('x-chave-idempotencia', uuidSchema.parse(chave));
     if (rota.metodo !== 'GET') headers.set('Content-Type', 'application/json');
     let resposta: Response;
@@ -105,7 +118,45 @@ export function criarServicoConfiguracaoSistemaHttp(
       throw new FalhaApi('servico_indisponivel');
     }
   };
+  const agendaInstitucional = async (metodo: 'GET' | 'POST', sinal?: AbortSignal) => {
+    const headers = cabecalhos();
+    headers.set('x-ffcm-agenda-institucional', '1');
+    if (metodo === 'POST') headers.set('Content-Type', 'application/json');
+    const resposta = await buscarProtegido(
+      metodo === 'POST' ? '/api/agenda/google/conectar' : '/api/agenda/google/conexao',
+      {
+        method: metodo,
+        headers,
+        body: metodo === 'POST' ? '{}' : undefined,
+        credentials: 'same-origin',
+        cache: 'no-store',
+        redirect: 'error',
+        referrerPolicy: 'no-referrer',
+        signal: AbortSignal.any([AbortSignal.timeout(20000), ...(sinal ? [sinal] : [])]),
+      },
+    );
+    cabecalhos(); // Impede seguir um consentimento aberto antes de trocar de sessão.
+    if (!resposta.ok) throw new Error('Conexão institucional indisponível.');
+    return (await resposta.json()) as unknown;
+  };
   return {
+    agendaInstitucional: {
+      consultar: async (sinal) =>
+        estadoAgendaEspelhoSchema.parse(await agendaInstitucional('GET', sinal)),
+      conectar: async () => {
+        const destino = new URL(
+          z.object({ url: z.string() }).parse(await agendaInstitucional('POST')).url,
+        );
+        if (
+          destino.origin !== 'https://accounts.google.com' ||
+          destino.username ||
+          destino.password ||
+          destino.pathname !== '/o/oauth2/v2/auth'
+        )
+          throw new Error('Destino indisponível.');
+        return destino.href;
+      },
+    },
     listar: async () =>
       (await enviar(contratosRotas.listarConfiguracaoSistema, {})) as ConfiguracaoSistema[],
     gravar: async (entrada) =>

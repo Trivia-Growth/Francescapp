@@ -1,3 +1,4 @@
+import type { EstadoAgendaEspelho } from '../packages/contracts/src/agenda-operacao.ts';
 import { BibliotecaModelosPlano } from './biblioteca-modelos-plano.js';
 import type { ClienteFFCM } from './api.js';
 import {
@@ -312,11 +313,101 @@ export function TelaConfiguracaoSistema({
                     await conciliar();
                   }}
                 />
+                {item.chave === 'ffcm.agenda_google.espelho_ativo' &&
+                servico.agendaInstitucional ? (
+                  <ConexaoAgendaInstitucional
+                    servico={servico.agendaInstitucional}
+                    habilitada={item.valor === true}
+                  />
+                ) : null}
               </li>
             ))}
           </ul>
         )}
       </MolduraTela>
+    </div>
+  );
+}
+
+function ConexaoAgendaInstitucional({
+  servico,
+  habilitada,
+}: {
+  servico: NonNullable<ServicoConfiguracaoSistema['agendaInstitucional']>;
+  habilitada: boolean;
+}) {
+  const [status, definirStatus] = useState('Consultando a conexão com o Google Agenda…');
+  const [resumo, definirResumo] = useState<EstadoAgendaEspelho | null>(null);
+  const [ocupada, definirOcupada] = useState(true);
+  useEffect(() => {
+    const controle = new AbortController();
+    void servico.consultar(controle.signal).then(
+      (atual) => {
+        if (controle.signal.aborted) return;
+        definirResumo(atual);
+        definirStatus(
+          atual.conectada
+            ? 'Consentimento da agenda@ registrado.'
+            : 'Conta institucional ainda desconectada.',
+        );
+
+        definirOcupada(false);
+      },
+      () => {
+        if (controle.signal.aborted) return;
+        definirStatus(
+          'Não foi possível consultar a conexão. Recarregue os ajustes ou tente conectar a conta.',
+        );
+        definirOcupada(false);
+      },
+    );
+    return () => controle.abort();
+  }, [servico]);
+
+  async function conectar() {
+    definirOcupada(true);
+    definirStatus('Abrindo o consentimento do Google…');
+    try {
+      window.location.assign(await servico.conectar());
+    } catch {
+      definirStatus('Não foi possível abrir o consentimento. Tente novamente.');
+      definirOcupada(false);
+    }
+  }
+
+  const instante = resumo?.mais_antiga_em ? instanteLegivel(resumo.mais_antiga_em) : null;
+  const despacho = resumo?.despacho;
+  const momentoDespacho = resumo?.despacho_em ? instanteLegivel(resumo.despacho_em) : null;
+  const mensagens: Record<NonNullable<EstadoAgendaEspelho['despacho']>, string> = {
+    aguardando_edge: 'Aguardando o primeiro processamento.',
+    ok: 'Último despacho confirmado.',
+    falhas_na_fila: 'O último despacho encontrou itens pendentes de retentativa.',
+    refresh_falhou: 'A autorização da agenda@ precisa ser conferida.',
+    edge_falhou: 'O serviço de sincronização falhou.',
+    cron_sem_configuracao: 'O agendamento precisa de configuração.',
+    cron_falhou: 'O agendamento falhou.',
+    transporte_falhou: 'O agendamento não recebeu confirmação do serviço.',
+    sem_credencial: 'A credencial da agenda@ está indisponível.',
+  };
+  return (
+    <div className="grid justify-items-start gap-2 px-4 pb-4">
+      <output>{status}</output>
+      {instante && resumo ? (
+        <p>
+          {resumo.pendentes} suspensões ou reconciliações pendentes. A mais antiga começou em{' '}
+          {instante}.
+        </p>
+      ) : null}
+      {despacho ? (
+        <p>
+          {mensagens[despacho]} {momentoDespacho ? `Registrado em ${momentoDespacho}.` : null}
+        </p>
+      ) : null}
+      {habilitada ? (
+        <Botao disabled={ocupada} aoAtivar={() => void conectar()}>
+          {resumo?.conectada ? 'Renovar conexão da agenda@' : 'Conectar agenda@'}
+        </Botao>
+      ) : null}
     </div>
   );
 }
