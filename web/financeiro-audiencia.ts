@@ -1,3 +1,5 @@
+import { exigeNovoAcesso, resultadoIncerto } from './api.js';
+
 /** Cache por sessão da sondagem de audiência financeira.
  *
  * Existe por um motivo de apresentação, não de autorização: a marca financeira mora na
@@ -18,9 +20,9 @@ export function criarAudienciaFinanceira(consultar: () => Promise<boolean>, aoMu
     permitidaPara(sessionId: string): boolean {
       return permitida && sessaoSondada === sessionId;
     },
-    /** Dispara a sondagem para esta sessão, uma vez por sessão. Com `renovar`, pergunta de
-     * novo na mesma sessão (revalidação com o Financeiro aberto): a audiência atual vale até
-     * a resposta chegar, e uma resposta negativa ou uma falha a revogam e avisam. */
+    /** Dispara a sondagem uma vez por sessão, com nova tentativa na próxima revalidação
+     * após falha transitória. Com `renovar` (Financeiro aberto), a audiência atual vale até
+     * a resposta chegar. Negativa ou falha fecham a área. */
     sondar(sessao: { session_id: string; perfil: string }, renovar = false): void {
       const mesma = sessaoSondada === sessao.session_id;
       if (mesma && !renovar) return;
@@ -40,9 +42,10 @@ export function criarAudienciaFinanceira(consultar: () => Promise<boolean>, aoMu
           permitida = resposta === true;
           aoMudar();
         })
-        .catch(() => {
+        .catch((erro: unknown) => {
           if (pedido !== minha) return;
           permitida = false;
+          if (resultadoIncerto(erro) && !exigeNovoAcesso(erro)) sessaoSondada = null;
           aoMudar();
         });
     },
