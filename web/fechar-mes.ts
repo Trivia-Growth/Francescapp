@@ -173,9 +173,16 @@ export function situacoes(
   const parcial: Omit<Record<IdPasso, Situacao>, 'resumo'> = {
     cobrancas: de(dados.extrato, (e) => {
       const n = falta(e).mensalidades.length;
+      // Caderno v2, FIN-02: mês sem contrato dizia "Mensalidades lançadas" junto de "Nenhuma
+      // família com contrato".
       return n
         ? { tipo: 'falta', texto: `Falta lançar ${plural(n, 'mensalidade', 'mensalidades')}` }
-        : { tipo: 'pronto', texto: 'Mensalidades lançadas' };
+        : {
+            tipo: 'pronto',
+            texto: e.casos.some((c) => c.contrato)
+              ? 'Mensalidades lançadas'
+              : 'Nenhuma mensalidade a lançar',
+          };
     }),
     recebimentos: de(dados.extrato, (e) => {
       const pendentes = falta(e).aReceber;

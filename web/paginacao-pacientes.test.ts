@@ -134,7 +134,7 @@ it.each([422, 503])('recupera navegação após falha %s na página seguinte', a
   (await casos.findByRole('button', { name: 'Próxima' })).click();
   const erro = await casos.findByText('Não foi possível consultar os casos.');
   expect(cursores).toEqual([null, 'cursor-ficticio']);
-  expect(casos.queryByText('Nenhuma pessoa nesta página.')).toBeNull();
+  expect(casos.queryByText('Nenhum caso nesta página.')).toBeNull();
   const tentarNovamente = within(erro.closest('.francescato-estado') as HTMLElement).getByRole(
     'button',
     { name: 'Tentar novamente' },
@@ -204,7 +204,7 @@ it('conserva página vazia confirmada, cursor e recuperação acessível após 5
     await usuario.keyboard('{Enter}');
     const erro = await casos.findByText('Não foi possível consultar os casos.');
     expect(paginacao().getByText('Página 1')).toBeDefined();
-    expect(casos.getByText('Nenhuma pessoa nesta página.')).toBeDefined();
+    expect(casos.getByText('Nenhum caso nesta página.')).toBeDefined();
     expect(anterior().getAttribute('aria-disabled')).toBe('true');
     expect(proxima().getAttribute('aria-disabled')).toBe('false');
     expect(document.activeElement).toBe(anterior());
@@ -231,7 +231,7 @@ it('conserva página vazia confirmada, cursor e recuperação acessível após 5
   await vi.waitFor(() => expect(resolverRecuperacao).toBeDefined());
   expect(document.activeElement).toBe(casos.getByRole('heading', { name: 'Casos', exact: true }));
   expect(casos.getByText(/Atualizando casos/)).toBeDefined();
-  expect(casos.getByText('Nenhuma pessoa nesta página.')).toBeDefined();
+  expect(casos.getByText('Nenhum caso nesta página.')).toBeDefined();
 
   resolverRecuperacao(
     envelope({

@@ -141,5 +141,7 @@ nesse commit. A integração com `ebbd834e` incorporou o PR #330 e renumerou as
 migrações do Diário para `20261216500100`, `20261216500200` e `20261216500300`,
 entre a migração do #330 e a reservada pelo PR #329.
 O SQL permanece idêntico e a suíte da ficha aponta para os novos nomes. O
-resultado das novas provas e da CI será registrado no PR para o merge pela
+PR #322 entrou pela `main` em `e4cae840`, incluindo o teste de data do Diário
+com relógio fixo. As duas integrações foram automáticas. O resultado das novas
+provas e da CI será registrado no PR para o merge pela
 coordenação. Nenhuma operação em produção.

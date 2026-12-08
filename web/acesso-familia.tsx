@@ -351,7 +351,7 @@ export function TelaAcessoFamilia({
             rotulo="E-mail da conta da família"
             placeholder="helena@exemplo.test"
             dicaContextual="emailFamilia"
-            dica="Crie a conta com o perfil Família em Administração › Acessos."
+            dica="A conta da família é criada em Dar acesso a alguém (Administração ou Meus casos)."
             autoComplete="off"
             inputMode="email"
             required

@@ -296,7 +296,7 @@ async function pesquisa({ pagina, area, linhas, pedidos, consultas, foto, marcar
   await expect(campo).toHaveValue(termoForaDaPrimeiraPagina);
   await campo.fill('Pessoa fictícia ausente');
   await campo.press('Enter');
-  await expect(area.getByText('Nenhuma pessoa nesta página para a busca aplicada.')).toBeVisible();
+  await expect(area.getByText('Nenhum caso nesta página para a busca aplicada.')).toBeVisible();
   await expect(linhas).toHaveCount(0);
 }
 
@@ -474,7 +474,7 @@ async function recusaLista({ area, pagina, linhas, pedidos, cenario, ir }, statu
   } else {
     await expect(erroLista(area)).toBeVisible();
     await expect(linhas).toHaveCount(0);
-    await expect(area.getByText(/^Nenhuma pessoa nesta página/)).toBeHidden();
+    await expect(area.getByText(/^Nenhum caso nesta página/)).toBeHidden();
     await area.locator('[data-acao="tentar-carteira"]').click();
     await expect(linhas).toHaveCount(20);
     assert.equal(rotasRicas(pedidos).at(-1).status, 200);

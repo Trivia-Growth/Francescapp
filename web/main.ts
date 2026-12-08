@@ -6390,11 +6390,14 @@ async function abrirFichaPelaRota(): Promise<void> {
     // Tome posse da leitura da Home antes de desmontá-la, quando a lista é a fonte.
     const rotaDoGuia = perfil === 'profissional' && secaoDoCadastroGuiado(rota.secao);
     const primeira = emMemoria || podeLerEdicao || rotaDoGuia ? undefined : lerCarteira({}, signal);
+    // Só com a lista lida dá para dizer que o caso não está nela (revisão do PR #322).
+    let listaLida = false;
     const localizarNaCarteira = async (pedido?: Promise<PaginaDaCarteira>) => {
       const paginaInicial = await (pedido ?? lerCarteira({}, signal)).catch((erro: unknown) => {
         if (perfil === 'profissional' || exigeNovoAcesso(erro) || signal.aborted) throw erro;
         return undefined;
       });
+      if (paginaInicial) listaLida = true;
       return paginaInicial?.itens.find((item) => item.id === rota.id);
     };
     fecharHome();
@@ -6439,7 +6442,9 @@ async function abrirFichaPelaRota(): Promise<void> {
         'workspace-feedback',
         rotaDoGuia
           ? ACESSO_NEGADO_SECAO
-          : 'Não foi possível reabrir a ficha. Escolha o caso na lista.',
+          : listaLida
+            ? 'Este caso não aparece na sua lista de casos. Escolha o caso na lista.'
+            : 'Não foi possível reabrir a ficha. Escolha o caso na lista.',
         'error',
       );
       return;
@@ -6856,9 +6861,16 @@ async function cadastrar(evento: SubmitEvent): Promise<void> {
     invalidarLeiturasCarteira();
     atualizarResumoCarteira();
     aviso('create-feedback', 'Caso cadastrado.', 'success');
+    // Caderno v2, ADM-05: o diálogo ficava aberto e vazio depois de cadastrar. Fecha e o
+    // aviso de sucesso fica na lista; o foco volta a quem abriu o diálogo.
+    const dialogoCadastro = elemento<HTMLDialogElement>('cadastro-dialogo');
+    if (dialogoCadastro.open) {
+      dialogoCadastro.close();
+      // O sucesso fica na lista; o diálogo reabre limpo (revisão do #327).
+      aviso('create-feedback', '');
+    }
     void consultarCadastro();
     if (pedido.entrada.cadastro_guiado) {
-      elemento<HTMLDialogElement>('cadastro-dialogo').close();
       abrirFicha({ ...criado, situacao: pedido.entrada.situacao }, 'visao', true);
       aviso(
         'workspace-feedback',
