@@ -13,6 +13,12 @@ import {
 } from '../packages/contracts/src/tela-ficha.js';
 import { caminhoRedeFamilia, redeFamiliaSchema } from '../packages/contracts/src/rede-cuidado.js';
 import {
+  caminhoPreAnamneseCm,
+  pedidoPreAnamneseCmSchema,
+  respostaPreAnamneseCmSchema,
+  type PedidoPreAnamneseCm,
+} from '../packages/contracts/src/pre-anamnese.js';
+import {
   caminhoContatoCoordenacao,
   entradaContatoSchema,
   reciboContatoSchema,
@@ -727,6 +733,12 @@ const rotas = {
     saida: anamneseSchema.nullable(),
   },
   salvarAnamnese: contratosRotas.salvarAnamnese,
+  preAnamneseCm: {
+    metodo: 'POST',
+    caminho: caminhoPreAnamneseCm,
+    entrada: pedidoPreAnamneseCmSchema,
+    saida: respostaPreAnamneseCmSchema,
+  },
   criarPaciente: contratosRotas.criarPaciente,
   sairSessao: contratosRotas.sairSessao,
   consultarBarreiraContato: {
@@ -2095,6 +2107,15 @@ export class ClienteFFCM {
       antesVersao === undefined ? {} : { antes_versao: antesVersao },
       { protegido: true, pacienteId },
     );
+  }
+
+  operarPreAnamnese(pacienteId: string, entrada: PedidoPreAnamneseCm, sinal?: AbortSignal) {
+    return this.#enviar('preAnamneseCm', entrada, {
+      protegido: true,
+      pacienteId,
+      sinal,
+      ...(entrada.acao === 'revisar' ? { chave: crypto.randomUUID() } : {}),
+    });
   }
 
   salvarAnamnese(

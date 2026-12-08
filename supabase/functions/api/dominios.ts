@@ -252,6 +252,7 @@ export const dominiosDaApi: CatalogoDeDominios = Object.freeze({
     ),
   // Lote 5
   anamnese: async () => (await import('../anamnese/rota.ts')).atender,
+  'pre-anamnese': async (fonte) => (await import('./pre-anamnese.ts')).criarRotaPreAnamnese(fonte),
   diario: async () => (await import('../diario/rota.ts')).atender,
   documentos: async () => (await import('../documentos/rota.ts')).atender,
   'linha-tempo': async () => (await import('../linha-tempo/rota.ts')).atender,

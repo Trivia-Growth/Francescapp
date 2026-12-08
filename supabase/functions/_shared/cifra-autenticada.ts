@@ -528,6 +528,7 @@ function aadCanonico(aad: AadCifra): Uint8Array {
     typeof aad === 'object' &&
     aad !== null &&
     (aad.tabela === 'cadastro.anamnese_versao' ||
+      aad.tabela === 'cadastro.pre_anamnese_link' ||
       aad.tabela === 'cadastro.saude_versao' ||
       aad.tabela === 'cadastro.contexto_cuidado_versao' ||
       aad.tabela === 'cadastro.rede_cuidado_versao' ||

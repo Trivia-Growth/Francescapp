@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { exigeNovoAcesso, mensagemFalha } from './api.js';
 import {
   PASSOS_CADASTRO,
+  passoPreAnamnese,
   secaoDoPassoCadastro,
   type EstadoPassoCadastro,
   type PassoCadastro,
@@ -10,6 +11,36 @@ import {
 import { Botao, classesBotao } from './componentes/ui/botao.js';
 import { EstadoErro } from './componentes/ui/estado-erro.js';
 import { hashFicha } from './ficha-paciente.js';
+
+export function PassoPreAnamneseGuia({
+  navegar,
+  children,
+}: {
+  navegar: (secao: string) => void;
+  children?: ReactNode;
+}) {
+  const titulo = useRef<HTMLHeadingElement>(null);
+  useLayoutEffect(() => titulo.current?.focus(), []);
+  return (
+    <section aria-labelledby="guia-pre-anamnese-titulo" className="grid min-w-0 gap-sistema-4">
+      <h2 id="guia-pre-anamnese-titulo" ref={titulo} tabIndex={-1} className="m-0 text-secao">
+        Pré-anamnese (opcional)
+      </h2>
+      {children}
+      <div className="flex flex-wrap gap-sistema-2">
+        <Botao peso="secundario" aoAtivar={() => navegar(secaoDoPassoCadastro('consentimentos'))}>
+          Passo anterior
+        </Botao>
+        <Botao peso="principal" aoAtivar={() => navegar(secaoDoPassoCadastro('historia'))}>
+          Continuar para Anamnese
+        </Botao>
+        <Botao peso="discreto" aoAtivar={() => navegar('visao')}>
+          Sair e continuar depois
+        </Botao>
+      </div>
+    </section>
+  );
+}
 
 const instrucoes: Record<PassoCadastro, { dica: string; exemplo?: string }> = {
   identificacao: {
@@ -164,11 +195,13 @@ export function PainelCadastroGuiado({
   aoRecusar,
   navegar,
   criarObjetivo,
+  segueParaPreAnamnese,
   children,
 }: Omit<PropsProgresso, 'pacienteId'> & {
   passo?: PassoCadastro;
   navegar: (secao: string) => void;
   criarObjetivo: () => void;
+  segueParaPreAnamnese?: boolean;
   children?: ReactNode;
 }) {
   const { leitura, tentarNovamente } = usarProgresso(ler, false, aoRecusar);
@@ -250,7 +283,12 @@ export function PainelCadastroGuiado({
           </Botao>
         ) : null}
         {atual && seguinte ? (
-          <Botao peso="secundario" aoAtivar={() => navegar(secaoDoPassoCadastro(seguinte.id))}>
+          <Botao
+            peso="secundario"
+            aoAtivar={() =>
+              navegar(secaoDoPassoCadastro(segueParaPreAnamnese ? passoPreAnamnese : seguinte.id))
+            }
+          >
             {progresso?.passos[atual.id] === 'concluido' ? 'Continuar' : 'Pular por agora'}
           </Botao>
         ) : null}

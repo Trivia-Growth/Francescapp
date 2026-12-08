@@ -1,5 +1,6 @@
 import { configurarDependenciasEdge } from '../_shared/edge/dependencias-edge.ts';
 import { listaConfigurada } from '../../../netlify/functions/_shared/configuracao-servidor.ts';
+import { anamneseAtiva } from '../../../netlify/functions/_shared/disponibilidade-anamnese.ts';
 import { criarEntradaAnamneseNativa } from '../../../netlify/functions/_shared/entrada-anamnese-nativa.ts';
 import { decidirServicoAtivo, interruptorDeAmbiente } from '../_shared/edge/ambiente-isolate.ts';
 import { cabecalhosErroEdge, respostaDeErroEdge } from '../_shared/edge/erro-edge.ts';
@@ -34,7 +35,7 @@ export async function atender(
   }
   // Interruptores da tela, com o ambiente como padrão. Não são autorização.
   const [ativa, historico] = await Promise.all([
-    decidirServicoAtivo(dependencias.pool, 'ffcm.anamnese.ativa', fonte, 'FFCM_ANAMNESE_ATIVADA'),
+    anamneseAtiva(dependencias.pool, fonte),
     decidirServicoAtivo(
       dependencias.pool,
       'ffcm.anamnese.historico_ativo',

@@ -52,6 +52,23 @@ describe('composição interna da anamnese', () => {
     expect(mocks.cofre).not.toHaveBeenCalled();
   });
 
+  it('recusa incorporar pré-anamnese pelo executor comum', async () => {
+    const resultado = await comporAnamneseNativa(
+      new Request('https://app.example.test/', {
+        headers: { 'x-sessao': sessao, origin: 'https://app.example.test' },
+      }),
+      {
+        operacao: 'incorporar_pre_anamnese',
+        paciente_id: paciente,
+        versao_esperada: 0,
+        secoes: [],
+      },
+      dependencias,
+    );
+    expect(resultado).toMatchObject({ ok: false, erro: { codigo: 'servico_indisponivel' } });
+    expect(mocks.operar).not.toHaveBeenCalled();
+  });
+
   it('usa cliente da sessão na RPC e, na leitura, autentica uma vez só', async () => {
     const rede = vi.fn(async (input: RequestInfo | URL) => {
       const caminho = new URL(String(input)).pathname;
@@ -68,7 +85,9 @@ describe('composição interna da anamnese', () => {
     mocks.cofre.mockResolvedValue({ cifra: {}, atestador: {} });
     mocks.operar.mockImplementation(async (pedido, _comando, portas) => {
       expect((await portas.autorizar(pedido)).estado).toBe('autorizado');
-      await portas.executar(pedido, { p_transporte: {} });
+      await portas.executar(pedido, {
+        p_transporte: { entrada: {}, entrada_canonica: '{}', dados_canonicos: '{}' },
+      });
       expect((await portas.revalidar(pedido)).estado).toBe('autorizado');
       return { ok: true, dados: null, request_id: crypto.randomUUID() };
     });

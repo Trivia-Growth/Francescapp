@@ -1,6 +1,7 @@
 import { criarErroPublicoSemCampos } from '../../packages/contracts/src/erros.ts';
 import { configurarDependenciasNativas } from './_shared/configurar-dependencias-nativas.ts';
 import { listaConfigurada, servicoAtivo } from './_shared/configuracao-servidor.ts';
+import { anamneseAtiva } from './_shared/disponibilidade-anamnese.ts';
 import { criarEntradaAnamneseNativa } from './_shared/entrada-anamnese-nativa.ts';
 
 let entrada: ReturnType<typeof criarEntradaAnamneseNativa> | undefined;
@@ -30,11 +31,7 @@ export default async function anamnese(request: Request): Promise<Response> {
   // o banco não responde. Não são autorização: a rota segue validando sessão, concessão e
   // atestado no banco. O histórico depende da anamnese estar ligada, como já dependia.
   const [ativa, historico] = await Promise.all([
-    servicoAtivo(
-      dependencias.pool,
-      'ffcm.anamnese.ativa',
-      process.env.FFCM_ANAMNESE_ATIVADA === 'true',
-    ),
+    anamneseAtiva(dependencias.pool, process.env),
     servicoAtivo(
       dependencias.pool,
       'ffcm.anamnese.historico_ativo',

@@ -93,6 +93,11 @@ const metadadosAadAnamneseSchema = z
   })
   .strict();
 
+const metadadosAadPreAnamneseSchema = metadadosAadAnamneseSchema.extend({
+  tabela: z.literal('cadastro.pre_anamnese_link'),
+  versao: z.literal(1),
+});
+
 const metadadosAadPlanoSchema = z
   .object({
     tabela: z.literal('cadastro.objetivo_cuidado_versao'),
@@ -540,6 +545,7 @@ export const metadadosAadSchema = z.union([
   metadadosAadAcessoPacienteSchema,
   metadadosAadSessaoSchema,
   metadadosAadAnamneseSchema,
+  metadadosAadPreAnamneseSchema,
   metadadosAadPlanoSchema,
   metadadosAadTarefaSchema,
   metadadosAadDiarioSchema,

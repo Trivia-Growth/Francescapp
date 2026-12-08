@@ -129,6 +129,14 @@ function workerPorBuild(): Plugin {
  * entender JSX e a compilar as utilitárias. */
 export default defineConfig({
   plugins: [react(), tailwind(), cspDeDesenvolvimento(), aberturaAntecipada(), workerPorBuild()],
+  build: {
+    rollupOptions: {
+      input: {
+        app: fileURLToPath(new URL('./index.html', import.meta.url)),
+        preAnamnese: fileURLToPath(new URL('./pre-anamnese/index.html', import.meta.url)),
+      },
+    },
+  },
   define: { __FFCM_VERSAO_FRONT__: '1' },
   // `zod` passa por `zod-configurado.ts`, que liga `jitless` antes de qualquer contrato existir.
   resolve: {

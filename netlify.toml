@@ -20,6 +20,13 @@
     Content-Security-Policy = "frame-ancestors 'none'"
 
 [[headers]]
+  for = "/pre-anamnese/*"
+  [headers.values]
+    Cache-Control = "no-store"
+    Content-Security-Policy = "frame-ancestors 'none'"
+    Referrer-Policy = "no-referrer"
+
+[[headers]]
   for = "/*"
   [headers.values]
     X-Frame-Options = "DENY"
@@ -645,6 +652,18 @@
   force = true
   signed = "NETLIFY_ASSINATURA_PREFIXO_1A5AAB6D08CF292E7F191CB7"
   headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/anamnese/pre-anamnese"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/anamnese/pre-anamnese"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_PREFIXO_476BF7F12598ED9EE7D0932B"
+  headers = { x-region = "sa-east-1" }
+  [redirects.rate_limit]
+    window_limit = 20
+    window_size = 60
+    aggregate_by = ["ip", "domain"]
 
 [[redirects]]
   from = "/api/anamnese/*"

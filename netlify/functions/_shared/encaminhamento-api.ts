@@ -1,4 +1,8 @@
 import { caminhoAvisosAparelho } from '../../../packages/contracts/src/avisos-aparelho.ts';
+import {
+  caminhoPreAnamneseCm,
+  caminhoPreAnamnesePublica,
+} from '../../../packages/contracts/src/pre-anamnese.ts';
 import { caminhoContatoCoordenacao } from '../../../packages/contracts/src/contato-coordenacao.ts';
 import { caminhoComplexidadeCaso } from '../../../packages/contracts/src/complexidade-caso.ts';
 import {
@@ -66,6 +70,7 @@ export const dominiosExclusivosDaApi: readonly string[] = [
   'meus-casos',
   'modelos-plano',
   'operacao',
+  'pre-anamnese',
   'progresso-objetivos',
   'rede-familia',
   'relatorio-mensal',
@@ -159,6 +164,14 @@ export function regraNetlify(
     '  force = true',
     `  signed = "${variavelAssinaturaDoPrefixo(regra.funcao, regra.prefixo)}"`,
     `  headers = { x-region = "${regiaoEdge}" }`,
+    ...(regra.de === caminhoPreAnamnesePublica
+      ? [
+          '  [redirects.rate_limit]',
+          '    window_limit = 20',
+          '    window_size = 60',
+          '    aggregate_by = ["ip", "domain"]',
+        ]
+      : []),
   ].join('\n');
 }
 
@@ -229,6 +242,9 @@ export function regrasNetlify(
     const doPrefixo = tabela.filter((outra) => prefixoDaAssinatura(outra.padrao) === prefixo);
     const exata = doPrefixo.find((outra) => outra.padrao === prefixo);
     if (exata) regras.push(regraExplicita(exata));
+    // A regra pública tem limite próprio e prevalece sobre o curinga da Anamnese.
+    const formularioExterno = doPrefixo.find((outra) => outra.padrao === caminhoPreAnamnesePublica);
+    if (formularioExterno) regras.push(regraExplicita(formularioExterno));
     if (
       prefixosReservadosDaApi.includes(prefixo) ||
       doPrefixo.some((outra) => outra.padrao !== prefixo)
@@ -491,6 +507,8 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
     destino: 'api',
   },
   { padrao: '/api/anamnese/historico/disponibilidade', funcao: 'anamnese', destino: 'api' },
+  { padrao: caminhoPreAnamnesePublica, funcao: 'pre-anamnese', destino: 'api' },
+  { padrao: caminhoPreAnamneseCm, funcao: 'pre-anamnese', destino: 'api' },
   { padrao: '/api/pacientes/:paciente_id/diario', funcao: 'diario', destino: 'api' },
   { padrao: '/api/diario/disponibilidade', funcao: 'diario', destino: 'api' },
   { padrao: '/api/pacientes/:paciente_id/saude', funcao: 'saude', destino: 'api' },

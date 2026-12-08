@@ -2,7 +2,11 @@ import {
   validarSecoesAnamnese,
   consultarHistoricoAnamneseSchema,
   respostaAnamnesePrivadaSchema,
+  salvarAnamneseSchema,
+  secoesAnamneseSchema,
+  type SecaoAnamnese,
 } from '../../../packages/contracts/src/anamnese.ts';
+import { secaoDePreAnamnese } from '../../../packages/contracts/src/pre-anamnese.ts';
 import {
   campoCifradoSchema,
   dadosAtestadoSchema,
@@ -26,7 +30,14 @@ type Autorizacao =
 type Comando =
   | { operacao: 'ler'; paciente_id: string }
   | { operacao: 'historico'; paciente_id: string; antes_versao?: number }
-  | { operacao: 'gravar'; paciente_id: string; versao_esperada: number; secoes: unknown };
+  | {
+      operacao: 'gravar' | 'incorporar_pre_anamnese';
+      paciente_id: string;
+      versao_esperada: number;
+      secoes: unknown;
+    };
+
+const incorporarPreAnamneseSchema = salvarAnamneseSchema.extend({ secoes: secoesAnamneseSchema });
 /** Composição interna, sem rota ou privilégio de banco. A execução deve usar o
  * contexto autenticado da mesma requisição; autorização e auditoria são do banco. */
 /** Decifra e valida uma versão da anamnese. Também usada pela tela da ficha. */
@@ -46,6 +57,26 @@ export async function abrirAnamnese(
   };
   const conteudo = await cifra.decifrar(registro.conteudo, aad);
   return { versao: registro.versao, secoes: validarSecoesAnamnese(JSON.parse(conteudo)) };
+}
+
+function preservarOrigem(editada: SecaoAnamnese, anterior: SecaoAnamnese): SecaoAnamnese {
+  const respostas = new Map(anterior.respostas.map((resposta) => [resposta.campo, resposta]));
+  return {
+    ...editada,
+    respostas: editada.respostas.map((resposta) => {
+      const original = respostas.get(resposta.campo);
+      if (
+        resposta.estado === 'informado' &&
+        original?.estado === 'informado' &&
+        original.origem_pre_anamnese &&
+        resposta.valor === original.valor &&
+        resposta.fonte === original.fonte &&
+        resposta.data === original.data
+      )
+        return { ...resposta, origem_pre_anamnese: original.origem_pre_anamnese };
+      return resposta;
+    }),
+  };
 }
 
 export async function operarAnamneseNativa(
@@ -98,11 +129,10 @@ export async function operarAnamneseNativa(
   try {
     if (request.signal.aborted) return erro('servico_indisponivel');
     const paciente = uuidSchema.safeParse(comando.paciente_id);
+    const gravar = comando.operacao === 'gravar' || comando.operacao === 'incorporar_pre_anamnese';
     if (
       !paciente.success ||
-      (comando.operacao !== 'ler' &&
-        comando.operacao !== 'gravar' &&
-        comando.operacao !== 'historico')
+      (!gravar && comando.operacao !== 'ler' && comando.operacao !== 'historico')
     )
       return erro('entrada_invalida');
     const pacienteId = paciente.data.toLowerCase();
@@ -113,21 +143,18 @@ export async function operarAnamneseNativa(
       return erro('entrada_invalida');
     let secoes: ReturnType<typeof validarSecoesAnamnese> | undefined;
     let chaveIdempotencia: string | undefined;
-    if (comando.operacao === 'gravar') {
+    if (gravar) {
       const chave = chaveIdempotenciaSchema.safeParse(request.headers.get('x-chave-idempotencia'));
       if (!chave.success) return erro('entrada_invalida');
       chaveIdempotencia = chave.data;
-      if (
-        !Number.isInteger(comando.versao_esperada) ||
-        comando.versao_esperada < 0 ||
-        comando.versao_esperada >= 2147483647
-      )
-        return erro('entrada_invalida');
-      try {
-        secoes = validarSecoesAnamnese(comando.secoes);
-      } catch {
-        return erro('entrada_invalida');
-      }
+      const esquema =
+        comando.operacao === 'gravar' ? salvarAnamneseSchema : incorporarPreAnamneseSchema;
+      const edicao = esquema.safeParse({
+        versao_esperada: comando.versao_esperada,
+        secoes: comando.secoes,
+      });
+      if (!edicao.success) return erro('entrada_invalida');
+      secoes = edicao.data.secoes;
       if (new TextEncoder().encode(JSON.stringify(secoes)).length > 24_000)
         return erro('entrada_invalida');
     }
@@ -140,10 +167,53 @@ export async function operarAnamneseNativa(
     };
     if (request.headers.get('x-sessao')?.toLowerCase() !== identidade.session_id)
       return erro('nao_autenticado');
-    const entrada: Record<string, unknown> = { request_id: requestId, paciente_id: pacienteId };
+    const executarOperacao = async (
+      entrada: Record<string, unknown> & { request_id: string },
+      operacao: 'api.ler_anamnese' | 'api.gravar_anamnese',
+    ) => {
+      const id = entrada.request_id;
+      const metadados = dadosAtestadoSchema.omit({ digest_entrada: true }).parse({
+        ...portas.metadados(id),
+        ...identidade,
+        operacao,
+      });
+      if (metadados.request_id !== id) throw new Error();
+      const prova = resultadoAtestacaoSchema.parse(
+        await portas.atestador.atestarEntrada(metadados, entrada),
+      );
+      const dados = dadosAtestadoSchema.parse(JSON.parse(prova.dadosCanonicos));
+      if (
+        portas.atestador.canonicalizar(entrada) !== prova.entradaCanonica ||
+        portas.atestador.canonicalizar(dados) !== prova.dadosCanonicos ||
+        Object.entries(metadados).some(
+          ([chave, valor]) => dados[chave as keyof typeof dados] !== valor,
+        ) ||
+        Object.entries(dados).some(
+          ([chave, valor]) => prova.atestado[chave as keyof typeof dados] !== valor,
+        )
+      )
+        throw new Error();
+      if (request.signal.aborted) throw new Error();
+      iniciada = operacao === 'api.gravar_anamnese';
+      const resposta = respostaAnamnesePrivadaSchema.parse(
+        await portas.executar(request, {
+          p_transporte: {
+            entrada: { ...entrada, atestado: prova.atestado },
+            entrada_canonica: prova.entradaCanonica,
+            dados_canonicos: prova.dadosCanonicos,
+          },
+        }),
+      );
+      if (request.signal.aborted || resposta.request_id !== id) throw new Error();
+      return resposta;
+    };
+    const entrada: Record<string, unknown> & { request_id: string } = {
+      request_id: requestId,
+      paciente_id: pacienteId,
+    };
     if (comando.operacao === 'historico' && comando.antes_versao !== undefined)
       entrada.antes_versao = comando.antes_versao;
-    if (comando.operacao === 'gravar') {
+    if (gravar && secoes) {
       const registroId = crypto.randomUUID();
       const aad: Aad = {
         tabela: 'cadastro.anamnese_versao',
@@ -161,48 +231,47 @@ export async function operarAnamneseNativa(
         }),
       );
       if (!/^[A-Za-z0-9_-]{43}$/.test(digest)) throw new Error();
+      if (
+        comando.operacao === 'gravar' &&
+        comando.versao_esperada > 0 &&
+        secoes.some(
+          (secao) =>
+            secaoDePreAnamnese(secao.id) &&
+            secao.respostas.some((resposta) => resposta.estado === 'informado'),
+        )
+      ) {
+        const anterior = await executarOperacao(
+          { request_id: crypto.randomUUID(), paciente_id: pacienteId },
+          'api.ler_anamnese',
+        );
+        if (!anterior.ok) return erro('sem_permissao');
+        const versaoAtual = anterior.dados?.versao ?? 0;
+        if (versaoAtual < comando.versao_esperada) return erro('conflito_versao');
+        if (anterior.dados && versaoAtual === comando.versao_esperada) {
+          const versao = await abrirAnamnese(pacienteId, anterior.dados, portas.cifra);
+          secoes = secoes.map((secao) => {
+            if (!secaoDePreAnamnese(secao.id)) return secao;
+            const anterior = versao.secoes.find((item) => item.id === secao.id);
+            return anterior ? preservarOrigem(secao, anterior) : secao;
+          });
+        }
+        // Se a versão já passou, a RPC rejeita a gravação ou devolve o resultado idempotente.
+      }
+      const conteudo = JSON.stringify(secoes);
+      if (new TextEncoder().encode(conteudo).length > 24_000) return erro('entrada_invalida');
       Object.assign(entrada, {
         registro_id: registroId,
         chave_idempotencia: chaveIdempotencia,
         digest_idempotencia: digest,
         versao_esperada: comando.versao_esperada,
-        conteudo: campoCifradoSchema.parse(await portas.cifra.cifrar(JSON.stringify(secoes), aad)),
+        conteudo: campoCifradoSchema.parse(await portas.cifra.cifrar(conteudo, aad)),
         aad,
       });
     }
-    const metadados = dadosAtestadoSchema.omit({ digest_entrada: true }).parse({
-      ...portas.metadados(requestId),
-      ...identidade,
-      operacao: comando.operacao === 'gravar' ? 'api.gravar_anamnese' : 'api.ler_anamnese',
-    });
-    if (metadados.request_id !== requestId) throw new Error();
-    const prova = resultadoAtestacaoSchema.parse(
-      await portas.atestador.atestarEntrada(metadados, entrada),
+    const resposta = await executarOperacao(
+      entrada,
+      gravar ? 'api.gravar_anamnese' : 'api.ler_anamnese',
     );
-    const dados = dadosAtestadoSchema.parse(JSON.parse(prova.dadosCanonicos));
-    if (
-      portas.atestador.canonicalizar(entrada) !== prova.entradaCanonica ||
-      portas.atestador.canonicalizar(dados) !== prova.dadosCanonicos ||
-      Object.entries(metadados).some(
-        ([chave, valor]) => dados[chave as keyof typeof dados] !== valor,
-      ) ||
-      Object.entries(dados).some(
-        ([chave, valor]) => prova.atestado[chave as keyof typeof dados] !== valor,
-      )
-    )
-      throw new Error();
-    if (request.signal.aborted) throw new Error();
-    iniciada = comando.operacao === 'gravar';
-    const resposta = respostaAnamnesePrivadaSchema.parse(
-      await portas.executar(request, {
-        p_transporte: {
-          entrada: { ...entrada, atestado: prova.atestado },
-          entrada_canonica: prova.entradaCanonica,
-          dados_canonicos: prova.dadosCanonicos,
-        },
-      }),
-    );
-    if (request.signal.aborted || resposta.request_id !== requestId) throw new Error();
     if (!resposta.ok)
       return erro(
         resposta.erro.codigo === 'conflito'
@@ -212,7 +281,7 @@ export async function operarAnamneseNativa(
             : 'sem_permissao',
       );
     if (
-      comando.operacao === 'gravar' &&
+      gravar &&
       (!resposta.dados ||
         (!resposta.repeticao && resposta.dados.registro_id !== entrada.registro_id) ||
         resposta.dados.versao !== comando.versao_esperada + 1)

@@ -23,6 +23,7 @@ export async function comporAnamneseNativa(
     referencias: ReferenciasCifraCofre;
     keyIdAtestado: string;
   },
+  executar = executarAnamneseNativa,
 ): Promise<Resultado> {
   const controle = new AbortController();
   const cancelar = () => controle.abort();
@@ -50,13 +51,16 @@ export async function comporAnamneseNativa(
   };
   try {
     verificarCancelamento();
+    const incorporarPreAnamnese = comando.operacao === 'incorporar_pre_anamnese';
+    if (incorporarPreAnamnese && executar === executarAnamneseNativa) throw new Error();
     const pedido = new Request(request, { signal: controle.signal });
     const contexto = criarContextoAuthNativo(pedido, dependencias.fonte);
     const autorizar = umaAutenticacaoPorLeitura(request, async () => {
       const alvo = request.headers.get('x-sessao');
       if (
         !alvo ||
-        (comando.operacao === 'gravar' && request.headers.get('origin') !== contexto.origem)
+        ((comando.operacao === 'gravar' || incorporarPreAnamnese) &&
+          request.headers.get('origin') !== contexto.origem)
       )
         return { estado: 'nao_autenticado' as const };
       const autenticacao = await autenticarSessaoPedido(request, contexto, {
@@ -92,12 +96,8 @@ export async function comporAnamneseNativa(
         atestador: cofre.atestador,
         executar: (_request, transporte) => {
           verificarCancelamento();
-          mutacaoIniciada = comando.operacao === 'gravar';
-          return executarAnamneseNativa(
-            contexto.cliente,
-            transporte,
-            comando.operacao === 'historico',
-          );
+          mutacaoIniciada = transporte.p_transporte.entrada.versao_esperada !== undefined;
+          return executar(contexto.cliente, transporte, comando.operacao === 'historico');
         },
       }),
     );
