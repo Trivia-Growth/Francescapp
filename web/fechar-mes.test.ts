@@ -176,7 +176,8 @@ describe('situação dos passos', () => {
       },
     };
     const s = situacoes(limpo, new Set(['despesas', 'notas']), reais);
-    expect(s.cobrancas.tipo).toBe('pronto');
+    // Caderno v2, FIN-02: mês sem contrato não diz "Mensalidades lançadas".
+    expect(s.cobrancas).toEqual({ tipo: 'pronto', texto: 'Nenhuma mensalidade a lançar' });
     expect(s.apuracao).toEqual({ tipo: 'pronto', texto: 'R$ 840 a pagar' });
     expect(s.despesas).toEqual({ tipo: 'conferido', texto: 'Nenhuma despesa no mês' });
     expect(s.resumo).toEqual({ tipo: 'pronto', texto: 'Mês conferido' });

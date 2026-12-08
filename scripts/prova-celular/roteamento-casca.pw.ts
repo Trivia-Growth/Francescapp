@@ -473,7 +473,7 @@ for (const moverRolagem of [false, true]) {
       await expect(agenda.getByText(compromisso)).toBeVisible();
       await filtros.locator('summary').press('Enter');
       await filtros.getByLabel('Pendências', { exact: true }).selectOption('abertas');
-      await expect(carteira.getByText('2 pessoas nesta página.')).toBeVisible();
+      await expect(carteira.getByText('2 casos nesta página.')).toBeVisible();
       await filtros.locator('summary').press('Enter');
       await carteira.getByRole('button', { name: 'Próxima' }).click();
       await expect(carteira.getByText('Página 2')).toBeVisible();
