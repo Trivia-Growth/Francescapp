@@ -41,7 +41,7 @@ async function abrirLista(listar: () => Response | Promise<Response>) {
 const lista = () => within(document.getElementById('lista-view') as HTMLElement);
 const linhas = () => lista().queryAllByRole('button', { name: /^Abrir ficha de / });
 const estado = () => document.querySelector('.francescato-casos-resultados output')?.textContent;
-const vazio = () => lista().queryByText('Nenhuma pessoa nesta página.');
+const vazio = () => lista().queryByText('Nenhum caso nesta página.');
 
 it('lista os pacientes persistidos com iniciais, nome e preferência', async () => {
   await abrirLista(() =>
@@ -57,7 +57,7 @@ it('lista os pacientes persistidos com iniciais, nome e preferência', async () 
   expect(lista().getByRole('button', { name: 'Abrir ficha de Bruno Costa' }).textContent).toContain(
     'BC',
   );
-  expect(estado()).toBe('2 pessoas nesta página.');
+  expect(estado()).toBe('2 casos nesta página.');
   expect(vazio()).toBeNull();
 });
 

@@ -218,19 +218,19 @@ SOFTWARE.
               </div>
               <!-- Nascimento, situação e responsável usam validação no envio. O foco
                    de erro vai ao controle visível, e servidor e banco conferem a entrada. -->
-              <form id="create-form" class="flex min-h-0 flex-1 flex-col" method="post" autocomplete="off" aria-describedby="create-feedback">
+              <form id="create-form" class="flex min-h-0 flex-1 flex-col" method="post" autocomplete="off" novalidate aria-describedby="create-feedback">
                 <div id="cadastro-corpo" class="min-h-0 flex-1 overflow-y-auto overscroll-contain p-sistema-4 md:p-sistema-5" tabindex="0">
                   <div id="cadastro-campos-erro" class="contents"></div>
                   <fieldset id="create-fields" class="m-0 grid min-w-0 grid-cols-1 gap-sistema-4 border-0 p-0">
                     <legend class="sr-only">Dados da pessoa acompanhada</legend>
                     <div class="grid min-w-0 grid-cols-1 gap-sistema-1">
                       <label class="mb-sistema-1 flex flex-wrap items-baseline justify-between gap-sistema-1 text-controle" for="patient-name">Nome <span class="text-meta text-sistema-texto-secundario">obrigatório</span></label>
-                      <input id="patient-name" name="nome" type="text" placeholder="Helena Martins" required maxlength="200" autocomplete="off" aria-describedby="name-error">
+                      <input id="patient-name" name="nome" type="text" placeholder="ex.: Helena Martins" required maxlength="200" autocomplete="off" aria-describedby="name-error">
                       <span id="name-error" class="text-meta text-sistema-erro empty:hidden"></span>
                     </div>
                     <div class="grid min-w-0 grid-cols-1 gap-sistema-1">
                       <label class="mb-sistema-1 flex flex-wrap items-baseline justify-between gap-sistema-1 text-controle" for="preferred-name">Nome de preferência <span class="text-meta text-sistema-texto-secundario">obrigatório</span></label>
-                      <input id="preferred-name" name="nome_preferencia" type="text" placeholder="Lena" required maxlength="200" autocomplete="off" aria-describedby="preferred-error">
+                      <input id="preferred-name" name="nome_preferencia" type="text" placeholder="ex.: Lena" required maxlength="200" autocomplete="off" aria-describedby="preferred-error">
                       <span id="preferred-error" class="text-meta text-sistema-erro empty:hidden"></span>
                     </div>
                     <div class="grid min-w-0 grid-cols-1 gap-sistema-1">

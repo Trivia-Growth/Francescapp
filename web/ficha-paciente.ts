@@ -185,13 +185,16 @@ export function hashCompromissoFamilia(pacienteId: string, compromissoId: string
 }
 
 export function iniciais(nome: string): string {
-  const partes = nome.trim().split(/\s+/).filter(Boolean);
+  // Só letras e números contam (caderno v2, ADM-11/CM-11): "[TESTE] Família" virava "[F".
+  const partes = nome
+    .trim()
+    .split(/\s+/)
+    .map((parte) => /[\p{L}\p{N}]/u.exec(parte)?.[0] ?? '')
+    .filter(Boolean);
   const primeira = partes[0];
   if (!primeira) return '?';
   const ultima = partes.length > 1 ? partes[partes.length - 1] : '';
-  return `${Array.from(primeira)[0] ?? ''}${ultima ? (Array.from(ultima)[0] ?? '') : ''}`.toLocaleUpperCase(
-    'pt-BR',
-  );
+  return `${primeira}${ultima ?? ''}`.toLocaleUpperCase('pt-BR');
 }
 
 /** Abas fixas da ficha da equipe (item 34, problema 8): a única navegação do caso. Cada

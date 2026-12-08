@@ -343,6 +343,12 @@ test('Cadastro mantém os controles React ao carregar a equipe e adicionar conta
         contatos: [{ tipo: 'email', valor: 'contato@exemplo.test' }],
       },
     });
+    // Caderno v2, ADM-05: cadastro confirmado fecha o diálogo; reaberto, vem limpo.
+    await expect(dialogo).toBeHidden();
+    await page.locator('#lista-view').getByRole('button', { name: 'Novo caso' }).click();
+    await expect(dialogo).toBeVisible();
+    const continuar = dialogo.getByRole('button', { name: 'Continuar' });
+    if (await continuar.isVisible()) await continuar.click();
     await expect(nascimento).toHaveValue('');
     await expect(dialogo.locator('#case-status')).toHaveValue('');
     await expect(dialogo.locator('#case-manager')).toHaveValue('');

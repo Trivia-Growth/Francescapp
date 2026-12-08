@@ -286,7 +286,7 @@ async function administrador({ pagina, area, linhas, pedidos, reter, abrir }, la
   return { linhaAntesDoCatalogo: true, nomeDoCatalogo: true, filtrosCombinados: true };
 }
 
-const semPessoas = (area) => area.getByText(/^Nenhuma pessoa nesta página/);
+const semPessoas = (area) => area.getByText(/^Nenhum caso nesta página/);
 const erroDaLista = (area) => area.locator('.francescato-casos-resultados [role="alert"]');
 const tentarLista = (area) => area.locator('[data-acao="tentar-carteira"]');
 const atualizando = (area) => area.getByText(/^Atualizando casos/);
@@ -408,7 +408,7 @@ async function negativaCarteira(
   if (status === 403) {
     const liberarNova = reter(caminhoLista);
     await tentarLista(area).click();
-    await expect(area.getByText('Carregando pessoas…')).toBeVisible();
+    await expect(area.getByText('Carregando casos…')).toBeVisible();
     await expect(linhas).toHaveCount(0);
     liberarNova();
     await expect(linhas).toHaveCount(5);

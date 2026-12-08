@@ -66,7 +66,9 @@ function IndicadorAcao() {
 function textoContagem(registro: RegistroExportacoes): string {
   return registro.exportacoes.length === 0
     ? 'Nenhuma exportação registrada neste caso.'
-    : `${registro.exportacoes.length} exportações registradas.`;
+    : registro.exportacoes.length === 1
+      ? '1 exportação registrada.'
+      : `${registro.exportacoes.length} exportações registradas.`;
 }
 
 function BotaoBaixarPacote({
