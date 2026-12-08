@@ -62,6 +62,7 @@ async function abrirFicha(
       return Response.json(criarErroPublico('nao_encontrado', id), { status: 404 });
     if (rota === caminhosRevisaoPlano.lembretes) return envelope([]);
     if (rota === caminhoTour) return envelope({ ativo: false, tour: 'profissional', estado: null });
+    if (rota === '/api/financeiro/audiencia') return envelope({ permitida: false });
     const resposta = responder(rota, init);
     if (resposta) return resposta;
     if (rota === '/api/sessao')
