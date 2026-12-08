@@ -281,6 +281,10 @@ begin
  reset role;
  if r->>'inscrito' is distinct from 'true' or encerradas is distinct from array[antiga] then
   raise exception '3C_INSCRICAO_OU_PODA'; end if;
+ set local role service_role;
+ encerradas:=api.sessoes_cookie_orfas(g,array[antiga,ativa]);
+ reset role;
+ if encerradas is distinct from array[antiga] then raise exception '3C_PONTE_ORFA'; end if;
  foreach acao in array array['inscrever','consultar','remover'] loop
   perform pg_temp.rv_claims(g,antiga,'oauth');
   set local role authenticated;
@@ -321,9 +325,39 @@ begin
  raise notice 'VS_FASE_3C_AVISOS_E_PODA_OK';
 end $$;
 
+-- Uma inscrição legada sem admissão não reserva entrega. Pode ser retomada
+-- pela mesma conta ao reapresentar o endpoint com sua sessão admitida.
+do $$
+declare g uuid:='5e100000-0000-4000-8000-000000000001';
+ legada uuid:=gen_random_uuid(); ativa uuid:=pg_temp.vs_s(4);
+ ep text:='https://fcm.googleapis.com/fcm/send/legada-fixture'; r jsonb;
+begin
+ insert into auth.sessions(id,user_id) values(legada,g);
+ insert into identidade.inscricao_aparelho(usuario_id,sessao_id,endpoint,p256dh,segredo)
+ values(g,legada,ep,'B'||repeat('A',86),repeat('Q',22));
+ perform operacao.avisos_aparelho_varrer();
+ insert into operacao.aviso_aparelho_fila(usuario_id,tipo,rota,chave) values(g,'turno_aberto','#home','legada-sem-admissao');
+ set local role ffcmapp_avisos_aparelho_executor;
+ r:=operacao.avisos_aparelho_reservar(100);
+ reset role;
+ if exists(select 1 from jsonb_array_elements(r) x where x->>'endpoint'=ep) then raise exception '3D_LEGADA_RESERVOU'; end if;
+ perform pg_temp.rv_claims(g,ativa,'oauth');
+ set local role authenticated;
+ r:=api.avisos_aparelho(ativa,gen_random_uuid(),'consultar',jsonb_build_object('endpoint',ep));
+ reset role;
+ if r->>'inscrito' is distinct from 'true' then raise exception '3D_LEGADA_NAO_REASSUMIDA'; end if;
+ insert into operacao.aviso_aparelho_fila(usuario_id,tipo,rota,chave) values(g,'turno_aberto','#home','legada-reassociada');
+ set local role ffcmapp_avisos_aparelho_executor;
+ r:=operacao.avisos_aparelho_reservar(100);
+ reset role;
+ if not exists(select 1 from jsonb_array_elements(r) x where x->>'endpoint'=ep) then raise exception '3D_LEGADA_REASSOCIADA_NAO_RESERVOU'; end if;
+ raise notice 'VS_FASE_3D_LEGADO_SEM_ADMISSAO_OK';
+end $$;
+
 -- FASE 4: trocar o perfil derruba todas -------------------------------------------------------
 do $$
 declare g uuid:='5e100000-0000-4000-8000-000000000001'; i integer; r jsonb;
+ ep text:='https://fcm.googleapis.com/fcm/send/legada-fixture';
 begin
  update public.usuario set perfil='administrador', versao=versao+1 where id=g;
  for i in 3..7 loop
@@ -334,6 +368,14 @@ begin
  r:=api.avisos_aparelho(pg_temp.vs_s(4),gen_random_uuid(),'consultar');
  reset role;
  if r#>>'{erro,codigo}' is distinct from 'nao_autenticado' then raise exception '4_PERFIL_ALTEROU_AVISOS'; end if;
+ -- O evento combina com o perfil NOVO. O endpoint só tem sessão da concessão anterior.
+ insert into operacao.aviso_aparelho_fila(usuario_id,tipo,rota,chave) values(g,'resumo_atencao','#home','troca-perfil');
+ set local role ffcmapp_avisos_aparelho_executor;
+ r:=operacao.avisos_aparelho_reservar(100);
+ reset role;
+ if exists(select 1 from jsonb_array_elements(r) x where x->>'endpoint'=ep) then raise exception '4_PERFIL_RESERVOU'; end if;
+ perform operacao.avisos_aparelho_varrer();
+ if exists(select 1 from identidade.inscricao_aparelho where endpoint=ep) then raise exception '4_PERFIL_VARREDURA'; end if;
  raise notice 'VS_FASE_4_PERFIL_OK';
 end $$;
 
@@ -342,10 +384,21 @@ do $$
 declare p uuid:='5e100000-0000-4000-8000-0000000000b1'; opp uuid:='5e300000-0000-4000-8000-0000000000b1';
  a uuid:='5e100000-0000-4000-8000-00000000000a'; sa uuid:='5e200000-0000-4000-8000-00000000000a';
  p1 uuid:='5e200000-0000-4000-8000-0000000000b1'; p2 uuid:='5e200000-0000-4000-8000-0000000000b2'; r jsonb;
+ ep text:='https://fcm.googleapis.com/fcm/send/revogacao-fixture';
 begin
  if pg_temp.vs_entrar(p,p2,'password') is null then raise exception '5_SEGUNDA_RECUSADA'; end if;
  if pg_temp.vs_pedido(p,p1,'password') is null or pg_temp.vs_pedido(p,p2,'password') is null then raise exception '5_ANTES'; end if;
+ perform pg_temp.rv_claims(p,p1,'password');
+ set local role authenticated;
+ r:=api.avisos_aparelho(p1,gen_random_uuid(),'inscrever',jsonb_build_object('endpoint',ep,'p256dh','B'||repeat('A',86),'segredo',repeat('Q',22)));
+ reset role;
+ if r->>'inscrito' is distinct from 'true' then raise exception '5_ANTES_INSCRICAO'; end if;
+ insert into operacao.aviso_aparelho_fila(usuario_id,tipo,rota,chave) values(p,'turno_aberto','#home','revogar-fixture');
  r:=pg_temp.rv_ok(pg_temp.rv_mudar(a,sa,'api.revogar_acesso_gerenciado',opp),'5_REVOGAR');
+ set local role ffcmapp_avisos_aparelho_executor;
+ r:=operacao.avisos_aparelho_reservar(100);
+ reset role;
+ if exists(select 1 from jsonb_array_elements(r) x where x->>'endpoint'=ep) then raise exception '5_REVOGACAO_RESERVOU'; end if;
  if pg_temp.vs_pedido(p,p1,'password') is not null or pg_temp.vs_pedido(p,p2,'password') is not null then raise exception '5_SESSAO_VIVA'; end if;
  if pg_temp.vs_vigentes(p)<>0 then raise exception '5_VIGENTES %',pg_temp.vs_vigentes(p); end if;
  if pg_temp.vs_pedido(a,sa,'oauth') is null then raise exception '5_ADMINISTRADORA_CAIU'; end if;
@@ -393,7 +446,16 @@ begin
    select ('5e600000-0000-4000-8000-'||lpad(i::text,12,'0'))::uuid,a,concessao_id,1,'google_workspace' from identidade.sessao where session_id=sa;
  end loop;
  if pg_temp.vs_vigentes(a)<>7 then raise exception '7_SEM_JWT_ENCERROU %',pg_temp.vs_vigentes(a); end if;
- if has_function_privilege('authenticated','identidade.limitar_sessoes_ativas()','EXECUTE')
+ if has_function_privilege('authenticated','api.sessoes_cookie_orfas(uuid,uuid[])','EXECUTE')
+  or has_function_privilege('anon','api.sessoes_cookie_orfas(uuid,uuid[])','EXECUTE')
+  or not has_schema_privilege('service_role','api','USAGE')
+  or not has_function_privilege('service_role','api.sessoes_cookie_orfas(uuid,uuid[])','EXECUTE')
+  or exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='api'
+    and p.oid<>'api.sessoes_cookie_orfas(uuid,uuid[])'::regprocedure
+    and has_function_privilege('service_role',p.oid,'EXECUTE'))
+  or has_function_privilege('authenticated','identidade.travar_conta_gerenciada_avisos()','EXECUTE')
+  or has_function_privilege('authenticated','identidade.sessao_aparelho_legada(uuid,uuid)','EXECUTE')
+  or has_function_privilege('authenticated','identidade.limitar_sessoes_ativas()','EXECUTE')
   or has_function_privilege('anon','identidade.limitar_sessoes_ativas()','EXECUTE')
   or has_function_privilege('service_role','identidade.limitar_sessoes_ativas()','EXECUTE')
   or (select prosecdef is not true or proconfig is null or not ('search_path=""'=any(proconfig)) or pg_get_userbyid(proowner)<>'ffcmapp_sessoes_limite_owner'

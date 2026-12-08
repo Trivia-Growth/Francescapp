@@ -71,6 +71,7 @@ function fornecedor(
     admissao?: unknown;
     falha?: 'troca' | 'usuario' | 'banco' | 'normalizacao' | 'rede';
     expirada?: boolean;
+    bytesDoPerfil?: number;
   } = {},
 ) {
   const exp = Math.floor(Date.now() / 1000) + (opcoes.expirada ? -10 : 3600);
@@ -100,7 +101,11 @@ function fornecedor(
       if (opcoes.falha === 'usuario' || (opcoes.falha === 'normalizacao' && usuarios === 2))
         return Response.json({ message: 'invalid user' }, { status: 401 });
       expect(new Headers(init?.headers).get('authorization')).toBe(`Bearer ${accessToken}`);
-      return Response.json(usuario);
+      return Response.json(
+        opcoes.bytesDoPerfil
+          ? { ...usuario, user_metadata: { prova: 'a'.repeat(opcoes.bytesDoPerfil) } }
+          : usuario,
+      );
     }
     if (url.pathname === '/rest/v1/rpc/admitir_sessao_nativa') {
       const headers = new Headers(init?.headers);
@@ -125,6 +130,16 @@ function somenteVerificadoresExpirados(resposta: Response): void {
     expect(cookie).toMatch(/(?:^|;\s*)Max-Age=0(?:;|$)/i);
   }
 }
+
+it('responde 503 se o cookie normalizado não couber antes de admitir', async () => {
+  const rede = fornecedor({ bytesDoPerfil: 8_800 });
+  const resposta = await finalizar(await callback());
+  expect(resposta.status).toBe(503);
+  somenteVerificadoresExpirados(resposta);
+  expect(
+    rede.mock.calls.some(([url]) => String(url).endsWith('/rest/v1/rpc/admitir_sessao_nativa')),
+  ).toBe(false);
+});
 
 afterEach(() => vi.unstubAllGlobals());
 

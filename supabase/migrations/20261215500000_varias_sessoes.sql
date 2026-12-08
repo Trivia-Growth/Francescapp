@@ -114,8 +114,69 @@ revoke ffcmapp_sessoes_limite_owner from current_user granted by current_user;
 alter table identidade.inscricao_aparelho add column sessoes_adicionais uuid[] not null default '{}'
   check (cardinality(sessoes_adicionais) <= 5);
 grant update (sessoes_adicionais) on identidade.inscricao_aparelho to ffcmapp_avisos_aparelho_api_owner;
+-- A reserva conhece o ID gravado na inscrição, sem depender de um JWT da pessoa.
+-- Revalida a admissão e sua concessão antes de aplicar a audiência do evento.
+create or replace function identidade.sessao_aparelho_vigente(p_sessao uuid, p_usuario uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (
+    select 1 from auth.sessions a
+    join identidade.sessao s on s.session_id = a.id and s.usuario_id = a.user_id
+    join public.usuario u on u.id = s.usuario_id and u.ativo
+    left join identidade.acesso_gerenciado g on g.usuario_id = u.id
+    left join identidade.concessao_equipe c on c.id = s.concessao_id
+    where a.id = p_sessao and a.user_id = p_usuario
+      and (a.not_after is null or a.not_after > clock_timestamp())
+      and s.revogada_em is null and s.encerrada_em is null
+      and (g.usuario_id is null or (g.estado = 'ativo'
+        and u.perfil = case g.funcao when 'case_manager' then 'profissional' else g.funcao end
+        and (s.metodo = 'familia' or (g.metodo = s.metodo and g.concessao_id is not distinct from s.concessao_id))))
+      and ((u.perfil = 'familia' and s.concessao_id is null
+        and (s.metodo = 'familia' or (g.usuario_id is not null and s.metodo in ('google_workspace', 'interno')))
+        and exists (select 1 from cadastro.acesso_paciente ap where ap.usuario_id = u.id and ap.revogada_em is null))
+        or (u.perfil in ('profissional', 'administrador') and c.usuario_id = u.id
+          and c.estado = 'vinculada' and c.perfil = u.perfil and c.metodo = s.metodo
+          and (s.metodo <> 'interno' or g.usuario_id is not null)
+          and (s.metodo <> 'tecnica' or exists (select 1 from identidade.excecao_tecnica t
+            where t.usuario_id = u.id and t.concessao_id = c.id))
+          and (s.metodo <> 'google_workspace' or exists (select 1 from auth.identities i
+            where i.user_id = u.id and i.provider = 'google' and i.provider_id = c.subject_google))))
+  )
+$$;
 grant execute on function identidade.sessao_aparelho_vigente(uuid, uuid)
   to ffcmapp_avisos_aparelho_api_owner;
+
+-- Inscrição legada pode ser reassociada quando uma sessão admitida apresentar o
+-- endpoint. Enquanto isso, a reserva nunca a considera.
+create function identidade.sessao_aparelho_legada(p_sessao uuid, p_usuario uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from auth.sessions a join public.usuario u on u.id = a.user_id and u.ativo
+     where a.id = p_sessao and a.user_id = p_usuario
+       and (a.not_after is null or a.not_after > clock_timestamp()))
+    and not exists (select 1 from identidade.sessao s where s.session_id = p_sessao)
+$$;
+revoke all on function identidade.sessao_aparelho_legada(uuid, uuid)
+  from public, anon, authenticated, service_role;
+grant execute on function identidade.sessao_aparelho_legada(uuid, uuid) to ffcmapp_avisos_aparelho_owner;
+
+-- Recuperação de cookie vencido. Só a Edge, com a chave de servidor que já usa
+-- para Auth, pode consultar os IDs do cookie. A ponte não retorna usuários,
+-- tokens, nem sessões vigentes, e não altera Auth ou as admissões.
+create function api.sessoes_cookie_orfas(p_usuario uuid, p_sessoes uuid[]) returns uuid[]
+language sql stable security definer set search_path = '' as $$
+  select array(
+    select distinct candidato from unnest(p_sessoes[1:20]) candidato
+    where p_usuario is not null and candidato is not null
+      and (not exists (select 1 from auth.sessions a where a.id = candidato and a.user_id = p_usuario
+        and (a.not_after is null or a.not_after > clock_timestamp()))
+      or exists (select 1 from identidade.sessao s where s.session_id = candidato and s.usuario_id = p_usuario
+        and (s.encerrada_em is not null or s.revogada_em is not null)))
+  )
+$$;
+revoke all on function api.sessoes_cookie_orfas(uuid, uuid[]) from public, anon, authenticated, service_role;
+-- O schema exposto é só api. USAGE permite resolver o nome; EXECUTE continua
+-- restrito a esta ponte e as demais funções conservam suas ACLs.
+grant usage on schema api to service_role;
+grant execute on function api.sessoes_cookie_orfas(uuid, uuid[]) to service_role;
 
 create function identidade.sessoes_aparelho_vigentes(p_sessoes uuid[], p_usuario uuid) returns uuid[]
 language sql stable security invoker set search_path = '' as $$
@@ -135,7 +196,35 @@ grant ffcmapp_auth_nativo_owner, ffcmapp_avisos_aparelho_api_owner, ffcmapp_avis
 grant create on schema api, identidade to ffcmapp_auth_nativo_owner;
 grant create on schema api to ffcmapp_avisos_aparelho_api_owner;
 grant create on schema operacao to ffcmapp_avisos_aparelho_owner;
+-- O owner de acessos conserva o privilégio só durante a criação desta função.
+create temporary table varias_sessoes_privilegios on commit drop as
+  select has_schema_privilege('ffcmapp_acessos_owner', 'identidade', 'CREATE') tinha_create,
+    pg_has_role(current_user, 'ffcmapp_acessos_owner', 'SET') tinha_set;
+do $$ begin
+  if not (select tinha_set from varias_sessoes_privilegios) then
+    grant ffcmapp_acessos_owner to current_user with inherit false, set true granted by current_user;
+  end if;
+  if not (select tinha_create from varias_sessoes_privilegios) then
+    grant create on schema identidade to ffcmapp_acessos_owner;
+  end if;
+end $$;
+set local role ffcmapp_acessos_owner;
+create function identidade.travar_conta_gerenciada_avisos() returns void
+language plpgsql security definer set search_path = '' set row_security = on as $$
+begin
+  if exists (select 1 from identidade.acesso_gerenciado g where g.usuario_id = auth_privado.uid()) then
+    -- A revogação usa a versão exclusiva antes de resolver a própria Administradora.
+    -- A versão compartilhada também cobre a revogação da própria conta.
+    perform pg_catalog.pg_advisory_xact_lock_shared(
+      pg_catalog.hashtextextended('ffcmapp.revogacao_acesso_gerenciado', 0)
+    );
+    perform 1 from identidade.acesso_gerenciado g where g.usuario_id = auth_privado.uid() for share;
+  end if;
+end $$;
+revoke all on function identidade.travar_conta_gerenciada_avisos() from public, anon, authenticated, service_role;
+grant execute on function identidade.travar_conta_gerenciada_avisos() to ffcmapp_auth_nativo_owner;
 
+select set_config('role', current_setting('ffcmapp.varias_sessoes_migrador'), true);
 set local role ffcmapp_auth_nativo_owner;
 -- A API do pedido e a mutação da inscrição usam a mesma resolução de conta, perfil e vínculo.
 create function identidade.resolver_sessao_pedido_nativa(
@@ -227,15 +316,18 @@ end $$;
 create function identidade.travar_sessao_local_vigente(p_sessao uuid) returns boolean
 language plpgsql security definer set search_path = '' set row_security = on as $$
 begin
+  -- Revogação começa pela conta gerenciada. O contexto trava concessão e usuário
+  -- antes de confirmar a sessão; a trava local também vale para a via não gerenciada.
+  perform identidade.travar_conta_gerenciada_avisos();
+  if identidade.resolver_sessao_pedido_nativa(
+    true, identidade.cadastro_gerenciado_proprio(false), p_sessao
+  ) is null then return false; end if;
   perform 1 from identidade.sessao s
     where s.session_id = p_sessao and s.usuario_id = auth_privado.uid()
       and p_sessao::text = auth_privado.jwt()->>'session_id'
       and s.encerrada_em is null and s.revogada_em is null
     for share;
-  if not found then return false; end if;
-  return identidade.resolver_sessao_pedido_nativa(
-    true, identidade.cadastro_gerenciado_proprio(false), p_sessao
-  ) is not null;
+  return found;
 end $$;
 revoke all on function identidade.travar_sessao_local_vigente(uuid) from public, anon, authenticated, service_role;
 grant execute on function identidade.travar_sessao_local_vigente(uuid) to ffcmapp_avisos_aparelho_api_owner;
@@ -261,7 +353,8 @@ declare caso record; lote uuid[]; pedem_atencao uuid[] := '{}';
 begin
   delete from operacao.aviso_aparelho_fila where criado_em < clock_timestamp() - interval '7 days';
   delete from identidade.inscricao_aparelho i
-    where cardinality(identidade.sessoes_aparelho_vigentes(i.sessoes_adicionais || i.sessao_id, i.usuario_id)) = 0;
+    where cardinality(identidade.sessoes_aparelho_vigentes(i.sessoes_adicionais || i.sessao_id, i.usuario_id)) = 0
+      and not identidade.sessao_aparelho_legada(i.sessao_id, i.usuario_id);
   if not operacao.avisos_aparelho_ligado('{}') then
     -- Desligado, o estado de atenção envelhece; ao religar, recomeça sem avisar o acumulado.
     delete from operacao.aviso_aparelho_atencao;
@@ -374,7 +467,7 @@ begin
     end if;
     select u.perfil into perfil from public.usuario u where u.id = ator and u.ativo;
     -- Desligar é permitido à sessão vigente da própria conta; ligar exige perfil que recebe algo.
-    if perfil is null or (p_acao = 'inscrever' and perfil not in ('familia', 'profissional', 'administrador')) then
+    if perfil is null or (p_acao = 'inscrever' and not identidade.sessao_aparelho_vigente(p_sessao_id, ator)) then
       erro := 'sem_permissao'; exit autorizar;
     end if;
     ligado := operacao.avisos_aparelho_ligado('{}');
@@ -400,7 +493,8 @@ begin
     end if;
     -- Mesma conta, sessão nova, mesmo aparelho (o endpoint prova o aparelho): a inscrição passa
     -- a valer pela sessão atual. Sem isso, a tela diria "ligado" e a reserva não entregaria.
-    if p_acao = 'consultar' and destino is not null then
+    if p_acao = 'consultar' and destino is not null
+      and identidade.sessao_aparelho_vigente(p_sessao_id, ator) then
       update identidade.inscricao_aparelho i set sessao_id = p_sessao_id,
         sessoes_adicionais = identidade.sessoes_aparelho_vigentes(i.sessoes_adicionais || i.sessao_id, ator)
         where i.usuario_id = ator and i.endpoint = destino and i.sessao_id <> p_sessao_id;
@@ -434,5 +528,14 @@ select set_config('role', current_setting('ffcmapp.varias_sessoes_migrador'), tr
 revoke create on schema api, identidade from ffcmapp_auth_nativo_owner;
 revoke create on schema api from ffcmapp_avisos_aparelho_api_owner;
 revoke create on schema operacao from ffcmapp_avisos_aparelho_owner;
-revoke ffcmapp_auth_nativo_owner, ffcmapp_avisos_aparelho_api_owner, ffcmapp_avisos_aparelho_owner from current_user granted by current_user;
+do $$ begin
+  if not (select tinha_create from varias_sessoes_privilegios) then
+    revoke create on schema identidade from ffcmapp_acessos_owner;
+  end if;
+  if not (select tinha_set from varias_sessoes_privilegios) then
+    revoke ffcmapp_acessos_owner from current_user granted by current_user;
+  end if;
+end $$;
+revoke ffcmapp_auth_nativo_owner, ffcmapp_avisos_aparelho_api_owner, ffcmapp_avisos_aparelho_owner
+  from current_user granted by current_user;
 commit;

@@ -250,60 +250,130 @@ export function criarContextoAuthNativo(
     const consultarEncerramento = !cabe(
       bytesAtual + outros.reduce((total, outro) => total + outro.tamanho, 0),
     );
-    const sinal = AbortSignal.any([request.signal, AbortSignal.timeout(1_500)]);
+    type Credencial = NonNullable<(typeof outros)[number]['credencial']>;
+    const chaveDaSessao = ({ usuarioId, sessionId }: Credencial) => `${usuarioId}:${sessionId}`;
     const encerradas = new Set<string>();
+    const preservadasNaRecuperacao = new Set<string>();
+    const grupos = new Map<string, Credencial[]>();
+    const tokensAtuais = consultarEncerramento ? await lerTokensDoCookie(cookies, nomeAtual) : null;
+    const novoSinal = () => AbortSignal.any([request.signal, AbortSignal.timeout(1_500)]);
+
+    const registrarEncerradas = (grupo: Credencial[], dados: unknown) => {
+      if (
+        !Array.isArray(dados) ||
+        dados.some((id) => !grupo.some(({ sessionId }) => sessionId === id))
+      )
+        return false;
+      for (const credencial of grupo)
+        if (dados.includes(credencial.sessionId)) encerradas.add(chaveDaSessao(credencial));
+      return true;
+    };
+
     if (consultarEncerramento) {
-      const grupos = new Map<string, { token: string; sessoes: string[] }>();
-      const tokensAtuais = await lerTokensDoCookie(cookies, nomeAtual);
+      if (outros.length > 20) return null;
       for (const { credencial } of outros) {
         if (!credencial) continue;
-        const { usuarioId, accessToken, sessionId } = credencial;
-        const grupo = grupos.get(usuarioId) ?? {
-          token:
-            usuarioId === usuarioAtual && tokensAtuais ? tokensAtuais.accessToken : accessToken,
-          sessoes: [],
-        };
-        grupo.sessoes.push(sessionId);
-        grupos.set(usuarioId, grupo);
+        const grupo = grupos.get(credencial.usuarioId) ?? [];
+        grupo.push(credencial);
+        grupos.set(credencial.usuarioId, grupo);
       }
+      const sinal = novoSinal();
       const conferencias = await Promise.allSettled(
-        Array.from(grupos.values(), async ({ token, sessoes }) => {
-          if (sessoes.length > 20) return null;
-          const { data, error } = await clienteDaSessao(token, sinal)
+        Array.from(grupos, async ([usuarioId, grupo]) => {
+          const maisRecente = grupo[0];
+          if (!maisRecente) return false;
+          const propria = usuarioId === usuarioAtual;
+          const ids = grupo.map(({ sessionId }) => sessionId);
+          const consulta = await clienteDaSessao(
+            propria && tokensAtuais ? tokensAtuais.accessToken : maisRecente.accessToken,
+            sinal,
+          )
             .schema('api')
-            .rpc('sessoes_cookie_encerradas', { p_sessoes: sessoes });
-          if (error || !Array.isArray(data)) return null;
-          return data.filter((id): id is string => typeof id === 'string');
+            .rpc('sessoes_cookie_encerradas', { p_sessoes: ids });
+          if (!consulta.error) return registrarEncerradas(grupo, consulta.data);
+
+          // JWT vencido de outra conta não pode consultar PostgREST. A chave de
+          // servidor consulta só órfãs, sem girar nem encerrar sessões vizinhas.
+          const segredo = fonte.FFCM_SUPABASE_AUTH_SECRET_KEY;
+          if (
+            propria ||
+            consulta.status !== 401 ||
+            maisRecente.accessTokenExpiraEm === null ||
+            maisRecente.accessTokenExpiraEm > Date.now() / 1000 ||
+            !segredo ||
+            segredo !== segredo.trim()
+          )
+            return false;
+          const servidor = createClient(config.supabaseUrl.href, segredo, {
+            auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+            global: {
+              fetch: (input, init) => fetchMedido(fetch)(input, { ...init, signal: novoSinal() }),
+            },
+          });
+          const { data, error } = await servidor.schema('api').rpc('sessoes_cookie_orfas', {
+            p_usuario: usuarioId,
+            p_sessoes: ids,
+          });
+          if (error || !registrarEncerradas(grupo, data)) return false;
+          for (const credencial of grupo) {
+            const chave = chaveDaSessao(credencial);
+            if (!encerradas.has(chave)) preservadasNaRecuperacao.add(chave);
+          }
+          return true;
         }),
       );
-      for (const consulta of conferencias) {
-        // Sem confirmação, nenhuma sessão de outro fluxo deve ser descartada.
-        if (consulta.status !== 'fulfilled' || !consulta.value) return null;
-        for (const id of consulta.value) encerradas.add(id);
-      }
+      if (conferencias.some((consulta) => consulta.status !== 'fulfilled' || !consulta.value))
+        return null;
     }
-    let usado = bytesAtual;
-    let lotado = false;
-    const expirar: string[] = [];
-    const descartadas = new Map<string, NonNullable<(typeof outros)[number]['credencial']>>();
-    const mantidas = new Set<string>();
-    for (const { nomes, tamanho: bytes, expiraEm, credencial } of outros) {
-      const encerrada = credencial && encerradas.has(credencial.sessionId);
-      const legivel = expiraEm !== null && credencial !== null && !encerrada;
-      if (legivel && !lotado && cabe(usado + bytes)) {
-        usado += bytes;
-        if (credencial) mantidas.add(credencial.sessionId);
-        continue;
+
+    const selecionar = () => {
+      let usado = bytesAtual;
+      let lotado = false;
+      const expirar: string[] = [];
+      const descartadas = new Map<string, Credencial>();
+      const mantidas = new Set<string>();
+      for (const { nomes, tamanho: bytes, expiraEm, credencial } of outros) {
+        const chave = credencial && chaveDaSessao(credencial);
+        const encerrada = chave !== null && encerradas.has(chave);
+        const legivel = expiraEm !== null && credencial !== null && !encerrada;
+        if (legivel && !lotado && cabe(usado + bytes)) {
+          usado += bytes;
+          if (chave) mantidas.add(chave);
+          continue;
+        }
+        if (chave && preservadasNaRecuperacao.has(chave)) return null;
+        // Ao faltar espaço para uma sessão recente, todas as mais antigas saem (D1).
+        if (legivel) lotado = true;
+        expirar.push(...nomes);
+        if (credencial && chave && !encerrada) descartadas.set(chave, credencial);
       }
-      // Ao faltar espaço para uma sessão recente, todas as mais antigas saem (D1).
-      if (legivel) lotado = true;
-      expirar.push(...nomes);
-      if (credencial && !encerrada) descartadas.set(credencial.sessionId, credencial);
-    }
-    return {
-      nomes: expirar,
-      sessoes: Array.from(descartadas.values()).filter(({ sessionId }) => !mantidas.has(sessionId)),
+      return {
+        nomes: expirar,
+        sessoes: Array.from(descartadas)
+          .filter(([chave]) => !mantidas.has(chave))
+          .map(([, credencial]) => credencial),
+      };
     };
+
+    const plano = selecionar();
+    if (!plano) return null;
+    const propriaConta = grupos.get(usuarioAtual);
+    const depoisDaAdmissao = async () => {
+      // O gatilho pode tombstonar um cookie que, no plano preliminar, tomou o
+      // espaço de outra sessão vigente. Atualiza só a própria conta após o commit.
+      if (!propriaConta || !tokensAtuais || !plano.sessoes.length) return plano;
+      try {
+        const { data, error } = await clienteDaSessao(tokensAtuais.accessToken, novoSinal())
+          .schema('api')
+          .rpc('sessoes_cookie_encerradas', {
+            p_sessoes: propriaConta.map(({ sessionId }) => sessionId),
+          });
+        return error || !registrarEncerradas(propriaConta, data) ? null : selecionar();
+      } catch {
+        return null;
+      }
+    };
+    return { plano, depoisDaAdmissao };
   }
 
   let planoDeCookies: Awaited<ReturnType<typeof sessoesDeOutrosFluxosForaDoOrcamento>> = null;
@@ -358,14 +428,17 @@ export function criarContextoAuthNativo(
       resposta: Response,
       sessaoNova: { session_id: string; usuario: { id: string } },
       requestId: string,
+      operacao: 'entrada' | 'renovacao' = 'entrada',
     ): Promise<Response> {
-      if (!planoDeCookies) {
+      const plano =
+        operacao === 'entrada' ? await planoDeCookies?.depoisDaAdmissao() : planoDeCookies?.plano;
+      if (!plano) {
         return Response.json(criarErroPublicoSemCampos('servico_indisponivel', requestId), {
           status: 503,
           headers: { 'Cache-Control': 'private, no-store' },
         });
       }
-      const { nomes, sessoes } = planoDeCookies;
+      const { nomes, sessoes } = plano;
       const comCookies = this.responder(resposta);
       for (const nome of nomes) comCookies.headers.append('Set-Cookie', expirarCookie(nome));
       // Cada saída usa o JWT do cookie que saiu. O gateway verifica o token e a RPC

@@ -12,7 +12,8 @@
 //    concorrentes acima do teto encerram e auditam a mais antiga (A2); B continua.
 // 4. A Administradora revoga a conta: B e D caem no pedido seguinte.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { chromium, expect } from '@playwright/test';
 import {
   cookiesDaSessao,
@@ -26,7 +27,7 @@ import {
 } from '../../supabase/functions/_shared/edge/assinatura-proxy.ts';
 import { assinarComoNetlify } from '../../supabase/functions/_shared/edge/assinatura-proxy.teste-apoio.ts';
 import { criarCifraAutenticada } from '../../supabase/functions/_shared/cifra-autenticada.ts';
-import { criarSessaoFicticia } from '../paridade-edge/sessao-ficticia.ts';
+import { criarSessaoFicticia, jwtDaPessoa } from '../paridade-edge/sessao-ficticia.ts';
 import { pessoa, sessao } from '../paridade-edge/tipos.ts';
 
 const {
@@ -47,24 +48,20 @@ const senha = 'senha-ficticia-varias-sessoes-e2e!';
 const operacao = crypto.randomUUID();
 const fluxo = (letra) => letra.repeat(22);
 
-const sql = (entrada) =>
-  execFileSync(
-    'docker',
-    [
-      'exec',
-      '-i',
-      `supabase_db_${projeto}`,
-      'psql',
-      '-XAtq',
-      '-U',
-      'supabase_admin',
-      '-d',
-      'postgres',
-      '-v',
-      'ON_ERROR_STOP=1',
-    ],
-    { input: entrada, encoding: 'utf8' },
-  ).trim();
+const psql = [
+  'exec',
+  '-i',
+  `supabase_db_${projeto}`,
+  'psql',
+  '-XAtq',
+  '-U',
+  'supabase_admin',
+  '-d',
+  'postgres',
+  '-v',
+  'ON_ERROR_STOP=1',
+];
+const sql = (entrada) => execFileSync('docker', psql, { input: entrada, encoding: 'utf8' }).trim();
 const textoSql = (valor) => `'${valor.replaceAll("'", "''")}'`;
 const chave = (nome) =>
   new Uint8Array(
@@ -381,17 +378,82 @@ commit;`);
   const admin = await criarSessaoFicticia({ supabaseUrl, anon, segredoJwt }, 1, {
     fluxo: fluxo('Z'),
   });
-  const revogada = await fetch(`${origem}/api/acessos/operacoes/${operacao}`, {
+  sql(
+    "update identidade.configuracao_sistema set valor='true' where chave='ffcm.avisos_aparelho.ativo'",
+  );
+  const tokenB = await lerTokensDoCookie(b.cookies, `ffcm-auth-${b.fluxo}`);
+  assert.ok(tokenB);
+  // Detém as mesmas primeiras linhas que a revogação. Uma mutação de avisos
+  // já em espera precisa deixar livre a sessão que a revogação vai encerrar.
+  const trava = spawn('docker', psql, { stdio: ['pipe', 'pipe', 'inherit'] });
+  const fimDaTrava = once(trava, 'close');
+  const travada = new Promise((resolver, rejeitar) => {
+    trava.stdout.on('data', (dados) => {
+      if (String(dados).includes('VS_TRAVA_CONTA')) resolver();
+    });
+    fimDaTrava.then(() => rejeitar(new Error('A trava da fixture foi encerrada cedo')), rejeitar);
+  });
+  trava.stdin.write(`begin;
+    select 1 from identidade.acesso_gerenciado where operacao_id='${operacao}' for update;
+    select 1 from public.usuario where id='${usuario}' for update;
+    select 'VS_TRAVA_CONTA';\n`);
+  const revogar = () =>
+    fetch(`${origem}/api/acessos/operacoes/${operacao}`, {
+      method: 'POST',
+      headers: {
+        Cookie: admin.cabecalhoCookie,
+        'X-Sessao': sessao(1),
+        'X-Fluxo': fluxo('Z'),
+        Origin: origem,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ acao: 'revogar', motivo: 'Desligamento fictício da prova' }),
+    }).then(async (r) => ({ status: r.status, json: await r.json().catch(() => null) }));
+  await travada;
+  const mutacaoAvisos = fetch(`${supabaseUrl}/rest/v1/rpc/avisos_aparelho`, {
     method: 'POST',
     headers: {
-      Cookie: admin.cabecalhoCookie,
-      'X-Sessao': sessao(1),
-      'X-Fluxo': fluxo('Z'),
-      Origin: origem,
+      apikey: anon,
+      Authorization: `Bearer ${tokenB.accessToken}`,
+      'Content-Profile': 'api',
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ acao: 'revogar', motivo: 'Desligamento fictício da prova' }),
-  }).then(async (r) => ({ status: r.status, json: await r.json().catch(() => null) }));
+    body: JSON.stringify({
+      p_sessao_id: b.sessionId,
+      p_request_id: crypto.randomUUID(),
+      p_acao: 'inscrever',
+      p_inscricao: {
+        endpoint: 'https://fcm.googleapis.com/fcm/send/varias-sessoes-concorrente-fixture',
+        p256dh: `B${'A'.repeat(86)}`,
+        segredo: 'Q'.repeat(22),
+      },
+    }),
+  });
+  const pedidoRevogacao = revogar();
+  try {
+    await expect
+      .poll(
+        () =>
+          sql(`select count(*) from pg_stat_activity where pid<>pg_backend_pid()
+      and wait_event_type='Lock'
+      and query ilike any(array['%avisos_aparelho%', '%revogacao_acesso_gerenciado_privado%'])`),
+        { timeout: 3_000 },
+      )
+      .toBe('2');
+    trava.stdin.end(`select 1 from identidade.sessao where session_id='${b.sessionId}' for update nowait;
+rollback;
+`);
+  } finally {
+    if (!trava.stdin.writableEnded) trava.stdin.end('rollback;\n');
+  }
+  assert.deepEqual(await fimDaTrava, [0, null], 'a sessão esperava atrás da conta e estava livre');
+  const [revogada, avisos] = await Promise.all([pedidoRevogacao, mutacaoAvisos]);
+  assert.equal(avisos.status, 200);
+  const resultadoAvisos = await avisos.json();
+  assert.ok(
+    resultadoAvisos.inscrito === true || resultadoAvisos.erro?.codigo === 'nao_autenticado',
+  );
+  console.log('4a. inscrição concorrente aguarda a conta antes da sessão e a revogação conclui');
   assert.equal(revogada.status, 200, JSON.stringify(revogada.json));
   assert.equal(revogada.json.dados.estado, 'revogado');
   await fora(abaB, 'B depois da revogação');
@@ -650,12 +712,180 @@ commit;`);
   await expect.poll(() => retornoGooglePostado).toBe(true);
   const sessaoGoogle = await consultaGoogle;
   assert.equal(sessaoGoogle.status(), 200);
-  assert.equal((await sessaoGoogle.json()).dados.usuario.perfil, 'administrador');
+  const dadosGoogle = (await sessaoGoogle.json()).dados;
+  assert.equal(dadosGoogle.usuario.perfil, 'administrador');
   assert.ok(!(await jar.cookies()).some(({ name }) => name.startsWith('ffcm-retorno-google-')));
   console.log(
     '7. retorno servido pelo frontend: PKCE consumiu o código fictício após esperar a fila',
   );
+  const googleCookies = new Map(
+    (await jar.cookies(origem))
+      .filter(({ name }) => name.startsWith(`ffcm-auth-${fluxoGoogle}`))
+      .map(({ name, value }) => [name, value]),
+  );
   await jar.close();
+
+  function cookieDeProva(f, accessToken, refreshToken, expiraEm) {
+    const gerar = (preenchimento) =>
+      cookiesDaSessao(
+        `ffcm-auth-${f}`,
+        {
+          access_token: accessToken,
+          refresh_token: refreshToken,
+          expires_at: expiraEm,
+          user: { user_metadata: { prova: 'p'.repeat(preenchimento) } },
+        },
+        [],
+      ).map(({ name, value }) => [name, value]);
+    const prefixo = cabecalhoCookie(gerar(0)).length;
+    return gerar(Math.max(0, Math.floor((4_100 - prefixo) * 0.75)));
+  }
+
+  async function entrarNoJar(f, existentes) {
+    const contexto = await navegador.newContext({ serviceWorkers: 'block' });
+    try {
+      await contexto.addCookies(
+        existentes.map(([name, value]) => ({ name, value, url: origem, httpOnly: true })),
+      );
+      const pagina = await contexto.newPage();
+      await pagina.route('**/api/auth/interno', async (rota) => {
+        const resposta = await rota.fetch({
+          url: `${baseAuth}/auth/api/auth/interno`,
+          headers: {
+            ...(await rota.request().allHeaders()),
+            [cabecalhoAssinaturaProxy]: await assinaturaAuth('/api/auth/interno'),
+            'x-region': 'sa-east-1',
+          },
+          maxRedirects: 0,
+        });
+        await rota.fulfill({ response: resposta });
+      });
+      await pagina.goto(origem);
+      const entrada = await pagina.evaluate(
+        async ({ fluxo, email, senha }) => {
+          const resposta = await navigator.locks.request('ffcm-cookies-sessao', () =>
+            fetch('/api/auth/interno', {
+              method: 'POST',
+              headers: {
+                'content-type': 'application/json',
+                'x-fluxo': fluxo,
+                'x-ffcm-cookies-coordenados': '1',
+              },
+              body: JSON.stringify({ email, senha }),
+            }),
+          );
+          return { status: resposta.status, corpo: await resposta.json() };
+        },
+        { fluxo: f, email, senha },
+      );
+      const cookies = (await contexto.cookies(origem)).filter(({ name }) =>
+        name.startsWith('ffcm-auth-'),
+      );
+      assert.ok(cabecalhoCookie(cookies.map(({ name, value }) => [name, value])).length <= 10_240);
+      return {
+        ...entrada,
+        fluxos: new Set(cookies.map(({ name }) => name.split('.')[0])),
+        intactos: new Set(
+          cookies
+            .filter(({ name, value }) =>
+              existentes.some(([nome, valor]) => nome === name && valor === value),
+            )
+            .map(({ name }) => name),
+        ),
+      };
+    } finally {
+      await contexto.close();
+    }
+  }
+  const agora = Math.floor(Date.now() / 1_000);
+  const tokenGoogle = await lerTokensDoCookie(googleCookies, `ffcm-auth-${fluxoGoogle}`);
+  assert.ok(tokenGoogle);
+  const orfa = jwtDaPessoa(supabaseUrl, segredoJwt, 1, { exp: agora - 120 });
+  sql(
+    `update identidade.sessao set encerrada_em=clock_timestamp() where session_id='${sessao(1)}'`,
+  );
+  const ponteOrfas = await fetch(`${supabaseUrl}/rest/v1/rpc/sessoes_cookie_orfas`, {
+    method: 'POST',
+    headers: {
+      apikey: chaveServico,
+      Authorization: `Bearer ${chaveServico}`,
+      'Content-Profile': 'api',
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ p_usuario: pessoa(1), p_sessoes: [sessao(1), dadosGoogle.session_id] }),
+  });
+  assert.equal(
+    ponteOrfas.status,
+    200,
+    'a credencial de servidor consegue chamar só a ponte autorizada',
+  );
+  assert.deepEqual(await ponteOrfas.json(), [sessao(1)]);
+  const outroAparelho = cookieDeProva(
+    fluxoGoogle,
+    tokenGoogle.accessToken,
+    tokenGoogle.refreshToken,
+    agora + 180,
+  );
+  const cookieOrfao = cookieDeProva(fluxo('Z'), orfa, 'refresh-orfa-ficticio', agora + 360);
+  const recuperada = await entrarNoJar(fluxo('V'), [...outroAparelho, ...cookieOrfao]);
+  assert.equal(recuperada.status, 200);
+  assert.deepEqual(recuperada.intactos, new Set(outroAparelho.map(([nome]) => nome)));
+  assert.deepEqual(
+    recuperada.fluxos,
+    new Set([`ffcm-auth-${fluxoGoogle}`, `ffcm-auth-${fluxo('V')}`]),
+  );
+  assert.equal(
+    sql(
+      `select encerrada_em is null from identidade.sessao where session_id='${dadosGoogle.session_id}'`,
+    ),
+    't',
+  );
+  console.log(
+    '8. jar com duas contas: recupera cookie órfão vencido e conserva a outra sessão vigente',
+  );
+
+  sql(
+    `update identidade.sessao set encerrada_em=clock_timestamp() where usuario_id='${usuario}' and encerrada_em is null`,
+  );
+  const maisAntiga = await entrar(fluxo('W'));
+  const acimaDaAntiga = await entrar(fluxo('I'));
+  for (const f of ['J', 'K', 'Y']) await entrar(fluxo(f));
+  const tokensAntiga = await lerTokensDoCookie(maisAntiga.cookies, `ffcm-auth-${maisAntiga.fluxo}`);
+  const tokensAcima = await lerTokensDoCookie(
+    acimaDaAntiga.cookies,
+    `ffcm-auth-${acimaDaAntiga.fluxo}`,
+  );
+  assert.ok(tokensAntiga && tokensAcima);
+  const antigos = [
+    ...cookieDeProva(
+      maisAntiga.fluxo,
+      tokensAntiga.accessToken,
+      tokensAntiga.refreshToken,
+      agora + 300,
+    ),
+    ...cookieDeProva(
+      acimaDaAntiga.fluxo,
+      tokensAcima.accessToken,
+      tokensAcima.refreshToken,
+      agora + 180,
+    ),
+  ];
+  const sexta = await entrarNoJar(fluxo('U'), antigos);
+  assert.equal(sexta.status, 200);
+  assert.deepEqual(
+    sexta.fluxos,
+    new Set([`ffcm-auth-${acimaDaAntiga.fluxo}`, `ffcm-auth-${fluxo('U')}`]),
+  );
+  assert.equal(vigentes(usuario), 5);
+  assert.equal(
+    sql(
+      `select count(*) from auditoria.evento where acao='encerrar_sessao_excedente' and objeto_id='${maisAntiga.sessionId}'`,
+    ),
+    '1',
+  );
+  console.log(
+    '9. sexta admissão libera o lugar do cookie encerrado pelo teto antes de descartar outro',
+  );
 } finally {
   await navegador.close();
 }

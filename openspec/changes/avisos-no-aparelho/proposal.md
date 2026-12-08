@@ -12,14 +12,14 @@ Item 36, aprovado pelo dono em 06/12/2026: o aviso precisa chegar ao celular mes
 ### Decisões do dono (06/12/2026)
 
 - **Tela bloqueada mostra só o tipo.** Título "Francescato" e um texto fixo por tipo, sem nome nem conteúdo clínico. A mensagem leva só tipo e rota; a tela aberta busca o detalhe autenticada.
-- **Sem configurações no app.** Nada de horário de silêncio nem escolha por tipo. Só o convite discreto "Receber avisos neste aparelho", que não reaparece se recusado, e sair do aparelho, que desliga.
+- **Sem configurações no app.** O convite discreto “Receber avisos neste aparelho” não reaparece se recusado. Desligar explicitamente continua disponível nos controles do navegador e na RPC. Um comando equivalente no app fica proposto para outra fatia.
 - **Eventos fixos por perfil.**
   - Família: a equipe respondeu; relatório do mês publicado; compromisso confirmado ou remarcado.
   - Case Manager: a família relatou algo; um caso passou a pedir atenção; tarefa atribuída a ele.
   - Profissional: tarefa atribuída a ele; turno aberto há muito tempo sem encerrar.
   - Administradora: um resumo por dia dos casos que passaram a pedir atenção.
   - Financeiro: nada.
-- **Acesso respeitado.** Só quem ainda tem perfil e vínculo recebe; conta revogada perde as inscrições.
+- **Acesso respeitado.** A saída encerra uma sessão. A assinatura física continua disponível enquanto outra sessão associada ao mesmo aparelho segue admitida para o perfil e a audiência. Conta revogada perde as inscrições.
 - **Implementação.** Chaves VAPID novas como secrets da Edge (só acrescentar). Fila no banco disparada pelos mesmos eventos do sino; resumo diário por pg_cron. iPhone só com app instalado (iOS 16.4+), documentado no guia de instalação.
 
 ### Decisões complementares do dono (06/12/2026)

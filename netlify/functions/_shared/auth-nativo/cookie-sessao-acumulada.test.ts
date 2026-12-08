@@ -123,9 +123,10 @@ function sessaoDeOutraAba(
   tamanho = 4_600,
   sessionId = '44444444-4444-4444-8444-444444444444',
   usuarioId = id,
+  accessTokenExp = expiraEm,
 ): string {
   const sessao = {
-    access_token: tokenDeOutraAba(sessionId, tamanho, usuarioId),
+    access_token: tokenDeOutraAba(sessionId, tamanho, usuarioId, accessTokenExp),
     refresh_token: 'r',
     expires_at: expiraEm,
   };
@@ -134,10 +135,15 @@ function sessaoDeOutraAba(
     .join('; ');
 }
 
-function tokenDeOutraAba(sessionId: string, tamanho: number, usuarioId = id): string {
-  const carga = Buffer.from(JSON.stringify({ sub: usuarioId, session_id: sessionId })).toString(
-    'base64url',
-  );
+function tokenDeOutraAba(
+  sessionId: string,
+  tamanho: number,
+  usuarioId = id,
+  accessTokenExp = exp - 3_000,
+): string {
+  const carga = Buffer.from(
+    JSON.stringify({ sub: usuarioId, session_id: sessionId, exp: accessTokenExp }),
+  ).toString('base64url');
   return `e30.${carga}.${'a'.repeat(tamanho)}`;
 }
 
@@ -269,6 +275,72 @@ it('preserva os cookies vizinhos quando não pode confirmar a vigência de outra
   const resposta = await pedirEntrada(`${antiga}; ${recente}`);
   expect(resposta.status).toBe(503);
   expect(resposta.headers.getSetCookie()).toEqual([]);
+  expect(encerramentosPedidos()).toEqual([]);
+});
+
+it('recupera só a órfã antiga de outra conta e mantém a sessão ainda vigente', async () => {
+  vi.stubEnv('FFCM_SUPABASE_AUTH_SECRET_KEY', 'chave-servidor-ficticia');
+  const contaVizinha = '77777777-7777-4777-8777-777777777777';
+  const sidOrfa = '55555555-5555-4555-8555-555555555555';
+  const sidVigente = '66666666-6666-4666-8666-666666666666';
+  const vencido = Math.floor(Date.now() / 1000) - 90;
+  const orfa = sessaoDeOutraAba(fluxoAntigo, exp, 4_600, sidOrfa, contaVizinha, vencido);
+  const fluxoVigente = 'DDDDDDDDDDDDDDDDDDDDDD';
+  const vigente = sessaoDeOutraAba(
+    fluxoVigente,
+    exp - 60,
+    4_600,
+    sidVigente,
+    contaVizinha,
+    vencido,
+  );
+  let confirmadas: string[] = [];
+  const anterior = vi.mocked(fetch).getMockImplementation();
+  vi.mocked(fetch).mockImplementation(async (entrada, init) => {
+    if (String(entrada).endsWith('/rest/v1/rpc/sessoes_cookie_encerradas'))
+      return Response.json({ message: 'JWT expirado' }, { status: 401 });
+    if (String(entrada).endsWith('/rest/v1/rpc/sessoes_cookie_orfas')) {
+      expect(new Headers(init?.headers).get('apikey')).toBe('chave-servidor-ficticia');
+      expect(JSON.parse(String(init?.body))).toEqual({
+        p_usuario: contaVizinha,
+        p_sessoes: [sidOrfa, sidVigente],
+      });
+      return Response.json(confirmadas);
+    }
+    return anterior?.(entrada, init) as Promise<Response>;
+  });
+  const semOrfa = await pedirEntrada(`${orfa}; ${vigente}`);
+  expect(semOrfa.status).toBe(503);
+  expect(semOrfa.headers.getSetCookie()).toEqual([]);
+  expect(
+    vi
+      .mocked(fetch)
+      .mock.calls.some(([url]) =>
+        String(url).endsWith('/rest/v1/rpc/admitir_sessao_interna_nativa'),
+      ),
+  ).toBe(false);
+  confirmadas = [sidOrfa];
+  const cookies = await entrar(`${orfa}; ${vigente}`);
+  expect(expirado(cookies, `ffcm-auth-${fluxoAntigo}.0`)).toBe(true);
+  expect(expirado(cookies, `ffcm-auth-${fluxoVigente}.0`)).toBe(false);
+  expect(encerramentosPedidos()).toEqual([]);
+});
+
+it('se a admissão encerrou a mais antiga, preserva a outra sessão que agora cabe', async () => {
+  const sidMaisAntiga = '55555555-5555-4555-8555-555555555555';
+  const sidMaisNova = '66666666-6666-4666-8666-666666666666';
+  const maisAntiga = sessaoDeOutraAba(fluxoAntigo, exp, 4_600, sidMaisAntiga);
+  const fluxoVigente = 'DDDDDDDDDDDDDDDDDDDDDD';
+  const maisNova = sessaoDeOutraAba(fluxoVigente, exp - 60, 4_600, sidMaisNova);
+  const anterior = vi.mocked(fetch).getMockImplementation();
+  vi.mocked(fetch).mockImplementation(async (entrada, init) => {
+    if (String(entrada).endsWith('/rest/v1/rpc/admitir_sessao_interna_nativa'))
+      encerradas = [sidMaisAntiga];
+    return anterior?.(entrada, init) as Promise<Response>;
+  });
+  const cookies = await entrar(`${maisAntiga}; ${maisNova}`);
+  expect(expirado(cookies, `ffcm-auth-${fluxoAntigo}.0`)).toBe(true);
+  expect(expirado(cookies, `ffcm-auth-${fluxoVigente}.0`)).toBe(false);
   expect(encerramentosPedidos()).toEqual([]);
 });
 
