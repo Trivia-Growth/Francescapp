@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { fireEvent, render, within } from '@testing-library/react';
 import { createElement, type ComponentProps } from 'react';
-import { expect, it, vi } from 'vitest';
+import { expect, it, onTestFinished, vi } from 'vitest';
 import type { RegistroDiario } from '../packages/contracts/src/diario.ts';
 import { responderConfirmacoes } from './confirmacao-prova.js';
 import { TelaDiario, type ServicoDiarioTela } from './diario.js';
@@ -135,6 +135,10 @@ it('relato da família grava tipo relato_familiar com audiência equipe, nunca a
 });
 
 it.each([false, true])('Falar com a equipe envia com data informada: %s', async (informaData) => {
+  // Já é 7 de novembro em UTC e ainda é dia 6 em São Paulo.
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-11-07T00:30:00Z'));
+  onTestFinished(() => vi.useRealTimers());
   const salvar = vi
     .fn<ServicoDiarioTela['salvar']>()
     .mockResolvedValue(
@@ -163,7 +167,6 @@ it.each([false, true])('Falar com a equipe envia com data informada: %s', async 
   expect(salvar).not.toHaveBeenCalled();
 
   fireEvent.input(campoMensagem, { target: { value: 'Olá, como foi a semana?' } });
-  const hoje = new Date().toLocaleDateString('sv-SE');
   if (informaData) {
     fireEvent.click(tela.getByText('Informar data (opcional)'));
     const data = tela.getByLabelText('Data do acontecimento');
@@ -186,7 +189,7 @@ it.each([false, true])('Falar com a equipe envia com data informada: %s', async 
       retorno_solicitado: true,
       conteudo: {
         descricao: 'Olá, como foi a semana?',
-        dataAcontecimento: informaData ? '2026-11-05' : hoje,
+        dataAcontecimento: informaData ? '2026-11-05' : '2026-11-06',
       },
     }),
   );

@@ -454,3 +454,48 @@ it('não sugere nada quando o catálogo está vazio, e a anamnese continua utili
   expect(raiz.textContent).not.toContain('Perguntas sugeridas');
   expect(raiz.textContent).toContain('Outra seção');
 });
+
+it('salva o passo de História preservando as respostas gravadas da Síntese', async () => {
+  const raiz = document.createElement('div');
+  const respostaSintese = {
+    id: 'Síntese e prioridades',
+    camposEsperados: ['Próximos passos'],
+    respostas: [
+      {
+        campo: 'Próximos passos',
+        estado: 'informado' as const,
+        valor: 'Rever a rotina fictícia',
+        fonte: 'Família',
+        data: '2026-12-07',
+      },
+    ],
+  };
+  const historia = { id: 'História clínica', camposEsperados: ['Acompanhamentos'], respostas: [] };
+  const ler = vi.fn().mockResolvedValue({ versao: 3, secoes: [historia, respostaSintese] });
+  const gravar = vi.fn().mockResolvedValue({ versao: 4, secoes: [historia, respostaSintese] });
+  const aoSalvarNoGuia = vi.fn();
+  render(
+    createElement(TelaAnamnese, {
+      pacienteId: 'paciente',
+      servico: { consultarAnamnese: ler, salvarAnamnese: gravar },
+      acessoPerdido: vi.fn(),
+      alteracaoPendente: vi.fn(),
+      historicoHabilitado: false,
+      roteiroSugerido: [],
+      passoCadastro: 'historia',
+      aoSalvarNoGuia,
+    }),
+    { container: raiz },
+  );
+  await vi.waitFor(() => expect(raiz.textContent).toContain('História clínica — Acompanhamentos'));
+  expect(raiz.textContent).not.toContain('Próximos passos');
+  raiz.querySelector('form')?.requestSubmit();
+  await vi.waitFor(() => expect(aoSalvarNoGuia).toHaveBeenCalledTimes(1));
+  expect(gravar.mock.calls[0]?.[1]).toEqual({
+    versao_esperada: 3,
+    secoes: [
+      { ...historia, respostas: [{ campo: 'Acompanhamentos', estado: 'pendente' }] },
+      respostaSintese,
+    ],
+  });
+});

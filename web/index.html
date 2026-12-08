@@ -256,6 +256,19 @@ SOFTWARE.
                       <span id="manager-state" class="text-meta text-sistema-texto-secundario empty:hidden" role="status" aria-live="polite"></span>
                       <div id="manager-retry-controle" class="contents"></div>
                     </div>
+                    <fieldset class="m-0 grid gap-sistema-2 border-0 p-0">
+                      <legend class="mb-sistema-1 text-controle">Cadastro guiado</legend>
+                      <label class="flex min-h-alvo-toque items-center gap-sistema-2" for="cadastro-guia-acesso">
+                        <input type="checkbox" id="cadastro-guia-acesso">
+                        Conceder acesso a este novo caso ao CM indicado e enviar a tarefa de cadastro
+                      </label>
+                      <div id="cadastro-guia-prazo-quadro" class="grid gap-sistema-1" hidden>
+                        <label for="cadastro-guia-prazo" class="text-controle">Prazo para completar o cadastro</label>
+                        <input type="date" id="cadastro-guia-prazo" aria-describedby="cadastro-guia-prazo-erro">
+                        <span id="cadastro-guia-prazo-erro" class="text-meta text-sistema-erro empty:hidden"></span>
+                        <p class="m-0 text-meta text-sistema-texto-secundario">Escolha uma conta ativa da função Case Manager para receber a tarefa.</p>
+                      </div>
+                    </fieldset>
                   </fieldset>
                   <p class="mt-sistema-4 mb-0 text-meta text-sistema-texto-secundario">Para dar acesso a um familiar, use Acesso da família na ficha do caso.</p>
                 </div>

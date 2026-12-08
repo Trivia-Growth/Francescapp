@@ -396,6 +396,7 @@ export function TelaRedeCuidado({
   acessoPerdido,
   alteracaoPendente,
   nomePaciente,
+  aoSalvarNoGuia,
 }: {
   pacienteId: string;
   /** Centro do ecomapa; sem ele, o desenho usa um rótulo neutro. */
@@ -404,6 +405,7 @@ export function TelaRedeCuidado({
   servico: ServicoRedeCuidado;
   acessoPerdido: (erro: unknown) => void;
   alteracaoPendente: (pendente: boolean) => void;
+  aoSalvarNoGuia?: (salvo: PessoaRede[] | null) => void;
 }) {
   const editor = usarEditorDocumentoPaciente<PessoaRede[]>(
     pacienteId,
@@ -417,6 +419,7 @@ export function TelaRedeCuidado({
       conflito:
         'A rede foi alterada por outra pessoa. Copie seu rascunho antes de recarregar a página para consultar a versão atual; suas alterações ainda não foram salvas.',
     },
+    aoSalvarNoGuia,
   );
   const corpoRef = useRef<RefCorpoDocumento<PessoaRede[]>>(null);
 
@@ -457,8 +460,8 @@ export function TelaRedeCuidado({
       noValidate
       className="m-0 grid min-w-0 max-w-none gap-sistema-4"
     >
-      <CabecalhoSecaoFicha icone={UsersRound} titulo="Rede de cuidado" />
-      {vazio ? (
+      {aoSalvarNoGuia ? null : <CabecalhoSecaoFicha icone={UsersRound} titulo="Rede de cuidado" />}
+      {aoSalvarNoGuia ? null : vazio ? (
         <EstadoVazio titulo="Nenhuma pessoa registrada ainda." texto="Use “Adicionar pessoa”." />
       ) : (
         <Suspense fallback={<Esqueleto ocupado />}>
@@ -469,7 +472,9 @@ export function TelaRedeCuidado({
           />
         </Suspense>
       )}
-      {vazio ? null : <h3 className="m-0 font-serifada text-secao">Editar pessoas da rede</h3>}
+      {vazio || aoSalvarNoGuia ? null : (
+        <h3 className="m-0 font-serifada text-secao">Editar pessoas da rede</h3>
+      )}
       <CorpoRedeCuidado
         key={editor.geracao}
         ref={corpoRef}
@@ -494,7 +499,7 @@ export function TelaRedeCuidado({
           peso="principal"
           disabled={travado || editor.conflitoVersao}
         >
-          Salvar rede de cuidado
+          {aoSalvarNoGuia ? 'Salvar e continuar' : 'Salvar rede de cuidado'}
           {editor.enviando && !editor.retryVisivel ? <IndicadorAcao /> : null}
         </Botao>
         {editor.retryVisivel ? (

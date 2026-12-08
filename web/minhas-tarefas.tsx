@@ -1,3 +1,4 @@
+import { secaoInicialCadastroGuiado } from './cadastro-guiado.js';
 import { ClipboardList } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { MeusCasos } from '../packages/contracts/src/meus-casos.js';
@@ -14,17 +15,24 @@ import { hashFicha } from './ficha-paciente.js';
  * e em andamento, por prazo. Sem aviso fora do app (decisão 2). */
 
 export type PropsMinhasTarefas = {
+  conduzCadastro?: boolean;
   lerMinhas(sinal: AbortSignal): Promise<MinhasTarefas>;
   lerTarefas(pacienteId: string, sinal: AbortSignal): Promise<RegistroTarefaCuidado[]>;
   lerCasos(sinal: AbortSignal): Promise<MeusCasos>;
   acessoPerdido(erro: unknown): void;
 };
 
-type Item = { pacienteId: string; caso: string; registro: RegistroTarefaCuidado };
+type Item = { pacienteId: string; caso: string; registro: RegistroTarefaCuidado; titular: boolean };
 type Leitura =
   | { estado: 'carregando' }
   | { estado: 'erro'; erro: unknown }
-  | { estado: 'pronto'; itens: Item[]; parcial: boolean };
+  | {
+      estado: 'pronto';
+      itens: Item[];
+      parcial: boolean;
+      pagina: number;
+      temSeguinte: boolean;
+    };
 
 /** Casos com tarefa atribuída lidos por vez; a lista do servidor já vem limitada. */
 const LIMITE_CASOS = 12;
@@ -35,6 +43,7 @@ function dataCivil(data: string): string {
 }
 
 export function PainelMinhasTarefas({
+  conduzCadastro,
   lerMinhas,
   lerTarefas,
   lerCasos,
@@ -42,8 +51,15 @@ export function PainelMinhasTarefas({
 }: PropsMinhasTarefas) {
   const [leitura, definirLeitura] = useState<Leitura>({ estado: 'carregando' });
   const [tentativa, definirTentativa] = useState(0);
+  const [paginaPedida, definirPagina] = useState(0);
+  const titulo = useRef<HTMLHeadingElement>(null);
   const portas = useRef({ lerMinhas, lerTarefas, lerCasos, acessoPerdido });
   portas.current = { lerMinhas, lerTarefas, lerCasos, acessoPerdido };
+
+  function trocarPagina(pagina: number) {
+    titulo.current?.focus();
+    definirPagina(pagina);
+  }
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `tentativa` é o gatilho de recarga.
   useEffect(() => {
@@ -58,12 +74,22 @@ export function PainelMinhasTarefas({
         ids.add(tarefa_id);
         porCaso.set(paciente_id, ids);
       }
-      const casos = [...porCaso.keys()].slice(0, LIMITE_CASOS);
-      if (!casos.length) return { itens: [], parcial: false };
+      const todosOsCasos = [...porCaso.keys()];
+      // O repasse tem ID de tarefa igual ao caso. Coloque esses casos antes do corte de leitura.
+      if (conduzCadastro)
+        todosOsCasos.sort(
+          (a, b) => Number(porCaso.get(b)?.has(b)) - Number(porCaso.get(a)?.has(a)),
+        );
+      const ultimaPagina = Math.max(0, Math.ceil(todosOsCasos.length / LIMITE_CASOS) - 1);
+      const pagina = Math.min(paginaPedida, ultimaPagina);
+      const inicio = pagina * LIMITE_CASOS;
+      const casos = todosOsCasos.slice(inicio, inicio + LIMITE_CASOS);
+      const temSeguinte = pagina < ultimaPagina;
+      if (!casos.length) return { itens: [], parcial: false, pagina, temSeguinte };
       const [nomes, ...leituras] = await Promise.all([
         portas.current.lerCasos(signal).then(
-          (dados) => new Map(dados.casos.map((caso) => [caso.paciente_id, caso.paciente_nome])),
-          () => new Map<string, string>(),
+          (dados) => new Map(dados.casos.map((caso) => [caso.paciente_id, caso])),
+          () => new Map<string, MeusCasos['casos'][number]>(),
         ),
         ...casos.map((id) =>
           portas.current.lerTarefas(id, signal).then(
@@ -83,12 +109,19 @@ export function PainelMinhasTarefas({
             atribuidas?.has(registro.tarefa_id) &&
             (registro.tarefa.estado === 'pendente' || registro.tarefa.estado === 'em_andamento')
           )
-            itens.push({ pacienteId: id, caso: nomes.get(id) ?? 'Caso', registro });
+            itens.push({
+              pacienteId: id,
+              caso: nomes.get(id)?.paciente_nome ?? 'Caso',
+              titular: nomes.get(id)?.papel === 'titular',
+              registro,
+            });
       }
       itens.sort((a, b) => a.registro.tarefa.prazo.localeCompare(b.registro.tarefa.prazo));
       return {
         itens,
-        parcial: porCaso.size > casos.length || leituras.some(({ falhou }) => falhou),
+        parcial: leituras.some(({ falhou }) => falhou),
+        pagina,
+        temSeguinte,
       };
     })().then(
       (dados) => {
@@ -104,11 +137,16 @@ export function PainelMinhasTarefas({
       },
     );
     return () => controle.abort();
-  }, [tentativa]);
+  }, [conduzCadastro, paginaPedida, tentativa]);
 
   return (
     <section className="grid min-w-0 gap-sistema-3" aria-labelledby="minhas-tarefas-titulo">
-      <h3 id="minhas-tarefas-titulo" className="m-0 flex items-center gap-sistema-2 text-item">
+      <h3
+        id="minhas-tarefas-titulo"
+        ref={titulo}
+        tabIndex={-1}
+        className="m-0 flex items-center gap-sistema-2 text-item"
+      >
         <ClipboardList size={18} aria-hidden="true" /> Minhas tarefas
       </h3>
       {leitura.estado === 'carregando' ? (
@@ -128,16 +166,31 @@ export function PainelMinhasTarefas({
           <Botao peso="secundario" aoAtivar={() => definirTentativa((valor) => valor + 1)}>
             Tentar novamente
           </Botao>
+          {paginaPedida > 0 ? (
+            <Botao peso="discreto" aoAtivar={() => trocarPagina(0)}>
+              Primeiras tarefas
+            </Botao>
+          ) : null}
         </div>
       ) : !leitura.itens.length ? (
         <p className="m-0 text-(length:--texto-1) text-texto-suave">
-          Nenhuma tarefa em aberto atribuída a você.
+          {leitura.pagina > 0 || leitura.temSeguinte || leitura.parcial
+            ? 'Nenhuma tarefa em aberto nesta página.'
+            : 'Nenhuma tarefa em aberto atribuída a você.'}
         </p>
       ) : (
         <ul className="m-0 grid list-none gap-sistema-2 p-0">
-          {leitura.itens.map(({ pacienteId, caso, registro }) => (
+          {leitura.itens.map(({ pacienteId, caso, registro, titular }) => (
             <li key={registro.tarefa_id} className="grid min-w-0 gap-1 wrap-anywhere">
-              <a href={hashFicha(pacienteId, 'tarefas')} data-paciente-id={pacienteId}>
+              <a
+                href={hashFicha(
+                  pacienteId,
+                  conduzCadastro && titular && registro.tarefa_id === pacienteId
+                    ? secaoInicialCadastroGuiado
+                    : 'tarefas',
+                )}
+                data-paciente-id={pacienteId}
+              >
                 <strong>{registro.tarefa.descricao}</strong>
               </a>
               <small className="text-texto-suave">
@@ -149,6 +202,20 @@ export function PainelMinhasTarefas({
           ))}
         </ul>
       )}
+      {leitura.estado === 'pronto' && (leitura.pagina > 0 || leitura.temSeguinte) ? (
+        <div className="flex flex-wrap gap-sistema-2">
+          {leitura.pagina > 0 ? (
+            <Botao peso="discreto" aoAtivar={() => trocarPagina(leitura.pagina - 1)}>
+              Tarefas anteriores
+            </Botao>
+          ) : null}
+          {leitura.temSeguinte ? (
+            <Botao peso="secundario" aoAtivar={() => trocarPagina(leitura.pagina + 1)}>
+              Mais tarefas
+            </Botao>
+          ) : null}
+        </div>
+      ) : null}
       {leitura.estado === 'pronto' && leitura.parcial ? (
         <p className="m-0 text-(length:--texto-1) text-texto-suave">
           Parte das suas tarefas não pôde ser mostrada agora. Veja a seção Tarefas de cada caso.
