@@ -70,6 +70,7 @@ export const dominiosExclusivosDaApi: readonly string[] = [
   'meus-casos',
   'modelos-plano',
   'operacao',
+  'pre-anamnese',
   'progresso-objetivos',
   'rede-familia',
   'relatorio-mensal',
