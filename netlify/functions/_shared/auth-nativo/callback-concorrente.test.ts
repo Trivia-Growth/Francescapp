@@ -48,6 +48,7 @@ vi.mock('./cliente.ts', () => ({
         response.headers.append('Set-Cookie', `ffcm-auth-${fluxo}=${codigo}; HttpOnly; Secure`);
         return response;
       },
+      prepararCookiesDaSessao: async () => true,
       responderSessaoNova(response: Response) {
         return this.responder(response);
       },
@@ -70,7 +71,7 @@ it('mantém cookies de fluxos distintos quando callbacks terminam em ordem inver
       new Request(`${url.href}?code=${codigo}&fluxo=${fluxo}`),
       {},
     );
-    expect(retorno.status).toBe(200);
+    expect(retorno.status).toBe(303);
     return concluirGoogleNativo(
       new Request(url, {
         method: 'POST',

@@ -1,9 +1,9 @@
 // Mesmo lock das mutações da sessão em web/api.ts. A página recebe só o identificador do fluxo.
 async function concluirEntradaGoogle() {
-  const fluxo = document.documentElement.dataset.fluxo;
+  const fluxo = new URL(location.href).searchParams.get('fluxo');
   const falha = '/?acesso=indisponivel#';
   try {
-    history.replaceState(null, '', '/api/auth/callback');
+    history.replaceState(null, '', '/retorno-google.html');
     if (!fluxo || sessionStorage.getItem('fluxo-google') !== fluxo) {
       location.replace(falha);
       return;

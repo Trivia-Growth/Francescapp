@@ -299,7 +299,23 @@ begin
   is distinct from outra then raise exception '3C_VIGENTE_NAO_REASSUMIU'; end if;
  perform pg_temp.rv_claims(g,outra,'oauth');
  set local role authenticated;
+ if not api.encerrar_sessao_nativa(outra,gen_random_uuid()) then raise exception '3C_SAIDA'; end if;
+ reset role;
+ perform operacao.avisos_aparelho_varrer();
+ insert into operacao.aviso_aparelho_fila (usuario_id,tipo,rota,chave) values(g,'turno_aberto','#home','varias-sessoes');
+ set local role ffcmapp_avisos_aparelho_executor;
+ r:=operacao.avisos_aparelho_reservar(100);
+ reset role;
+ if not exists (select 1 from jsonb_array_elements(r) a where a->>'endpoint'=dispositivo->>'endpoint')
+  then raise exception '3C_VARREDURA_PERDEU_INSCRICAO_COMPARTILHADA'; end if;
+ perform pg_temp.rv_claims(g,outra,'oauth');
+ set local role authenticated;
  r:=api.avisos_aparelho(outra,gen_random_uuid(),'remover',dispositivo);
+ reset role;
+ if r#>>'{erro,codigo}' is distinct from 'nao_autenticado' then raise exception '3C_SAIDA_ALTEROU_AVISOS'; end if;
+ perform pg_temp.rv_claims(g,ativa,'oauth');
+ set local role authenticated;
+ r:=api.avisos_aparelho(ativa,gen_random_uuid(),'remover',dispositivo);
  reset role;
  if r->>'inscrito' is distinct from 'false' then raise exception '3C_REMOCAO_EXPLICITA'; end if;
  raise notice 'VS_FASE_3C_AVISOS_E_PODA_OK';
@@ -307,12 +323,17 @@ end $$;
 
 -- FASE 4: trocar o perfil derruba todas -------------------------------------------------------
 do $$
-declare g uuid:='5e100000-0000-4000-8000-000000000001'; i integer;
+declare g uuid:='5e100000-0000-4000-8000-000000000001'; i integer; r jsonb;
 begin
  update public.usuario set perfil='administrador', versao=versao+1 where id=g;
  for i in 3..7 loop
   if pg_temp.vs_pedido(g,pg_temp.vs_s(i),'oauth') is not null then raise exception '4_SESSAO_%_VIVA',i; end if;
  end loop;
+ perform pg_temp.rv_claims(g,pg_temp.vs_s(4),'oauth');
+ set local role authenticated;
+ r:=api.avisos_aparelho(pg_temp.vs_s(4),gen_random_uuid(),'consultar');
+ reset role;
+ if r#>>'{erro,codigo}' is distinct from 'nao_autenticado' then raise exception '4_PERFIL_ALTEROU_AVISOS'; end if;
  raise notice 'VS_FASE_4_PERFIL_OK';
 end $$;
 

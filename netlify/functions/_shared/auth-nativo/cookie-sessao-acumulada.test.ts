@@ -237,12 +237,39 @@ it('recusa uma sessão que sozinha não cabe sem apagar cookies de outros fluxos
   bytesDoPerfil = 8_800;
   const resposta = await pedirEntrada(sessaoDeOutraAba(fluxoAntigo, exp));
   expect(resposta.status).toBe(503);
-  const cookies = resposta.headers.getSetCookie();
-  expect(cookies.length).toBeGreaterThan(0);
-  expect(cookies.every((c) => c.startsWith(`ffcm-auth-${fluxo}.`) && /Max-Age=0/i.test(c))).toBe(
-    true,
+  expect(resposta.headers.getSetCookie()).toEqual([]);
+  expect(encerramentosPedidos()).toHaveLength(0);
+  expect(
+    vi
+      .mocked(fetch)
+      .mock.calls.some(([url]) =>
+        String(url).endsWith('/rest/v1/rpc/admitir_sessao_interna_nativa'),
+      ),
+  ).toBe(false);
+});
+
+it('preserva os cookies vizinhos quando não pode confirmar a vigência de outra conta', async () => {
+  const anterior = vi.mocked(fetch).getMockImplementation();
+  vi.mocked(fetch).mockImplementation(async (entrada, init) => {
+    if (
+      String(entrada).endsWith('/rest/v1/rpc/sessoes_cookie_encerradas') &&
+      new Headers(init?.headers).get('authorization') !== `Bearer ${token}`
+    )
+      return Response.json({ message: 'JWT expirado' }, { status: 401 });
+    return anterior?.(entrada, init) as Promise<Response>;
+  });
+  const antiga = sessaoDeOutraAba(fluxoAntigo, exp - 3_000);
+  const recente = sessaoDeOutraAba(
+    'DDDDDDDDDDDDDDDDDDDDDD',
+    exp - 60,
+    4_600,
+    '55555555-5555-4555-8555-555555555555',
+    '77777777-7777-4777-8777-777777777777',
   );
-  expect(encerramentosPedidos()).toHaveLength(1);
+  const resposta = await pedirEntrada(`${antiga}; ${recente}`);
+  expect(resposta.status).toBe(503);
+  expect(resposta.headers.getSetCookie()).toEqual([]);
+  expect(encerramentosPedidos()).toEqual([]);
 });
 
 it('a falha do encerramento não impede a entrada', async () => {
@@ -273,11 +300,23 @@ it('nunca passa do orçamento, mesmo com muitas sessões acumuladas por versões
   const doAtual = cookies
     .filter((c) => c.startsWith(`ffcm-auth-${fluxo}`))
     .map((c) => c.split(';')[0] ?? '');
-  const total = [...mantidos, ...doAtual].reduce((t, par) => t + par.length + 2, 0);
+  const total = [...mantidos, ...doAtual].join('; ').length;
   expect(total).toBeLessThanOrEqual(ORCAMENTO_SESSOES_NAVEGADOR_BYTES);
   // A que renovou por último (primeiro fluxo) é a que fica.
   expect(mantidos.every((par) => par.startsWith(`ffcm-auth-${fluxos[0]}`))).toBe(true);
   expect(mantidos.length).toBeGreaterThan(0);
+});
+
+it('conta os separadores do cabeçalho no limite de um cookie fragmentado', async () => {
+  const atual = (await entrar('')).map((cookie) => cookie.split(';')[0]).join('; ');
+  let preenchimento = Math.floor((ORCAMENTO_SESSOES_NAVEGADOR_BYTES - atual.length) * 0.75) - 500;
+  let outra = sessaoDeOutraAba(fluxoAntigo, exp, preenchimento);
+  while (`${atual}; ${outra}`.length <= ORCAMENTO_SESSOES_NAVEGADOR_BYTES) {
+    preenchimento++;
+    outra = sessaoDeOutraAba(fluxoAntigo, exp, preenchimento);
+  }
+  expect(`${atual}; ${outra}`.length).toBeLessThanOrEqual(ORCAMENTO_SESSOES_NAVEGADOR_BYTES + 2);
+  expect(expirado(await entrar(outra), `ffcm-auth-${fluxoAntigo}.0`)).toBe(true);
 });
 
 it('expira a sessão ilegível de outra aba', async () => {

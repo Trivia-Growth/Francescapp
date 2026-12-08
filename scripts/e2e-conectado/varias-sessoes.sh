@@ -15,7 +15,7 @@ segredo=$( (cd "${FFCM_PILHA_DIR:?}" && supabase status -o env 2>/dev/null) |
   sed -n 's/^\(SERVICE_ROLE_KEY\|SECRET_KEY\)="\{0,1\}\([^"]*\)"\{0,1\}$/\2/p' | head -1)
 [ -n "$segredo" ] || { echo 'varias-sessoes: chave de serviço da pilha local indisponível.' >&2; exit 69; }
 export FFCM_SUPABASE_AUTH_SECRET_KEY="$segredo"
-pnpm run -s build:web
+VITE_FFCM_RENOVACAO_SESSAO="${FFCM_TOKEN_LOCAL:-false}" pnpm run -s build:web
 log=$(mktemp)
 servidor=
 porta_auth=

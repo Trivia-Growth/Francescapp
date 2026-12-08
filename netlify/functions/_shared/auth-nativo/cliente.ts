@@ -213,8 +213,10 @@ export function criarContextoAuthNativo(
    * fora, porque é o que está sendo gravado agora.
    */
   async function sessoesDeOutrosFluxosForaDoOrcamento(usuarioAtual: string) {
+    // Cada par custa `nome=valor; `. Só o último não tem separador.
     const tamanho = (nomes: readonly string[]) =>
-      nomes.reduce((total, nome) => total + nome.length + (cookies.get(nome)?.length ?? 0) + 2, 0);
+      nomes.reduce((total, nome) => total + nome.length + (cookies.get(nome)?.length ?? 0) + 3, 0);
+    const cabe = (bytes: number) => bytes - 2 <= ORCAMENTO_SESSOES_NAVEGADOR_BYTES;
     const porFluxo = new Map<string, string[]>();
     const doAtual: string[] = [];
     const nomeAntigo = nomeCookieSessao(config.supabaseUrl, null);
@@ -233,12 +235,7 @@ export function criarContextoAuthNativo(
       if (base) porFluxo.set(base, [...(porFluxo.get(base) ?? []), nome]);
     }
     const bytesAtual = tamanho(doAtual);
-    if (bytesAtual > ORCAMENTO_SESSOES_NAVEGADOR_BYTES)
-      return {
-        exagerada: true,
-        nomes: [...cookies.keys()].filter((nome) => isChunkLike(nome, nomeAtual)),
-        sessoes: [],
-      };
+    if (!cabe(bytesAtual)) return null;
 
     const outros = await Promise.all(
       Array.from(porFluxo, async ([base, nomes]) => ({
@@ -250,9 +247,9 @@ export function criarContextoAuthNativo(
     // Em empate ao segundo, cookies do mesmo caminho chegam na ordem de criação.
     outros.reverse().sort((a, b) => (b.expiraEm ?? 0) - (a.expiraEm ?? 0));
     // Só consulta o banco quando cookies antigos disputariam o orçamento.
-    const consultarEncerramento =
-      bytesAtual + outros.reduce((total, outro) => total + outro.tamanho, 0) >
-      ORCAMENTO_SESSOES_NAVEGADOR_BYTES;
+    const consultarEncerramento = !cabe(
+      bytesAtual + outros.reduce((total, outro) => total + outro.tamanho, 0),
+    );
     const sinal = AbortSignal.any([request.signal, AbortSignal.timeout(1_500)]);
     const encerradas = new Set<string>();
     if (consultarEncerramento) {
@@ -269,15 +266,21 @@ export function criarContextoAuthNativo(
         grupo.sessoes.push(sessionId);
         grupos.set(usuarioId, grupo);
       }
-      await Promise.allSettled(
+      const conferencias = await Promise.allSettled(
         Array.from(grupos.values(), async ({ token, sessoes }) => {
-          const { data } = await clienteDaSessao(token, sinal)
+          if (sessoes.length > 20) return null;
+          const { data, error } = await clienteDaSessao(token, sinal)
             .schema('api')
-            .rpc('sessoes_cookie_encerradas', { p_sessoes: sessoes.slice(0, 20) });
-          if (Array.isArray(data))
-            for (const id of data) if (typeof id === 'string') encerradas.add(id);
+            .rpc('sessoes_cookie_encerradas', { p_sessoes: sessoes });
+          if (error || !Array.isArray(data)) return null;
+          return data.filter((id): id is string => typeof id === 'string');
         }),
       );
+      for (const consulta of conferencias) {
+        // Sem confirmação, nenhuma sessão de outro fluxo deve ser descartada.
+        if (consulta.status !== 'fulfilled' || !consulta.value) return null;
+        for (const id of consulta.value) encerradas.add(id);
+      }
     }
     let usado = bytesAtual;
     let lotado = false;
@@ -286,8 +289,8 @@ export function criarContextoAuthNativo(
     const mantidas = new Set<string>();
     for (const { nomes, tamanho: bytes, expiraEm, credencial } of outros) {
       const encerrada = credencial && encerradas.has(credencial.sessionId);
-      const legivel = expiraEm !== null && !encerrada;
-      if (legivel && !lotado && usado + bytes <= ORCAMENTO_SESSOES_NAVEGADOR_BYTES) {
+      const legivel = expiraEm !== null && credencial !== null && !encerrada;
+      if (legivel && !lotado && cabe(usado + bytes)) {
         usado += bytes;
         if (credencial) mantidas.add(credencial.sessionId);
         continue;
@@ -298,11 +301,12 @@ export function criarContextoAuthNativo(
       if (credencial && !encerrada) descartadas.set(credencial.sessionId, credencial);
     }
     return {
-      exagerada: false,
       nomes: expirar,
       sessoes: Array.from(descartadas.values()).filter(({ sessionId }) => !mantidas.has(sessionId)),
     };
   }
+
+  let planoDeCookies: Awaited<ReturnType<typeof sessoesDeOutrosFluxosForaDoOrcamento>> = null;
 
   return {
     cliente,
@@ -344,43 +348,24 @@ export function criarContextoAuthNativo(
           resposta.headers.append('Set-Cookie', expirarCookie(nome));
       return resposta;
     },
-    /**
-     * Resposta de uma entrada recém-concluída: além dos cookies do SDK, expira as sessões de
-     * outras abas deste navegador que passam do orçamento (`sessoesDeOutrosFluxosForaDoOrcamento`).
-     *
-     * As outras abas que cabem continuam entradas (várias sessões por conta, 07/12/2026). A aba
-     * cuja sessão sai do navegador passa a receber 401 e volta à entrada. Entradas
-     * concorrentes continuam intactas: o cookie de um fluxo que ainda não terminou não está neste
-     * pedido, portanto não é alcançado aqui.
-     */
+    /** Calcula a gravação com os cookies do SDK retidos, antes de uma admissão que
+     * acionaria o teto no banco. Falha ou incerteza preserva os fluxos do navegador. */
+    async prepararCookiesDaSessao(usuarioId: string): Promise<boolean> {
+      planoDeCookies = await sessoesDeOutrosFluxosForaDoOrcamento(usuarioId.toLowerCase());
+      return planoDeCookies !== null;
+    },
     async responderSessaoNova(
       resposta: Response,
       sessaoNova: { session_id: string; usuario: { id: string } },
       requestId: string,
     ): Promise<Response> {
-      const { exagerada, nomes, sessoes } = await sessoesDeOutrosFluxosForaDoOrcamento(
-        sessaoNova.usuario.id.toLowerCase(),
-      );
-      if (exagerada) {
-        // O SDK já gravou o par no contexto. Não expor nem parcialmente o Set-Cookie
-        // acima do teto, e manter os cookies dos demais fluxos.
-        const token = await lerTokensDoCookie(cookies, nomeAtual);
-        if (token) {
-          const sinal = AbortSignal.any([request.signal, AbortSignal.timeout(1_500)]);
-          await clienteDaSessao(token.accessToken, sinal)
-            .schema('api')
-            .rpc('encerrar_sessao_nativa', {
-              p_session_id: sessaoNova.session_id,
-              p_request_id: requestId,
-            });
-        }
-        const recusa = Response.json(criarErroPublicoSemCampos('servico_indisponivel', requestId), {
+      if (!planoDeCookies) {
+        return Response.json(criarErroPublicoSemCampos('servico_indisponivel', requestId), {
           status: 503,
           headers: { 'Cache-Control': 'private, no-store' },
         });
-        for (const nome of nomes) recusa.headers.append('Set-Cookie', expirarCookie(nome));
-        return recusa;
       }
+      const { nomes, sessoes } = planoDeCookies;
       const comCookies = this.responder(resposta);
       for (const nome of nomes) comCookies.headers.append('Set-Cookie', expirarCookie(nome));
       // Cada saída usa o JWT do cookie que saiu. O gateway verifica o token e a RPC

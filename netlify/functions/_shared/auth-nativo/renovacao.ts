@@ -35,8 +35,9 @@ const cabecalhosBase = {
  *   par novo é gravado no formato do SDK antes de qualquer chamada `auth` do contexto.
  * - Depois de girar, a sessão é admitida no banco (`consultar_sessao_pedido_nativa`, com
  *   auditoria): sessão encerrada, conta revogada (#252) ou inativa → 401 e cookies apagados.
- * - Se o Auth girou mas o banco não respondeu, os cookies novos SÃO gravados (503): o refresh
- *   antigo já foi consumido, e reapresentá-lo fora da janela de reuso derrubaria a sessão.
+ * - Se o Auth girou mas a autorização não respondeu, o par novo é gravado (503) quando cabe.
+ *   Se a poda não puder ser decidida, o navegador conserva os cookies. O Auth admite o token
+ *   pai do refresh ativo no próximo pedido.
  */
 export async function renovarAcessoNativo(
   request: Request,
@@ -146,21 +147,25 @@ export async function renovarAcessoNativo(
         return erro('nao_autenticado', 401, apagar());
       return erro('servico_indisponivel', 503);
     }
-    // O refresh antigo foi consumido: daqui em diante toda resposta que não for recusa
-    // definitiva grava o par novo (`responder`).
+    // O refresh foi girado. Retenha o novo par no contexto até conferir o alvo e o orçamento.
     contexto.gravarSessaoNoCookie(giro.data.session);
     const novo = await verificar(giro.data.session.access_token);
-    if (novo.estado === 'indisponivel')
+    if (novo.estado === 'indisponivel') {
+      if (!(await contexto.prepararCookiesDaSessao(atual.usuarioId)))
+        return erro('servico_indisponivel', 503);
       return await contexto.responderSessaoNova(
         erro('servico_indisponivel', 503),
         { session_id: atual.sessionId, usuario: { id: atual.usuarioId } },
         requestId,
       );
+    }
     if (novo.estado !== 'valido' || novo.sessionId !== sessaoAlvo)
       return erro('nao_autenticado', 401, apagar());
 
     const admissao = await admitir(novo.usuarioId);
     if (admissao === 'negada') return erro('nao_autenticado', 401, apagar());
+    if (!(await contexto.prepararCookiesDaSessao(novo.usuarioId)))
+      return erro('servico_indisponivel', 503);
     return await contexto.responderSessaoNova(
       admissao === 'erro'
         ? erro('servico_indisponivel', 503)

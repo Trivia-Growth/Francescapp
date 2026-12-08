@@ -184,20 +184,16 @@ export async function concluirGoogleNativo(request: Request, fonte: FonteDeConfi
     } catch {
       return falha();
     }
-    // O código permanece opaco para o JavaScript. O POST coordenado continua exigindo
-    // a tentativa PKCE original e o GoTrue continua consumindo o código uma única vez.
-    return new Response(
-      `<!doctype html><html lang="pt-BR" data-fluxo="${fluxo}"><meta charset="utf-8"><title>Concluindo a entrada</title><p>Concluindo a entrada…</p><script src="/retorno-google.js" defer></script></html>`,
-      {
-        headers: {
-          ...headers,
-          'Content-Type': 'text/html; charset=utf-8',
-          'Content-Security-Policy':
-            "default-src 'none'; script-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'",
-          'Set-Cookie': cookieRetorno(fluxo, stringToBase64URL(`${code}\n${flowId ?? ''}`), 120),
-        },
+    // O gateway padrão do Supabase troca HTML de GET por texto. Somente o frontend
+    // serve a página e só o fluxo opaco aparece no redirecionamento.
+    return new Response(null, {
+      status: 303,
+      headers: {
+        ...headers,
+        Location: `/retorno-google.html?fluxo=${fluxo}#`,
+        'Set-Cookie': cookieRetorno(fluxo, stringToBase64URL(`${code}\n${flowId ?? ''}`), 120),
       },
-    );
+    });
   }
 
   try {
@@ -210,19 +206,6 @@ export async function concluirGoogleNativo(request: Request, fonte: FonteDeConfi
     const { session } = troca.data;
     const identidade = await contexto.cliente.auth.getUser();
     if (identidade.error || !identidade.data.user) return falha(fluxo);
-    const requestId = crypto.randomUUID();
-    const admissao = await contexto.cliente
-      .schema('api')
-      .rpc('admitir_sessao_nativa', { p_request_id: requestId });
-    // `error` é falha de infraestrutura; `data === null` é a recusa do banco, que é a
-    // resposta normal para quem entrou com uma conta sem acesso.
-    if (admissao.error) return falha(fluxo);
-    if (admissao.data === null) return semAutorizacao(fluxo);
-    const autorizada = sessaoNativaSchema.safeParse(admissao.data);
-    if (!autorizada.success || autorizada.data.usuario.id !== identidade.data.user.id)
-      return falha(fluxo);
-    if (!autorizada.data.usuario.ativo) return semAutorizacao(fluxo);
-
     // O SDK salva tokens Google no exchange. Regravar somente a sessão Auth
     // pelo SDK impede transportá-los ao navegador. Integrações Google terão
     // armazenamento server-only próprio; ainda não são ativadas por este login.
@@ -241,6 +224,20 @@ export async function concluirGoogleNativo(request: Request, fonte: FonteDeConfi
       normalizada.data.session.provider_refresh_token
     )
       return falha(fluxo);
+    if (!(await contexto.prepararCookiesDaSessao(identidade.data.user.id))) return falha(fluxo);
+    const requestId = crypto.randomUUID();
+    const admissao = await contexto.cliente
+      .schema('api')
+      .rpc('admitir_sessao_nativa', { p_request_id: requestId });
+    // `error` é falha de infraestrutura; `data === null` é a recusa do banco, que é a
+    // resposta normal para quem entrou com uma conta sem acesso.
+    if (admissao.error) return falha(fluxo);
+    if (admissao.data === null) return semAutorizacao(fluxo);
+    const autorizada = sessaoNativaSchema.safeParse(admissao.data);
+    if (!autorizada.success || autorizada.data.usuario.id !== identidade.data.user.id)
+      return falha(fluxo);
+    if (!autorizada.data.usuario.ativo) return semAutorizacao(fluxo);
+
     const resposta = await contexto.responderSessaoNova(
       new Response(null, { status: 303, headers: { Location: `/?fluxo=${fluxo}#` } }),
       autorizada.data,

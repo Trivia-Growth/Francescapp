@@ -72,6 +72,8 @@ export async function entrarFamiliarNativa(request: Request, fonte: FonteDeConfi
     const identidade = await contexto.cliente.auth.getUser();
     if (identidade.error || !identidade.data.user || identidade.data.user.id !== login.data.user.id)
       return erro('servico_indisponivel', 503);
+    if (!(await contexto.prepararCookiesDaSessao(identidade.data.user.id)))
+      return erro('servico_indisponivel', 503);
     // Primeira entrada: executa a decisão que a equipe já registrou na
     // pré-autorização, criando perfil e vínculo a partir dela. Não amplia
     // autorização e é idempotente nas entradas seguintes; sem pré-autorização

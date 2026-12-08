@@ -72,6 +72,8 @@ export async function entrarTecnicaNativa(request: Request, fonte: FonteDeConfig
     const identidade = await contexto.cliente.auth.getUser();
     if (identidade.error || !identidade.data.user || identidade.data.user.id !== login.data.user.id)
       return erro('servico_indisponivel', 503);
+    if (!(await contexto.prepararCookiesDaSessao(identidade.data.user.id)))
+      return erro('servico_indisponivel', 503);
     const admissao = await contexto.cliente
       .schema('api')
       .rpc('admitir_sessao_nativa', { p_request_id: requestId });

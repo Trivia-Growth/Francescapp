@@ -17,6 +17,7 @@ vi.mock('./cliente.ts', () => ({
       schema: () => ({ rpc: mocks.rpc }),
     },
     responder: mocks.responder,
+    prepararCookiesDaSessao: async () => true,
     responderSessaoNova: mocks.responder,
   }),
 }));

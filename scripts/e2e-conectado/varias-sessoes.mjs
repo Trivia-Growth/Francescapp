@@ -341,6 +341,40 @@ commit;`);
     '3b. teto: entradas concorrentes encerram e auditam a mais antiga (A2); B segue e restam 5',
   );
 
+  const sessoesNoTeto = () =>
+    sql(`select string_agg(session_id::text, ',' order by session_id)
+    from identidade.sessao where usuario_id='${usuario}' and revogada_em is null and encerrada_em is null`);
+  async function definirMetadadosAuth(tamanho) {
+    const resposta = await fetch(`${supabaseUrl}/auth/v1/admin/users/${usuario}`, {
+      method: 'PUT',
+      headers: {
+        apikey: chaveServico,
+        Authorization: `Bearer ${chaveServico}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ user_metadata: { prova: 'x'.repeat(tamanho) } }),
+    });
+    assert.equal(resposta.status, 200);
+  }
+  const antesDaRecusa = sessoesNoTeto();
+  // JWT ainda abaixo dos limites do Auth, porém o cookie contém JWT e objeto user.
+  await definirMetadadosAuth(3_900);
+  const grandeDemais = await pedirAuth(
+    '/api/auth/interno',
+    { 'x-fluxo': fluxo('L') },
+    { email, senha },
+  );
+  assert.equal(grandeDemais.status, 503);
+  assert.deepEqual(grandeDemais.resposta.headers.getSetCookie(), []);
+  assert.equal(
+    sessoesNoTeto(),
+    antesDaRecusa,
+    'a entrada recusada preserva as cinco sessões do app',
+  );
+  assert.equal(vigentes(usuario), 5);
+  await definirMetadadosAuth(0);
+  console.log('3c. entrada com cookie excessivo não admite nem derruba as cinco sessões vigentes');
+
   // 4. A Administradora revoga a conta: B e D caem no pedido seguinte.
   const [abaD] = await aparelho(d);
   await dentro(abaD, 'D antes da revogação');
@@ -403,22 +437,18 @@ commit;`);
   // O metadado fictício aparece no JWT e no objeto user. O formato codifica os dois
   // em base64 no cookie. Alvo intermediário para caberem dois fluxos e nunca três.
   const enchimento = Math.max(0, Math.ceil((4_240 - cabecalhoCookie(medida.cookies).length) / 3.1));
-  const atualizada = await fetch(`${supabaseUrl}/auth/v1/admin/users/${usuario}`, {
-    method: 'PUT',
-    headers: {
-      apikey: chaveServico,
-      Authorization: `Bearer ${chaveServico}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({ user_metadata: { prova: 'x'.repeat(enchimento) } }),
-  });
-  assert.equal(atualizada.status, 200);
+  await definirMetadadosAuth(enchimento);
 
-  const jar = await navegador.newContext({ locale: 'pt-BR', serviceWorkers: 'block' });
+  const jar = await navegador.newContext({
+    locale: 'pt-BR',
+    serviceWorkers: 'block',
+    viewport: { width: 390, height: 844 },
+  });
   const entradas = [];
   let emVoo = 0;
   let maxEmVoo = 0;
   let retornoGooglePostado = false;
+  const renovacoesNoJar = new Set();
   let liberarSaida;
   const atrasarSaida = new Promise((liberar) => {
     liberarSaida = liberar;
@@ -438,13 +468,6 @@ commit;`);
     )
       return rota.continue();
     const headers = await pedido.allHeaders();
-    if (url.pathname === '/api/auth/callback' && pedido.method() === 'POST') {
-      // Só o provedor da finalização é simulado. O GET, a página e a fila são reais.
-      assert.ok(headers.cookie?.includes(`ffcm-retorno-google-${headers['x-fluxo']}=`));
-      assert.equal(url.search, '');
-      retornoGooglePostado = true;
-      return rota.fulfill({ status: 303, headers: { location: '/?acesso=indisponivel#' } });
-    }
     if (pedido.method() === 'POST') {
       emVoo++;
       maxEmVoo = Math.max(maxEmVoo, emVoo);
@@ -463,6 +486,23 @@ commit;`);
         },
         maxRedirects: 0,
       });
+      if (url.pathname === '/api/auth/callback' && pedido.method() === 'GET') {
+        assert.equal(resposta.status(), 303);
+        assert.ok(!resposta.headers()['content-type']?.includes('text/html'));
+        assert.equal(resposta.headers().location, `/retorno-google.html?fluxo=${fluxo('X')}#`);
+      }
+      if (url.pathname === '/api/auth/callback' && pedido.method() === 'POST') {
+        assert.ok(headers.cookie?.includes(`ffcm-retorno-google-${headers['x-fluxo']}=`));
+        assert.equal(url.search, '');
+        assert.equal(resposta.headers().location, `/?fluxo=${fluxo('X')}#`);
+        retornoGooglePostado = true;
+      }
+      if (url.pathname === '/api/auth/renovar' && resposta.status() === 200) {
+        assert.equal(headers['x-ffcm-cookies-coordenados'], '1');
+        renovacoesNoJar.add(headers['x-fluxo']);
+      }
+      if (url.pathname === '/api/sessao/sair')
+        assert.equal(headers['x-ffcm-cookies-coordenados'], '1');
       if (url.pathname === '/api/auth/interno') {
         assert.equal(headers['x-ffcm-cookies-coordenados'], '1');
         assert.equal(resposta.status(), 200);
@@ -476,6 +516,7 @@ commit;`);
 
   async function prepararEntrada() {
     const pagina = await jar.newPage();
+    await pagina.clock.install();
     await pagina.goto(origem);
     assert.equal(await pagina.evaluate(() => typeof navigator.locks?.request), 'function');
     await pagina.locator('#acesso-interno > summary').click();
@@ -491,10 +532,7 @@ commit;`);
   assert.equal(maxEmVoo, 1, 'mutações de sessões serializadas pelo navegador');
   async function verificarJar() {
     const cookies = (await jar.cookies(origem)).filter(({ name }) => name.startsWith('ffcm-auth-'));
-    assert.ok(
-      cookies.reduce((total, { name, value }) => total + name.length + value.length + 2, 0) <=
-        10_240,
-    );
+    assert.ok(cabecalhoCookie(cookies.map(({ name, value }) => [name, value])).length <= 10_240);
     return new Set(cookies.map(({ name }) => name.split('.')[0]));
   }
   const preservadas = await verificarJar();
@@ -503,44 +541,26 @@ commit;`);
     new Set(entradas.slice(-2).map(({ fluxo }) => `ffcm-auth-${fluxo}`)),
   );
   const abaVigente = entradas.at(-1).pagina;
-  await dentro(abaVigente, 'a última sessão do jar');
+  await abaVigente.bringToFront();
+  await expect(seuDia(abaVigente)).toBeVisible();
   console.log(
     '5. jar compartilhado: três logins da interface foram serializados, os dois recentes cabem',
   );
 
-  async function mutacaoNaAba(pagina, caminho) {
-    return pagina.evaluate(
-      (url) =>
-        navigator.locks.request('ffcm-cookies-sessao', async () => {
-          const resposta = await fetch(url, {
-            method: 'POST',
-            headers: {
-              'content-type': 'application/json',
-              'x-fluxo': sessionStorage.getItem('fluxo-interno'),
-              'x-sessao': sessionStorage.getItem('sessao-interno'),
-              'x-ffcm-cookies-coordenados': '1',
-            },
-            body: '{}',
-          });
-          return resposta.status;
-        }),
-      caminho,
-    );
-  }
   if (tokenLocal === 'true') {
     const anterior = entradas.at(-2).pagina;
-    await dentro(anterior, 'outra sessão do mesmo jar');
-    assert.deepEqual(
-      await Promise.all(
-        [anterior, abaVigente].map((pagina) => mutacaoNaAba(pagina, '/api/auth/renovar')),
-      ),
-      [200, 200],
-    );
+    await anterior.bringToFront();
+    await expect(seuDia(anterior)).toBeVisible();
+    await Promise.all([anterior, abaVigente].map((pagina) => pagina.clock.fastForward(15_100)));
+    await expect.poll(() => renovacoesNoJar.size).toBe(2);
+    assert.equal(maxEmVoo, 1, 'o renovador real usa a fila do aplicativo');
     assert.deepEqual(await verificarJar(), preservadas);
   }
   const sessaoSaindo = entradas.at(-1).fluxo;
   const novoLogin = await prepararEntrada();
-  const saindo = mutacaoNaAba(abaVigente, '/api/sessao/sair');
+  await abaVigente.bringToFront();
+  await abaVigente.getByRole('button', { name: 'Mais', exact: true }).click();
+  await abaVigente.getByRole('button', { name: 'Sair', exact: true }).click();
   try {
     await expect.poll(() => saidaChegou).toBe(true);
     await enviarEntrada(novoLogin);
@@ -557,16 +577,51 @@ commit;`);
   } finally {
     liberarSaida();
   }
-  assert.equal(await saindo, 200);
+  await expect(abaVigente.getByRole('heading', { name: 'Entre na sua conta' })).toBeVisible();
   await expect.poll(() => entradas.length).toBe(4);
   assert.ok(!(await verificarJar()).has(`ffcm-auth-${sessaoSaindo}`));
-  await dentro(novoLogin, 'novo login no jar depois da saída');
-  await fora(abaVigente, 'a aba que saiu continua recusada');
+  await novoLogin.bringToFront();
+  await expect(seuDia(novoLogin)).toBeVisible();
   assert.equal((await verificarJar()).size, 2);
   console.log(
     tokenLocal === 'true'
       ? '6. renovação e saída preservam o orçamento e a sessão do novo login'
       : '6. a saída preserva o orçamento e a sessão do novo login',
+  );
+  // A mesma fixture usada pela prova de identidade simula exclusivamente o
+  // resultado do provedor. A Edge, PKCE e a concessão executam de verdade.
+  const fluxoGoogle = fluxo('X');
+  const inicioGoogle = await fetch(`${baseAuth}/auth/api/auth/google`, {
+    method: 'POST',
+    redirect: 'manual',
+    headers: {
+      Origin: origem,
+      'Content-Type': 'application/x-www-form-urlencoded',
+      [cabecalhoAssinaturaProxy]: await assinaturaAuth('/api/auth/google'),
+      'x-region': 'sa-east-1',
+    },
+    body: new URLSearchParams({ fluxo: fluxoGoogle }),
+  });
+  assert.equal(inicioGoogle.status, 303);
+  const autorizar = new URL(inicioGoogle.headers.get('location'));
+  const desafio = autorizar.searchParams.get('code_challenge');
+  assert.ok(/^[A-Za-z0-9_-]{43}$/.test(desafio ?? ''));
+  const codigoGoogle = crypto.randomUUID();
+  sql(`insert into auth.flow_state
+    (id, user_id, auth_code, code_challenge_method, code_challenge, provider_type,
+     provider_access_token, provider_refresh_token, authentication_method,
+     created_at, updated_at, auth_code_issued_at)
+    values (gen_random_uuid(), '${pessoa(1)}', '${codigoGoogle}', 's256', '${desafio}',
+      'google', 'token-ficticio-do-provedor', 'refresh-ficticio-do-provedor',
+      'oauth', now(), now(), now());`);
+  await jar.addCookies(
+    [...lerSetCookie(inicioGoogle).gravados].map(([name, value]) => ({
+      name,
+      value,
+      url: origem,
+      httpOnly: true,
+      sameSite: 'Lax',
+    })),
   );
   await novoLogin.evaluate(
     () =>
@@ -581,20 +636,25 @@ commit;`);
         );
       }),
   );
+  const google = await jar.newPage();
+  const consultaGoogle = google.waitForResponse((r) => new URL(r.url()).pathname === '/api/sessao');
   try {
-    const google = await jar.newPage();
-    await google.addInitScript((f) => sessionStorage.setItem('fluxo-google', f), fluxo('X'));
-    await google.goto(
-      `${origem}/api/auth/callback?fluxo=${fluxo('X')}&code=retorno-ficticio-google`,
-    );
-    await google.waitForURL(`${origem}/api/auth/callback`);
+    await google.addInitScript((f) => sessionStorage.setItem('fluxo-google', f), fluxoGoogle);
+    await google.goto(`${origem}/api/auth/callback?fluxo=${fluxo('X')}&code=${codigoGoogle}`);
+    await google.waitForURL(`${origem}/retorno-google.html`);
     assert.equal(retornoGooglePostado, false, 'callback Google aguarda a vez');
-    assert.ok(!(await google.content()).includes('retorno-ficticio-google'));
+    assert.ok(!(await google.content()).includes(codigoGoogle));
   } finally {
     await novoLogin.evaluate(() => window.dispatchEvent(new Event('liberar-lock-da-prova')));
   }
   await expect.poll(() => retornoGooglePostado).toBe(true);
-  console.log('7. retorno Google simulado: código fora do HTML e POST aguarda a mesma fila');
+  const sessaoGoogle = await consultaGoogle;
+  assert.equal(sessaoGoogle.status(), 200);
+  assert.equal((await sessaoGoogle.json()).dados.usuario.perfil, 'administrador');
+  assert.ok(!(await jar.cookies()).some(({ name }) => name.startsWith('ffcm-retorno-google-')));
+  console.log(
+    '7. retorno servido pelo frontend: PKCE consumiu o código fictício após esperar a fila',
+  );
   await jar.close();
 } finally {
   await navegador.close();

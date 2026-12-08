@@ -109,12 +109,121 @@ revoke ffcmapp_sessoes_limite_owner from current_user granted by current_user;
 
 -- O owner de Auth já pode ler e travar apenas a própria sessão pela RLS. A função
 -- interna liga a trava da linha à mutação da inscrição, inclusive contra o teto.
-grant ffcmapp_auth_nativo_owner, ffcmapp_avisos_aparelho_api_owner to current_user
+-- Uma assinatura física, com os IDs das sessões que já apresentaram seu endpoint.
+-- IDs sem sessão vigente são descartados ao reconciliar. O teto de 10 aparelhos permanece.
+alter table identidade.inscricao_aparelho add column sessoes_adicionais uuid[] not null default '{}'
+  check (cardinality(sessoes_adicionais) <= 5);
+grant update (sessoes_adicionais) on identidade.inscricao_aparelho to ffcmapp_avisos_aparelho_api_owner;
+grant execute on function identidade.sessao_aparelho_vigente(uuid, uuid)
+  to ffcmapp_avisos_aparelho_api_owner;
+
+create function identidade.sessoes_aparelho_vigentes(p_sessoes uuid[], p_usuario uuid) returns uuid[]
+language sql stable security invoker set search_path = '' as $$
+  select array(
+    select distinct candidato from unnest(p_sessoes) candidato
+    where identidade.sessao_aparelho_vigente(candidato, p_usuario)
+    order by candidato limit 5
+  )
+$$;
+revoke all on function identidade.sessoes_aparelho_vigentes(uuid[], uuid)
+  from public, anon, authenticated, service_role;
+grant execute on function identidade.sessoes_aparelho_vigentes(uuid[], uuid)
+  to ffcmapp_avisos_aparelho_owner, ffcmapp_avisos_aparelho_api_owner;
+
+grant ffcmapp_auth_nativo_owner, ffcmapp_avisos_aparelho_api_owner, ffcmapp_avisos_aparelho_owner to current_user
   with inherit false, set true granted by current_user;
 grant create on schema api, identidade to ffcmapp_auth_nativo_owner;
 grant create on schema api to ffcmapp_avisos_aparelho_api_owner;
+grant create on schema operacao to ffcmapp_avisos_aparelho_owner;
 
 set local role ffcmapp_auth_nativo_owner;
+-- A API do pedido e a mutação da inscrição usam a mesma resolução de conta, perfil e vínculo.
+create function identidade.resolver_sessao_pedido_nativa(
+  p_aceitar_familiar boolean, p_gerenciada boolean, p_sessao uuid
+) returns jsonb language plpgsql security invoker set search_path = '' as $$
+declare
+  v_contexto jsonb;
+  v_resultado jsonb;
+begin
+  if p_aceitar_familiar then
+    v_resultado := identidade.sessao_familiar_nativa_leitura();
+  end if;
+
+  if v_resultado is null then
+    if p_gerenciada then
+      v_contexto := identidade.contexto_acesso_vigente(false);
+      if v_contexto is not null then
+        v_resultado := jsonb_build_object(
+          'session_id', p_sessao,
+          'usuario', jsonb_build_object('id', auth_privado.uid(), 'perfil', v_contexto ->> 'perfil', 'ativo', true,
+            'versao', (v_contexto ->> 'versao')::integer)
+            || case when v_contexto ->> 'funcao' is not null
+              then jsonb_build_object('funcao', v_contexto ->> 'funcao') else '{}'::jsonb end,
+          'capacidades', case when v_contexto ->> 'perfil' = 'administrador' then
+            jsonb_build_array('administrar_concessoes', 'administrar_cadastro', 'consultar_carteira_integral', 'consultar_auditoria')
+            else jsonb_build_array('consultar_pacientes_vinculados') end
+        );
+      end if;
+    elsif exists (select 1 from jsonb_array_elements(case when jsonb_typeof(auth_privado.jwt() -> 'amr') = 'array'
+      then auth_privado.jwt() -> 'amr' else '[]'::jsonb end) m where m ->> 'method' = 'password') then
+      v_resultado := identidade.sessao_tecnica_nativa_leitura();
+    else
+      v_resultado := identidade.sessao_nativa_leitura();
+    end if;
+  end if;
+
+  return v_resultado;
+end $$;
+revoke all on function identidade.resolver_sessao_pedido_nativa(boolean, boolean, uuid)
+  from public, anon, authenticated, service_role;
+
+create or replace function api.consultar_sessao_pedido_nativa(
+  p_request_id uuid, p_rota text, p_aceitar_familiar boolean default false
+)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  v_usuario uuid := auth_privado.uid();
+  v_sessao uuid;
+  v_operador text;
+  v_resultado jsonb;
+  v_ator uuid;
+  v_ator_auth uuid;
+  v_gerenciada boolean;
+begin
+  if p_request_id is null then
+    raise exception using errcode = '22004', message = 'REQUEST_ID_OBRIGATORIO';
+  end if;
+  if p_rota is null or length(p_rota) > 300
+    or p_rota !~ '^(GET|HEAD|POST|PUT|PATCH|DELETE) /api(/[A-Za-z0-9_.~-]{1,80}){0,12}$' then
+    raise exception using errcode = '22023', message = 'ROTA_INVALIDA';
+  end if;
+  select operador_auditoria into strict v_operador from identidade.configuracao_auth_nativo;
+  if auth_privado.jwt() ->> 'session_id'
+    ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$' then
+    v_sessao := (auth_privado.jwt() ->> 'session_id')::uuid;
+  end if;
+
+  v_gerenciada := identidade.cadastro_gerenciado_proprio(false);
+  v_resultado := identidade.resolver_sessao_pedido_nativa(p_aceitar_familiar, v_gerenciada, v_sessao);
+
+  select u.id into v_ator from public.usuario u where u.id = v_usuario;
+  if v_ator is null and v_gerenciada and v_resultado is null then
+    v_ator_auth := v_usuario;
+  end if;
+  insert into auditoria.evento (
+    id, ator_usuario_id, ator_auth_id, operador_restrito, acao, tipo_objeto, objeto_id, resultado, request_id, rota
+  ) values (
+    gen_random_uuid(), v_ator, v_ator_auth,
+    case when v_ator is null and v_ator_auth is null then v_operador end,
+    'consultar_sessao_pedido', 'sessao', v_sessao,
+    case when v_resultado is null then 'negado' else 'permitido' end, p_request_id, p_rota
+  );
+  if not found then
+    raise exception using errcode = '55000', message = 'AUDITORIA_AUTH_INDISPONIVEL';
+  end if;
+  return v_resultado;
+end $$;
+
 create function identidade.travar_sessao_local_vigente(p_sessao uuid) returns boolean
 language plpgsql security definer set search_path = '' set row_security = on as $$
 begin
@@ -123,7 +232,10 @@ begin
       and p_sessao::text = auth_privado.jwt()->>'session_id'
       and s.encerrada_em is null and s.revogada_em is null
     for share;
-  return found;
+  if not found then return false; end if;
+  return identidade.resolver_sessao_pedido_nativa(
+    true, identidade.cadastro_gerenciado_proprio(false), p_sessao
+  ) is not null;
 end $$;
 revoke all on function identidade.travar_sessao_local_vigente(uuid) from public, anon, authenticated, service_role;
 grant execute on function identidade.travar_sessao_local_vigente(uuid) to ffcmapp_avisos_aparelho_api_owner;
@@ -140,6 +252,86 @@ language sql stable security definer set search_path = '' set row_security = on 
 $$;
 revoke all on function api.sessoes_cookie_encerradas(uuid[]) from public, anon, authenticated, service_role;
 grant execute on function api.sessoes_cookie_encerradas(uuid[]) to authenticated;
+
+select set_config('role', current_setting('ffcmapp.varias_sessoes_migrador'), true);
+set local role ffcmapp_avisos_aparelho_owner;
+create or replace function operacao.avisos_aparelho_varrer() returns void
+language plpgsql security definer set search_path = '' set row_security = on as $$
+declare caso record; lote uuid[]; pedem_atencao uuid[] := '{}';
+begin
+  delete from operacao.aviso_aparelho_fila where criado_em < clock_timestamp() - interval '7 days';
+  delete from identidade.inscricao_aparelho i
+    where cardinality(identidade.sessoes_aparelho_vigentes(i.sessoes_adicionais || i.sessao_id, i.usuario_id)) = 0;
+  if not operacao.avisos_aparelho_ligado('{}') then
+    -- Desligado, o estado de atenção envelhece; ao religar, recomeça sem avisar o acumulado.
+    delete from operacao.aviso_aparelho_atencao;
+    return;
+  end if;
+
+  -- Mesma regra do turno não encerrado: duração prevista e tolerância gravadas no próprio turno
+  -- quando ele abriu (`parametros`). Um aviso só por turno (a chave é o turno).
+  perform operacao.avisos_aparelho_enfileirar(t.profissional_usuario_id, 'turno_aberto',
+    '#paciente/' || t.paciente_id || '/meu-turno', t.paciente_id, t.id::text)
+  from cadastro.turno t
+  where t.situacao = 'aberto' and t.aberto_em > clock_timestamp() - interval '3 days'
+    and (t.parametros->>'duracao_padrao_minutos') ~ '^[1-9][0-9]{0,5}$'
+    and (t.parametros->>'tolerancia_atraso_minutos') ~ '^(0|[1-9][0-9]{0,5})$'
+    and t.aberto_em < clock_timestamp() - make_interval(mins =>
+      (t.parametros->>'duracao_padrao_minutos')::integer + (t.parametros->>'tolerancia_atraso_minutos')::integer);
+
+  -- Só casos ativos, em lotes do tamanho que a regra aceita.
+  for lote in
+    select array_agg(a.paciente_id) from (
+      select v.paciente_id, (row_number() over (order by v.paciente_id) - 1) / 2000 as grupo
+      from (select distinct on (x.paciente_id) x.paciente_id, x.situacao from cadastro.acompanhamento_caso x
+        order by x.paciente_id, x.versao desc) v
+      where v.situacao not in ('encerrado', 'transferido')) a
+    group by a.grupo
+  loop
+    pedem_atencao := pedem_atencao || array(select (m->>'paciente_id')::uuid
+      from jsonb_array_elements(operacao.motivos_atencao_casos(lote)) m);
+  end loop;
+  for caso in
+    select s.paciente_id, s.paciente_id = any (pedem_atencao) as agora, e.em_atencao as antes
+    from (select distinct on (x.paciente_id) x.paciente_id, x.situacao from cadastro.acompanhamento_caso x
+      order by x.paciente_id, x.versao desc) s
+    left join operacao.aviso_aparelho_atencao e on e.paciente_id = s.paciente_id
+    where s.situacao not in ('encerrado', 'transferido') or e.em_atencao
+  loop
+    if caso.antes is null then
+      -- Primeira observação não é transição: não avisa a CM nem entra no resumo do dia.
+      insert into operacao.aviso_aparelho_atencao values (caso.paciente_id, caso.agora, '-infinity');
+    elsif caso.antes is distinct from caso.agora then
+      update operacao.aviso_aparelho_atencao set em_atencao = caso.agora, mudou_em = clock_timestamp()
+        where paciente_id = caso.paciente_id;
+      if caso.agora then
+        perform operacao.avisos_aparelho_enfileirar(c.usuario_id, 'caso_atencao',
+          '#paciente/' || caso.paciente_id || '/visao', caso.paciente_id,
+          caso.paciente_id || ':' || to_char(clock_timestamp(), 'YYYYMMDDHH24MISS'))
+        from cadastro.case_manager_atual(caso.paciente_id) c;
+      end if;
+    end if;
+  end loop;
+end $$;
+
+create or replace function operacao.avisos_aparelho_reservar(p_limite integer) returns jsonb
+language sql volatile security definer set search_path = '' set row_security = on as $$
+  with pendentes as (
+    select f.id, f.usuario_id, f.tipo, f.rota, f.paciente_id from operacao.aviso_aparelho_fila f
+    where f.enviado_em is null and f.criado_em > clock_timestamp() - interval '1 day'
+    order by f.id limit least(greatest(p_limite, 1), 200) for update skip locked
+  ), marcados as (
+    update operacao.aviso_aparelho_fila f set enviado_em = clock_timestamp()
+    from pendentes p where f.id = p.id returning p.*
+  )
+  select coalesce(jsonb_agg(jsonb_build_object('inscricao_id', i.id, 'endpoint', i.endpoint,
+    'p256dh', i.p256dh, 'segredo', i.segredo, 'tipo', m.tipo, 'rota', m.rota) order by m.id, i.id), '[]'::jsonb)
+  from marcados m
+  join identidade.inscricao_aparelho i on i.usuario_id = m.usuario_id
+    and cardinality(identidade.sessoes_aparelho_vigentes(i.sessoes_adicionais || i.sessao_id, i.usuario_id)) > 0
+  where operacao.avisos_aparelho_ligado('{}')
+    and operacao.avisos_aparelho_pode_receber(m.usuario_id, m.tipo, m.paciente_id)
+$$;
 
 select set_config('role', current_setting('ffcmapp.varias_sessoes_migrador'), true);
 set local role ffcmapp_avisos_aparelho_api_owner;
@@ -192,7 +384,10 @@ begin
       insert into identidade.inscricao_aparelho (usuario_id, sessao_id, endpoint, p256dh, segredo)
         values (ator, p_sessao_id, destino, p_inscricao->>'p256dh', p_inscricao->>'segredo')
         on conflict (endpoint) do update set sessao_id = excluded.sessao_id, p256dh = excluded.p256dh,
-          segredo = excluded.segredo
+          segredo = excluded.segredo,
+          sessoes_adicionais = identidade.sessoes_aparelho_vigentes(
+            inscricao_aparelho.sessoes_adicionais || inscricao_aparelho.sessao_id, ator
+          )
           where inscricao_aparelho.usuario_id = excluded.usuario_id;
       -- Até 10 aparelhos por pessoa: o mais antigo sai.
       delete from identidade.inscricao_aparelho where id in (
@@ -206,7 +401,8 @@ begin
     -- Mesma conta, sessão nova, mesmo aparelho (o endpoint prova o aparelho): a inscrição passa
     -- a valer pela sessão atual. Sem isso, a tela diria "ligado" e a reserva não entregaria.
     if p_acao = 'consultar' and destino is not null then
-      update identidade.inscricao_aparelho i set sessao_id = p_sessao_id
+      update identidade.inscricao_aparelho i set sessao_id = p_sessao_id,
+        sessoes_adicionais = identidade.sessoes_aparelho_vigentes(i.sessoes_adicionais || i.sessao_id, ator)
         where i.usuario_id = ator and i.endpoint = destino and i.sessao_id <> p_sessao_id;
       gravou := found;
     end if;
@@ -237,5 +433,6 @@ end $$;
 select set_config('role', current_setting('ffcmapp.varias_sessoes_migrador'), true);
 revoke create on schema api, identidade from ffcmapp_auth_nativo_owner;
 revoke create on schema api from ffcmapp_avisos_aparelho_api_owner;
-revoke ffcmapp_auth_nativo_owner, ffcmapp_avisos_aparelho_api_owner from current_user granted by current_user;
+revoke create on schema operacao from ffcmapp_avisos_aparelho_owner;
+revoke ffcmapp_auth_nativo_owner, ffcmapp_avisos_aparelho_api_owner, ffcmapp_avisos_aparelho_owner from current_user granted by current_user;
 commit;

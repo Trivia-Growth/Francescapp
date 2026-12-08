@@ -283,8 +283,8 @@ async function google(chamar: ChamarCaso): Promise<number> {
       ...verificadores.map(({ par }) => par),
       `ffcm-auth-${outroFluxo}-code-verifier=tenta-em-paralelo`,
     ].join('; ');
-    const voltar = (code: string) =>
-      chamar(
+    const voltar = async (code: string) => {
+      const retorno = await chamar(
         {
           nome: 'callback OAuth no app',
           caminho: `${redirecionar.pathname}${redirecionar.search}&code=${code}`,
@@ -293,13 +293,33 @@ async function google(chamar: ChamarCaso): Promise<number> {
         },
         leitor,
       );
+      confirmarStatus(retorno, 303, 'retorno OAuth da Edge');
+      conferir(
+        retorno.headers.get('location') === `/retorno-google.html?fluxo=${fluxo}#`,
+        'o retorno OAuth não encaminhou à página estática',
+      );
+      const pendente = cookies(retorno).find(({ nome }) => nome === `ffcm-retorno-google-${fluxo}`);
+      conferir(pendente, 'cookie transitório do retorno ausente');
+      return chamar(
+        {
+          nome: 'finalização OAuth no app',
+          caminho: '/api/auth/callback',
+          metodo: 'POST',
+          cabecalhos: { origin: origem, 'x-fluxo': fluxo, cookie: `${cookie}; ${pendente.par}` },
+          esperado: 303,
+        },
+        leitor,
+      );
+    };
     const recusada = await voltar('codigo-local-invalido');
     confirmarStatus(recusada, 303, 'callback com código inválido');
     conferir(
       recusada.headers.get('location') === '/?acesso=indisponivel#',
       'callback aceitou código inválido',
     );
-    const removidos = cookies(recusada);
+    const removidos = cookies(recusada).filter(
+      ({ nome }) => nome !== `ffcm-retorno-google-${fluxo}`,
+    );
     conferir(
       removidos
         .map(({ nome }) => nome)
@@ -325,7 +345,9 @@ async function google(chamar: ChamarCaso): Promise<number> {
         novaSessao.every(({ atributos }) => atributos === atributosCookie(34_560_000)),
       'cookie de sessão emitido pelo callback divergiu',
     );
-    const expirados = gravados.filter((cookie) => !novaSessao.includes(cookie));
+    const expirados = gravados.filter(
+      (cookie) => !novaSessao.includes(cookie) && cookie.nome !== `ffcm-retorno-google-${fluxo}`,
+    );
     const expiradosEsperados =
       leitor === 'edge' ? nomesEsperados : [`ffcm-auth-${fluxo}-code-verifier`];
     conferir(

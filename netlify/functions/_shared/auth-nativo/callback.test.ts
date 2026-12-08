@@ -45,8 +45,9 @@ async function callback() {
 
 async function finalizar(pedido: Request) {
   const inicio = await concluirGoogleNativo(pedido, fonte);
-  expect(inicio.status).toBe(200);
-  expect(await inicio.text()).not.toContain(new URL(pedido.url).searchParams.get('code'));
+  expect(inicio.status).toBe(303);
+  expect(inicio.headers.get('location')).toBe('/retorno-google.html?fluxo=abcdefghijklmnopqrstuv#');
+  expect(await inicio.text()).toBe('');
   const cookieRetorno = inicio.headers.getSetCookie()[0] ?? '';
   expect(cookieRetorno).toContain('HttpOnly');
   expect(cookieRetorno).toContain('SameSite=Strict');
@@ -132,7 +133,7 @@ describe('callback nativo com SDK real e transporte HTTP fictício', () => {
     const pedido = await callback();
     const rede = fornecedor();
     const inicio = await concluirGoogleNativo(pedido, fonte);
-    expect(inicio.status).toBe(200);
+    expect(inicio.status).toBe(303);
     expect(rede).not.toHaveBeenCalled();
     const url = new URL('/api/auth/callback', pedido.url);
     const fluxo = 'abcdefghijklmnopqrstuv';

@@ -6,6 +6,15 @@
 
 PR #329 em draft, na mesma branch aberta a partir da `origin/main` em `1444acd2`. O teto de cinco sessões por conta e a limpeza de cookies foram validados em bancada. A limpeza reutiliza a RPC de saída com o JWT da sessão descartada, sem abrir uma operação para que uma sessão encerre outra.
 
+## Correções da revisão de `a86fba12`
+
+- O retorno Google redireciona para `retorno-google.html` no frontend. A Edge responde 303, preserva o cookie transitório HttpOnly e finaliza a troca PKCE em POST same-origin coordenado. O redirect só carrega o identificador opaco do fluxo.
+- A entrada decide o orçamento antes da admissão. Cookie grande demais ou estado incerto de outros fluxos resulta em 503 sem alteração dos cookies. A renovação mantém os fluxos existentes em caso de incerteza e pode reutilizar o refresh pai no próximo pedido.
+- A RPC direta de avisos trava a sessão local e resolve o mesmo contexto de conta, perfil e vínculo da consulta por pedido. A assinatura registra as sessões da conta que apresentaram o endpoint e sobrevive à saída da última que consultou quando outra associada segue vigente. Varredura e reserva SQL passaram com `VS_FASE_3C_AVISOS_E_PODA_OK`. A troca de perfil negou também a RPC direta em `VS_FASE_4_PERFIL_OK`.
+- A prova focal Chromium com service worker ativo passou. Após o logout de uma aba, a outra revalidou, consultou o mesmo endpoint e o worker mostrou novo push fictício. A remoção explícita segue disponível na RPC e nos controles do navegador. A interface do app ainda não tem um botão equivalente. Uma fatia separada pode oferecer “Desligar avisos neste aparelho” com o endpoint do navegador.
+- A bancada conectada ES256 passou os passos 1 a 7 em Chromium, GoTrue e Deno locais. A entrada recusada preservou exatamente os cinco IDs vigentes. Três logins no mesmo jar e duas renovações pela interface mantiveram os cookies de sessão em até 10 KiB. A entrada seguinte aguardou a saída e permaneceu vigente. A Edge respondeu ao retorno Google com 303 e o frontend executou o POST coordenado. O Auth consumiu via PKCE o código da fixture do provedor.
+- Vitest focais em sete arquivos de autenticação passaram, com 88 testes. A repetição dos dois arquivos afetados passou com 38 testes, incluindo uma prova de contagem dos separadores de cookies fragmentados junto ao limite.
+
 ## Correções da revisão de `5e6e3dba`
 
 - A Edge aplica a ordem D1 em entradas e renovações. Quando o cabeçalho disputa o orçamento, a consulta restrita remove tombstones da própria conta da seleção. A sessão que sozinha não cabe recebe 503 e seus cookies ficam expirados. A saída coordenada apaga só o alvo validado no servidor.
@@ -14,7 +23,7 @@ PR #329 em draft, na mesma branch aberta a partir da `origin/main` em `1444acd2`
 - Foram aprovados 69 testes focais, incluindo paridade de autenticação, e a repetição dos quatro arquivos afetados pelo ajuste de orçamento e callback, com 66 testes.
 - O Chromium conectado passou os passos 1 a 7 tanto no modo padrão quanto em ES256. Três entradas pela interface compartilharam o mesmo pote de cookies e a fila preservou as duas recentes dentro de 10 KiB. No modo ES256, duas renovações concorrentes mantiveram o orçamento. Um novo login ficou na fila durante a resposta da saída. A página real de retorno Google aguardou a fila para o POST com provedor simulado.
 - A prova conectada bloqueia service workers. A prova focal `pnpm run verificar:celular --grep 'push simulado' avisos-aparelho.pw.ts` passou com service worker ativo e um provedor de push fictício. O logout foi confirmado e não pediu remoção nem cancelou a assinatura no navegador. A entrega externa de push e um login com o Google real não fazem parte desta bancada.
-- Web Locks está disponível nos alvos padrão do Vite 8 e no iOS 16.4+ que o projeto usa para avisos em PWA. A verificação de compatibilidade foi documental para Safari e Firefox. Sem a API, a entrada legada e as barreiras do servidor continuam disponíveis, com orçamento por resposta. A garantia de concorrência do jar exige o cliente atualizado com a API.
+- Web Locks está disponível nos alvos padrão do Vite 8 e no iOS 16.4+ que o projeto usa para avisos em PWA. A verificação de compatibilidade foi documental para Safari, iOS e Firefox. Sem a API, a entrada legada e as barreiras do servidor continuam disponíveis, com orçamento por resposta. A garantia de concorrência do jar exige o cliente atualizado com a API.
 
 ## Última tarefa concluída
 
