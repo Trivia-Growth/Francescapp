@@ -451,3 +451,48 @@ it('processa a negativa de leitura antes de o catálogo terminar', async () => {
   expect(obterCategorias).not.toHaveBeenCalled();
   unmount();
 });
+
+it('envia o termo do guia com audiência interna e só avança após confirmar o arquivo enviado', async () => {
+  const raiz = document.createElement('div');
+  const aoSalvarTermo = vi.fn();
+  const gravar = vi
+    .fn<ServicoDocumentos['gravar']>()
+    .mockImplementationOnce(async (_, entrada) => [
+      { ...atual, ...entrada.metadado, documento_id: entrada.documento_id, estado: 'indisponivel' },
+    ])
+    .mockImplementation(async (_, entrada) => [
+      { ...atual, ...entrada.metadado, documento_id: entrada.documento_id, estado: 'disponivel' },
+    ]);
+  render(
+    createElement(TelaDocumentosCaso, {
+      pacienteId: paciente,
+      servico: { consultar: async () => [], gravar },
+      obterCategorias: () => ['Laudo', 'Termo'],
+      acessoPerdido: vi.fn(),
+      alteracaoPendente: vi.fn(),
+      ehFamilia: false,
+      aoSalvarTermo,
+    }),
+    { container: raiz },
+  );
+  await vi.waitFor(() => expect(raiz.querySelector('input[type=file]')).not.toBeNull());
+  expect(raiz.querySelector('#documento-categoria, #documento-audiencia')).toBeNull();
+  const arquivo = new File(['termo fictício'], 'termo.pdf', { type: 'application/pdf' });
+  const campo = exigir(raiz.querySelector<HTMLInputElement>('input[type=file]'));
+  fireEvent.change(campo, { target: { files: [arquivo] } });
+  expect(within(raiz).getByRole('button', { name: 'Anexar e continuar' })).toBeDefined();
+  const form = exigir(campo.form);
+  fireEvent.submit(form);
+  await vi.waitFor(() => expect(raiz.textContent).toContain('O termo ainda não está disponível.'));
+  expect(aoSalvarTermo).not.toHaveBeenCalled();
+  fireEvent.change(campo, { target: { files: [arquivo] } });
+  fireEvent.submit(form);
+  await vi.waitFor(() => expect(aoSalvarTermo).toHaveBeenCalledTimes(1));
+  expect(gravar).toHaveBeenCalledWith(
+    paciente,
+    expect.objectContaining({
+      arquivo,
+      metadado: { categoria: 'Termo', audiencia: 'equipe', estado: 'disponivel' },
+    }),
+  );
+});

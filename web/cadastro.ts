@@ -10,6 +10,7 @@ export function lerCadastro(campos: {
   contatos: ContatoDigitado[];
   situacao: string | undefined;
   responsavelId: string | undefined;
+  cadastroGuiado?: { conceder_acesso: true; prazo: string };
 }) {
   return criarPacienteSchema.safeParse({
     nome: campos.nome.trim(),
@@ -18,5 +19,6 @@ export function lerCadastro(campos: {
     contatos: campos.contatos,
     situacao: campos.situacao,
     responsavel_id: campos.responsavelId,
+    ...(campos.cadastroGuiado ? { cadastro_guiado: campos.cadastroGuiado } : {}),
   });
 }

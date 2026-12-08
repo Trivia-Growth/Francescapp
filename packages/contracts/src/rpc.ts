@@ -774,6 +774,15 @@ export const criarPacienteRpcEntradaSchema = mutacaoSchema
     contatos: z.array(contatoCriacaoRpcSchema).min(1).max(10),
     situacao: situacaoCasoRpcSchema,
     responsavel_id: uuidSchema,
+    cadastro_guiado: z
+      .object({
+        acesso_id: uuidSchema,
+        registro_tarefa_id: uuidSchema,
+        motivo_cifrado: campoCifradoSchema,
+        tarefa_cifrada: campoCifradoSchema,
+      })
+      .strict()
+      .optional(),
     aad: z
       .object({
         nome: aadPaciente('nome'),

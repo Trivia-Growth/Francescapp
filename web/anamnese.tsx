@@ -1,3 +1,4 @@
+import { secaoAnamneseDoPasso, type PassoAnamnese } from './cadastro-guiado.js';
 /* Anamnese de coordenação (FR-003), composta pela ficha em React.
  * `lerRoteiroAnamnese` interpreta as sugestões de roteiro.
  *
@@ -177,6 +178,8 @@ export function TelaAnamnese({
   alteracaoPendente,
   historicoHabilitado,
   roteiroSugerido,
+  passoCadastro,
+  aoSalvarNoGuia,
 }: {
   pacienteId: string;
   servico: Servico;
@@ -184,6 +187,8 @@ export function TelaAnamnese({
   alteracaoPendente: (pendente: boolean) => void;
   historicoHabilitado: boolean | Promise<boolean>;
   roteiroSugerido: readonly string[] | Promise<readonly string[]>;
+  passoCadastro?: PassoAnamnese;
+  aoSalvarNoGuia?: (salvo: Anamnese) => void;
 }) {
   const [consulta, definirConsulta] = useState<Consulta>({ fase: 'carregando' });
   const [tentativaConsulta, definirTentativaConsulta] = useState(0);
@@ -334,27 +339,36 @@ export function TelaAnamnese({
   }, []);
 
   /** Carrega a anamnese. Também é o redesenho depois de um salvamento confirmado. */
-  const aplicar = useCallback((resultado: Anamnese | null) => {
-    versaoRef.current = resultado?.versao ?? 0;
-    const recebidas = resultado?.secoes ?? [];
-    const novas: Entrada[] = [];
-    const marcas: Record<string, string> = {};
-    for (const secao of recebidas) {
-      const campos = new Set([
-        ...secao.camposEsperados,
-        ...secao.respostas.map((resposta) => resposta.campo),
-      ]);
-      for (const campo of campos) {
-        const inicial = secao.respostas.find((resposta) => resposta.campo === campo);
-        const entrada = entradaDe(secao.id, campo, secao.camposEsperados.includes(campo), inicial);
-        novas.push(entrada);
-        marcas[entrada.id] = inicial?.estado ?? 'pendente';
+  const aplicar = useCallback(
+    (resultado: Anamnese | null) => {
+      versaoRef.current = resultado?.versao ?? 0;
+      const recebidas = resultado?.secoes ?? [];
+      const novas: Entrada[] = [];
+      const marcas: Record<string, string> = {};
+      for (const secao of recebidas) {
+        if (passoCadastro && !secaoAnamneseDoPasso(passoCadastro, secao.id)) continue;
+        const campos = new Set([
+          ...secao.camposEsperados,
+          ...secao.respostas.map((resposta) => resposta.campo),
+        ]);
+        for (const campo of campos) {
+          const inicial = secao.respostas.find((resposta) => resposta.campo === campo);
+          const entrada = entradaDe(
+            secao.id,
+            campo,
+            secao.camposEsperados.includes(campo),
+            inicial,
+          );
+          novas.push(entrada);
+          marcas[entrada.id] = inicial?.estado ?? 'pendente';
+        }
       }
-    }
-    definirSecoes(recebidas);
-    definirEntradas(novas);
-    definirEstados(marcas);
-  }, []);
+      definirSecoes(recebidas);
+      definirEntradas(novas);
+      definirEstados(marcas);
+    },
+    [passoCadastro],
+  );
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `tentativaConsulta` não é lida no corpo de propósito — é o GATILHO de recarga que o botão "Tentar novamente" incrementa. Tirá-la daqui faria a nova tentativa não acontecer.
   useEffect(() => {
@@ -432,13 +446,22 @@ export function TelaAnamnese({
     avisarPendente.current(true);
   }
 
-  const faltantes = sugestoes.filter(({ secao, campo }) => !existe(secao, campo));
+  const faltantes = sugestoes.filter(
+    ({ secao, campo }) =>
+      (!passoCadastro || secaoAnamneseDoPasso(passoCadastro, secao)) && !existe(secao, campo),
+  );
 
   function adicionarDigitado() {
     const secao = leitura(envelope.current, ID_NOVA_SECAO).trim();
     const campo = leitura(envelope.current, ID_NOVO_CAMPO).trim();
     if (!secao || !campo || existe(secao, campo)) {
       definirAviso('Informe seção e campo ainda não cadastrado.');
+      return;
+    }
+    if (passoCadastro && !secaoAnamneseDoPasso(passoCadastro, secao)) {
+      definirAviso(
+        'Escolha uma seção deste passo. Para editar outra seção, abra a Anamnese na ficha.',
+      );
       return;
     }
     acrescentar([{ secao, campo }]);
@@ -468,6 +491,7 @@ export function TelaAnamnese({
         definirConflitoVersao(false);
         definirAviso('Anamnese salva.');
       });
+      aoSalvarNoGuia?.(salvo);
     } catch (erro: unknown) {
       if (descartarAcesso(erro)) return;
       if (resultadoIncerto(erro)) {
@@ -496,7 +520,7 @@ export function TelaAnamnese({
         );
       });
     }
-  }, [pacienteId, definirPendente, descartarAcesso, aplicar]);
+  }, [pacienteId, definirPendente, descartarAcesso, aplicar, aoSalvarNoGuia]);
 
   function enviarFormulario(_formulario: HTMLFormElement) {
     if (consulta.fase !== 'pronta' || !consulta.podeEditar) return;
@@ -512,8 +536,14 @@ export function TelaAnamnese({
       string,
       { id: string; camposEsperados: string[]; respostas: unknown[] }
     >();
-    for (const secao of secoes)
-      agrupadas.set(secao.id, { id: secao.id, camposEsperados: [], respostas: [] });
+    for (const secao of secoes) {
+      const foraDoPasso = passoCadastro && !secaoAnamneseDoPasso(passoCadastro, secao.id);
+      agrupadas.set(secao.id, {
+        id: secao.id,
+        camposEsperados: foraDoPasso ? [...secao.camposEsperados] : [],
+        respostas: foraDoPasso ? [...secao.respostas] : [],
+      });
+    }
     for (const entrada of entradas) {
       const secao = agrupadas.get(entrada.secao) ?? {
         id: entrada.secao,
@@ -598,7 +628,8 @@ export function TelaAnamnese({
   if (descartada) return null;
 
   const travado = temPendente || enviando;
-  const oferecerHistorico = historicoDisponivel && Boolean(servico.consultarHistoricoAnamnese);
+  const oferecerHistorico =
+    !passoCadastro && historicoDisponivel && Boolean(servico.consultarHistoricoAnamnese);
 
   /* Um invólucro SÓ, o mesmo nó nas três fases. Isso não é detalhe de arrumação: os
      ouvintes nativos de `input` e `change` nascem nele na montagem, e trocar o nó ao sair
@@ -637,7 +668,9 @@ export function TelaAnamnese({
     return (
       <div className="grid min-w-0 gap-sistema-4">
         <header className="grid min-w-0 gap-sistema-2">
-          <h2 className="m-0 font-sans text-secao">Anamnese de coordenação</h2>
+          {passoCadastro ? null : (
+            <h2 className="m-0 font-sans text-secao">Anamnese de coordenação</h2>
+          )}
           <p className="m-0 max-w-texto text-corpo text-sistema-texto-secundario">{resumo}</p>
           {!consulta.podeEditar ? (
             <p className="m-0 text-corpo text-sistema-texto-secundario">
@@ -805,7 +838,7 @@ export function TelaAnamnese({
                   disabled={travado || conflitoVersao}
                   aria-busy={(enviando && !retryVisivel) || undefined}
                 >
-                  Salvar anamnese
+                  {passoCadastro ? 'Salvar e continuar' : 'Salvar anamnese'}
                   {enviando && !retryVisivel ? <Indicador /> : null}
                 </Botao>
                 {retryVisivel ? (

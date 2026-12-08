@@ -139,7 +139,10 @@ export function TelaFicha({
   const primariosEncontrados = (primarias ?? [])
     .map((id) => porId.get(id))
     .filter((secao): secao is SecaoFicha => secao !== undefined);
-  const secoesDoIndice = secoes.filter((secao) => !secao.destinoPortal || secao.id === selecionada);
+  const noGuia = porId.get(selecionada)?.guiaCadastro;
+  const secoesDoIndice = secoes.filter(
+    (secao) => !secao.guiaCadastro && (!secao.destinoPortal || secao.id === selecionada),
+  );
   const grupoPrimario = primariosEncontrados.length ? primariosEncontrados : secoesDoIndice;
   const secundarias = secoesDoIndice.filter((secao) => !grupoPrimario.includes(secao));
   const atalhosEquipe = (Object.keys(acoesCabecalho) as (keyof typeof acoesCabecalho)[]).filter(
@@ -458,7 +461,7 @@ export function TelaFicha({
             ) : null}
           </div>
           {equipe ? (
-            botoesEquipe.length ? (
+            !noGuia && botoesEquipe.length ? (
               <>
                 <div className="ficha-equipe-acoes ficha-equipe-acoes-amplas">{botoesEquipe}</div>
                 <div className="ficha-equipe-acoes ficha-equipe-acoes-compactas">
@@ -498,7 +501,7 @@ export function TelaFicha({
       </header>
       {estruturaPortal ? <div ref={avisosPortal} data-portal-avisos /> : null}
       <div
-        className={equipe ? 'ficha-equipe-navegacao' : undefined}
+        className={noGuia ? 'hidden' : equipe ? 'ficha-equipe-navegacao' : undefined}
         data-portal-indice={estruturaPortal || undefined}
       >
         {estruturaPortal ? acaoVoltar : null}
@@ -572,10 +575,10 @@ export function TelaFicha({
         ref={painel}
         className="min-w-0 pt-sistema-5 pb-sistema-2 focus-visible:[outline-offset:var(--recuo-foco)] lateral:pt-sistema-6"
         id="ficha-painel"
-        role="tabpanel"
-        // biome-ignore lint/a11y/noNoninteractiveTabindex: a área rolável deve receber foco.
+        role={noGuia ? 'region' : 'tabpanel'}
         tabIndex={0}
-        aria-labelledby={selecionada ? `ficha-aba-${selecionada}` : undefined}
+        aria-label={noGuia ? 'Cadastro guiado' : undefined}
+        aria-labelledby={!noGuia && selecionada ? `ficha-aba-${selecionada}` : undefined}
       >
         {conteudo ? (
           <div
