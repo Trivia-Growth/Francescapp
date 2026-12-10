@@ -201,7 +201,9 @@ try {
   assert.equal(preservada.conectada, false);
   assert.equal(preservada.itens[0].titulo, segundoEvento.summary);
   sql(
-    `update identidade.sessao set revogada_em = clock_timestamp() where usuario_id = '${pessoa(2)}';`,
+    `update identidade.sessao set revogada_em = clock_timestamp(), revogada_por_usuario_id = '${pessoa(1)}',
+    motivo_revogacao_cifrado = '{"formato":1,"key_id":"tf","nonce":"aaaaaaaaaaaaaaaa","ciphertext":"YQ","tag":"aaaaaaaaaaaaaaaaaaaaaa"}'
+    where usuario_id = '${pessoa(2)}';`,
   );
   assert.equal((await operar({ acao: 'listar', ...periodo })).status, 401);
   assert.ok(
