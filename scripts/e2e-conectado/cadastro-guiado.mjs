@@ -159,7 +159,8 @@ select gen_random_uuid(), chave, 'true', 'booleano', 'Fixture F2', 'servidor' fr
 insert into identidade.configuracao_sistema(id,chave,valor,tipo,rotulo,exposicao)
 values
  (gen_random_uuid(),'ffcm.documentos.drive_pasta_raiz','"raiz-ficticia-cadastro"','texto','Fixture F2','servidor'),
- (gen_random_uuid(),'ffcm.documentos.categorias','["Termo"]','lista','Fixture F2','servidor')
+ (gen_random_uuid(),'ffcm.documentos.categorias','["Termo"]','lista','Fixture F2','servidor'),
+ (gen_random_uuid(),'ffcm.anamnese.roteiro','["Funcionalidade :: Rotina fictícia"]','lista','Roteiro comum fictício','servidor')
 on conflict (chave) do update set valor=excluded.valor, exposicao='servidor';
 insert into identidade.referencias_integracao_vault(referencia,formato)
 values ('ffcmapp.integracao.google_drive','json') on conflict (referencia) do nothing;
@@ -546,6 +547,12 @@ try {
     await hoje.getByRole('button', { name: 'Pular por agora' }).click();
     await expect(hoje.getByRole('heading', { name: titulo, level: 2, exact: true })).toBeVisible();
     if (titulo === 'Anamnese — Emoções, funcionalidade e família') {
+      const configurada = await pedir(hoje, 2, '/api/anamnese/historico/disponibilidade');
+      assert.equal(configurada.status, 200);
+      assert.ok(configurada.dados.roteiro.includes('Funcionalidade :: Rotina fictícia'));
+      const leitura = await pedir(hoje, 2, `/api/pacientes/${pacienteCriado}/anamnese`);
+      assert.equal(leitura.status, 200);
+      assert.equal(leitura.faixaAnamnese, 'adulto');
       await hoje.getByRole('combobox', { name: 'Perguntas sugeridas' }).click();
       await expect(
         hoje.getByRole('option', {
