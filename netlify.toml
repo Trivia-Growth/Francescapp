@@ -20,19 +20,20 @@
     Content-Security-Policy = "frame-ancestors 'none'"
 
 [[headers]]
-  for = "/pre-anamnese/*"
-  [headers.values]
-    Cache-Control = "no-store"
-    Content-Security-Policy = "frame-ancestors 'none'"
-    Referrer-Policy = "no-referrer"
-
-[[headers]]
   for = "/*"
   [headers.values]
     X-Frame-Options = "DENY"
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "strict-origin-when-cross-origin"
     Permissions-Policy = "camera=(), microphone=(self), geolocation=(), payment=()"
+
+# A política específica vem depois da regra global para prevalecer no formulário.
+[[headers]]
+  for = "/pre-anamnese/*"
+  [headers.values]
+    Cache-Control = "no-store"
+    Content-Security-Policy = "frame-ancestors 'none'"
+    Referrer-Policy = "no-referrer"
 
 # Service worker da casca offline (FR-071). `no-cache` obriga a revalidação do próprio script a
 # cada atualização: sem isso o aparelho pode ficar preso numa versão antiga do worker, e a
