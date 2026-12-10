@@ -1,4 +1,4 @@
-import type { SugestaoAnamnese } from './roteiro-etario-anamnese.js';
+import type { SugestaoAnamnese } from '../packages/contracts/src/roteiro-anamnese.js';
 import type { Anamnese } from '../packages/contracts/src/anamnese.js';
 import type { ElementoContexto } from '../packages/contracts/src/contexto-cuidado.js';
 import type { DocumentoCaso } from '../packages/contracts/src/documento-caso.js';

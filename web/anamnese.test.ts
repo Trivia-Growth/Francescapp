@@ -3,7 +3,7 @@ import { render } from '@testing-library/react';
 import { createElement, type ComponentProps } from 'react';
 import { it, expect, vi } from 'vitest';
 import { TelaAnamnese } from './anamnese.js';
-import { lerRoteiroAnamnese } from './roteiro-etario-anamnese.js';
+import { lerRoteiroAnamnese } from '../packages/contracts/src/roteiro-anamnese.js';
 import { FalhaApi } from './api.js';
 
 function montarAnamnese(
@@ -678,4 +678,41 @@ it('só marca origem etária ao salvar uma pergunta adicionada pelo roteiro', as
     { campo: 'Rotina', estado: 'pendente' },
     { campo: 'Trabalho', estado: 'pendente', sugestao_etaria: true },
   ]);
+});
+
+it('conta no guia o mínimo Quem encaminhou mesmo quando a pergunta foi etária no roteiro anterior', async () => {
+  const raiz = document.createElement('div');
+  render(
+    createElement(TelaAnamnese, {
+      pacienteId: 'paciente',
+      passoCadastro: 'historia',
+      roteiroSugerido: ['adolescente | Funcionalidade :: Escola'],
+      servico: {
+        consultarAnamneseParaFicha: vi.fn().mockResolvedValue({
+          podeEditar: true,
+          faixa: 'adolescente',
+          dados: {
+            versao: 1,
+            secoes: [
+              {
+                id: 'Identificação e contexto',
+                camposEsperados: ['Quem encaminhou'],
+                respostas: [
+                  { campo: 'Quem encaminhou', estado: 'pendente', sugestao_etaria: true },
+                ],
+              },
+            ],
+          },
+        }),
+        salvarAnamnese: vi.fn(),
+      },
+      historicoHabilitado: false,
+      acessoPerdido: vi.fn(),
+      alteracaoPendente: vi.fn(),
+    }),
+    { container: raiz },
+  );
+  await vi.waitFor(() =>
+    expect(raiz.textContent).toContain('Seções com pendências: Identificação e contexto'),
+  );
 });

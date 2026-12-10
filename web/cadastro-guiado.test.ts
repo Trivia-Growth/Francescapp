@@ -1,4 +1,4 @@
-import { lerRoteiroAnamnese } from './roteiro-etario-anamnese.js';
+import { lerRoteiroAnamnese } from '../packages/contracts/src/roteiro-anamnese.js';
 import { describe, expect, it } from 'vitest';
 import type { DocumentoCaso } from '../packages/contracts/src/documento-caso.js';
 import {
@@ -172,4 +172,21 @@ it('exige campos vigentes e avulsos, preservando pendência etária da versão a
     }).passos.funcionalidade;
   expect(estado(false)).toBe('pendente');
   expect(estado(true)).toBe('concluido');
+});
+
+it('exige Quem encaminhou quando o mínimo do guia coincide com pergunta etária antiga', () => {
+  const roteiro = roteiroConfiguradoDoGuia(
+    lerRoteiroAnamnese(['adolescente | Funcionalidade :: Escola'], 'adolescente'),
+  );
+  const anamnese = {
+    versao: 1,
+    secoes: [
+      {
+        id: 'Identificação e contexto',
+        camposEsperados: ['Quem encaminhou'],
+        respostas: [{ campo: 'Quem encaminhou', estado: 'pendente', sugestao_etaria: true }],
+      },
+    ],
+  } as const;
+  expect(progressoCadastro({ anamnese, roteiro }).passos.historia).toBe('pendente');
 });

@@ -1,4 +1,4 @@
-import { lerRoteiroAnamnese } from './roteiro-etario-anamnese.js';
+import { lerRoteiroAnamnese } from '../packages/contracts/src/roteiro-anamnese.js';
 import {
   PASSOS_CADASTRO,
   passoDaAnamnese,

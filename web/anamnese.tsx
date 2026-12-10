@@ -1,5 +1,8 @@
 import type { FaixaEtariaAnamnese } from '../packages/contracts/src/anamnese.js';
-import { lerRoteiroAnamnese, type SugestaoAnamnese } from './roteiro-etario-anamnese.js';
+import {
+  lerRoteiroAnamnese,
+  type SugestaoAnamnese,
+} from '../packages/contracts/src/roteiro-anamnese.js';
 import {
   roteiroConfiguradoDoGuia,
   secaoAnamneseDoPasso,
@@ -185,8 +188,10 @@ export function TelaAnamnese({
   const [aviso, definirAviso] = useState('');
   const [roteiro, definirRoteiro] = useState<readonly string[]>([]);
   const faixa = consulta.fase === 'pronta' ? consulta.faixa : null;
-  const roteiroVigente = useMemo(() => lerRoteiroAnamnese(roteiro, faixa), [roteiro, faixa]);
-  const sugestoes = passoCadastro ? roteiroConfiguradoDoGuia(roteiroVigente) : roteiroVigente;
+  const sugestoes = useMemo(() => {
+    const vigente = lerRoteiroAnamnese(roteiro, faixa);
+    return passoCadastro ? roteiroConfiguradoDoGuia(vigente) : vigente;
+  }, [roteiro, faixa, passoCadastro]);
   const [historicoDisponivel, definirHistoricoDisponivel] = useState(false);
 
   const [enviando, definirEnviando] = useState(false);
@@ -261,7 +266,7 @@ export function TelaAnamnese({
               entrada.esperado &&
               (!passoCadastro ||
                 !entrada.sugestao_etaria ||
-                roteiroVigente.some(
+                sugestoes.some(
                   ({ secao, campo }) => secao === entrada.secao && campo === entrada.campo,
                 )) &&
               (leitura(envelope.current, `${PREFIXO_ESTADO}${entrada.id}`) === 'pendente' ||
@@ -282,7 +287,7 @@ export function TelaAnamnese({
     return secoesPendentes.length
       ? `Seções com pendências: ${secoesPendentes.join(', ')}.`
       : 'Nenhuma pendência identificada nos campos informados.';
-  }, [entradas, secoes, respostaDe, passoCadastro, roteiroVigente]);
+  }, [entradas, secoes, respostaDe, passoCadastro, sugestoes]);
 
   const resumoAgora = useRef(calcularResumo);
   resumoAgora.current = calcularResumo;
@@ -293,7 +298,7 @@ export function TelaAnamnese({
   // biome-ignore lint/correctness/useExhaustiveDependencies: `entradas` e `secoes` não são lidas no corpo — o resumo é recalculado LENDO O DOM, por referência viva. Elas estão aqui como gatilho: depois de cada pintura em que a lista de perguntas muda, o resumo precisa ser refeito a partir dos nós recém-montados.
   useEffect(() => {
     definirResumo(resumoAgora.current());
-  }, [entradas, secoes, roteiroVigente]);
+  }, [entradas, secoes, sugestoes]);
 
   /* Os ouvintes NATIVOS. Ficam no invólucro de fora, e não no `<form>`, porque assim
      alcançam qualquer controle da tela sem depender de uma referência ao formulário; e

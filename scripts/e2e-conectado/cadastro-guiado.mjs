@@ -614,7 +614,10 @@ try {
   assert.deepEqual(atualizada.dados, primeiraVersao.dados);
   await hoje.goto(passo(pacienteCriado, 'funcionalidade'));
   await expect(
-    hoje.getByText('Funcionalidade — Trabalho e participação social', { exact: true }),
+    hoje.getByRole('group', {
+      name: 'Funcionalidade — Trabalho e participação social',
+      exact: true,
+    }),
   ).toBeVisible();
   await expect(
     hoje.getByRole('progressbar', { name: 'Passos obrigatórios concluídos' }),

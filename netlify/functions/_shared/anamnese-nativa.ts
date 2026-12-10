@@ -1,3 +1,7 @@
+import {
+  lerRoteiroAnamnese,
+  type SugestaoAnamnese,
+} from '../../../packages/contracts/src/roteiro-anamnese.ts';
 import { calcularIdade } from '../../../packages/cadastro/src/idade.ts';
 import { dataNascimentoSchema } from '../../../packages/contracts/src/cadastro.ts';
 import {
@@ -77,13 +81,30 @@ export async function abrirAnamnese(
   return { versao: registro.versao, secoes: validarSecoesAnamnese(JSON.parse(conteudo)) };
 }
 
-function preservarOrigem(editada: SecaoAnamnese, anterior: SecaoAnamnese): SecaoAnamnese {
-  const respostas = new Map(anterior.respostas.map((resposta) => [resposta.campo, resposta]));
+function confirmarOrigens(
+  editada: SecaoAnamnese,
+  anterior: SecaoAnamnese | undefined,
+  roteiro: readonly SugestaoAnamnese[],
+): SecaoAnamnese {
+  const respostas = new Map(anterior?.respostas.map((resposta) => [resposta.campo, resposta]));
   return {
     ...editada,
-    respostas: editada.respostas.map((resposta) => {
+    respostas: editada.respostas.map(({ sugestao_etaria: solicitada, ...resposta }) => {
       const original = respostas.get(resposta.campo);
+      const jaExistia = original || anterior?.camposEsperados.includes(resposta.campo);
+      const novaSugestao =
+        solicitada &&
+        !jaExistia &&
+        roteiro.some(
+          (pergunta) =>
+            pergunta.sugestao_etaria &&
+            pergunta.secao === editada.id &&
+            pergunta.campo === resposta.campo,
+        );
+      const origemRoteiro =
+        original?.sugestao_etaria || novaSugestao ? { sugestao_etaria: true as const } : {};
       if (
+        secaoDePreAnamnese(editada.id) &&
         resposta.estado === 'informado' &&
         original?.estado === 'informado' &&
         original.origem_pre_anamnese &&
@@ -91,8 +112,8 @@ function preservarOrigem(editada: SecaoAnamnese, anterior: SecaoAnamnese): Secao
         resposta.fonte === original.fonte &&
         resposta.data === original.data
       )
-        return { ...resposta, origem_pre_anamnese: original.origem_pre_anamnese };
-      return resposta;
+        return { ...resposta, ...origemRoteiro, origem_pre_anamnese: original.origem_pre_anamnese };
+      return { ...resposta, ...origemRoteiro };
     }),
   };
 }
@@ -103,6 +124,7 @@ export async function operarAnamneseNativa(
   portas: {
     autorizar(request: Request): Promise<Autorizacao>;
     revalidar(request: Request): Promise<Autorizacao>;
+    lerRoteiro?(): Promise<readonly string[]>;
     metadados(requestId: string): {
       key_id: string;
       emitido_em: string;
@@ -231,6 +253,20 @@ export async function operarAnamneseNativa(
     };
     if (comando.operacao === 'historico' && comando.antes_versao !== undefined)
       entrada.antes_versao = comando.antes_versao;
+    const faixaDaLeitura = async (nascimento: CampoCifrado | null | undefined) => {
+      if (!nascimento) return null;
+      return portas.cifra
+        .decifrar(nascimento, {
+          tabela: 'cadastro.paciente',
+          registro_id: pacienteId,
+          campo: 'data_nascimento',
+          formato: nascimento.formato,
+        })
+        .then(
+          (data) => faixaDaAnamnese(data),
+          () => null,
+        );
+    };
     if (gravar && secoes) {
       const registroId = crypto.randomUUID();
       const aad: Aad = {
@@ -249,31 +285,37 @@ export async function operarAnamneseNativa(
         }),
       );
       if (!/^[A-Za-z0-9_-]{43}$/.test(digest)) throw new Error();
-      if (
-        comando.operacao === 'gravar' &&
-        comando.versao_esperada > 0 &&
-        secoes.some(
-          (secao) =>
-            secaoDePreAnamnese(secao.id) &&
-            secao.respostas.some((resposta) => resposta.estado === 'informado'),
-        )
-      ) {
-        const anterior = await executarOperacao(
-          { request_id: crypto.randomUUID(), paciente_id: pacienteId },
-          'api.ler_anamnese',
+      if (comando.operacao === 'gravar') {
+        const pedeOrigem = secoes.some((secao) =>
+          secao.respostas.some((resposta) => resposta.sugestao_etaria),
         );
-        if (!anterior.ok) return erro('sem_permissao');
-        const versaoAtual = anterior.dados?.versao ?? 0;
+        const anterior =
+          comando.versao_esperada > 0 || pedeOrigem
+            ? await executarOperacao(
+                { request_id: crypto.randomUUID(), paciente_id: pacienteId },
+                'api.ler_anamnese',
+              )
+            : undefined;
+        if (anterior && (!anterior.ok || anterior.pode_editar === false))
+          return erro('sem_permissao');
+        const versaoAtual = anterior?.dados?.versao ?? 0;
         if (versaoAtual < comando.versao_esperada) return erro('conflito_versao');
-        if (anterior.dados && versaoAtual === comando.versao_esperada) {
-          const versao = await abrirAnamnese(pacienteId, anterior.dados, portas.cifra);
-          secoes = secoes.map((secao) => {
-            if (!secaoDePreAnamnese(secao.id)) return secao;
-            const anterior = versao.secoes.find((item) => item.id === secao.id);
-            return anterior ? preservarOrigem(secao, anterior) : secao;
-          });
+        // Para uma versão superada, a RPC resolve o replay ou o conflito.
+        if (versaoAtual === comando.versao_esperada) {
+          const versao = anterior?.dados
+            ? await abrirAnamnese(pacienteId, anterior.dados, portas.cifra)
+            : null;
+          const faixa = pedeOrigem ? await faixaDaLeitura(anterior?.nascimento_cifrado) : null;
+          const roteiro =
+            faixa && portas.lerRoteiro ? lerRoteiroAnamnese(await portas.lerRoteiro(), faixa) : [];
+          secoes = secoes.map((secao) =>
+            confirmarOrigens(
+              secao,
+              versao?.secoes.find((item) => item.id === secao.id),
+              roteiro,
+            ),
+          );
         }
-        // Se a versão já passou, a RPC rejeita a gravação ou devolve o resultado idempotente.
       }
       const conteudo = JSON.stringify(secoes);
       if (new TextEncoder().encode(conteudo).length > 24_000) return erro('entrada_invalida');
@@ -327,20 +369,9 @@ export async function operarAnamneseNativa(
           : {}),
       };
     }
-    const nascimento = resposta.nascimento_cifrado;
     const faixa =
-      comando.operacao === 'ler' && resposta.pode_editar !== false && nascimento
-        ? await portas.cifra
-            .decifrar(nascimento, {
-              tabela: 'cadastro.paciente',
-              registro_id: pacienteId,
-              campo: 'data_nascimento',
-              formato: nascimento.formato,
-            })
-            .then(
-              (data) => faixaDaAnamnese(data),
-              () => null,
-            )
+      comando.operacao === 'ler' && resposta.pode_editar !== false
+        ? await faixaDaLeitura(resposta.nascimento_cifrado)
         : null;
     const atual = await portas.revalidar(request);
     if (

@@ -1,4 +1,4 @@
-import type { FaixaEtariaAnamnese } from '../packages/contracts/src/anamnese.js';
+import type { FaixaEtariaAnamnese } from './anamnese.ts';
 
 const perguntasPorFaixa: Record<FaixaEtariaAnamnese, readonly string[]> = {
   infantil: [
