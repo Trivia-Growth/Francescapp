@@ -680,7 +680,7 @@ it('só marca origem etária ao salvar uma pergunta adicionada pelo roteiro', as
   ]);
 });
 
-it('conta no guia o mínimo Quem encaminhou mesmo quando a pergunta foi etária no roteiro anterior', async () => {
+it('conta no guia o mínimo Quem encaminhou mesmo sem a marca de esperado', async () => {
   const raiz = document.createElement('div');
   render(
     createElement(TelaAnamnese, {
@@ -696,7 +696,7 @@ it('conta no guia o mínimo Quem encaminhou mesmo quando a pergunta foi etária 
             secoes: [
               {
                 id: 'Identificação e contexto',
-                camposEsperados: ['Quem encaminhou'],
+                camposEsperados: [],
                 respostas: [
                   { campo: 'Quem encaminhou', estado: 'pendente', sugestao_etaria: true },
                 ],

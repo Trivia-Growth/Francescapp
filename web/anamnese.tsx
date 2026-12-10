@@ -4,6 +4,7 @@ import {
   type SugestaoAnamnese,
 } from '../packages/contracts/src/roteiro-anamnese.js';
 import {
+  perguntaObrigatoriaNoGuia,
   roteiroConfiguradoDoGuia,
   secaoAnamneseDoPasso,
   type PassoAnamnese,
@@ -263,12 +264,7 @@ export function TelaAnamnese({
         entradas
           .filter(
             (entrada) =>
-              entrada.esperado &&
-              (!passoCadastro ||
-                !entrada.sugestao_etaria ||
-                sugestoes.some(
-                  ({ secao, campo }) => secao === entrada.secao && campo === entrada.campo,
-                )) &&
+              (passoCadastro ? perguntaObrigatoriaNoGuia(entrada, sugestoes) : entrada.esperado) &&
               (leitura(envelope.current, `${PREFIXO_ESTADO}${entrada.id}`) === 'pendente' ||
                 !salvarAnamneseSchema.safeParse({
                   versao_esperada: versaoRef.current,

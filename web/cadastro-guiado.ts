@@ -87,6 +87,16 @@ export function roteiroConfiguradoDoGuia(
   return [...perguntas, ...extras];
 }
 
+export function perguntaObrigatoriaNoGuia(
+  { secao, campo, esperado, sugestao_etaria }: PerguntaAnamnese & { esperado: boolean },
+  roteiro: readonly PerguntaAnamnese[],
+): boolean {
+  return (
+    (esperado && !sugestao_etaria) ||
+    roteiro.some((pergunta) => pergunta.secao === secao && pergunta.campo === campo)
+  );
+}
+
 function anamneseRespondida(
   passo: PassoAnamnese,
   anamnese: Anamnese | null,
@@ -98,11 +108,13 @@ function anamneseRespondida(
     ...perguntas,
     ...secoes.flatMap(({ id, camposEsperados, respostas }) =>
       camposEsperados
-        .filter(
-          (campo) =>
-            !respostas.some((resposta) => resposta.campo === campo && resposta.sugestao_etaria),
-        )
-        .map((campo) => ({ secao: id, campo })),
+        .map((campo) => ({
+          secao: id,
+          campo,
+          esperado: true,
+          sugestao_etaria: respostas.find((resposta) => resposta.campo === campo)?.sugestao_etaria,
+        }))
+        .filter((pergunta) => perguntaObrigatoriaNoGuia(pergunta, perguntas)),
     ),
   ];
   return (

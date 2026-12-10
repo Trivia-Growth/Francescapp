@@ -174,19 +174,36 @@ it('exige campos vigentes e avulsos, preservando pendência etária da versão a
   expect(estado(true)).toBe('concluido');
 });
 
-it('exige Quem encaminhou quando o mínimo do guia coincide com pergunta etária antiga', () => {
+it('exige o mínimo Quem encaminhou sem marca de esperado e conclui o passo quando respondido', () => {
   const roteiro = roteiroConfiguradoDoGuia(
-    lerRoteiroAnamnese(['adolescente | Funcionalidade :: Escola'], 'adolescente'),
+    lerRoteiroAnamnese(
+      ['Identificação e contexto :: Demanda', 'adolescente | Funcionalidade :: Escola'],
+      'adolescente',
+    ),
   );
-  const anamnese = {
-    versao: 1,
-    secoes: [
-      {
-        id: 'Identificação e contexto',
-        camposEsperados: ['Quem encaminhou'],
-        respostas: [{ campo: 'Quem encaminhou', estado: 'pendente', sugestao_etaria: true }],
+  const informante = { estado: 'desconhecido', fonte: 'Equipe', data: '2026-01-01' } as const;
+  const estado = (pendente: boolean) =>
+    progressoCadastro({
+      roteiro,
+      anamnese: {
+        versao: 1,
+        secoes: [
+          {
+            id: 'Identificação e contexto',
+            camposEsperados: ['Demanda'],
+            respostas: [
+              { campo: 'Demanda', ...informante },
+              {
+                campo: 'Quem encaminhou',
+                sugestao_etaria: true,
+                ...(pendente ? { estado: 'pendente' as const } : informante),
+              },
+              { campo: 'Avulso opcional', estado: 'pendente' },
+            ],
+          },
+        ],
       },
-    ],
-  } as const;
-  expect(progressoCadastro({ anamnese, roteiro }).passos.historia).toBe('pendente');
+    }).passos.historia;
+  expect(estado(true)).toBe('pendente');
+  expect(estado(false)).toBe('concluido');
 });
