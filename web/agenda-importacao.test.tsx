@@ -112,7 +112,7 @@ it('mostra a necessidade de reautorizar e remove o retorno OAuth da URL', async 
   try {
     const operar = vi
       .fn<ServicoImportacaoAgenda['operar']>()
-      .mockResolvedValue({ conectada: false, itens: [] });
+      .mockResolvedValue({ conectada: true, itens: [] });
     render(
       <AgendaImportacao
         inicio="2026-12-11T14:00:00Z"
@@ -123,6 +123,7 @@ it('mostra a necessidade de reautorizar e remove o retorno OAuth da URL', async 
     expect(
       await screen.findByText('A autorização da importação não foi concluída. Conecte novamente.'),
     ).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Reconectar Google Agenda' })).toBeTruthy();
     expect(window.location.search).toBe('');
     expect(window.location.hash).toBe('#agenda');
   } finally {

@@ -1,6 +1,6 @@
 import { FalhaApi } from './api.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { z } from 'zod';
+import { z } from 'zod';
 import {
   type PedidoImportacaoAgenda,
   conferenciaImportacaoAgendaSchema,
@@ -23,6 +23,11 @@ const formato = new Intl.DateTimeFormat('pt-BR', {
   timeStyle: 'short',
   timeZone: 'America/Sao_Paulo',
 });
+const mensagensOAuth = {
+  conectada: 'Google Agenda conectado para importar.',
+  cancelada: 'Importação não autorizada. Você pode conectar novamente.',
+  'autorizar-novamente': 'A autorização da importação não foi concluída. Conecte novamente.',
+};
 type Lista = z.infer<typeof listaImportacaoAgendaSchema>;
 type Previa = z.infer<typeof previaImportacaoAgendaSchema>['itens'];
 type Conferencia = { id: string } & z.infer<typeof conferenciaImportacaoAgendaSchema>;
@@ -46,18 +51,13 @@ export function AgendaImportacao({
   const [previa, guardarPrevia] = useState<Previa>();
   const [conferencia, guardarConferencia] = useState<Conferencia>();
   const [retirada, guardarRetirada] = useState<string>();
-  const [mensagem, avisar] = useState(() => {
-    switch (new URLSearchParams(window.location.search).get('agenda-importacao')) {
-      case 'conectada':
-        return 'Google Agenda conectado para importar.';
-      case 'cancelada':
-        return 'Importação não autorizada. Você pode conectar novamente.';
-      case 'autorizar-novamente':
-        return 'A autorização da importação não foi concluída. Conecte novamente.';
-      default:
-        return '';
-    }
-  });
+  const [retornoOAuth] = useState(
+    () =>
+      z
+        .enum(['conectada', 'cancelada', 'autorizar-novamente'])
+        .safeParse(new URLSearchParams(window.location.search).get('agenda-importacao')).data,
+  );
+  const [mensagem, avisar] = useState(retornoOAuth ? mensagensOAuth[retornoOAuth] : '');
   const [falhou, indicarFalha] = useState(false);
   const [ocupada, ocupar] = useState(false);
   const [rodada, recarregar] = useState(0);
@@ -206,6 +206,11 @@ export function AgendaImportacao({
       ) : null}
       {lista?.conectada ? (
         <div>
+          {retornoOAuth === 'autorizar-novamente' ? (
+            <Botao peso="secundario" disabled={ocupada} onClick={() => void executar(conectar)}>
+              Reconectar Google Agenda
+            </Botao>
+          ) : null}
           <Botao
             peso="secundario"
             disabled={ocupada}
