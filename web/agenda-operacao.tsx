@@ -330,6 +330,7 @@ export function AgendaOperacao({
             inicio={inicio}
             fim={fim}
             servico={importacao}
+            sessaoEncerrada={sessaoEncerrada}
           />
         </Suspense>
       ) : null}

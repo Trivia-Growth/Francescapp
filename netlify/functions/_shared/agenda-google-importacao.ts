@@ -1,3 +1,4 @@
+import { criarErroPublicoSemCampos } from '../../../packages/contracts/src/erros.ts';
 import { campoCifradoSchema } from '../../../packages/contracts/src/rpc.ts';
 import { carregarCofreNativo } from './cofre-nativo.ts';
 import {
@@ -15,7 +16,10 @@ import {
   renovarAcessoAgenda,
 } from '../../../supabase/functions/_shared/agenda-google-oauth.ts';
 import { criarStateAgenda } from '../../../supabase/functions/_shared/agenda-google-state.ts';
-import { transacaoEspelho } from '../../../supabase/functions/_shared/agenda-espelho/postgres.ts';
+import {
+  SessaoImportacaoAgendaEncerrada,
+  transacaoEspelho,
+} from '../../../supabase/functions/_shared/agenda-espelho/postgres.ts';
 import { criarInfraGoogleJwks } from '../../../supabase/functions/_shared/identidade/google-jwks.ts';
 import { autorizarOperacaoNativa } from './auth-nativo/operacao-protegida.ts';
 import { criarCookieAgenda } from './agenda-google-cookie.ts';
@@ -81,8 +85,32 @@ export function pedidoImportacaoAgenda(request: Request): boolean {
 }
 
 type Identidade = { usuarioId: string; sessaoId: string };
+const sessaoEncerrada = () =>
+  Response.json(criarErroPublicoSemCampos('nao_autenticado', crypto.randomUUID()), {
+    status: 401,
+    headers,
+  });
+const semPermissao = () =>
+  Response.json(criarErroPublicoSemCampos('sem_permissao', crypto.randomUUID()), {
+    status: 403,
+    headers,
+  });
 
 export async function comporImportacaoAgenda(
+  request: Request,
+  fonte: FonteDeConfiguracao,
+  deps: Omit<DependenciasNativas, 'fonte'>,
+  origem: string,
+): Promise<Response> {
+  try {
+    return await atenderImportacaoAgenda(request, fonte, deps, origem);
+  } catch (erro) {
+    if (erro instanceof SessaoImportacaoAgendaEncerrada) return sessaoEncerrada();
+    throw erro;
+  }
+}
+
+async function atenderImportacaoAgenda(
   request: Request,
   fonte: FonteDeConfiguracao,
   deps: Omit<DependenciasNativas, 'fonte'>,
@@ -113,8 +141,11 @@ export async function comporImportacaoAgenda(
   if (url.pathname === caminho) {
     if (request.method !== 'POST' || url.search || request.headers.get('origin') !== origem)
       return new Response(null, { status: 403, headers });
-    identidade = await autorizar(request);
-    if (!identidade) return new Response(null, { status: 401, headers });
+    const acesso = await autorizarOperacaoNativa(request, fonte);
+    if (acesso.estado === 'servico_indisponivel') throw new Error();
+    if (acesso.estado !== 'autorizado') return sessaoEncerrada();
+    if (acesso.sessao.usuario.perfil !== 'profissional') return semPermissao();
+    identidade = { usuarioId: acesso.sessao.usuario.id, sessaoId: acesso.sessao.session_id };
     const validado = pedidoImportacaoAgendaSchema.safeParse(
       await lerJsonLimitado(request, 8192).catch(() => null),
     );

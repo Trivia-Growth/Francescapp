@@ -1,6 +1,9 @@
 import { generateKeyPair, SignJWT } from 'jose';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { escoposEspelhoGoogle } from '../../../supabase/functions/_shared/agenda-google-oauth.ts';
+import {
+  escopoImportacaoAgenda,
+  escoposEspelhoGoogle,
+} from '../../../supabase/functions/_shared/agenda-google-oauth.ts';
 import { criarStateAgenda } from '../../../supabase/functions/_shared/agenda-google-state.ts';
 import { processarConexaoAgenda } from './agenda-google-conexao-handler.ts';
 import { criarCookieAgenda } from './agenda-google-cookie.ts';
@@ -162,3 +165,76 @@ describe('consentimento institucional', () => {
     expect(credenciais).toEqual([]);
   });
 });
+
+it.each(['cancelada', 'autorizar-novamente'] as const)(
+  'retorna a importação para a Agenda com estado %s e consome o desafio',
+  async (resultado) => {
+    const statePessoal = `importar_${state}`;
+    const cookie = criarCookieAgenda(new Uint8Array(32).fill(1), 'importacao');
+    const desafio = criarStateAgenda(new Uint8Array(32).fill(2), {
+      async registrar(dados) {
+        desafioSelado = dados.selado;
+      },
+      async consumir() {
+        const atual = desafioSelado;
+        desafioSelado = undefined;
+        return atual ? { selado: atual, geracao: '1' } : null;
+      },
+    });
+    let desafioSelado: string | undefined;
+    await desafio.registrar({ ...identidade, state: statePessoal, verificador, nonce });
+    const cabecalho = (await cookie.emitir(statePessoal, identidade.sessaoId, null)).split(';')[0];
+    const idToken = await new SignJWT({ nonce, email: 'pessoa@example.test', email_verified: true })
+      .setProtectedHeader({ alg: 'RS256' })
+      .setAudience(oauth.clientId)
+      .setSubject(identidade.subjectGoogle)
+      .setIssuer(emissor)
+      .setIssuedAt()
+      .setExpirationTime('5m')
+      .sign(chaves.privateKey);
+    const buscar = vi.fn(async () =>
+      Response.json({
+        access_token: 'acesso-ficticio',
+        id_token: idToken,
+        scope: escopoImportacaoAgenda,
+      }),
+    );
+    vi.stubGlobal('fetch', buscar);
+    const salvar = vi.fn();
+    const portas: Parameters<typeof processarConexaoAgenda>[1] = {
+      origem,
+      retorno: '/#agenda',
+      oauth: { ...oauth, prefixoState: 'importar_', escopos: [escopoImportacaoAgenda] },
+      cookie,
+      state: desafio,
+      autorizar: async () => identidade,
+      salvar,
+      validacao: (nonceEsperado) => ({
+        nonceEsperado,
+        audienciaEsperada: oauth.clientId,
+        dominioWorkspace: null,
+        chaveDeVerificacao: chaves.publicKey,
+      }),
+    };
+    const volta = new URL(oauth.redirectUri);
+    volta.searchParams.set('state', statePessoal);
+    if (resultado === 'cancelada') volta.searchParams.set('error', 'access_denied');
+    else volta.searchParams.set('code', 'codigo-ficticio');
+    const chamar = () =>
+      processarConexaoAgenda(
+        new Request(volta, {
+          headers: { Cookie: cabecalho ?? '' },
+        }),
+        portas,
+      );
+    const resposta = await chamar();
+    expect(resposta.status).toBe(303);
+    expect(resposta.headers.get('Location')).toBe(
+      `${origem}/?agenda-importacao=${resultado}#agenda`,
+    );
+    expect(resposta.headers.get('Set-Cookie')).toContain('Max-Age=0');
+    expect(buscar).toHaveBeenCalledTimes(resultado === 'cancelada' ? 0 : 1);
+    expect(salvar).not.toHaveBeenCalled();
+    expect((await chamar()).status).toBe(503);
+  },
+);

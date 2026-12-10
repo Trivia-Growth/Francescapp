@@ -32,7 +32,8 @@ create role ffcmapp_agenda_importacao_owner nologin noinherit nobypassrls;
 create role ffcmapp_agenda_importacao_executor nologin noinherit nobypassrls;
 grant ffcmapp_agenda_importacao_owner to current_user with inherit false, set true;
 grant usage, create on schema identidade to ffcmapp_agenda_importacao_owner;
-grant usage on schema public to ffcmapp_agenda_importacao_owner;
+grant usage on schema public, auth_privado to ffcmapp_agenda_importacao_owner;
+grant execute on function auth_privado.sessoes() to ffcmapp_agenda_importacao_owner;
 grant usage on schema identidade to ffcmapp_agenda_importacao_executor;
 
 grant select (id, ativo, perfil), update (ativo) on public.usuario to ffcmapp_agenda_importacao_owner;
@@ -154,15 +155,22 @@ declare
   revisao_origem text := p_dados->>'revisao';
 begin
   perform pg_advisory_xact_lock(hashtextextended('ffcmapp.agenda_importacao.' || p_usuario::text, 0));
+  -- O executor D8 só recebe a identidade da sessão verificada pela Edge, sem JWT PostgREST.
+  perform set_config('request.jwt.claims', jsonb_build_object('sub',p_usuario,'session_id',p_sessao)::text, true);
   perform 1 from identidade.sessao s
     join public.usuario u on u.id = s.usuario_id
     join identidade.concessao_equipe c on c.id = s.concessao_id and c.usuario_id = u.id
     where s.session_id = p_sessao and s.usuario_id = p_usuario
       and s.revogada_em is null and s.encerrada_em is null
-      and u.ativo and u.perfil = 'profissional' and c.perfil = u.perfil and c.estado = 'vinculada'
+      and u.ativo and c.perfil = u.perfil and c.estado = 'vinculada'
       and not exists (select 1 from identidade.acesso_gerenciado a where a.usuario_id = u.id and a.estado = 'revogado')
     for share of s, u, c;
-  if not found then raise exception using errcode = '42501', message = 'AGENDA_IMPORTACAO_RECUSADA'; end if;
+  if not found or not exists (
+    select 1 from auth_privado.sessoes() a where a.id = p_sessao and a.user_id = p_usuario
+      and (a.not_after is null or a.not_after > clock_timestamp())
+  ) then raise exception using errcode = '28000', message = 'AGENDA_IMPORTACAO_SESSAO_ENCERRADA'; end if;
+  if not exists (select 1 from public.usuario u where u.id = p_usuario and u.perfil = 'profissional')
+    then raise exception using errcode = '42501', message = 'AGENDA_IMPORTACAO_RECUSADA'; end if;
 
   if p_acao = 'registrar' then
     delete from identidade.agenda_importacao_state where usuario_id = p_usuario;

@@ -14,3 +14,4 @@ printf '%s\n' "$saida"
 [ "$rc" = 0 ] || exit "$rc"
 printf '%s\n' "$saida" | grep -q AGENDA_IMPORTACAO_TITULAR_ESTADO_REVOGACAO_OK
 printf '%s\n' "$saida" | grep -q AGENDA_IMPORTACAO_CONCORRENCIA_OK
+printf '%s\n' "$saida" | grep -q AGENDA_IMPORTACAO_AUTH_NO_ACEITE_OK

@@ -31,7 +31,7 @@ export type OpcoesStub = Readonly<{
   perderRespostaAgenda?: boolean;
   falharTranscricao?: boolean;
   antesDeTrocarAgendaInstitucional?: () => void;
-  lerAgendaImportacao?: (id?: string) => unknown;
+  lerAgendaImportacao?: (id?: string) => unknown | Promise<unknown>;
 }>;
 
 const escopoAgenda = 'https://www.googleapis.com/auth/calendar.events';
@@ -171,7 +171,7 @@ export async function iniciarStubIntegracoes(opcoes: OpcoesStub = {}) {
     ) {
       if (metodo === 'GET' && opcoes.lerAgendaImportacao) {
         const id = caminho.split('/')[6];
-        const dados = opcoes.lerAgendaImportacao(id);
+        const dados = await opcoes.lerAgendaImportacao(id);
         return dados === undefined ? json(res, {}, 404) : json(res, dados);
       }
       if (metodo === 'GET' && caminho === '/calendar/v3/calendars/primary/events')

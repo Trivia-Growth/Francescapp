@@ -2,6 +2,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
+import { FalhaApi } from './api.js';
 import { AgendaImportacao, type ServicoImportacaoAgenda } from './agenda-importacao.js';
 
 afterEach(cleanup);
@@ -53,4 +54,78 @@ it('confirma somente o evento escolhido e preserva o compromisso ao desconectar'
   ).toBeTruthy();
   expect(screen.getByText('Visita fictícia')).toBeTruthy();
   expect(screen.queryByText('Evento fictício ignorado')).toBeNull();
+});
+
+it('limpa itens e prévia privados antes de seguir a saída da Agenda quando o aceite perde sessão', async () => {
+  const inicio = '2026-12-11T14:00:00Z';
+  const fim = '2026-12-11T15:00:00Z';
+  const falha = new FalhaApi('nao_autenticado', 401);
+  const sessaoEncerrada = vi.fn();
+  const operar = vi.fn<ServicoImportacaoAgenda['operar']>(async (pedido) => {
+    if (pedido.acao === 'listar')
+      return {
+        conectada: true,
+        itens: [
+          {
+            id: 'e02bb611-7159-4f20-a458-7ed1b765e059',
+            titulo: 'Compromisso privado',
+            inicio,
+            fim,
+            atualizadoEm: inicio,
+            conferivel: true,
+          },
+        ],
+      };
+    if (pedido.acao === 'previa')
+      return {
+        itens: [
+          {
+            titulo: 'Prévia privada',
+            inicio,
+            fim,
+            comprovante: 'privado',
+          },
+        ],
+      };
+    throw falha;
+  });
+  const pessoa = userEvent.setup();
+  render(
+    <AgendaImportacao
+      inicio={inicio}
+      fim={fim}
+      servico={{ operar, conectar: vi.fn() }}
+      sessaoEncerrada={sessaoEncerrada}
+    />,
+  );
+  expect(await screen.findByText('Compromisso privado')).toBeTruthy();
+  await pessoa.click(screen.getByRole('button', { name: 'Ver eventos do Google Agenda' }));
+  await pessoa.click(await screen.findByRole('button', { name: 'Importar Prévia privada' }));
+  expect(sessaoEncerrada).toHaveBeenCalledExactlyOnceWith(falha);
+  expect(screen.queryByText('Compromisso privado')).toBeNull();
+  expect(screen.queryByText('Prévia privada')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Tentar de novo' })).toBeNull();
+});
+
+it('mostra a necessidade de reautorizar e remove o retorno OAuth da URL', async () => {
+  window.history.replaceState(null, '', '/?agenda-importacao=autorizar-novamente#agenda');
+  try {
+    const operar = vi
+      .fn<ServicoImportacaoAgenda['operar']>()
+      .mockResolvedValue({ conectada: false, itens: [] });
+    render(
+      <AgendaImportacao
+        inicio="2026-12-11T14:00:00Z"
+        fim="2026-12-11T15:00:00Z"
+        servico={{ operar, conectar: vi.fn() }}
+      />,
+    );
+    expect(
+      await screen.findByText('A autorização da importação não foi concluída. Conecte novamente.'),
+    ).toBeTruthy();
+    expect(window.location.search).toBe('');
+    expect(window.location.hash).toBe('#agenda');
+  } finally {
+    window.history.replaceState(null, '', '/');
+  }
 });

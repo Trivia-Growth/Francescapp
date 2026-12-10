@@ -46,6 +46,30 @@ begin
   if identidade.agenda_importacao_comando(p,sp,'filtrar',
     jsonb_build_object('geracao',g,'eventos',jsonb_build_array('eventoficticio','eventoexportado'))) <> '["eventoficticio"]'
   then raise exception 'AGENDA_IMPORTACAO_EXPORTACAO'; end if;
+  reset role;
+  update auth.sessions set not_after = clock_timestamp() where id = sp;
+  set local role ffcmapp_agenda_importacao_executor;
+  begin
+    perform identidade.agenda_importacao_comando(p,sp,'importar',entrada);
+    raise exception 'AGENDA_IMPORTACAO_ACEITOU_AUTH_EXPIRADO';
+  exception when invalid_authorization_specification then null;
+  end;
+  reset role;
+  update auth.sessions set not_after = null where id = sp;
+  delete from auth.sessions where id = sp;
+  set local role ffcmapp_agenda_importacao_executor;
+  begin
+    perform identidade.agenda_importacao_comando(p,sp,'importar',entrada);
+    raise exception 'AGENDA_IMPORTACAO_ACEITOU_AUTH_AUSENTE';
+  exception when invalid_authorization_specification then null;
+  end;
+  reset role;
+  insert into auth.sessions(id,user_id) values (sp,p);
+  set local role ffcmapp_agenda_importacao_executor;
+  if identidade.agenda_importacao_comando(p,sp,'listar',janela)->'itens' <> '[]' then
+    raise exception 'AGENDA_IMPORTACAO_GRAVOU_SEM_AUTH';
+  end if;
+  raise notice 'AGENDA_IMPORTACAO_AUTH_NO_ACEITE_OK';
   perform identidade.agenda_importacao_comando(p,sp,'importar',entrada);
   perform identidade.agenda_importacao_comando(p,sp,'importar',entrada || jsonb_build_object('id',gen_random_uuid()));
   if jsonb_array_length(identidade.agenda_importacao_comando(p,sp,'listar',janela)->'itens') <> 1 then
@@ -57,7 +81,7 @@ begin
   begin
     perform identidade.agenda_importacao_comando(c,sp,'listar',janela);
     raise exception 'AGENDA_IMPORTACAO_SESSAO_ALHEIA';
-  exception when insufficient_privilege then null;
+  exception when invalid_authorization_specification then null;
   end;
   begin
     perform identidade.agenda_importacao_comando(adm,sa,'listar',janela);
@@ -98,7 +122,7 @@ begin
   begin
     perform identidade.agenda_importacao_comando(p,sp,'listar',janela);
     raise exception 'AGENDA_IMPORTACAO_SESSAO_REVOGADA';
-  exception when insufficient_privilege then null;
+  exception when invalid_authorization_specification then null;
   end;
   reset role;
   raise notice 'AGENDA_IMPORTACAO_TITULAR_ESTADO_REVOGACAO_OK';

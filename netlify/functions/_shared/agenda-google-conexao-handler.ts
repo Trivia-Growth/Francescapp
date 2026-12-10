@@ -33,6 +33,19 @@ export async function processarConexaoAgenda(request: Request, portas: Portas): 
     'X-Content-Type-Options': 'nosniff',
   };
   const indisponivel = () => new Response(null, { status: 503, headers });
+  const importacao = portas.oauth.prefixoState === 'importar_';
+  let stateConsumido = false;
+  const redirecionar = (resultado?: 'conectada' | 'cancelada' | 'autorizar-novamente') => {
+    const retorno = new URL(portas.retorno, portas.origem);
+    if (retorno.origin !== portas.origem || retorno.username || retorno.password)
+      return indisponivel();
+    if (importacao && resultado) retorno.searchParams.set('agenda-importacao', resultado);
+    else if (resultado === 'autorizar-novamente') retorno.searchParams.set('agenda', resultado);
+    return new Response(null, {
+      status: 303,
+      headers: { ...headers, Location: retorno.toString(), 'Set-Cookie': portas.cookie.limpar() },
+    });
+  };
   try {
     const url = new URL(request.url);
     if (url.origin !== portas.origem) return indisponivel();
@@ -76,25 +89,32 @@ export async function processarConexaoAgenda(request: Request, portas: Portas): 
       return indisponivel();
     const emissores = url.searchParams.getAll('iss');
     const dominios = url.searchParams.getAll('hd');
+    const erros = url.searchParams.getAll('error');
+    const codigos = url.searchParams.getAll('code');
+    const erroDeConsentimento = importacao && erros.length === 1 && codigos.length === 0;
+    const campos = erroDeConsentimento
+      ? ['state', 'iss', 'error', 'error_description', 'error_uri']
+      : ['state', 'iss', 'code', 'scope', 'authuser', 'hd', 'prompt'];
     if (
-      [...url.searchParams.keys()].some(
-        (chave) => !['state', 'iss', 'code', 'scope', 'authuser', 'hd', 'prompt'].includes(chave),
-      ) ||
-      url.searchParams.getAll('state').length !== 1 ||
-      url.searchParams.getAll('code').length !== 1 ||
+      [...url.searchParams.keys()].some((chave) => !campos.includes(chave)) ||
+      (!erroDeConsentimento && (codigos.length !== 1 || !codigos[0])) ||
       emissores.length > 1 ||
       (emissores[0] !== undefined && emissores[0] !== 'https://accounts.google.com') ||
       dominios.length > 1
     )
       return indisponivel();
     const state = url.searchParams.get('state');
-    const codigo = url.searchParams.get('code');
-    if (!state || !codigo) return indisponivel();
+    if (!state) return indisponivel();
     const desafio = await portas.state.consumir({
       state,
       usuarioId: identidade.usuarioId,
       sessaoId: identidade.sessaoId,
     });
+    stateConsumido = true;
+    if (erroDeConsentimento)
+      return redirecionar(erros[0] === 'access_denied' ? 'cancelada' : 'autorizar-novamente');
+    const codigo = codigos[0];
+    if (!codigo) return indisponivel();
     const validacao = portas.validacao(desafio.nonce);
     // A troca também exige este domínio na claim hd do ID token assinado.
     if (
@@ -126,24 +146,10 @@ export async function processarConexaoAgenda(request: Request, portas: Portas): 
     )
       return indisponivel();
     await portas.salvar(tokens.refreshToken, desafio.geracao, atual, tokens.subject);
-    const retorno = new URL(portas.retorno, portas.origem);
-    if (retorno.origin !== portas.origem || retorno.username || retorno.password)
-      return indisponivel();
-    return new Response(null, {
-      status: 303,
-      headers: { ...headers, Location: retorno.toString(), 'Set-Cookie': portas.cookie.limpar() },
-    });
+    return redirecionar(importacao ? 'conectada' : undefined);
   } catch (erro) {
-    if (erro instanceof ErroRefreshGoogleAusente) {
-      const retorno = new URL(portas.retorno, portas.origem);
-      if (retorno.origin !== portas.origem || retorno.username || retorno.password)
-        return indisponivel();
-      retorno.searchParams.set('agenda', 'autorizar-novamente');
-      return new Response(null, {
-        status: 303,
-        headers: { ...headers, Location: retorno.toString(), 'Set-Cookie': portas.cookie.limpar() },
-      });
-    }
+    if (erro instanceof ErroRefreshGoogleAusente || (importacao && stateConsumido))
+      return redirecionar('autorizar-novamente');
     return indisponivel();
   }
 }

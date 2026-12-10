@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { FalhaApi } from './api.js';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { z } from 'zod';
 import {
   type PedidoImportacaoAgenda,
@@ -34,42 +35,84 @@ export function AgendaImportacao({
   inicio,
   fim,
   servico,
+  sessaoEncerrada,
 }: {
   inicio: string;
   fim: string;
   servico: ServicoImportacaoAgenda;
+  sessaoEncerrada?: (erro: unknown) => void;
 }) {
   const [lista, guardarLista] = useState<Lista>();
   const [previa, guardarPrevia] = useState<Previa>();
   const [conferencia, guardarConferencia] = useState<Conferencia>();
   const [retirada, guardarRetirada] = useState<string>();
-  const [mensagem, avisar] = useState('');
+  const [mensagem, avisar] = useState(() => {
+    switch (new URLSearchParams(window.location.search).get('agenda-importacao')) {
+      case 'conectada':
+        return 'Google Agenda conectado para importar.';
+      case 'cancelada':
+        return 'Importação não autorizada. Você pode conectar novamente.';
+      case 'autorizar-novamente':
+        return 'A autorização da importação não foi concluída. Conecte novamente.';
+      default:
+        return '';
+    }
+  });
   const [falhou, indicarFalha] = useState(false);
   const [ocupada, ocupar] = useState(false);
   const [rodada, recarregar] = useState(0);
   const operacao = useRef<AbortController | undefined>(undefined);
+  const acessoEncerrado = useRef(false);
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.has('agenda-importacao')) {
+      url.searchParams.delete('agenda-importacao');
+      window.history.replaceState(window.history.state, '', url);
+    }
+  }, []);
+  const tratarSessao = useCallback(
+    (erro: unknown) => {
+      if (!(erro instanceof FalhaApi) || (erro.status !== 401 && !erro.exigeReautenticacao))
+        return false;
+      if (acessoEncerrado.current) return true;
+      acessoEncerrado.current = true;
+      operacao.current?.abort();
+      guardarLista(undefined);
+      guardarPrevia(undefined);
+      guardarConferencia(undefined);
+      guardarRetirada(undefined);
+      ocupar(false);
+      indicarFalha(true);
+      avisar('Seu acesso foi encerrado.');
+      sessaoEncerrada?.(erro);
+      return true;
+    },
+    [sessaoEncerrada],
+  );
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: rodada dispara a releitura após o aceite local.
   useEffect(() => {
+    if (acessoEncerrado.current) return;
     const leitura = new AbortController();
     void servico
       .operar({ acao: 'listar', inicio, fim }, leitura.signal)
       .then((dados) => {
-        if (!leitura.signal.aborted) guardarLista(listaImportacaoAgendaSchema.parse(dados));
+        if (!leitura.signal.aborted && !acessoEncerrado.current)
+          guardarLista(listaImportacaoAgendaSchema.parse(dados));
       })
-      .catch(() => {
-        if (!leitura.signal.aborted) {
+      .catch((erro) => {
+        if (!leitura.signal.aborted && !tratarSessao(erro)) {
           indicarFalha(true);
           avisar('Não foi possível consultar os compromissos privados.');
         }
       });
     return () => leitura.abort();
-  }, [inicio, fim, rodada, servico]);
+  }, [inicio, fim, rodada, servico, tratarSessao]);
 
   useEffect(() => () => operacao.current?.abort(), []);
 
   async function executar(acao: (sinal: AbortSignal) => Promise<void>) {
-    if (operacao.current) return;
+    if (operacao.current || acessoEncerrado.current) return;
     const controle = new AbortController();
     operacao.current = controle;
     ocupar(true);
@@ -77,8 +120,8 @@ export function AgendaImportacao({
     avisar('');
     try {
       await acao(controle.signal);
-    } catch {
-      if (!controle.signal.aborted) {
+    } catch (erro) {
+      if (!controle.signal.aborted && !tratarSessao(erro)) {
         indicarFalha(true);
         avisar('Não foi possível concluir. Confira a Agenda e tente de novo.');
       }
@@ -149,7 +192,7 @@ export function AgendaImportacao({
       <h3>Compromissos privados</h3>
       <output role={falhou ? 'alert' : 'status'}>{mensagem}</output>
       {!lista && !falhou ? <p>Carregando compromissos privados…</p> : null}
-      {!lista && falhou ? (
+      {!lista && falhou && !acessoEncerrado.current ? (
         <Botao
           peso="secundario"
           onClick={() => {
