@@ -225,7 +225,11 @@ async function pedir(pagina, n, caminho, dados) {
     ...(dados === undefined ? {} : { data: dados }),
   });
   const retorno = await resposta.json().catch(() => null);
-  return { status: resposta.status(), ...retorno };
+  return {
+    status: resposta.status(),
+    faixaAnamnese: resposta.headers()['x-ffcm-anamnese-faixa'],
+    ...retorno,
+  };
 }
 
 async function acionarBarreira(pagina, caminho, corpo) {
@@ -530,7 +534,21 @@ try {
   ]) {
     await hoje.getByRole('button', { name: 'Pular por agora' }).click();
     await expect(hoje.getByRole('heading', { name: titulo, level: 2, exact: true })).toBeVisible();
+    if (titulo === 'Anamnese — Emoções, funcionalidade e família') {
+      await expect(
+        hoje.getByText('Funcionalidade — Trabalho e participação social', { exact: true }),
+      ).toBeVisible();
+      await expect(
+        hoje.getByText('Funcionalidade — Linguagem e brincadeira', { exact: true }),
+      ).toHaveCount(0);
+    }
   }
+  const leituraVinculada = await pedir(hoje, 2, `/api/pacientes/${pacienteCriado}/anamnese`);
+  assert.equal(leituraVinculada.status, 200);
+  assert.equal(leituraVinculada.faixaAnamnese, 'adulto');
+  const leituraD5 = await pedir(pagina, 1, `/api/pacientes/${pacienteCriado}/anamnese`);
+  assert.equal(leituraD5.status, 200);
+  assert.equal(leituraD5.faixaAnamnese, undefined);
   await hoje.getByRole('button', { name: 'Sair e continuar depois' }).click();
   await expect(
     hoje.getByRole('progressbar', { name: 'Passos obrigatórios concluídos' }),
@@ -587,6 +605,10 @@ try {
     ),
     '1',
   );
+  const leituraRevogada = await pedir(hoje, 2, `/api/pacientes/${pacienteCriado}/anamnese`);
+  assert.equal(leituraRevogada.status, 403);
+  assert.equal(leituraRevogada.faixaAnamnese, undefined);
+  assert.equal(leituraRevogada.dados, undefined);
   // Mesma página e sessão clínica já abertas quando a Administradora revoga pelo fluxo público.
   await hoje.bringToFront();
   await hoje.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));

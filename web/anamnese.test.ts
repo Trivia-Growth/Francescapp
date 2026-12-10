@@ -557,3 +557,72 @@ it('salva o passo de História preservando as respostas gravadas da Síntese', a
     ],
   });
 });
+
+it('no guia, troca sugestões pela faixa atual e mantém respostas de uma faixa anterior', async () => {
+  const raiz = document.createElement('div');
+  render(
+    createElement(TelaAnamnese, {
+      pacienteId: 'paciente',
+      passoCadastro: 'funcionalidade',
+      roteiroSugerido: [
+        'Funcionalidade :: Rotina',
+        'adolescente | Funcionalidade :: Preferências de estudo',
+        'infantil | Funcionalidade :: Brincadeira',
+      ],
+      servico: {
+        consultarAnamneseParaFicha: vi.fn().mockResolvedValue({
+          podeEditar: true,
+          faixa: 'adolescente',
+          dados: {
+            versao: 3,
+            secoes: [
+              {
+                id: 'Funcionalidade',
+                camposEsperados: ['Brincadeira'],
+                respostas: [
+                  {
+                    campo: 'Brincadeira',
+                    estado: 'informado',
+                    valor: 'Resposta preservada',
+                    fonte: 'Informante fictício',
+                    data: '2026-01-01',
+                  },
+                ],
+              },
+            ],
+          },
+        }),
+        salvarAnamnese: vi.fn(),
+      },
+      historicoHabilitado: false,
+      acessoPerdido: vi.fn(),
+      alteracaoPendente: vi.fn(),
+    }),
+    { container: raiz },
+  );
+  await vi.waitFor(() => expect(raiz.textContent).toContain('Preferências de estudo'));
+  expect(raiz.textContent).toContain('Funcionalidade — Rotina');
+  expect(raiz.querySelector('textarea')?.value).toBe('Resposta preservada');
+  expect(raiz.textContent?.match(/Funcionalidade — Brincadeira/g)).toHaveLength(2);
+});
+
+it('usa o roteiro comum e avisa quando o nascimento está indisponível', async () => {
+  const raiz = document.createElement('div');
+  montarAnamnese(
+    raiz,
+    'paciente',
+    {
+      consultarAnamneseParaFicha: vi
+        .fn()
+        .mockResolvedValue({ dados: null, podeEditar: true, faixa: null }),
+      salvarAnamnese: vi.fn(),
+    },
+    vi.fn(),
+    () => {},
+    false,
+    ['Funcionalidade :: Rotina', 'adulto | Funcionalidade :: Trabalho'],
+  );
+  await vi.waitFor(() => expect(raiz.textContent).toContain('Nascimento indisponível'));
+  expect(raiz.textContent).toContain('Funcionalidade — Rotina');
+  expect(raiz.textContent).not.toContain('Trabalho');
+});

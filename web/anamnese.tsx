@@ -1,3 +1,5 @@
+import type { FaixaEtariaAnamnese } from '../packages/contracts/src/anamnese.js';
+import { roteiroPorFaixa } from './roteiro-etario-anamnese.js';
 import { secaoAnamneseDoPasso, type PassoAnamnese } from './cadastro-guiado.js';
 /* Anamnese de coordenação (FR-003), composta pela ficha em React.
  * `lerRoteiroAnamnese` interpreta as sugestões de roteiro.
@@ -85,6 +87,7 @@ type Servico = (
       consultarAnamneseParaFicha(pacienteId: string): Promise<{
         dados: Anamnese | null;
         podeEditar: boolean;
+        faixa?: FaixaEtariaAnamnese | null;
       }>;
     }
 ) & {
@@ -166,7 +169,7 @@ function exibirDataCivil(iso: string): string {
 
 type Consulta =
   | { fase: 'carregando' }
-  | { fase: 'pronta'; podeEditar: boolean }
+  | { fase: 'pronta'; podeEditar: boolean; faixa: FaixaEtariaAnamnese | null }
   | { fase: 'erro'; erro: unknown };
 type LinhaHistorico = { chave: string; tipo: 'secao' | 'resposta'; texto: string };
 
@@ -189,7 +192,7 @@ export function TelaAnamnese({
   historicoHabilitado: boolean | Promise<boolean>;
   roteiroSugerido: readonly string[] | Promise<readonly string[]>;
   passoCadastro?: PassoAnamnese;
-  aoSalvarNoGuia?: (salvo: Anamnese) => void;
+  aoSalvarNoGuia?: (salvo: Anamnese, faixa: FaixaEtariaAnamnese | null) => void;
 }) {
   const [consulta, definirConsulta] = useState<Consulta>({ fase: 'carregando' });
   const [tentativaConsulta, definirTentativaConsulta] = useState(0);
@@ -205,7 +208,9 @@ export function TelaAnamnese({
   const [estados, definirEstados] = useState<Record<string, string>>({});
   const [resumo, definirResumo] = useState('');
   const [aviso, definirAviso] = useState('');
-  const [sugestoes, definirSugestoes] = useState<Sugestao[]>([]);
+  const [roteiro, definirRoteiro] = useState<readonly string[]>([]);
+  const faixa = consulta.fase === 'pronta' ? consulta.faixa : null;
+  const sugestoes = lerRoteiroAnamnese(roteiroPorFaixa(roteiro, faixa));
   const [historicoDisponivel, definirHistoricoDisponivel] = useState(false);
 
   const [enviando, definirEnviando] = useState(false);
@@ -382,16 +387,18 @@ export function TelaAnamnese({
     const leitura =
       'consultarAnamneseParaFicha' in servico
         ? servico.consultarAnamneseParaFicha(pacienteId)
-        : servico.consultarAnamnese(pacienteId).then((dados) => ({ dados, podeEditar: true }));
+        : servico
+            .consultarAnamnese(pacienteId)
+            .then((dados) => ({ dados, podeEditar: true, faixa: null }));
     leitura
-      .then(({ dados, podeEditar }) => {
+      .then(({ dados, podeEditar, faixa = null }) => {
         if (!valida) return;
         flushSync(() => {
           aplicar(dados);
           definirAviso('');
           definirRetryVisivel(false);
           definirConflitoVersao(false);
-          definirConsulta({ fase: 'pronta', podeEditar });
+          definirConsulta({ fase: 'pronta', podeEditar, faixa });
         });
       })
       .catch((erro: unknown) => {
@@ -421,7 +428,7 @@ export function TelaAnamnese({
     let valida = true;
     void Promise.resolve(roteiroSugerido)
       .then((linhas) => {
-        if (valida) flushSync(() => definirSugestoes(lerRoteiroAnamnese(linhas)));
+        if (valida) flushSync(() => definirRoteiro(linhas));
       })
       .catch(() => {});
     return () => {
@@ -495,7 +502,7 @@ export function TelaAnamnese({
         definirConflitoVersao(false);
         definirAviso('Anamnese salva.');
       });
-      aoSalvarNoGuia?.(salvo);
+      aoSalvarNoGuia?.(salvo, faixa);
     } catch (erro: unknown) {
       if (descartarAcesso(erro)) return;
       if (resultadoIncerto(erro)) {
@@ -524,7 +531,7 @@ export function TelaAnamnese({
         );
       });
     }
-  }, [pacienteId, definirPendente, descartarAcesso, aplicar, aoSalvarNoGuia]);
+  }, [pacienteId, definirPendente, descartarAcesso, aplicar, aoSalvarNoGuia, faixa]);
 
   function enviarFormulario(_formulario: HTMLFormElement) {
     if (consulta.fase !== 'pronta' || !consulta.podeEditar) return;
@@ -676,6 +683,11 @@ export function TelaAnamnese({
             <h2 className="m-0 font-sans text-secao">Anamnese de coordenação</h2>
           )}
           <p className="m-0 max-w-texto text-corpo text-sistema-texto-secundario">{resumo}</p>
+          {consulta.podeEditar && !faixa ? (
+            <p className="m-0 text-corpo text-sistema-texto-secundario">
+              Nascimento indisponível. As sugestões seguem o roteiro comum.
+            </p>
+          ) : null}
           {!consulta.podeEditar ? (
             <p className="m-0 text-corpo text-sistema-texto-secundario">
               Consulta administrativa. A edição exige vínculo ativo com o caso.

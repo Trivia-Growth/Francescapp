@@ -1,3 +1,4 @@
+import { roteiroPorFaixa } from './roteiro-etario-anamnese.js';
 import {
   PASSOS_CADASTRO,
   passoDaAnamnese,
@@ -2437,7 +2438,10 @@ function secoesDaFicha(
   async function lerProgressoDoGuia(sinal: AbortSignal, atualizar: boolean) {
     if (progressoDoGuia && !atualizar) return progressoDoGuia;
     const id = paciente.id;
-    if (atualizar) await confirmarTitularDoGuia(sinal);
+    if (atualizar) {
+      await confirmarTitularDoGuia(sinal);
+      catalogoAnamnese = undefined;
+    }
     await confirmarVinculoDaVisao(id, sinal);
     sinal.throwIfAborted();
     const [moduloAnamnese, moduloTarefas] = await Promise.all([
@@ -2453,7 +2457,7 @@ function secoesDaFicha(
         'pessoas',
       ).consultar(id, sinal),
       criarServicoDocumentosHttp(identidadeAtual).consultar(id, sinal),
-      api.consultarAnamnese(id, sinal),
+      api.consultarAnamneseParaFicha(id, sinal),
       lerCatalogoAnamnese(),
       moduloTarefas.criarServicoTarefasHttp(identidadeAtual).consultarTarefas(id, sinal),
       criarServicoSaudeHttp(identidadeAtual).consultar(id),
@@ -2481,10 +2485,14 @@ function secoesDaFicha(
           : undefined,
       rede: rede.status === 'fulfilled' ? (rede.value?.conteudo ?? []) : undefined,
       documentos: documentos.status === 'fulfilled' ? documentos.value : undefined,
-      anamnese: anamnese.status === 'fulfilled' ? anamnese.value : undefined,
+      anamnese: anamnese.status === 'fulfilled' ? anamnese.value.dados : undefined,
       roteiro:
-        roteiro.status === 'fulfilled'
-          ? moduloAnamnese.lerRoteiroAnamnese(roteiroConfiguradoDoGuia(roteiro.value.roteiro ?? []))
+        roteiro.status === 'fulfilled' && anamnese.status === 'fulfilled'
+          ? moduloAnamnese.lerRoteiroAnamnese(
+              roteiroConfiguradoDoGuia(
+                roteiroPorFaixa(roteiro.value.roteiro ?? [], anamnese.value.faixa),
+              ),
+            )
           : undefined,
       saude: saude.status === 'fulfilled' ? saude.value : undefined,
       contexto: contexto.status === 'fulfilled' ? (contexto.value?.conteudo ?? []) : undefined,
@@ -2750,12 +2758,14 @@ function secoesDaFicha(
           alteracaoPendente: pendente,
           passoCadastro,
           aoSalvarNoGuia: modoCadastro
-            ? (anamnese) => {
+            ? (anamnese, faixa) => {
                 void disponibilidade.then(
                   ({ roteiro }) =>
                     modoCadastro.aoSalvar({
                       anamnese,
-                      roteiro: lerRoteiroAnamnese(roteiroConfiguradoDoGuia(roteiro ?? [])),
+                      roteiro: lerRoteiroAnamnese(
+                        roteiroConfiguradoDoGuia(roteiroPorFaixa(roteiro ?? [], faixa)),
+                      ),
                     }),
                   () => modoCadastro.aoSalvar({ anamnese }),
                 );

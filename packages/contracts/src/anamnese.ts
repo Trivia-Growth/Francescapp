@@ -2,6 +2,9 @@ import { z } from 'zod';
 import { uuidSchema } from './comum.ts';
 import { campoCifradoSchema } from './rpc.ts';
 
+export const faixaEtariaAnamneseSchema = z.enum(['infantil', 'adolescente', 'adulto']);
+export type FaixaEtariaAnamnese = z.infer<typeof faixaEtariaAnamneseSchema>;
+
 const origemPreAnamneseSchema = z
   .object({
     relato_id: uuidSchema,
@@ -144,6 +147,7 @@ export const respostaAnamnesePrivadaSchema = z.discriminatedUnion('ok', [
       ok: z.literal(true),
       repeticao: z.boolean(),
       pode_editar: z.boolean().optional(),
+      nascimento_cifrado: campoCifradoSchema.nullable().optional(),
       dados: z
         .object({
           registro_id: uuidSchema,

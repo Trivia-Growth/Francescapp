@@ -1,4 +1,7 @@
+import { calcularIdade } from '../../../packages/cadastro/src/idade.ts';
+import { dataNascimentoSchema } from '../../../packages/contracts/src/cadastro.ts';
 import {
+  type FaixaEtariaAnamnese,
   validarSecoesAnamnese,
   consultarHistoricoAnamneseSchema,
   respostaAnamnesePrivadaSchema,
@@ -23,6 +26,21 @@ type Aad = {
   campo: 'conteudo';
   formato: 1;
 };
+type AadNascimento = {
+  tabela: 'cadastro.paciente';
+  registro_id: string;
+  campo: 'data_nascimento';
+  formato: 1;
+};
+
+export function faixaDaAnamnese(nascimento: string, agora?: Date): FaixaEtariaAnamnese | null {
+  const data = dataNascimentoSchema.safeParse(nascimento);
+  const idade = data.success ? calcularIdade(data.data, agora) : null;
+  if (idade === null) return null;
+  if (idade < 12) return 'infantil';
+  return idade < 18 ? 'adolescente' : 'adulto';
+}
+
 type Identidade = { usuario_id: string; session_id: string };
 type Autorizacao =
   | { estado: 'autorizado'; identidade: Identidade }
@@ -93,7 +111,7 @@ export async function operarAnamneseNativa(
     };
     cifra: {
       cifrar(valor: string, aad: Aad): Promise<CampoCifrado>;
-      decifrar(valor: CampoCifrado, aad: Aad): Promise<string>;
+      decifrar(valor: CampoCifrado, aad: Aad | AadNascimento): Promise<string>;
     };
     idempotencia: {
       calcularDigestIdempotencia(comandoLogico: string): Promise<string>;
@@ -309,6 +327,21 @@ export async function operarAnamneseNativa(
           : {}),
       };
     }
+    const nascimento = resposta.nascimento_cifrado;
+    const faixa =
+      comando.operacao === 'ler' && resposta.pode_editar !== false && nascimento
+        ? await portas.cifra
+            .decifrar(nascimento, {
+              tabela: 'cadastro.paciente',
+              registro_id: pacienteId,
+              campo: 'data_nascimento',
+              formato: nascimento.formato,
+            })
+            .then(
+              (data) => faixaDaAnamnese(data),
+              () => null,
+            )
+        : null;
     const atual = await portas.revalidar(request);
     if (
       request.signal.aborted ||
@@ -320,6 +353,7 @@ export async function operarAnamneseNativa(
     return {
       ok: true as const,
       dados: resultado,
+      ...(faixa ? { faixa } : {}),
       request_id: requestId,
       ...(comando.operacao === 'ler' && resposta.pode_editar !== undefined
         ? { pode_editar: resposta.pode_editar }
