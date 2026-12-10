@@ -485,6 +485,12 @@ export const metadadosAadNivelObjetivoSchema = z
 
 // FR-104/FR-105: local do compromisso e motivos do pedido de remarcação.
 const metadadosAadCompromissoCasoSchema = z.discriminatedUnion('tabela', [
+  z.strictObject({
+    tabela: z.literal('identidade.agenda_importacao_compromisso'),
+    registro_id: uuidSchema,
+    campo: z.literal('titulo'),
+    formato: formatoCifraSchema,
+  }),
   z
     .object({
       tabela: z.literal('cadastro.compromisso_caso_versao'),

@@ -10,6 +10,7 @@ import { atenderDespachoAgenda } from '../_shared/agenda-espelho/funcao-envio.ts
 
 export const nome = 'agenda-google';
 export const caminhos = [
+  '/api/agenda/google/importacao',
   '/api/agenda/google/conectar',
   '/api/agenda/google/desconectar',
   '/api/agenda/google/desconexao/recibo',

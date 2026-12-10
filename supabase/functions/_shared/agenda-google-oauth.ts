@@ -1,5 +1,7 @@
 import {
   type ConfiguracaoValidacaoIdTokenGoogle,
+  type ConfiguracaoIdTokenAgendaPessoal,
+  validarIdTokenAgendaPessoal,
   validarIdTokenGoogle,
 } from './identidade/google-id-token.ts';
 import { resolverUrlIntegracao } from './integracao-url.ts';
@@ -11,7 +13,7 @@ export type ConfiguracaoOAuthAgenda = Readonly<{
   clientSecret: string;
   redirectUri: string;
   escopos?: readonly string[];
-  prefixoState?: 'espelho_';
+  prefixoState?: 'espelho_' | 'importar_';
 }>;
 
 export class ErroRefreshGoogleAusente extends Error {
@@ -21,6 +23,8 @@ export class ErroRefreshGoogleAusente extends Error {
   }
 }
 
+export const escopoImportacaoAgenda =
+  'https://www.googleapis.com/auth/calendar.events.owned.readonly';
 const escopo = 'https://www.googleapis.com/auth/calendar.events';
 export const escoposEspelhoGoogle = [
   'https://www.googleapis.com/auth/calendar.app.created',
@@ -62,7 +66,7 @@ export async function iniciarConsentimentoAgenda(config: ConfiguracaoOAuthAgenda
     scope: ['openid', 'email', ...(config.escopos ?? [escopo])].join(' '),
     access_type: 'offline',
     // Reconexões precisam de novo refresh token; ausência continua falha fechada.
-    prompt: 'consent',
+    prompt: config.prefixoState === 'importar_' ? 'consent select_account' : 'consent',
     state,
     nonce,
     code_challenge: base64url(new Uint8Array(digest)),
@@ -76,8 +80,8 @@ export async function trocarCodigoAgenda(
   config: ConfiguracaoOAuthAgenda,
   codigo: string,
   verificador: string,
-  validacao: ConfiguracaoValidacaoIdTokenGoogle,
-  contaEsperada: string | Readonly<{ email: string }>,
+  validacao: ConfiguracaoValidacaoIdTokenGoogle | ConfiguracaoIdTokenAgendaPessoal,
+  contaEsperada: string | Readonly<{ email: string }> | { consentimentoPessoal: true },
 ): Promise<Readonly<{ accessToken: string; refreshToken: string; subject: string }>> {
   validarConfiguracao(config);
   if (!codigo || codigo.length > 4096 || !/^[A-Za-z0-9_-]{43}$/.test(verificador))
@@ -121,11 +125,19 @@ export async function trocarCodigoAgenda(
       !contaEsperada
     )
       throw new Error();
-    const identidade = await validarIdTokenGoogle(dados.id_token, validacao);
+    const pessoal = config.prefixoState === 'importar_';
+    if (pessoal !== (validacao.dominioWorkspace === null)) throw new Error();
+    if (pessoal && !escopoExclusivoDeImportacao(dados.scope)) throw new Error();
+    const identidade =
+      validacao.dominioWorkspace === null
+        ? await validarIdTokenAgendaPessoal(dados.id_token, validacao)
+        : await validarIdTokenGoogle(dados.id_token, validacao);
     if (
       typeof contaEsperada === 'string'
         ? identidade.subject !== contaEsperada
-        : identidade.email !== contaEsperada.email
+        : 'email' in contaEsperada
+          ? identidade.email !== contaEsperada.email
+          : !pessoal
     )
       throw new Error();
     if (
@@ -179,10 +191,31 @@ export async function renovarAcessoAgenda(
       !dados.access_token
     )
       throw new Error();
+    if (
+      config.prefixoState === 'importar_' &&
+      'scope' in dados &&
+      (typeof dados.scope !== 'string' || !escopoExclusivoDeImportacao(dados.scope))
+    )
+      throw new Error();
     return dados.access_token;
   } catch {
     throw new Error('Conexão indisponível.');
   } finally {
     clearTimeout(prazo);
   }
+}
+
+function escopoExclusivoDeImportacao(escopos: string): boolean {
+  const recebidos = escopos.split(/\s+/).filter(Boolean);
+  return (
+    recebidos.includes(escopoImportacaoAgenda) &&
+    recebidos.every((item) =>
+      [
+        escopoImportacaoAgenda,
+        'openid',
+        'email',
+        'https://www.googleapis.com/auth/userinfo.email',
+      ].includes(item),
+    )
+  );
 }

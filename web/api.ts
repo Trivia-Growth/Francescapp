@@ -1,4 +1,9 @@
 import {
+  pedidoImportacaoAgendaSchema,
+  respostaImportacaoAgendaSchema,
+  type PedidoImportacaoAgenda,
+} from '../packages/contracts/src/agenda-google-importacao.js';
+import {
   caminhoAvisosAparelho,
   type EstadoAvisosAparelho,
   estadoAvisosAparelhoSchema,
@@ -554,6 +559,18 @@ const rotas = {
   },
   disponibilidadeSubstituicao: substituicaoCaseManagerHttp.disponibilidade,
   consultarPendenciasDoCaso: pendenciaHttp.consultar,
+  agendaImportacao: {
+    metodo: 'POST',
+    caminho: '/api/agenda/google/importacao',
+    entrada: pedidoImportacaoAgendaSchema,
+    saida: respostaImportacaoAgendaSchema,
+  },
+  conectarAgendaImportacao: {
+    metodo: 'POST',
+    caminho: '/api/agenda/google/conectar',
+    entrada: z.strictObject({}),
+    saida: z.strictObject({ url: z.url() }),
+  },
   conexaoAgenda: {
     metodo: 'GET',
     caminho: '/api/agenda/google/conexao',
@@ -1220,6 +1237,7 @@ export class ClienteFFCM {
       if (!fluxo || !/^[A-Za-z0-9_-]{22}$/.test(fluxo)) throw new FalhaApi('nao_autenticado', 401);
       headers.set('x-fluxo', fluxo);
     }
+    if (rota === 'conectarAgendaImportacao') headers.set('x-ffcm-agenda-importacao', '1');
     if (opcoes.chave) headers.set('x-chave-idempotencia', opcoes.chave);
     let corpo: string | undefined;
     if (contrato.metodo === 'GET') {
@@ -1633,6 +1651,22 @@ export class ClienteFFCM {
 
   consultarDistribuicaoEtapas(sinal: AbortSignal) {
     return this.#enviar('consultarDistribuicaoEtapas', {}, { protegido: true, sinal });
+  }
+
+  operarImportacaoAgenda(entrada: PedidoImportacaoAgenda, sinal: AbortSignal) {
+    return this.#enviar('agendaImportacao', entrada, {
+      protegido: true,
+      respostaDireta: true,
+      sinal,
+    });
+  }
+
+  conectarAgendaImportacao(sinal: AbortSignal) {
+    return this.#enviar(
+      'conectarAgendaImportacao',
+      {},
+      { protegido: true, respostaDireta: true, sinal },
+    );
   }
 
   consultarAgendaOperacao(filtros: FiltrosAgendaOperacao, sinal: AbortSignal) {

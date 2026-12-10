@@ -105,7 +105,7 @@ do $$ declare papel text; begin
   foreach papel in array array['ffcmapp_vault_executor', 'ffcmapp_atestado_vault_executor',
     'ffcmapp_configuracao_leitor_executor', 'ffcmapp_admissao_executor',
     'ffcmapp_segredo_integracao_executor', 'ffcmapp_agenda_google_executor',
-    'ffcmapp_avisos_aparelho_executor', 'ffcmapp_agenda_espelho_executor', 'ffcmapp_agenda_espelho_oauth_executor'] loop
+    'ffcmapp_avisos_aparelho_executor', 'ffcmapp_agenda_espelho_executor', 'ffcmapp_agenda_espelho_oauth_executor', 'ffcmapp_agenda_importacao_executor'] loop
     if exists (select 1 from pg_roles where rolname = papel) then
       execute format('grant %I to ffcmapp_vault_login with inherit false, set true', papel);
     end if;

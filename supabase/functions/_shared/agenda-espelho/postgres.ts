@@ -1,6 +1,9 @@
 import type { ClienteCofrePostgres, ConexaoCofrePostgres } from '../cofre-vault-postgres.ts';
 
-type Papel = 'ffcmapp_agenda_espelho_executor' | 'ffcmapp_agenda_espelho_oauth_executor';
+type Papel =
+  | 'ffcmapp_agenda_espelho_executor'
+  | 'ffcmapp_agenda_espelho_oauth_executor'
+  | 'ffcmapp_agenda_importacao_executor';
 
 export async function transacaoEspelho<T>(
   pool: ConexaoCofrePostgres,
@@ -19,7 +22,7 @@ export async function transacaoEspelho<T>(
     descartar = false;
     return resultado;
   } catch {
-    throw new Error('Espelho da Agenda indisponível.');
+    throw new Error('Integração da Agenda indisponível.');
   } finally {
     await cliente.release(descartar);
   }

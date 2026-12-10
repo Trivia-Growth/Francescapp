@@ -5,7 +5,10 @@ import {
   trocarCodigoAgenda,
   type ConfiguracaoOAuthAgenda,
 } from '../../../supabase/functions/_shared/agenda-google-oauth.ts';
-import type { ConfiguracaoValidacaoIdTokenGoogle } from '../../../supabase/functions/_shared/identidade/google-id-token.ts';
+import type {
+  ConfiguracaoIdTokenAgendaPessoal,
+  ConfiguracaoValidacaoIdTokenGoogle,
+} from '../../../supabase/functions/_shared/identidade/google-id-token.ts';
 import type { criarStateAgenda } from '../../../supabase/functions/_shared/agenda-google-state.ts';
 
 type Identidade = Readonly<{ usuarioId: string; sessaoId: string; subjectGoogle?: string }>;
@@ -15,7 +18,7 @@ type Portas = Readonly<{
   state: State;
   cookie: ReturnType<typeof criarCookieAgenda>;
   oauth: ConfiguracaoOAuthAgenda;
-  validacao(nonce: string): ConfiguracaoValidacaoIdTokenGoogle;
+  validacao(nonce: string): ConfiguracaoValidacaoIdTokenGoogle | ConfiguracaoIdTokenAgendaPessoal;
   emailInstitucional?: string;
   salvar(refresh: string, geracao: string, identidade: Identidade, subject: string): Promise<void>;
   origem: string;
@@ -94,11 +97,18 @@ export async function processarConexaoAgenda(request: Request, portas: Portas): 
     });
     const validacao = portas.validacao(desafio.nonce);
     // A troca também exige este domínio na claim hd do ID token assinado.
-    if (dominios[0] !== undefined && dominios[0] !== validacao.dominioWorkspace)
+    if (
+      validacao.dominioWorkspace !== null &&
+      dominios[0] !== undefined &&
+      dominios[0] !== validacao.dominioWorkspace
+    )
       return indisponivel();
-    const conta = portas.emailInstitucional
-      ? { email: portas.emailInstitucional }
-      : identidade.subjectGoogle;
+    const conta =
+      validacao.dominioWorkspace === null
+        ? { consentimentoPessoal: true as const }
+        : portas.emailInstitucional
+          ? { email: portas.emailInstitucional }
+          : identidade.subjectGoogle;
     if (!conta) return indisponivel();
     const tokens = await trocarCodigoAgenda(
       portas.oauth,
