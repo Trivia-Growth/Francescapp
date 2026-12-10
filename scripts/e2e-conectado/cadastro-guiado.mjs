@@ -140,7 +140,7 @@ values (true,'${lote}') on conflict (singleton) do update set lote_teste_id=excl
 set local session_replication_role = replica;
 ${emails.join('\n')}
 ${familias.join('\n')}
-update cadastro.paciente set nome_cifrado=${json(nome)} where id='${caso}';
+update cadastro.paciente set nome_cifrado=${json(nome)}, data_nascimento_cifrada=null where id='${caso}';
 update cadastro.paciente set nome_cifrado=${json(outroNome)} where id='${outroCaso}';
 insert into identidade.acesso_gerenciado
  (operacao_id,usuario_id,concessao_id,nome_cifrado,email_cifrado,motivo_cifrado,email_hmac,subject_google,funcao,metodo,estado,
@@ -213,9 +213,9 @@ async function abrir(n, width) {
   return contexto;
 }
 
-async function pedir(pagina, n, caminho, dados) {
+async function pedir(pagina, n, caminho, dados, metodo = dados === undefined ? 'GET' : 'POST') {
   const resposta = await pagina.request.fetch(`${origem}${caminho}`, {
-    method: dados === undefined ? 'GET' : 'POST',
+    method: metodo,
     headers: {
       Origin: origem,
       'X-Fluxo': fluxoFicticio(n),
@@ -302,6 +302,17 @@ try {
       'href',
       `#paciente/${caso}/cadastro-guiado/responsaveis`,
     );
+    await pagina.goto(passo(caso, 'funcionalidade'));
+    await expect(
+      pagina.getByText('Nascimento indisponível. As sugestões seguem o roteiro comum.'),
+    ).toBeVisible();
+    await expect(
+      pagina.getByText('Funcionalidade — Trabalho e participação social', { exact: true }),
+    ).toHaveCount(0);
+    const recusada = await pedir(pagina, 2, `/api/pacientes/${outroCaso}/anamnese`);
+    assert.equal(recusada.status, 403);
+    assert.equal(recusada.faixaAnamnese, undefined);
+    assert.equal(recusada.dados, undefined);
     await pagina.goto(passo(outroCaso, 'responsaveis'));
     await expect(pagina.getByText('Você não tem acesso a esta seção.')).toBeVisible();
     await expect(
@@ -535,17 +546,73 @@ try {
     await hoje.getByRole('button', { name: 'Pular por agora' }).click();
     await expect(hoje.getByRole('heading', { name: titulo, level: 2, exact: true })).toBeVisible();
     if (titulo === 'Anamnese — Emoções, funcionalidade e família') {
+      await hoje.getByRole('combobox', { name: 'Perguntas sugeridas' }).click();
       await expect(
-        hoje.getByText('Funcionalidade — Trabalho e participação social', { exact: true }),
+        hoje.getByRole('option', {
+          name: 'Funcionalidade — Trabalho e participação social',
+          exact: true,
+        }),
       ).toBeVisible();
       await expect(
-        hoje.getByText('Funcionalidade — Linguagem e brincadeira', { exact: true }),
+        hoje.getByRole('option', { name: 'Funcionalidade — Linguagem e brincadeira', exact: true }),
       ).toHaveCount(0);
+      await hoje.keyboard.press('Escape');
     }
   }
   const leituraVinculada = await pedir(hoje, 2, `/api/pacientes/${pacienteCriado}/anamnese`);
   assert.equal(leituraVinculada.status, 200);
   assert.equal(leituraVinculada.faixaAnamnese, 'adulto');
+  const secaoFuncional = {
+    id: 'Funcionalidade',
+    camposEsperados: ['Trabalho e participação social'],
+    respostas: [
+      {
+        campo: 'Trabalho e participação social',
+        estado: 'informado',
+        valor: 'Atividade fictícia preservada',
+        fonte: 'Informante fictício',
+        data: '2026-01-01',
+      },
+    ],
+  };
+  const caminhoAnamnese = `/api/pacientes/${pacienteCriado}/anamnese`;
+  const salvar = (versao, secoes) =>
+    pedir(hoje, 2, caminhoAnamnese, { versao_esperada: versao, secoes }, 'PATCH');
+  const primeiraVersao = await salvar(0, [secaoFuncional]);
+  assert.equal(primeiraVersao.status, 200, primeiraVersao.erro?.codigo);
+  const primeiraVersaoCifrada = () =>
+    sql(`
+    select md5(conteudo_cifrado::text), criado_por_usuario_id
+    from cadastro.anamnese_versao where paciente_id='${pacienteCriado}' and versao=1;`);
+  const original = primeiraVersaoCifrada();
+  assert.match(original, new RegExp(cm));
+  const civil = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'America/Sao_Paulo',
+    dateStyle: 'short',
+  }).format();
+  const nascimentoAdolescente = `${Number(civil.slice(0, 4)) - 15}-01-01`;
+  const envelopeNascimento = await campo(pacienteCriado, 'data_nascimento', nascimentoAdolescente);
+  sql(
+    `update cadastro.paciente set data_nascimento_cifrada=${json(envelopeNascimento)} where id='${pacienteCriado}';`,
+  );
+  const atualizada = await pedir(hoje, 2, caminhoAnamnese);
+  assert.equal(atualizada.faixaAnamnese, 'adolescente');
+  assert.deepEqual(atualizada.dados, primeiraVersao.dados);
+  const segundaVersao = await salvar(1, [
+    {
+      ...secaoFuncional,
+      respostas: [{ ...secaoFuncional.respostas[0], valor: 'Retificação fictícia' }],
+    },
+  ]);
+  assert.equal(segundaVersao.status, 200, segundaVersao.erro?.codigo);
+  assert.equal(segundaVersao.dados.versao, 2);
+  assert.equal(primeiraVersaoCifrada(), original);
+  assert.equal(
+    sql(
+      "select has_column_privilege('authenticated','cadastro.paciente','data_nascimento_cifrada','select');",
+    ),
+    'f',
+  );
   const leituraD5 = await pedir(pagina, 1, `/api/pacientes/${pacienteCriado}/anamnese`);
   assert.equal(leituraD5.status, 200);
   assert.equal(leituraD5.faixaAnamnese, undefined);

@@ -1,6 +1,10 @@
 import type { FaixaEtariaAnamnese } from '../packages/contracts/src/anamnese.js';
 import { roteiroPorFaixa } from './roteiro-etario-anamnese.js';
-import { secaoAnamneseDoPasso, type PassoAnamnese } from './cadastro-guiado.js';
+import {
+  roteiroConfiguradoDoGuia,
+  secaoAnamneseDoPasso,
+  type PassoAnamnese,
+} from './cadastro-guiado.js';
 /* Anamnese de coordenação (FR-003), composta pela ficha em React.
  * `lerRoteiroAnamnese` interpreta as sugestões de roteiro.
  *
@@ -210,7 +214,10 @@ export function TelaAnamnese({
   const [aviso, definirAviso] = useState('');
   const [roteiro, definirRoteiro] = useState<readonly string[]>([]);
   const faixa = consulta.fase === 'pronta' ? consulta.faixa : null;
-  const sugestoes = lerRoteiroAnamnese(roteiroPorFaixa(roteiro, faixa));
+  const roteiroVigente = roteiroPorFaixa(roteiro, faixa);
+  const sugestoes = lerRoteiroAnamnese(
+    passoCadastro ? roteiroConfiguradoDoGuia(roteiroVigente) : roteiroVigente,
+  );
   const [historicoDisponivel, definirHistoricoDisponivel] = useState(false);
 
   const [enviando, definirEnviando] = useState(false);

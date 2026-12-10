@@ -37,6 +37,7 @@ export function roteiroPorFaixa(
     else if (marcada[1]?.toLowerCase() === faixa && marcada[2]?.includes('::'))
       especificas.push(marcada[2]);
   }
-  if (!faixa || !comuns.length) return comuns;
-  return [...comuns, ...(especificas.length ? especificas : perguntasPorFaixa[faixa])];
+  if (!faixa) return comuns;
+  if (especificas.length) return [...comuns, ...especificas];
+  return comuns.length ? [...comuns, ...perguntasPorFaixa[faixa]] : comuns;
 }

@@ -2774,11 +2774,7 @@ function secoesDaFicha(
           historicoHabilitado: disponibilidade
             .then((resultado) => resultado.disponivel)
             .catch(() => false),
-          roteiroSugerido: disponibilidade
-            .then(({ roteiro = [] }) =>
-              passoCadastro ? roteiroConfiguradoDoGuia(roteiro) : roteiro,
-            )
-            .catch(() => []),
+          roteiroSugerido: disponibilidade.then(({ roteiro = [] }) => roteiro).catch(() => []),
         });
       },
     },

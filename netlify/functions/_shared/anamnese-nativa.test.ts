@@ -257,3 +257,41 @@ describe('histórico privado', () => {
     expect(fora).toMatchObject({ ok: false, erro: { codigo: 'servico_indisponivel' } });
   });
 });
+
+it('projeta somente a faixa da leitura atual e respeita recusa e D5', async () => {
+  const deps = portas();
+  const nascimento = '2000-01-31';
+  const nascimento_cifrado = await deps.cifra.cifrar(nascimento, {
+    tabela: 'cadastro.paciente',
+    registro_id: paciente_id,
+    campo: 'data_nascimento',
+    formato: 1,
+  });
+  const ler = (pode_editar?: false, revogada = false) =>
+    operarAnamneseNativa(
+      request(),
+      { operacao: 'ler', paciente_id },
+      {
+        ...deps,
+        executar: async (_req, { p_transporte }) => ({
+          ok: true,
+          repeticao: false,
+          request_id: p_transporte.entrada.request_id,
+          dados: null,
+          nascimento_cifrado,
+          ...(pode_editar === false ? { pode_editar } : {}),
+        }),
+        revalidar: revogada ? async () => ({ estado: 'nao_autenticado' }) : deps.revalidar,
+      },
+    );
+  const vinculada = await ler();
+  expect(vinculada).toMatchObject({ ok: true, dados: null, faixa: 'adulto' });
+  expect(vinculada).not.toHaveProperty('nascimento_cifrado');
+  expect(JSON.stringify(vinculada)).not.toContain(nascimento);
+  const administrativa = await ler(false);
+  expect(administrativa).toMatchObject({ ok: true, pode_editar: false, dados: null });
+  expect(administrativa).not.toHaveProperty('faixa');
+  const revogada = await ler(undefined, true);
+  expect(revogada).toMatchObject({ ok: false, erro: { codigo: 'nao_autenticado' } });
+  expect(revogada).not.toHaveProperty('faixa');
+});
