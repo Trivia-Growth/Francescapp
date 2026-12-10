@@ -819,6 +819,14 @@
   headers = { x-region = "sa-east-1" }
 
 [[redirects]]
+  from = "/api/agenda/google/importacao"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/agenda-google/api/agenda/google/importacao"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_PREFIXO_DDA6274EF5CF008259A09630"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
   from = "/api/agenda/google/conexao"
   to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/agenda-google/api/agenda/google/conexao"
   status = 200

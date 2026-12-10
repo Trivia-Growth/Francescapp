@@ -31,9 +31,11 @@ export type OpcoesStub = Readonly<{
   perderRespostaAgenda?: boolean;
   falharTranscricao?: boolean;
   antesDeTrocarAgendaInstitucional?: () => void;
+  lerAgendaImportacao?: (id?: string) => unknown | Promise<unknown>;
 }>;
 
 const escopoAgenda = 'https://www.googleapis.com/auth/calendar.events';
+const escopoImportacao = 'https://www.googleapis.com/auth/calendar.events.owned.readonly';
 
 export async function iniciarStubIntegracoes(opcoes: OpcoesStub = {}) {
   const chamadas: ChamadaStub[] = [];
@@ -41,11 +43,18 @@ export async function iniciarStubIntegracoes(opcoes: OpcoesStub = {}) {
   const dominio = opcoes.dominio ?? 'example.test';
   const { publicKey, privateKey } = await generateKeyPair('RS256', { extractable: true });
   const jwk = { ...(await exportJWK(publicKey)), kid: 'stub-ficticio', alg: 'RS256', use: 'sig' };
-  const renovacoes = new Set<string>();
+  const renovacoes = new Map<string, string>();
   const eventos = new Map<string, Record<string, unknown>>();
   const codigos = new Map<
     string,
-    { nonce: string; desafio: string; clientId: string; escopos: string; institucional: boolean }
+    {
+      nonce: string;
+      desafio: string;
+      clientId: string;
+      escopos: string;
+      institucional: boolean;
+      importacao: boolean;
+    }
   >();
 
   const json = (res: ServerResponse, corpo: unknown, status = 200, extra = {}) => {
@@ -84,7 +93,9 @@ export async function iniciarStubIntegracoes(opcoes: OpcoesStub = {}) {
       const institucional = escopos
         .split(' ')
         .includes('https://www.googleapis.com/auth/calendar.app.created');
+      const importacao = escopos.split(' ').includes(escopoImportacao);
       codigos.set(codigo, {
+        importacao,
         escopos,
         institucional,
         nonce: p.get('nonce') ?? '',
@@ -94,19 +105,22 @@ export async function iniciarStubIntegracoes(opcoes: OpcoesStub = {}) {
       const volta = new URL(destino);
       volta.searchParams.set('code', codigo);
       volta.searchParams.set('state', p.get('state') ?? '');
-      volta.searchParams.set('scope', institucional ? escopos : `openid email ${escopoAgenda}`);
+      volta.searchParams.set(
+        'scope',
+        institucional || importacao ? escopos : `openid email ${escopoAgenda}`,
+      );
       res.writeHead(302, { location: volta.href });
       return res.end();
     }
     if (integracao === 'google-oauth' && caminho === '/token' && metodo === 'POST') {
       const p = new URLSearchParams(await lerCorpo(req));
       if (p.get('grant_type') === 'refresh_token') {
-        if (!renovacoes.has(p.get('refresh_token') ?? ''))
-          return json(res, { error: 'invalid_grant' }, 400);
+        const escopo = renovacoes.get(p.get('refresh_token') ?? '');
+        if (!escopo) return json(res, { error: 'invalid_grant' }, 400);
         return json(res, {
           access_token: `acesso-${randomUUID()}`,
           expires_in: 3600,
-          scope: escopoAgenda,
+          scope: escopo,
           token_type: 'Bearer',
         });
       }
@@ -124,7 +138,7 @@ export async function iniciarStubIntegracoes(opcoes: OpcoesStub = {}) {
         nonce: pedido.nonce,
         email: pedido.institucional ? `agenda@${dominio}` : 'pessoa-ficticia@example.test',
         email_verified: true,
-        hd: dominio,
+        ...(!pedido.importacao && { hd: dominio }),
       })
         .setProtectedHeader({ alg: 'RS256', kid: jwk.kid, typ: 'JWT' })
         .setIssuer('https://accounts.google.com')
@@ -134,13 +148,16 @@ export async function iniciarStubIntegracoes(opcoes: OpcoesStub = {}) {
         .setExpirationTime(agora + 600)
         .sign(privateKey);
       const refreshToken = `renovacao-${randomUUID()}`;
-      renovacoes.add(refreshToken);
+      renovacoes.set(refreshToken, pedido.importacao ? escopoImportacao : escopoAgenda);
       return json(res, {
         access_token: `acesso-${randomUUID()}`,
         refresh_token: refreshToken,
         id_token: idToken,
         expires_in: 3600,
-        scope: pedido.institucional ? pedido.escopos : `openid email ${escopoAgenda}`,
+        scope:
+          pedido.institucional || pedido.importacao
+            ? pedido.escopos
+            : `openid email ${escopoAgenda}`,
         token_type: 'Bearer',
       });
     }
@@ -152,6 +169,11 @@ export async function iniciarStubIntegracoes(opcoes: OpcoesStub = {}) {
       integracao === 'google-apis' &&
       caminho.startsWith('/calendar/v3/calendars/primary/events')
     ) {
+      if (metodo === 'GET' && opcoes.lerAgendaImportacao) {
+        const id = caminho.split('/')[6];
+        const dados = await opcoes.lerAgendaImportacao(id);
+        return dados === undefined ? json(res, {}, 404) : json(res, dados);
+      }
       if (metodo === 'GET' && caminho === '/calendar/v3/calendars/primary/events')
         return json(res, { items: [] });
       if (opcoes.perderRespostaAgenda) {
