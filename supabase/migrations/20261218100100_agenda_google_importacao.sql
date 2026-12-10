@@ -2,9 +2,31 @@
 begin;
 set local lock_timeout = '5s';
 
-insert into identidade.referencias_integracao_vault (referencia, formato) values
-  ('ffcmapp.integracao.google_importacao_client_id', 'token'),
-  ('ffcmapp.integracao.google_importacao_client_secret', 'token');
+do $$
+declare
+  migrador name := current_user;
+  precisa_set boolean := not pg_has_role(current_user, 'ffcmapp_segredo_integracao_owner', 'SET');
+begin
+  if precisa_set then
+    execute format(
+      'grant ffcmapp_segredo_integracao_owner to %I with inherit false, set true granted by %I',
+      migrador, migrador
+    );
+  end if;
+
+  set local role ffcmapp_segredo_integracao_owner;
+  insert into identidade.referencias_integracao_vault (referencia, ativa, formato)
+  values
+    ('ffcmapp.integracao.google_importacao_client_id', true, 'token'),
+    ('ffcmapp.integracao.google_importacao_client_secret', true, 'token')
+  on conflict (referencia) do nothing;
+
+  execute format('set local role %I', migrador);
+  if precisa_set then
+    execute format('revoke ffcmapp_segredo_integracao_owner from %I granted by %I', migrador, migrador);
+  end if;
+end
+$$;
 
 create role ffcmapp_agenda_importacao_owner nologin noinherit nobypassrls;
 create role ffcmapp_agenda_importacao_executor nologin noinherit nobypassrls;
@@ -19,13 +41,29 @@ grant select (usuario_id, session_id, concessao_id, revogada_em, encerrada_em), 
 grant select (id, estado, usuario_id, perfil), update (estado)
   on identidade.concessao_equipe to ffcmapp_agenda_importacao_owner;
 grant select (usuario_id, estado) on identidade.acesso_gerenciado to ffcmapp_agenda_importacao_owner;
-grant select (usuario_id, subject_google, evento_id, acao, estado)
-  on identidade.agenda_google_escrita to ffcmapp_agenda_importacao_owner;
 create policy agenda_importacao_usuario on public.usuario for select to ffcmapp_agenda_importacao_owner using (true);
 create policy agenda_importacao_sessao on identidade.sessao for select to ffcmapp_agenda_importacao_owner using (true);
 create policy agenda_importacao_concessao on identidade.concessao_equipe for select to ffcmapp_agenda_importacao_owner using (true);
 create policy agenda_importacao_acesso on identidade.acesso_gerenciado for select to ffcmapp_agenda_importacao_owner using (true);
-create policy agenda_importacao_escrita on identidade.agenda_google_escrita for select to ffcmapp_agenda_importacao_owner using (acao = 'criar');
+do $$
+declare
+  migrador name := current_user;
+  precisa_set boolean := not pg_has_role(current_user, 'ffcmapp_agenda_google_owner', 'SET');
+begin
+  if precisa_set then
+    execute format('grant ffcmapp_agenda_google_owner to %I with inherit false, set true granted by %I',
+      migrador, migrador);
+  end if;
+  set local role ffcmapp_agenda_google_owner;
+  grant select (usuario_id, subject_google, evento_id, acao, estado)
+    on identidade.agenda_google_escrita to ffcmapp_agenda_importacao_owner;
+  create policy agenda_importacao_escrita on identidade.agenda_google_escrita
+    for select to ffcmapp_agenda_importacao_owner using (acao = 'criar');
+  execute format('set local role %I', migrador);
+  if precisa_set then
+    execute format('revoke ffcmapp_agenda_google_owner from %I granted by %I', migrador, migrador);
+  end if;
+end $$;
 create policy agenda_importacao_usuario_lock on public.usuario for update to ffcmapp_agenda_importacao_owner using (true) with check (false);
 create policy agenda_importacao_sessao_lock on identidade.sessao for update to ffcmapp_agenda_importacao_owner using (true) with check (false);
 create policy agenda_importacao_concessao_lock on identidade.concessao_equipe for update to ffcmapp_agenda_importacao_owner using (true) with check (false);
@@ -76,7 +114,7 @@ create table identidade.agenda_importacao_compromisso (
   id uuid primary key default gen_random_uuid(),
   usuario_id uuid not null,
   subject text not null check (length(subject) between 1 and 255),
-  evento_id text not null check (evento_id ~ '^[A-Za-z0-9_-]{1,1024}$'),
+  evento_id text not null check (evento_id ~ '^[A-Za-z0-9_-]+$' and length(evento_id) <= 1024),
   revisao text not null check (length(revisao) between 1 and 256),
   titulo_cifrado jsonb check (jsonb_typeof(titulo_cifrado) = 'object'),
   inicio timestamptz,
