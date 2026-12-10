@@ -1,6 +1,6 @@
 ## 1. Importação privada da Agenda
 
 - [x] 1.1 Registrar recorte do item 42, cenários de FR-023/025 e desenho de autorização.
-- [ ] 1.2 Entregar OAuth separado, persistência e comandos de prévia/aceite/desconexão. Provar escopo, deduplicação concorrente, isolamento direto, cancelamento e revogação.
-- [ ] 1.3 Conectar a Agenda ao fluxo e comprovar estados de seleção, atualização e desconexão, preservando outras origens.
+- [x] 1.2 Entregar OAuth separado, persistência e comandos de prévia/aceite/desconexão. Provar escopo, deduplicação concorrente, isolamento direto, cancelamento e revogação.
+- [x] 1.3 Conectar a Agenda ao fluxo e comprovar estados de seleção, atualização e desconexão, preservando outras origens.
 - [ ] 1.4 Validar localmente sob coordenação com Google simulado e banco isolado sobre esquema restaurado. Encaminhar revisão independente de padrões e aderência, corrigir e atualizar PR draft.
