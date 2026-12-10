@@ -107,8 +107,11 @@ it('limpa itens e prévia privados antes de seguir a saída da Agenda quando o a
   expect(screen.queryByRole('button', { name: 'Tentar de novo' })).toBeNull();
 });
 
-it('mostra a necessidade de reautorizar e remove o retorno OAuth da URL', async () => {
-  window.history.replaceState(null, '', '/?agenda-importacao=autorizar-novamente#agenda');
+it.each([
+  ['autorizar-novamente', 'A autorização da importação não foi concluída. Conecte novamente.'],
+  ['cancelada', 'Importação não autorizada. Você pode conectar novamente.'],
+])('mostra o retorno %s e mantém a ação de reconectar', async (retorno, mensagem) => {
+  window.history.replaceState(null, '', `/?agenda-importacao=${retorno}#agenda`);
   try {
     const operar = vi
       .fn<ServicoImportacaoAgenda['operar']>()
@@ -120,10 +123,9 @@ it('mostra a necessidade de reautorizar e remove o retorno OAuth da URL', async 
         servico={{ operar, conectar: vi.fn() }}
       />,
     );
-    expect(
-      await screen.findByText('A autorização da importação não foi concluída. Conecte novamente.'),
-    ).toBeTruthy();
+    expect(await screen.findByText(mensagem)).toBeTruthy();
     expect(await screen.findByRole('button', { name: 'Reconectar Google Agenda' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Ver eventos do Google Agenda' })).toBeTruthy();
     expect(window.location.search).toBe('');
     expect(window.location.hash).toBe('#agenda');
   } finally {

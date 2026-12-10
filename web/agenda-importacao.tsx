@@ -206,7 +206,7 @@ export function AgendaImportacao({
       ) : null}
       {lista?.conectada ? (
         <div>
-          {retornoOAuth === 'autorizar-novamente' ? (
+          {retornoOAuth === 'autorizar-novamente' || retornoOAuth === 'cancelada' ? (
             <Botao peso="secundario" disabled={ocupada} onClick={() => void executar(conectar)}>
               Reconectar Google Agenda
             </Botao>
