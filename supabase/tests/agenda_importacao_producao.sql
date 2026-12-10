@@ -92,7 +92,8 @@ begin
   exception when insufficient_privilege then null;
   end;
   reset role;
-  update identidade.sessao set revogada_em = clock_timestamp() where session_id = sp;
+  update identidade.sessao set revogada_em = clock_timestamp(),
+    revogada_por_usuario_id = adm, motivo_revogacao_cifrado = pg_temp.tf_env() where session_id = sp;
   set local role ffcmapp_agenda_importacao_executor;
   begin
     perform identidade.agenda_importacao_comando(p,sp,'listar',janela);

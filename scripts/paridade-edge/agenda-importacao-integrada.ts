@@ -98,8 +98,9 @@ try {
     anon: env('FFCM_SUPABASE_ANON_KEY'),
     segredoJwt: env('FFCM_PROVA_JWT_SECRET'),
   };
+  sql(`update identidade.sessao set encerrada_em = null where session_id = '${sessao(4)}';`);
   const titular = await criarSessaoFicticia(ambiente, 2);
-  const outro = await criarSessaoFicticia(ambiente, 6);
+  const outro = await criarSessaoFicticia(ambiente, 4);
   const chamar = async (caminho: string, headers: HeadersInit, corpo?: object) => {
     const url = new URL(caminho, origem);
     const assinatura = await assinarCaminhoLocal(
@@ -120,11 +121,11 @@ try {
       body: corpo ? JSON.stringify(corpo) : undefined,
     });
   };
-  const cabecalhos = (n: 2 | 6) => ({
+  const cabecalhos = (n: 2 | 4) => ({
     cookie: n === 2 ? titular.cabecalhoCookie : outro.cabecalhoCookie,
     'x-sessao': sessao(n),
   });
-  const operar = (dados: object, n: 2 | 6 = 2) =>
+  const operar = (dados: object, n: 2 | 4 = 2) =>
     chamar('/api/agenda/google/importacao', cabecalhos(n), dados);
   const iniciar = await chamar(
     '/api/agenda/google/conectar',
@@ -163,9 +164,9 @@ try {
   const lista = await (await operar({ acao: 'listar', ...periodo })).json();
   assert.equal(lista.itens.length, 1);
   assert.equal(lista.itens[0].titulo, evento.summary);
-  assert.equal((await (await operar({ acao: 'listar', ...periodo }, 6)).json()).itens.length, 0);
-  assert.equal((await operar({ acao: 'retirar', id: lista.itens[0].id }, 6)).ok, false);
-  assert.equal((await operar(aceitar, 6)).ok, false);
+  assert.equal((await (await operar({ acao: 'listar', ...periodo }, 4)).json()).itens.length, 0);
+  assert.equal((await operar({ acao: 'retirar', id: lista.itens[0].id }, 4)).ok, false);
+  assert.equal((await operar(aceitar, 4)).ok, false);
   assert.equal(
     sql(
       "select count(*) from identidade.agenda_importacao_compromisso where titulo_cifrado::text like '%Compromisso fictício particular%'",
