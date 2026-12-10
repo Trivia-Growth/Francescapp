@@ -1,4 +1,4 @@
-import { roteiroPorFaixa } from './roteiro-etario-anamnese.js';
+import { lerRoteiroAnamnese } from './roteiro-etario-anamnese.js';
 import {
   PASSOS_CADASTRO,
   passoDaAnamnese,
@@ -2444,10 +2444,7 @@ function secoesDaFicha(
     }
     await confirmarVinculoDaVisao(id, sinal);
     sinal.throwIfAborted();
-    const [moduloAnamnese, moduloTarefas] = await Promise.all([
-      import('./anamnese.js'),
-      import('./servico-tarefas-http.js'),
-    ]);
+    const moduloTarefas = await import('./servico-tarefas-http.js');
     sinal.throwIfAborted();
     const leituras = await Promise.allSettled([
       criarServicoDocumentoPacienteHttp(
@@ -2488,10 +2485,8 @@ function secoesDaFicha(
       anamnese: anamnese.status === 'fulfilled' ? anamnese.value.dados : undefined,
       roteiro:
         roteiro.status === 'fulfilled' && anamnese.status === 'fulfilled'
-          ? moduloAnamnese.lerRoteiroAnamnese(
-              roteiroConfiguradoDoGuia(
-                roteiroPorFaixa(roteiro.value.roteiro ?? [], anamnese.value.faixa),
-              ),
+          ? roteiroConfiguradoDoGuia(
+              lerRoteiroAnamnese(roteiro.value.roteiro ?? [], anamnese.value.faixa),
             )
           : undefined,
       saude: saude.status === 'fulfilled' ? saude.value : undefined,
@@ -2742,7 +2737,7 @@ function secoesDaFicha(
            Quem decide o que fazer com a falha continua sendo o `.catch` de cada argumento,
            que devolve `false` e lista vazia. */
         disponibilidade.catch(() => undefined);
-        const { TelaAnamnese, lerRoteiroAnamnese } = await import('./anamnese.js');
+        const { TelaAnamnese } = await import('./anamnese.js');
         return createElement(TelaAnamnese, {
           pacienteId: paciente.id,
           servico: {
@@ -2763,9 +2758,7 @@ function secoesDaFicha(
                   ({ roteiro }) =>
                     modoCadastro.aoSalvar({
                       anamnese,
-                      roteiro: lerRoteiroAnamnese(
-                        roteiroConfiguradoDoGuia(roteiroPorFaixa(roteiro ?? [], faixa)),
-                      ),
+                      roteiro: roteiroConfiguradoDoGuia(lerRoteiroAnamnese(roteiro ?? [], faixa)),
                     }),
                   () => modoCadastro.aoSalvar({ anamnese }),
                 );

@@ -1,4 +1,4 @@
-import { lerRoteiroAnamnese } from './anamnese.js';
+import { lerRoteiroAnamnese } from './roteiro-etario-anamnese.js';
 import { describe, expect, it } from 'vitest';
 import type { DocumentoCaso } from '../packages/contracts/src/documento-caso.js';
 import {
@@ -123,7 +123,7 @@ it('abre apenas os passos conhecidos pelo endereço canônico da ficha', () => {
 });
 
 it('pede os mínimos da Síntese em catálogos antigos e não conta identificação sem confirmação', () => {
-  const roteiro = lerRoteiroAnamnese(roteiroConfiguradoDoGuia(['Motivo e expectativa :: Demanda']));
+  const roteiro = roteiroConfiguradoDoGuia(lerRoteiroAnamnese(['Motivo e expectativa :: Demanda']));
   const parcial = {
     id: 'Síntese e prioridades',
     camposEsperados: ['Potencialidades'],
@@ -141,4 +141,35 @@ it('pede os mínimos da Síntese em catálogos antigos e não conta identificaç
     concluidos: 0,
     passos: { identificacao: 'indisponivel', sintese: 'pendente' },
   });
+});
+
+it('exige campos vigentes e avulsos, preservando pendência etária da versão anterior fora da contagem', () => {
+  const roteiro = lerRoteiroAnamnese(['adolescente | Funcionalidade :: Escola'], 'adolescente');
+  const estado = (avulso: boolean) =>
+    progressoCadastro({
+      roteiro,
+      anamnese: {
+        versao: 2,
+        secoes: [
+          {
+            id: 'Funcionalidade',
+            camposEsperados: ['Trabalho', 'Escola', 'Outra pergunta'],
+            respostas: [
+              { campo: 'Trabalho', estado: 'pendente', sugestao_etaria: true },
+              { campo: 'Escola', estado: 'desconhecido', fonte: 'Equipe', data: '2026-01-01' },
+              avulso
+                ? {
+                    campo: 'Outra pergunta',
+                    estado: 'desconhecido',
+                    fonte: 'Equipe',
+                    data: '2026-01-01',
+                  }
+                : { campo: 'Outra pergunta', estado: 'pendente' },
+            ],
+          },
+        ],
+      },
+    }).passos.funcionalidade;
+  expect(estado(false)).toBe('pendente');
+  expect(estado(true)).toBe('concluido');
 });

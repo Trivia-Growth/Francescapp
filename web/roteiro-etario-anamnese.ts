@@ -25,19 +25,46 @@ const perguntasPorFaixa: Record<FaixaEtariaAnamnese, readonly string[]> = {
   ],
 };
 
-export function roteiroPorFaixa(
+export type SugestaoAnamnese = { secao: string; campo: string; sugestao_etaria?: true };
+
+function lerLinha(linha: string): SugestaoAnamnese | undefined {
+  const corte = linha.indexOf('::');
+  if (corte < 0) return undefined;
+  const secao = linha.slice(0, corte).trim();
+  const campo = linha.slice(corte + 2).trim();
+  if (!secao || !campo) return undefined;
+  return { secao, campo };
+}
+
+function semDuplicatas(perguntas: readonly SugestaoAnamnese[]): SugestaoAnamnese[] {
+  const vistas = new Set<string>();
+  return perguntas.filter(({ secao, campo }) => {
+    const chave = JSON.stringify([secao, campo]);
+    if (vistas.has(chave)) return false;
+    vistas.add(chave);
+    return true;
+  });
+}
+
+export function lerRoteiroAnamnese(
   linhas: readonly string[],
-  faixa: FaixaEtariaAnamnese | null | undefined,
-): readonly string[] {
-  const comuns: string[] = [];
-  const especificas: string[] = [];
+  faixa?: FaixaEtariaAnamnese | null,
+): SugestaoAnamnese[] {
+  const comuns: SugestaoAnamnese[] = [];
+  const especificas: SugestaoAnamnese[] = [];
   for (const linha of linhas) {
-    const marcada = /^(infantil|adolescente|adulto)\s*\|\s*(.+)$/i.exec(linha.trim());
-    if (!marcada) comuns.push(linha);
-    else if (marcada[1]?.toLowerCase() === faixa && marcada[2]?.includes('::'))
-      especificas.push(marcada[2]);
+    const marcada = /^(infantil|adolescente|adulto)\s*\|\s*(.*)$/i.exec(linha.trim());
+    const pergunta = lerLinha(marcada ? (marcada[2] ?? '') : linha);
+    if (!pergunta) continue;
+    if (!marcada) comuns.push(pergunta);
+    else if (marcada[1]?.toLowerCase() === faixa)
+      especificas.push({ ...pergunta, sugestao_etaria: true });
   }
-  if (!faixa) return comuns;
-  if (especificas.length) return [...comuns, ...especificas];
-  return comuns.length ? [...comuns, ...perguntasPorFaixa[faixa]] : comuns;
+  if (faixa && linhas.some((linha) => linha.trim()) && !especificas.length) {
+    for (const linha of perguntasPorFaixa[faixa]) {
+      const pergunta = lerLinha(linha);
+      if (pergunta) especificas.push({ ...pergunta, sugestao_etaria: true });
+    }
+  }
+  return semDuplicatas([...comuns, ...especificas]);
 }

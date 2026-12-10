@@ -462,6 +462,8 @@ function Ajuste({
   const ajuda = [
     item.descricao,
     tipo === 'lista' && !membro && 'Escreva uma opção por linha.',
+    item.chave === 'ffcm.anamnese.roteiro' &&
+      'Para perguntas por idade, use infantil | Seção :: Pergunta, adolescente | Seção :: Pergunta ou adulto | Seção :: Pergunta. Uma lista vazia desativa as sugestões do catálogo.',
     faixa,
   ]
     .filter(Boolean)

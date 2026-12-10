@@ -1,5 +1,5 @@
 import type { FaixaEtariaAnamnese } from '../packages/contracts/src/anamnese.js';
-import { roteiroPorFaixa } from './roteiro-etario-anamnese.js';
+import { lerRoteiroAnamnese, type SugestaoAnamnese } from './roteiro-etario-anamnese.js';
 import {
   roteiroConfiguradoDoGuia,
   secaoAnamneseDoPasso,
@@ -36,7 +36,7 @@ import {
  * porque o rastreador dele já considera o valor conhecido e não anuncia mudança nenhuma.
  */
 import { LoaderCircle } from 'lucide-react';
-import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import {
   salvarAnamneseSchema,
@@ -53,37 +53,6 @@ import { SelecaoAprimorada } from './componentes/ui/selecao-aprimorada.js';
 import { PainelPreAnamnese, type OperarPreAnamnese } from './painel-pre-anamnese.js';
 import './estilos/tema.css';
 import { Formulario } from './telas/formulario.js';
-
-/** Roteiro sugerido de FR-003. Vem do banco (`ffcm.anamnese.roteiro`), editável na tela de
- *  administração pela diretriz de 11/11/2026 — a estrutura de seis seções foi aprovada pelo
- *  solicitante em 13/11/2026 e mora na migration `20261123100000`, não aqui.
- *
- *  Continua sendo sugestão, não formulário fixo: quem preencher mantém "Outra seção" e
- *  "Outro campo" livres logo abaixo. Lista vazia é estado legítimo — a tela deixa de sugerir
- *  e nada mais muda. */
-type Sugestao = { secao: string; campo: string };
-
-const SEPARADOR_ROTEIRO = '::';
-
-/** Converte as linhas `Seção :: Pergunta` do catálogo. Linha sem separador, sem seção ou sem
- *  pergunta é ignorada em silêncio: é configuração digitada por pessoa, e uma entrada torta
- *  não pode derrubar a tela inteira da anamnese. */
-export function lerRoteiroAnamnese(linhas: readonly string[]): Sugestao[] {
-  const vistas = new Set<string>();
-  const sugestoes: Sugestao[] = [];
-  for (const linha of linhas) {
-    const corte = linha.indexOf(SEPARADOR_ROTEIRO);
-    if (corte < 0) continue;
-    const secao = linha.slice(0, corte).trim();
-    const campo = linha.slice(corte + SEPARADOR_ROTEIRO.length).trim();
-    if (!secao || !campo) continue;
-    const chave = `${secao}${SEPARADOR_ROTEIRO}${campo}`;
-    if (vistas.has(chave)) continue;
-    vistas.add(chave);
-    sugestoes.push({ secao, campo });
-  }
-  return sugestoes;
-}
 
 type Servico = (
   | { consultarAnamnese(pacienteId: string): Promise<Anamnese | null> }
@@ -110,6 +79,7 @@ type Entrada = {
   campo: string;
   esperado: boolean;
   inicial?: RespostaServidor;
+  sugestao_etaria?: true;
 };
 
 const ESTADOS = [
@@ -148,8 +118,9 @@ function entradaDe(
   campo: string,
   esperado: boolean,
   inicial?: RespostaServidor,
+  sugestao_etaria = inicial?.sugestao_etaria,
 ): Entrada {
-  return { id: crypto.randomUUID(), secao, campo, esperado, inicial };
+  return { id: crypto.randomUUID(), secao, campo, esperado, inicial, sugestao_etaria };
 }
 
 /** O indicador de ação em curso que `iniciarAcao` acrescentava ao botão. A mensagem
@@ -214,10 +185,8 @@ export function TelaAnamnese({
   const [aviso, definirAviso] = useState('');
   const [roteiro, definirRoteiro] = useState<readonly string[]>([]);
   const faixa = consulta.fase === 'pronta' ? consulta.faixa : null;
-  const roteiroVigente = roteiroPorFaixa(roteiro, faixa);
-  const sugestoes = lerRoteiroAnamnese(
-    passoCadastro ? roteiroConfiguradoDoGuia(roteiroVigente) : roteiroVigente,
-  );
+  const roteiroVigente = useMemo(() => lerRoteiroAnamnese(roteiro, faixa), [roteiro, faixa]);
+  const sugestoes = passoCadastro ? roteiroConfiguradoDoGuia(roteiroVigente) : roteiroVigente;
   const [historicoDisponivel, definirHistoricoDisponivel] = useState(false);
 
   const [enviando, definirEnviando] = useState(false);
@@ -270,12 +239,13 @@ export function TelaAnamnese({
   /** A resposta corrente de uma pergunta, montada a partir do DOM. */
   const respostaDe = useCallback((entrada: Entrada) => {
     const estado = leitura(envelope.current, `${PREFIXO_ESTADO}${entrada.id}`);
-    if (estado === 'pendente') return { campo: entrada.campo, estado: 'pendente' };
+    const campo = { campo: entrada.campo, sugestao_etaria: entrada.sugestao_etaria };
+    if (estado === 'pendente') return { ...campo, estado: 'pendente' };
     const fonte = leitura(envelope.current, `anamnese-fonte-${entrada.id}`);
     const data = leitura(envelope.current, `anamnese-data-${entrada.id}`);
-    if (estado !== 'informado') return { campo: entrada.campo, estado, fonte, data };
+    if (estado !== 'informado') return { ...campo, estado, fonte, data };
     const valor = leitura(envelope.current, `anamnese-valor-${entrada.id}`);
-    return { campo: entrada.campo, estado, valor, fonte, data };
+    return { ...campo, estado, valor, fonte, data };
   }, []);
 
   /** O texto de pendências, recalculado lendo o DOM. Mantido numa referência para os
@@ -289,6 +259,11 @@ export function TelaAnamnese({
           .filter(
             (entrada) =>
               entrada.esperado &&
+              (!passoCadastro ||
+                !entrada.sugestao_etaria ||
+                roteiroVigente.some(
+                  ({ secao, campo }) => secao === entrada.secao && campo === entrada.campo,
+                )) &&
               (leitura(envelope.current, `${PREFIXO_ESTADO}${entrada.id}`) === 'pendente' ||
                 !salvarAnamneseSchema.safeParse({
                   versao_esperada: versaoRef.current,
@@ -307,7 +282,7 @@ export function TelaAnamnese({
     return secoesPendentes.length
       ? `Seções com pendências: ${secoesPendentes.join(', ')}.`
       : 'Nenhuma pendência identificada nos campos informados.';
-  }, [entradas, secoes, respostaDe]);
+  }, [entradas, secoes, respostaDe, passoCadastro, roteiroVigente]);
 
   const resumoAgora = useRef(calcularResumo);
   resumoAgora.current = calcularResumo;
@@ -318,7 +293,7 @@ export function TelaAnamnese({
   // biome-ignore lint/correctness/useExhaustiveDependencies: `entradas` e `secoes` não são lidas no corpo — o resumo é recalculado LENDO O DOM, por referência viva. Elas estão aqui como gatilho: depois de cada pintura em que a lista de perguntas muda, o resumo precisa ser refeito a partir dos nós recém-montados.
   useEffect(() => {
     definirResumo(resumoAgora.current());
-  }, [entradas, secoes]);
+  }, [entradas, secoes, roteiroVigente]);
 
   /* Os ouvintes NATIVOS. Ficam no invólucro de fora, e não no `<form>`, porque assim
      alcançam qualquer controle da tela sem depender de uma referência ao formulário; e
@@ -450,8 +425,10 @@ export function TelaAnamnese({
   /* `flushSync` porque a versão imperativa acrescentava a pergunta NA HORA, e quem a usa
      conta com isso: adicionar e salvar em seguida — na tela ou na prova — não pode pegar
      a lista do render anterior e gravar uma anamnese sem o campo recém-criado. */
-  function acrescentar(novas: readonly { secao: string; campo: string }[]) {
-    const criadas = novas.map(({ secao, campo }) => entradaDe(secao, campo, true));
+  function acrescentar(novas: readonly SugestaoAnamnese[]) {
+    const criadas = novas.map(({ secao, campo, sugestao_etaria }) =>
+      entradaDe(secao, campo, true, undefined, sugestao_etaria),
+    );
     flushSync(() => {
       definirEntradas((atuais) => [...atuais, ...criadas]);
       definirEstados((atuais) => {

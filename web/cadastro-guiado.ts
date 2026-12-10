@@ -1,3 +1,4 @@
+import type { SugestaoAnamnese } from './roteiro-etario-anamnese.js';
 import type { Anamnese } from '../packages/contracts/src/anamnese.js';
 import type { ElementoContexto } from '../packages/contracts/src/contexto-cuidado.js';
 import type { DocumentoCaso } from '../packages/contracts/src/documento-caso.js';
@@ -23,7 +24,7 @@ export type PassoCadastro = (typeof PASSOS_CADASTRO)[number]['id'];
 export const passoPreAnamnese = 'pre-anamnese';
 export type PassoGuia = PassoCadastro | typeof passoPreAnamnese;
 export type PassoAnamnese = 'historia' | 'funcionalidade' | 'sintese';
-export type PerguntaAnamnese = { secao: string; campo: string };
+export type PerguntaAnamnese = SugestaoAnamnese;
 
 export const CATEGORIA_TERMO = 'Termo';
 
@@ -60,16 +61,16 @@ export function secaoAnamneseDoPasso(passo: PassoAnamnese, secao: string): boole
   return secoesAnamnese[passo].includes(nome);
 }
 
-export function roteiroConfiguradoDoGuia(linhas: readonly string[]): readonly string[] {
-  const perguntas = linhas.map((linha) => linha.split('::').map((parte) => parte.trim()));
-  const extras: string[] = [];
+export function roteiroConfiguradoDoGuia(
+  perguntas: readonly PerguntaAnamnese[],
+): readonly PerguntaAnamnese[] {
+  const extras: PerguntaAnamnese[] = [];
   if (
     !perguntas.some(
-      ([secao, campo]) =>
-        secao && campo && secaoAnamneseDoPasso('historia', secao) && /encaminh/i.test(campo),
+      ({ secao, campo }) => secaoAnamneseDoPasso('historia', secao) && /encaminh/i.test(campo),
     )
   )
-    extras.push('Identificação e contexto :: Quem encaminhou');
+    extras.push({ secao: 'Identificação e contexto', campo: 'Quem encaminhou' });
   for (const [campo, termo] of [
     ['Potencialidades', /potencial|pontos fortes/i],
     ['Necessidades', /necessidade/i],
@@ -77,13 +78,13 @@ export function roteiroConfiguradoDoGuia(linhas: readonly string[]): readonly st
   ] as const) {
     if (
       !perguntas.some(
-        ([secao, pergunta]) =>
-          secao && pergunta && secaoAnamneseDoPasso('sintese', secao) && termo.test(pergunta),
+        ({ secao, campo: pergunta }) =>
+          secaoAnamneseDoPasso('sintese', secao) && termo.test(pergunta),
       )
     )
-      extras.push(`Síntese e prioridades :: ${campo}`);
+      extras.push({ secao: 'Síntese e prioridades', campo });
   }
-  return [...linhas, ...extras];
+  return [...perguntas, ...extras];
 }
 
 function anamneseRespondida(
@@ -95,8 +96,13 @@ function anamneseRespondida(
   const perguntas = roteiro.filter(({ secao }) => secaoAnamneseDoPasso(passo, secao));
   const esperadas = [
     ...perguntas,
-    ...secoes.flatMap(({ id, camposEsperados }) =>
-      camposEsperados.map((campo) => ({ secao: id, campo })),
+    ...secoes.flatMap(({ id, camposEsperados, respostas }) =>
+      camposEsperados
+        .filter(
+          (campo) =>
+            !respostas.some((resposta) => resposta.campo === campo && resposta.sugestao_etaria),
+        )
+        .map((campo) => ({ secao: id, campo })),
     ),
   ];
   return (
