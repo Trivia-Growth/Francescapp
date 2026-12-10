@@ -14,7 +14,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium, expect } from '@playwright/test';
 import { criarCifraAutenticada } from '../../supabase/functions/_shared/cifra-autenticada.ts';
-import { derivarSegredoDaRegra } from '../../supabase/functions/_shared/edge/assinatura-proxy.ts';
+import { derivarSegredoDoPadrao } from '../../supabase/functions/_shared/edge/assinatura-proxy.ts';
 import { assinarComoNetlify } from '../../supabase/functions/_shared/edge/assinatura-proxy.teste-apoio.ts';
 import { criarSessaoFicticia } from '../paridade-edge/sessao-ficticia.ts';
 import { pessoa, sessao } from '../paridade-edge/tipos.ts';
@@ -154,7 +154,7 @@ assert.ok(portaAuth && mestra);
 const pedirAuth = async (caminho, headers, corpo) => {
   const assinatura = await assinarComoNetlify(
     { site_url: origem },
-    { segredo: await derivarSegredoDaRegra(mestra, 'auth', caminho) },
+    { segredo: await derivarSegredoDoPadrao(mestra, 'auth', caminho) },
   );
   const resposta = await fetch(`http://127.0.0.1:${portaAuth}/auth${caminho}`, {
     method: 'POST',

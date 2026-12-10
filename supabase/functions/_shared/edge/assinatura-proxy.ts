@@ -63,14 +63,13 @@ export function derivarSegredoDoPrefixo(
   return derivar(mestre, `ffcm-proxy:v2:${funcao}:${prefixo}`);
 }
 
-/** Chave antiga, por rota (v1). Aceita pela Edge só durante a virada para as regras por prefixo;
- * sai no PR que encerra a virada (roteiro em `scripts/netlify-assinaturas.ts`). */
-export function derivarSegredoDaRegra(
+/** Chave da regra que cobre o padrão casado: a do prefixo dele. */
+export function derivarSegredoDoPadrao(
   mestre: string,
   funcao: string,
   padrao: string,
 ): Promise<string> {
-  return derivar(mestre, `ffcm-proxy:v1:${funcao}:${padrao}`);
+  return derivarSegredoDoPrefixo(mestre, funcao, prefixoDaAssinatura(padrao));
 }
 
 function decodificarBase64Url(texto: string): Uint8Array<ArrayBuffer> | null {
@@ -131,24 +130,15 @@ export async function conferirAssinaturaProxy(
   if (assinatura === null) return 'invalida';
   const assinado = codificador.encode(`${cabecalhoJws}.${cargaJws}`);
   try {
-    // Chave por prefixo primeiro (regras novas); a por rota só cobre a virada. Nenhuma das duas
-    // vale fora da função e do prefixo do padrão que a Edge casou pela URL.
-    const segredos = [
-      () => derivarSegredoDoPrefixo(mestre, regra.funcao, prefixoDaAssinatura(regra.padrao)),
-      () => derivarSegredoDaRegra(mestre, regra.funcao, regra.padrao),
-    ];
-    for (const segredo of segredos) {
-      const chave = await crypto.subtle.importKey(
-        'raw',
-        codificador.encode(await segredo()),
-        hmac,
-        false,
-        ['verify'],
-      );
-      // `verify` compara em tempo constante; não comparar os bytes à mão.
-      if (await crypto.subtle.verify('HMAC', chave, assinatura, assinado)) return 'valida';
-    }
-    return 'invalida';
+    // Só a chave por prefixo: a por rota (v1) saiu depois da virada de dezembro de 2026. Ela não vale fora
+    // da função e do prefixo do padrão que a Edge casou pela URL.
+    const segredo = await derivarSegredoDoPadrao(mestre, regra.funcao, regra.padrao);
+    const chave = await crypto.subtle.importKey('raw', codificador.encode(segredo), hmac, false, [
+      'verify',
+    ]);
+    // `verify` compara em tempo constante; não comparar os bytes à mão.
+    const confere = await crypto.subtle.verify('HMAC', chave, assinatura, assinado);
+    return confere ? 'valida' : 'invalida';
   } catch {
     return 'invalida';
   }

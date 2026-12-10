@@ -16,29 +16,15 @@
  *   … -- --criar          cria as faltantes (exige FFCM_PROXY_ASSINATURA_MESTRA)
  *   … -- --apagar-orfas   apaga as órfãs (operação remota: só com autorização)
  *
- * Virada de regra por rota para regra por prefixo (06/12/2026). Cada passo remoto exige a
- * autorização do solicitante; a ordem é o que garante que nenhum pedido fique sem chave válida.
- *   1. Publicar as cinco Edge Functions que recebem rewrite (`api`, `auth`, `transcricao`,
- *      `exportacoes`, `agenda-google`) com a `conferirAssinaturaProxy` que aceita as duas chaves. O site no ar segue com as regras
- *      por rota e continua passando.
- *   2. `-- --criar` com o checkout desta mudança: cria as ~43 `…PREFIXO_*`. Nenhuma órfã ainda,
- *      porque as `…ROTA_*` estão no `netlify.toml` publicado. Total ≈ 243, abaixo do teto.
- *   3. Publicar o site com o `netlify.toml` por prefixo. Sondas: `/` 200; 401 nas rotas que
- *      exigem sessão; 404 em `/api/<prefixo-curinga>/inexistente` (resposta da Edge).
- *   4. `-- --apagar-orfas`: as ~200 `…ROTA_*` viram órfãs e saem. Total ≈ 43.
- *   5. PR seguinte: a Edge deixa de aceitar a chave por rota (`derivarSegredoDaRegra`) e é
- *      publicada de novo.
- * Reversão:
- *   - Antes do passo 4: restaurar a publicação anterior da Netlify (as `…ROTA_*` ainda existem e
- *     a Edge ainda as aceita). As `…PREFIXO_*` ficam e somem como órfãs depois.
- *   - Depois do passo 4: no checkout anterior a esta mudança, `-- --criar` recria as `…ROTA_*`
- *     com o mesmo segredo mestre; depois restaurar a publicação anterior da Netlify.
- *   - Depois do passo 5: primeiro reverter o PR do passo 5, publicar as cinco Edge Functions e
- *     conferir que aceitam a chave por rota; só então recriar as `…ROTA_*` e restaurar o site.
- *     Na ordem inversa, o site por rota chega a uma Edge que só aceita prefixo e responde 404.
- *   - Reverter a Edge (passo 1) só é seguro enquanto o site no ar usar regras por rota.
- *   - Não publicar o site enquanto `--apagar-orfas` roda; o script aborta se o deploy publicado
- *     mudar entre a conferência e a remoção. */
+ * A virada de regra por rota para regra por prefixo (dezembro de 2026) terminou: a Edge só aceita
+ * a chave por prefixo. Para voltar às regras por rota, nesta ordem e com autorização: reverter o
+ * PR que tirou a chave por rota e publicar as cinco Edge Functions que recebem rewrite (`api`,
+ * `auth`, `transcricao`, `exportacoes`, `agenda-google`); conferir que aceitam a chave por rota;
+ * no checkout `0b0f53b1`, `-- --criar` recria as `…ROTA_*` com a mesma mestra; só então
+ * restaurar a publicação por rota da Netlify. Na ordem inversa, tudo responde 404.
+ *
+ * Não publicar o site enquanto `--apagar-orfas` roda; o script aborta se o deploy publicado
+ * mudar entre a conferência e a remoção. */
 
 import { readFileSync } from 'node:fs';
 import {
