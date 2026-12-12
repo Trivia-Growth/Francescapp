@@ -75,7 +75,9 @@ test('Manual de uso no desktop permite consulta, retorno, tour e instalação pe
   await expect(page.getByRole('heading', { name: 'Passo a passo' })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Tarefas relacionadas' })).toBeVisible();
   await page.screenshot({ path: prova.outputPath('manual-artigo-1440.png') });
-  await page.getByRole('button', { name: 'Voltar ao índice' }).click();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Voltar ao índice' })).toBeFocused();
+  await page.keyboard.press('Enter');
   await expect(busca).toHaveValue('configuracao do sistema');
   await expect(busca).toBeFocused();
   expect(pedidos.filter((caminho) => caminho.startsWith('/api/pacientes'))).toEqual([]);
@@ -116,6 +118,20 @@ test('Manual de uso a 390 px filtra tarefas da família e mantém acessos da con
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await conferirAxe(page, 'manual de uso com filtro Família', '#regras-conteudo');
   await page.screenshot({ path: prova.outputPath('manual-indice-390.png') });
+  await busca.fill('acesso da familia');
+  const vincular = page.getByRole('button', { name: 'Vincular ou revisar o acesso da família' });
+  await vincular.focus();
+  await page.keyboard.press('Enter');
+  await expect(
+    page.getByRole('heading', { name: 'Vincular ou revisar o acesso da família' }),
+  ).toBeFocused();
+  await expect(page.getByText(/O convite familiar por e-mail está desativado/)).toBeVisible();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Voltar ao índice' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(busca).toBeFocused();
+  await expect(busca).toHaveValue('acesso da familia');
+  await expect(perfil).toHaveValue('familia');
   await busca.fill('sem resposta para esta consulta fictícia');
   await expect(page.getByText(/Nenhuma tarefa encontrada/)).toBeVisible();
   await page.getByRole('button', { name: 'Limpar filtros' }).click();

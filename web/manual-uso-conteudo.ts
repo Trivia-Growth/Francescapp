@@ -17,11 +17,11 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         caminho: 'Tela de entrada do Francescapp.',
         passos: [
           'Para a equipe, use Entrar com Google da organização quando sua conta institucional tiver sido autorizada. Se a equipe orientou o acesso interno, abra essa opção e use seu e-mail e senha.',
-          'Para a família, abra o convite recebido no e-mail autorizado, conclua a ativação e defina sua senha. Nos próximos acessos, use o mesmo e-mail.',
+          'Para a família, use o e-mail e a senha inicial da conta criada em Acessos. Na primeira entrada, abra Confirmar o e-mail da conta interna, escolha Enviar código de confirmação e use Verificar código após receber o código. Depois, entre com e-mail e senha.',
           'Se esqueceu a senha do acesso por e-mail, use a recuperação na tela de entrada e siga o link recebido. No acesso com Google, recupere a conta pelo Google.',
         ],
         configurar: [
-          'A Administração concede o perfil e, conforme a função, o vínculo com o caso. Um vínculo familiar é individual e associado à pessoa acompanhada.',
+          'A Administração concede o perfil conforme a função. Para a família, a equipe só pode vincular a conta ao caso depois de confirmar o e-mail por código. O convite familiar por e-mail está desativado.',
         ],
         conferir: [
           'Confira a identificação da conta e abra um destino compatível com sua função. Em aparelho compartilhado, use Sair ao terminar.',
@@ -46,7 +46,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         caminho: 'Menu principal e abas da ficha. No celular, confira Mais.',
         passos: [
           'A Administração acompanha a operação e gerencia cadastros, acessos e configurações conforme suas concessões. A existência de um botão de leitura na ficha não implica edição.',
-          'O Case Manager coordena o caso pelo vínculo e pelas atribuições vigentes. Ele pode retomar o cadastro e cuidar do plano quando autorizado.',
+          'O Case Manager coordena o caso pelo vínculo e pelas atribuições vigentes. O CM titular retoma o cadastro guiado, e a Administradora com permissão de administrar cadastro atualiza a identificação em Cadastro.',
           'O Profissional abre os casos vinculados e usa a agenda, o Diário ou o plantão conforme seu papel. A Família vê o que foi disponibilizado para seu próprio acesso, além dos próprios relatos.',
           'O Financeiro usa a área de cobranças, repasses e documentos financeiros. Na Administração, a entrada Financeiro pode aparecer em Operação financeira, conforme a concessão.',
         ],
@@ -174,7 +174,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
           'Se tiver permissão de edição, use o comando de novo compromisso da tela e revise os dados antes de salvar. Para cobrir plantões, use a Escala do caso.',
         ],
         configurar: [
-          'A Administração pode conceder consulta ou edição da agenda. Os vínculos clínicos são definidos separadamente.',
+          'A Administração pode conceder consulta ou edição da agenda global separadamente do vínculo clínico. Para conectar a agenda pessoal ou conferir a conexão da conta institucional, consulte Conectar ou desconectar Google Agenda.',
         ],
         conferir: [
           'Reabra o dia escolhido e veja o evento na agenda correspondente. Confirme horários e profissional responsável.',
@@ -197,17 +197,18 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         quando:
           'Para consultar ou sincronizar compromissos em uma agenda autorizada, se essa configuração estiver disponível.',
         caminho:
-          'Seu dia › Conectar agenda, quando o cartão estiver disponível. Na Administração autorizada, abra Administração › Sistema › Configuração para a agenda global.',
+          'Agenda individual: Seu dia › Conectar agenda, quando o cartão estiver disponível. Agenda global: Administração › Sistema › Configuração › Espelho no Google Agenda, quando o ajuste estiver disponível.',
         passos: [
           'Confira qual conta e qual agenda pretende vincular antes de autorizar o Google.',
           'Use Conectar agenda Google no painel individual, siga a autorização e volte ao Francescapp. Confira o estado do vínculo antes de depender de sincronização.',
           'Para interromper o vínculo individual, abra Desconectar agenda Google, leia o efeito mostrado e confirme apenas para a agenda certa.',
+          'Para a conta institucional, a Administradora autorizada confere o ajuste Espelho no Google Agenda e, com ele habilitado, usa Conectar agenda@ ou Renovar conexão da agenda@. No Google, autorize a conta institucional indicada pela organização.',
         ],
         configurar: [
-          'A disponibilidade depende da implantação e da permissão da conta. A Administração coordena a habilitação da integração.',
+          'O espelho institucional tem uma conexão própria e depende da implantação e da autorização administrativa. Consulta e edição da agenda global têm permissões próprias, separadas do vínculo Google individual.',
         ],
         conferir: [
-          'Confira o estado no Francescapp e o compromisso nas agendas que realmente participam da operação.',
+          'Na agenda individual, confira o estado do vínculo e o compromisso na conta autorizada. No espelho institucional, procure Consentimento da agenda@ registrado e confira o estado do despacho quando ele for exibido.',
         ],
         duvidas: [
           {
@@ -264,14 +265,14 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         passos: [
           'Pesquise a pessoa em Casos antes de cadastrar para evitar duplicidade.',
           'Preencha Identificação, incluindo nome, nome de preferência e nascimento, e informe pelo menos um contato.',
-          'Em Acompanhamento, selecione a situação e quem acompanha o caso. Se houver permissão e você quiser repassar ao CM, marque explicitamente a opção de acesso e tarefa.',
+          'Em Acompanhamento, selecione a situação e quem acompanha o caso. Para repassar o cadastro, escolha uma conta ativa da função Case Manager, marque Conceder acesso a este novo caso ao CM indicado e enviar a tarefa de cadastro e informe o Prazo para completar o cadastro.',
           'Revise as etapas indicadas no modal e escolha Cadastrar caso. Aguarde a confirmação e abra a ficha criada.',
         ],
         configurar: [
-          'Para repassar, confirme que selecionou o profissional correto. O acesso da família será gerenciado na ficha, em Acesso da família.',
+          'O repasse depende da permissão da Administradora e da disponibilidade do cadastro guiado. Para dar acesso à família, vincule depois a conta confirmada em Acesso da família.',
         ],
         conferir: [
-          'Identifique o caso pelo nome, veja a situação e o responsável e procure a orientação de continuidade na ficha.',
+          'Identifique o caso pelo nome e confira a situação e o responsável. Quando houver repasse, confira a confirmação de acesso concedido e de tarefa enviada ao CM com o prazo informado.',
         ],
         duvidas: [
           {
@@ -294,12 +295,12 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
           'Casos › abra o caso › Visão do caso › Continuar cadastro, quando oferecido ao CM titular. Você também pode abrir a tarefa de cadastro recebida.',
         passos: [
           'Confira o nome e o progresso do cadastro. Abra a ação de continuidade.',
-          'Trabalhe nos itens indicados na tela, como Identificação, Responsáveis e rede próxima e Consentimentos e autorizações.',
-          'Preencha os blocos de Anamnese, Saúde, Rotina e Síntese pedidos pelo roteiro. Salve o conteúdo da etapa antes de seguir.',
+          'A Identificação é administrativa. A Administradora confirma os dados e indica quem coordena o caso. Como CM titular, registre Responsáveis e rede próxima e use Anexar termo assinado em Consentimentos e autorizações. No guia, o arquivo é classificado como Termo e fica com audiência Só a equipe.',
+          'Preencha os blocos obrigatórios de Anamnese, Rotina e recursos e Síntese e prioridades conforme o roteiro. Saúde é facultativa. Quando houver informações de saúde, registre fonte e situação de confirmação. Salve o conteúdo de cada etapa antes de seguir.',
           'Ao retornar, use a ação novamente para localizar a próxima pendência. A sequência e os mínimos podem variar com as informações do caso.',
         ],
         configurar: [
-          'Uma concessão ao CM e sua tarefa podem ser criadas no repasse autorizado durante Novo caso. A Anamnese usa o roteiro configurado pela Administração.',
+          'O repasse em Novo caso pode conceder o acesso ao CM ativo e enviar a tarefa com o prazo informado. Para corrigir a Identificação, procure uma Administradora com permissão de administrar cadastro. A Anamnese usa o roteiro configurado pela Administração.',
         ],
         conferir: [
           'O passo completo aparece registrado e a próxima pendência corresponde ao que ainda precisa de preenchimento.',
@@ -325,7 +326,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         passos: [
           'Confirme a pessoa no cabeçalho e observe a situação, o responsável, as pendências e a próxima revisão, quando exibidos.',
           'Abra a Anamnese para consultar motivo, contexto e síntese. No Plano de cuidado, veja objetivos em andamento e prioridades registradas.',
-          'Se houver cadastro em andamento, use a ação de continuidade disponível. Vá ao Diário ou à Linha do tempo para conferir eventos recentes.',
+          'Se você for o CM titular e o cadastro estiver em andamento, use Continuar cadastro quando a ação estiver disponível. Vá ao Diário ou à Linha do tempo para conferir eventos recentes.',
         ],
         configurar: [
           'Salve os dados nas seções de origem. O conteúdo visível depende do papel, do vínculo e da disponibilidade de cada seção.',
@@ -345,19 +346,19 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
       {
         id: 'cadastro',
         titulo: 'Atualizar identificação e situação',
-        perfis: ['administracao', 'cm'],
+        perfis: ['administracao'],
         resumo:
-          'Mantém nome, contatos, situação do acompanhamento e referência da coordenação atualizados.',
+          'A Administradora com permissão de administrar cadastro atualiza o nome, os contatos, a situação do acompanhamento e quem acompanha o caso.',
         quando:
           'Quando houver mudança confirmada de contato, nome de preferência, situação ou profissional responsável.',
         caminho: 'Casos › abra o caso › Mais › Gestão do caso › Cadastro.',
         passos: [
           'Identifique a pessoa e confira os dados atuais e o motivo da alteração.',
-          'Edite somente os campos que sua conta permite. Se a alteração envolver situação, siga as confirmações que a tela pedir.',
+          'A Administradora edita os campos que a sua conta oferece. Se a alteração envolver situação, siga as confirmações que a tela pedir.',
           'Salve e reabra o caso para conferir o cabeçalho e a carteira.',
         ],
         configurar: [
-          'Se mudar quem acompanha, confira em Equipe com acesso se o vínculo também precisa ser ajustado. Cadastro e concessão de acesso têm efeitos próprios.',
+          'Se mudar quem acompanha, confira em Equipe com acesso se o vínculo também precisa de ajuste. O CM titular segue o roteiro clínico pela ação Continuar cadastro na Visão do caso.',
         ],
         conferir: ['Identificação, situação ou contato aparecem como planejado após recarregar.'],
         duvidas: [
@@ -367,7 +368,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
               'Confira as concessões de cada pessoa no caso e faça os ajustes explícitos necessários.',
           },
         ],
-        relacionados: ['novo-caso', 'equipe-caso', 'acessos'],
+        relacionados: ['novo-caso', 'continuar', 'equipe-caso', 'acessos'],
       },
       {
         id: 'rede',
@@ -413,7 +414,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
           'Abra a seção pertinente. Use as perguntas sugeridas e acrescente informação necessária no campo adequado quando puder editar.',
           'Para cada resposta, escolha o estado e registre fonte e data quando a tela pedir. Use Informada, Desconhecida, Não se aplica ou Pendente conforme o caso.',
           'Diferencie o que foi observado, o que foi relatado e o que consta de um documento. Salve e revise a Síntese e prioridades quando o contexto estiver suficiente.',
-          'Use Saúde para organizar os registros disponíveis sobre condições e tratamentos, e Rotina e recursos para os hábitos, apoios e barreiras relevantes.',
+          'Use Saúde para organizar os registros disponíveis sobre condições e tratamentos. No cadastro guiado, Saúde é facultativa. Use Rotina e recursos para registrar hábitos, apoios e barreiras relevantes.',
         ],
         configurar: [
           'Administração › Configuração › Roteiro sugerido da anamnese. O roteiro oferece perguntas por seção, com complemento por faixa etária conforme o nascimento conhecido. Sem nascimento aplicável, confirme o roteiro comum indicado.',
@@ -456,7 +457,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
           {
             pergunta: 'Posso usar esse link para criar o login da família?',
             resposta:
-              'Para consulta contínua no portal, use Acesso da família. O link de pré-anamnese serve ao relato solicitado.',
+              'O link de pré-anamnese serve ao relato solicitado e é de uso único. Para consultar o portal, a pessoa precisa de conta Família em Acessos, e-mail confirmado por código e vínculo em Acesso da família.',
           },
         ],
         relacionados: ['anamnese', 'acesso-familia', 'documentos'],
@@ -653,16 +654,17 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         titulo: 'Atribuir e acompanhar tarefas',
         perfis: ['administracao', 'cm', 'profissional'],
         resumo:
-          'Registra uma ação concreta com responsável e prazo, quando esses campos se aplicam.',
+          'A equipe vinculada ao caso cria e edita tarefas. Atribuir uma conta responsável é uma ação separada, disponível ao CM que gere o caso e à Administradora autorizada.',
         quando: 'Para repartir trabalho e acompanhar ações que precisam de execução e confirmação.',
         caminho: 'Casos › caso › Tarefas. Confira também tarefas apresentadas em Seu dia.',
         passos: [
           'Abra a lista e confira se já existe uma tarefa para a mesma ação.',
-          'Na ação de cadastro autorizada, descreva o trabalho, escolha responsável e prazo quando disponíveis e salve.',
+          'Na equipe vinculada, abra Nova tarefa, preencha descrição, prazo e prioridade e use Criar tarefa. Para atualizar o conteúdo ou o estado, use Editar tarefa e depois Salvar tarefa.',
+          'Para atribuir, a Administradora autorizada ou o CM que gere o caso seleciona Responsável (conta da equipe) numa tarefa já criada e usa Atribuir responsável. Se já houver alguém escolhido, use Trocar responsável.',
           'Ao executar, atualize o estado e registre a informação necessária para que a coordenação confira o resultado.',
         ],
         configurar: [
-          'A atribuição depende da equipe e das permissões. Para tarefa de cadastro guiado, use o repasse ou a ação do fluxo original.',
+          'Escolha uma conta elegível da equipe com acesso ao caso. A Administradora consulta e atribui, enquanto a equipe vinculada cria e edita o conteúdo. Para a tarefa de cadastro guiado, use o repasse ou a ação do fluxo original.',
         ],
         conferir: ['A tarefa aparece no caso certo, com responsável, estado e prazo esperados.'],
         duvidas: [
@@ -777,7 +779,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
           'Confira caso, finalidade e tipo de documento. Procure uma versão já existente antes de anexar.',
           'Se sua conta puder anexar, selecione o arquivo e preencha título, tipo e demais campos solicitados. Confira quem poderá ver antes de confirmar.',
           'Abra o documento pela ficha e confira se o conteúdo e a versão correspondem ao que queria registrar.',
-          'Para compartilhar, use o fluxo e a audiência previstos na tela. Para consentimentos, siga a etapa correspondente do cadastro guiado.',
+          'Para compartilhar, use o fluxo e a audiência previstos na tela. No cadastro guiado, Consentimentos e autorizações fixa a categoria Termo e a audiência Só a equipe para o termo assinado.',
         ],
         configurar: [
           'Administração › Configuração › Pasta raiz dos documentos e Administração › Sistema › Credenciais das integrações, conforme o acesso. A pasta institucional e as credenciais são gerenciadas pela organização.',
@@ -802,14 +804,15 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         caminho: 'Cadastro guiado › Consentimentos e autorizações ou Casos › caso › Documentos.',
         passos: [
           'Confira pessoa, finalidade, período e se o termo que recebeu está assinado.',
-          'Abra a etapa ou Documentos, escolha o tipo apropriado, anexe o arquivo e confira a audiência.',
+          'No guia, abra Anexar termo assinado na etapa Consentimentos e autorizações, selecione o arquivo e use Anexar e continuar. A etapa fixa a categoria Termo e a audiência Só a equipe.',
+          'Na seção Documentos fora do guia, selecione o arquivo e confira a categoria e a audiência conforme o documento e sua autorização.',
           'Revise o comprovante salvo e volte ao guia para confirmar o estado da etapa.',
         ],
         configurar: [
           'Use os modelos e a política da Francescato. O envio de documento depende da configuração de armazenamento.',
         ],
         conferir: [
-          'O arquivo abre pelo caso e a indicação do cadastro guiado corresponde ao que foi salvo.',
+          'O Termo fica disponível para a equipe no caso correto. No cadastro guiado, confira se a etapa reconhece o Termo interno disponível.',
         ],
         duvidas: [
           {
@@ -892,7 +895,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
           'Use Agenda para consultar o que foi disponibilizado e Falar com a equipe quando a opção estiver presente.',
         ],
         configurar: [
-          'A Administração confirma o vínculo familiar e a equipe publica cada conteúdo para a audiência correspondente.',
+          'A equipe autorizada vincula a conta Família depois de a pessoa confirmar seu e-mail por código. A equipe publica cada conteúdo para a audiência correspondente.',
         ],
         conferir: [
           'Você vê os itens enviados para o seu acesso. Confirme a pessoa no cabeçalho antes de enviar um relato.',
@@ -951,7 +954,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         caminho: 'Administração › Pessoas e acessos › Dar acesso a alguém, Equipe ou Acessos.',
         passos: [
           'Identifique o e-mail exato da pessoa e confira se já existe uma conta ou concessão.',
-          'Em Dar acesso a alguém, selecione função, casos e escopos necessários nos passos oferecidos. Confira o resumo antes de confirmar.',
+          'Em Dar acesso a alguém, selecione função, casos e escopos necessários nos passos oferecidos. Confira o resumo antes de confirmar. Para a conta Família criada em Acessos, aguarde a confirmação do e-mail por código antes de fazer o vínculo ao caso.',
           'Abra Equipe ou Acessos para revisar a concessão. Na troca de função ou desligamento, retire a concessão correspondente e confira quais outras continuam válidas.',
           'Peça para a pessoa entrar com a própria conta e verificar a tarefa esperada.',
         ],
@@ -1000,22 +1003,22 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
       },
       {
         id: 'acesso-familia',
-        titulo: 'Convidar ou revisar o acesso da família',
+        titulo: 'Vincular ou revisar o acesso da família',
         perfis: ['administracao', 'cm', 'familia'],
         resumo:
-          'Vincula o acesso de uma pessoa da família ao caso certo e permite acompanhar a ativação.',
+          'A equipe autorizada liga uma conta Família já confirmada ao caso e pode conferir ou encerrar o acesso.',
         quando:
           'Quando alguém da família precisa acompanhar o cuidado no app, ou quando o acesso precisa ser atualizado.',
         caminho:
-          'Equipe autorizada › Casos › caso › Mais › Gestão do caso › Acesso da família. Familiar › convite recebido.',
+          'Conta: Administração › Pessoas e acessos › Acessos. Vínculo: Casos › caso › Mais › Gestão do caso › Acesso da família.',
         passos: [
-          'Confira a pessoa acompanhada, o familiar ou responsável e o e-mail autorizado.',
-          'Na área de Acesso da família, siga o fluxo de vínculo e convite. Confira a situação antes de reenviar qualquer convite.',
-          'A pessoa convidada abre o e-mail, ativa sua própria conta e entra no app. A equipe revisa a concessão se a pessoa acompanhada não aparecer.',
-          'Quando a relação de acesso mudar, use as ações previstas para ajustar ou revogar o vínculo.',
+          'Em Acessos, a Administradora autorizada abre Novo acesso, escolhe Família e E-mail e senha, preenche os dados e aciona Criar acesso.',
+          'A pessoa confirma o próprio e-mail em Confirmar o e-mail da conta interna, usando Enviar código de confirmação e Verificar código. O convite familiar por e-mail está desativado.',
+          'Depois da confirmação, a Administradora autorizada ou o CM responsável abre Acesso da família no caso, preenche E-mail da conta da família e Motivo e aciona Dar acesso ao caso.',
+          'Se precisar retirar o vínculo, use Encerrar acesso e informe o motivo. A retirada do acesso ao caso tem efeito imediato.',
         ],
         configurar: [
-          'Cada familiar usa a própria identidade e concessão. Compare o cadastro da rede e o acesso efetivo da pessoa.',
+          'Cada familiar usa a própria conta, com e-mail confirmado, e tem um vínculo individual ao caso. O link de pré-anamnese permite enviar um relato e tem finalidade separada do acesso ao portal.',
         ],
         conferir: [
           'A família enxerga a pessoa vinculada e os itens compartilhados. A equipe confere o estado da concessão.',
@@ -1024,7 +1027,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
           {
             pergunta: 'Já registrei o e-mail do contato em Novo caso. Ele já recebe acesso?',
             resposta:
-              'Abra Acesso da família para criar o vínculo e seguir o fluxo próprio de convite.',
+              'O contato cadastrado serve à ficha. Para conceder acesso, confirme que a conta Família em Acessos já verificou o e-mail por código e use Dar acesso ao caso.',
           },
         ],
         relacionados: ['entrar', 'rede', 'familia-portal', 'pre-anamnese'],
@@ -1101,7 +1104,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         passos: [
           'Identifique qual função falhou e a mensagem apresentada. Compare com o estado da integração na área autorizada.',
           'Para documentos, confira a pasta raiz e se a equipe responsável pelo Drive já atribuiu as permissões institucionais necessárias.',
-          'Para agenda ou transcrição, confira somente a configuração oferecida à sua conta. Encaminhe alterações de credenciais ao responsável autorizado.',
+          'Para a agenda institucional, confira o ajuste Espelho no Google Agenda em Configuração, quando disponível. A agenda individual é vinculada no painel da própria pessoa. Para transcrição ou alterações de credenciais, encaminhe ao responsável autorizado.',
           'Depois da confirmação técnica, repita a tarefa prevista com dados fictícios em ambiente de validação ou confira o estado permitido na operação.',
         ],
         configurar: [

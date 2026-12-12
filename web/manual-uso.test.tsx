@@ -78,7 +78,19 @@ it('filtra a ajuda da Família, dá saída para busca vazia e preserva regras, i
   expect(
     tela.queryByRole('button', { name: 'Cadastrar novo caso e conferir as etapas' }),
   ).toBeNull();
+  const vincular = tela.getByRole('button', { name: 'Vincular ou revisar o acesso da família' });
+  vincular.focus();
+  await pessoa.keyboard('{Enter}');
+  expect(document.activeElement).toBe(
+    tela.getByRole('heading', { name: 'Vincular ou revisar o acesso da família' }),
+  );
+  expect(tela.getByText(/o convite familiar por e-mail está desativado/i)).toBeTruthy();
+  expect(tela.getByText(/depois da confirmação.*Dar acesso ao caso/i)).toBeTruthy();
+  await pessoa.tab();
+  expect(document.activeElement).toBe(tela.getByRole('button', { name: 'Voltar ao índice' }));
+  await pessoa.keyboard('{Enter}');
   const busca = tela.getByRole<HTMLInputElement>('searchbox', { name: 'Buscar tarefa' });
+  expect(document.activeElement).toBe(busca);
   await pessoa.type(busca, 'nenhum verbete corresponde ao texto');
   expect(tela.getByText(/Nenhuma tarefa encontrada/)).toBeTruthy();
   await pessoa.click(tela.getByRole('button', { name: 'Limpar filtros' }));

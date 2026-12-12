@@ -8,17 +8,18 @@ O manual do item LittleDev #53 está em Como funciona, na base `ab752b773a880cf1
 
 ## Última tarefa concluída
 
-- `tasks.md` 1.3, provas focais com fixtures. Passaram sete Vitest incluindo os existentes de regras, OpenSpec estrito e as duas provas Chromium do manual. A primeira rodada de Chromium encontrou um erro na fixture da Administração e dois nomes de botão pelo axe. A nova rodada passou com o título como ação e resumo e perfil associados como descrição.
-- Administração em 1440 px conferiu busca, teclado, retorno, canais, tour e instalação. Família em 390 px conferiu busca, filtro, ausência de resultados, axe, largura e acesso administrativo negado. As capturas estão em `test-results/slot-1/celular/` na worktree.
-- A janela sob `ffcm-testes` foi devolvida ao #46 após a prova.
+- `tasks.md` 1.4. Corrigida a aderência do catálogo à base revisada em `ab752b773a880cf1823f14c61d69e9278f449265`. Os 44 IDs de tarefas e nove IDs de categorias conferem com `8d2ddd41`.
+- Confirmados no código e em testes da base o vínculo depois do código da conta Família, o repasse com CM ativo e prazo, a Identificação administrativa, Saúde facultativa, o Termo interno, a capacidade para Cadastro, a atribuição separada das tarefas e a conexão institucional de agenda.
+- Passaram três testes em `scripts/local/com-vez-js.sh scripts/local/guarda-local.sh pnpm exec vitest run web/manual-uso.test.tsx --maxWorkers=1`, incluindo abrir e voltar pelo teclado e a orientação do vínculo familiar. O delta de conteúdo foi registrado para a sincronização do Word.
+- As provas de Chromium em 1440 e 390 px aprovadas na rodada anterior estão em `test-results/slot-1/celular/`. O roteiro de teclado nos dois tamanhos está preparado para a composição.
 
 ## Próximo passo
 
-- Publicar em draft com pre-push. Coordenação conduz revisão independente e integração no corte #55.
+- Releitura independente do delta no draft #344. Na composição #55, executar `tasks.md` 1.5 e conferir editorialmente os itens #339, #341 e #343 conforme o candidato integrado.
 
 ## Bloqueadores
 
-- Nenhum para entrega em draft. A publicação do corte exige a validação e a autorização próprias.
+- A nova prova Chromium aguarda a rodada integrada. A publicação do corte segue seus próprios gates e autorização.
 
 ## Decisões vigentes nesta mudança
 
