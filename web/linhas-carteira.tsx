@@ -163,6 +163,8 @@ function LinhaCaso({
   const painelLeitura = useRef<HTMLDivElement>(null);
   const focarNaAbertura = useRef(false);
   const devolverFoco = useRef(false);
+  const alvoDoPonteiro = useRef<HTMLElement | null>(null);
+  const alvoDispensado = useRef<HTMLElement | null>(null);
   useEffect(() => () => clearTimeout(fecharPrevia.current), []);
   const leituraAberta = leitura !== null;
 
@@ -198,9 +200,14 @@ function LinhaCaso({
 
   function aoPassar(evento: PointerEvent<HTMLElement>) {
     if (!moveuPonteiro(evento)) return;
-    clearTimeout(fecharPrevia.current);
-    if (leituraAberta) return;
     const alvo = evento.currentTarget;
+    alvoDoPonteiro.current = alvo;
+    clearTimeout(fecharPrevia.current);
+    if (leituraAberta || alvoDispensado.current === alvo) return;
+    if (alvo === gatilho.current) {
+      abrirPrevia();
+      return;
+    }
     const seletor = '.francescato-caso-recorte, [data-estado] > span:not([data-tom], .sr-only)';
     const recortes = alvo.matches(seletor)
       ? [alvo]
@@ -219,6 +226,9 @@ function LinhaCaso({
 
   function aoSair(evento: PointerEvent<HTMLElement>) {
     if (evento.pointerType !== 'mouse') return;
+    const alvo = evento.currentTarget;
+    if (alvoDoPonteiro.current === alvo) alvoDoPonteiro.current = null;
+    if (alvoDispensado.current === alvo) alvoDispensado.current = null;
     clearTimeout(fecharPrevia.current);
     fecharPrevia.current = setTimeout(() => {
       if (gatilho.current?.matches(':focus-visible')) return;
@@ -282,9 +292,7 @@ function LinhaCaso({
                     abrirPrevia();
                   }
                 }}
-                onPointerMove={(evento) => {
-                  if (moveuPonteiro(evento)) abrirPrevia();
-                }}
+                onPointerMove={aoPassar}
                 onPointerLeave={aoSair}
                 onClick={(evento) => {
                   evento.preventDefault();
@@ -322,6 +330,9 @@ function LinhaCaso({
                 definirLeitura(null);
               }}
               onEscapeKeyDown={() => {
+                alvoDispensado.current =
+                  alvoDoPonteiro.current ??
+                  (gatilho.current?.matches(':hover') ? gatilho.current : null);
                 devolverFoco.current = document.activeElement === painelLeitura.current;
               }}
               onCloseAutoFocus={(evento) => {

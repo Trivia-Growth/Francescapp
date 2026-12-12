@@ -273,6 +273,36 @@ for (const [width, height] of [
       await page.screenshot({ path: join(capturas, `carteira-${width}.png`) });
       await writeFile(join(capturas, `medidas-${width}.json`), JSON.stringify(medidas, null, 2));
     }
+    if (!referencia && width === 1440) {
+      const etiqueta = tabela(page).getByText('Frequência a combinar', { exact: true });
+      expect(
+        await etiqueta.evaluate((no) => {
+          const texto = no.firstChild;
+          const intervalo = document.createRange();
+          return (
+            texto instanceof Text &&
+            [...texto.data.matchAll(/\S+/g)].every((palavra) => {
+              const inicio = palavra.index ?? 0;
+              intervalo.setStart(texto, inicio);
+              intervalo.setEnd(texto, inicio + palavra[0].length);
+              return intervalo.getClientRects().length === 1;
+            })
+          );
+        }),
+      ).toBe(true);
+      const ajuda = tabela(page).getByRole('button', {
+        name: /^Ajuda sobre Frequência de atualização/,
+      });
+      await ajuda.focus();
+      await expect(ajuda).toBeFocused();
+      await page.keyboard.press('Enter');
+      const painelAjuda = page.getByRole('dialog', {
+        name: /^Ajuda sobre Frequência de atualização/,
+      });
+      await expect(painelAjuda).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(painelAjuda).toHaveCount(0);
+    }
   });
 }
 
@@ -296,6 +326,26 @@ test('hover, Tab e Escape abrem e dispensam o texto integral sem deslocar a linh
   await expect(painel(page)).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(painel(page)).toHaveCount(0);
+
+  for (const alvo of [campo, ler(page)]) {
+    await alvo.hover({ position: { x: 4, y: 8 } });
+    await expect(painel(page)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(painel(page)).toHaveCount(0);
+    await alvo.hover({ position: { x: 14, y: 8 } });
+    await expect(painel(page)).toHaveCount(0);
+    await page.mouse.move(8, 80);
+    await alvo.hover({ position: { x: 4, y: 8 } });
+    await expect(painel(page)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(painel(page)).toHaveCount(0);
+  }
+  await ler(page).click();
+  await expect(painel(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(painel(page)).toHaveCount(0);
+  await page.mouse.move(8, 80);
+
   const ficha = primeira.getByRole('button', { name: /^Abrir ficha de/ });
   await ficha.focus();
   await page.keyboard.press('Tab');
