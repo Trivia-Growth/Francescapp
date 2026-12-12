@@ -38,24 +38,37 @@ it.skipIf(!process.env.FFCM_PG_SOCKET)(
       identidade: { usuario_id, session_id },
     });
     let falhar = false;
+    const etapasDaFalha: string[] = [];
+    type Transporte = Parameters<typeof executarAnamneseNativa>[1]['p_transporte'];
     const cliente = {
       schema: () => ({
-        rpc: async (_nome: string, args: { p_transporte: unknown }) => {
+        rpc: async (_nome: string, args: { p_transporte: Transporte }) => {
+          const { operacao } = JSON.parse(args.p_transporte.dados_canonicos);
+          const falharEscrita = falhar && operacao === 'api.gravar_anamnese';
           const c = await pool.connect();
           try {
             await c.query('begin');
             await c.query("select set_config('request.jwt.claims', $1, true)", [
               JSON.stringify({ sub: usuario_id, session_id, amr: [{ method: 'oauth' }] }),
             ]);
-            if (falhar) await c.query("select set_config('fixture.falhar_auditoria','sim',true)");
+            if (falharEscrita)
+              await c.query("select set_config('fixture.falhar_auditoria','sim',true)");
             await c.query('set local role authenticated');
             const result = await c.query('select api.anamnese_privada($1::jsonb) as dados', [
               JSON.stringify(args.p_transporte),
             ]);
             await c.query('commit');
+            if (falhar && operacao === 'api.ler_anamnese' && result.rows[0].dados?.ok === true)
+              etapasDaFalha.push('leitura confirmada');
             return { data: result.rows[0].dados, error: null };
           } catch (error) {
             await c.query('rollback');
+            if (
+              falharEscrita &&
+              error instanceof Error &&
+              error.message === 'FALHA_AUDITORIA_FIXTURE'
+            )
+              etapasDaFalha.push('escrita revertida por falha de auditoria');
             return { data: null, error };
           } finally {
             c.release();
@@ -160,6 +173,10 @@ it.skipIf(!process.env.FFCM_PG_SOCKET)(
       expect(
         await operarAnamneseNativa(segunda, { ...gravar, versao_esperada: 1 }, portas),
       ).toMatchObject({ ok: false, erro: { codigo: 'pendencia_externa' } });
+      expect(etapasDaFalha).toEqual([
+        'leitura confirmada',
+        'escrita revertida por falha de auditoria',
+      ]);
       const resultado = await pool.query(
         'select count(*)::int as total from cadastro.anamnese_versao where paciente_id=$1',
         [paciente_id],

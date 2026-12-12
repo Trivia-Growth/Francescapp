@@ -131,10 +131,13 @@ export function criarEntradaAnamneseNativa(dependencias: Dependencias) {
         return Response.json(
           { dados, request_id: resultado.request_id },
           {
-            headers:
-              resultado.pode_editar === undefined
-                ? headers
-                : { ...headers, 'X-FFCM-Anamnese-Edicao': String(resultado.pode_editar) },
+            headers: {
+              ...headers,
+              ...(resultado.pode_editar === undefined
+                ? {}
+                : { 'X-FFCM-Anamnese-Edicao': String(resultado.pode_editar) }),
+              ...(resultado.faixa ? { 'X-FFCM-Anamnese-Faixa': resultado.faixa } : {}),
+            },
           },
         );
       } catch (erroResposta) {
