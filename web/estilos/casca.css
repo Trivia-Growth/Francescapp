@@ -119,7 +119,6 @@ body:not(:has(#patients-view:not([hidden]))) #rodape-ambiente,
 .casca-busca-forma {
   border-radius: var(--radius-sistema-controle);
   background: var(--color-sistema-superficie);
-  box-shadow: var(--shadow-cartao);
 }
 .casca-busca-campo {
   display: flex;
@@ -345,28 +344,30 @@ body:not(:has(#patients-view:not([hidden]))) #rodape-ambiente,
 .casca-moldura-marca {
   position: relative;
   display: grid;
-  min-height: 132px;
+  grid-template-rows: var(--spacing-alvo-toque) auto;
   place-items: center;
-  padding: var(--spacing-sistema-5) 0 var(--spacing-sistema-3);
+  row-gap: var(--spacing-sistema-2);
+  padding-block-end: var(--spacing-sistema-4);
+}
+.casca-assinatura,
+.casca-marca-texto {
+  width: min(86%, 10rem);
+  aspect-ratio: 1980 / 575;
 }
 .casca-assinatura {
   display: block;
-  width: min(86%, 172px);
   height: auto;
-  aspect-ratio: 3.33;
-  object-fit: cover;
-  object-position: center 45.3%;
-  /* O recorte contém a assinatura inteira. A fusão elimina o fundo oliva do JPEG oficial. */
-  filter: grayscale(1) brightness(0.75) contrast(6);
-  mix-blend-mode: screen;
 }
 .casca-marca-texto {
-  align-self: center;
-  font: 600 var(--text-pagina-barra) / 1.15 var(--font-display);
+  display: grid;
+  place-items: center;
+  color: var(--color-francescato-claro);
+  font: 600 var(--text-controle) / 1.2 var(--font-body);
+  text-align: center;
 }
 .casca-recolher {
-  position: absolute;
-  inset: 0 calc(-1 * var(--spacing-sistema-2)) auto auto;
+  justify-self: end;
+  margin-inline-end: calc(-1 * var(--spacing-sistema-2));
 }
 .casca-destinos,
 .casca-grupo {
@@ -486,22 +487,18 @@ body:not(:has(#patients-view:not([hidden]))) #rodape-ambiente,
 .casca-recolhida .casca-lateral .casca-rotulo {
   display: none;
 }
-.casca-recolhida .casca-lateral .casca-assinatura {
+.casca-recolhida .casca-lateral :is(.casca-assinatura, .casca-marca-texto) {
   width: 100%;
 }
 .casca-recolhida .casca-lateral .casca-marca-texto {
-  font: 600 var(--text-meta) / 1.15 var(--font-body);
-  writing-mode: vertical-rl;
+  overflow-wrap: anywhere;
 }
 .casca-recolhida .casca-moldura-marca {
-  min-height: 104px;
-  grid-template-rows: var(--spacing-alvo-toque) auto;
-  gap: var(--spacing-sistema-2);
-  align-items: center;
-  padding-block-start: 0;
+  grid-template-rows: var(--spacing-alvo-toque) var(--spacing-sistema-6);
 }
 .casca-recolhida .casca-recolher {
-  position: static;
+  justify-self: center;
+  margin-inline-end: 0;
 }
 .casca-recolhida .casca-destino {
   justify-content: center;
@@ -597,7 +594,7 @@ body:not(:has(#patients-view:not([hidden]))) #rodape-ambiente,
     grid-area: 1 / 2;
     font: 600 var(--text-pagina-barra) / 1.2 var(--font-display);
   }
-  .casca-identidade-movel .casca-assinatura {
+  .casca-identidade-movel :is(.casca-assinatura, .casca-marca-texto) {
     width: clamp(124px, 38vw, 162px);
   }
   .casca-acoes {
@@ -612,7 +609,7 @@ body:not(:has(#patients-view:not([hidden]))) #rodape-ambiente,
     justify-self: center;
     pointer-events: none;
   }
-  .casca-topbar[data-busca] .casca-identidade-movel .casca-assinatura {
+  .casca-topbar[data-busca] .casca-identidade-movel :is(.casca-assinatura, .casca-marca-texto) {
     width: clamp(100px, 32vw, 152px);
   }
   .casca-busca {
@@ -742,8 +739,8 @@ body:not(:has(#patients-view:not([hidden]))) #rodape-ambiente,
     outline-offset: -4px;
   }
   .casca-assinatura {
-    mix-blend-mode: normal;
-    filter: none;
+    forced-color-adjust: none;
+    background: var(--color-francescato-oliva);
   }
   .casca-destino:is([aria-current], [data-ativo]) {
     outline: 2px solid Highlight;

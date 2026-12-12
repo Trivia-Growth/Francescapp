@@ -4,8 +4,8 @@
 
 .administracao-grade {
   display: grid;
-  gap: 16px;
-  padding-block-start: 16px;
+  gap: var(--spacing-sistema-3);
+  padding-block-start: var(--spacing-sistema-3);
   min-width: 0;
 }
 
@@ -206,7 +206,7 @@
 
 .administracao-indice-grupos {
   display: grid;
-  gap: 20px;
+  gap: var(--spacing-sistema-4);
 }
 
 .administracao-indice-titulo {
@@ -229,11 +229,11 @@
 .administracao-indice-link {
   display: flex;
   align-items: center;
-  min-height: 48px;
-  padding: 8px 12px;
-  border-radius: 8px;
+  min-height: var(--spacing-alvo-toque);
+  padding: var(--spacing-sistema-2) var(--spacing-sistema-3);
+  border-radius: var(--radius-control);
   color: var(--color-francescato-tinta);
-  font: 500 0.875rem / 1.3 var(--font-body);
+  font: 500 var(--text-controle) / var(--text-controle--line-height) var(--font-body);
   text-decoration: none;
   transition: background-color 160ms ease, color 160ms ease;
 }
@@ -267,10 +267,9 @@
 
 /* Seletor compacto: um botão com grupo e área, que abre a mesma lista agrupada. */
 .administracao-indice-seletor {
-  border: 1px solid var(--color-sistema-divisor);
-  border-radius: 12px;
+  border: var(--espessura-borda) solid var(--color-sistema-divisor);
+  border-radius: var(--radius-superficie);
   background: var(--color-sistema-superficie);
-  box-shadow: var(--sombra-cartao);
 }
 
 .administracao-indice-botao {
@@ -335,7 +334,7 @@
 @media (min-width: 920px) {
   .administracao-grade:has(> .administracao-indice[data-modo="amplo"]:not([hidden])) {
     grid-template-columns: 224px minmax(0, 1fr);
-    gap: 32px;
+    gap: var(--spacing-sistema-5);
     align-items: start;
   }
 
@@ -345,8 +344,7 @@
   }
 
   .administracao-indice[data-modo="amplo"] .administracao-indice-seletor {
-    padding: 20px 8px;
-    border-radius: 14px;
+    padding: var(--spacing-sistema-3) var(--spacing-sistema-2);
   }
 
   .administracao-indice[data-modo="amplo"] .administracao-indice-botao {
@@ -439,21 +437,20 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  border: 1px solid var(--color-sistema-divisor);
-  border-radius: 14px;
+  border: var(--espessura-borda) solid var(--color-sistema-divisor);
+  border-radius: var(--radius-superficie);
   background: var(--color-sistema-superficie);
-  box-shadow: var(--sombra-cartao);
 }
 
 .configuracao-ajustes > li + li {
-  border-top: 1px solid var(--color-sistema-divisor);
+  border-top: var(--espessura-borda) solid var(--color-sistema-divisor);
 }
 
 .configuracao-ajuste {
   display: grid;
-  gap: 12px;
+  gap: var(--spacing-sistema-3);
   margin: 0;
-  padding: 20px;
+  padding: var(--spacing-sistema-3) var(--spacing-sistema-4);
   max-width: none;
   border: 0;
   border-radius: 0;
@@ -463,33 +460,46 @@
 .configuracao-ajuste-contexto {
   display: grid;
   align-content: start;
-  gap: 6px;
+  gap: var(--spacing-sistema-1);
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .configuracao-ajuste-contexto label {
   display: block;
   margin: 0;
   color: var(--color-francescato-oliva);
-  font-family: var(--font-display);
-  font-size: 1.25rem;
-  font-weight: 600;
-  line-height: 1.2;
+  font: var(--text-controle--font-weight) var(--text-corpo) / var(--text-corpo--line-height)
+    var(--font-body);
 }
 
 .configuracao-ajuste-contexto p {
   margin: 0;
   max-width: 52ch;
   color: var(--color-sistema-texto-secundario);
-  font-size: 0.875rem;
-  line-height: 1.5;
+  font-size: var(--text-controle);
+  line-height: var(--text-controle--line-height);
 }
 
 .configuracao-ajuste-controle {
   display: grid;
   align-content: start;
-  gap: 8px;
+  gap: var(--spacing-sistema-1) var(--spacing-sistema-2);
   min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Mantém quatro linhas legíveis e o redimensionamento nativo do roteiro. */
+.configuracao-ajuste-controle > textarea {
+  padding-block: var(--spacing-sistema-2);
+  min-height: calc(
+    4 *
+    var(--text-corpo--line-height) +
+    2 *
+    var(--spacing-sistema-2) +
+    2 *
+    var(--espessura-borda)
+  );
 }
 
 .configuracao-controle-curto {
@@ -499,8 +509,8 @@
 .configuracao-interruptor {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  min-height: 44px;
+  gap: var(--spacing-sistema-2);
+  min-height: var(--spacing-alvo-toque);
   font-weight: 600;
 }
 
@@ -524,8 +534,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 12px;
-  margin-top: 4px;
+  gap: var(--spacing-sistema-2) var(--spacing-sistema-3);
+  margin-top: var(--spacing-sistema-1);
 }
 
 .configuracao-ajuste-aviso {
@@ -541,8 +551,7 @@
 @container configuracao (min-width: 640px) {
   .configuracao-ajuste {
     grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-    gap: 32px;
-    padding: 24px;
+    gap: var(--spacing-sistema-5);
   }
 }
 

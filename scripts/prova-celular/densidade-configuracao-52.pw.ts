@@ -1,0 +1,201 @@
+import { writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { expect, type Locator, type Page, test } from '@playwright/test';
+import { configuracaoSistema } from '../../web/fixtures/administracao.js';
+import { envelope } from '../../web/fixtures/comum.js';
+import { responder } from '../../web/fixtures/despachante.js';
+import { pacientes, sessaoAdministrador } from '../../web/fixtures/sessao.js';
+
+const capturas = process.env.CAPTURAS_DENSIDADE_52;
+const caso = pacientes.itens[0];
+const detalhe = `/api/pacientes/${caso.id}`;
+const roteiro = 'Roteiro sugerido da anamnese';
+const ajustes = [
+  {
+    ...configuracaoSistema[0],
+    chave: 'ffcm.anamnese.roteiro',
+    rotulo: roteiro,
+    descricao:
+      'Perguntas oferecidas no preenchimento gradual. A equipe registra fonte e data por resposta e pode incluir campos livres conforme o acompanhamento do caso fictício.',
+    tipo: 'lista',
+    valor: ['Identificação e contexto :: Demanda', 'Família e ambiente :: Rede de apoio'],
+  },
+  ...configuracaoSistema,
+];
+
+test.use({ deviceScaleFactor: 1, serviceWorkers: 'block', reducedMotion: 'reduce' });
+
+test.beforeEach(async ({ page, baseURL }) => {
+  if (!baseURL) throw new Error('Origem local da prova deve ser fornecida pelo Playwright.');
+  await page.addInitScript((sessao) => {
+    sessionStorage.setItem('modo-acesso', 'tecnica');
+    sessionStorage.setItem('fluxo-tecnico', 'AAAAAAAAAAAAAAAAAAAAAA');
+    sessionStorage.setItem('sessao-tecnica', sessao);
+  }, sessaoAdministrador.session_id);
+  await page.route('**/*', (rota) => {
+    const url = new URL(rota.request().url());
+    if (url.origin !== new URL(baseURL).origin) return rota.abort();
+    if (!url.pathname.startsWith('/api/')) return rota.continue();
+    if (rota.request().method() !== 'GET')
+      return rota.fulfill({ status: 405, json: { codigo: 'metodo_nao_permitido' } });
+    if (url.pathname === '/api/admin/configuracao-sistema')
+      return rota.fulfill({ json: envelope(ajustes) });
+    if (url.pathname === detalhe)
+      return rota.fulfill({ json: envelope({ ...caso, data_nascimento: null, contatos: [] }) });
+    if (url.pathname === `${detalhe}/anamnese`) return rota.fulfill({ json: envelope(null) });
+    const resposta = responder(url.href);
+    return resposta
+      ? rota.fulfill({ json: resposta })
+      : rota.fulfill({ status: 404, json: { codigo: 'nao_encontrado' } });
+  });
+});
+
+function medir(alvo: Locator) {
+  return alvo.evaluate((elemento) => {
+    const estilo = getComputedStyle(elemento);
+    const { width, height, left, top } = elemento.getBoundingClientRect();
+    return {
+      width,
+      height,
+      left,
+      top,
+      fonte: estilo.fontSize,
+      entrelinha: estilo.lineHeight,
+      padding: estilo.padding,
+      raio: estilo.borderRadius,
+      borda: estilo.borderTopWidth,
+      sombra: estilo.boxShadow,
+      mistura: estilo.mixBlendMode,
+      filtro: estilo.filter,
+    };
+  });
+}
+
+async function caber(page: Page) {
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+    .toBeLessThanOrEqual(await page.evaluate(() => innerWidth));
+}
+
+for (const largura of [390, 1440]) {
+  test(`casca, Configuração e continuidade da Ficha em ${largura} px`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: largura === 390 ? 844 : 900 });
+    await page.goto('/web/index.html#administracao/configuracao');
+    const linha = page.locator('.configuracao-ajuste').filter({ hasText: roteiro });
+    const campo = linha.getByRole('textbox', { name: roteiro });
+    await expect(campo).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    await caber(page);
+    const botao = linha.getByRole('button', { name: 'Salvar', exact: true });
+    await expect.poll(async () => (await medir(botao)).height).toBeGreaterThanOrEqual(44);
+    const marca = page.locator('.casca-assinatura:visible').first();
+    await expect(marca).toBeVisible();
+    await expect
+      .poll(() => marca.evaluate((img: HTMLImageElement) => img.naturalWidth))
+      .toBeGreaterThan(0);
+    await expect(marca).toHaveCSS('mix-blend-mode', 'normal');
+    await expect(marca).toHaveCSS('filter', 'none');
+    const proporcao = await medir(marca);
+    expect(proporcao.width / proporcao.height).toBeCloseTo(1980 / 575, 2);
+
+    if (capturas) {
+      const alvos = {
+        barra: page.locator('.casca-topbar'),
+        marca,
+        titulo: page.getByRole('heading', { name: 'Configuração do sistema' }),
+        lista: page.locator('.configuracao-ajustes'),
+        linha,
+        rotulo: linha.locator('label'),
+        descricao: linha.locator('.configuracao-ajuste-contexto p'),
+        campo,
+        botao,
+        numero: page.getByRole('textbox', { name: 'Antecedência do aviso de revisão (dias)' }),
+      };
+      const medidas = Object.fromEntries(
+        await Promise.all(
+          Object.entries(alvos).map(async ([nome, alvo]) => [nome, await medir(alvo)]),
+        ),
+      );
+      const viewport = await page.evaluate(() => ({
+        largura: innerWidth,
+        altura: innerHeight,
+        dpr: devicePixelRatio,
+        escalaVisual: visualViewport?.scale,
+        raiz: getComputedStyle(document.documentElement).fontSize,
+      }));
+      await writeFile(
+        join(capturas, `medidas-${largura}.json`),
+        JSON.stringify({ ...viewport, medidas }, null, 2),
+      );
+      await page.screenshot({ path: join(capturas, `configuracao-${largura}.png`) });
+    }
+
+    await page.goto('/web/index.html#carteira');
+    const lista = page.locator('#lista-view');
+    await lista.getByRole('button', { name: 'Novo caso', exact: true }).click();
+    const dialogo = page.getByRole('dialog', { name: 'Novo caso' });
+    await expect(dialogo.locator('#patient-name')).toBeVisible();
+    await caber(page);
+    if (capturas) await page.screenshot({ path: join(capturas, `novo-caso-${largura}.png`) });
+    await page.keyboard.press('Escape');
+    await expect(dialogo).toBeHidden();
+    await lista.locator(`[data-paciente-id="${caso.id}"]`).click();
+    const ficha = page.locator('#ficha-view');
+    await expect(ficha.getByRole('heading', { name: 'Visão do caso' })).toBeVisible();
+    await caber(page);
+    if (capturas) await page.screenshot({ path: join(capturas, `visao-${largura}.png`) });
+    const mais = ficha.locator('#ficha-mais-secoes');
+    await mais.locator('summary').click();
+    await mais.getByRole('button', { name: 'Anamnese', exact: true }).click();
+    await expect(ficha.getByRole('heading', { name: 'Anamnese de coordenação' })).toBeVisible();
+    await expect(ficha.getByText('Nenhuma pergunta registrada ainda.')).toBeVisible();
+    await caber(page);
+    if (capturas) await page.screenshot({ path: join(capturas, `anamnese-${largura}.png`) });
+
+    await page.goto('/web/index.html#administracao/configuracao');
+    await expect(campo).toBeVisible();
+    await page.keyboard.press('Tab');
+    await campo.press('Tab');
+    await botao.focus();
+    await expect(botao).toBeFocused();
+    await expect(botao).toHaveCSS('outline-style', 'solid');
+    await page.setViewportSize({ width: 320, height: 844 });
+    await caber(page);
+  });
+
+  test(`assinatura mantém contraste e alternativa textual em ${largura} px`, async ({ page }) => {
+    await page.setViewportSize({ width: largura, height: 844 });
+    await page.goto('/web/index.html#administracao/configuracao');
+    const marca = page.locator('.casca-assinatura:visible').first();
+    await expect(marca).toBeVisible();
+    if (largura === 1440) {
+      const compactar = page.getByRole('button', { name: 'Compactar navegação' });
+      await compactar.click();
+      await expect(page.getByRole('button', { name: 'Expandir navegação' })).toBeVisible();
+      const trilho = await medir(marca);
+      expect(trilho.width / trilho.height).toBeCloseTo(1980 / 575, 2);
+      await page.getByRole('button', { name: 'Expandir navegação' }).click();
+    }
+    await page.emulateMedia({ forcedColors: 'active' });
+    await expect(marca).toHaveCSS('background-color', 'rgb(37, 45, 28)');
+    await page.emulateMedia({ forcedColors: 'none' });
+    await page.route(
+      (url) => url.searchParams.has('falha-marca-52'),
+      (rota) => rota.abort(),
+    );
+    await marca.evaluate((img: HTMLImageElement) => {
+      const invalida = new URL(img.src);
+      invalida.searchParams.set('falha-marca-52', 'sim');
+      img.src = invalida.href;
+    });
+    const alternativa = page.locator('.casca-marca-texto:visible').first();
+    await expect(alternativa).toHaveText('Francescato');
+    await expect(alternativa).toHaveCSS('color', 'rgb(253, 251, 247)');
+    await caber(page);
+    if (largura === 1440) {
+      await page.getByRole('button', { name: 'Compactar navegação' }).click();
+      await expect(alternativa).toBeVisible();
+      await caber(page);
+    }
+  });
+}
