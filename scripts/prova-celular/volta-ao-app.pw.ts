@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { criarErroPublicoSemCampos } from '../../packages/contracts/src/erros.js';
 import { envelope, id } from '../../web/fixtures/comum.js';
 import { responder } from '../../web/fixtures/despachante.js';
 import { pacientes, sessaoAdministrador } from '../../web/fixtures/sessao.js';
@@ -36,7 +37,7 @@ async function montarApi(page: Page, respostas: Record<string, () => Resposta>) 
     const corpo = responder(url.href);
     return corpo
       ? rota.fulfill({ json: corpo })
-      : rota.fulfill({ status: 404, json: { codigo: 'nao_encontrado' } });
+      : rota.fulfill({ status: 404, json: criarErroPublicoSemCampos('nao_encontrado', id(99, 9)) });
   });
   return {
     pedidos,
@@ -85,6 +86,11 @@ const TELAS = [
 ] as const;
 
 async function conferirEsperaNeutra(page: Page) {
+  const progresso = page.locator('#progresso-acesso');
+  await expect(progresso).toHaveText('Verificando seu acesso…');
+  await expect(progresso).toHaveAttribute('role', 'status');
+  await expect(progresso).toHaveCSS('width', '1px');
+  await expect(page.locator('[aria-busy="true"] #progresso-acesso')).toHaveCount(0);
   await Promise.all([
     expect.soft(page.locator('#abertura-esqueleto')).toBeVisible({ timeout: 1_000 }),
     expect.soft(page.locator('#revalidacao-status')).toBeHidden({ timeout: 1_000 }),
@@ -233,7 +239,7 @@ for (const [tela, width, height] of TELAS) {
       const api = await montarApi(page, {
         '/api/sessao': () =>
           recusada
-            ? { status, json: { codigo, request_id: id(99, 1) } }
+            ? { status, json: criarErroPublicoSemCampos(codigo, id(99, 1)) }
             : { json: envelope(sessaoAdministrador) },
       });
       await page.goto('/web/index.html#carteira');
@@ -306,13 +312,46 @@ for (const [tela, width, height] of TELAS) {
   });
 }
 
+test('#51 · espera da retomada sobrevive à sondagem inicial do Financeiro', async ({ page }) => {
+  await entrarComoTecnica(page);
+  const caminhoAudiencia = '/api/financeiro/audiencia';
+  const caminhoSessao = '/api/sessao';
+  const api = await montarApi(page, {
+    [caminhoAudiencia]: () => ({ json: envelope({ permitida: false }) }),
+  });
+  api.segurar(caminhoAudiencia);
+  await page.goto('/web/index.html#administracao/financeiro');
+  await expect.poll(() => api.pedidos).toContain(caminhoAudiencia);
+  const formulario = page.locator('#login-fields');
+  await expect(formulario).toBeDisabled();
+  const sessoesConsultadas = () => api.pedidos.filter((pedido) => pedido === caminhoSessao).length;
+
+  await visibilidade(page, true);
+  api.segurar(caminhoSessao);
+  try {
+    await visibilidade(page, false);
+    await expect.poll(sessoesConsultadas).toBe(2);
+    api.liberar(caminhoAudiencia);
+    // A abertura inicial termina enquanto a retomada ainda espera a confirmação da sessão.
+    await expect(formulario).toBeEnabled();
+    await conferirEsperaNeutra(page);
+  } finally {
+    api.liberar(caminhoAudiencia);
+    api.liberar(caminhoSessao);
+  }
+  await expect(page.locator('#patients-view')).toBeVisible();
+  await expect(page.locator('#abertura-esqueleto')).toBeHidden();
+  await expect(page.locator('#progresso-acesso')).toBeEmpty();
+  expect(sessoesConsultadas()).toBe(2);
+});
+
 test('#51 · a retomada inconclusiva oferece nova tentativa', async ({ page }) => {
   await entrarComoTecnica(page);
   let indisponivel = false;
   const api = await montarApi(page, {
     '/api/sessao': () =>
       indisponivel
-        ? { status: 503, json: { codigo: 'servico_indisponivel', request_id: id(99, 1) } }
+        ? { status: 503, json: criarErroPublicoSemCampos('servico_indisponivel', id(99, 1)) }
         : { json: envelope(sessaoAdministrador) },
   });
   await page.goto('/web/index.html#carteira');
@@ -329,11 +368,16 @@ test('#51 · a retomada inconclusiva oferece nova tentativa', async ({ page }) =
   await expect(status).toHaveText('Não foi possível confirmar a sessão.');
   await expect(tentar).toBeFocused();
   await expect(page.locator('#abertura-esqueleto')).toBeHidden();
+  await expect(page.locator('#progresso-acesso')).toBeEmpty();
+  await page.keyboard.press('Shift+Tab');
+  await expect(tentar).not.toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(tentar).toBeFocused();
 
   indisponivel = false;
   api.segurar('/api/sessao');
   try {
-    await tentar.click();
+    await page.keyboard.press('Enter');
     await conferirEsperaNeutra(page);
   } finally {
     api.liberar('/api/sessao');
@@ -384,7 +428,7 @@ for (const [cenario, modo] of [
     await expect(page.locator('#patients-view')).toBeHidden();
     await expect(page.getByText(NOME_A)).toHaveCount(0);
     if (cenario === 'expirada')
-      sessao = { status: 401, json: { codigo: 'nao_autenticado', request_id: id(99, 2) } };
+      sessao = { status: 401, json: criarErroPublicoSemCampos('nao_autenticado', id(99, 2)) };
     if (cenario === 'outra conta')
       sessao = {
         json: envelope({

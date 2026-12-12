@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { criarErroPublicoSemCampos } from '../../packages/contracts/src/erros.js';
 import { envelope, id } from '../../web/fixtures/comum.js';
 import { responder } from '../../web/fixtures/despachante.js';
 import { sessaoAdministrador } from '../../web/fixtures/sessao.js';
@@ -52,7 +53,7 @@ async function interceptar(
     const corpo = responder(url.href);
     return corpo
       ? rota.fulfill({ json: corpo })
-      : rota.fulfill({ status: 404, json: { codigo: 'nao_encontrado' } });
+      : rota.fulfill({ status: 404, json: criarErroPublicoSemCampos('nao_encontrado', id(99, 9)) });
   });
   return pedidos;
 }
@@ -102,6 +103,12 @@ for (const [tela, width, height] of [
     try {
       await page.goto('/web/index.html#carteira', { waitUntil: 'commit' });
       await expect(forma).toBeVisible({ timeout: 15_000 });
+      const progresso = page.locator('#progresso-acesso');
+      await expect(progresso).toHaveText('Verificando seu acesso…');
+      await expect(progresso).toHaveAttribute('role', 'status');
+      await expect(progresso).toHaveCSS('width', '1px');
+      await expect(page.locator('[aria-busy="true"] #progresso-acesso')).toHaveCount(0);
+      await expect(page.locator('#conteudo')).toHaveAttribute('aria-busy', 'true');
       await expect
         .poll(() => pedidos.filter(({ caminho }) => caminho === '/api/sessao').length)
         .toBe(1);
@@ -123,6 +130,7 @@ for (const [tela, width, height] of [
     }
     await expect(page.getByText(NOME).first()).toBeVisible({ timeout: 15_000 });
     await expect(forma).toBeHidden();
+    await expect(page.locator('#progresso-acesso')).toBeEmpty();
     await expect(page.locator('#login-view')).toBeHidden();
     expect(pedidos.filter(({ caminho }) => caminho === '/api/sessao')).toHaveLength(1);
     await testInfo.attach('medida-da-abertura', {
@@ -149,6 +157,7 @@ for (const [tela, width, height] of [
     await page.goto('/web/index.html', { waitUntil: 'load' });
     await expect(page.locator('#login-view')).toBeVisible();
     await expect(page.locator('#abertura-esqueleto')).toBeHidden();
+    await expect(page.locator('#progresso-acesso')).toBeEmpty();
     await expect(page.locator('#patients-view')).toBeHidden();
     expect(pedidos.filter(({ caminho }) => caminho === '/api/sessao')).toHaveLength(0);
   });
@@ -168,7 +177,7 @@ test('sessão expirada: a antecipada é descartada e nada é pintado', async ({ 
   await recarregarComo(page, 'tecnica', 'administrador');
   const pedidos = await interceptar(page, {
     status: 401,
-    json: { codigo: 'nao_autenticado', request_id: id(99, 1) },
+    json: criarErroPublicoSemCampos('nao_autenticado', id(99, 1)),
   });
   await page.goto('/web/index.html#carteira');
   await expect(page.locator('#login-view')).toBeVisible();
