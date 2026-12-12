@@ -323,7 +323,7 @@ test('#51 · espera da retomada sobrevive à sondagem inicial do Financeiro', as
   await page.goto('/web/index.html#administracao/financeiro');
   await expect.poll(() => api.pedidos).toContain(caminhoAudiencia);
   const formulario = page.locator('#login-fields');
-  await expect(formulario).toBeDisabled();
+  await expect(formulario).toHaveAttribute('disabled', '');
   const sessoesConsultadas = () => api.pedidos.filter((pedido) => pedido === caminhoSessao).length;
 
   await visibilidade(page, true);
@@ -333,7 +333,7 @@ test('#51 · espera da retomada sobrevive à sondagem inicial do Financeiro', as
     await expect.poll(sessoesConsultadas).toBe(2);
     api.liberar(caminhoAudiencia);
     // A abertura inicial termina enquanto a retomada ainda espera a confirmação da sessão.
-    await expect(formulario).toBeEnabled();
+    await expect(formulario).not.toHaveAttribute('disabled', '');
     await conferirEsperaNeutra(page);
   } finally {
     api.liberar(caminhoAudiencia);
