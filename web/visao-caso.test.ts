@@ -109,6 +109,11 @@ it('mostra somente respostas informadas do motivo e do foco nos campos de origem
     versao: 1,
     secoes: [
       {
+        id: 'Identificação e contexto',
+        camposEsperados: ['Demanda'],
+        respostas: [{ campo: 'Demanda', estado: 'pendente' }],
+      },
+      {
         id: 'Motivo e expectativa',
         camposEsperados: ['O que trouxe a família'],
         respostas: [informado('O que trouxe a família', 'Organizar a rotina da manhã.')],
@@ -139,6 +144,34 @@ it('mostra somente respostas informadas do motivo e do foco nos campos de origem
   expect(bloco('anamnese').textContent).toContain('Organizar a rotina da manhã.');
   expect(raiz.textContent).not.toContain('Outro relato da Anamnese.');
   expect(raiz.textContent).not.toContain('Mesmo rótulo em outra seção.');
+});
+
+it('reaproveita a leitura do Plano no topo e na lista de objetivos', async () => {
+  const consultarObjetivos = vi.fn(async () => ({
+    itens: [
+      objetivo('Objetivo em revisão', 'revisar'),
+      objetivo('Combinar novos horários', 'em andamento'),
+    ],
+    proximo_cursor: null,
+  }));
+  montarVisaoCaso(
+    raiz,
+    paciente,
+    fontes({
+      anamnese: { consultarAnamnese: async () => null },
+      objetivos: { consultarObjetivos },
+    }),
+    () => false,
+  );
+
+  await vi.waitFor(() =>
+    expect(bloco('anamnese').textContent).toContain('Combinar novos horários'),
+  );
+  expect(bloco('anamnese').textContent).toContain('Ainda não registrado.');
+  expect(bloco('anamnese').textContent).toContain('Objetivo em andamento no Plano de cuidado');
+  expect(bloco('anamnese').textContent).not.toContain('Objetivo em revisão');
+  expect(bloco('objetivos').textContent).toContain('Combinar novos horários');
+  expect(consultarObjetivos).toHaveBeenCalledTimes(1);
 });
 
 it('apresenta cada bloco com dados consultados e a data da última atualização', async () => {
