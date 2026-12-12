@@ -3,8 +3,7 @@ import type { criarContextoAuthNativo } from './auth-nativo/cliente.ts';
 
 type TransporteAnamnese = Parameters<Parameters<typeof operarAnamneseNativa>[2]['executar']>[1];
 
-/** Usa o cliente autenticado da mesma requisição. A RPC local ainda não tem
- * privilégio de execução concedido; não expor rota antes das provas de acesso. */
+/** Usa o cliente autenticado da mesma requisição e o transporte atestado. */
 export async function executarAnamneseNativa(
   cliente: ReturnType<typeof criarContextoAuthNativo>['cliente'],
   transporte: TransporteAnamnese,
@@ -13,7 +12,7 @@ export async function executarAnamneseNativa(
   try {
     const resultado = await cliente
       .schema('api')
-      .rpc(historico ? 'historico_anamnese_privada' : 'anamnese_privada', transporte);
+      .rpc(historico ? 'consultar_historico_anamnese_privado' : 'anamnese_privada', transporte);
     if (resultado.error) throw new Error();
     return resultado.data;
   } catch {

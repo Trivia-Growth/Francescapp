@@ -172,6 +172,9 @@ sql(`
 
 const contaCm = await criarSessaoFicticia({ supabaseUrl, anon, segredoJwt }, cm, { fluxo });
 const contaAdm = await criarSessaoFicticia({ supabaseUrl, anon, segredoJwt }, 1, { fluxo });
+const outroProfissional = await criarSessaoFicticia({ supabaseUrl, anon, segredoJwt }, 4, {
+  fluxo,
+});
 const rotaCm = (id) => caminhoPreAnamneseCm.replace(':paciente_id', id);
 const rotaAnamnese = `${origem}/api/pacientes/${caso}/anamnese`;
 const sessaoCm = { Cookie: contaCm.cabecalhoCookie, 'X-Sessao': sessao(cm), 'X-Fluxo': fluxo };
@@ -229,6 +232,21 @@ async function sucesso(resposta, rotulo) {
   const json = await resposta.json();
   assert.equal(resposta.status, 200, `${rotulo}: ${json.erro?.codigo ?? resposta.status}`);
   return json.dados;
+}
+function conferirAuditoriaHistorico(requestId, resultado) {
+  assert.match(requestId, /^[0-9a-f-]{36}$/i);
+  assert.equal(
+    sql(`select resultado from auditoria.evento
+      where request_id='${requestId}' and acao='api.ler_anamnese'`),
+    resultado,
+  );
+}
+async function conferirHistoricoNegado(resposta) {
+  assert.equal(resposta.status, 403);
+  const json = await resposta.json();
+  assert.equal(json.erro?.codigo, 'sem_permissao');
+  assert.equal(json.dados, undefined);
+  conferirAuditoriaHistorico(json.request_id, 'negado');
 }
 const corpoFormulario = (token, motivo = 'Apoio para a adaptação em casa.') => ({
   acao: 'enviar',
@@ -521,14 +539,7 @@ try {
   assert.equal(desatualizada.status, 409);
   assert.equal((await desatualizada.json()).erro.codigo, 'conflito_versao');
   assert.deepEqual(await sucesso(await consultarAnamnese(), 'recarga da edição comum'), alterada);
-  // A referência local mantém o wrapper de histórico sem grant a authenticated.
-  // Confira o histórico cifrado sob a fixture, com a mesma validação da leitura clínica.
-  assert.equal(
-    sql(
-      "select has_function_privilege('authenticated','api.historico_anamnese_privada(jsonb)','execute')",
-    ),
-    'f',
-  );
+  // Compare o conteúdo servido com as mesmas versões imutáveis abertas a partir da cifra.
   for (const anterior of [preservada, versaoRevisada]) {
     const registro = JSON.parse(
       sql(`select jsonb_build_object('paciente_id',paciente_id,'registro_id',id,
@@ -537,11 +548,94 @@ try {
     );
     assert.deepEqual(await abrirAnamnese(caso, registro, cifra), anterior);
   }
-  const historicoRestrito = await consultarAnamnese('/historico?antes_versao=5');
-  assert.equal(historicoRestrito.status, 503);
-  assert.equal((await historicoRestrito.json()).dados, undefined);
+  const rotaHistorico = `${rotaAnamnese}/historico`;
+  const disposicaoHistorico = await sucesso(
+    await fetch(`${origem}/api/anamnese/historico/disponibilidade`, { headers: sessaoCm }),
+    'interruptor de histórico',
+  );
+  assert.equal(disposicaoHistorico.disponivel, true);
+  for (const [cursor, anterior] of [
+    ['', alterada],
+    ['?antes_versao=5', preservada],
+    ['?antes_versao=4', versaoRevisada],
+  ]) {
+    const resposta = await fetch(`${rotaHistorico}${cursor}`, { headers: sessaoCm });
+    const corpo = await resposta.json();
+    assert.equal(resposta.status, 200, `histórico do CM ${cursor}: ${corpo.erro?.codigo ?? ''}`);
+    const pagina = corpo.dados;
+    const { criado_em, criado_por_usuario_id, ...versao } = pagina;
+    assert.ok(Number.isFinite(Date.parse(criado_em)));
+    assert.equal(criado_por_usuario_id, pessoa(cm));
+    assert.deepEqual(versao, anterior);
+    conferirAuditoriaHistorico(corpo.request_id, 'permitido');
+  }
+  assert.equal(
+    await sucesso(await consultarAnamnese('/historico?antes_versao=1'), 'fim do histórico'),
+    null,
+  );
+  const consultarComo = (url, conta, n) =>
+    fetch(url, {
+      headers: { Cookie: conta.cabecalhoCookie, 'X-Sessao': sessao(n), 'X-Fluxo': fluxo },
+    });
+  for (const resposta of [
+    await consultarComo(rotaHistorico, outroProfissional, 4),
+    await consultarComo(rotaHistorico, contaAdm, 1),
+    await consultarComo(`${origem}/api/pacientes/${outro}/anamnese/historico`, contaCm, cm),
+  ]) {
+    await conferirHistoricoNegado(resposta);
+  }
+  assert.equal(
+    sql(`select string_agg(
+      concat_ws(':', papel,
+        has_function_privilege(papel,'api.consultar_historico_anamnese_privado(jsonb)','execute'),
+        has_function_privilege(papel,'api.historico_anamnese_privada(jsonb)','execute'),
+        has_function_privilege(papel,'api.historico_anamnese_operacao_privada(jsonb)','execute'),
+        has_any_column_privilege(papel,'cadastro.anamnese_versao','select')),
+      ',' order by papel)
+      from unnest(array['anon','authenticated','service_role']) papel`),
+    'anon:f:f:f:f,authenticated:t:f:f:f,service_role:f:f:f:f',
+  );
+  const semAtestado = await fetch(
+    `${supabaseUrl}/rest/v1/rpc/consultar_historico_anamnese_privado`,
+    {
+      method: 'POST',
+      headers: {
+        apikey: anon,
+        Authorization: `Bearer ${contaCm.token}`,
+        'Content-Profile': 'api',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        p_transporte: { entrada: { request_id: crypto.randomUUID(), paciente_id: caso } },
+      }),
+    },
+  );
+  assert.equal(semAtestado.status, 403);
+  const erroSemAtestado = await semAtestado.json();
+  assert.equal(erroSemAtestado.code, '42501');
+  assert.equal(erroSemAtestado.message, 'SEM_PERMISSAO');
+  assert.equal(erroSemAtestado.dados, undefined);
+  console.log('HISTORICO_HTTP_OK: versões 5/4/3, cursor vazio, alçada e auditoria');
 
   await anamnese.reload();
+  const historico = anamnese.locator('[data-historico]');
+  const primeiraPagina = anamnese.waitForResponse(
+    (resposta) => resposta.url() === rotaHistorico && resposta.status() === 200,
+  );
+  await historico.getByRole('button', { name: 'Consultar histórico' }).click();
+  await primeiraPagina;
+  await expect(historico.getByText(/^Versão 5/)).toBeVisible();
+  await expect(historico.getByText(substituida, { exact: false })).toBeVisible();
+  const segundaPagina = anamnese.waitForResponse(
+    (resposta) => resposta.url() === `${rotaHistorico}?antes_versao=5` && resposta.status() === 200,
+  );
+  await historico.getByRole('button', { name: 'Versão anterior' }).click();
+  await segundaPagina;
+  await expect(historico.getByText(/^Versão 4/)).toBeVisible();
+  await expect(historico.getByText(incorporacao.valor, { exact: false })).toBeVisible();
+  await historico.scrollIntoViewIfNeeded();
+  await anamnese.screenshot({ path: join(evidencias, 'historico-1440.png') });
+  console.log('HISTORICO_UI_OK: versões 5 e 4 com conteúdo distinto na Anamnese');
   await painel.getByRole('button', { name: /^Relato de/ }).click();
   await painel.getByLabel('Resposta para revisar').selectOption('motivo');
   await expect(
@@ -729,9 +823,6 @@ try {
   assert.match(respostaDoPaciente.fonte, /^Paciente .*\(autodeclaração\)/);
   assert.deepEqual(respostaDoPaciente.origem_pre_anamnese, { relato_id: adulto.id, versao: 1 });
   assert.deepEqual(campoFamiliar(comAdulto, 'motivo'), campoFamiliar(revisadaNovamente, 'motivo'));
-  const outroProfissional = await criarSessaoFicticia({ supabaseUrl, anon, segredoJwt }, 4, {
-    fluxo,
-  });
   assert.equal((await agir('listar', {}, caso, outroProfissional, 4)).status, 403);
   const equipeSemAlcada = await contexto(1440, outroProfissional, 4);
   const guiaSemAlcada = await equipeSemAlcada.newPage();
@@ -742,8 +833,12 @@ try {
   await expect(
     guiaSemAlcada.getByRole('button', { name: 'Gerar link para paciente adulto' }),
   ).toHaveCount(0);
+  const anamneseSemAlcada = await equipeSemAlcada.newPage();
+  await anamneseSemAlcada.goto(`${origem}/#paciente/${caso}/anamnese`);
+  await expect(anamneseSemAlcada).toHaveURL(/#carteira$/);
+  await expect(anamneseSemAlcada.getByText(/Escolha o caso na lista/)).toBeVisible();
+  await expect(anamneseSemAlcada.locator('[data-historico]')).toHaveCount(0);
   await equipeSemAlcada.close();
-  await telaCm.close();
 
   const transferirTitularidade = (novo, versao) => `
     do $$ begin perform 1 from cadastro.paciente where id='${caso}' for update; end $$;
@@ -758,6 +853,8 @@ try {
   await negarLeituraConcorrente(segundo.id, transferirTitularidade(6, 2));
   sql(`begin; ${transferirTitularidade(cm, 3)} commit;`);
   await sucesso(await agir('ler', { id: segundo.id }), 'titularidade restabelecida');
+  await anamnese.bringToFront();
+  await expect(historico.getByText(/^Versão 4/)).toBeVisible();
   await negarLeituraConcorrente(
     segundo.id,
     `
@@ -766,6 +863,15 @@ try {
       where paciente_id='${caso}' and usuario_id='${pessoa(cm)}' and revogada_em is null;
   `,
   );
+  await conferirHistoricoNegado(await consultarAnamnese('/historico?antes_versao=4'));
+  const paginaAposRevogacao = anamnese.waitForResponse(
+    (resposta) => resposta.url() === `${rotaHistorico}?antes_versao=4` && resposta.status() === 403,
+  );
+  await historico.getByRole('button', { name: 'Versão anterior' }).click();
+  await paginaAposRevogacao;
+  await expect(historico).toHaveCount(0);
+  await telaCm.close();
+  console.log('HISTORICO_REVOGACAO_OK: página anterior negada e conteúdo removido da UI');
   assert.equal(
     sql(
       `select count(*) from cadastro.pre_anamnese_link where paciente_id='${caso}' and recebido_em is not null`,

@@ -23,15 +23,22 @@ const transporte = {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('executor nativo de anamnese', () => {
-  it('encaminha transporte e JWT da requisição à RPC privada', async () => {
+  it.each([
+    [false, 'anamnese_privada'],
+    [true, 'consultar_historico_anamnese_privado'],
+  ])('encaminha transporte e JWT (histórico: %s) à RPC %s', async (historico, rpc) => {
     const resposta = { ok: false, erro: { codigo: 'conflito' } };
     const rede = vi.fn(async () => Response.json(resposta));
     vi.stubGlobal('fetch', rede);
     expect(
-      await executarAnamneseNativa(criarContextoAuthNativo(request, fonte).cliente, transporte),
+      await executarAnamneseNativa(
+        criarContextoAuthNativo(request, fonte).cliente,
+        transporte,
+        historico,
+      ),
     ).toEqual(resposta);
     const [url, init] = rede.mock.calls[0] as unknown as [string, RequestInit];
-    expect(new URL(url).pathname).toBe('/rest/v1/rpc/anamnese_privada');
+    expect(new URL(url).pathname).toBe(`/rest/v1/rpc/${rpc}`);
     expect(new Headers(init.headers).get('content-profile')).toBe('api');
     expect(new Headers(init.headers).get('authorization')).toBe(`Bearer ${token}`);
     expect(JSON.parse(String(init.body))).toEqual(transporte);
