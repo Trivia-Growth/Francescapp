@@ -327,22 +327,27 @@ test.describe('toque', () => {
     const alvo = await ler(page).boundingBox();
     expect(alvo?.width).toBeGreaterThanOrEqual(44);
     expect(alvo?.height).toBeGreaterThanOrEqual(44);
-    await ler(page).tap();
-    await expect(painel(page)).toContainText(motivo);
-    await expect(painel(page).getByText('Responsável')).toHaveCount(0);
-    await expect(painel(page).getByText(responsavel, { exact: true })).toHaveCount(0);
-    const fora = page
-      .locator('.francescato-casos-cabecalho')
-      .getByRole('heading', { name: 'Casos', exact: true });
-    await expect(fora).toBeVisible();
-    await fora.tap();
-    await expect(painel(page)).toHaveCount(0);
-    await tabela(page)
-      .getByRole('link', { name: /^Abrir pendências de/ })
-      .first()
-      .tap();
-    await expect(page).toHaveURL(/\/pendencias$/);
-    await expect(page.locator('#ficha-view')).toBeVisible();
+    await test.step('lê somente os valores do perfil', async () => {
+      await ler(page).tap({ timeout: 5_000 });
+      await expect(painel(page)).toContainText(motivo);
+      await expect(painel(page).getByText('Responsável')).toHaveCount(0);
+      await expect(painel(page).getByText(responsavel, { exact: true })).toHaveCount(0);
+      if (capturas) await page.screenshot({ path: join(capturas, 'leitura-toque-390.png') });
+    });
+    await test.step('dispensa tocando na data visível, fora do painel', async () => {
+      const fora = tabela(page).getByText('04/12/2026', { exact: true });
+      await expect(fora).toBeVisible();
+      await fora.tap({ timeout: 5_000 });
+      await expect(painel(page)).toHaveCount(0);
+    });
+    await test.step('navega até Pendências do próprio caso', async () => {
+      await tabela(page)
+        .getByRole('link', { name: /^Abrir pendências de/ })
+        .first()
+        .tap({ timeout: 5_000 });
+      await expect(page).toHaveURL(/\/pendencias$/);
+      await expect(page.locator('#ficha-view')).toBeVisible();
+    });
   });
 });
 
