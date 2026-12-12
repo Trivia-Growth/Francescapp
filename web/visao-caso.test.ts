@@ -2,6 +2,7 @@
 import { render } from '@testing-library/react';
 import { createElement, type ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import type { Anamnese } from '../packages/contracts/src/anamnese.js';
 import { FalhaApi } from './api.js';
 import { hashFicha } from './ficha-paciente.js';
 import { TelaVisaoCaso, type FontesVisaoCaso } from './visao-caso.js';
@@ -100,6 +101,45 @@ const fontes = (parcial: Record<string, unknown> = {}) =>
 
 const bloco = (nome: string) => raiz.querySelector(`[data-bloco="${nome}"]`) as HTMLElement;
 const aguardar = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+it('mostra somente respostas informadas do motivo e do foco nos campos de origem', async () => {
+  const informado = (campo: string, valor: string) =>
+    ({ campo, valor, estado: 'informado', fonte: 'Equipe', data: '2026-11-01' }) as const;
+  const registro: Anamnese = {
+    versao: 1,
+    secoes: [
+      {
+        id: 'Motivo e expectativa',
+        camposEsperados: ['O que trouxe a família'],
+        respostas: [informado('O que trouxe a família', 'Organizar a rotina da manhã.')],
+      },
+      {
+        id: 'Síntese e prioridades',
+        camposEsperados: ['Objetivos', 'Potencialidades'],
+        respostas: [
+          informado('Objetivos', 'Combinar as transições com a família.'),
+          informado('Potencialidades', 'Outro relato da Anamnese.'),
+          { campo: 'Prioridades', estado: 'pendente' },
+        ],
+      },
+      {
+        id: 'História clínica',
+        camposEsperados: ['Objetivos'],
+        respostas: [informado('Objetivos', 'Mesmo rótulo em outra seção.')],
+      },
+    ],
+  };
+  montarVisaoCaso(
+    raiz,
+    paciente,
+    { anamnese: { consultarAnamnese: async () => registro } },
+    () => false,
+  );
+  await vi.waitFor(() => expect(bloco('anamnese').textContent).toContain('Combinar as transições'));
+  expect(bloco('anamnese').textContent).toContain('Organizar a rotina da manhã.');
+  expect(raiz.textContent).not.toContain('Outro relato da Anamnese.');
+  expect(raiz.textContent).not.toContain('Mesmo rótulo em outra seção.');
+});
 
 it('apresenta cada bloco com dados consultados e a data da última atualização', async () => {
   montarVisaoCaso(raiz, paciente, fontes(), () => false);

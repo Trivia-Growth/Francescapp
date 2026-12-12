@@ -150,6 +150,39 @@ type Corpo = { conteudo: ReactNode; aviso?: string; atualizadoEm?: string };
  *  propósito, então renomear uma aba lá exige atualizar o rótulo aqui também. */
 type Origem = { secao: string; rotulo: string; acao?: string };
 
+function MotivoEFoco({ registro }: { registro: Anamnese }) {
+  const resposta = (secao: string, campo: string) =>
+    registro.secoes
+      .find((item) => item.id === secao)
+      ?.respostas.find((item) => item.campo === campo);
+  // Pares do roteiro vigente e do roteiro anterior. Campos livres em outras seções
+  // e relatos familiares não revisados não compõem a abertura da Visão.
+  const motivo =
+    resposta('Identificação e contexto', 'Demanda') ??
+    resposta('Motivo e expectativa', 'O que trouxe a família');
+  const foco = ['Prioridades', 'Objetivos', 'Necessidades']
+    .map((campo) => resposta('Síntese e prioridades', campo))
+    .find((item) => item?.estado === 'informado');
+
+  if (motivo?.estado !== 'informado' && !foco) return null;
+  return (
+    <dl className="m-0 grid min-w-0 gap-sistema-3">
+      {motivo?.estado === 'informado' ? (
+        <div>
+          <dt className="text-meta font-semibold">Motivo do acompanhamento</dt>
+          <dd className="m-0 max-w-texto whitespace-pre-wrap text-corpo">{motivo.valor}</dd>
+        </div>
+      ) : null}
+      {foco ? (
+        <div>
+          <dt className="text-meta font-semibold">{foco.campo}</dt>
+          <dd className="m-0 max-w-texto whitespace-pre-wrap text-corpo">{foco.valor}</dd>
+        </div>
+      ) : null}
+    </dl>
+  );
+}
+
 /** Lista de leitura do bloco. Cada item é UMA frase, não uma linha de colunas: as provas
  *  afirmam a frase inteira contígua, e quem lê também a lê assim. */
 function ListaDeLeitura({ itens }: { itens: readonly string[] }) {
@@ -545,12 +578,58 @@ export function TelaVisaoCaso({
       </p>
     </MolduraBloco>
   );
-  const temApoio = rede || documentos || tarefas || anamnese;
+  const temApoio = rede || documentos || tarefas;
 
   return (
     <div className="visao-caso">
       <h2 className="sr-only">Visão do caso</h2>
-      {cadastroGuiado}
+      {cadastroGuiado || anamnese ? (
+        <div className="visao-caso-abertura" data-dois-blocos={Boolean(cadastroGuiado && anamnese)}>
+          {cadastroGuiado}
+          {anamnese === undefined ? null : (
+            <Bloco<Anamnese | null>
+              {...comum}
+              // A abertura mostra trechos clínicos somente após a leitura desta visita.
+              guardadas={undefined}
+              id="anamnese"
+              titulo="História do cuidado"
+              origem={{ secao: 'anamnese', rotulo: 'Anamnese' }}
+              confirmarRecusaIsolada={anamnese.confirmarRecusaIsolada}
+              consultar={(sinal) => anamnese.consultarAnamnese(paciente.id, sinal)}
+              desenhar={(registro) => {
+                if (!registro)
+                  return {
+                    conteudo: (
+                      <EstadoVazio titulo="A equipe ainda não registrou a história do cuidado." />
+                    ),
+                  };
+                const incompletas = registro.secoes
+                  .filter((secao) =>
+                    secao.camposEsperados.some((campo) => {
+                      const resposta = secao.respostas.find((item) => item.campo === campo);
+                      return !resposta || resposta.estado === 'pendente';
+                    }),
+                  )
+                  .map((secao) => secao.id);
+                return {
+                  conteudo: (
+                    <>
+                      <MotivoEFoco registro={registro} />
+                      <p className="m-0 max-w-[68ch]">
+                        {incompletas.length
+                          ? 'Seções com pendências:'
+                          : 'Nenhuma pendência identificada nos campos informados.'}
+                      </p>
+                      {incompletas.length ? <ListaDeLeitura itens={incompletas} /> : null}
+                    </>
+                  ),
+                  ...(registro.criado_em ? { atualizadoEm: registro.criado_em } : {}),
+                };
+              }}
+            />
+          )}
+        </div>
+      ) : null}
       {temContexto ? (
         <div className="visao-caso-contexto">
           {pendencias === undefined ? null : (
@@ -909,45 +988,6 @@ export function TelaVisaoCaso({
                           }
                         : {}),
                       ...(recente ? { atualizadoEm: recente } : {}),
-                    };
-                  }}
-                />
-              )}
-              {anamnese === undefined ? null : (
-                <Bloco<Anamnese | null>
-                  {...comum}
-                  id="anamnese"
-                  titulo="História do cuidado"
-                  origem={{ secao: 'anamnese', rotulo: 'Anamnese' }}
-                  confirmarRecusaIsolada={anamnese.confirmarRecusaIsolada}
-                  consultar={(sinal) => anamnese.consultarAnamnese(paciente.id, sinal)}
-                  desenhar={(registro) => {
-                    if (!registro)
-                      return {
-                        conteudo: (
-                          <EstadoVazio titulo="A equipe ainda não registrou a história do cuidado." />
-                        ),
-                      };
-                    const incompletas = registro.secoes
-                      .filter((secao) =>
-                        secao.camposEsperados.some((campo) => {
-                          const resposta = secao.respostas.find((item) => item.campo === campo);
-                          return !resposta || resposta.estado === 'pendente';
-                        }),
-                      )
-                      .map((secao) => secao.id);
-                    return {
-                      conteudo: (
-                        <>
-                          <p className="m-0 max-w-[68ch]">
-                            {incompletas.length
-                              ? 'Seções com pendências:'
-                              : 'Nenhuma pendência identificada nos campos informados.'}
-                          </p>
-                          {incompletas.length ? <ListaDeLeitura itens={incompletas} /> : null}
-                        </>
-                      ),
-                      ...(registro.criado_em ? { atualizadoEm: registro.criado_em } : {}),
                     };
                   }}
                 />
