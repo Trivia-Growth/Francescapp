@@ -1,4 +1,19 @@
 import tailwind from '@tailwindcss/vite';
+import { inserirAberturaDeProva } from './prova-celular/abertura-de-prova.mjs';
+
+// O Playwright só intercepta a primeira URL do 303. O Vite serve a entrada
+// antecipada no documento de retorno, como a configuração do app.
+const aberturaNoRetornoGoogle = {
+  name: 'ffcm-prova-abertura-no-retorno-google',
+  transformIndexHtml: {
+    order: 'post',
+    handler(html, { path, originalUrl }) {
+      if (path !== '/web/index.html' || !originalUrl) return html;
+      const retorno = new URL(originalUrl, 'http://127.0.0.1');
+      return retorno.searchParams.has('fluxo') ? inserirAberturaDeProva(html) : html;
+    },
+  },
+};
 
 // Configuração usada apenas pela prova de conforto no celular (Playwright); não integra o
 // build. Serve o repositório inteiro para que a página de bancada em `scripts/prova-celular/`
@@ -11,7 +26,7 @@ import tailwind from '@tailwindcss/vite';
 export default {
   cacheDir: `node_modules/.vite-prova-celular-${process.env.FFCM_TESTES_SLOT ?? 'avulso'}`,
   publicDir: 'web/public',
-  plugins: [tailwind()],
+  plugins: [tailwind(), aberturaNoRetornoGoogle],
   server: {
     host: '127.0.0.1',
     port: Number(process.env.FFCM_PROVA_CELULAR_PORTA ?? 5174),

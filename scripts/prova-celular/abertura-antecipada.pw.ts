@@ -3,7 +3,7 @@ import { criarErroPublicoSemCampos } from '../../packages/contracts/src/erros.js
 import { envelope, id } from '../../web/fixtures/comum.js';
 import { responder } from '../../web/fixtures/despachante.js';
 import { sessaoAdministrador } from '../../web/fixtures/sessao.js';
-import { servirComAberturaAntecipada } from './abertura-de-prova.js';
+import { servirComAberturaAntecipada } from './abertura-de-prova.mjs';
 
 /* Leituras antecipadas da recarga (`anteciparAbertura` em web/main.ts; item 2 do plano de
  * otimização de 03/12/2026). Na recarga de uma aba que já confirmou a sessão da equipe, a

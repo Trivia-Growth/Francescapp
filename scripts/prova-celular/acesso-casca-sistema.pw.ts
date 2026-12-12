@@ -1,7 +1,6 @@
 import { expect, test } from '@playwright/test';
 import ambientes from '../../config/ambientes.json' with { type: 'json' };
 import { responder } from '../../web/fixtures/despachante.js';
-import { servirComAberturaAntecipada } from './abertura-de-prova.js';
 import { conferirAxe } from './axe.js';
 
 /* Prova da fatia 10y (limpeza final, 2c): a tela de acesso, a saída, o aviso sem JavaScript,
@@ -89,7 +88,6 @@ test('acesso técnico aberto conserva o envio e o feedback em celular baixo', as
 test('Google aquece o DNS na intenção, preserva o fluxo e mede o retorno autorizado', async ({
   page,
 }) => {
-  await servirComAberturaAntecipada(page);
   await page.route('**/api/**', (rota) => {
     const dados = responder(rota.request().url());
     return dados ? rota.fulfill({ json: dados }) : rota.fulfill({ status: 503 });
