@@ -11,6 +11,7 @@ O manual do item LittleDev #53 está em Como funciona, na base `ab752b773a880cf1
 - `tasks.md` 1.4. Corrigida a aderência do catálogo à base revisada em `ab752b773a880cf1823f14c61d69e9278f449265`. Os 44 IDs de tarefas e nove IDs de categorias conferem com `8d2ddd41`.
 - Confirmados no código e em testes da base o vínculo depois do código da conta Família, o repasse com CM ativo e prazo, a Identificação administrativa, Saúde facultativa, o Termo interno, a capacidade para Cadastro, a atribuição separada das tarefas e a conexão institucional de agenda.
 - Passaram três testes em `scripts/local/com-vez-js.sh scripts/local/guarda-local.sh pnpm exec vitest run web/manual-uso.test.tsx --maxWorkers=1`, incluindo abrir e voltar pelo teclado e a orientação do vínculo familiar. O delta de conteúdo foi registrado para a sincronização do Word.
+- Revisão residual de `consentimentos`: caminho, passos 2 e 4 e conferência distinguem Documentos do envio pelo guia do CM titular. Os quatro textos coincidem com as notas para o Word e os demais campos e os 44 IDs conferem com `e9c984dc`. O Vitest focal passou com três testes.
 - As provas de Chromium em 1440 e 390 px aprovadas na rodada anterior estão em `test-results/slot-1/celular/`. O roteiro de teclado nos dois tamanhos está preparado para a composição.
 
 ## Próximo passo

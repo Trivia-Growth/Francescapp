@@ -801,18 +801,19 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         resumo:
           'Guarda a evidência de autorizações já obtidas e ajuda a localizar o documento na ficha.',
         quando: 'Ao iniciar o atendimento ou ao receber um termo novo ou atualizado.',
-        caminho: 'Cadastro guiado › Consentimentos e autorizações ou Casos › caso › Documentos.',
+        caminho:
+          'Casos › caso › Documentos. Para o Case Manager (CM) titular, também Cadastro guiado › Consentimentos e autorizações.',
         passos: [
           'Confira pessoa, finalidade, período e se o termo que recebeu está assinado.',
-          'No guia, abra Anexar termo assinado na etapa Consentimentos e autorizações, selecione o arquivo e use Anexar e continuar. A etapa fixa a categoria Termo e a audiência Só a equipe.',
+          'Se você for o CM titular, abra Anexar termo assinado na etapa Consentimentos e autorizações, selecione o arquivo e use Anexar e continuar. A etapa fixa a categoria Termo e a audiência Só a equipe.',
           'Na seção Documentos fora do guia, selecione o arquivo e confira a categoria e a audiência conforme o documento e sua autorização.',
-          'Revise o comprovante salvo e volte ao guia para confirmar o estado da etapa.',
+          'Abra o comprovante salvo. Se usou Documentos, confira a audiência escolhida. Se anexou pelo cadastro guiado como CM titular, volte ao guia e confirme o estado da etapa.',
         ],
         configurar: [
           'Use os modelos e a política da Francescato. O envio de documento depende da configuração de armazenamento.',
         ],
         conferir: [
-          'O Termo fica disponível para a equipe no caso correto. No cadastro guiado, confira se a etapa reconhece o Termo interno disponível.',
+          'Em Documentos, confira se o termo está no caso correto e se a audiência corresponde à selecionada. O CM titular que anexou pelo guia também confirma o Termo interno na etapa.',
         ],
         duvidas: [
           {
