@@ -12,7 +12,10 @@ async function abrirComoFunciona(page: Page, baseURL: string, perfil: 'administr
   await page.addInitScript(
     ({ modo, sessao }) => {
       sessionStorage.setItem('modo-acesso', modo);
-      sessionStorage.setItem(`fluxo-${modo}`, 'AAAAAAAAAAAAAAAAAAAAAA');
+      sessionStorage.setItem(
+        modo === 'tecnica' ? 'fluxo-tecnico' : 'fluxo-familiar',
+        'AAAAAAAAAAAAAAAAAAAAAA',
+      );
       sessionStorage.setItem(`sessao-${modo}`, sessao);
     },
     { modo, sessao: sessaoAdministrador.session_id },
@@ -125,7 +128,7 @@ test('Manual de uso a 390 px filtra tarefas da família e mantém acessos da con
   );
 
   await page.goto('/web/index.html#administracao/configuracao');
-  await expect(page.getByRole('heading', { name: 'Meu acompanhamento' })).toBeVisible();
+  await expect(page.getByText('Você não tem acesso a esta área da Administração.')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Configuração do sistema' })).toHaveCount(0);
   expect(pedidos.filter((caminho) => caminho.startsWith('/api/admin/'))).toEqual([]);
 });

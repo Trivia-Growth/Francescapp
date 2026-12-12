@@ -204,28 +204,27 @@ export function ManualDeUso() {
                   </h3>
                   <ul className="m-0 list-none divide-y divide-borda p-0">
                     {tarefas.map(({ tarefa }) => (
-                      <li key={tarefa.id}>
+                      <li key={tarefa.id} className="grid gap-1 px-2 pt-1 pb-3">
                         <button
-                          className="grid min-h-alvo-toque w-full cursor-pointer gap-1 px-2 py-3 text-left hover:bg-sistema-hoje"
+                          className="min-h-alvo-toque w-fit cursor-pointer text-left text-item font-semibold text-sistema-acao underline-offset-4 hover:underline"
                           type="button"
-                          aria-labelledby={`manual-tarefa-${tarefa.id}`}
-                          aria-describedby={`manual-publico-${tarefa.id}`}
+                          aria-describedby={`manual-resumo-${tarefa.id} manual-publico-${tarefa.id}`}
                           onClick={() => definirAberto(tarefa.id)}
                         >
-                          <span
-                            id={`manual-tarefa-${tarefa.id}`}
-                            className="text-item font-semibold text-sistema-acao"
-                          >
-                            {tarefa.titulo}
-                          </span>
-                          <span className="max-w-[68ch] text-corpo">{tarefa.resumo}</span>
-                          <span
-                            id={`manual-publico-${tarefa.id}`}
-                            className="text-meta text-texto-suave"
-                          >
-                            {tarefa.perfis.map((publico) => PERFIS_MANUAL[publico]).join(' · ')}
-                          </span>
+                          {tarefa.titulo}
                         </button>
+                        <p
+                          id={`manual-resumo-${tarefa.id}`}
+                          className="m-0 max-w-[68ch] text-corpo"
+                        >
+                          {tarefa.resumo}
+                        </p>
+                        <p
+                          id={`manual-publico-${tarefa.id}`}
+                          className="m-0 text-meta text-texto-suave"
+                        >
+                          {tarefa.perfis.map((publico) => PERFIS_MANUAL[publico]).join(' · ')}
+                        </p>
                       </li>
                     ))}
                   </ul>

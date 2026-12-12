@@ -64,6 +64,7 @@ it('filtra a ajuda da Família, dá saída para busca vazia e preserva regras, i
       chave: 'ffcm.regras.canais',
       rotulo: 'Onde pedir ajuda',
       valor: 'Use o canal fictício de suporte.',
+      versao: 1,
       atualizado_em: '2026-12-12T12:00:00Z',
     },
   ]);

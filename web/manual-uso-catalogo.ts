@@ -1,3 +1,5 @@
+import { normalizarTermoBusca } from '../packages/contracts/src/busca-global.js';
+
 export const PERFIS_MANUAL = {
   administracao: 'Administração',
   cm: 'Case Manager (CM)',
@@ -30,10 +32,7 @@ export type CapituloManual = {
 };
 
 export function normalizarBuscaManual(texto: string): string {
-  return texto
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
-    .toLocaleLowerCase('pt-BR')
+  return normalizarTermoBusca(texto)
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim();
 }
