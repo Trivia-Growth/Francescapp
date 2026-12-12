@@ -9,7 +9,9 @@ import { pacientes, sessaoAdministrador } from '../../web/fixtures/sessao.js';
 const capturas = process.env.CAPTURAS_DENSIDADE_52;
 const caso = pacientes.itens[0];
 const detalhe = `/api/pacientes/${caso.id}`;
+const casos = `/api/casos/${caso.id}`;
 const roteiro = 'Roteiro sugerido da anamnese';
+const sugestoes = ['Identificação e contexto :: Demanda', 'Família e ambiente :: Rede de apoio'];
 const ajustes = [
   {
     ...configuracaoSistema[0],
@@ -18,10 +20,51 @@ const ajustes = [
     descricao:
       'Perguntas oferecidas no preenchimento gradual. A equipe registra fonte e data por resposta e pode incluir campos livres conforme o acompanhamento do caso fictício.',
     tipo: 'lista',
-    valor: ['Identificação e contexto :: Demanda', 'Família e ambiente :: Rede de apoio'],
+    valor: sugestoes,
   },
   ...configuracaoSistema,
 ];
+const demanda = 'Organizar horários da rotina após mudança de atividades.';
+const leiturasDoCaso = new Map<string, unknown>([
+  [
+    `${casos}/etapa`,
+    { etapa: 'planejamento', versao: 1, pode_alterar: false, motivos_atencao: [] },
+  ],
+  [`${casos}/andamento`, { andamento: { concluidos: 2, total: 5 } }],
+  [
+    `${detalhe}/pendencias`,
+    {
+      paciente_id: caso.id,
+      estado: 'informacao_insuficiente',
+      acordo: null,
+      ultima_atualizacao_em: null,
+      pendencias: [],
+      perfil_escrita_acordo: false,
+    },
+  ],
+  [
+    `${detalhe}/anamnese`,
+    {
+      versao: 1,
+      secoes: [
+        {
+          id: 'Identificação e contexto',
+          camposEsperados: ['Demanda'],
+          respostas: [
+            {
+              campo: 'Demanda',
+              estado: 'informado',
+              valor: demanda,
+              fonte: 'Entrevista fictícia',
+              data: '2026-12-10',
+            },
+          ],
+        },
+      ],
+    },
+  ],
+  ['/api/anamnese/historico/disponibilidade', { disponivel: false, roteiro: sugestoes }],
+]);
 
 test.use({ deviceScaleFactor: 1, serviceWorkers: 'block', reducedMotion: 'reduce' });
 
@@ -42,7 +85,8 @@ test.beforeEach(async ({ page, baseURL }) => {
       return rota.fulfill({ json: envelope(ajustes) });
     if (url.pathname === detalhe)
       return rota.fulfill({ json: envelope({ ...caso, data_nascimento: null, contatos: [] }) });
-    if (url.pathname === `${detalhe}/anamnese`) return rota.fulfill({ json: envelope(null) });
+    if (leiturasDoCaso.has(url.pathname))
+      return rota.fulfill({ json: envelope(leiturasDoCaso.get(url.pathname)) });
     const resposta = responder(url.href);
     return resposta
       ? rota.fulfill({ json: resposta })
@@ -142,13 +186,14 @@ for (const largura of [390, 1440]) {
     await lista.locator(`[data-paciente-id="${caso.id}"]`).click();
     const ficha = page.locator('#ficha-view');
     await expect(ficha.getByRole('heading', { name: 'Visão do caso' })).toBeVisible();
+    await expect(ficha.getByText('Planejamento', { exact: true }).first()).toBeVisible();
     await caber(page);
     if (capturas) await page.screenshot({ path: join(capturas, `visao-${largura}.png`) });
     const mais = ficha.locator('#ficha-mais-secoes');
     await mais.locator('summary').click();
     await mais.getByRole('button', { name: 'Anamnese', exact: true }).click();
     await expect(ficha.getByRole('heading', { name: 'Anamnese de coordenação' })).toBeVisible();
-    await expect(ficha.getByText('Nenhuma pergunta registrada ainda.')).toBeVisible();
+    await expect(ficha.locator('textarea').filter({ visible: true }).first()).toHaveValue(demanda);
     await caber(page);
     if (capturas) await page.screenshot({ path: join(capturas, `anamnese-${largura}.png`) });
 
