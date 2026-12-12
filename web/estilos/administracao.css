@@ -489,17 +489,8 @@
   overflow-wrap: anywhere;
 }
 
-/* Mantém quatro linhas legíveis e o redimensionamento nativo do roteiro. */
 .configuracao-ajuste-controle > textarea {
   padding-block: var(--spacing-sistema-2);
-  min-height: calc(
-    4 *
-    var(--text-corpo--line-height) +
-    2 *
-    var(--spacing-sistema-2) +
-    2 *
-    var(--espessura-borda)
-  );
 }
 
 .configuracao-controle-curto {

@@ -121,6 +121,35 @@ async function caber(page: Page) {
     .toBeLessThanOrEqual(await page.evaluate(() => innerWidth));
 }
 
+async function limitesDeTexto(alvo: Locator) {
+  return alvo.evaluate((elemento) => {
+    const intervalo = document.createRange();
+    intervalo.selectNodeContents(elemento);
+    const { left, right, top, bottom } = intervalo.getBoundingClientRect();
+    return { left, right, top, bottom };
+  });
+}
+
+async function limitesDeFoco(alvo: Locator) {
+  await alvo.focus();
+  await expect(alvo).toBeFocused();
+  await expect(alvo).toHaveCSS('outline-style', 'solid');
+  return alvo.evaluate((elemento) => {
+    const estilo = getComputedStyle(elemento);
+    const margem = Math.max(
+      0,
+      Number.parseFloat(estilo.outlineWidth) + Number.parseFloat(estilo.outlineOffset),
+    );
+    const { left, right, top, bottom } = elemento.getBoundingClientRect();
+    return {
+      left: left - margem,
+      right: right + margem,
+      top: top - margem,
+      bottom: bottom + margem,
+    };
+  });
+}
+
 for (const largura of [390, 1440]) {
   test(`casca, Configuração e continuidade da Ficha em ${largura} px`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: largura === 390 ? 844 : 900 });
@@ -128,6 +157,7 @@ for (const largura of [390, 1440]) {
     const linha = page.locator('.configuracao-ajuste').filter({ hasText: roteiro });
     const campo = linha.getByRole('textbox', { name: roteiro });
     await expect(campo).toBeVisible();
+    await expect.poll(async () => (await medir(campo)).height).toBeGreaterThanOrEqual(120);
     await page.evaluate(() => document.fonts.ready);
     await caber(page);
     const botao = linha.getByRole('button', { name: 'Salvar', exact: true });
@@ -237,10 +267,47 @@ for (const largura of [390, 1440]) {
     await expect(alternativa).toHaveText('Francescato');
     await expect(alternativa).toHaveCSS('color', 'rgb(253, 251, 247)');
     await caber(page);
-    if (largura === 1440) {
-      await page.getByRole('button', { name: 'Compactar navegação' }).click();
-      await expect(alternativa).toBeVisible();
-      await caber(page);
+    const tamanho = await medir(alternativa);
+    // Ampliação apenas de texto nesta prova, sem alterar viewport, DPR ou zoom do navegador.
+    await page.locator('html').evaluate((raiz: HTMLElement) => {
+      raiz.style.fontSize = '200%';
+    });
+    await expect(alternativa).toHaveCSS('font-size', `${2 * Number.parseFloat(tamanho.fonte)}px`);
+    await page.keyboard.press('Tab');
+    if (largura === 390) {
+      const menu = await limitesDeFoco(page.locator('.casca-menu-movel'));
+      const acoes = await page.locator('.casca-acoes').boundingBox();
+      const texto = await limitesDeTexto(alternativa);
+      expect(acoes).not.toBeNull();
+      expect(texto.left).toBeGreaterThanOrEqual(menu.right);
+      expect(texto.right).toBeLessThanOrEqual(acoes?.x ?? 0);
+      if (capturas) await page.screenshot({ path: join(capturas, 'fallback-movel-390.png') });
+      return;
+    }
+
+    const lateral = page.locator('.casca-lateral');
+    const primeiroDestino = lateral.locator('.casca-destino').first();
+    for (const [rotulo, estado] of [
+      ['Compactar navegação', 'aberta'],
+      ['Expandir navegação', 'recolhida'],
+    ]) {
+      const alternar = page.getByRole('button', { name: rotulo });
+      const acima = await limitesDeFoco(alternar);
+      const abaixo = await limitesDeFoco(primeiroDestino);
+      const texto = await limitesDeTexto(alternativa);
+      const moldura = await lateral.boundingBox();
+      expect(moldura).not.toBeNull();
+      expect(texto.top).toBeGreaterThanOrEqual(acima.bottom);
+      expect(texto.bottom).toBeLessThanOrEqual(abaixo.top);
+      expect(texto.left).toBeGreaterThanOrEqual(moldura?.x ?? 0);
+      expect(texto.right).toBeLessThanOrEqual((moldura?.x ?? 0) + (moldura?.width ?? 0));
+      for (const foco of [acima, abaixo]) {
+        expect(foco.left).toBeGreaterThanOrEqual(moldura?.x ?? 0);
+        expect(foco.right).toBeLessThanOrEqual((moldura?.x ?? 0) + (moldura?.width ?? 0));
+        expect(foco.bottom).toBeLessThanOrEqual((moldura?.y ?? 0) + (moldura?.height ?? 0));
+      }
+      if (capturas) await page.screenshot({ path: join(capturas, `fallback-${estado}-1440.png`) });
+      if (estado === 'aberta') await alternar.press('Enter');
     }
   });
 }

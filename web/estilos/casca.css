@@ -364,6 +364,7 @@ body:not(:has(#patients-view:not([hidden]))) #rodape-ambiente,
   color: var(--color-francescato-claro);
   font: 600 var(--text-controle) / 1.2 var(--font-body);
   text-align: center;
+  overflow-wrap: anywhere;
 }
 .casca-recolher {
   justify-self: end;
@@ -491,10 +492,12 @@ body:not(:has(#patients-view:not([hidden]))) #rodape-ambiente,
   width: 100%;
 }
 .casca-recolhida .casca-lateral .casca-marca-texto {
-  overflow-wrap: anywhere;
+  aspect-ratio: auto;
+  white-space: nowrap;
+  writing-mode: vertical-rl;
 }
 .casca-recolhida .casca-moldura-marca {
-  grid-template-rows: var(--spacing-alvo-toque) var(--spacing-sistema-6);
+  grid-template-rows: var(--spacing-alvo-toque) minmax(var(--spacing-sistema-6), auto);
 }
 .casca-recolhida .casca-recolher {
   justify-self: center;
