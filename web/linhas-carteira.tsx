@@ -1,11 +1,12 @@
 import { DicaContextual } from './componentes/ui/dica-contextual.js';
-import { ChevronRight } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { ChevronRight, Ellipsis } from 'lucide-react';
+import { type PointerEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import type { PacienteLista } from '../packages/contracts/src/cadastro.js';
 import type { ItemListaCasos } from '../packages/contracts/src/lista-casos.js';
 import { type ResponsavelOpcao, rotulosSituacao } from './acompanhamento-caso.js';
 import { BarreiraDaLinha, mensagemFalhaLinha } from './componentes/ui/barreira-da-linha.js';
 import { MarcaEstado } from './componentes/ui/marca-estado.js';
+import { ConteudoPopover, GatilhoPopover, Popover } from './componentes/ui/popover.js';
 import { ListaRotulada } from './componentes/ui/tabela.js';
 import { hashFicha, iniciais } from './ficha-paciente.js';
 import { SinalCarteira } from './filtros-carteira.js';
@@ -109,11 +110,11 @@ function DadoCaso({
       <span className="francescato-coluna-movel" aria-hidden="true">
         {rotulo}
       </span>
-      {children}
+      <span className="francescato-caso-valor">{children}</span>
       {secundario ? (
         <div className="francescato-caso-secundario">
           <strong>{secundario.rotulo}</strong>
-          <div>{secundario.valor}</div>
+          {secundario.valor}
         </div>
       ) : null}
     </td>
@@ -146,9 +147,87 @@ function LinhaCaso({
   const nome = paciente.nome_preferencia || paciente.nome;
   const { sinal, situacao, responsavel_usuario_id: responsavel } = paciente;
   const nomeProjetado = modoRico ? paciente.responsavel_nome : undefined;
+  const nomeResponsavel = mostrarResponsavel
+    ? nomeProjetado !== undefined
+      ? (nomeProjetado ?? 'Sem responsável indicado')
+      : responsavel === null
+        ? 'Sem responsável indicado'
+        : ((responsavel && nomesResponsaveis.get(responsavel)) ?? 'Nome indisponível')
+    : undefined;
+  const motivos =
+    sinal && sinal.estado !== 'informacao_insuficiente' ? sinal.motivos.join(' · ') : '';
   const situacaoAgrupada = modoRico && mostrarResponsavel && mostrarSituacao;
+  const [leitura, definirLeitura] = useState<'previa' | 'fixa' | null>(null);
+  const fecharPrevia = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const gatilho = useRef<HTMLButtonElement>(null);
+  const painelLeitura = useRef<HTMLDivElement>(null);
+  const focarNaAbertura = useRef(false);
+  const devolverFoco = useRef(false);
+  useEffect(() => () => clearTimeout(fecharPrevia.current), []);
+  const leituraAberta = leitura !== null;
+
+  useEffect(() => {
+    if (!leituraAberta) return;
+    const botao = gatilho.current;
+    if (!botao) return;
+    const fechar = () => {
+      clearTimeout(fecharPrevia.current);
+      definirLeitura(null);
+    };
+    if (document.hidden || botao.closest('[hidden], [inert], [aria-hidden="true"]')) {
+      fechar();
+      return;
+    }
+    // A casca oculta a Carteira enquanto confirma o acesso, inclusive quando reaproveita a linha.
+    const observador = new MutationObserver(fechar);
+    for (const seletor of ['#lista-view', '#patients-view']) {
+      const area = botao.closest(seletor);
+      if (area) observador.observe(area, { attributeFilter: ['hidden', 'inert', 'aria-hidden'] });
+    }
+    document.addEventListener('visibilitychange', fechar);
+    return () => {
+      observador.disconnect();
+      document.removeEventListener('visibilitychange', fechar);
+    };
+  }, [leituraAberta]);
+
+  function abrirPrevia() {
+    clearTimeout(fecharPrevia.current);
+    definirLeitura((atual) => atual ?? 'previa');
+  }
+
+  function aoPassar(evento: PointerEvent<HTMLElement>) {
+    if (!moveuPonteiro(evento)) return;
+    clearTimeout(fecharPrevia.current);
+    if (leituraAberta) return;
+    const alvo = evento.currentTarget;
+    const seletor = '.francescato-caso-recorte, [data-estado] > span:not([data-tom], .sr-only)';
+    const recortes = alvo.matches(seletor)
+      ? [alvo]
+      : [...alvo.querySelectorAll<HTMLElement>(seletor)];
+    if (
+      recortes.some((no) => no.scrollHeight > no.clientHeight || no.scrollWidth > no.clientWidth)
+    ) {
+      abrirPrevia();
+    }
+  }
+
+  function moveuPonteiro(evento: PointerEvent<HTMLElement>): boolean {
+    // A remontagem pode gerar eventos de entrada sob um ponteiro que ficou parado.
+    return evento.pointerType === 'mouse' && (evento.movementX !== 0 || evento.movementY !== 0);
+  }
+
+  function aoSair(evento: PointerEvent<HTMLElement>) {
+    if (evento.pointerType !== 'mouse') return;
+    clearTimeout(fecharPrevia.current);
+    fecharPrevia.current = setTimeout(() => {
+      if (gatilho.current?.matches(':focus-visible')) return;
+      definirLeitura((atual) => (atual === 'previa' ? null : atual));
+    }, 250);
+  }
+
   const seloSituacao = mostrarSituacao ? (
-    <span className="inline-flex flex-wrap items-center">
+    <span className="francescato-caso-com-ajuda">
       <MarcaEstado
         className="francescato-caso-situacao"
         tom={situacao === 'ativo' ? 'padrao' : 'suave'}
@@ -167,25 +246,121 @@ function LinhaCaso({
   return (
     <>
       <td>
-        <button
-          type="button"
-          className="francescato-caso-pessoa"
-          data-paciente-id={paciente.id}
-          onClick={() => aoAbrir(paciente)}
-        >
-          <span className="francescato-avatar" aria-hidden="true">
-            {iniciais(nome)}
-          </span>
-          <span>
-            <span className="sr-only">{acaoPessoa} </span>
-            <strong>{nome}</strong>
-            {modoRico && paciente.codigo ? <small>{paciente.codigo}</small> : null}
-            {nome !== paciente.nome ? <small>{paciente.nome}</small> : null}
-          </span>
-          <ChevronRight size={18} aria-hidden="true" />
-        </button>
+        <div className="francescato-caso-identificacao">
+          <button
+            type="button"
+            className="francescato-caso-pessoa"
+            data-paciente-id={paciente.id}
+            onClick={() => aoAbrir(paciente)}
+            onPointerMove={aoPassar}
+            onPointerLeave={aoSair}
+          >
+            <span className="francescato-avatar" aria-hidden="true">
+              {iniciais(nome)}
+            </span>
+            <span className="francescato-caso-nomes">
+              <span className="sr-only">{acaoPessoa} </span>
+              <strong className="francescato-caso-recorte">{nome}</strong>
+              <span className="francescato-caso-identificadores">
+                {modoRico && paciente.codigo ? <small>{paciente.codigo}</small> : null}
+                {nome !== paciente.nome ? (
+                  <small className="francescato-caso-recorte">{paciente.nome}</small>
+                ) : null}
+              </span>
+            </span>
+            <ChevronRight size={18} aria-hidden="true" />
+          </button>
+          <Popover open={leituraAberta} onOpenChange={(aberto) => !aberto && definirLeitura(null)}>
+            <GatilhoPopover asChild>
+              <button
+                type="button"
+                ref={gatilho}
+                className="francescato-caso-ler"
+                aria-label={`Ler linha de ${nome}`}
+                onFocus={(evento) => {
+                  if (!devolverFoco.current && evento.currentTarget.matches(':focus-visible')) {
+                    abrirPrevia();
+                  }
+                }}
+                onPointerMove={(evento) => {
+                  if (moveuPonteiro(evento)) abrirPrevia();
+                }}
+                onPointerLeave={aoSair}
+                onClick={(evento) => {
+                  evento.preventDefault();
+                  clearTimeout(fecharPrevia.current);
+                  definirLeitura(leitura === 'fixa' ? null : 'fixa');
+                  if (leitura !== 'fixa' && evento.detail === 0) {
+                    if (painelLeitura.current) painelLeitura.current.focus();
+                    else focarNaAbertura.current = true;
+                  }
+                }}
+              >
+                <Ellipsis size={16} aria-hidden="true" />
+                <span aria-hidden="true">Ler</span>
+              </button>
+            </GatilhoPopover>
+            <ConteudoPopover
+              comPortal={false}
+              ref={painelLeitura}
+              aria-label="Texto completo da linha"
+              className="francescato-caso-leitura-completa"
+              collisionPadding={{ top: 12, right: 12, bottom: 76, left: 12 }}
+              side="top"
+              tabIndex={-1}
+              onOpenAutoFocus={(evento) => {
+                evento.preventDefault();
+                if (focarNaAbertura.current) painelLeitura.current?.focus();
+                focarNaAbertura.current = false;
+              }}
+              onKeyDownCapture={(evento) => {
+                if (evento.key !== 'Tab') return;
+                // Retoma a ordem natural da linha antes da ação padrão de Tab ou Shift+Tab.
+                devolverFoco.current = true;
+                gatilho.current?.focus();
+                devolverFoco.current = false;
+                definirLeitura(null);
+              }}
+              onEscapeKeyDown={() => {
+                devolverFoco.current = document.activeElement === painelLeitura.current;
+              }}
+              onCloseAutoFocus={(evento) => {
+                evento.preventDefault();
+                if (devolverFoco.current) gatilho.current?.focus();
+                devolverFoco.current = false;
+              }}
+              onPointerEnter={() => clearTimeout(fecharPrevia.current)}
+              onPointerLeave={aoSair}
+            >
+              <dl>
+                <div>
+                  <dt>Caso</dt>
+                  <dd>{nome}</dd>
+                </div>
+                {nome !== paciente.nome ? (
+                  <div>
+                    <dt>Nome civil</dt>
+                    <dd>{paciente.nome}</dd>
+                  </div>
+                ) : null}
+                {motivos ? (
+                  <div>
+                    <dt>Motivo de atenção</dt>
+                    <dd>{motivos}</dd>
+                  </div>
+                ) : null}
+                {nomeResponsavel ? (
+                  <div>
+                    <dt>Responsável</dt>
+                    <dd>{nomeResponsavel}</dd>
+                  </div>
+                ) : null}
+              </dl>
+            </ConteudoPopover>
+          </Popover>
+        </div>
       </td>
-      <td className="francescato-caso-motivo">
+      <td className="francescato-caso-motivo" onPointerMove={aoPassar} onPointerLeave={aoSair}>
         {sinal?.estado === 'atencao_operacional' && aoAbrirPendencias ? (
           <a
             className="francescato-caso-pendencias"
@@ -209,7 +384,7 @@ function LinhaCaso({
             <ChevronRight size={18} aria-hidden="true" />
           </a>
         ) : sinal?.estado === 'informacao_insuficiente' ? (
-          <div className="flex min-w-0 flex-wrap items-center">
+          <div className="francescato-caso-com-ajuda">
             <SinalCarteira sinal={sinal} />
             <DicaContextual
               dica="periodicidade"
@@ -227,12 +402,12 @@ function LinhaCaso({
           rotulo="Responsável"
           {...(situacaoAgrupada ? { secundario: { rotulo: 'Situação', valor: seloSituacao } } : {})}
         >
-          <span>
-            {nomeProjetado !== undefined
-              ? (nomeProjetado ?? 'Sem responsável indicado')
-              : responsavel === null
-                ? 'Sem responsável indicado'
-                : ((responsavel && nomesResponsaveis.get(responsavel)) ?? 'Nome indisponível')}
+          <span
+            className="francescato-caso-recorte"
+            onPointerMove={aoPassar}
+            onPointerLeave={aoSair}
+          >
+            {nomeResponsavel}
           </span>
         </DadoCaso>
       ) : null}
