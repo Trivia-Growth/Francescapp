@@ -32,6 +32,11 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
             resposta:
               'Confira o e-mail usado, o caso atribuído e se a equipe já confirmou o vínculo. A recuperação de senha só recupera a entrada.',
           },
+          {
+            pergunta: 'Por que a tela ficou em espera quando voltei?',
+            resposta:
+              'Ao abrir com uma sessão guardada, voltar à aba ou retornar do Google, o Francescapp pode mostrar uma tela neutra enquanto confirma seu acesso. O leitor de tela anuncia Verificando seu acesso… Nome, menus e dados aparecem após a confirmação, de acordo com a sessão e as permissões. Se voltar à entrada, siga a mensagem e use uma conta autorizada. Se a conferência ficar inconclusiva, use Tentar novamente quando aparecer.',
+          },
         ],
         relacionados: ['acessos', 'acesso-familia', 'ajuda'],
       },
@@ -143,6 +148,9 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
           'Veja os casos, prazos e turnos que o painel apresenta. Abra a pessoa pelo nome para entender o contexto.',
           'Confira o motivo da pendência e vá até a seção correspondente da ficha.',
           'Para encontrar outro caso, procure na carteira e ajuste os filtros. Compare nome, situação e responsável.',
+          'Para ler o texto completo em Casos, use o botão ao lado do nome. Com mouse, passe sobre as reticências para ver a prévia ou clique para mantê-la aberta. Em telas de toque, o botão mostra Ler.',
+          'No teclado, vá até o botão com o nome acessível Ler linha de [nome] e pressione Enter. Pressione Esc para fechar o painel e voltar ao botão. No celular, toque em Ler e toque fora do painel para fechar.',
+          'No painel Texto completo da linha, confira o nome e, quando disponíveis para seu acesso, o motivo de atenção e o responsável. Para abrir a ficha, use o nome da pessoa. Para abrir Pendências, use o atalho quando ele aparecer.',
         ],
         configurar: [
           'Em Administração › Configuração, o ajuste Dias sem registro para pedir atenção regula um dos sinais da Central.',
@@ -325,20 +333,25 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         caminho: 'Casos › selecione a pessoa › Visão do caso.',
         passos: [
           'Confirme a pessoa no cabeçalho e observe a situação, o responsável, as pendências e a próxima revisão, quando exibidos.',
-          'Abra a Anamnese para consultar motivo, contexto e síntese. No Plano de cuidado, veja objetivos em andamento e prioridades registradas.',
-          'Se você for o CM titular e o cadastro estiver em andamento, use Continuar cadastro quando a ação estiver disponível. Vá ao Diário ou à Linha do tempo para conferir eventos recentes.',
+          'Em História do cuidado, leia Motivo do acompanhamento e Foco atual quando estiverem disponíveis para o seu acesso. Use Ver em Anamnese, quando aparecer, para consultar o registro completo.',
+          'Quando disponível, a ação Continuar cadastro é exclusiva do CM titular e retoma o próximo passo obrigatório pendente. Para conferir acontecimentos recentes, use Diário ou Linha do tempo.',
         ],
         configurar: [
           'Salve os dados nas seções de origem. O conteúdo visível depende do papel, do vínculo e da disponibilidade de cada seção.',
         ],
         conferir: [
-          'A partir da Visão, você consegue localizar a origem de uma pendência e o próximo passo.',
+          'Confira a origem indicada para o foco: Síntese e prioridades na Anamnese ou um objetivo em andamento no Plano de cuidado. Use Pendências e próxima revisão para acompanhar os próximos passos.',
         ],
         duvidas: [
           {
             pergunta: 'Onde leio o motivo e o foco atual?',
             resposta:
-              'Consulte o motivo na Anamnese e os objetivos em andamento no Plano de cuidado.',
+              'O motivo vem de Demanda na Anamnese ou, se esse campo não estiver informado, de O que trouxe a família quando esse campo estiver informado. O foco usa a primeira resposta informada de Síntese e prioridades, na ordem Prioridades, Objetivos e Necessidades. Se nenhuma estiver informada, pode mostrar o primeiro objetivo em andamento da consulta autorizada ao Plano de cuidado.',
+          },
+          {
+            pergunta: 'Por que o motivo ou o foco está indisponível?',
+            resposta:
+              'O bloco usa as leituras autorizadas para seu perfil e vínculo. Se aparecer Indisponível para este acesso, use as seções que a ficha oferece. Se o Foco atual mostrar Serviço temporariamente indisponível, use Tentar ler o Plano novamente quando a opção aparecer.',
           },
         ],
         relacionados: ['continuar', 'anamnese', 'plano', 'linha-tempo'],
@@ -687,7 +700,8 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
           'Casos › caso › Pendências. Na Visão, confira Pendências e próxima revisão e Etapa atual.',
         passos: [
           'Leia o motivo da pendência, o responsável e o prazo. Abra a seção de origem antes de marcar como tratada.',
-          'Quando autorizado, ajuste periodicidade, próxima revisão e avisos ou prazos de encaminhamento nos campos oferecidos para o caso.',
+          'Em Casos, a etiqueta Frequência a combinar indica que ainda falta combinar de quanto em quanto tempo atualizar o caso. Abra a ajuda Frequência de atualização junto da etiqueta para entender o aviso.',
+          'Em Pendências na ficha, ajuste periodicidade, próxima revisão e avisos ou prazos de encaminhamento quando sua conta oferecer essas ações.',
           'Use a ação de etapa na Visão se o acompanhamento mudou de fase. Consulte o histórico quando precisar entender uma passagem.',
         ],
         configurar: [
