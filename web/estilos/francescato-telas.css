@@ -1044,11 +1044,11 @@
 }
 
 .francescato-casos[data-modo-rico] .francescato-casos-tabela th:first-child {
-  width: 32%;
+  width: 30%;
 }
 
 .francescato-casos[data-modo-rico] .francescato-casos-tabela th:nth-child(2) {
-  width: 19%;
+  width: 17%;
 }
 
 .francescato-casos[data-modo-rico] .francescato-casos-tabela th:nth-child(n + 3) {
@@ -1383,11 +1383,11 @@
 
 @container francescato (min-width: 1041px) {
   .francescato-casos[data-modo-rico] .francescato-casos-tabela th[data-campo="etapa"] {
-    width: 11%;
+    width: 13%;
   }
 
   .francescato-casos[data-modo-rico] .francescato-casos-tabela th[data-campo="proxima_acao"] {
-    width: 16%;
+    width: 15%;
   }
 
   .francescato-casos[data-modo-rico] .francescato-casos-tabela td {
@@ -1579,6 +1579,16 @@
 }
 
 @container francescato (max-width: 520px) {
+  .francescato-casos[data-modo-rico] .francescato-casos-tabela {
+    inline-size: calc(100% + 2 * var(--espaco-2));
+    margin-inline: calc(-1 * var(--espaco-2));
+  }
+
+  .francescato-caso-pessoa .francescato-avatar {
+    inline-size: var(--espaco-5);
+    block-size: var(--espaco-5);
+  }
+
   .francescato-casos-cabecalho p {
     display: none;
   }

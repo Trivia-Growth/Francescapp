@@ -252,7 +252,23 @@ for (const [width, height] of [
         }),
       };
     });
-    if (!referencia) expect(medidas.dataInteira).toBe(true);
+    if (!referencia) {
+      expect(medidas.dataInteira).toBe(true);
+      if (width === 1440) {
+        for (const campo of [
+          tabela(page).getByRole('columnheader', { name: 'Responsável' }),
+          tabela(page).getByText('Planejamento', { exact: true }).first(),
+        ]) {
+          expect(
+            await campo.evaluate((no) => {
+              const texto = document.createRange();
+              texto.selectNodeContents(no);
+              return texto.getClientRects().length;
+            }),
+          ).toBe(1);
+        }
+      }
+    }
     if (capturas) {
       await page.screenshot({ path: join(capturas, `carteira-${width}.png`) });
       await writeFile(join(capturas, `medidas-${width}.json`), JSON.stringify(medidas, null, 2));
@@ -290,6 +306,11 @@ test('hover, Tab e Escape abrem e dispensam o texto integral sem deslocar a linh
   await page.keyboard.press('Escape');
   await expect(painel(page)).toHaveCount(0);
   await expect(ler(page)).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(painel(page)).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(painel(page)).toHaveCount(0);
+  await expect(primeira.getByRole('link', { name: /^Abrir pendências de/ })).toBeFocused();
   await ficha.click();
   await expect(page.locator('#ficha-view')).toBeVisible();
   await expect(painel(page)).toHaveCount(0);
@@ -310,7 +331,11 @@ test.describe('toque', () => {
     await expect(painel(page)).toContainText(motivo);
     await expect(painel(page).getByText('Responsável')).toHaveCount(0);
     await expect(painel(page).getByText(responsavel, { exact: true })).toHaveCount(0);
-    await page.locator('.francescato-casos-cabecalho h1').tap();
+    const fora = page
+      .locator('.francescato-casos-cabecalho')
+      .getByRole('heading', { name: 'Casos', exact: true });
+    await expect(fora).toBeVisible();
+    await fora.tap();
     await expect(painel(page)).toHaveCount(0);
     await tabela(page)
       .getByRole('link', { name: /^Abrir pendências de/ })
@@ -378,6 +403,11 @@ test('fecha a leitura ao ocultar a carteira, durante a revalidação e na troca 
     if (!trocar) {
       await expect(ler(page)).toBeVisible();
       await expect(ler(page)).toHaveAttribute('aria-expanded', 'false');
+      await page.mouse.move(8, 80);
+      await ler(page).hover();
+      await expect(painel(page)).toContainText(nome);
+      await page.keyboard.press('Escape');
+      await expect(painel(page)).toHaveCount(0);
     }
   }
   await expect(page.locator('#login-view')).toBeVisible();

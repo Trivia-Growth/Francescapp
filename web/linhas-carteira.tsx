@@ -161,6 +161,7 @@ function LinhaCaso({
   const fecharPrevia = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const gatilho = useRef<HTMLButtonElement>(null);
   const painelLeitura = useRef<HTMLDivElement>(null);
+  const focarNaAbertura = useRef(false);
   const devolverFoco = useRef(false);
   useEffect(() => () => clearTimeout(fecharPrevia.current), []);
   const leituraAberta = leitura !== null;
@@ -196,7 +197,9 @@ function LinhaCaso({
   }
 
   function aoPassar(evento: PointerEvent<HTMLElement>) {
-    if (evento.pointerType !== 'mouse') return;
+    if (!moveuPonteiro(evento)) return;
+    clearTimeout(fecharPrevia.current);
+    if (leituraAberta) return;
     const alvo = evento.currentTarget;
     const seletor = '.francescato-caso-recorte, [data-estado] > span:not([data-tom], .sr-only)';
     const recortes = alvo.matches(seletor)
@@ -207,6 +210,11 @@ function LinhaCaso({
     ) {
       abrirPrevia();
     }
+  }
+
+  function moveuPonteiro(evento: PointerEvent<HTMLElement>): boolean {
+    // A remontagem pode gerar eventos de entrada sob um ponteiro que ficou parado.
+    return evento.pointerType === 'mouse' && (evento.movementX !== 0 || evento.movementY !== 0);
   }
 
   function aoSair(evento: PointerEvent<HTMLElement>) {
@@ -244,7 +252,7 @@ function LinhaCaso({
             className="francescato-caso-pessoa"
             data-paciente-id={paciente.id}
             onClick={() => aoAbrir(paciente)}
-            onPointerEnter={aoPassar}
+            onPointerMove={aoPassar}
             onPointerLeave={aoSair}
           >
             <span className="francescato-avatar" aria-hidden="true">
@@ -274,15 +282,18 @@ function LinhaCaso({
                     abrirPrevia();
                   }
                 }}
-                onPointerEnter={(evento) => {
-                  if (evento.pointerType === 'mouse') abrirPrevia();
+                onPointerMove={(evento) => {
+                  if (moveuPonteiro(evento)) abrirPrevia();
                 }}
                 onPointerLeave={aoSair}
                 onClick={(evento) => {
                   evento.preventDefault();
                   clearTimeout(fecharPrevia.current);
                   definirLeitura(leitura === 'fixa' ? null : 'fixa');
-                  if (leitura === 'previa' && evento.detail === 0) painelLeitura.current?.focus();
+                  if (leitura !== 'fixa' && evento.detail === 0) {
+                    if (painelLeitura.current) painelLeitura.current.focus();
+                    else focarNaAbertura.current = true;
+                  }
                 }}
               >
                 <Ellipsis size={16} aria-hidden="true" />
@@ -297,7 +308,19 @@ function LinhaCaso({
               collisionPadding={{ top: 12, right: 12, bottom: 76, left: 12 }}
               side="top"
               tabIndex={-1}
-              onOpenAutoFocus={(evento) => evento.preventDefault()}
+              onOpenAutoFocus={(evento) => {
+                evento.preventDefault();
+                if (focarNaAbertura.current) painelLeitura.current?.focus();
+                focarNaAbertura.current = false;
+              }}
+              onKeyDownCapture={(evento) => {
+                if (evento.key !== 'Tab') return;
+                // Retoma a ordem natural da linha antes da ação padrão de Tab ou Shift+Tab.
+                devolverFoco.current = true;
+                gatilho.current?.focus();
+                devolverFoco.current = false;
+                definirLeitura(null);
+              }}
               onEscapeKeyDown={() => {
                 devolverFoco.current = document.activeElement === painelLeitura.current;
               }}
@@ -337,7 +360,7 @@ function LinhaCaso({
           </Popover>
         </div>
       </td>
-      <td className="francescato-caso-motivo" onPointerEnter={aoPassar} onPointerLeave={aoSair}>
+      <td className="francescato-caso-motivo" onPointerMove={aoPassar} onPointerLeave={aoSair}>
         {sinal?.estado === 'atencao_operacional' && aoAbrirPendencias ? (
           <a
             className="francescato-caso-pendencias"
@@ -381,7 +404,7 @@ function LinhaCaso({
         >
           <span
             className="francescato-caso-recorte"
-            onPointerEnter={aoPassar}
+            onPointerMove={aoPassar}
             onPointerLeave={aoSair}
           >
             {nomeResponsavel}
