@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import ambientes from '../../config/ambientes.json' with { type: 'json' };
 import { responder } from '../../web/fixtures/despachante.js';
+import { servirComAberturaAntecipada } from './abertura-de-prova.js';
 import { conferirAxe } from './axe.js';
 
 /* Prova da fatia 10y (limpeza final, 2c): a tela de acesso, a saída, o aviso sem JavaScript,
@@ -88,6 +89,7 @@ test('acesso técnico aberto conserva o envio e o feedback em celular baixo', as
 test('Google aquece o DNS na intenção, preserva o fluxo e mede o retorno autorizado', async ({
   page,
 }) => {
+  await servirComAberturaAntecipada(page);
   await page.route('**/api/**', (rota) => {
     const dados = responder(rota.request().url());
     return dados ? rota.fulfill({ json: dados }) : rota.fulfill({ status: 503 });
@@ -132,7 +134,18 @@ test('Google aquece o DNS na intenção, preserva o fluxo e mede o retorno autor
     );
   });
   await botao.click();
-  await expect(page.locator('#revalidacao-status')).toBeVisible();
+  const forma = page.locator('#abertura-esqueleto');
+  const conteudo = page.locator('#conteudo');
+  const progresso = page.locator('#progresso-acesso');
+  await expect(forma).toBeVisible();
+  await expect(conteudo).toHaveAttribute('aria-busy', 'true');
+  await expect(progresso).toHaveText('Verificando seu acesso…');
+  await expect(progresso).toHaveAttribute('role', 'status');
+  await expect(progresso).toHaveCSS('width', '1px');
+  await expect(page.locator('[aria-busy="true"] #progresso-acesso')).toHaveCount(0);
+  await expect(page.locator('#revalidacao-status')).toBeHidden();
+  await expect(page.locator('#login-view')).toBeHidden();
+  await expect(page.locator('#patients-view')).toBeHidden();
   expect(await page.evaluate(() => sessionStorage.getItem('teste:marcas-antes-do-redirect'))).toBe(
     JSON.stringify(['ffcm:google:clique', 'ffcm:google:oauth-inicio']),
   );
@@ -142,10 +155,14 @@ test('Google aquece o DNS na intenção, preserva o fluxo e mede o retorno autor
         .filter(({ name }) => name.startsWith('ffcm:google:'))
         .map(({ name, detail }) => ({ name, detail })),
     );
-  const recebidas = await marcasDoRetorno();
-  expect(recebidas.map(({ name }) => name)).toEqual(['ffcm:google:callback-retorno']);
+  await expect
+    .poll(async () => (await marcasDoRetorno()).map(({ name }) => name))
+    .toEqual(['ffcm:google:callback-retorno']);
   liberarSessao();
   await expect(page.locator('#patients-view')).toBeVisible();
+  await expect(forma).toBeHidden();
+  await expect(page.locator('#conteudo[aria-busy]')).toHaveCount(0);
+  await expect(progresso).toBeEmpty();
   const marcas = await marcasDoRetorno();
   expect(marcas.map(({ name }) => name)).toEqual([
     'ffcm:google:callback-retorno',

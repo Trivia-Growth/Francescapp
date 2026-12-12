@@ -3,6 +3,7 @@ import { criarErroPublicoSemCampos } from '../../packages/contracts/src/erros.js
 import { envelope, id } from '../../web/fixtures/comum.js';
 import { responder } from '../../web/fixtures/despachante.js';
 import { sessaoAdministrador } from '../../web/fixtures/sessao.js';
+import { servirComAberturaAntecipada } from './abertura-de-prova.js';
 
 /* Leituras antecipadas da recarga (`anteciparAbertura` em web/main.ts; item 2 do plano de
  * otimização de 03/12/2026). Na recarga de uma aba que já confirmou a sessão da equipe, a
@@ -56,25 +57,6 @@ async function interceptar(
       : rota.fulfill({ status: 404, json: criarErroPublicoSemCampos('nao_encontrado', id(99, 9)) });
   });
   return pedidos;
-}
-
-/** O servidor compartilhado da prova serve o HTML sem a entrada antecipada do config web.
- * Insere a mesma entrada real depois da CSP, como web/vite.config.ts, só nestes cenários. */
-async function servirComAberturaAntecipada(page: Page) {
-  await page.route('**/web/index.html', async (rota) => {
-    const resposta = await rota.fetch({ maxRedirects: 0 });
-    const html = await resposta.text();
-    const csp = /<meta http-equiv="Content-Security-Policy"[^>]*>/;
-    expect(html).toMatch(csp);
-    await rota.fulfill({
-      response: resposta,
-      body: html.replace(
-        csp,
-        (meta) =>
-          `${meta}<script type="module" blocking="render" crossorigin src="/web/abertura.ts"></script>`,
-      ),
-    });
-  });
 }
 
 for (const [tela, width, height] of [
