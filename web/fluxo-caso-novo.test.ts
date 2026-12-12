@@ -127,14 +127,16 @@ const invalidos = () =>
   );
 
 describe('orientação ao Administrador', () => {
-  it('a lista vazia e o painel dizem que todos os campos são exigidos, sem prometer opcionais', async () => {
+  it('a lista vazia orienta a abertura e o modal indica o que preencher', async () => {
     await abrir();
     await vi.waitFor(() =>
       expect(el('lista-view').textContent).toContain(
         'Selecione Novo caso para fazer o primeiro cadastro.',
       ),
     );
-    expect(el('cadastro').textContent).toContain('Todos os campos são obrigatórios');
+    expect(el('cadastro').textContent).toContain(
+      'Preencha a identificação, pelo menos um contato, a situação e quem acompanha o caso.',
+    );
     expect(el('cadastro').textContent).not.toContain('opcional');
   });
 });
