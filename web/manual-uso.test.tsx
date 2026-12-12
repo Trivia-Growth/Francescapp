@@ -1,0 +1,110 @@
+// @vitest-environment jsdom
+import { cleanup, render } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, expect, it, vi } from 'vitest';
+import { CAPITULOS_MANUAL } from './manual-uso-conteudo.js';
+import { TelaRegrasAtendimento } from './regras-atendimento.js';
+import { definirTourDisponivel, eventoReabrirTour } from './tour-estado.js';
+
+afterEach(() => {
+  cleanup();
+  definirTourDisponivel(null);
+});
+
+it('encontra uma tarefa sem acentos, lê e segue vínculos internos sem perder os filtros', async () => {
+  const pessoa = userEvent.setup();
+  const consultar = vi.fn(async () => []);
+  const tela = render(<TelaRegrasAtendimento servico={{ consultar }} />);
+  await pessoa.click(tela.getByText('Manual de uso', { exact: true }));
+  const busca = await tela.findByRole('searchbox', { name: 'Buscar tarefa' });
+  const categoria = tela.getByRole('combobox', { name: 'Categoria' });
+  const perfil = tela.getByRole('combobox', { name: 'Quem usa' });
+  await pessoa.selectOptions(
+    categoria,
+    tela.getByRole<HTMLOptionElement>('option', { name: 'Administrar acessos e configuração' }),
+  );
+  await pessoa.selectOptions(
+    perfil,
+    tela.getByRole<HTMLOptionElement>('option', { name: 'Administração' }),
+  );
+  await pessoa.type(busca, 'CONFIGURACAO DO SISTEMA');
+  await pessoa.click(tela.getByRole('button', { name: 'Ajustar a Configuração do sistema' }));
+
+  const titulo = tela.getByRole('heading', { name: 'Ajustar a Configuração do sistema' });
+  expect(document.activeElement).toBe(titulo);
+  for (const nome of [
+    'Quando usar',
+    'Caminho no app',
+    'Passo a passo',
+    'Configuração',
+    'Como conferir',
+    'Dúvidas',
+  ]) {
+    expect(tela.getByRole('heading', { name: nome })).toBeTruthy();
+  }
+  await pessoa.click(tela.getByRole('button', { name: 'Preencher Anamnese, Saúde e Rotina' }));
+  expect(document.activeElement).toBe(
+    tela.getByRole('heading', { name: 'Preencher Anamnese, Saúde e Rotina' }),
+  );
+  await pessoa.click(tela.getByRole('button', { name: 'Voltar ao índice' }));
+  const buscaAoVoltar = tela.getByRole<HTMLInputElement>('searchbox', { name: 'Buscar tarefa' });
+  expect(buscaAoVoltar.value).toBe('CONFIGURACAO DO SISTEMA');
+  expect(document.activeElement).toBe(buscaAoVoltar);
+  expect(tela.getByRole<HTMLSelectElement>('combobox', { name: 'Quem usa' }).value).toBe(
+    'administracao',
+  );
+  expect(consultar).toHaveBeenCalledTimes(1);
+});
+
+it('filtra a ajuda da Família, dá saída para busca vazia e preserva regras, instalação e tour', async () => {
+  definirTourDisponivel('familia');
+  const pessoa = userEvent.setup();
+  const consultar = vi.fn(async () => [
+    {
+      chave: 'ffcm.regras.canais',
+      rotulo: 'Onde pedir ajuda',
+      valor: 'Use o canal fictício de suporte.',
+      atualizado_em: '2026-12-12T12:00:00Z',
+    },
+  ]);
+  const tela = render(<TelaRegrasAtendimento servico={{ consultar }} />);
+  await pessoa.click(tela.getByText('Manual de uso', { exact: true }));
+  await pessoa.selectOptions(
+    await tela.findByRole('combobox', { name: 'Quem usa' }),
+    tela.getByRole<HTMLOptionElement>('option', { name: 'Família' }),
+  );
+  expect(tela.getByRole('button', { name: 'Navegar no portal da família' })).toBeTruthy();
+  expect(
+    tela.queryByRole('button', { name: 'Cadastrar novo caso e conferir as etapas' }),
+  ).toBeNull();
+  const busca = tela.getByRole<HTMLInputElement>('searchbox', { name: 'Buscar tarefa' });
+  await pessoa.type(busca, 'nenhum verbete corresponde ao texto');
+  expect(tela.getByText(/Nenhuma tarefa encontrada/)).toBeTruthy();
+  await pessoa.click(tela.getByRole('button', { name: 'Limpar filtros' }));
+  expect(busca.value).toBe('');
+  expect(document.activeElement).toBe(busca);
+  expect(tela.getByText('Use o canal fictício de suporte.')).toBeTruthy();
+  expect(tela.getByRole('link', { name: 'Instalar o app' }).getAttribute('href')).toBe(
+    '#regras/instalar',
+  );
+  const reabrir = vi.fn();
+  window.addEventListener(eventoReabrirTour, reabrir, { once: true });
+  await pessoa.click(tela.getByRole('button', { name: 'Rever o tour' }));
+  expect(reabrir).toHaveBeenCalledTimes(1);
+  expect(consultar).toHaveBeenCalledTimes(1);
+});
+
+it('mantém IDs estáveis e vínculos dentro do catálogo de tarefas', () => {
+  const tarefas = CAPITULOS_MANUAL.flatMap(({ tarefas }) => tarefas);
+  const ids = new Set(tarefas.map(({ id }) => id));
+  expect(ids.size).toBe(tarefas.length);
+  for (const tarefa of tarefas) {
+    expect(tarefa.id).toMatch(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+    expect(tarefa.passos.length).toBeGreaterThan(0);
+    expect(tarefa.perfis.length).toBeGreaterThan(0);
+    for (const id of tarefa.relacionados ?? []) {
+      expect(id).not.toBe(tarefa.id);
+      expect(ids.has(id), id).toBe(true);
+    }
+  }
+});
