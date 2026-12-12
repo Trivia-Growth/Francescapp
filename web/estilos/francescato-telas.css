@@ -1210,8 +1210,8 @@
   column-gap: var(--espaco-1);
 }
 
-.francescato-caso-motivo .francescato-caso-com-ajuda {
-  flex-wrap: nowrap;
+.francescato-caso-motivo [data-estado="informacao_insuficiente"] > [data-tom] {
+  overflow-wrap: normal;
 }
 
 .francescato-caso-motivo [data-estado="atencao_operacional"] > [data-tom] {
