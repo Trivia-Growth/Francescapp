@@ -2,6 +2,9 @@ import { z } from 'zod';
 import { uuidSchema } from './comum.ts';
 import { campoCifradoSchema } from './rpc.ts';
 
+export const faixaEtariaAnamneseSchema = z.enum(['infantil', 'adolescente', 'adulto']);
+export type FaixaEtariaAnamnese = z.infer<typeof faixaEtariaAnamneseSchema>;
+
 const origemPreAnamneseSchema = z
   .object({
     relato_id: uuidSchema,
@@ -10,7 +13,7 @@ const origemPreAnamneseSchema = z
   .strict();
 
 /** Fonte e data são preservadas como fornecidas; validação ocorre na fronteira de entrada. */
-export type RespostaAnamnese =
+export type RespostaAnamnese = { sugestao_etaria?: true } & (
   | {
       campo: string;
       estado: 'informado';
@@ -20,7 +23,8 @@ export type RespostaAnamnese =
       origem_pre_anamnese?: z.infer<typeof origemPreAnamneseSchema>;
     }
   | { campo: string; estado: 'desconhecido' | 'nao_se_aplica'; fonte: string; data: string }
-  | { campo: string; estado: 'pendente' };
+  | { campo: string; estado: 'pendente' }
+);
 
 export type SecaoAnamnese = {
   id: string;
@@ -66,13 +70,18 @@ export function validarSecoesAnamnese(
       const campo = texto(resposta.campo);
       if (campos.has(campo)) return invalida();
       campos.add(campo);
+      const origemRoteiro =
+        resposta.sugestao_etaria === undefined
+          ? {}
+          : { sugestao_etaria: z.literal(true).parse(resposta.sugestao_etaria) };
       switch (resposta.estado) {
         case 'pendente':
-          return { campo, estado: 'pendente' };
+          return { campo, estado: 'pendente', ...origemRoteiro };
         case 'informado':
           return {
             campo,
             estado: 'informado',
+            ...origemRoteiro,
             valor: texto(resposta.valor),
             fonte: texto(resposta.fonte),
             data: data(resposta.data),
@@ -87,6 +96,7 @@ export function validarSecoesAnamnese(
           return {
             campo,
             estado: resposta.estado,
+            ...origemRoteiro,
             fonte: texto(resposta.fonte),
             data: data(resposta.data),
           };
@@ -144,6 +154,7 @@ export const respostaAnamnesePrivadaSchema = z.discriminatedUnion('ok', [
       ok: z.literal(true),
       repeticao: z.boolean(),
       pode_editar: z.boolean().optional(),
+      nascimento_cifrado: campoCifradoSchema.nullable().optional(),
       dados: z
         .object({
           registro_id: uuidSchema,
