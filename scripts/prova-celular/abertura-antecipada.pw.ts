@@ -1,7 +1,9 @@
 import { expect, type Page, test } from '@playwright/test';
+import { criarErroPublicoSemCampos } from '../../packages/contracts/src/erros.js';
 import { envelope, id } from '../../web/fixtures/comum.js';
 import { responder } from '../../web/fixtures/despachante.js';
 import { sessaoAdministrador } from '../../web/fixtures/sessao.js';
+import { servirComAberturaAntecipada } from './abertura-de-prova.mjs';
 
 /* Leituras antecipadas da recarga (`anteciparAbertura` em web/main.ts; item 2 do plano de
  * otimização de 03/12/2026). Na recarga de uma aba que já confirmou a sessão da equipe, a
@@ -34,23 +36,113 @@ async function recarregarComo(page: Page, modo: 'tecnica' | 'interno' | 'google'
 
 /** Intercepta a API: `/api/sessao` responde `sessao` depois de `ESPERA_SESSAO_MS`; o resto
  *  responde na hora com as fixtures. Devolve os pedidos, com o instante relativo à sessão. */
-async function interceptar(page: Page, sessao: { status: number; json: unknown }) {
+async function interceptar(
+  page: Page,
+  sessao: { status: number; json: unknown },
+  segurarSessao?: Promise<void>,
+) {
   const pedidos: { caminho: string; antesDaSessao: boolean }[] = [];
   let sessaoRespondida = false;
   await page.route('**/api/**', async (rota) => {
     const url = new URL(rota.request().url());
     pedidos.push({ caminho: url.pathname + url.search, antesDaSessao: !sessaoRespondida });
     if (url.pathname === '/api/sessao') {
-      await new Promise((resolver) => setTimeout(resolver, ESPERA_SESSAO_MS));
+      await (segurarSessao ?? new Promise((resolver) => setTimeout(resolver, ESPERA_SESSAO_MS)));
       sessaoRespondida = true;
       return rota.fulfill(sessao);
     }
     const corpo = responder(url.href);
     return corpo
       ? rota.fulfill({ json: corpo })
-      : rota.fulfill({ status: 404, json: { codigo: 'nao_encontrado' } });
+      : rota.fulfill({ status: 404, json: criarErroPublicoSemCampos('nao_encontrado', id(99, 9)) });
   });
   return pedidos;
+}
+
+for (const [tela, width, height] of [
+  ['celular', 390, 844],
+  ['desktop', 1440, 900],
+] as const) {
+  test(`#51 · ${tela}: primeira pintura neutra antes do pacote e da sessão`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await recarregarComo(page, 'tecnica', 'administrador');
+    await servirComAberturaAntecipada(page);
+    const pacote = Promise.withResolvers<void>();
+    const sessao = Promise.withResolvers<void>();
+    await page.route('**/web/main.ts', async (rota) => {
+      await pacote.promise;
+      await rota.continue();
+    });
+    const pedidos = await interceptar(
+      page,
+      { status: 200, json: responder('/api/sessao') },
+      sessao.promise,
+    );
+    const forma = page.locator('#abertura-esqueleto');
+    try {
+      await page.goto('/web/index.html#carteira', { waitUntil: 'commit' });
+      await expect(forma).toBeVisible({ timeout: 15_000 });
+      const progresso = page.locator('#progresso-acesso');
+      await expect(progresso).toHaveText('Verificando seu acesso…');
+      await expect(progresso).toHaveAttribute('role', 'status');
+      await expect(progresso).toHaveCSS('width', '1px');
+      await expect(page.locator('[aria-busy="true"] #progresso-acesso')).toHaveCount(0);
+      await expect(page.locator('#conteudo')).toHaveAttribute('aria-busy', 'true');
+      await expect
+        .poll(() => pedidos.filter(({ caminho }) => caminho === '/api/sessao').length)
+        .toBe(1);
+      await expect(page.locator('#login-view')).toBeHidden();
+      await expect(page.locator('#topo-acesso')).toBeHidden();
+      await expect(page.locator('#patients-view')).toBeHidden();
+      await expect(page.locator('#session-role')).toBeHidden();
+      await expect(page.getByText(NOME)).toHaveCount(0);
+      await expect
+        .poll(() => page.evaluate(() => performance.getEntriesByName('first-paint').length))
+        .toBe(1);
+      await testInfo.attach('abertura-pendente', {
+        body: await page.screenshot({ animations: 'disabled' }),
+        contentType: 'image/png',
+      });
+    } finally {
+      pacote.resolve();
+      sessao.resolve();
+    }
+    await expect(page.getByText(NOME).first()).toBeVisible({ timeout: 15_000 });
+    await expect(forma).toBeHidden();
+    await expect(page.locator('#progresso-acesso')).toBeEmpty();
+    await expect(page.locator('#login-view')).toBeHidden();
+    expect(pedidos.filter(({ caminho }) => caminho === '/api/sessao')).toHaveLength(1);
+    await testInfo.attach('medida-da-abertura', {
+      body: JSON.stringify(
+        await page.evaluate(() => ({
+          primeiraPinturaMs: performance.getEntriesByName('first-paint')[0]?.startTime,
+          respostaDaSessaoMs: (
+            performance.getEntriesByName(new URL('/api/sessao', location.origin).href)[0] as
+              | PerformanceResourceTiming
+              | undefined
+          )?.responseEnd,
+          carteiraObservadaMs: performance.now(),
+        })),
+      ),
+      contentType: 'application/json',
+    });
+  });
+
+  test(`#51 · ${tela}: sem sessão a entrada aparece sem consulta`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await servirComAberturaAntecipada(page);
+    const pedidos = await interceptar(page, { status: 200, json: responder('/api/sessao') });
+    // Aguarda também a montagem do módulo para pegar chamadas tardias, além da antecipada.
+    await page.goto('/web/index.html', { waitUntil: 'load' });
+    await expect(page.locator('#login-view')).toBeVisible();
+    await expect(page.locator('#abertura-esqueleto')).toBeHidden();
+    await expect(page.locator('#progresso-acesso')).toBeEmpty();
+    await expect(page.locator('#patients-view')).toBeHidden();
+    expect(pedidos.filter(({ caminho }) => caminho === '/api/sessao')).toHaveLength(0);
+  });
 }
 
 test('a carteira sai junto com a sessão e só aparece depois dela', async ({ page }) => {
@@ -67,7 +159,7 @@ test('sessão expirada: a antecipada é descartada e nada é pintado', async ({ 
   await recarregarComo(page, 'tecnica', 'administrador');
   const pedidos = await interceptar(page, {
     status: 401,
-    json: { codigo: 'nao_autenticado', request_id: id(99, 1) },
+    json: criarErroPublicoSemCampos('nao_autenticado', id(99, 1)),
   });
   await page.goto('/web/index.html#carteira');
   await expect(page.locator('#login-view')).toBeVisible();
