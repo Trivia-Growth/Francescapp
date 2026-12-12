@@ -52,12 +52,12 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { createPortal } from 'react-dom';
+import assinatura from './assets/francescato-assinatura-branca.png';
 import { TelaAvisos, type ServicoAvisos } from './avisos.js';
 import { useTravaRolagem } from './componentes/ui/trava-rolagem.js';
 import { hashFicha, lerRotaFicha } from './ficha-paciente.js';
 import { abaDaRotaFinanceira, assinarRota, destinosFinanceiro } from './navegacao-financeiro.js';
 
-const assinatura = '/convite-familiar/assets/francescato-assinatura.jpg';
 const destinos = {
   home: { id: 'home', hash: '#home', rotulo: 'Seu dia', Icone: House },
   agenda: { id: 'agenda', hash: '#agenda', rotulo: 'Agenda', Icone: CalendarDays },
@@ -187,8 +187,8 @@ function Marca() {
     <img
       className="casca-assinatura"
       src={assinatura}
-      width={1280}
-      height={1280}
+      width={1980}
+      height={575}
       alt="Francescato Family Case Management"
       onError={() => definirFalhou(true)}
     />
