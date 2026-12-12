@@ -66,7 +66,7 @@ it.each([390, 1440])(
     const marca = (largura === 390 ? within(topo) : screen).getByRole('img', {
       name: 'Francescato Family Case Management',
     });
-    expect(marca.getAttribute('src')).toBe('/convite-familiar/assets/francescato-assinatura.jpg');
+    expect(marca.getAttribute('src')).toMatch(/\/francescato-assinatura-branca\.png$/);
     expect(topo.id).toBe('titulo-casca');
     topo.focus();
     expect(document.activeElement).toBe(topo);
