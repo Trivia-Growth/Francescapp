@@ -104,6 +104,9 @@ function medir(alvo: Locator) {
       left,
       top,
       fonte: estilo.fontSize,
+      peso: estilo.fontWeight,
+      cor: estilo.color,
+      redimensionamento: estilo.resize,
       entrelinha: estilo.lineHeight,
       padding: estilo.padding,
       raio: estilo.borderRadius,
@@ -158,6 +161,9 @@ for (const largura of [390, 1440]) {
     const campo = linha.getByRole('textbox', { name: roteiro });
     await expect(campo).toBeVisible();
     await expect.poll(async () => (await medir(campo)).height).toBeGreaterThanOrEqual(120);
+    await expect(campo).toHaveCSS('font-size', '14px');
+    await expect(campo).toHaveCSS('font-weight', '400');
+    await expect(campo).toHaveCSS('resize', 'vertical');
     await page.evaluate(() => document.fonts.ready);
     await caber(page);
     const botao = linha.getByRole('button', { name: 'Salvar', exact: true });
@@ -202,6 +208,18 @@ for (const largura of [390, 1440]) {
         JSON.stringify({ ...viewport, medidas }, null, 2),
       );
       await page.screenshot({ path: join(capturas, `configuracao-${largura}.png`) });
+      await campo.evaluate((elemento) => elemento.scrollIntoView({ block: 'center' }));
+      await page.screenshot({ path: join(capturas, `roteiro-14-${largura}.png`) });
+      // A/B no mesmo campo e com o mesmo conteúdo, usando o token anterior como referência.
+      await campo.evaluate((elemento: HTMLElement) => {
+        elemento.style.fontSize = 'var(--text-corpo)';
+      });
+      await expect(campo).toHaveCSS('font-size', '16px');
+      await page.screenshot({ path: join(capturas, `roteiro-16-${largura}.png`) });
+      await campo.evaluate((elemento: HTMLElement) => {
+        elemento.style.removeProperty('font-size');
+        window.scrollTo(0, 0);
+      });
     }
 
     await page.goto('/web/index.html#carteira');
@@ -311,3 +329,23 @@ for (const largura of [390, 1440]) {
     }
   });
 }
+
+test.describe('roteiro em tela de toque', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+  test('mantém fonte de digitação do Sistema e permite ler linha longa', async ({ page }) => {
+    await page.goto('/web/index.html#administracao/configuracao');
+    const campo = page.getByRole('textbox', { name: roteiro });
+    await expect(campo).toBeVisible();
+    expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
+    await expect(campo).toHaveCSS('font-size', '16px');
+    await expect(campo).toHaveCSS('font-weight', '400');
+    await expect.poll(async () => (await medir(campo)).height).toBeGreaterThanOrEqual(120);
+    const linhaLonga = `Identificação e contexto :: ${'Descrição fictícia com detalhes de rotina e rede de apoio. '.repeat(9)}`;
+    await campo.fill(linhaLonga);
+    await expect(campo).toHaveValue(linhaLonga);
+    expect(await campo.evaluate((elemento) => elemento.scrollWidth <= elemento.clientWidth)).toBe(
+      true,
+    );
+    await caber(page);
+  });
+});

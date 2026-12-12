@@ -493,6 +493,17 @@
   padding-block: var(--spacing-sistema-2);
 }
 
+textarea#configuracao-ffcm-anamnese-roteiro {
+  font-weight: var(--text-corpo--font-weight);
+}
+
+/* O tamanho de digitação do Sistema continua valendo no toque. */
+@media (pointer: fine) {
+  textarea#configuracao-ffcm-anamnese-roteiro {
+    font-size: var(--text-controle);
+  }
+}
+
 .configuracao-controle-curto {
   max-width: 12rem;
 }
