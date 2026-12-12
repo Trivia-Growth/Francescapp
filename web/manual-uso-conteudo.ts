@@ -346,7 +346,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
           {
             pergunta: 'Onde leio o motivo e o foco atual?',
             resposta:
-              'O motivo vem de Demanda na Anamnese ou, se esse campo não estiver informado, de O que trouxe a família quando houver resposta. O foco usa a primeira resposta informada de Síntese e prioridades, na ordem Prioridades, Objetivos e Necessidades. Se nenhuma estiver informada, pode mostrar o primeiro objetivo em andamento da consulta autorizada ao Plano de cuidado.',
+              'O motivo vem de Demanda na Anamnese ou, se esse campo não estiver informado, de O que trouxe a família quando esse campo estiver informado. O foco usa a primeira resposta informada de Síntese e prioridades, na ordem Prioridades, Objetivos e Necessidades. Se nenhuma estiver informada, pode mostrar o primeiro objetivo em andamento da consulta autorizada ao Plano de cuidado.',
           },
           {
             pergunta: 'Por que o motivo ou o foco está indisponível?',
@@ -700,7 +700,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
           'Casos › caso › Pendências. Na Visão, confira Pendências e próxima revisão e Etapa atual.',
         passos: [
           'Leia o motivo da pendência, o responsável e o prazo. Abra a seção de origem antes de marcar como tratada.',
-          'Em Casos, a etiqueta Frequência a combinar indica que ainda falta combinar de quanto em quanto tempo atualizar o caso. Abra a ajuda Frequência de atualização ao lado da etiqueta para entender o aviso.',
+          'Em Casos, a etiqueta Frequência a combinar indica que ainda falta combinar de quanto em quanto tempo atualizar o caso. Abra a ajuda Frequência de atualização junto da etiqueta para entender o aviso.',
           'Em Pendências na ficha, ajuste periodicidade, próxima revisão e avisos ou prazos de encaminhamento quando sua conta oferecer essas ações.',
           'Use a ação de etapa na Visão se o acompanhamento mudou de fase. Consulte o histórico quando precisar entender uma passagem.',
         ],
