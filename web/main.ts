@@ -4206,10 +4206,26 @@ function marcarEntradaFamiliar(): void {
   );
 }
 
-/** A forma da casca de `abertura.ts` vale só até a primeira decisão desta aba: casca com a
- *  sessão confirmada ou tela de entrada. */
+/** A retomada usa a mesma forma neutra que abertura.ts, sem remontar a casca protegida. */
+function iniciarEsperaDeAcesso(): void {
+  const { dataset } = document.documentElement;
+  if (!dataset.abertura) {
+    let recolhida = false;
+    try {
+      recolhida = localStorage.getItem('navegacao-recolhida') === 'sim';
+    } catch {
+      /* A forma larga é o padrão quando a preferência não está disponível. */
+    }
+    dataset.abertura = recolhida ? 'sessao-recolhida' : 'sessao';
+  }
+  elemento('conteudo').setAttribute('aria-busy', 'true');
+  revalidacaoStatus.hidden = true;
+  revalidacaoStatus.textContent = '';
+}
+
 function encerrarAbertura(): void {
   delete document.documentElement.dataset.abertura;
+  elemento('conteudo').removeAttribute('aria-busy');
 }
 
 function mostrarAcesso(mensagem = '', tom: 'error' | 'success' | 'neutral' = 'neutral') {
@@ -7021,6 +7037,8 @@ async function sair(): Promise<void> {
 }
 
 function aguardarRevalidacao(mensagem: string, podeVoltar = true): void {
+  encerrarAbertura();
+  revalidacaoStatus.hidden = false;
   aviso('revalidacao-status', mensagem, 'error');
   voltarDaRevalidacao.hidden = !podeVoltar;
   acoesRevalidacao.hidden = false;
@@ -7102,7 +7120,7 @@ async function revalidarAcesso(): Promise<void> {
   }
   verificandoSessao = true;
   acoesRevalidacao.hidden = true;
-  aviso('revalidacao-status', 'Verificando seu acesso…');
+  iniciarEsperaDeAcesso();
   let versao = revisao;
   try {
     let atual: Sessao;
@@ -7207,8 +7225,7 @@ async function revalidarAcesso(): Promise<void> {
     }
     if (versao !== revisao) return;
     if (versao === revisao && sessao && !document.hidden && !revalidacaoPendente) {
-      revalidacaoStatus.textContent = '';
-      revalidacaoStatus.hidden = true;
+      encerrarAbertura();
       acoesRevalidacao.hidden = true;
       suspenderLeituraDaVisao(false);
       patientsView.hidden = false;
@@ -7472,7 +7489,7 @@ document.addEventListener('visibilitychange', () => {
     if (fichaView.contains(document.activeElement)) focoAposLoginOculto = true;
     patientsView.hidden = true;
     casca.atualizarNavegacao({ visivel: false });
-    revalidacaoStatus.hidden = false;
+    iniciarEsperaDeAcesso();
     acoesRevalidacao.hidden = true;
     if (document.hidden) {
       fecharAgendaOperacao();
@@ -7564,7 +7581,7 @@ async function restaurarSessao(): Promise<void> {
   loginOcupado = true;
   loginFields.disabled = true;
   loginView.hidden = true;
-  revalidacaoStatus.hidden = false;
+  if (document.documentElement.dataset.abertura || api.sessaoPresumida()) iniciarEsperaDeAcesso();
   try {
     const confirmando = api.consultarSessao();
     // A resposta da sessão determina a audiência dos dados: as leituras antecipadas só são

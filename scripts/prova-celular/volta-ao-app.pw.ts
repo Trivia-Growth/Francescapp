@@ -55,13 +55,15 @@ async function montarApi(page: Page, respostas: Record<string, () => Resposta>) 
 }
 
 async function visibilidade(page: Page, oculta: boolean) {
-  await page.evaluate((oculta) => {
+  return page.evaluate((oculta) => {
+    const inicio = performance.now();
     Object.defineProperty(document, 'hidden', { configurable: true, get: () => oculta });
     Object.defineProperty(document, 'visibilityState', {
       configurable: true,
       get: () => (oculta ? 'hidden' : 'visible'),
     });
     document.dispatchEvent(new Event('visibilitychange'));
+    return inicio;
   }, oculta);
 }
 
@@ -77,32 +79,81 @@ async function entrarComoTecnica(page: Page) {
 const nomeNaTela = (page: Page, nome: string) =>
   page.locator('#patients-view').getByText(nome).first();
 
-test('volta em menos de 60 s: reexibe o guardado só depois da sessão confirmada', async ({
-  page,
-}) => {
-  await entrarComoTecnica(page);
-  const api = await montarApi(page, {});
-  await page.goto('/web/index.html#carteira');
-  // Primeira carga: a VM compartilhada pode estar carregada.
-  await expect(nomeNaTela(page, NOME_A)).toBeVisible({ timeout: 15_000 });
-  await visibilidade(page, true);
-  await expect(page.locator('#patients-view')).toBeHidden();
+const TELAS = [
+  ['celular', 390, 844],
+  ['desktop', 1440, 900],
+] as const;
 
-  api.segurar('/api/sessao');
-  api.segurar('/api/pacientes');
-  const antes = api.pedidos.length;
-  await visibilidade(page, false);
-  await expect.poll(() => api.pedidos.slice(antes)).toContain('/api/sessao');
-  await page.waitForTimeout(300);
+async function conferirEsperaNeutra(page: Page) {
+  await Promise.all([
+    expect.soft(page.locator('#abertura-esqueleto')).toBeVisible({ timeout: 1_000 }),
+    expect.soft(page.locator('#revalidacao-status')).toBeHidden({ timeout: 1_000 }),
+    expect.soft(page.locator('#conteudo')).toHaveAttribute('aria-busy', 'true', { timeout: 1_000 }),
+    expect.soft(page.locator('#topo-acesso')).toBeHidden({ timeout: 1_000 }),
+  ]);
+  await expect(page.locator('#login-view')).toBeHidden();
   await expect(page.locator('#patients-view')).toBeHidden();
+  await expect(page.locator('#session-role')).toBeHidden();
   await expect(page.getByText(NOME_A)).toHaveCount(0);
+}
 
-  api.liberar('/api/sessao');
-  // O guardado aparece com a releitura ainda segurada.
-  await expect(nomeNaTela(page, NOME_A)).toBeVisible();
-  expect(api.pedidos.slice(antes)).toContain('/api/pacientes');
-  api.liberar('/api/pacientes');
-});
+for (const [tela, width, height] of TELAS) {
+  test(`#51 · ${tela}: volta recente reexibe o guardado só depois da sessão`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await entrarComoTecnica(page);
+    const api = await montarApi(page, {});
+    await page.goto('/web/index.html#carteira');
+    await expect(nomeNaTela(page, NOME_A)).toBeVisible({ timeout: 15_000 });
+    await visibilidade(page, true);
+    await expect(page.locator('#patients-view')).toBeHidden();
+
+    api.segurar('/api/sessao');
+    api.segurar('/api/pacientes');
+    const antes = api.pedidos.length;
+    const inicioDaRetomada = performance.now();
+    const inicio = await visibilidade(page, false);
+    const pedidosNaVolta = () => api.pedidos.slice(antes);
+    await expect.poll(pedidosNaVolta).toContain('/api/sessao');
+    const espera = await page.evaluate(
+      (inicio) => ({
+        amostraMs: performance.now() - inicio,
+        formaExibida: document.getElementById('abertura-esqueleto')?.checkVisibility(),
+        avisoExibido: document.getElementById('revalidacao-status')?.checkVisibility(),
+      }),
+      inicio,
+    );
+    let liberacao = inicioDaRetomada;
+    try {
+      await testInfo.attach('retomada-pendente', {
+        body: await page.screenshot({ animations: 'disabled' }),
+        contentType: 'image/png',
+      });
+      await conferirEsperaNeutra(page);
+    } finally {
+      liberacao = performance.now();
+      api.liberar('/api/sessao');
+    }
+    // O guardado reaparece com a releitura ainda retida.
+    await expect(nomeNaTela(page, NOME_A)).toBeVisible();
+    const tempos = {
+      esperaImpostaMs: liberacao - inicioDaRetomada,
+      liberacaoAteCarteiraMs: performance.now() - liberacao,
+    };
+    expect(pedidosNaVolta()).toContain('/api/pacientes');
+    api.liberar('/api/pacientes');
+    await expect(page.locator('#abertura-esqueleto')).toBeHidden();
+    await expect(page.locator('#conteudo')).not.toHaveAttribute('aria-busy', 'true');
+    const consultas = pedidosNaVolta().filter((pedido) => pedido === '/api/sessao').length;
+    expect(consultas).toBe(1);
+    await testInfo.attach('medida-da-retomada', {
+      body: JSON.stringify({ ...espera, ...tempos, consultas }),
+      contentType: 'application/json',
+    });
+  });
+}
 
 /** Resumo de "Seu dia" da semana corrente (segunda a segunda, em São Paulo). O resumo não tem
  *  limite de idade na exibição: só o descarte da volta o impede de reaparecer depois de 60 s. */
@@ -170,69 +221,125 @@ test('volta depois de 60 s: o guardado foi descartado e a tela espera a releitur
   await expect(total).toBeVisible();
 });
 
-test('sessão expirada ao voltar: acesso, nada pintado', async ({ page }) => {
+for (const [tela, width, height] of TELAS) {
+  for (const [cenario, status, codigo, mensagem] of [
+    ['sessão expirada ou encerrada', 401, 'nao_autenticado', /Seu acesso foi encerrado/],
+    ['acesso revogado', 403, 'sem_permissao', /Entre com uma conta autorizada/],
+  ] as const) {
+    test(`#51 · ${tela}: ${cenario} ao voltar`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await entrarComoTecnica(page);
+      let recusada = false;
+      const api = await montarApi(page, {
+        '/api/sessao': () =>
+          recusada
+            ? { status, json: { codigo, request_id: id(99, 1) } }
+            : { json: envelope(sessaoAdministrador) },
+      });
+      await page.goto('/web/index.html#carteira');
+      await expect(nomeNaTela(page, NOME_A)).toBeVisible({ timeout: 15_000 });
+      await visibilidade(page, true);
+      recusada = true;
+      api.segurar('/api/sessao');
+      await visibilidade(page, false);
+      try {
+        await conferirEsperaNeutra(page);
+      } finally {
+        api.liberar('/api/sessao');
+      }
+      await expect(page.locator('#login-view')).toBeVisible();
+      await expect(page.locator('#login-feedback')).toHaveText(mensagem);
+      await expect(page.locator('#abertura-esqueleto')).toBeHidden();
+      await expect(page.getByText(NOME_A)).toHaveCount(0);
+      await expect(page.locator('#patients-view')).toBeHidden();
+    });
+  }
+
+  test(`#51 · ${tela}: a próxima conta não vê o guardado da anterior`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await entrarComoTecnica(page);
+    const contaB = {
+      ...sessaoAdministrador,
+      session_id: id(98, 1),
+      usuario: { ...sessaoAdministrador.usuario, id: id(98, 2) },
+    };
+    let sessaoAtual: unknown = sessaoAdministrador;
+    const listaB = {
+      itens: [{ ...pacientes.itens[1], id: id(97, 1), nome: NOME_B }],
+      proximo_cursor: null,
+    };
+    const api = await montarApi(page, {
+      '/api/sessao': () => ({ json: envelope(sessaoAtual) }),
+      '/api/auth/tecnica': () => ({ json: envelope(contaB) }),
+      '/api/pacientes': () =>
+        sessaoAtual === contaB ? { json: envelope(listaB) } : { json: envelope(pacientes) },
+    });
+    await page.goto('/web/index.html#carteira');
+    // Primeira carga: a VM compartilhada pode estar carregada.
+    await expect(nomeNaTela(page, NOME_A)).toBeVisible({ timeout: 15_000 });
+    await visibilidade(page, true);
+    // Noutra aba, a pessoa saiu e entrou com outra conta: o cookie agora é da conta B.
+    sessaoAtual = contaB;
+    api.segurar('/api/sessao');
+    await visibilidade(page, false);
+    try {
+      await conferirEsperaNeutra(page);
+    } finally {
+      api.liberar('/api/sessao');
+    }
+    await expect(page.locator('#login-view')).toBeVisible();
+    await expect(page.locator('#abertura-esqueleto')).toBeHidden();
+    await expect(page.getByText(NOME_A)).toHaveCount(0);
+
+    // A conta B entra nesta aba; a lista dela fica segurada: nada da conta A pode aparecer.
+    api.segurar('/api/pacientes');
+    await page.locator('#acesso-tecnico > summary').click();
+    await page.locator('#email').fill('tecnica@example.test');
+    await page.locator('#password').fill('senha-ficticia');
+    await page.locator('#login-form').evaluate((form) => (form as HTMLFormElement).requestSubmit());
+    await expect(page.locator('#patients-view')).toBeVisible();
+    await page.waitForTimeout(300);
+    await expect(page.getByText(NOME_A)).toHaveCount(0);
+    api.liberar('/api/pacientes');
+    await expect(nomeNaTela(page, NOME_B)).toBeVisible();
+    await expect(page.getByText(NOME_A)).toHaveCount(0);
+  });
+}
+
+test('#51 · a retomada inconclusiva oferece nova tentativa', async ({ page }) => {
   await entrarComoTecnica(page);
-  let expirada = false;
-  await montarApi(page, {
+  let indisponivel = false;
+  const api = await montarApi(page, {
     '/api/sessao': () =>
-      expirada
-        ? { status: 401, json: { codigo: 'nao_autenticado', request_id: id(99, 1) } }
+      indisponivel
+        ? { status: 503, json: { codigo: 'servico_indisponivel', request_id: id(99, 1) } }
         : { json: envelope(sessaoAdministrador) },
   });
   await page.goto('/web/index.html#carteira');
-  // Primeira carga: a VM compartilhada pode estar carregada.
   await expect(nomeNaTela(page, NOME_A)).toBeVisible({ timeout: 15_000 });
   await visibilidade(page, true);
-  expirada = true;
+  indisponivel = true;
   await visibilidade(page, false);
-  await expect(page.locator('#login-view')).toBeVisible();
-  await page.waitForTimeout(300);
-  await expect(page.getByText(NOME_A)).toHaveCount(0);
-  await expect(page.locator('#patients-view')).toBeHidden();
-});
 
-test('troca de conta ao voltar: a conta seguinte nunca vê o guardado da anterior', async ({
-  page,
-}) => {
-  await entrarComoTecnica(page);
-  const contaB = {
-    ...sessaoAdministrador,
-    session_id: id(98, 1),
-    usuario: { ...sessaoAdministrador.usuario, id: id(98, 2) },
-  };
-  let sessaoAtual: unknown = sessaoAdministrador;
-  const listaB = {
-    itens: [{ ...pacientes.itens[1], id: id(97, 1), nome: NOME_B }],
-    proximo_cursor: null,
-  };
-  const api = await montarApi(page, {
-    '/api/sessao': () => ({ json: envelope(sessaoAtual) }),
-    '/api/auth/tecnica': () => ({ json: envelope(contaB) }),
-    '/api/pacientes': () =>
-      sessaoAtual === contaB ? { json: envelope(listaB) } : { json: envelope(pacientes) },
-  });
-  await page.goto('/web/index.html#carteira');
-  // Primeira carga: a VM compartilhada pode estar carregada.
-  await expect(nomeNaTela(page, NOME_A)).toBeVisible({ timeout: 15_000 });
-  await visibilidade(page, true);
-  // Noutra aba, a pessoa saiu e entrou com outra conta: o cookie agora é da conta B.
-  sessaoAtual = contaB;
-  await visibilidade(page, false);
-  await expect(page.locator('#login-view')).toBeVisible();
-  await expect(page.getByText(NOME_A)).toHaveCount(0);
+  const status = page.locator('#revalidacao-status');
+  const tentar = page
+    .locator('#revalidacao-status + div')
+    .getByRole('button', { name: 'Tentar novamente', exact: true });
+  await expect(status).toBeVisible();
+  await expect(status).toHaveText('Não foi possível confirmar a sessão.');
+  await expect(tentar).toBeFocused();
+  await expect(page.locator('#abertura-esqueleto')).toBeHidden();
 
-  // A conta B entra nesta aba; a lista dela fica segurada: nada da conta A pode aparecer.
-  api.segurar('/api/pacientes');
-  await page.locator('#acesso-tecnico > summary').click();
-  await page.locator('#email').fill('tecnica@example.test');
-  await page.locator('#password').fill('senha-ficticia');
-  await page.locator('#login-form').evaluate((form) => (form as HTMLFormElement).requestSubmit());
-  await expect(page.locator('#patients-view')).toBeVisible();
-  await page.waitForTimeout(300);
-  await expect(page.getByText(NOME_A)).toHaveCount(0);
-  api.liberar('/api/pacientes');
-  await expect(nomeNaTela(page, NOME_B)).toBeVisible();
-  await expect(page.getByText(NOME_A)).toHaveCount(0);
+  indisponivel = false;
+  api.segurar('/api/sessao');
+  try {
+    await tentar.click();
+    await conferirEsperaNeutra(page);
+  } finally {
+    api.liberar('/api/sessao');
+  }
+  await expect(nomeNaTela(page, NOME_A)).toBeVisible();
+  await expect(tentar).toBeHidden();
 });
 
 const sessaoFamilia = {
