@@ -1,4 +1,8 @@
 import {
+  faixaEtariaAnamneseSchema,
+  type FaixaEtariaAnamnese,
+} from '../packages/contracts/src/anamnese.js';
+import {
   caminhoAvisosAparelho,
   type EstadoAvisosAparelho,
   estadoAvisosAparelhoSchema,
@@ -2084,21 +2088,25 @@ export class ClienteFFCM {
     return this.#enviar('consultarAnamnese', {}, { protegido: true, pacienteId, sinal });
   }
 
-  async consultarAnamneseParaFicha(pacienteId: string) {
+  async consultarAnamneseParaFicha(pacienteId: string, sinal?: AbortSignal) {
     // Resposta legada só autoriza a leitura quando o próprio vínculo já foi provado.
     let podeEditar = true;
+    let faixa: FaixaEtariaAnamnese | null = null;
     const dados = await this.#enviar(
       'consultarAnamnese',
       {},
       {
         protegido: true,
         pacienteId,
+        sinal,
         aoLerMetadados: (headers) => {
           podeEditar = headers.get('x-ffcm-anamnese-edicao') !== 'false';
+          const lida = faixaEtariaAnamneseSchema.safeParse(headers.get('x-ffcm-anamnese-faixa'));
+          faixa = lida.success ? lida.data : null;
         },
       },
     );
-    return { dados, podeEditar };
+    return { dados, podeEditar, faixa };
   }
 
   consultarHistoricoAnamnese(pacienteId: string, antesVersao?: number) {

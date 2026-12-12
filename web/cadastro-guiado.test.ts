@@ -1,4 +1,4 @@
-import { lerRoteiroAnamnese } from './anamnese.js';
+import { lerRoteiroAnamnese } from '../packages/contracts/src/roteiro-anamnese.js';
 import { describe, expect, it } from 'vitest';
 import type { DocumentoCaso } from '../packages/contracts/src/documento-caso.js';
 import {
@@ -123,7 +123,7 @@ it('abre apenas os passos conhecidos pelo endereço canônico da ficha', () => {
 });
 
 it('pede os mínimos da Síntese em catálogos antigos e não conta identificação sem confirmação', () => {
-  const roteiro = lerRoteiroAnamnese(roteiroConfiguradoDoGuia(['Motivo e expectativa :: Demanda']));
+  const roteiro = roteiroConfiguradoDoGuia(lerRoteiroAnamnese(['Motivo e expectativa :: Demanda']));
   const parcial = {
     id: 'Síntese e prioridades',
     camposEsperados: ['Potencialidades'],
@@ -141,4 +141,69 @@ it('pede os mínimos da Síntese em catálogos antigos e não conta identificaç
     concluidos: 0,
     passos: { identificacao: 'indisponivel', sintese: 'pendente' },
   });
+});
+
+it('exige campos vigentes e avulsos, preservando pendência etária da versão anterior fora da contagem', () => {
+  const roteiro = lerRoteiroAnamnese(['adolescente | Funcionalidade :: Escola'], 'adolescente');
+  const estado = (avulso: boolean) =>
+    progressoCadastro({
+      roteiro,
+      anamnese: {
+        versao: 2,
+        secoes: [
+          {
+            id: 'Funcionalidade',
+            camposEsperados: ['Trabalho', 'Escola', 'Outra pergunta'],
+            respostas: [
+              { campo: 'Trabalho', estado: 'pendente', sugestao_etaria: true },
+              { campo: 'Escola', estado: 'desconhecido', fonte: 'Equipe', data: '2026-01-01' },
+              avulso
+                ? {
+                    campo: 'Outra pergunta',
+                    estado: 'desconhecido',
+                    fonte: 'Equipe',
+                    data: '2026-01-01',
+                  }
+                : { campo: 'Outra pergunta', estado: 'pendente' },
+            ],
+          },
+        ],
+      },
+    }).passos.funcionalidade;
+  expect(estado(false)).toBe('pendente');
+  expect(estado(true)).toBe('concluido');
+});
+
+it('exige o mínimo Quem encaminhou sem marca de esperado e conclui o passo quando respondido', () => {
+  const roteiro = roteiroConfiguradoDoGuia(
+    lerRoteiroAnamnese(
+      ['Identificação e contexto :: Demanda', 'adolescente | Funcionalidade :: Escola'],
+      'adolescente',
+    ),
+  );
+  const informante = { estado: 'desconhecido', fonte: 'Equipe', data: '2026-01-01' } as const;
+  const estado = (pendente: boolean) =>
+    progressoCadastro({
+      roteiro,
+      anamnese: {
+        versao: 1,
+        secoes: [
+          {
+            id: 'Identificação e contexto',
+            camposEsperados: ['Demanda'],
+            respostas: [
+              { campo: 'Demanda', ...informante },
+              {
+                campo: 'Quem encaminhou',
+                sugestao_etaria: true,
+                ...(pendente ? { estado: 'pendente' as const } : informante),
+              },
+              { campo: 'Avulso opcional', estado: 'pendente' },
+            ],
+          },
+        ],
+      },
+    }).passos.historia;
+  expect(estado(true)).toBe('pendente');
+  expect(estado(false)).toBe('concluido');
 });

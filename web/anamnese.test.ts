@@ -2,7 +2,8 @@
 import { render } from '@testing-library/react';
 import { createElement, type ComponentProps } from 'react';
 import { it, expect, vi } from 'vitest';
-import { lerRoteiroAnamnese, TelaAnamnese } from './anamnese.js';
+import { TelaAnamnese } from './anamnese.js';
+import { lerRoteiroAnamnese } from '../packages/contracts/src/roteiro-anamnese.js';
 import { FalhaApi } from './api.js';
 
 function montarAnamnese(
@@ -556,4 +557,162 @@ it('salva o passo de História preservando as respostas gravadas da Síntese', a
       respostaSintese,
     ],
   });
+});
+
+it('no guia, troca sugestões pela faixa atual e mantém respostas de uma faixa anterior', async () => {
+  const raiz = document.createElement('div');
+  render(
+    createElement(TelaAnamnese, {
+      pacienteId: 'paciente',
+      passoCadastro: 'funcionalidade',
+      roteiroSugerido: [
+        'Funcionalidade :: Rotina',
+        'adolescente | Funcionalidade :: Preferências de estudo',
+        'infantil | Funcionalidade :: Brincadeira',
+      ],
+      servico: {
+        consultarAnamneseParaFicha: vi.fn().mockResolvedValue({
+          podeEditar: true,
+          faixa: 'adolescente',
+          dados: {
+            versao: 3,
+            secoes: [
+              {
+                id: 'Funcionalidade',
+                camposEsperados: ['Brincadeira'],
+                respostas: [
+                  {
+                    campo: 'Brincadeira',
+                    estado: 'informado',
+                    valor: 'Resposta preservada',
+                    fonte: 'Informante fictício',
+                    data: '2026-01-01',
+                  },
+                ],
+              },
+            ],
+          },
+        }),
+        salvarAnamnese: vi.fn(),
+      },
+      historicoHabilitado: false,
+      acessoPerdido: vi.fn(),
+      alteracaoPendente: vi.fn(),
+    }),
+    { container: raiz },
+  );
+  await vi.waitFor(() => expect(raiz.textContent).toContain('Preferências de estudo'));
+  expect(raiz.textContent).toContain('Funcionalidade — Rotina');
+  expect(raiz.querySelector('textarea')?.value).toBe('Resposta preservada');
+  expect(raiz.textContent?.match(/Funcionalidade — Brincadeira/g)).toHaveLength(2);
+});
+
+it('usa o roteiro comum e avisa quando o nascimento está indisponível', async () => {
+  const raiz = document.createElement('div');
+  montarAnamnese(
+    raiz,
+    'paciente',
+    {
+      consultarAnamneseParaFicha: vi
+        .fn()
+        .mockResolvedValue({ dados: null, podeEditar: true, faixa: null }),
+      salvarAnamnese: vi.fn(),
+    },
+    vi.fn(),
+    () => {},
+    false,
+    ['Funcionalidade :: Rotina', 'adulto | Funcionalidade :: Trabalho'],
+  );
+  await vi.waitFor(() => expect(raiz.textContent).toContain('Nascimento indisponível'));
+  expect(raiz.textContent).toContain('Funcionalidade — Rotina');
+  expect(raiz.textContent).not.toContain('Trabalho');
+});
+
+it('usa o padrão da faixa com catálogo ativo sem uma substituição válida', () => {
+  const padrao = {
+    secao: 'Funcionalidade',
+    campo: 'Trabalho e participação social',
+    sugestao_etaria: true,
+  };
+  expect(lerRoteiroAnamnese(['infantil | Funcionalidade :: Brincadeira'], 'adulto')).toContainEqual(
+    padrao,
+  );
+  expect(
+    lerRoteiroAnamnese(['adulto | :: Trabalho', 'adulto | Funcionalidade :: '], 'adulto'),
+  ).toContainEqual(padrao);
+  expect(lerRoteiroAnamnese([], 'adulto')).toEqual([]);
+  expect(
+    lerRoteiroAnamnese(
+      ['Funcionalidade :: Trabalho', 'adulto | Funcionalidade :: Trabalho'],
+      'adulto',
+    ),
+  ).toEqual([{ secao: 'Funcionalidade', campo: 'Trabalho' }]);
+});
+
+it('só marca origem etária ao salvar uma pergunta adicionada pelo roteiro', async () => {
+  const raiz = document.createElement('div');
+  const salvar = vi.fn().mockResolvedValue({ versao: 1, secoes: [] });
+  montarAnamnese(
+    raiz,
+    'paciente',
+    {
+      consultarAnamneseParaFicha: vi
+        .fn()
+        .mockResolvedValue({ dados: null, podeEditar: true, faixa: 'adulto' }),
+      salvarAnamnese: salvar,
+    },
+    vi.fn(),
+    () => {},
+    false,
+    ['Funcionalidade :: Rotina', 'adulto | Funcionalidade :: Trabalho'],
+  );
+  await vi.waitFor(() => expect(raiz.textContent).toContain('Funcionalidade — Trabalho'));
+  const adicionarTodas = Array.from(raiz.querySelectorAll('button')).find(
+    (botao) => botao.textContent?.trim() === 'Adicionar todas as sugeridas',
+  );
+  if (!adicionarTodas) throw new Error('Ação indisponível');
+  adicionarTodas.click();
+  raiz.querySelector('form')?.requestSubmit();
+  await vi.waitFor(() => expect(salvar).toHaveBeenCalledTimes(1));
+  expect(salvar.mock.calls[0]?.[1].secoes[0].respostas).toEqual([
+    { campo: 'Rotina', estado: 'pendente' },
+    { campo: 'Trabalho', estado: 'pendente', sugestao_etaria: true },
+  ]);
+});
+
+it('conta no guia o mínimo Quem encaminhou mesmo sem a marca de esperado', async () => {
+  const raiz = document.createElement('div');
+  render(
+    createElement(TelaAnamnese, {
+      pacienteId: 'paciente',
+      passoCadastro: 'historia',
+      roteiroSugerido: ['adolescente | Funcionalidade :: Escola'],
+      servico: {
+        consultarAnamneseParaFicha: vi.fn().mockResolvedValue({
+          podeEditar: true,
+          faixa: 'adolescente',
+          dados: {
+            versao: 1,
+            secoes: [
+              {
+                id: 'Identificação e contexto',
+                camposEsperados: [],
+                respostas: [
+                  { campo: 'Quem encaminhou', estado: 'pendente', sugestao_etaria: true },
+                ],
+              },
+            ],
+          },
+        }),
+        salvarAnamnese: vi.fn(),
+      },
+      historicoHabilitado: false,
+      acessoPerdido: vi.fn(),
+      alteracaoPendente: vi.fn(),
+    }),
+    { container: raiz },
+  );
+  await vi.waitFor(() =>
+    expect(raiz.textContent).toContain('Seções com pendências: Identificação e contexto'),
+  );
 });

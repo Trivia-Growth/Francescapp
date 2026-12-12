@@ -140,7 +140,7 @@ values (true,'${lote}') on conflict (singleton) do update set lote_teste_id=excl
 set local session_replication_role = replica;
 ${emails.join('\n')}
 ${familias.join('\n')}
-update cadastro.paciente set nome_cifrado=${json(nome)} where id='${caso}';
+update cadastro.paciente set nome_cifrado=${json(nome)}, data_nascimento_cifrada=null where id='${caso}';
 update cadastro.paciente set nome_cifrado=${json(outroNome)} where id='${outroCaso}';
 insert into identidade.acesso_gerenciado
  (operacao_id,usuario_id,concessao_id,nome_cifrado,email_cifrado,motivo_cifrado,email_hmac,subject_google,funcao,metodo,estado,
@@ -159,7 +159,8 @@ select gen_random_uuid(), chave, 'true', 'booleano', 'Fixture F2', 'servidor' fr
 insert into identidade.configuracao_sistema(id,chave,valor,tipo,rotulo,exposicao)
 values
  (gen_random_uuid(),'ffcm.documentos.drive_pasta_raiz','"raiz-ficticia-cadastro"','texto','Fixture F2','servidor'),
- (gen_random_uuid(),'ffcm.documentos.categorias','["Termo"]','lista','Fixture F2','servidor')
+ (gen_random_uuid(),'ffcm.documentos.categorias','["Termo"]','lista','Fixture F2','servidor'),
+ (gen_random_uuid(),'ffcm.anamnese.roteiro','["Funcionalidade :: Rotina fictícia", "adolescente | Funcionalidade :: Escola fictícia", "adulto | :: Linha sem seção"]','lista','Roteiro comum fictício','servidor')
 on conflict (chave) do update set valor=excluded.valor, exposicao='servidor';
 insert into identidade.referencias_integracao_vault(referencia,formato)
 values ('ffcmapp.integracao.google_drive','json') on conflict (referencia) do nothing;
@@ -213,9 +214,9 @@ async function abrir(n, width) {
   return contexto;
 }
 
-async function pedir(pagina, n, caminho, dados) {
+async function pedir(pagina, n, caminho, dados, metodo = dados === undefined ? 'GET' : 'POST') {
   const resposta = await pagina.request.fetch(`${origem}${caminho}`, {
-    method: dados === undefined ? 'GET' : 'POST',
+    method: metodo,
     headers: {
       Origin: origem,
       'X-Fluxo': fluxoFicticio(n),
@@ -225,7 +226,12 @@ async function pedir(pagina, n, caminho, dados) {
     ...(dados === undefined ? {} : { data: dados }),
   });
   const retorno = await resposta.json().catch(() => null);
-  return { status: resposta.status(), ...retorno };
+  return {
+    status: resposta.status(),
+    faixaAnamnese: resposta.headers()['x-ffcm-anamnese-faixa'],
+    edicaoAnamnese: resposta.headers()['x-ffcm-anamnese-edicao'],
+    ...retorno,
+  };
 }
 
 async function acionarBarreira(pagina, caminho, corpo) {
@@ -298,6 +304,25 @@ try {
       'href',
       `#paciente/${caso}/cadastro-guiado/responsaveis`,
     );
+    await pagina.goto(passo(caso, 'funcionalidade'));
+    await expect(
+      pagina.getByText('Nascimento indisponível. As sugestões seguem o roteiro comum.'),
+    ).toBeVisible();
+    await pagina.getByRole('combobox', { name: 'Perguntas sugeridas' }).click();
+    await expect(
+      pagina.getByRole('option', { name: 'Funcionalidade — Rotina fictícia' }),
+    ).toBeVisible();
+    await expect(
+      pagina.getByRole('option', { name: 'Funcionalidade — Escola fictícia' }),
+    ).toHaveCount(0);
+    await expect(
+      pagina.getByRole('option', { name: 'Funcionalidade — Trabalho e participação social' }),
+    ).toHaveCount(0);
+    await pagina.keyboard.press('Escape');
+    const recusada = await pedir(pagina, 2, `/api/pacientes/${outroCaso}/anamnese`);
+    assert.equal(recusada.status, 403);
+    assert.equal(recusada.faixaAnamnese, undefined);
+    assert.equal(recusada.dados, undefined);
     await pagina.goto(passo(outroCaso, 'responsaveis'));
     await expect(pagina.getByText('Você não tem acesso a esta seção.')).toBeVisible();
     await expect(
@@ -530,11 +555,117 @@ try {
   ]) {
     await hoje.getByRole('button', { name: 'Pular por agora' }).click();
     await expect(hoje.getByRole('heading', { name: titulo, level: 2, exact: true })).toBeVisible();
+    if (titulo === 'Anamnese — Emoções, funcionalidade e família') {
+      const configurada = await pedir(hoje, 2, '/api/anamnese/historico/disponibilidade');
+      assert.equal(configurada.status, 200);
+      assert.ok(configurada.dados.roteiro.includes('Funcionalidade :: Rotina fictícia'));
+      const leitura = await pedir(hoje, 2, `/api/pacientes/${pacienteCriado}/anamnese`);
+      assert.equal(leitura.status, 200);
+      assert.equal(leitura.faixaAnamnese, 'adulto');
+      await hoje.getByRole('combobox', { name: 'Perguntas sugeridas' }).click();
+      await expect(
+        hoje.getByRole('option', {
+          name: 'Funcionalidade — Trabalho e participação social',
+          exact: true,
+        }),
+      ).toBeVisible();
+      await expect(
+        hoje.getByRole('option', { name: 'Funcionalidade — Linguagem e brincadeira', exact: true }),
+      ).toHaveCount(0);
+      await hoje.keyboard.press('Escape');
+    }
   }
-  await hoje.getByRole('button', { name: 'Sair e continuar depois' }).click();
+  const leituraVinculada = await pedir(hoje, 2, `/api/pacientes/${pacienteCriado}/anamnese`);
+  assert.equal(leituraVinculada.status, 200);
+  assert.equal(leituraVinculada.faixaAnamnese, 'adulto');
+  const secaoFuncional = {
+    id: 'Funcionalidade',
+    camposEsperados: ['Trabalho e participação social'],
+    respostas: [
+      {
+        campo: 'Trabalho e participação social',
+        estado: 'pendente',
+        sugestao_etaria: true,
+      },
+    ],
+  };
+  const caminhoAnamnese = `/api/pacientes/${pacienteCriado}/anamnese`;
+  const salvar = (versao, secoes) =>
+    pedir(hoje, 2, caminhoAnamnese, { versao_esperada: versao, secoes }, 'PATCH');
+  const primeiraVersao = await salvar(0, [secaoFuncional]);
+  assert.equal(primeiraVersao.status, 200, primeiraVersao.erro?.codigo);
+  const primeiraVersaoCifrada = () =>
+    sql(`
+    select md5(conteudo_cifrado::text), criado_por_usuario_id
+    from cadastro.anamnese_versao where paciente_id='${pacienteCriado}' and versao=1;`);
+  const original = primeiraVersaoCifrada();
+  assert.match(original, new RegExp(cm));
+  const civil = new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'America/Sao_Paulo',
+    dateStyle: 'short',
+  }).format();
+  const nascimentoAdolescente = `${Number(civil.slice(0, 4)) - 15}-01-01`;
+  const envelopeNascimento = await campo(pacienteCriado, 'data_nascimento', nascimentoAdolescente);
+  sql(
+    `update cadastro.paciente set data_nascimento_cifrada=${json(envelopeNascimento)} where id='${pacienteCriado}';`,
+  );
+  const atualizada = await pedir(hoje, 2, caminhoAnamnese);
+  assert.equal(atualizada.faixaAnamnese, 'adolescente');
+  assert.deepEqual(atualizada.dados, primeiraVersao.dados);
+  await hoje.goto(passo(pacienteCriado, 'funcionalidade'));
+  await expect(
+    hoje.getByRole('group', {
+      name: 'Funcionalidade — Trabalho e participação social',
+      exact: true,
+    }),
+  ).toBeVisible();
   await expect(
     hoje.getByRole('progressbar', { name: 'Passos obrigatórios concluídos' }),
   ).toHaveAttribute('value', '2');
+  await hoje.getByRole('combobox', { name: 'Perguntas sugeridas' }).click();
+  await expect(
+    hoje.getByRole('option', { name: 'Funcionalidade — Escola fictícia' }),
+  ).toBeVisible();
+  await expect(
+    hoje.getByRole('option', { name: 'Funcionalidade — Organização financeira' }),
+  ).toHaveCount(0);
+  await hoje.keyboard.press('Escape');
+  const camposRespondidos = ['Rotina fictícia', 'Escola fictícia'];
+  const segundaVersao = await salvar(1, [
+    {
+      ...secaoFuncional,
+      camposEsperados: [...secaoFuncional.camposEsperados, ...camposRespondidos],
+      respostas: [
+        ...secaoFuncional.respostas,
+        ...camposRespondidos.map((campo) => ({
+          campo,
+          estado: 'informado',
+          valor: 'Informação fictícia',
+          fonte: 'Informante fictício',
+          data: '2026-01-01',
+          ...(campo === 'Escola fictícia' ? { sugestao_etaria: true } : {}),
+        })),
+      ],
+    },
+  ]);
+  assert.equal(segundaVersao.status, 200, segundaVersao.erro?.codigo);
+  assert.equal(segundaVersao.dados.versao, 2);
+  assert.equal(primeiraVersaoCifrada(), original);
+  assert.equal(
+    sql(
+      "select has_column_privilege('authenticated','cadastro.paciente','data_nascimento_cifrada','select');",
+    ),
+    'f',
+  );
+  const leituraD5 = await pedir(pagina, 1, `/api/pacientes/${pacienteCriado}/anamnese`);
+  assert.equal(leituraD5.status, 200);
+  assert.equal(leituraD5.faixaAnamnese, undefined);
+  assert.equal(leituraD5.edicaoAnamnese, 'false');
+  assert.deepEqual(leituraD5.dados, segundaVersao.dados);
+  await hoje.goto(`${origem}/#paciente/${pacienteCriado}/visao`);
+  await expect(
+    hoje.getByRole('progressbar', { name: 'Passos obrigatórios concluídos' }),
+  ).toHaveAttribute('value', '3');
   await expect(hoje.getByRole('link', { name: 'Continuar cadastro' })).toHaveAttribute(
     'href',
     `#paciente/${pacienteCriado}/cadastro-guiado/responsaveis`,
@@ -553,7 +684,7 @@ try {
   ).toBeVisible();
   await expect(
     hoje.getByRole('progressbar', { name: 'Passos obrigatórios concluídos' }),
-  ).toHaveAttribute('value', '3');
+  ).toHaveAttribute('value', '4');
   await hoje.getByRole('button', { name: 'Passo anterior' }).click();
   await expect(rede.getByRole('textbox', { name: 'Nome', exact: true })).toHaveValue(
     'Responsável fictício F2',
@@ -587,6 +718,10 @@ try {
     ),
     '1',
   );
+  const leituraRevogada = await pedir(hoje, 2, `/api/pacientes/${pacienteCriado}/anamnese`);
+  assert.equal(leituraRevogada.status, 403);
+  assert.equal(leituraRevogada.faixaAnamnese, undefined);
+  assert.equal(leituraRevogada.dados, undefined);
   // Mesma página e sessão clínica já abertas quando a Administradora revoga pelo fluxo público.
   await hoje.bringToFront();
   await hoje.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));

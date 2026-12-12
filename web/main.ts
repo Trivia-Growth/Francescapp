@@ -1,3 +1,4 @@
+import { lerRoteiroAnamnese } from '../packages/contracts/src/roteiro-anamnese.js';
 import {
   PASSOS_CADASTRO,
   passoDaAnamnese,
@@ -2437,13 +2438,13 @@ function secoesDaFicha(
   async function lerProgressoDoGuia(sinal: AbortSignal, atualizar: boolean) {
     if (progressoDoGuia && !atualizar) return progressoDoGuia;
     const id = paciente.id;
-    if (atualizar) await confirmarTitularDoGuia(sinal);
+    if (atualizar) {
+      await confirmarTitularDoGuia(sinal);
+      catalogoAnamnese = undefined;
+    }
     await confirmarVinculoDaVisao(id, sinal);
     sinal.throwIfAborted();
-    const [moduloAnamnese, moduloTarefas] = await Promise.all([
-      import('./anamnese.js'),
-      import('./servico-tarefas-http.js'),
-    ]);
+    const moduloTarefas = await import('./servico-tarefas-http.js');
     sinal.throwIfAborted();
     const leituras = await Promise.allSettled([
       criarServicoDocumentoPacienteHttp(
@@ -2453,7 +2454,7 @@ function secoesDaFicha(
         'pessoas',
       ).consultar(id, sinal),
       criarServicoDocumentosHttp(identidadeAtual).consultar(id, sinal),
-      api.consultarAnamnese(id, sinal),
+      api.consultarAnamneseParaFicha(id, sinal),
       lerCatalogoAnamnese(),
       moduloTarefas.criarServicoTarefasHttp(identidadeAtual).consultarTarefas(id, sinal),
       criarServicoSaudeHttp(identidadeAtual).consultar(id),
@@ -2481,10 +2482,12 @@ function secoesDaFicha(
           : undefined,
       rede: rede.status === 'fulfilled' ? (rede.value?.conteudo ?? []) : undefined,
       documentos: documentos.status === 'fulfilled' ? documentos.value : undefined,
-      anamnese: anamnese.status === 'fulfilled' ? anamnese.value : undefined,
+      anamnese: anamnese.status === 'fulfilled' ? anamnese.value.dados : undefined,
       roteiro:
-        roteiro.status === 'fulfilled'
-          ? moduloAnamnese.lerRoteiroAnamnese(roteiroConfiguradoDoGuia(roteiro.value.roteiro ?? []))
+        roteiro.status === 'fulfilled' && anamnese.status === 'fulfilled'
+          ? roteiroConfiguradoDoGuia(
+              lerRoteiroAnamnese(roteiro.value.roteiro ?? [], anamnese.value.faixa),
+            )
           : undefined,
       saude: saude.status === 'fulfilled' ? saude.value : undefined,
       contexto: contexto.status === 'fulfilled' ? (contexto.value?.conteudo ?? []) : undefined,
@@ -2734,7 +2737,7 @@ function secoesDaFicha(
            Quem decide o que fazer com a falha continua sendo o `.catch` de cada argumento,
            que devolve `false` e lista vazia. */
         disponibilidade.catch(() => undefined);
-        const { TelaAnamnese, lerRoteiroAnamnese } = await import('./anamnese.js');
+        const { TelaAnamnese } = await import('./anamnese.js');
         return createElement(TelaAnamnese, {
           pacienteId: paciente.id,
           servico: {
@@ -2750,12 +2753,12 @@ function secoesDaFicha(
           alteracaoPendente: pendente,
           passoCadastro,
           aoSalvarNoGuia: modoCadastro
-            ? (anamnese) => {
+            ? (anamnese, faixa) => {
                 void disponibilidade.then(
                   ({ roteiro }) =>
                     modoCadastro.aoSalvar({
                       anamnese,
-                      roteiro: lerRoteiroAnamnese(roteiroConfiguradoDoGuia(roteiro ?? [])),
+                      roteiro: roteiroConfiguradoDoGuia(lerRoteiroAnamnese(roteiro ?? [], faixa)),
                     }),
                   () => modoCadastro.aoSalvar({ anamnese }),
                 );
@@ -2764,11 +2767,7 @@ function secoesDaFicha(
           historicoHabilitado: disponibilidade
             .then((resultado) => resultado.disponivel)
             .catch(() => false),
-          roteiroSugerido: disponibilidade
-            .then(({ roteiro = [] }) =>
-              passoCadastro ? roteiroConfiguradoDoGuia(roteiro) : roteiro,
-            )
-            .catch(() => []),
+          roteiroSugerido: disponibilidade.then(({ roteiro = [] }) => roteiro).catch(() => []),
         });
       },
     },
