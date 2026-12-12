@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { PacienteLista, ResumoCarteira } from '../../packages/contracts/src/cadastro.js';
@@ -114,12 +114,25 @@ it('abre Pendências do caso pelo motivo, restaura o foco e mantém os estados s
   });
   const pessoa = screen.getByRole('button', { name: /^Abrir ficha de Aninha Fictícia/ });
   const tabela = within(screen.getByRole('table'));
+  const ler = tabela.getByRole('button', { name: 'Ler linha de Aninha Fictícia' });
   const motivo = tabela.getByRole('link', { name: /^Abrir pendências de Aninha Fictícia/ });
   expect(motivo.getAttribute('href')).toBe(`#paciente/${ANA.id}/pendencias`);
   expect(within(motivo).getByText('Revisão atrasada.')).toBeTruthy();
   expect(screen.getByText('Registros em dia.')).toBeTruthy();
   expect(tabela.getAllByRole('link')).toEqual([motivo]);
   pessoa.focus();
+  await usuario.tab();
+  expect(document.activeElement).toBe(ler);
+  await usuario.keyboard('{Enter}');
+  const painel = tabela.getByRole('dialog', { name: 'Texto completo da linha' });
+  expect(document.activeElement).toBe(painel);
+  expect(within(painel).getByText(ANA.nome)).toBeTruthy();
+  expect(within(painel).getByText('Revisão atrasada.')).toBeTruthy();
+  expect(props.aoAbrir).not.toHaveBeenCalled();
+  expect(aoAbrirPendencias).not.toHaveBeenCalled();
+  await usuario.keyboard('{Escape}');
+  expect(tabela.queryByRole('dialog', { name: 'Texto completo da linha' })).toBeNull();
+  await waitFor(() => expect(document.activeElement).toBe(ler));
   await usuario.tab();
   expect(document.activeElement).toBe(motivo);
   await usuario.keyboard('{Enter}');
@@ -280,7 +293,8 @@ it('carregamento local não substitui a lista e falha sem dados oferece nova ten
   const aoTentarNovamente = vi.fn();
   const { atualizar } = montar({ carregando: true });
   expect(screen.getByRole('table').getAttribute('aria-busy')).toBe('true');
-  expect(screen.getByRole('button', { name: /Aninha/ })).toBeTruthy();
+  expect(screen.getByRole('button', { name: /^Abrir ficha de Aninha Fictícia/ })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Ler linha de Aninha Fictícia' })).toBeTruthy();
 
   atualizar({
     pacientes: [],
@@ -474,7 +488,8 @@ it('distingue espera sem resposta, vazio vigente em atualização e erro da list
 
   atualizar({ carregando: false, erro: 'A consulta falhou.', pacientes: [ANA] });
   expect(screen.getByRole('alert').textContent).toContain('A consulta falhou.');
-  expect(screen.queryByRole('button', { name: /Aninha/ })).toBeNull();
+  expect(screen.queryByRole('button', { name: /^Abrir ficha de Aninha Fictícia/ })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Ler linha de Aninha Fictícia' })).toBeNull();
   expect(regiao()).toBeNull();
 });
 

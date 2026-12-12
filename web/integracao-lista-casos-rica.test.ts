@@ -216,7 +216,9 @@ it('aplica o responsável da Central ao entrar na lista rica e conserva o recort
   basica.responder(paginaBasica('Pessoa acompanhada pelo CM'));
   const casos = within(document.getElementById('lista-view') as HTMLElement);
   await vi.waitFor(() =>
-    expect(casos.getByRole('button', { name: /Pessoa acompanhada pelo CM/ })).toBeDefined(),
+    expect(
+      casos.getByRole('button', { name: 'Abrir ficha de Pessoa acompanhada pelo CM' }),
+    ).toBeDefined(),
   );
 
   irPara('#home');
@@ -585,13 +587,16 @@ it.each([
   await vi.waitFor(() => expect(props().paginacao?.aoProxima).toBeDefined());
   props().paginacao?.aoProxima?.();
   (await leitura.pedido(rota, 3)).responder(paginaBasica('Pessoa retirada'));
-  const linha = await casos.findByRole('button', { name: /Abrir ficha de Pessoa retirada/ });
+  const nomeAbrir = 'Abrir ficha de Pessoa retirada';
+  const nomeLer = 'Ler linha de Pessoa retirada';
+  const linha = await casos.findByRole('button', { name: nomeAbrir });
   const rolar = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
   const posicao = vi.spyOn(window, 'scrollY', 'get').mockReturnValueOnce(413).mockReturnValue(0);
   linha.click();
   irPara('#carteira/pendencias');
   const releitura = await leitura.pedido(rota, 4);
-  expect(document.activeElement).toBe(casos.getByRole('button', { name: /Pessoa retirada/ }));
+  expect(document.activeElement).toBe(casos.getByRole('button', { name: nomeAbrir }));
+  expect(casos.getByRole('button', { name: nomeLer })).toBeDefined();
   expect(rolar).toHaveBeenCalledWith(0, 413);
   if (flag) expect(corpo(releitura)).toMatchObject({ cursor: 'cursor-filtrado', filtros: filtro });
   else {
@@ -615,15 +620,16 @@ it.each([
   if (interacao === 'rolagem manual') {
     window.dispatchEvent(new WheelEvent('wheel', { deltaY: -34 }));
     posicao.mockReturnValue(379);
-    expect(document.activeElement).toBe(casos.getByRole('button', { name: /Pessoa retirada/ }));
+    expect(document.activeElement).toBe(casos.getByRole('button', { name: nomeAbrir }));
   }
   const titulo = casos.getByRole('heading', { name: 'Casos', exact: true });
   const focarTitulo = vi.spyOn(titulo, 'focus');
   const chamadasAnteriores = rolar.mock.calls.length;
   releitura.responder(envelope({ itens: [], proximo_cursor: null }));
-  await vi.waitFor(() =>
-    expect(casos.queryByRole('button', { name: /Pessoa retirada/ })).toBeNull(),
-  );
+  await vi.waitFor(() => {
+    expect(casos.queryByRole('button', { name: nomeAbrir })).toBeNull();
+    expect(casos.queryByRole('button', { name: nomeLer })).toBeNull();
+  });
   const aviso = document.querySelector('[data-retorno-carteira]');
   expect(document.activeElement).toBe(focoExterno ? busca : titulo);
   if (focoExterno) expect(focarTitulo).not.toHaveBeenCalled();
