@@ -1,0 +1,111 @@
+#cadastro-dialogo .novo-caso-cabecalho {
+  display: flex;
+  flex-shrink: 0;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--spacing-sistema-2);
+  padding: var(--spacing-sistema-2) var(--spacing-sistema-4) 0;
+}
+
+#cadastro-dialogo .novo-caso-titulo {
+  min-inline-size: 0;
+}
+
+#cadastro-dialogo .novo-caso-introducao {
+  margin: 0;
+  color: var(--color-sistema-texto-secundario);
+  font-size: var(--text-controle);
+  font-weight: 400;
+  line-height: var(--text-controle--line-height);
+}
+
+#cadastro-dialogo .novo-caso-etapas {
+  display: grid;
+  flex-shrink: 0;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--spacing-sistema-2);
+  margin: 0;
+  padding: var(--spacing-sistema-2) var(--spacing-sistema-4);
+  border-block-end: 1px solid var(--color-sistema-divisor);
+  list-style: none;
+}
+
+#cadastro-dialogo .novo-caso-etapas li {
+  display: grid;
+  align-content: start;
+  margin: 0;
+  padding-block-start: var(--spacing-sistema-1);
+  border-block-start: 3px solid var(--color-sistema-divisor);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.125rem;
+  overflow-wrap: anywhere;
+}
+
+#cadastro-dialogo .novo-caso-etapas [data-estado="atual"] {
+  border-block-start-color: var(--color-sistema-acao);
+}
+
+#cadastro-dialogo .novo-caso-etapas [data-estado="preenchida"] {
+  border-block-start-color: var(--color-sistema-contorno);
+}
+
+#cadastro-dialogo .novo-caso-etapas small {
+  color: var(--color-sistema-texto-secundario);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1rem;
+}
+
+#cadastro-dialogo .novo-caso-grupo {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--spacing-sistema-2);
+}
+
+#cadastro-dialogo .novo-caso-grupo + .novo-caso-grupo {
+  padding-block-start: var(--spacing-sistema-2);
+  border-block-start: 1px solid var(--color-sistema-divisor);
+}
+
+#cadastro-dialogo .novo-caso-grupo h3 {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--text-corpo);
+  font-weight: 600;
+  line-height: var(--text-corpo--line-height);
+}
+
+#cadastro-dialogo .novo-caso-repasse {
+  display: grid;
+  grid-template-columns: 1.25rem minmax(0, 1fr);
+  align-items: center;
+  gap: var(--spacing-sistema-2);
+  min-block-size: var(--spacing-alvo-toque);
+  margin: 0;
+  padding-block: var(--spacing-sistema-1);
+  font-size: var(--text-controle);
+  line-height: var(--text-controle--line-height);
+}
+
+#cadastro-dialogo #cadastro-guia-acesso {
+  /* O reset de inputs de texto também se aplica ao checkbox nativo. */
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  min-block-size: 0;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--color-sistema-acao);
+}
+
+@media (max-width: 30rem) {
+  #cadastro-dialogo .novo-caso-etapas {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 1.4fr);
+  }
+}
+
+@media (min-width: 48rem) {
+  #cadastro-dialogo :is(.novo-caso-cabecalho, .novo-caso-etapas) {
+    padding-inline: var(--spacing-sistema-5);
+  }
+}

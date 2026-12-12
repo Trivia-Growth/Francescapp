@@ -9,6 +9,7 @@
  * estão em `scripts/prova-celular/painel-cadastro.pw.ts`. */
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { definirValorNativo } from './componentes/ui/valor-nativo.js';
 
 const el = <T extends HTMLElement = HTMLElement>(id: string) => {
   const elemento = document.getElementById(id);
@@ -55,6 +56,53 @@ it('abre pelo botão e põe o foco no título do formulário', async () => {
   el('new-patient-link').click();
   expect(dialogo.open).toBe(true);
   expect(document.activeElement).toBe(el('create-title'));
+});
+
+it('acompanha a validade das seções, inclui o prazo do repasse e volta ao início no reset', async () => {
+  const dialogo = await carregar(true);
+  const formulario = el<HTMLFormElement>('create-form');
+  el('birth-date-controle').innerHTML = '<input id="birth-date" type="date">';
+  el('contacts-list').innerHTML =
+    '<div data-contato><select><option>email</option></select><input id="contact-value-1"></div>';
+  el('case-status-controle').innerHTML =
+    '<select id="case-status"><option value=""></option><option value="entrada">Entrada</option></select>';
+  el('case-manager-controle').innerHTML =
+    '<select id="case-manager"><option value=""></option><option value="10000000-0000-4000-8000-000000000001">CM fictício</option></select>';
+  const rotulos = () =>
+    Array.from(dialogo.querySelectorAll('.novo-caso-etapas small'), (no) => no.textContent);
+  const atual = () => dialogo.querySelector('[aria-current="step"] span')?.textContent;
+  const preencher = (id: string, valor: string) => {
+    const input = el<HTMLInputElement>(id);
+    input.value = valor;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+
+  expect(rotulos()).toEqual(['Atual', 'Próxima', 'Próxima']);
+  expect(atual()).toBe('Identificação');
+  preencher('patient-name', 'Paciente fictício');
+  preencher('preferred-name', 'Fictício');
+  preencher('birth-date', '2000-01-31');
+  expect(rotulos()).toEqual(['Preenchida', 'Atual', 'Próxima']);
+  expect(atual()).toBe('Contato');
+
+  preencher('contact-value-1', 'email-inválido');
+  expect(atual()).toBe('Contato');
+  preencher('contact-value-1', 'pessoa@exemplo.test');
+  expect(rotulos()).toEqual(['Preenchida', 'Preenchida', 'Atual']);
+  expect(atual()).toBe('Acompanhamento');
+
+  definirValorNativo(el('case-status'), 'entrada');
+  definirValorNativo(el('case-manager'), '10000000-0000-4000-8000-000000000001');
+  expect(rotulos()).toEqual(['Preenchida', 'Preenchida', 'Preenchida']);
+  expect(atual()).toBeUndefined();
+  el('cadastro-guia-acesso').click();
+  expect(atual()).toBe('Acompanhamento');
+  preencher('cadastro-guia-prazo', '2026-12-20');
+  expect(atual()).toBeUndefined();
+
+  formulario.reset();
+  await vi.waitFor(() => expect(rotulos()).toEqual(['Atual', 'Próxima', 'Próxima']));
+  expect(atual()).toBe('Identificação');
 });
 
 it('Tab e Shift+Tab circulam dentro do diálogo aberto e não voltam para a lista', async () => {
