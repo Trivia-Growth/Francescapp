@@ -101,6 +101,7 @@ begin
    for caso in select id from casos_d5 union all select ausente loop
     for pedido in select * from (values
      ('anamnese_privada','api.ler_anamnese','{}'::jsonb,true),
+     ('consultar_historico_anamnese_privado','api.ler_anamnese','{"antes_versao":2}',false),
      ('turno_grupo3_privado','api.consultar_escala_turno','{}',true),
      ('ficha_plantao_privado','api.consultar_ficha_plantao','{}',true),
      ('turno_execucao','api.consultar_catalogo_turno','{}',true),
@@ -115,9 +116,14 @@ begin
      ('turno_execucao','api.consultar_concessoes_medicacao_turno','{}',false),
      ('anamnese_privada','api.gravar_anamnese','{}',false)
     ) operacoes(rpc,acao,campos,d5) loop
-     if not pedido.d5 and ator.perfil <> 'administrador' then continue; end if;
-     permitido := pedido.d5 and caso <> ausente and
-      (ator.perfil = 'administrador' or (caso = primeiro_caso and not revogada));
+     if pedido.rpc = 'consultar_historico_anamnese_privado' then
+      -- O privilégio de executar o wrapper não dá ao administrador sem vínculo a alçada D5.
+      permitido := ator.perfil = 'profissional' and caso = primeiro_caso and not revogada;
+     else
+      if not pedido.d5 and ator.perfil <> 'administrador' then continue; end if;
+      permitido := pedido.d5 and caso <> ausente and
+       (ator.perfil = 'administrador' or (caso = primeiro_caso and not revogada));
+     end if;
      req := gen_random_uuid();
      entrada := pedido.campos || jsonb_build_object('paciente_id',caso,'request_id',req);
      if pedido.acao in ('api.criar_escala_turno','api.resolver_pendencia_plantao') then
@@ -165,7 +171,7 @@ begin
  perform set_config('request.jwt.claims',jsonb_build_object('sub',ator.id,'session_id',ator.sid,
   'amr',jsonb_build_array(jsonb_build_object('method','oauth')))::text,true);
  entrada := jsonb_build_object('paciente_id',primeiro_caso,'request_id',gen_random_uuid());
- foreach papel in array array['anamnese_privada','historico_anamnese_privada',
+ foreach papel in array array['anamnese_privada','consultar_historico_anamnese_privado',
   'turno_grupo3_privado','ficha_plantao_privado','turno_execucao'] loop
   begin
    set local role authenticated;
@@ -189,8 +195,10 @@ begin
   if has_function_privilege(papel,'operacao.autorizar_execucao_turno(jsonb,text[])','EXECUTE')
    or has_function_privilege(papel,'api.anamnese_operacao_privada(jsonb)','EXECUTE')
    or has_function_privilege(papel,'api.historico_anamnese_privada(jsonb)','EXECUTE')
+   or has_function_privilege(papel,'api.historico_anamnese_operacao_privada(jsonb)','EXECUTE')
    or (papel <> 'authenticated' and (
     has_function_privilege(papel,'api.anamnese_privada(jsonb)','EXECUTE')
+    or has_function_privilege(papel,'api.consultar_historico_anamnese_privado(jsonb)','EXECUTE')
     or has_function_privilege(papel,'api.turno_grupo3_privado(jsonb)','EXECUTE')
     or has_function_privilege(papel,'api.ficha_plantao_privado(jsonb)','EXECUTE')
     or has_function_privilege(papel,'api.turno_execucao(jsonb)','EXECUTE')
@@ -214,6 +222,14 @@ begin
  reset role;
  if resposta->>'ok' is distinct from 'true' or resposta ? 'pode_editar' then
   raise exception 'D5_CONTRATO_ADMIN_VINCULADA';
+ end if;
+ entrada := jsonb_build_object('paciente_id',primeiro_caso,'request_id',gen_random_uuid());
+ transporte := pg_temp.assinar_d5(entrada,'api.ler_anamnese',ator.id,ator.sid);
+ set local role authenticated;
+ select api.consultar_historico_anamnese_privado(transporte) into resposta;
+ reset role;
+ if resposta->>'ok' is distinct from 'true' then
+  raise exception 'HISTORICO_ADMIN_VINCULADA';
  end if;
  if (select count(*) from cadastro.turno_plantao_pendencia_versao
   where registro_id='d5600000-0000-4000-8000-000000000001' and situacao='aberta') <> 1 then

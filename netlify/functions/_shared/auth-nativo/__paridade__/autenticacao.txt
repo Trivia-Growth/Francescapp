@@ -9548,7 +9548,7 @@ cookies=[]
 etapas=[borda;desc="1",auth;desc="1",sessao;desc="1",cofre;desc="1",config;desc="1",rpc;desc="1"]
   > auth GET /user
   > POST rpc consultar_sessao_pedido_nativa api {p_request_id,p_rota} []
-  > POST rpc historico_anamnese_privada api {p_transporte} [USUARIO,SESSAO,PARAMETRO]
+  > POST rpc consultar_historico_anamnese_privado api {p_transporte} [USUARIO,SESSAO,PARAMETRO]
 anonimo: 401 nao_autenticado corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1",config;desc="1"]
@@ -9588,7 +9588,7 @@ cookies=[]
 etapas=[borda;desc="1",auth;desc="1",sessao;desc="1",cofre;desc="1",config;desc="1",rpc;desc="1"]
   > auth GET /user
   > POST rpc consultar_sessao_pedido_nativa api {p_request_id,p_rota} []
-  > POST rpc historico_anamnese_privada api {p_transporte} [USUARIO,SESSAO,PARAMETRO]
+  > POST rpc consultar_historico_anamnese_privado api {p_transporte} [USUARIO,SESSAO,PARAMETRO]
 renovado: 401 nao_autenticado corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1",auth;desc="2",config;desc="1"]
@@ -9599,7 +9599,7 @@ cookies=[]
 etapas=[borda;desc="1",auth;desc="1",sessao;desc="1",cofre;desc="1",config;desc="1",rpc;desc="1"]
   > auth GET /user
   > POST rpc consultar_sessao_pedido_nativa api {p_request_id,p_rota} []
-  > POST rpc historico_anamnese_privada api {p_transporte} [USUARIO,SESSAO,PARAMETRO]
+  > POST rpc consultar_historico_anamnese_privado api {p_transporte} [USUARIO,SESSAO,PARAMETRO]
 ## GET /api/anamnese/historico/disponibilidade
 valido: 200 - corpo={dados,request_id}
 cookies=[]

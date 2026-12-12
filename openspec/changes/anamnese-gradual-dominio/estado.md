@@ -1,0 +1,6 @@
+# Estado — histórico da Anamnese
+
+- Em 12/12, no item #37 sobre a demonstração F1/F4, a base `6d8f1856` reproduziu HTTP 503 com sessão de CM vinculada e interruptor de histórico ligado. O #94 (`41cdadb7`) já corrigia o UUID e o receiver. A ACL da referência permitia a RPC da versão atual e recusava a do histórico antes de entrar na função.
+- O candidato em draft propõe `20261218210000` para conectar a rota da Anamnese a um wrapper atestado próprio. A lógica continua exigindo sessão, concessão e vínculo vigentes, inclusive para administração. A RPC legada usada pelo PDF continua sem grant. O operador interno e a tabela de versões seguem fora do acesso direto. A opção de histórico continua independente.
+- `FFCM_TESTES_MAX=1 scripts/e2e-conectado/pre-anamnese.sh` passou com a fixture existente. Confirmou páginas de versões preservadas e proveniência por HTTP, recusa para outras alçadas e chamada sem atestado. O navegador mostrou versões 5 e 4 e descartou o histórico quando a página seguinte retornou 403 após revogar o vínculo. A jornada P16 também passou.
+- Próximo gate é a revisão independente do candidato e destas provas. A demonstração em bancada usa o interruptor da fixture. Qualquer ativação fora da bancada depende de autorização própria.
