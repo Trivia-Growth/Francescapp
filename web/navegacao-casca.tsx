@@ -53,6 +53,8 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import assinatura from './assets/francescato-assinatura-branca.png';
+import { useAnotacoesAjustes } from './anotacoes-ajustes-casca.js';
+import { telaAnotacao } from './anotacoes-ajustes.js';
 import { TelaAvisos, type ServicoAvisos } from './avisos.js';
 import { useTravaRolagem } from './componentes/ui/trava-rolagem.js';
 import { hashFicha, lerRotaFicha } from './ficha-paciente.js';
@@ -127,6 +129,7 @@ export type EstadoNavegacao = {
   area: string;
   rota?: string;
   revisaoAcesso?: number;
+  contaAnotacoes?: string;
   areaAdministrativa?: string;
   entradaAdministracao?: string;
   cadastro?: boolean;
@@ -759,6 +762,19 @@ export function NavegacaoCasca({
     aoNavegar(hash);
   };
 
+  const anotacoes = useAnotacoesAjustes(
+    estado.visivel ? estado.contaAnotacoes : undefined,
+    telaAnotacao({
+      destino: estado.destino,
+      secao: estado.caso?.secao,
+      areaAdministrativa: estado.areaAdministrativa,
+      familia: estado.familia,
+      financeiro: estado.financeiro || estado.areaAdministrativa === 'financeiro',
+      instalacao: estado.rota === '#regras/instalar',
+    }),
+    aoSair,
+  );
+
   if (!estado.visivel) return null;
 
   const familia = navegacaoFamiliar(estado);
@@ -951,13 +967,20 @@ export function NavegacaoCasca({
   );
 
   const sair = (
-    <button type="button" id="logout" className="casca-menu" onClick={aoSair}>
+    <button
+      type="button"
+      id="logout"
+      className="casca-menu"
+      onClick={anotacoes?.pedirSaida ?? aoSair}
+    >
       <LogOut aria-hidden="true" size={18} /> Sair
     </button>
   );
 
   return (
     <Dialog.Root open={gavetaVisivel} onOpenChange={definirAberta}>
+      {anotacoes?.dialogo}
+      {anotacoes?.confirmacaoSaida}
       {createPortal(
         <header
           className="casca-topbar"
@@ -1024,11 +1047,13 @@ export function NavegacaoCasca({
                 </summary>
                 <div className="casca-conta-painel">
                   <span id="session-role">{estado.perfil}</span>
+                  {anotacoes?.conta}
                   {sair}
                 </div>
               </details>
             )}
           </div>
+          {anotacoes?.acao}
           <nav className="casca-contexto" aria-label="Caminho atual" hidden={!caminho}>
             <span id="crumb-paciente" hidden={!estado.pessoa}>
               {estado.pessoa}
@@ -1110,6 +1135,7 @@ export function NavegacaoCasca({
               <div className="casca-conta-movel">
                 <span>Conta</span>
                 <span id="session-role">{estado.perfil}</span>
+                {anotacoes?.conta}
                 {sair}
               </div>
             </Dialog.Content>
