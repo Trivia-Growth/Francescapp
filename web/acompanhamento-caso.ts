@@ -9,7 +9,12 @@ export const rotulosSituacao: Readonly<Record<SituacaoCaso, string>> = Object.fr
 });
 
 /** Pessoa da equipe com concessão vinculada; só as ativas podem ser indicadas como responsável (case manager). */
-export type ResponsavelOpcao = { usuario_id: string; rotulo: string; ativo: boolean };
+export type ResponsavelOpcao = {
+  usuario_id: string;
+  rotulo: string;
+  ativo: boolean;
+  email?: string;
+};
 
 /** Nome legível a partir do e-mail de acesso. Enquanto a equipe não tem nome próprio
  *  cadastrado, mostrar o endereço inteiro na ficha deixa a tela com cara de banco de dados. */
@@ -52,6 +57,7 @@ export function criarCatalogoResponsaveis(
           opcoes.push({
             usuario_id: item.usuario_id,
             ativo: item.ativo !== false,
+            email: item.email,
             rotulo: `${nomeDeEmail(item.email)} · ${item.perfil === 'administrador' ? 'Administrador' : 'Profissional'}`,
           });
       if (!resposta.proximo_cursor) return opcoes;

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { ResponsavelOpcao } from './acompanhamento-caso.js';
 import { leituraPorSessao } from './consultas.js';
 import type { CampoExtraCatalogo } from '../packages/contracts/src/plano-cuidado.ts';
 import { contratosRotas } from '../packages/contracts/src/rotas.ts';
@@ -17,11 +18,10 @@ import { MolduraTela } from './telas/moldura-tela.js';
 import { Recuperacao, useCatalogoAdministrado } from './telas/catalogo-administrado.js';
 
 type Aprovador = { usuario_id: string; ativo: boolean; versao: number };
-type Colaborador = { usuario_id: string; rotulo: string; ativo: boolean };
 type DadosPlano = {
   campos: readonly CampoExtraCatalogo[];
   aprovadores: readonly Aprovador[];
-  equipe: readonly Colaborador[];
+  equipe: readonly ResponsavelOpcao[];
 };
 type EnvioPlano =
   | { tipo: 'campo'; entrada: Parameters<NonNullable<ServicoPlanoCuidado['gravarCampoExtra']>>[0] }
@@ -47,7 +47,7 @@ export function TelaAdministracaoPlano({
 }: {
   servico: ServicoPlanoCuidado & { identidade: { usuario_id: string; session_id: string } };
   acessoPerdido: (erro: unknown) => void;
-  consultarEquipe: () => Promise<readonly Colaborador[]>;
+  consultarEquipe: () => Promise<readonly ResponsavelOpcao[]>;
 }) {
   // Política da fatia 9b, a mesma da Equipe: quem aprova e a equipe são dado de permissão
   // que outro administrador muda. O guardado vive até 60 s, aparece na volta e é relido.
@@ -236,7 +236,7 @@ export function TelaAdministracaoPlano({
                         .filter((pessoa) => pessoa.ativo)
                         .map((pessoa) => (
                           <option key={pessoa.usuario_id} value={pessoa.usuario_id}>
-                            {pessoa.rotulo}
+                            {pessoa.email ?? pessoa.rotulo}
                           </option>
                         ))}
                     </SelecaoAprimorada>
@@ -250,29 +250,37 @@ export function TelaAdministracaoPlano({
                 <EstadoVazio titulo="Nenhum aprovador extra indicado." />
               ) : (
                 <ul className="m-0 grid list-none gap-2 p-0">
-                  {aprovadores.map((aprovador) => (
-                    <li
-                      key={aprovador.usuario_id}
-                      className="flex flex-wrap items-center gap-3 rounded-cartao border border-borda bg-superficie px-5 py-4"
-                    >
-                      <span className="min-w-0 flex-1 font-semibold">
-                        {equipe.find((pessoa) => pessoa.usuario_id === aprovador.usuario_id)
-                          ?.rotulo ?? 'Colaborador sem identificação disponível'}
-                      </span>
-                      <MarcaEstado tom={aprovador.ativo ? 'padrao' : 'contorno'}>
-                        {aprovador.ativo ? 'ativo' : 'desativado'}
-                      </MarcaEstado>
-                      <Botao
-                        peso="discreto"
-                        disabled={catalogo.bloqueado}
-                        aoAtivar={() =>
-                          enviarAprovador(aprovador.usuario_id, !aprovador.ativo, aprovador.versao)
-                        }
+                  {aprovadores.map((aprovador) => {
+                    const pessoa = equipe.find(
+                      ({ usuario_id }) => usuario_id === aprovador.usuario_id,
+                    );
+                    return (
+                      <li
+                        key={aprovador.usuario_id}
+                        className="flex flex-wrap items-center gap-3 rounded-cartao border border-borda bg-superficie px-5 py-4"
                       >
-                        {aprovador.ativo ? 'Remover indicação' : 'Reativar indicação'}
-                      </Botao>
-                    </li>
-                  ))}
+                        <span className="min-w-0 flex-1 wrap-anywhere text-(length:--texto-1) font-normal text-texto-suave">
+                          {pessoa?.email ?? pessoa?.rotulo ?? 'Identificação indisponível'}
+                        </span>
+                        <MarcaEstado tom={aprovador.ativo ? 'padrao' : 'contorno'}>
+                          {aprovador.ativo ? 'ativo' : 'desativado'}
+                        </MarcaEstado>
+                        <Botao
+                          peso="discreto"
+                          disabled={catalogo.bloqueado}
+                          aoAtivar={() =>
+                            enviarAprovador(
+                              aprovador.usuario_id,
+                              !aprovador.ativo,
+                              aprovador.versao,
+                            )
+                          }
+                        >
+                          {aprovador.ativo ? 'Remover indicação' : 'Reativar indicação'}
+                        </Botao>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </PainelAba>
