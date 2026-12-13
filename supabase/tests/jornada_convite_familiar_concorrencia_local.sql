@@ -86,16 +86,16 @@ begin
     values(f.caso_primeiro,f.env,f.admin),(f.caso_segundo,f.env,f.admin),(f.caso_inelegivel,f.env,f.admin);
   insert into identidade.convite_familiar(id,paciente_id,email_hmac,digest_entrada,email_cifrado,motivo_cifrado,
     criado_por_usuario_id,acesso_preautorizado_id,acesso_autorizado_por,acesso_autorizado_em,motivo_acesso_cifrado,
-    digest_autorizacao,estado,usuario_id,ativado_em,prova_tentativa_id,prova_usuario_id,prova_modo,prova_expira_em,
-    prova_sessao_ativacao_id)
+    digest_autorizacao,estado,usuario_id,criado_em,ativado_em,ultima_tentativa_id,
+    prova_tentativa_id,prova_usuario_id,prova_modo,prova_expira_em,prova_sessao_ativacao_id)
   select x.convite,x.paciente,f.hmac,x.convite::text,f.env,f.env,f.admin,x.acesso,f.admin,clock_timestamp(),f.env,
-    'fixture','ativado',f.familia,clock_timestamp(),gen_random_uuid(),f.familia,x.modo,clock_timestamp()+interval '20 minutes',
-    f.sessao_familia
+    'fixture','ativado',f.familia,transaction_timestamp(),clock_timestamp(),x.tentativa,
+    x.tentativa,f.familia,x.modo,clock_timestamp()+interval '20 minutes',f.sessao_familia
   from (values
-    (f.convite_primeiro, f.caso_primeiro, f.acesso_primeiro, 'existente'),
-    (f.convite_segundo, f.caso_segundo, f.acesso_segundo, 'existente'),
-    (f.convite_inelegivel, f.caso_inelegivel, f.acesso_inelegivel, 'nova')
-  ) x(convite,paciente,acesso,modo);
+    (f.convite_primeiro, f.caso_primeiro, f.acesso_primeiro, 'existente',gen_random_uuid()),
+    (f.convite_segundo, f.caso_segundo, f.acesso_segundo, 'existente',gen_random_uuid()),
+    (f.convite_inelegivel, f.caso_inelegivel, f.acesso_inelegivel, 'nova',gen_random_uuid())
+  ) x(convite,paciente,acesso,modo,tentativa);
   if not auth_privado.conta_elegivel_convite_familiar(f.familia,f.convite_inelegivel,f.hmac,'nova',true) then
     raise exception 'CONVITE59_FIXTURE_NAO_COMECOU_ELEGIVEL';
   end if;

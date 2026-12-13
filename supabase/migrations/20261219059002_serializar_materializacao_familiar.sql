@@ -61,7 +61,7 @@ begin
   if cardinality(v_casos) > 0 then
     select u.id, u.perfil = 'familia' and u.ativo into v_registro, v_conta_valida
       from public.usuario u where u.id = v_ator for no key update;
-    if not exists (select 1 from auth_privado.sessoes() s where s.id = v_sessao
+    if v_conta_valida is false or not exists (select 1 from auth_privado.sessoes() s where s.id = v_sessao
       and s.user_id = v_ator and (s.not_after is null or s.not_after > clock_timestamp())) then
       raise exception using errcode = '42501', message = 'SEM_PERMISSAO';
     end if;
@@ -81,32 +81,33 @@ begin
   loop
     v_tentou := true;
     v_permitido := false;
-    if v_conta_valida is not false and (v_convite.prova_tentativa_id is null
+    if v_convite.prova_tentativa_id is null
       or auth_privado.conta_elegivel_convite_familiar(v_ator, v_convite.id, v_convite.email_hmac,
-        v_convite.prova_modo, true)) then
+        v_convite.prova_modo, true) then
       if v_registro is null then
         insert into public.usuario(id, perfil, ativo) values (v_ator, 'familia', true)
           on conflict (id) do nothing;
         select u.id, u.perfil = 'familia' and u.ativo into strict v_registro, v_conta_valida
           from public.usuario u where u.id = v_ator for no key update;
-      end if;
-      if v_conta_valida then
-        -- Uma concessão independente vigente pode coexistir com histórico encerrado.
-        select a.revogada_em is null into v_permitido from cadastro.acesso_paciente a
-          where a.paciente_id = v_convite.paciente_id and a.usuario_id = v_ator
-          order by a.revogada_em nulls first, a.id limit 1 for share;
-        if not found then
-          -- A mesma condição STABLE da política RLS é lida no snapshot desta instrução.
-          -- Uma tentativa inelegível produz zero linhas e não interrompe os outros casos.
-          insert into cadastro.acesso_paciente(id, paciente_id, usuario_id, concedido_por_usuario_id, motivo_concessao_cifrado)
-            select v_convite.acesso_preautorizado_id, v_convite.paciente_id, v_ator,
-              v_convite.acesso_autorizado_por, v_convite.motivo_acesso_cifrado
-            where v_convite.prova_tentativa_id is null
-              or auth_privado.conta_elegivel_convite_familiar(v_ator, v_convite.id, v_convite.email_hmac,
-                v_convite.prova_modo, true);
-          v_permitido := found;
-          if v_permitido then v_materializados := v_materializados + 1; end if;
+        if v_conta_valida is distinct from true then
+          raise exception using errcode = '42501', message = 'SEM_PERMISSAO';
         end if;
+      end if;
+      -- Uma concessão independente vigente pode coexistir com histórico encerrado.
+      select a.revogada_em is null into v_permitido from cadastro.acesso_paciente a
+        where a.paciente_id = v_convite.paciente_id and a.usuario_id = v_ator
+        order by a.revogada_em nulls first, a.id limit 1 for share;
+      if not found then
+        -- A mesma condição STABLE da política RLS é lida no snapshot desta instrução.
+        -- Uma tentativa inelegível produz zero linhas e não interrompe os outros casos.
+        insert into cadastro.acesso_paciente(id, paciente_id, usuario_id, concedido_por_usuario_id, motivo_concessao_cifrado)
+          select v_convite.acesso_preautorizado_id, v_convite.paciente_id, v_ator,
+            v_convite.acesso_autorizado_por, v_convite.motivo_acesso_cifrado
+          where v_convite.prova_tentativa_id is null
+            or auth_privado.conta_elegivel_convite_familiar(v_ator, v_convite.id, v_convite.email_hmac,
+              v_convite.prova_modo, true);
+        v_permitido := found;
+        if v_permitido then v_materializados := v_materializados + 1; end if;
       end if;
     end if;
     v_permitiu := v_permitiu or v_permitido;
