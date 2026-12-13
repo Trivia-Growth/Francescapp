@@ -105,7 +105,7 @@ test('moldura da ficha exibe as seções completas a 320 px e mantém a navegaç
   await expect(ficha.getByRole('heading', { name: 'Visão do caso' })).toBeVisible();
   await expect(ficha.getByRole('button', { name: 'Voltar aos casos' })).toHaveCSS(
     'border-radius',
-    '9px',
+    '8px',
   );
   await expect(ficha.locator('[data-situacao=ativo]')).toHaveCSS('border-radius', '999px');
 

@@ -185,9 +185,14 @@ function LinhaConcessao({
       // dentro do cartão da lista: as utilitárias deixam só o filete entre as linhas.
       className="m-0 grid min-w-0 max-w-none gap-2 rounded-none border-0 border-t border-borda bg-transparent px-4 py-4 first:border-t-0"
     >
-      <p className="m-0 wrap-anywhere text-(length:--texto-2) font-semibold">
-        {`${item.email} — ${PERFIS[item.perfil]} — ${ESTADOS[item.estado]}`}
-      </p>
+      <div>
+        <p className="m-0 wrap-anywhere text-(length:--texto-1) font-normal text-texto-suave">
+          {item.email}
+        </p>
+        <p className="m-0 text-(length:--texto-1) text-texto-suave">
+          {`${PERFIS[item.perfil]} · ${ESTADOS[item.estado]}`}
+        </p>
+      </div>
       {ajuda ? (
         <p id={`${identificador}-ajuda`} className="m-0 text-(length:--texto-1) text-texto-suave">
           {ajuda}

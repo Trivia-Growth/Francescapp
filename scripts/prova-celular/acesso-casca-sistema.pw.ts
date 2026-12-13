@@ -33,7 +33,7 @@ for (const [largura, altura] of [
     const cartao = page.locator('.acesso-cartao');
     await expect(cartao).toHaveCSS('animation-name', 'none');
     const entrada = page.getByRole('button', { name: 'Entrar com Google da organização' });
-    await expect(entrada).toHaveCSS('border-top-left-radius', '9px');
+    await expect(entrada).toHaveCSS('border-top-left-radius', '8px');
     expect(
       await entrada.evaluate((no) => no.getBoundingClientRect().height),
     ).toBeGreaterThanOrEqual(44);

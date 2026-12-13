@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { montarCascaParaTeste } from './teste-casca.js';
 import { FalhaApi } from './api.ts';
 import { createElement, type ComponentProps } from 'react';
-import { render } from '@testing-library/react';
+import { render, within } from '@testing-library/react';
 import { TelaSolicitacoesTitular } from './solicitacoes-titular.tsx';
 import type { SolicitacaoTitular } from '../packages/contracts/src/solicitacao-titular.ts';
 import type { ServicoSolicitacaoTitular } from './servico-solicitacao-titular-http.ts';
@@ -308,9 +308,12 @@ describe('quem alcança a área de solicitações do titular', () => {
     window.history.pushState(null, '', '#administracao/solicitacoes');
     window.dispatchEvent(new PopStateEvent('popstate'));
     await vi.waitFor(() =>
-      expect(document.getElementById('administracao-conteudo')?.textContent).toContain(
-        'Solicitações sobre dados pessoais',
-      ),
+      expect(
+        within(document.body).queryByRole('heading', {
+          name: 'Pedidos de dados pessoais',
+          exact: true,
+        }),
+      ).not.toBeNull(),
     );
     expect(document.querySelector('a[href="#administracao/solicitacoes"]')).not.toBeNull();
     await vi.waitFor(() => expect(caminhos).toContain('/api/admin/solicitacoes-titular'));
@@ -324,9 +327,12 @@ describe('quem alcança a área de solicitações do titular', () => {
     window.dispatchEvent(new PopStateEvent('popstate'));
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(document.querySelector('a[href="#administracao/solicitacoes"]')).toBeNull();
-    expect(document.getElementById('administracao-conteudo')?.textContent).not.toContain(
-      'Solicitações sobre dados pessoais',
-    );
+    expect(
+      within(document.body).queryByRole('heading', {
+        name: 'Pedidos de dados pessoais',
+        exact: true,
+      }),
+    ).toBeNull();
     expect(caminhos).not.toContain('/api/admin/solicitacoes-titular');
   });
 });
