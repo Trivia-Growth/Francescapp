@@ -280,9 +280,7 @@ for (const largura of [390, 1440]) {
   });
 }
 
-test('título da casca mantém o foco e mostra contorno após navegação por teclado', async ({
-  page,
-}) => {
+test('a navegação por teclado foca o título de Casos sem desenhar contorno', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await preparar(page, 'profissional');
   await page.goto(`${origem}/#home`);
@@ -292,26 +290,28 @@ test('título da casca mantém o foco e mostra contorno após navegação por te
   const carteira = page.getByRole('link', { name: 'Casos', exact: true });
   await carteira.press('Enter');
   // O título provisório é substituído quando o módulo da Carteira termina de carregar.
-  const seletorTituloCarteira = '.francescato-casos [data-titulo-carteira]';
-  await expect(page.locator(seletorTituloCarteira)).toHaveText('Casos');
-  await expect
-    .poll(() =>
-      page.evaluate((seletor) => {
-        const tituloDefinitivo = document.querySelector(seletor);
-        if (!tituloDefinitivo?.isConnected) return null;
-        const estilo = getComputedStyle(tituloDefinitivo);
-        const espessura = Number.parseFloat(estilo.outlineWidth);
-        return {
-          focado: document.activeElement === tituloDefinitivo,
-          contorno: estilo.outlineStyle,
-          espessura: estilo.outlineWidth,
-          espessuraValida: Number.isFinite(espessura) && espessura >= 2,
-        };
-      }, seletorTituloCarteira),
-    )
-    .toMatchObject({ focado: true, contorno: 'solid', espessuraValida: true });
+  const tituloCarteira = page.locator('.francescato-casos [data-titulo-carteira]');
+  await expect(tituloCarteira).toHaveText('Casos');
+  await expect(tituloCarteira).toBeFocused();
+  await expect(tituloCarteira).toHaveCSS('outline-style', 'none');
 
-  await page.getByRole('link', { name: 'Seu dia', exact: true }).click();
+  await page.keyboard.press('Tab');
+  const seuDia = page.getByRole('link', { name: 'Seu dia', exact: true });
+  const filtros = page.getByRole('button', { name: 'Filtros', exact: true });
+  for (const controle of [seuDia, filtros]) {
+    await controle.focus();
+    await expect(controle).toBeFocused();
+    await expect(controle).toHaveCSS('outline-style', 'solid');
+  }
+  const busca = page.locator('#busca-carteira');
+  await busca.focus();
+  await expect(busca).toBeFocused();
+  await expect(page.locator('.francescato-busca-campo').filter({ has: busca })).toHaveCSS(
+    'outline-style',
+    'solid',
+  );
+
+  await seuDia.click();
   await expect(titulo).toHaveAccessibleName('Seu dia');
   await expect(titulo.getByRole('heading', { name: 'Seu dia' })).toHaveClass('sr-only');
   await expect(titulo).toBeFocused();
