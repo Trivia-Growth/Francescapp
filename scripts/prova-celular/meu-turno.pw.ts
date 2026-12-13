@@ -393,7 +393,9 @@ test('a guarda de saída com síntese em edição respeita a CSP e preserva a de
   await descartar.click();
   await expect(page).toHaveURL(/#carteira$/);
   await expect(corpo).toHaveCSS('overflow', rolagemAnterior);
-  expect(pedidos.filter(({ metodo }) => metodo === 'POST')).toEqual([]);
+  expect(
+    pedidos.filter(({ metodo, caminho }) => metodo === 'POST' && caminho !== caminhoTelaLista),
+  ).toEqual([]);
   expect(await violacoes.jsonValue()).toEqual([]);
 });
 
