@@ -19,7 +19,6 @@ import {
  *
  * O que NÃO mudou, de propósito (VIS-018):
  *
- * - **Nenhuma frase mudou de palavra.**
  * - O protocolo de gravação é idêntico: validação por `salvarAnamneseSchema`, chave de
  *   idempotência por tentativa REAPROVEITADA no "Tentar confirmar salvamento", trava do
  *   envio em conflito de versão, e recusa de salvar com "Outra seção"/"Outro campo"
@@ -28,8 +27,6 @@ import {
  *   de nova entrada nunca pode encontrar conteúdo clínico na tela por trás dele.
  * - `alteracaoPendente` continua avisada nos mesmos pontos.
  * - O histórico só aparece quando a integração está habilitada E o serviço o oferece.
- * - A ordem dos nós do formulário é a mesma: perguntas, sugeridas, "Outra seção"/"Outro
- *   campo", ações, recado, histórico.
  *
  * **O DOM continua dono do valor dos campos.** Os controles são NÃO controlados, como na
  * versão imperativa. Isso não é preguiça de migração: as provas de tela atribuem `.value`
@@ -96,6 +93,8 @@ const ESTADOS = [
 const PREFIXO_ESTADO = 'anamnese-estado-';
 const ID_NOVA_SECAO = 'anamnese-nova-secao';
 const ID_NOVO_CAMPO = 'anamnese-novo-campo';
+const AVISO_RESPOSTA_INVALIDA =
+  'Preencha resposta, fonte e data para os estados informados; confira as datas.';
 
 /** Um controle da tela, pelo identificador.
  *
@@ -423,6 +422,13 @@ export function TelaAnamnese({
     return entradas.some((entrada) => entrada.secao === secao && entrada.campo === campo);
   }
 
+  function revelarCampo(id: string) {
+    const campo = controle(envelope.current, id);
+    const grupo = campo?.closest('details');
+    if (grupo) grupo.open = true;
+    return campo;
+  }
+
   /* `flushSync` porque a versão imperativa acrescentava a pergunta NA HORA, e quem a usa
      conta com isso: adicionar e salvar em seguida — na tela ou na prova — não pode pegar
      a lista do render anterior e gravar uma anamnese sem o campo recém-criado. */
@@ -440,6 +446,11 @@ export function TelaAnamnese({
       definirAviso('');
     });
     avisarPendente.current(true);
+    if (!passoCadastro) {
+      for (const { id } of criadas) revelarCampo(`${PREFIXO_ESTADO}${id}`);
+      const primeira = criadas[0];
+      if (primeira) controle(envelope.current, `${PREFIXO_ESTADO}${primeira.id}`)?.focus();
+    }
   }
 
   const faltantes = sugestoes.filter(
@@ -547,7 +558,23 @@ export function TelaAnamnese({
         respostas: [],
       };
       if (entrada.esperado) secao.camposEsperados.push(entrada.campo);
-      secao.respostas.push(respostaDe(entrada));
+      const resposta = respostaDe(entrada);
+      if (!passoCadastro && resposta.estado !== 'pendente') {
+        const campoInvalido =
+          'valor' in resposta && !resposta.valor.trim()
+            ? 'valor'
+            : 'fonte' in resposta && !resposta.fonte.trim()
+              ? 'fonte'
+              : 'data' in resposta && !resposta.data
+                ? 'data'
+                : null;
+        if (campoInvalido) {
+          definirAviso(AVISO_RESPOSTA_INVALIDA);
+          revelarCampo(`anamnese-${campoInvalido}-${entrada.id}`)?.focus();
+          return;
+        }
+      }
+      secao.respostas.push(resposta);
       agrupadas.set(entrada.secao, secao);
     }
     const validada = salvarAnamneseSchema.safeParse({
@@ -555,7 +582,7 @@ export function TelaAnamnese({
       secoes: [...agrupadas.values()],
     });
     if (!validada.success) {
-      definirAviso('Preencha resposta, fonte e data para os estados informados; confira as datas.');
+      definirAviso(AVISO_RESPOSTA_INVALIDA);
       return;
     }
     definirPendente({ entrada: validada.data, chave: crypto.randomUUID() });
@@ -621,6 +648,83 @@ export function TelaAnamnese({
       });
   }
 
+  function desenharEntrada(entrada: Entrada, podeEditar: boolean) {
+    const estado = estados[entrada.id] ?? 'pendente';
+    const tituloDoGrupo = `${entrada.secao} — ${entrada.campo}`;
+    return (
+      <fieldset
+        key={entrada.id}
+        data-estado={estado}
+        className={
+          passoCadastro
+            ? 'm-0 grid min-w-0 gap-sistema-2 rounded-superficie border-0 bg-sistema-superficie p-sistema-4 shadow-cartao lateral:p-sistema-5'
+            : 'm-0 grid min-w-0 gap-sistema-2 border-0 p-0'
+        }
+      >
+        <legend className="sr-only">{tituloDoGrupo}</legend>
+        <p aria-hidden="true" className="m-0 wrap-anywhere text-item">
+          {passoCadastro ? tituloDoGrupo : entrada.campo}
+        </p>
+        {!podeEditar ? (
+          <div className="grid min-w-0 gap-sistema-2 text-corpo">
+            <p className="m-0">{ESTADOS.find(([valor]) => valor === estado)?.[1]}</p>
+            {entrada.inicial?.estado === 'informado' ? (
+              <p className="m-0 whitespace-pre-wrap wrap-anywhere">{entrada.inicial.valor}</p>
+            ) : null}
+            {entrada.inicial && entrada.inicial.estado !== 'pendente' ? (
+              <p className="m-0 wrap-anywhere text-sistema-texto-secundario">
+                {entrada.inicial.fonte} · {exibirDataCivil(entrada.inicial.data)}
+              </p>
+            ) : null}
+          </div>
+        ) : (
+          <>
+            <SelecaoAprimorada
+              id={`${PREFIXO_ESTADO}${entrada.id}`}
+              classeEnvelope="mb-0 max-w-formulario"
+              rotulo="Estado"
+              defaultValue={entrada.inicial?.estado ?? 'pendente'}
+            >
+              {ESTADOS.map(([valor, texto]) => (
+                <option key={valor} value={valor}>
+                  {texto}
+                </option>
+              ))}
+            </SelecaoAprimorada>
+            <AreaTexto
+              id={`anamnese-valor-${entrada.id}`}
+              rotulo="Resposta"
+              classeEnvelope="mb-0 max-w-formulario"
+              linhas={3}
+              disabled={estado !== 'informado'}
+              defaultValue={entrada.inicial?.estado === 'informado' ? entrada.inicial.valor : ''}
+            />
+            <Campo
+              id={`anamnese-fonte-${entrada.id}`}
+              rotulo="Fonte"
+              classeEnvelope="mb-0 max-w-formulario"
+              disabled={estado === 'pendente'}
+              defaultValue={
+                entrada.inicial && entrada.inicial.estado !== 'pendente'
+                  ? entrada.inicial.fonte
+                  : ''
+              }
+            />
+            <CampoData
+              id={`anamnese-data-${entrada.id}`}
+              rotulo="Data"
+              classeEnvelope="mb-0 max-w-formulario"
+              disabled={estado === 'pendente'}
+              defaultValue={
+                entrada.inicial && entrada.inicial.estado !== 'pendente' ? entrada.inicial.data : ''
+              }
+            />
+          </>
+        )}
+      </fieldset>
+    );
+  }
+
   if (descartada) return null;
 
   const travado = temPendente || enviando;
@@ -661,6 +765,24 @@ export function TelaAnamnese({
         </div>
       );
 
+    const { podeEditar } = consulta;
+    type Grupo = { secao: string; perguntas: Entrada[]; disponiveis: SugestaoAnamnese[] };
+    const grupos = new Map<string, Grupo>();
+    if (!passoCadastro) {
+      function grupo(secao: string) {
+        const existente = grupos.get(secao);
+        if (existente) return existente;
+        const novo: Grupo = { secao, perguntas: [], disponiveis: [] };
+        grupos.set(secao, novo);
+        return novo;
+      }
+      // O roteiro ordena as seções aplicáveis. As demais entram na ordem recebida.
+      if (podeEditar) for (const { secao } of sugestoes) grupo(secao);
+      for (const entrada of entradas) grupo(entrada.secao).perguntas.push(entrada);
+      if (podeEditar)
+        for (const sugestao of faltantes) grupo(sugestao.secao).disponiveis.push(sugestao);
+    }
+
     return (
       <div className="grid min-w-0 gap-sistema-4">
         <header className="grid min-w-0 gap-sistema-2">
@@ -693,109 +815,67 @@ export function TelaAnamnese({
               reserva e a confirmação, senão a chave de idempotência deixaria de descrever
               o que foi enviado. */}
           <div className="grid min-w-0 gap-sistema-4" inert={temPendente}>
-            {entradas.map((entrada) => {
-              const estado = estados[entrada.id] ?? 'pendente';
-              const tituloDoGrupo = `${entrada.secao} — ${entrada.campo}`;
-              return (
-                <fieldset
-                  key={entrada.id}
-                  data-estado={estado}
-                  className="m-0 grid min-w-0 gap-sistema-2 rounded-superficie border-0 bg-sistema-superficie p-sistema-4 shadow-cartao lateral:p-sistema-5"
-                >
-                  <legend className="sr-only">{tituloDoGrupo}</legend>
-                  <p aria-hidden="true" className="m-0 wrap-anywhere text-item">
-                    {tituloDoGrupo}
-                  </p>
-                  {!consulta.podeEditar ? (
-                    <div className="grid min-w-0 gap-sistema-2 text-corpo">
-                      <p className="m-0">{ESTADOS.find(([valor]) => valor === estado)?.[1]}</p>
-                      {entrada.inicial?.estado === 'informado' ? (
-                        <p className="m-0 whitespace-pre-wrap wrap-anywhere">
-                          {entrada.inicial.valor}
-                        </p>
-                      ) : null}
-                      {entrada.inicial && entrada.inicial.estado !== 'pendente' ? (
-                        <p className="m-0 wrap-anywhere text-sistema-texto-secundario">
-                          {entrada.inicial.fonte} · {exibirDataCivil(entrada.inicial.data)}
-                        </p>
+            {passoCadastro
+              ? entradas.map((entrada) => desenharEntrada(entrada, podeEditar))
+              : [...grupos.values()].map(({ secao, perguntas, disponiveis }) => (
+                  <details
+                    key={secao}
+                    className="min-w-0 rounded-superficie border border-sistema-divisor bg-sistema-superficie"
+                  >
+                    <summary className="min-h-alvo-toque cursor-pointer rounded-superficie px-sistema-4 py-sistema-3 wrap-anywhere font-semibold text-item text-sistema-acao">
+                      {secao}
+                    </summary>
+                    <div className="grid min-w-0 gap-sistema-4 border-t border-sistema-divisor p-sistema-4 lateral:p-sistema-5">
+                      {perguntas.map((entrada) => desenharEntrada(entrada, podeEditar))}
+                      {disponiveis.length ? (
+                        <div className="grid min-w-0 gap-sistema-2">
+                          <h3 className="m-0 font-sans text-controle">Perguntas sugeridas</h3>
+                          <ul className="m-0 grid min-w-0 list-none gap-sistema-2 p-0">
+                            {disponiveis.map((sugestao) => (
+                              <li key={sugestao.campo}>
+                                <Botao
+                                  peso="secundario"
+                                  className="m-0 max-w-full justify-start wrap-anywhere text-left"
+                                  disabled={travado}
+                                  aoAtivar={() => acrescentar([sugestao])}
+                                >
+                                  Adicionar {sugestao.campo}
+                                </Botao>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
                       ) : null}
                     </div>
-                  ) : (
-                    <>
-                      <SelecaoAprimorada
-                        id={`${PREFIXO_ESTADO}${entrada.id}`}
-                        classeEnvelope="mb-0 max-w-formulario"
-                        rotulo="Estado"
-                        defaultValue={entrada.inicial?.estado ?? 'pendente'}
-                      >
-                        {ESTADOS.map(([valor, texto]) => (
-                          <option key={valor} value={valor}>
-                            {texto}
-                          </option>
-                        ))}
-                      </SelecaoAprimorada>
-                      <AreaTexto
-                        id={`anamnese-valor-${entrada.id}`}
-                        rotulo="Resposta"
-                        classeEnvelope="mb-0 max-w-formulario"
-                        linhas={3}
-                        disabled={estado !== 'informado'}
-                        defaultValue={
-                          entrada.inicial?.estado === 'informado' ? entrada.inicial.valor : ''
-                        }
-                      />
-                      <Campo
-                        id={`anamnese-fonte-${entrada.id}`}
-                        rotulo="Fonte"
-                        classeEnvelope="mb-0 max-w-formulario"
-                        disabled={estado === 'pendente'}
-                        defaultValue={
-                          entrada.inicial && entrada.inicial.estado !== 'pendente'
-                            ? entrada.inicial.fonte
-                            : ''
-                        }
-                      />
-                      <CampoData
-                        id={`anamnese-data-${entrada.id}`}
-                        rotulo="Data"
-                        classeEnvelope="mb-0 max-w-formulario"
-                        disabled={estado === 'pendente'}
-                        defaultValue={
-                          entrada.inicial && entrada.inicial.estado !== 'pendente'
-                            ? entrada.inicial.data
-                            : ''
-                        }
-                      />
-                    </>
-                  )}
-                </fieldset>
-              );
-            })}
+                  </details>
+                ))}
           </div>
 
           {consulta.podeEditar ? (
             <>
               {faltantes.length ? (
                 <div className="grid min-w-0 justify-items-start gap-3">
-                  <SelecaoAprimorada
-                    id="anamnese-sugeridas"
-                    rotulo="Perguntas sugeridas"
-                    classeEnvelope="mb-0 w-full max-w-formulario"
-                    value=""
-                    disabled={travado}
-                    onChange={(evento) => {
-                      const escolhida = faltantes[Number(evento.currentTarget.value)];
-                      if (escolhida && !existe(escolhida.secao, escolhida.campo))
-                        acrescentar([escolhida]);
-                    }}
-                  >
-                    <option value="">Escolha uma pergunta sugerida</option>
-                    {faltantes.map(({ secao, campo }, indice) => (
-                      <option key={`${secao}::${campo}`} value={String(indice)}>
-                        {`${secao} — ${campo}`}
-                      </option>
-                    ))}
-                  </SelecaoAprimorada>
+                  {passoCadastro ? (
+                    <SelecaoAprimorada
+                      id="anamnese-sugeridas"
+                      rotulo="Perguntas sugeridas"
+                      classeEnvelope="mb-0 w-full max-w-formulario"
+                      value=""
+                      disabled={travado}
+                      onChange={(evento) => {
+                        const escolhida = faltantes[Number(evento.currentTarget.value)];
+                        if (escolhida && !existe(escolhida.secao, escolhida.campo))
+                          acrescentar([escolhida]);
+                      }}
+                    >
+                      <option value="">Escolha uma pergunta sugerida</option>
+                      {faltantes.map(({ secao, campo }, indice) => (
+                        <option key={`${secao}::${campo}`} value={String(indice)}>
+                          {`${secao} — ${campo}`}
+                        </option>
+                      ))}
+                    </SelecaoAprimorada>
+                  ) : null}
                   <Botao
                     className="m-0"
                     peso="secundario"
