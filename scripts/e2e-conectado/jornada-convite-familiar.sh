@@ -7,6 +7,14 @@ cd "$raiz"
   echo 'Esta prova exige o slot descartável com caixa local.' >&2
   exit 64
 }
+verificar_porta_mailpit() {
+  ocupacao=$(ss -Hlnpt 'sport = :55424')
+  [ -z "$ocupacao" ] && return 0
+  printf '%s\n' 'A porta 55424 do Mailpit já está ocupada.' "$ocupacao" >&2
+  docker ps --format '{{.Names}} {{.Ports}}' | grep ':55424->' >&2 || :
+  return 75
+}
+verificar_porta_mailpit
 local=scripts/local
 "$local/pilha-edge-local.sh" migrar
 eval "$("$local/pilha-edge-local.sh" ambiente)"
@@ -39,10 +47,17 @@ trap limpar EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 # O runner omite o Mailpit para baratear as outras provas. Aqui a caixa é exclusiva da prova.
-caixa_id=$(docker run --pull=never --rm -d --cap-drop ALL -p 127.0.0.1:55424:8025 \
+verificar_porta_mailpit
+if caixa_id=$(docker run --pull=never --rm -d --cap-drop ALL -p 127.0.0.1:55424:8025 \
   -e MP_UI_BIND_ADDR=0.0.0.0:8025 -e MP_SMTP_BIND_ADDR=127.0.0.1:1025 \
   -e MP_ALLOWED_HOSTS=127.0.0.1 -e MP_DISABLE_VERSION_CHECK=true -e MP_MAX_MESSAGES=30 \
-  public.ecr.aws/supabase/mailpit:v1.31.3)
+  public.ecr.aws/supabase/mailpit:v1.31.3); then
+  :
+else
+  status=$?
+  verificar_porta_mailpit || :
+  exit "$status"
+fi
 for _ in $(seq 1 20); do
   curl -fsS http://127.0.0.1:55424/api/v1/messages >/dev/null && break
   sleep 1

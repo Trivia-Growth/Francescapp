@@ -55,7 +55,12 @@ export async function comporPreautorizacaoFamiliarNativo(
   };
   try {
     verificarCancelamento();
-    const pedido = new Request(request, { signal: controle.signal });
+    // Na mutação, a rota já leu o corpo e entregou o comando validado.
+    const pedido = new Request(request.url, {
+      method: request.method,
+      headers: request.headers,
+      signal: controle.signal,
+    });
     const contexto = criarContextoAuthNativo(pedido, dependencias.fonte);
     if (comando.operacao === 'cancelar' && request.headers.get('origin') !== contexto.origem)
       return {

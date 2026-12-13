@@ -70,6 +70,13 @@ const nomeCifrado = await cifra.cifrar(nomeCorrigido, {
   campo: 'nome',
   formato: 1,
 });
+const casoIndependente = crypto.randomUUID();
+const nomeIndependente = await cifra.cifrar('Caso fictício de vínculo independente', {
+  tabela: 'cadastro.paciente',
+  registro_id: casoIndependente,
+  campo: 'nome',
+  formato: 1,
+});
 const lote = crypto.randomUUID();
 const cm = '10000000-0000-4000-8000-000000000002';
 const operacaoCm = crypto.randomUUID();
@@ -122,6 +129,9 @@ sql(`
     identidade.email_auth_hmac_nativo('${cm}'),'google-${cm}','case_manager','google_workspace','ativo',
     '10000000-0000-4000-8000-000000000001','fixture59-${operacaoCm}',repeat('a',43));
   commit;
+  insert into cadastro.paciente(id,nome_cifrado,criado_por_usuario_id)
+    values('${casoIndependente}',${literal(JSON.stringify(nomeIndependente))},
+      '10000000-0000-4000-8000-000000000001');
   insert into identidade.configuracao_sistema(id,chave,valor,tipo,rotulo,exposicao)
     select gen_random_uuid(), chave,'true','booleano','Prova fictícia','servidor'
     from unnest(array[
@@ -411,6 +421,23 @@ try {
     await replay.getByRole('button', { name: 'Confirmar convite' }).click();
     await expect(replay.getByText(/Não foi possível concluir/)).toBeVisible();
     await replay.close();
+    const acessoIndependente = crypto.randomUUID();
+    const motivoIndependente = await cifra.cifrar('Concessão independente fictícia', {
+      tabela: 'cadastro.acesso_paciente',
+      registro_id: acessoIndependente,
+      campo: 'motivo_concessao',
+      formato: 1,
+    });
+    sql(`insert into cadastro.acesso_paciente(id,paciente_id,usuario_id,concedido_por_usuario_id,motivo_concessao_cifrado)
+      select '${acessoIndependente}','${casoIndependente}',u.id,'10000000-0000-4000-8000-000000000001',
+        ${literal(JSON.stringify(motivoIndependente))}
+      from auth.users u where u.email=${literal(email)}`);
+    const outroPortal = await entrada.request.get(portal(casoIndependente), { headers: s });
+    assert.equal(
+      outroPortal.status(),
+      200,
+      'A ficha do vínculo independente também está acessível.',
+    );
     const fechar = await pedir(`${convites}/cancelamento`, cabecalhos, {
       convite_id: primeiroPedido.convite_id,
       acesso_id: primeiroPedido.acesso_id,
@@ -435,6 +462,16 @@ try {
       `Portal revogado devolveu HTTP ${revogado.status()}.`,
     );
     assert.equal((await revogado.json()).dados, undefined);
+    const preservado = await entrada.request.get(portal(casoIndependente), { headers: s });
+    assert.equal(
+      preservado.status(),
+      200,
+      'A revogação deixa o outro portal acessível na mesma sessão.',
+    );
+    assert.equal((await preservado.json()).dados.paciente_id, casoIndependente);
+    console.log(
+      `${width}px: cancelamento encerrou o próprio vínculo e preservou outro acesso vigente.`,
+    );
     await familia.close();
 
     if (width === 1440) {
