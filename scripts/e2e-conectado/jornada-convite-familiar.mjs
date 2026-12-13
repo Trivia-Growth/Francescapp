@@ -271,14 +271,14 @@ try {
     const email = `responsavel-${width}@example.test`;
     let paciente;
     let primeiroPedido;
-    let repetiuCadastro = false;
+    let casoCadastrado;
     await pagina.route('**/api/pacientes', async (rota) => {
       if (rota.request().method() !== 'POST') return rota.fallback();
       const [primeiro, repetido] = await Promise.all([rota.fetch(), rota.fetch()]);
       assert.ok(primeiro.ok(), (await primeiro.json())?.erro?.codigo);
       assert.ok(repetido.ok(), (await repetido.json())?.erro?.codigo);
-      assert.equal((await repetido.json()).dados.id, (await primeiro.json()).dados.id);
-      repetiuCadastro = true;
+      casoCadastrado = (await primeiro.json()).dados.id;
+      assert.equal((await repetido.json()).dados.id, casoCadastrado);
       if (width === 1440) await rota.abort('failed');
       else await rota.fulfill({ response: primeiro });
     });
@@ -293,8 +293,31 @@ try {
     await pagina.goto(`${origem}/#carteira`);
     await pagina.locator('#lista-view').getByRole('button', { name: 'Novo caso' }).click();
     const dialogo = pagina.locator('#cadastro-dialogo');
-    await dialogo.getByRole('button', { name: 'Continuar', exact: true }).click();
-    await dialogo.locator('#patient-name').fill(`${painel} ${width}`);
+    const nome = dialogo.locator('#patient-name');
+    const continuar = dialogo.getByRole('button', { name: 'Continuar', exact: true });
+    async function resolverBarreira(acao, estado) {
+      const [resposta] = await Promise.all([
+        pagina.waitForResponse(
+          (r) =>
+            r.request().method() === 'POST' &&
+            new URL(r.url()).pathname === `/api/cadastro/barreira/${acao}`,
+        ),
+        continuar.and(dialogo.locator(`[data-acao="${acao}"]`)).click(),
+      ]);
+      assert.equal(resposta.status(), 200, `${width}px: HTTP da barreira ao ${acao}.`);
+      assert.equal((await resposta.json()).dados?.estado, estado, `${width}px: ${acao}.`);
+    }
+    await resolverBarreira('encerrar', width === 390 ? 'vazia' : 'confirmada');
+    if (width === 1440) {
+      // A barreira fica no banco por Administradora. O contexto novo ainda vê o cadastro de 390 px.
+      await expect(dialogo.getByText(/O cadastro enviado antes foi salvo/)).toBeVisible();
+      await expect(nome).toBeDisabled();
+      await resolverBarreira('reconhecer', 'reconhecido');
+      assert.equal(primeiroPedido, undefined, 'Reconhecer o cadastro anterior não envia convite.');
+      console.log('1440px: recibo anterior reconhecido antes de preencher o próximo caso.');
+    }
+    await expect(nome).toBeEditable();
+    await nome.fill(`${painel} ${width}`);
     await dialogo.locator('#preferred-name').fill(`Caso de prova ${width}`);
     await dialogo.locator('#birth-date-texto').fill('31/01/2000');
     await dialogo.locator('#contact-value-1').fill(email);
@@ -315,16 +338,19 @@ try {
     await pagina.screenshot({ path: join(evidencias, `novo-caso-${width}.png`) });
     await dialogo.getByRole('button', { name: 'Cadastrar caso' }).click();
     if (width === 1440) {
+      // O servidor confirmou a reserva e o navegador perdeu o POST. Encerrar produz o recibo.
+      await resolverBarreira('encerrar', 'confirmada');
       await expect(dialogo.getByText(/cadastro enviado antes foi salvo/)).toBeVisible();
       assert.equal((await mensagens(email)).length, 0);
-      await dialogo.locator('[data-acao="reconhecer"]').click();
+      assert.equal(primeiroPedido, undefined, 'A reserva confirmada ainda não autoriza o envio.');
+      await resolverBarreira('reconhecer', 'reconhecido');
       await expect(dialogo.getByText(/O caso foi salvo.*Convite enviado/)).toBeVisible();
     } else
       await expect(pagina.getByText(/Caso cadastrado.*Convite enviado/)).toBeVisible({
         timeout: 40_000,
       });
     assert.match(paciente, /^[0-9a-f-]{36}$/);
-    assert.ok(repetiuCadastro);
+    assert.equal(paciente, casoCadastrado, 'O convite pertence ao caso deste cadastro.');
     if (width === 1440) {
       assert.equal(
         sql(`select count(*) from cadastro.tarefa_atribuicao where tarefa_id='${paciente}'`),
