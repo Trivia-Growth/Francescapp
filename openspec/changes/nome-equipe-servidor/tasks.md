@@ -1,0 +1,20 @@
+## 1. Parte 1 — banco, Edge das listas de permissão e convite
+
+- [x] 1.1 Levantamento: onde o nome existe, quem lê, RPCs/Edge de cada lista e fluxo de convite (proposal.md)
+- [x] 1.2 Migration `20261219200000_nome_equipe.sql` (colunas, opt-in `com_nome` nas três listas, convite com nome, correção pela Administradora) e reversão `supabase/drafts/rollback_20261219200000_nome_equipe.sql`
+- [ ] 1.3 Prova SQL sobre o esquema de produção (`scripts/testar-nome-equipe-producao-local.sh`): compatibilidade, nome nas três listas, convite, correção, negativas (Profissional, Financeiro, Família), acesso direto, reversão conferida e reaplicação
+- [x] 1.4 Contratos e Edge: AAD `nome` só para `identidade.concessao_equipe`; convite exige nome; Plano de crise e Financeiro aceitam `?com_nome=1`; composição da Equipe pronta para `com_nome`. Vitest: cifra (vetor antigo), contratos, preparação do convite, Financeiro e Plano de crise
+- [x] 1.5 Front: campo Nome no convite; nome em cima e e-mail embaixo em Quem aprova plano de crise e Quem vê o financeiro; assistente "Dar acesso a alguém" repassa o nome
+- [ ] 1.6 Capturas antes/depois (convite, Plano de crise, Financeiro) e revisão independente
+- [ ] 1.7 Ativação: `verificar:pr`, `verificar:ativacao`, `verificar:banco --todos` e roteiro "Como testar"
+
+## 2. Parte 2 — depois do #349 (Equipe)
+
+- [ ] 2.1 `entrada-concessoes-equipe-nativa.ts` aceita `com_nome`; `listarProfissionais` pede o nome; Equipe e Aprovadores (`identificarAprovador`) mostram nome em cima
+- [ ] 2.2 Rota `PATCH`/`POST` de correção do nome na Equipe (contrato, composição atestada, Edge) e tela "Editar nome" da Administradora, com provas positivas e negativas
+- [ ] 2.3 Capturas antes/depois de Equipe e Aprovadores
+
+## 3. Produção (cada passo exige autorização do dono)
+
+- [ ] 3.1 Migration remota, depois Edge (`concessoes-equipe`, `habilitacao-plano-crise`, `financeiro`, agregadora `api`), depois site
+- [ ] 3.2 Reversão, se preciso: site → Edge → `rollback_20261219200000_nome_equipe.sql`
