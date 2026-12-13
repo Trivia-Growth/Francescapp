@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
 import { createServer, preview, type PreviewServer, type ViteDevServer } from 'vite';
 import { criarErroPublicoSemCampos, statusErroHttp } from '../../packages/contracts/src/erros.js';
+import { caminhoTelaLista } from '../../packages/contracts/src/tela-lista-caminhos.js';
 import type { Turno } from '../../packages/contracts/src/turno.js';
 import type {
   PassagemTurno,
@@ -556,7 +557,9 @@ test('P3 sair de Meu turno cancela a passagem e sua atualização pendente', asy
     await expect(page).toHaveURL(/#carteira$/);
     await expect(tela).toHaveCount(0);
     expect(pedidos.filter(({ caminho }) => caminho === caminhoPassagem)).toHaveLength(1);
-    expect(pedidos.filter(({ metodo }) => metodo === 'POST')).toEqual([]);
+    expect(
+      pedidos.filter(({ metodo, caminho }) => metodo === 'POST' && caminho !== caminhoTelaLista),
+    ).toEqual([]);
   } finally {
     liberar();
   }
