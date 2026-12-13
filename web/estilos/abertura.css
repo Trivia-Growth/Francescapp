@@ -1,8 +1,5 @@
-/* Abertura com sessão presumida (carregamento progressivo, Orca 29).
-   `web/abertura.ts` marca `html[data-abertura^="sessao"]` quando a aba guarda um acesso; até a
-   casca decidir (sessão confirmada ou tela de entrada), a pessoa vê a forma da casca em vez de
-   a tela de entrada piscar. Só forma: sem texto, sem nome, sem perfil, sem dado.
-   Sem animação (VIS-013): os blocos ficam parados no tom `--soft` da espera com forma. */
+/* A forma neutra reserva a casca antes da confirmação da sessão, na abertura e na retomada.
+   Os blocos ficam estáticos (VIS-013) e o estado acessível é marcado no conteúdo pela casca. */
 #abertura-esqueleto {
   display: none;
 }
@@ -26,27 +23,17 @@ html[data-abertura^="sessao"] body > :is(main, #casca-barra) {
 html[data-abertura^="sessao"] #casca-barra {
   min-height: var(--altura-barra);
 }
-/* O status "Verificando seu acesso…" continua para o leitor de tela; a forma o substitui na
-   vista. Com erro, a casca já tirou a marca e o status volta a aparecer. */
-html[data-abertura^="sessao"] #revalidacao-status:not([data-tone="error"]) {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
 html[data-abertura^="sessao"] body:not(:has(#patients-view:not([hidden]))) #abertura-esqueleto {
   position: fixed;
   inset: 0;
   z-index: 0;
   display: grid;
-  grid-template: var(--altura-barra) 1fr / var(--largura-casca) 1fr;
+  grid-template: var(--altura-barra) minmax(0, 1fr) / var(--largura-casca) 1fr;
   pointer-events: none;
 }
 .abertura-lateral {
   grid-area: 1 / 1 / 3 / 2;
-  background: var(--color-francescato-oliva);
+  background: color-mix(in srgb, var(--color-francescato-oliva) 74%, transparent);
 }
 .abertura-barra {
   grid-area: 1 / 2;
@@ -58,12 +45,15 @@ html[data-abertura^="sessao"] body:not(:has(#patients-view:not([hidden]))) #aber
   align-content: start;
   gap: var(--spacing-sistema-4);
   width: min(100%, 1100px);
+  overflow: hidden;
   padding: var(--spacing-sistema-5) clamp(var(--spacing-sistema-5), 2.2vw, var(--spacing-sistema-6));
 }
-.abertura-corpo > *,
+.abertura-titulo,
+.abertura-painel,
 .abertura-cartoes > * {
   border-radius: var(--radius-dialogo);
-  background: var(--soft);
+  background: color-mix(in srgb, var(--soft) 72%, transparent);
+  box-shadow: var(--shadow-francescato-superficie);
 }
 .abertura-titulo {
   height: 132px;
@@ -72,7 +62,6 @@ html[data-abertura^="sessao"] body:not(:has(#patients-view:not([hidden]))) #aber
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: var(--spacing-sistema-3);
-  background: none !important;
 }
 .abertura-cartoes > * {
   height: 96px;
@@ -91,7 +80,10 @@ html[data-abertura^="sessao"] body:not(:has(#patients-view:not([hidden]))) #aber
     min-height: var(--altura-barra-movel);
   }
   html[data-abertura^="sessao"] body:not(:has(#patients-view:not([hidden]))) #abertura-esqueleto {
-    grid-template: var(--altura-barra-movel) 1fr calc(4.25rem + env(safe-area-inset-bottom)) / 1fr;
+    grid-template: var(--altura-barra-movel) minmax(0, 1fr) calc(
+        4.25rem +
+        env(safe-area-inset-bottom)
+      ) / 1fr;
   }
   .abertura-lateral {
     display: none;
@@ -99,11 +91,14 @@ html[data-abertura^="sessao"] body:not(:has(#patients-view:not([hidden]))) #aber
   .abertura-barra {
     grid-area: 1 / 1;
     border: 0;
-    background: var(--color-francescato-oliva);
+    background: color-mix(in srgb, var(--color-francescato-oliva) 74%, transparent);
   }
   .abertura-corpo {
     grid-area: 2 / 1;
     padding: var(--spacing-sistema-3) var(--spacing-sistema-4);
+  }
+  .abertura-cartoes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .abertura-navegacao {
     grid-area: 3 / 1;
@@ -114,7 +109,8 @@ html[data-abertura^="sessao"] body:not(:has(#patients-view:not([hidden]))) #aber
   }
 }
 @media (forced-colors: active) {
-  .abertura-corpo > *,
+  .abertura-titulo,
+  .abertura-painel,
   .abertura-cartoes > * {
     border: var(--espessura-borda) solid CanvasText;
   }

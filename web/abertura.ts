@@ -15,8 +15,8 @@
  *    conferência do id guardado e a recusa (401/403 limpam a aba) continuam todas lá.
  *
  * Não é autorização: o servidor confere cookie e fluxo como sempre. Nada é gravado no
- * armazenamento, nada vai ao DOM além do atributo e do `hidden` da entrada, e a resposta fica
- * só em memória até ser adotada ou descartada. */
+ * armazenamento. O DOM recebe apenas a forma neutra e o status acessível, e a resposta fica
+ * em memória até ser adotada ou descartada. */
 
 const FLUXO = /^[A-Za-z0-9_-]{22}$/;
 const CHAVES_FLUXO: Record<string, string> = {
@@ -74,6 +74,9 @@ if (presumido) {
   // `acesso.css` (fundo e assinatura da entrada) deixam de valer. `mostrarAcesso` a devolve.
   const entrada = document.getElementById('login-view');
   if (entrada) entrada.hidden = true;
+  document.getElementById('conteudo')?.setAttribute('aria-busy', 'true');
+  const progresso = document.getElementById('progresso-acesso');
+  if (progresso) progresso.textContent = progresso.dataset.mensagem ?? '';
   const caminho = presumido.modo === 'familiar' ? '/api/familiar/sessao' : '/api/sessao';
   const resposta = fetch(new URL(caminho, window.location.origin), {
     method: 'GET',
