@@ -75,11 +75,24 @@ export const solicitacoesTitular = {
   proximo_cursor: 'cursor-solicitacoes-pagina-2',
 };
 
+/** M1b: nome cadastrado de cada pessoa (fictício); `null` mostra o caso de quem ainda não tem
+ *  nome, que aparece só pelo e-mail. */
+const NOMES_EQUIPE = [
+  'Ana Souza Ficcional',
+  'Clara Coordenação Ficcional',
+  null,
+  'Carla Mendes Ficcional',
+  'Daniel Rocha Ficcional',
+  'Elisa Prado Ficcional',
+];
+const nomeEquipe = (indice: number) => NOMES_EQUIPE[indice % NOMES_EQUIPE.length] ?? null;
+
 /** Quem vê o financeiro (FR-068). Mesma equipe da tela de acessos, com a marca separada. */
 export const concessoesFinanceiras = CONCESSOES.map((item, indice) => ({
   concessao_id: item.id,
   usuario_id: item.usuario_id,
   email: item.email,
+  nome: nomeEquipe(indice),
   perfil: item.perfil as 'profissional' | 'administrador',
   estado: item.estado as 'pendente' | 'vinculada' | 'revogada',
   habilitado: indice % 3 === 0,
@@ -91,6 +104,7 @@ export const habilitacaoPlanoCrise = CONCESSOES.map((item, indice) => ({
   concessao_id: item.id,
   usuario_id: item.usuario_id,
   email: item.email,
+  nome: nomeEquipe(indice),
   perfil: item.perfil as 'profissional' | 'administrador',
   estado: item.estado as 'pendente' | 'vinculada' | 'revogada',
   habilitado: indice % 2 === 1,

@@ -48,6 +48,20 @@ it('percorre as páginas, mantém só concessão vinculada com usuário e marca 
   ]);
 });
 
+it('M1b: usa o nome cadastrado quando o servidor o manda; sem ele, nada muda', async () => {
+  const listar = vi.fn().mockResolvedValue({
+    itens: [item('a', { nome: 'Lara Martins [TESTE]' }), item('b', { nome: null })],
+    proximo_cursor: null,
+  });
+  const [comNome, semNome] = await criarCatalogoResponsaveis(listar)();
+  expect(comNome).toMatchObject({
+    nome: 'Lara Martins [TESTE]',
+    rotulo: 'Lara Martins [TESTE] · Profissional',
+  });
+  expect(semNome).not.toHaveProperty('nome');
+  expect(semNome?.rotulo).toBe('B · Profissional');
+});
+
 it('reaproveita a lista carregada, mas tenta de novo depois de uma falha', async () => {
   const listar = vi
     .fn()

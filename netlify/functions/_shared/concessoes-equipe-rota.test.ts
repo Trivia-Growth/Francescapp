@@ -106,6 +106,7 @@ describe('rota de criação de concessão', () => {
         },
         body: JSON.stringify({
           entrada: {
+            nome: 'Pessoa Fictícia [TESTE]',
             email: 'pessoa@example.test',
             perfil: 'profissional',
             metodo: 'google_workspace',
@@ -156,6 +157,7 @@ describe('rota de criação de concessão', () => {
         },
         body: JSON.stringify({
           entrada: {
+            nome: 'Pessoa Fictícia [TESTE]',
             email: 'pessoa@example.test',
             perfil: 'profissional',
             metodo: 'google_workspace',
@@ -198,6 +200,7 @@ describe('rota de criação de concessão', () => {
         },
         body: JSON.stringify({
           entrada: {
+            nome: 'Pessoa Fictícia [TESTE]',
             email: 'pessoa@example.test',
             perfil: 'profissional',
             metodo: 'google_workspace',

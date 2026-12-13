@@ -285,6 +285,8 @@ export const concessaoFinanceiraSchema = z
     concessao_id: uuidSchema,
     usuario_id: uuidSchema.nullable(),
     email: z.string().min(1).max(254),
+    /** M1b: só quando a lista pede `com_nome`; `null` sem nome cadastrado. */
+    nome: z.string().min(1).max(200).nullable().optional(),
     perfil: z.enum(['profissional', 'administrador', 'financeiro']),
     estado: z.enum(['pendente', 'vinculada', 'revogada']),
     habilitado: z.boolean(),

@@ -32,6 +32,7 @@ type ItemEquipe = Awaited<ReturnType<ClienteFFCM['listarProfissionais']>>['itens
 
 /** As frases por campo. O schema decide se é inválido; aqui só se diz o que fazer. */
 const mensagensConvite = {
+  nome: 'Informe o nome da pessoa, de 2 a 120 caracteres.',
   email: 'Informe um e-mail válido, com até 254 caracteres.',
   perfil: 'Escolha um perfil.',
   motivo: 'Explique o motivo do acesso, com até 500 caracteres.',
@@ -212,7 +213,7 @@ export function TelaConvidarEquipe({ api }: { api: ClienteFFCM }) {
   return (
     <Superficie
       titulo="Convidar alguém da equipe"
-      descricao="Use o e-mail de trabalho da pessoa que você quer convidar."
+      descricao="Informe o nome e o e-mail de trabalho da pessoa que você quer convidar."
     >
       {/* `.administracao-conteudo form` (camada legado, compartilhada) punha uma segunda
           moldura dentro da superfície: as utilitárias a desfazem. */}
@@ -225,6 +226,18 @@ export function TelaConvidarEquipe({ api }: { api: ClienteFFCM }) {
           disabled={!liberada || ocupada}
           className="m-0 min-w-0 border-0 p-0 grid gap-4 max-w-[560px]"
         >
+          {/* M1b: o nome é o que aparece nas listas da Administração; nunca vem do e-mail. */}
+          <Campo
+            id="equipe-nome"
+            name="nome"
+            rotulo="Nome"
+            placeholder="Lara Martins"
+            marcaRotulo="obrigatório"
+            required
+            maxLength={120}
+            autoComplete="off"
+            {...campo('nome')}
+          />
           <Campo
             id="equipe-email"
             name="email"
