@@ -48,17 +48,23 @@ describe('agruparAreas', () => {
       },
       {
         grupo: 'Modelos de cuidado',
-        areas: [{ id: 'plano-cuidado', rotulo: 'Modelo do plano de cuidado' }],
+        areas: [{ id: 'plano-cuidado', rotulo: 'Campos do plano de cuidado' }],
       },
       { grupo: 'Operação financeira', areas: [{ id: 'financeiro', rotulo: 'Financeiro' }] },
-      { grupo: 'Governança', areas: [{ id: 'auditoria', rotulo: 'Auditoria' }] },
+      {
+        grupo: 'Registros e privacidade',
+        areas: [{ id: 'auditoria', rotulo: 'Histórico de ações' }],
+      },
       { grupo: 'Sistema', areas: [{ id: 'configuracao', rotulo: 'Configuração' }] },
     ]);
   });
 
-  it('só com Auditoria liberada, mostra apenas Governança', () => {
+  it('só com Auditoria liberada, mostra apenas Registros e privacidade', () => {
     expect(agruparAreas([{ id: 'auditoria', rotulo: 'Auditoria' }])).toEqual([
-      { grupo: 'Governança', areas: [{ id: 'auditoria', rotulo: 'Auditoria' }] },
+      {
+        grupo: 'Registros e privacidade',
+        areas: [{ id: 'auditoria', rotulo: 'Histórico de ações' }],
+      },
     ]);
   });
 
@@ -97,7 +103,7 @@ describe('desenharIndiceAdministracao', () => {
     desenharIndiceAdministracao(nav, caminho, TODAS, area('auditoria'));
     expect(nav.querySelector('a[href="#administracao/auditoria"]')).toBe(link);
     expect(link?.getAttribute('aria-current')).toBe('page');
-    expect(caminho.textContent).toBe('AdministraçãoGovernança');
+    expect(caminho.textContent).toBe('AdministraçãoRegistros e privacidade');
     // Perder uma área refaz a lista sem o link retirado.
     desenharIndiceAdministracao(
       nav,

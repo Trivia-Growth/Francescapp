@@ -9,8 +9,8 @@ import { PACIENTE_IDS, sessaoAdministrador } from '../../web/fixtures/sessao.js'
 /* Prova de "nada mudou" da limpeza final do CSS legado (fatia 10). Não roda na suíte comum:
  * só com `ESTILO_COMPUTADO=<pasta>` e `ESTILO_FASE=antes|depois`. Em `antes`, grava o estilo
  * computado de cada elemento visível das telas e uma captura. Em `depois`, compara com o que
- * foi gravado e lista cada propriedade que mudou, por tela e elemento. A diferença esperada
- * de uma retirada de regra tem de aparecer aqui e ser explicada no PR; o resto é regressão. */
+ * foi gravado e lista cada propriedade que mudou, por tela e elemento. Para mudanças visuais
+ * deliberadas, ESTILO_PERMITIR_DIFERENCAS=1 mantém o relatório sem exigir igualdade. */
 
 const PASTA = process.env.ESTILO_COMPUTADO;
 const FASE = process.env.ESTILO_FASE;
@@ -63,12 +63,20 @@ const PROPRIEDADES = [
   'visibility',
   'resize',
   'animation-name',
+  'letter-spacing',
+  'outline-style',
+  'outline-width',
 ];
 
 let servidor: ViteDevServer | undefined;
 let origem: string;
 
-test.use({ serviceWorkers: 'block', reducedMotion: 'reduce', timezoneId: 'America/Sao_Paulo' });
+test.use({
+  actionTimeout: 10_000,
+  serviceWorkers: 'block',
+  reducedMotion: 'reduce',
+  timezoneId: 'America/Sao_Paulo',
+});
 
 test.beforeAll(async () => {
   servidor = await createServer({
@@ -87,7 +95,7 @@ test.afterAll(async () => {
   await servidor?.close();
 });
 
-async function preparar(pagina: Page) {
+async function preparar(pagina: Page, semDuble: Set<string>) {
   /* O modo vem da URL (`?modo=interno`) para a cena que precisa da conta da equipe: só nela
      o Diário oferece a entrada por áudio. Sem parâmetro, entrada técnica. */
   await pagina.addInitScript((sessao) => {
@@ -115,32 +123,39 @@ async function preparar(pagina: Page) {
       return rota.fulfill({ status: 503, json: { codigo: 'indisponivel' } });
     if (pathname === `/api/pacientes/${caso}`) return rota.fulfill({ json: envelope(paciente) });
     if (pathname === `/api/pacientes/${caso}/diario`) return rota.fulfill({ json: envelope([]) });
+    if (pathname === '/api/tour')
+      return rota.fulfill({
+        json: envelope({ ativo: false, tour: 'administrador', estado: null }),
+      });
     if (pathname === '/api/diario/disponibilidade')
       return rota.fulfill({ json: envelope({ disponivel: true, areas: [] }) });
     if (pathname === '/api/pacientes/edicao/reserva/encerrar')
       return rota.fulfill({ json: envelope({ estado: 'vazia' }) });
     const json = responder(rota.request().url());
-    return json
-      ? rota.fulfill({ json })
-      : rota.fulfill({ status: 404, json: { codigo: 'nao_encontrado' } });
+    if (json) return rota.fulfill({ json });
+    semDuble.add(pathname);
+    return rota.fulfill({ status: 404, json: { codigo: 'nao_encontrado' } });
   });
 }
 
 /** `inicial`: tira o foco e volta ao topo. Depois de uma ação da cena, o foco e a rolagem
  *  que ela deixou fazem parte do que se mede (o skip-link em foco, por exemplo). */
-async function estabilizar(pagina: Page, inicial = true) {
+async function estabilizar(pagina: Page, semDuble: Set<string>, inicial = true) {
   await pagina.waitForLoadState('networkidle');
-  await expect
-    .poll(
-      () =>
-        pagina
-          .locator('[aria-busy="true"]:visible')
-          .evaluateAll((nos) =>
-            nos.map((no) => `${no.tagName}#${no.id}.${no.className}`.slice(0, 80)),
-          ),
-      { timeout: 10_000, message: 'região ainda em carga' },
+  await pagina.evaluate(() => document.fonts.ready);
+  const regioes = pagina.locator('[aria-busy="true"]:visible');
+  try {
+    await expect(regioes).toHaveCount(0, { timeout: 10_000 });
+  } catch (erro) {
+    // A bancada não monta a fonte agregada dos blocos da Visão do caso. Só
+    // toleramos carga dentro dessa seção, quando a rota dela respondeu sem dublê.
+    const blocosDaVisao = regioes.and(pagina.locator('[data-secao="visao"] [aria-busy="true"]'));
+    if (
+      !semDuble.has(`/api/telas/ficha/${caso}`) ||
+      (await regioes.count()) !== (await blocosDaVisao.count())
     )
-    .toEqual([]);
+      throw erro;
+  }
   /* Captura só vale com a folha aplicada: um elemento de teste com a utilitária de pílula
      precisa medir 999 px. Funciona também na tela de acesso, que não tem pílula visível. */
   expect(
@@ -202,15 +217,17 @@ async function retratar(pagina: Page, propriedades: string[]): Promise<Retrato> 
   }, propriedades);
 }
 
-async function telas(pagina: Page): Promise<string[]> {
+async function telas(pagina: Page, semDuble: Set<string>): Promise<string[]> {
+  semDuble.clear();
   await pagina.goto(`${origem}/#paciente/${caso}/visao`);
-  await estabilizar(pagina);
+  await estabilizar(pagina, semDuble);
   const abas = await pagina
     .locator('[id^="ficha-aba-"]')
     .evaluateAll((nos) => nos.map((no) => no.id.replace('ficha-aba-', '')));
   await pagina.goto('about:blank');
+  semDuble.clear();
   await pagina.goto(`${origem}/#administracao/configuracao`);
-  await estabilizar(pagina);
+  await estabilizar(pagina, semDuble);
   const areas = await pagina
     .locator('#administracao-abas a')
     .evaluateAll((nos) => nos.map((no) => (no as HTMLAnchorElement).hash));
@@ -297,7 +314,9 @@ const CENAS: Cena[] = [
     nome: 'saida-falhou',
     agir: async (pagina) => {
       const sair = pagina.locator('#logout');
-      if (!(await sair.isVisible())) await pagina.locator('summary[aria-label="Conta"]').click();
+      const menu = pagina.getByRole('button', { name: 'Abrir menu', exact: true });
+      if (await menu.isVisible()) await menu.click();
+      else await pagina.locator('summary[aria-label="Conta"]').click();
       await sair.click();
       await expect(pagina.locator('#retry-logout')).toBeVisible();
       await pagina.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
@@ -316,7 +335,6 @@ const CENAS: Cena[] = [
     nome: 'avisos-aberto',
     agir: async (pagina) => {
       const sino = pagina.locator('#avisos-sino');
-      if (!(await sino.isVisible())) await pagina.getByRole('button', { name: 'Menu' }).click();
       await sino.click();
       await expect(pagina.locator('#avisos-painel')).toBeVisible();
     },
@@ -331,30 +349,38 @@ const CENAS: Cena[] = [
   },
 ];
 
-test('estilo computado das telas, antes e depois da limpeza', async ({ page }) => {
+test('estilo computado das telas, antes e depois', async ({ page }) => {
   test.skip(
     !PASTA || (FASE !== 'antes' && FASE !== 'depois'),
     'Só com ESTILO_COMPUTADO e ESTILO_FASE.',
   );
   test.setTimeout(600_000);
   const pasta = PASTA as string;
-  await preparar(page);
+  const semDuble = new Set<string>();
+  await preparar(page, semDuble);
   const diferencas: string[] = [];
+  const limites: string[] = [];
   for (const largura of [390, 1440]) {
     await page.setViewportSize({ width: largura, height: largura === 390 ? 844 : 900 });
-    const cenas: Cena[] = [...(await telas(page)).map((hash) => ({ hash })), ...CENAS];
+    const cenas: Cena[] = [...(await telas(page, semDuble)).map((hash) => ({ hash })), ...CENAS];
     for (const { hash, busca, nome: rotulo, agir } of cenas) {
       /* Carga nova a cada tela: trocar só o hash deixaria a pergunta "Sair e descartar…" de
          uma seção com rascunho na frente, e a medida seria da tela anterior. */
       await page.context().setOffline(false);
       await page.goto('about:blank');
+      semDuble.clear();
       await page.goto(`${origem}/${busca ?? ''}${hash}`);
-      await estabilizar(page);
+      await estabilizar(page, semDuble);
       if (agir) {
         await agir(page);
-        await estabilizar(page, false);
+        await estabilizar(page, semDuble, false);
       }
       const nome = `${rotulo ?? hash.replace(/[#/]+/g, '_').replace(caso, 'caso')}-${largura}`;
+      const regioesEmCarga = await page.locator('[aria-busy="true"]:visible').count();
+      if (semDuble.size > 0)
+        limites.push(
+          `${nome}: ${regioesEmCarga} região(ões) em carga; sem dublê: ${[...semDuble].sort().join(', ')}`,
+        );
       const retrato = await retratar(page, PROPRIEDADES);
       const arquivo = join(pasta, `${nome}.json`);
       if (FASE === 'antes') {
@@ -376,8 +402,11 @@ test('estilo computado das telas, antes e depois da limpeza', async ({ page }) =
       }
     }
   }
+  await writeFile(join(pasta, `limites-${FASE}.txt`), limites.join('\n'));
   if (FASE === 'depois') {
     await writeFile(join(pasta, 'diferencas.txt'), diferencas.join('\n'));
-    expect(diferencas, `diferenças em ${join(pasta, 'diferencas.txt')}`).toEqual([]);
+    if (process.env.ESTILO_PERMITIR_DIFERENCAS !== '1') {
+      expect(diferencas, `diferenças em ${join(pasta, 'diferencas.txt')}`).toEqual([]);
+    }
   }
 });

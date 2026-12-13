@@ -152,7 +152,7 @@ it('trocar de aba preserva a moldura e não refaz a consulta', async () => {
   await vi.waitFor(() => expect(raiz.textContent).toContain('Catálogo e aprovadores atualizados'));
   const titulo = raiz.querySelector('h2');
   const faixa = raiz.querySelector('[role="tablist"]');
-  expect(titulo?.textContent).toBe('Plano de cuidado — administração');
+  expect(titulo?.textContent).toBe('Campos do plano de cuidado');
   const consultas = api.consultarCatalogo.mock.calls.length;
 
   abrirAba(raiz, 'Aprovadores');
@@ -217,9 +217,7 @@ it('timeout seguido de lista anterior ao commit repete mesmo campo e chave sem c
       (item) => item.textContent === 'Repetir exatamente o envio conferido',
     )?.disabled,
   ).toBe(true);
-  [...raiz.querySelectorAll('button')]
-    .find((item) => item.textContent === 'Atualizar catálogo e aprovadores')
-    ?.click();
+  [...raiz.querySelectorAll('button')].find((item) => item.textContent === 'Atualizar')?.click();
   await vi.waitFor(() =>
     expect(
       [...raiz.querySelectorAll('button')].find(

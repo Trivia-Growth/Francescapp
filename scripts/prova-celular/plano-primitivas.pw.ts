@@ -141,7 +141,7 @@ test('Plano mantém o objetivo completo e envia a data e o estado exibidos ao re
   await expect(formulario).toBeVisible();
   await expect(formulario.getByRole('textbox', { name: 'Área', exact: true })).toHaveCSS(
     'border-radius',
-    '10px',
+    '8px',
   );
   await expect(formulario.getByRole('button', { name: 'Salvar revisão' })).toHaveCSS(
     'min-height',

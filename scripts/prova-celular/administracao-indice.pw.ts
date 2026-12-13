@@ -69,15 +69,13 @@ for (const largura of [320, 390, 768, 1024, 1440]) {
       await indice.locator('summary').focus();
       await page.keyboard.press('Enter');
     }
-    const auditoria = indice.getByRole('link', { name: 'Auditoria', exact: true });
+    const auditoria = indice.getByRole('link', { name: 'Histórico de ações', exact: true });
     await expect(auditoria).toBeVisible();
     await auditoria.focus();
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/#administracao\/auditoria$/);
-    await expect(
-      page.getByRole('heading', { name: 'Registro de acessos e alterações' }),
-    ).toBeFocused();
-    await expect(indice.locator('summary')).toHaveText('GovernançaAuditoria');
+    await expect(page.getByRole('heading', { name: 'Histórico de ações' })).toBeFocused();
+    await expect(indice.locator('summary')).toHaveText('Registros e privacidadeHistórico de ações');
   });
 }
 
@@ -98,15 +96,13 @@ test('importação tardia respeita o foco já movido para o seletor', async ({ p
   await resumo.click();
   try {
     const pendente = page.waitForRequest(moduloAuditoria);
-    await indice.getByRole('link', { name: 'Auditoria', exact: true }).click();
+    await indice.getByRole('link', { name: 'Histórico de ações', exact: true }).click();
     await pendente;
     await resumo.focus();
   } finally {
     liberar();
   }
-  await expect(
-    page.getByRole('heading', { name: 'Registro de acessos e alterações' }),
-  ).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Histórico de ações' })).toBeVisible();
   await expect(resumo).toBeFocused();
 });
 

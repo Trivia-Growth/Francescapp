@@ -43,7 +43,7 @@ const PAGINA = '/scripts/prova-celular/convidar-equipe.html';
 async function folhaCarregou(page: Page, botao: string, principal = true) {
   const alvo = page.getByRole('button', { name: botao });
   if (principal) await expect(alvo).toHaveCSS('background-color', 'rgb(37, 45, 28)');
-  await expect(alvo).toHaveCSS('border-top-left-radius', '9px');
+  await expect(alvo).toHaveCSS('border-top-left-radius', '8px');
   expect(await alvo.evaluate((no) => no.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
 }
 
@@ -143,7 +143,7 @@ for (const viewport of VIEWPORTS) {
     await page.goto(`${origem}${PAGINA}?tela=equipe`);
     const link = page.getByRole('link', { name: 'Convidar alguém' });
     await expect(link).toHaveAttribute('href', '#administracao/convidar-equipe');
-    await expect(link).toHaveCSS('border-top-left-radius', '9px');
+    await expect(link).toHaveCSS('border-top-left-radius', '8px');
     await expect(link).toHaveCSS('background-color', 'rgb(37, 45, 28)');
     if (viewport.width >= 720) {
       await expect(page.getByRole('table')).toBeVisible();
