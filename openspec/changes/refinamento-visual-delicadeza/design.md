@@ -1,0 +1,30 @@
+## Context
+
+A direção aprovada em 13/12/2026 preserva a paleta quente e as famílias tipográficas da Francescato. A hierarquia combina espaço, cor e peso. O projeto mantém 44 px de alvo no toque e 16 px nos campos de digitação em dispositivo de toque.
+
+## Goals / Non-Goals
+
+- Definir a escala em papéis do tema e comparar a aplicação em telas e estados do atlas.
+- Preservar navegação, autorização e contratos. Aplicar a escala a componentes e folhas específicas em fatias próprias.
+
+## Decisions
+
+| Degrau | Computador | Celular |
+| --- | --- | --- |
+| Página | Cormorant 32/38, 500 | Cormorant 28/34, 500 |
+| Seção (inclui barra) | Cormorant 22/28, 500 | Cormorant 22/28, 500 |
+| Item | DM Sans 15/22, 500 | DM Sans 16/24, 500 |
+| Corpo | DM Sans 15/23, 400 | DM Sans 16/24, 400 |
+| Controle | DM Sans 14/20, 500 | DM Sans 14/20, 500 |
+| Rótulo | DM Sans 13,5/19, 500 | DM Sans 14/20, 500 |
+| Meta | DM Sans 13/19, 400 | DM Sans 13/19, 400 |
+| Sobrescrito | Grupo 11/16, cabeçalho 12/16, selo 12/18, todos em 500 | Mesmas medidas |
+
+Medidas em px na base de 16 px, implementadas em rem. Peso 400 para leitura e apoio, 500 para nomear. Peso 600 reservado a contador de avisos, título de erro bloqueante e totais financeiros. Pesos 700 e superiores saem da escala. As declarações específicas de tela passam pelas próximas fatias.
+
+Raios de 8 px em controles, 12 px em superfícies e 16 px em diálogos. Sombra curta de 4% para cartão acionável e sombra de 14% para diálogo. O título segue recebendo foco programático para anunciar a página. Links e controles conservam indicação de foco no teclado.
+
+## Risks / Trade-offs
+
+- A cascata inclui folhas de tela não estratificadas. Medir os valores computados e registrar sobrescritas para as fatias específicas.
+- Os fundamentos atendem às páginas públicas; verificar contraste e conforto ao toque. Registrar estados em carga ou indisponíveis decorrentes de dublês sem omitir a cena.

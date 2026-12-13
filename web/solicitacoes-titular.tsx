@@ -332,7 +332,7 @@ export function TelaSolicitacoesTitular({
   return (
     <section className="grid min-w-0 gap-sistema-4">
       <h2 className="m-0 font-serifada text-(length:--texto-5) font-semibold leading-[1.2]">
-        Solicitações sobre dados pessoais
+        Pedidos de dados pessoais
       </h2>
       <p className="m-0 max-w-texto text-corpo text-sistema-texto-secundario">
         Registre aqui quando alguém pedir acesso, correção, portabilidade ou exclusão dos próprios
