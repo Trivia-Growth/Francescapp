@@ -8,4 +8,6 @@ As tarefas 1.1, 1.2 e 2.1 estão comprovadas. OpenSpec estrito e pre-push rápid
 
 A prova conectada `scripts/e2e-conectado/primeiro-compartilhamento-plano.sh` retornou `PRIMEIRO_PLANO_HTTP_OK`. Auth, Deno, PostgREST e Vault locais confirmaram leitura do objetivo decifrado, separação de aprovador e publicador, rejeição de versão alterada durante a operação, concorrência, repetição, aviso por vínculo, cliente anterior, revisão subsequente, retirada e negativas por caso ou revogação. A fixture passou a inserir a chave de Plano ativo no banco descartável. A evidência de interface é Vitest/jsdom.
 
-A bancada foi devolvida para D5 e convite. O gate de banco antes do push aguarda a próxima janela. Depois, abrir PR draft para revisão independente. Sem ativação, merge, deploy ou migration remota.
+Na rodada serial seguinte, `pnpm run verificar:banco` terminou com exit 0. A suíte de cadeia focal passou e a cadeia nominal completa sem superusuário registrou a falha esperada em `20261124160000`, antes de chegar à migration desta change. O ensaio sobre a referência local restaurada passou e exercitou a migration `20261218300000` e sua prova de autorização. A trava foi devolvida ao #57.
+
+Próximo passo do PR draft: revisão independente e aceite. Sem ativação, merge, deploy ou migration remota.

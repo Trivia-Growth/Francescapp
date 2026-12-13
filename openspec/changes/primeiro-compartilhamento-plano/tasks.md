@@ -6,4 +6,4 @@
 ## 2. Prova e entrega
 
 - [x] 2.1 Provar a alteração sobre a referência local, concorrência em duas conexões, autorização, retirada e revisão posterior.
-- [ ] 2.2 Exercitar Plano e Avisos Família em bancada serial com fixtures e registrar o gate de banco afetado para o PR draft.
+- [x] 2.2 Exercitar Plano e Avisos Família em bancada serial com fixtures e registrar o gate de banco afetado para o PR draft.
