@@ -69,7 +69,7 @@ import {
 } from './api.js';
 import { lerCadastro } from './cadastro.js';
 import { CamposCasoNovo, type ComandoCamposCasoNovo } from './campos-caso-novo.js';
-import { criarCicloCadastro } from './ciclo-cadastro.js';
+import { criarCicloCadastro, type ReciboCadastro } from './ciclo-cadastro.js';
 import { criarServicoPlanoHttp } from './servico-plano-http.js';
 import {
   criarServicoEstadoEmocionalHttp,
@@ -3673,8 +3673,9 @@ let conviteDaReserva: {
   ciclo: CicloCadastro;
   reservaId: string;
   email: string;
-  casoConfirmado?: string;
+  recibo?: Extract<ReciboCadastro, { resultado: 'confirmada' }>;
 } | null = null;
+let reciboCadastroExibido: { ciclo: CicloCadastro; recibo: ReciboCadastro } | null = null;
 let cadastroLiberado = false;
 const usuariosCadastroSemConfirmacao = new Set<string>();
 /** Item 35, I4: o envio do Novo caso caiu por falta de conexão. A conferência diz isso, em
@@ -3704,16 +3705,22 @@ async function consultarCadastro(): Promise<void> {
   try {
     const situacao = await atual.consultar();
     if (ciclo !== atual) return;
-    if (situacao.resultado_pendente) {
-      const confirmado = situacao.resultado_pendente.resultado === 'confirmada';
+    const recibo = situacao.resultado_pendente;
+    reciboCadastroExibido = recibo ? { ciclo: atual, recibo } : null;
+    if (conviteDaReserva?.ciclo === atual) {
+      const anterior = conviteDaReserva.recibo;
       if (
-        conviteDaReserva?.ciclo === atual &&
-        conviteDaReserva.reservaId === situacao.resultado_pendente.reserva_id
-      ) {
-        if (situacao.resultado_pendente.resultado === 'confirmada')
-          conviteDaReserva.casoConfirmado = situacao.resultado_pendente.paciente_id;
-        else conviteDaReserva = null;
-      }
+        recibo?.resultado === 'confirmada' &&
+        recibo.reserva_id === conviteDaReserva.reservaId &&
+        (!anterior ||
+          (anterior.recibo_id === recibo.recibo_id && anterior.paciente_id === recibo.paciente_id))
+      )
+        conviteDaReserva.recibo = recibo;
+      else if (recibo || situacao.reserva?.id !== conviteDaReserva.reservaId || anterior)
+        conviteDaReserva = null;
+    }
+    if (recibo) {
+      const confirmado = recibo.resultado === 'confirmada';
       if (confirmado && sessao && usuariosCadastroSemConfirmacao.has(sessao.usuario.id))
         atualizarCarteiraAposGravacao();
       aviso(
@@ -3729,7 +3736,6 @@ async function consultarCadastro(): Promise<void> {
       );
       recuperarCadastro.textContent = 'Continuar';
       recuperarCadastro.dataset.acao = 'reconhecer';
-      recuperarCadastro.dataset.resultado = situacao.resultado_pendente.resultado;
     } else {
       aviso(
         'create-feedback',
@@ -3765,21 +3771,35 @@ recuperarCadastro.addEventListener('click', async () => {
   recuperarCadastro.disabled = true;
   // Lidos antes de qualquer espera: outra consulta em paralelo pode trocar o botão.
   const acaoPedida = recuperarCadastro.dataset.acao;
-  const resultadoVisto = recuperarCadastro.dataset.resultado;
+  const exibido = reciboCadastroExibido?.ciclo === atual ? reciboCadastroExibido.recibo : null;
   let confirmada = false;
   let retomouConvite = false;
+  let reciboReconhecido: ReciboCadastro | null = null;
   try {
     if (acaoPedida === 'consultar') {
       await consultarCadastro();
       return;
     }
     if (acaoPedida === 'reconhecer') {
-      await atual.reconhecer();
-      if (ciclo === atual && conviteDaReserva?.ciclo === atual && conviteDaReserva.casoConfirmado) {
-        const { casoConfirmado, email } = conviteDaReserva;
+      if (!exibido) return;
+      const intencao = conviteDaReserva;
+      reciboReconhecido = await atual.reconhecer(exibido);
+      if (ciclo !== atual) return;
+      if (intencao?.ciclo === atual && conviteDaReserva === intencao) {
         conviteDaReserva = null;
-        retomouConvite = true;
-        void enviarConviteDoCadastro(casoConfirmado, email, 'O caso foi salvo.');
+        if (
+          reciboReconhecido.resultado === 'confirmada' &&
+          reciboReconhecido.recibo_id === intencao.recibo?.recibo_id &&
+          reciboReconhecido.reserva_id === intencao.reservaId &&
+          reciboReconhecido.paciente_id === intencao.recibo.paciente_id
+        ) {
+          retomouConvite = true;
+          void enviarConviteDoCadastro(
+            reciboReconhecido.paciente_id,
+            intencao.email,
+            'O caso foi salvo.',
+          );
+        }
       }
     } else await atual.encerrar();
     confirmada = true;
@@ -3792,11 +3812,11 @@ recuperarCadastro.addEventListener('click', async () => {
     atual.liberar();
     if (sessao) usuariosCadastroSemConfirmacao.delete(sessao.usuario.id);
     // O caso enviado foi salvo: o formulário não pode continuar pronto para repeti-lo.
-    const salvoAntes = acaoPedida === 'reconhecer' && resultadoVisto === 'confirmada';
+    const salvoAntes = reciboReconhecido?.resultado === 'confirmada';
     if (salvoAntes) reiniciarFormularioCadastro();
     const caiu = cadastroCaiuPorRede;
     cadastroCaiuPorRede = false;
-    delete recuperarCadastro.dataset.resultado;
+    reciboCadastroExibido = null;
     cadastroLiberado = true;
     createFields.disabled = false;
     createButton.disabled = false;
@@ -4318,6 +4338,7 @@ function mostrarAcesso(mensagem = '', tom: 'error' | 'success' | 'neutral' = 'ne
   marcarEntradaFamiliar();
   ciclo = null;
   conviteDaReserva = null;
+  reciboCadastroExibido = null;
   cadastroCaiuPorRede = false;
   cadastroLiberado = false;
   recuperarCadastro.hidden = true;
@@ -6203,6 +6224,7 @@ function aplicarSessao(atual: Sessao): void {
     ++revisao;
     ciclo = null;
     conviteDaReserva = null;
+    reciboCadastroExibido = null;
     cadastroCaiuPorRede = false;
     cadastroLiberado = false;
     modConsultas?.esquecerConsultas();
@@ -6237,6 +6259,7 @@ function aplicarSessao(atual: Sessao): void {
   } else if (!podeCadastrar) {
     ciclo = null;
     conviteDaReserva = null;
+    reciboCadastroExibido = null;
     cadastroCaiuPorRede = false;
     cadastroLiberado = false;
     recuperarCadastro.hidden = true;
@@ -7117,6 +7140,7 @@ async function sair(): Promise<void> {
   logoutOcupado = true;
   ciclo = null;
   conviteDaReserva = null;
+  reciboCadastroExibido = null;
   cadastroCaiuPorRede = false;
   cadastroLiberado = false;
   recuperarCadastro.hidden = true;

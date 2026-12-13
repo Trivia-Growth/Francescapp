@@ -18,7 +18,7 @@ A Administradora SHALL poder aprovar explicitamente o endereço do destinatário
 
 #### Scenario: Resposta da criação do caso perdida
 - **WHEN** o recibo da mesma reserva confirmar que Novo caso gravou o caso
-- **THEN** o reconhecimento SHALL retomar a autorização pendente na mesma aba sem gravar outro caso. Em outra aba ou após recarregar, a Administradora SHALL poder autorizar o convite pelo caso recuperado
+- **THEN** o reconhecimento SHALL retomar a autorização pendente na mesma aba apenas para o recibo, reserva, caso e sessão correspondentes. Em outra aba ou após recarregar, a Administradora SHALL poder autorizar o convite pelo caso recuperado
 
 ### Requirement: FR-052 — Confirmar o destinatário e entrar no portal do caso autorizado
 
@@ -35,6 +35,10 @@ A confirmação SHALL verificar a titularidade do endereço pelo Supabase Auth, 
 #### Scenario: Vínculo manual preexistente
 - **WHEN** a admissão familiar encontra uma relação manual para a conta e o caso
 - **THEN** SHALL preservar a alçada, a origem e o motivo do vínculo vigente. Uma relação encerrada SHALL permanecer encerrada. Cancelar o convite SHALL preservar uma concessão independente
+
+#### Scenario: Uma pré-autorização perde elegibilidade
+- **WHEN** a conta e a sessão ainda são válidas, e uma das pré-autorizações da conta deixa de satisfazer a elegibilidade daquela tentativa
+- **THEN** a primeira entrada SHALL deixar esse vínculo indisponível e materializar as outras pré-autorizações elegíveis, com auditoria de cada resultado
 
 ### Requirement: FR-054 — Recusar tentativa expirada, substituída, usada ou revogada
 
