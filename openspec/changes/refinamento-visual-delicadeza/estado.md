@@ -4,25 +4,26 @@
 
 ## Onde está
 
-Fatia 1 empilhada no PR #350, a partir de `5311347d`. CSS compartilhado, contrato visual e DESIGN atualizados. Álbum conectado e relatório computado em execução.
+Fatia 1 no PR #354, empilhado no #350. Revisão independente pediu proteger campos em toque a partir de 1024 px, manter o peso das abas selecionadas, usar entrelinha proporcional e preservar a largura original do título. Correções feitas, com teste Chromium de toque a 1024 px.
 
 ## Última tarefa concluída
 
-- 1.1. 49 cenas por largura na régua Playwright e 328 PNGs válidos da linha de base.
-- 1.2 em validação. Contrato visual passou com 31 testes. Playwright `conforto-celular` passou com 10 testes e axe. Chromium confirmou corpo 15/23 e 16/24 px, títulos padrão em 32/38 e 28/34 px, foco do título sem anel e tabulação com anel no controle.
+Nenhuma com os gates completos. No HEAD de revisão anterior, o contrato visual passou com 31 testes, conforto/axe passou em 10 cenários, e Chromium verificou corpo e foco no título a 390 e 1440 px. A pilha local também confirmou o acesso da Administradora à Equipe e a recusa ao Case Manager. A nova revisão de CSS exige repetir as provas afetadas.
 
 ## Próximo passo
 
-- Conferir a comparação completa e finalizar a 1.2. Executar os gates de ativação e encaminhar o diff para revisão independente.
+- Reexecutar o contrato visual, a prova de conforto afetada, o álbum e a régua da revisão atual. Executar os gates de ativação e solicitar reconferência independente.
 
 ## Bloqueadores
 
-- Álbum conectado, medição de diferenças, revisão independente e gates de ativação em andamento.
+- A rodada parcial do álbum foi encerrada após os achados de revisão, e a bancada foi cedida ao #48. A medição `depois` e os gates aguardam a devolução da vaga.
 
 ## Decisões vigentes nesta mudança
 
 - Escala, pesos e foco conforme `design.md`, aprovados em 13/12/2026.
-- Borda de campo `#928674` mantém 3,01:1 sobre `#ebeddf`. O valor da proposta `#978c7a` mede 2,79:1 sobre esse fundo.
+- CSS e teste de escala sob o item 61. A alteração dos pesos das abas para 400 e 500 pertence à fatia 2.
+- Borda de campo `#928674` mantém 3,01:1 sobre `#ebeddf`, onde `#978c7a` mede 2,79:1.
+- Utilitárias legadas de peso alto usam 600. Nas abas, o filete mantém a indicação de seleção. As folhas específicas de casca e componentes seguem as próximas fatias.
 
 ## Pendente de confirmação do solicitante
 

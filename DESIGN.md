@@ -219,7 +219,8 @@ corpo tem 15 px. Em tela estreita, são 28 e 16 px. Campos de digitação no toq
 mantêm 16 px para evitar zoom automático no foco.
 
 Use peso 400 para leitura e apoio e 500 para títulos, rótulos, ações e seleção.
-Reserve 600 ao contador de avisos, título de erro bloqueante e total financeiro.
+A escala reserva 600 ao contador de avisos, título de erro bloqueante e total financeiro.
+Durante a adoção pelos componentes, as utilitárias legadas de peso alto renderizam em 600.
 Títulos com foco programático anunciam a página sem anel. Controles interativos
 mantêm anel visível na navegação por teclado.
 
@@ -283,7 +284,8 @@ e os demais continuam legíveis.
 
 ### Abas
 
-A seleção usa traço de 3 px em oliva institucional e peso médio. Use setas, Home e End para
+A seleção usa traço de 3 px em oliva institucional. A escala de abas usa peso 400 em
+repouso e 500 na seleção, conforme a adoção pelos componentes. Use setas, Home e End para
 navegar. Só a aba ativa entra na tabulação. A troca de aba preserva a página montada.
 
 ### Estados e movimento

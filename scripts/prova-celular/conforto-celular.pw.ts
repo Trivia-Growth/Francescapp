@@ -171,3 +171,63 @@ for (const viewport of VIEWPORTS) {
     });
   });
 }
+
+test.describe('conforto em tela grande de toque', () => {
+  test.use({ viewport: { width: 1024, height: 768 }, hasTouch: true });
+
+  test('campos nativos preservam 16 px e o foco distingue título de controle', async ({ page }) => {
+    await page.goto('/scripts/prova-celular/financeiro.html');
+    const titulo = page.getByRole('heading', { name: 'Administração', exact: true });
+    await expect(titulo).toBeVisible();
+
+    const medidas = await page.evaluate(() => {
+      const controles = [
+        document.createElement('input'),
+        document.createElement('select'),
+        document.createElement('textarea'),
+      ];
+      controles[0].className = 'text-controle';
+      const texto = document.createElement('span');
+      texto.style.fontSize = '30px';
+      document.body.append(...controles, texto);
+      const resultado = {
+        toque: matchMedia('(pointer: coarse)').matches,
+        corpo: getComputedStyle(document.body).fontSize,
+        entrelinha: Number.parseFloat(getComputedStyle(document.body).lineHeight),
+        entrelinhaMaior: Number.parseFloat(getComputedStyle(texto).lineHeight),
+        controles: controles.map((controle) => getComputedStyle(controle).fontSize),
+      };
+      for (const controle of controles) controle.remove();
+      texto.remove();
+      return resultado;
+    });
+    expect(medidas).toMatchObject({
+      toque: true,
+      corpo: '15px',
+      controles: ['16px', '16px', '16px'],
+    });
+    expect(medidas.entrelinha).toBeCloseTo(23);
+    expect(medidas.entrelinhaMaior).toBeCloseTo(46);
+
+    // A folha de tela declara um contorno fora das camadas do tema.
+    await titulo.evaluate((no) => no.closest('section')?.classList.add('francescato-tela'));
+    await page.keyboard.press('Tab');
+    await titulo.focus();
+    await expect(titulo).toBeFocused();
+    await expect(titulo).toHaveCSS('outline-style', 'none');
+    await page.keyboard.press('Tab');
+    const aba = page.getByRole('tab', { selected: true });
+    await expect(aba).toBeFocused();
+    await expect(aba).not.toHaveCSS('outline-style', 'none');
+    expect(
+      Number(await aba.evaluate((no) => getComputedStyle(no).fontWeight)),
+    ).toBeGreaterThanOrEqual(
+      Number(
+        await page
+          .getByRole('tab', { selected: false })
+          .first()
+          .evaluate((no) => getComputedStyle(no).fontWeight),
+      ),
+    );
+  });
+});

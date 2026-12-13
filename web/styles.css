@@ -103,7 +103,6 @@ body {
   min-width: 320px;
   min-height: 100dvh;
   font-size: var(--text-corpo);
-  line-height: var(--text-corpo--line-height);
   display: flex;
   flex-direction: column;
 }
@@ -164,23 +163,23 @@ h2 {
 h1 {
   font-size: var(--text-pagina);
   font-weight: var(--text-pagina--font-weight);
-  line-height: var(--text-pagina--line-height);
+  line-height: calc(34 / 28);
   letter-spacing: var(--text-pagina--letter-spacing);
   text-wrap: balance;
 }
 h2 {
   font-size: var(--text-secao);
   font-weight: var(--text-secao--font-weight);
-  line-height: var(--text-secao--line-height);
+  line-height: calc(28 / 22);
 }
 h3 {
   font-size: var(--text-item);
   font-weight: var(--text-item--font-weight);
-  line-height: var(--text-item--line-height);
+  line-height: 1.5;
 }
 b,
 strong {
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
 }
 p {
   max-width: 70ch;
@@ -228,9 +227,15 @@ input[aria-invalid="true"] {
 }
 
 @media (min-width: 64rem) {
+  body {
+    line-height: calc(23 / 15);
+  }
   h1 {
     font-size: var(--text-pagina-desktop);
-    line-height: var(--text-pagina-desktop--line-height);
+    line-height: calc(38 / 32);
+  }
+  h3 {
+    line-height: calc(22 / 15);
   }
 }
 

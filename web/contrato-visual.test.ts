@@ -279,7 +279,7 @@ it.each([
   },
 );
 
-it('expõe as medidas de leitura em tela ampla e mantém a ênfase em peso médio', () => {
+it('expõe as medidas de leitura em tela ampla e limita a ênfase forte a 600', () => {
   expect(token('texto-2-desktop')).toBe('0.9375rem');
   expect(token('entrelinha-corpo-desktop')).toBe('1.4375rem');
   expect(token('text-item-desktop')).toBe('0.9375rem');
@@ -287,7 +287,7 @@ it('expõe as medidas de leitura em tela ampla e mantém a ênfase em peso médi
   expect(token('text-rotulo-desktop')).toBe('0.84375rem');
   expect(token('text-rotulo-desktop--line-height')).toBe('1.1875rem');
   for (const peso of ['bold', 'extrabold', 'black']) {
-    expect(token(`font-weight-${peso}`)).toBe('500');
+    expect(token(`font-weight-${peso}`)).toBe('600');
   }
 });
 

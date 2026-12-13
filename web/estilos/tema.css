@@ -107,9 +107,11 @@
   --movimento-controle: var(--mov-estado);
   --movimento-sobreposicao: var(--mov-troca);
 
-  --font-weight-bold: 500;
-  --font-weight-extrabold: 500;
-  --font-weight-black: 500;
+  /* Componentes migrados aos poucos: uma seleção ainda em bold nunca fica
+     mais leve que seu par em semibold. */
+  --font-weight-bold: 600;
+  --font-weight-extrabold: var(--font-weight-bold);
+  --font-weight-black: var(--font-weight-bold);
 
   --text-pagina: 1.75rem;
   --text-pagina--line-height: 2.125rem;
@@ -262,9 +264,6 @@
   :is(h1, h2, h3)[tabindex="-1"]:focus {
     outline: none !important;
   }
-  :is(h1, h2, h3)[tabindex="-1"]:not(.sr-only) {
-    max-inline-size: fit-content;
-  }
 }
 
 /* Botões e campos migram para o raio de controle sem mudar o raio das marcas de estado. */
@@ -276,8 +275,9 @@
     border-radius: var(--radius-field);
   }
   @media (pointer: coarse) {
-    :is(input, textarea, select).text-corpo {
-      font-size: 1rem;
+    /* O tamanho mínimo vale também para campos desenhados pelas folhas de tela. */
+    :is(input, textarea, select):not([type="checkbox"], [type="radio"]) {
+      font-size: 1rem !important;
     }
   }
 }
