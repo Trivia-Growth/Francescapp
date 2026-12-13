@@ -47,7 +47,7 @@ const secoes = {
   contexto: 'Rotina e recursos',
   encaminhamentos: 'Encaminhamentos',
   'escala-turnos': 'Escala de turnos',
-  'gestao-caso': 'Gestão do caso',
+  'gestao-caso': 'Complexidade e responsável',
   dados: 'Dados da pessoa acompanhada',
   'agenda-familiar': 'Agenda',
   'falar-com-equipe': 'Falar com a equipe',
@@ -77,13 +77,13 @@ const areasAdministrativas = {
   'convidar-equipe': 'Convidar alguém',
   'plano-cuidado': 'Plano de cuidado',
   'modelo-ficha-plantao': 'Ficha de plantão — modelo',
-  'papel-declarado': 'Papéis declarados',
-  'estado-emocional': 'Estado emocional observado',
+  'papel-declarado': 'Papéis na rede de cuidado',
+  'estado-emocional': 'Opções de estado emocional',
   'plano-de-crise': 'Quem aprova plano de crise',
   'financeiro-concessao': 'Quem vê o financeiro',
-  integracoes: 'Credenciais das integrações',
-  auditoria: 'Auditoria',
-  solicitacoes: 'Solicitações do titular',
+  integracoes: 'Integrações',
+  auditoria: 'Histórico de ações',
+  solicitacoes: 'Pedidos de dados pessoais',
 } as const;
 
 const telas = [
@@ -128,9 +128,25 @@ export function telaAnotacao({
   return destinos[destino];
 }
 
+// O armazenamento v1 contém rótulos de tela. Reconheça os anteriores também na exportação.
+const telasRenomeadas: Readonly<Partial<Record<string, TelaAnotacao>>> = {
+  'Gestão do caso': secoes['gestao-caso'],
+  'Papéis declarados': areasAdministrativas['papel-declarado'],
+  'Estado emocional observado': areasAdministrativas['estado-emocional'],
+  'Credenciais das integrações': areasAdministrativas.integracoes,
+  Auditoria: areasAdministrativas.auditoria,
+  'Solicitações do titular': areasAdministrativas.solicitacoes,
+};
+
 export const limiteTextoAnotacao = 2000;
 const notaSchema = z.object({
-  tela: z.enum(telas),
+  tela: z.preprocess(
+    (valor) =>
+      typeof valor === 'string' && Object.hasOwn(telasRenomeadas, valor)
+        ? telasRenomeadas[valor]
+        : valor,
+    z.enum(telas),
+  ),
   data: z.string().datetime(),
   texto: z.string().min(1).max(limiteTextoAnotacao),
 });

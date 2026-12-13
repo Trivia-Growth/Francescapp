@@ -374,9 +374,9 @@ test('Cadastro mantém a ação à vista e sem rolagem horizontal a 320 px', asy
   const cadastrar = dialogo.getByRole('button', { name: 'Cadastrar caso' });
   await expect(cadastrar).toBeEnabled();
   for (const [controle, raio] of [
-    [cadastrar, '9px'],
-    [dialogo.locator('#patient-name'), '10px'],
-    [dialogo.locator('#add-contact'), '9px'],
+    [cadastrar, '8px'],
+    [dialogo.locator('#patient-name'), '8px'],
+    [dialogo.locator('#add-contact'), '8px'],
   ] as const) {
     await expect(controle).toHaveCSS('border-radius', raio);
     expect(
