@@ -149,9 +149,9 @@ export function TelaAdministracaoPlano({
 
   return (
     <MolduraTela
-      titulo="Plano de cuidado — administração"
+      titulo="Campos do plano de cuidado"
       explicacao="Campos globais opcionais para todos os objetivos. Aprovação registra um carimbo e não impede o cuidado."
-      acao={<Botao aoAtivar={catalogo.atualizar}>Atualizar catálogo e aprovadores</Botao>}
+      acao={<Botao aoAtivar={catalogo.atualizar}>Atualizar</Botao>}
       status={catalogo.status}
       ocupado={catalogo.ocupado}
       antes={

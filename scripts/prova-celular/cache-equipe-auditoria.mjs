@@ -42,7 +42,7 @@ const telas = [
     amostra: '#administracao-conteudo details summary',
     politica: { getsPorVolta: 1, visivelNaVolta: true, equipePorVolta: 1 },
     recusar: (pagina) =>
-      pagina.getByRole('button', { name: 'Atualizar catálogo e aprovadores' }).click(),
+      pagina.getByRole('button', { name: /^Atualizar(?: catálogo e aprovadores)?$/ }).click(),
   },
   {
     area: 'auditoria',
