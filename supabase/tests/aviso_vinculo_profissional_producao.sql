@@ -201,8 +201,10 @@ begin
   -- Na referência composta, exercita o outro tipo na própria API e prova
   -- que a restrição estendida mantém as duas audiências independentes.
   if to_regclass('cadastro.primeiro_plano_familiar') is not null then
-    update identidade.configuracao_sistema c set valor = 'true'::jsonb
-      where c.chave in ('ffcm.plano.ativo', 'ffcm.portal_familia.ativo');
+    insert into identidade.configuracao_sistema(id, chave, valor, tipo, rotulo, exposicao)
+    select gen_random_uuid(), cfg.chave, 'true'::jsonb, 'booleano', '[TESTE] Prova Plano e 3A', 'servidor'
+    from unnest(array['ffcm.plano.ativo', 'ffcm.portal_familia.ativo']) as cfg(chave)
+    on conflict on constraint configuracao_sistema_chave_key do update set valor = excluded.valor;
     insert into cadastro.objetivo_cuidado(id, paciente_id) values(objetivo, caso);
     insert into cadastro.objetivo_cuidado_versao(
       id, objetivo_id, versao, conteudo_cifrado, criado_por_usuario_id, visibilidade)

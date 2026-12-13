@@ -59,7 +59,7 @@ begin
   end if;
   if (select count(*) from pg_policies where schemaname = 'cadastro' and tablename = 'aviso_leitura'
       and policyname in ('primeiro_plano_aviso_ler', 'primeiro_plano_aviso_marcar'))
-      <> case when fixture.com_plano then 2 else 0 end
+      <> 2 * fixture.com_plano::integer
     or not exists (select 1 from cadastro.acesso_paciente where id = fixture.acesso and projetar_aviso_vinculo)
     or not exists (select 1 from cadastro.aviso_leitura where usuario_id = fixture.prof
       and tipo = 'vinculo_profissional' and paciente_id = fixture.caso)
