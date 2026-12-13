@@ -1,7 +1,11 @@
 import { expect, it, vi } from 'vitest';
 import type { BlocosFicha, TelaFicha } from '../packages/contracts/src/tela-ficha.js';
 import { FalhaApi } from './api.js';
-import { criarTelaFichaSobDemanda, type PortasTelaFicha } from './tela-ficha-cliente.js';
+import {
+  criarTelaFichaSobDemanda,
+  lerAberturaFichaProfissional,
+  type PortasTelaFicha,
+} from './tela-ficha-cliente.js';
 
 // bff-ficha: cada bloco lê a sua parte da tela uma vez; a rota antiga do bloco é a reserva.
 const caso = '40000000-0000-4000-8000-000000000031';
@@ -52,6 +56,56 @@ function montar(
     desligada: () => desligada,
   };
 }
+
+it('abre por ID o caso fora da página, com cabeçalho autorizado e reaproveitável do BFF', async () => {
+  const sinal = new AbortController().signal;
+  const resposta = tela({});
+  const primeira = vi.fn().mockResolvedValue(resposta);
+  const meuCaso = vi.fn();
+  const abertura = await lerAberturaFichaProfissional(caso, sinal, { tela: primeira, meuCaso });
+  expect(primeira).toHaveBeenCalledWith(caso, sinal);
+  expect(meuCaso).not.toHaveBeenCalled();
+  expect(abertura).toEqual({
+    paciente: { id: caso, ...resposta.cabecalho },
+    tela: resposta,
+  });
+});
+
+it('abre por ID sem BFF e preserva ausência de resultado', async () => {
+  const sinal = new AbortController().signal;
+  const primeira = vi.fn().mockRejectedValue(new FalhaApi('nao_encontrado', 404));
+  const meuCaso = vi
+    .fn()
+    .mockResolvedValueOnce({
+      casos: [{ paciente_id: caso, paciente_nome: '[TESTE] Caso fora dos primeiros 25' }],
+    })
+    .mockResolvedValueOnce({ casos: [] });
+  expect(await lerAberturaFichaProfissional(caso, sinal, { tela: primeira, meuCaso })).toEqual({
+    paciente: { id: caso, nome: '[TESTE] Caso fora dos primeiros 25', nome_preferencia: null },
+    telaIndisponivel: true,
+  });
+  expect(meuCaso).toHaveBeenCalledWith(caso, sinal);
+  expect(await lerAberturaFichaProfissional(caso, sinal, { meuCaso })).toEqual({});
+});
+
+it('não procura cabeçalho alternativo depois de recusa e descarta resposta cancelada', async () => {
+  const controle = new AbortController();
+  const meuCaso = vi.fn();
+  const recusa = new FalhaApi('sem_permissao', 403);
+  const primeira = vi.fn().mockRejectedValue(recusa);
+  await expect(
+    lerAberturaFichaProfissional(caso, controle.signal, { tela: primeira, meuCaso }),
+  ).rejects.toBe(recusa);
+  expect(meuCaso).not.toHaveBeenCalled();
+
+  meuCaso.mockImplementation(async () => {
+    controle.abort();
+    return { casos: [{ paciente_id: caso, paciente_nome: '[TESTE] Resposta atrasada' }] };
+  });
+  await expect(
+    lerAberturaFichaProfissional(caso, controle.signal, { meuCaso }),
+  ).rejects.toMatchObject({ name: 'AbortError' });
+});
 
 it('a primeira dobra sai num pedido; cada bloco recebe a sua parte uma vez e depois usa a rota', async () => {
   const { cliente, primeira } = montar({

@@ -23,6 +23,17 @@ O aplicativo SHALL apresentar no sino da equipe um aviso interno por concessão 
 - **WHEN** o comando é repetido para a mesma concessão efetiva
 - **THEN** a chave do aviso permanece igual e o indicador conta no máximo um aviso para essa concessão, destinatário e caso
 
+#### Scenario: Aviso abre ficha fora da primeira página
+
+- **WHEN** o destinatário abre o aviso de um caso ativo que não está na primeira página da Carteira
+- **THEN** a ficha usa a leitura autorizada por ID, com ou sem BFF, e a ausência de caso ou revogação impede a abertura
+
+#### Scenario: Leitores de versões diferentes coexistem
+
+- **WHEN** um leitor legado consulta a lista ou marca um aviso anterior enquanto a 3A está instalada
+- **THEN** o banco calcula a lista e o indicador sem a origem nova, preservando o contrato legado
+- **AND** o leitor compatível continua aceitando respostas do servidor legado durante o corte
+
 #### Scenario: Audiência exclusiva e revogação
 
 - **WHEN** outro profissional, inclusive substituto, uma pessoa ex-vinculada, uma conta familiar ou uma conta financeira tenta consultar ou marcar o aviso

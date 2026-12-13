@@ -104,7 +104,11 @@ import { classesBotao } from './componentes/ui/botao.js';
 import { classesCampo } from './componentes/ui/campo.js';
 import { criarServicoLinhaTempoHttp } from './servico-linha-tempo-http.js';
 import { etapaCasoEquipeSchema } from '../packages/contracts/src/etapas-caso.js';
-import { criarTelaFichaSobDemanda, type TelaFichaSobDemanda } from './tela-ficha-cliente.js';
+import {
+  criarTelaFichaSobDemanda,
+  lerAberturaFichaProfissional,
+  type TelaFichaSobDemanda,
+} from './tela-ficha-cliente.js';
 import { criarServicoExportacaoHttp } from './servico-exportacao-http.js';
 import {
   consultarDisponibilidadeDocumentos,
@@ -1050,6 +1054,7 @@ function telaFichaDaAbertura(
   pacienteId: string,
   atual: Sessao,
   abertura: number,
+  primeira?: Awaited<ReturnType<typeof api.consultarTelaFicha>>,
 ): TelaFichaSobDemanda | undefined {
   if (atual.usuario.perfil !== 'administrador' && atual.usuario.perfil !== 'profissional')
     return undefined;
@@ -1060,7 +1065,8 @@ function telaFichaDaAbertura(
   telaDaFicha?.cliente.encerrar();
   const assinatura = `${atual.usuario.id}:${assinaturaSessao(atual)}`;
   const cliente = criarTelaFichaSobDemanda(pacienteId, {
-    primeira: (id, sinal) => api.consultarTelaFicha(id, sinal),
+    primeira: (id, sinal) =>
+      primeira ? Promise.resolve(primeira) : api.consultarTelaFicha(id, sinal),
     blocos: (id, nomes, sinal) => api.consultarBlocosFicha(id, nomes, sinal),
     indisponivel: {
       consultar: () => telaFichaIndisponivel === assinatura,
@@ -3373,6 +3379,7 @@ function abrirFicha(
   empilhar: boolean,
   atalhoInicial?: IntencaoFicha,
   edicaoInicial?: PacienteEdicao,
+  telaInicial?: Awaited<ReturnType<typeof api.consultarTelaFicha>>,
 ): void {
   encerrarResumoCarteira();
   const atual = sessao;
@@ -3393,6 +3400,7 @@ function abrirFicha(
   casca.atualizarNavegacao({ pessoa: paciente.nome });
   let primeira = empilhar;
   const abertura = consultaFicha;
+  if (telaInicial) telaFichaDaAbertura(paciente.id, atual, abertura, telaInicial);
   const intencao: { atual?: IntencaoFicha } = { atual: atalhoInicial };
   const modo = modoDeAcessoAtual();
   const acoesEquipe: AcaoFichaEquipe[] =
@@ -6451,7 +6459,12 @@ async function abrirFichaPelaRota(): Promise<void> {
       perfil === 'administrador' && atualSessao.capacidades.includes('administrar_cadastro');
     // Tome posse da leitura da Home antes de desmontá-la, quando a lista é a fonte.
     const rotaDoGuia = perfil === 'profissional' && secaoDoCadastroGuiado(rota.secao);
-    const primeira = emMemoria || podeLerEdicao || rotaDoGuia ? undefined : lerCarteira({}, signal);
+    const lerPorId =
+      !emMemoria &&
+      perfil === 'profissional' &&
+      (rota.secao === 'visao' || rota.secao === 'tarefas');
+    const primeira =
+      emMemoria || podeLerEdicao || rotaDoGuia || lerPorId ? undefined : lerCarteira({}, signal);
     // Só com a lista lida dá para dizer que o caso não está nela (revisão do PR #322).
     let listaLida = false;
     const localizarNaCarteira = async (pedido?: Promise<PaginaDaCarteira>) => {
@@ -6486,15 +6499,27 @@ async function abrirFichaPelaRota(): Promise<void> {
     if (!atual()) return;
     if (guiado) registrarGestaoDosCasos(atualSessao, guiado.casos, rota.id);
     const meuCaso = guiado?.casos.find(({ paciente_id }) => paciente_id === rota.id);
+    const assinaturaDaAbertura = `${atualSessao.usuario.id}:${assinaturaSessao(atualSessao)}`;
+    const aberturaDireta = lerPorId
+      ? await lerAberturaFichaProfissional(rota.id, signal, {
+          ...(rota.secao === 'visao' && telaFichaIndisponivel !== assinaturaDaAbertura
+            ? { tela: (id, sinal) => api.consultarTelaFicha(id, sinal) }
+            : {}),
+          meuCaso: (id, sinal) => api.consultarMeusCasos({ paciente_id: id }, sinal),
+        })
+      : undefined;
+    if (!atual()) return;
+    if (aberturaDireta?.telaIndisponivel) telaFichaIndisponivel = assinaturaDaAbertura;
     const paciente =
       emMemoria ||
       edicaoInicial ||
+      aberturaDireta?.paciente ||
       (meuCaso && {
         id: meuCaso.paciente_id,
         nome: meuCaso.paciente_nome,
         nome_preferencia: null,
       }) ||
-      (!rotaDoGuia && (await localizarNaCarteira(primeira))) ||
+      (!rotaDoGuia && !lerPorId && (await localizarNaCarteira(primeira))) ||
       (perfil === 'familia' ? await api.consultarPacienteFamiliar(rota.id, signal) : null);
     if (!atual()) return;
     if (!paciente) {
@@ -6502,7 +6527,7 @@ async function abrirFichaPelaRota(): Promise<void> {
       mostrarCarteira();
       aviso(
         'workspace-feedback',
-        rotaDoGuia
+        rotaDoGuia || lerPorId
           ? ACESSO_NEGADO_SECAO
           : listaLida
             ? 'Este caso não aparece na sua lista de casos. Escolha o caso na lista.'
@@ -6518,6 +6543,7 @@ async function abrirFichaPelaRota(): Promise<void> {
       false,
       atalho,
       edicaoInicial && 'acompanhamento' in edicaoInicial ? edicaoInicial : undefined,
+      aberturaDireta?.tela,
     );
   } catch (erro) {
     if (!atual()) return;

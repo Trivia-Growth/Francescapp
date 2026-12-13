@@ -4,23 +4,23 @@
 
 ## Onde está
 
-Fatia 3A implementada sobre `10cc7147`. O PR draft #356 contém o planejamento. O código permanece no checkout até o gate de banco.
+Fatia 3A e correções dos P2 implementadas sobre `10cc7147`. O PR draft #356 contém o planejamento original. O código permanece no checkout até a revisão e o gate de banco.
 
 ## Última tarefa concluída
 
-- Tarefa 2. `scripts/local/com-vez-js.sh pnpm exec vitest run netlify/functions/_shared/aviso-nativo.test.ts web/avisos.test.ts` passou com 10 testes. `pnpm run verificar:rapido` passou e `pnpm exec openspec validate aviso-vinculo-profissional --strict` validou a change.
+- Tarefa 2.1. Os três arquivos focais `aviso-nativo.test.ts`, `avisos.test.ts` e `tela-ficha-cliente.test.ts` passaram com 31 testes. A repetição do arquivo da ficha após limitar o mapeamento do cabeçalho passou com 14 testes. `pnpm run verificar:rapido` e `pnpm exec openspec validate aviso-vinculo-profissional --strict` passaram. As âncoras e a reversão textual da RPC foram conferidas contra o dump SQL, sem executar banco.
 
 ## Próximo passo
 
-- Tarefa 3. Reexecutar `scripts/testar-aviso-vinculo-profissional-producao-local.sh` na base descartável com a migration do Plano local `444ffa6e` (blob `377fa31d`) após Nome e antes da 3A. Depois, executar `FFCM_BANCO_PARALELO=1 pnpm run verificar:banco` e registrar a revisão independente sobre `git diff 10cc7147...HEAD`.
+- Tarefa 3. Após revisão do delta de `f6094836` até o HEAD, reexecutar `scripts/testar-aviso-vinculo-profissional-producao-local.sh` na base descartável com a migration do Plano local `444ffa6e` (blob `377fa31d`) após Nome e antes da 3A. Executar `FFCM_BANCO_PARALELO=1 pnpm run verificar:banco` antes do push. O ensaio corrente sem o Plano também verifica a reversão.
 
 ## Bloqueadores
 
-- A primeira rodada restaurou o esquema e aplicou Nome → Plano → 3A → 3A. A fixture falhou porque o banco recusou um vínculo de Financeiro. A fixture corrigida autentica Financeiro sem vínculo e mantém as demais negativas. A tentativa de reteste saiu com 75 porque Fotos ocupava a trava. Nova janela de banco depende do LittleDev. A prova composta, a reversão, o roteiro conectado e a revisão independente seguem pendentes.
+- A rodada anterior aos P2 aplicou Nome → Plano → 3A → 3A, mas a fixture falhou ao tentar vincular uma conta Financeiro. A fixture passou a autenticar Financeiro sem vínculo. A rodada do reteste saiu com 75 por ocupação de Fotos. Nesta etapa o banco ficou fora da janela. A prova composta, a reversão e o roteiro conectado seguem pendentes, assim como a releitura independente do delta corrigido.
 
 ## Decisões vigentes nesta mudança
 
-- Migration provisória `20261219400000`. Aplicar após o Plano #353. O aviso usa somente o canal interno e a atribuição vigente decide quando mostrar “Ver tarefas”. Coordenar a atualização conjunta do contrato, do cliente e do banco, pois leitores antigos da lista usam enum fechado.
+- Ordem confirmada pelo LittleDev: Plano #353 → SQL 3A `20261219400000` → API e cliente v2. O leitor pede `x-avisos-versao: 2`, a API atesta a disponibilidade efetiva de Tarefas, e o legado mantém enum e paginação anteriores. Restaurar primeiro a API legada em caso de rollback. A navegação usa somente leituras por ID já autorizadas. O aviso usa somente o canal interno.
 
 ## Pendente de confirmação do solicitante
 

@@ -7,6 +7,10 @@ import {
   resultadoAtestacaoSchema,
 } from '../../../packages/contracts/src/rpc.ts';
 import { chaveIdempotenciaSchema, uuidSchema } from '../../../packages/contracts/src/comum.ts';
+import {
+  cabecalhoVersaoAvisos,
+  versaoAvisosComVinculo,
+} from '../../../packages/contracts/src/aviso-http.ts';
 
 type Identidade = { usuario_id: string; session_id: string };
 type Autorizacao =
@@ -40,6 +44,7 @@ export async function operarAvisoNativo(
   portas: {
     autorizar(request: Request): Promise<Autorizacao>;
     revalidar(request: Request): Promise<Autorizacao>;
+    tarefasDisponiveis(): Promise<boolean>;
     metadados(requestId: string): {
       key_id: string;
       emitido_em: string;
@@ -78,6 +83,7 @@ export async function operarAvisoNativo(
   try {
     if (request.signal.aborted) return erro('servico_indisponivel');
     if (!(comando.operacao in OPERACAO_RPC)) return erro('entrada_invalida');
+    const comVinculo = request.headers.get(cabecalhoVersaoAvisos) === versaoAvisosComVinculo;
     const entrada: Record<string, unknown> = { request_id: requestId };
     if (comando.operacao === 'marcar_lido') {
       const chave = chaveIdempotenciaSchema.safeParse(request.headers.get('x-chave-idempotencia'));
@@ -85,6 +91,8 @@ export async function operarAvisoNativo(
       const { operacao: _operacao, ...campos } = comando;
       const corpo = marcarAvisoLidoSchema.safeParse(campos);
       if (!corpo.success) return erro('entrada_invalida');
+      if (corpo.data.tipo === 'vinculo_profissional' && !comVinculo)
+        return erro('entrada_invalida');
       const pacienteId = corpo.data.paciente_id.toLowerCase();
       const digest = await portas.idempotencia.calcularDigestIdempotencia(
         portas.atestador.canonicalizar({
@@ -111,6 +119,8 @@ export async function operarAvisoNativo(
     };
     if (request.headers.get('x-sessao')?.toLowerCase() !== identidade.session_id)
       return erro('nao_autenticado');
+    if (comVinculo) entrada.tarefas_disponiveis = await portas.tarefasDisponiveis();
+    if (request.signal.aborted) return erro('servico_indisponivel');
     const metadados = dadosAtestadoSchema.omit({ digest_entrada: true }).parse({
       ...portas.metadados(requestId),
       ...identidade,
@@ -152,6 +162,8 @@ export async function operarAvisoNativo(
             ? 'conflito_idempotencia'
             : 'sem_permissao',
       );
+    if (!comVinculo && resposta.dados.itens.some((item) => item.tipo === 'vinculo_profissional'))
+      throw new Error();
     // O indicador vem do banco; a tela nunca o infere. A lista é truncada em 200 itens,
     // então a igualdade só vale abaixo do teto; acima dele, o indicador só pode ser maior.
     const naoLidosNaPagina = resposta.dados.itens.filter((item) => !item.lido).length;

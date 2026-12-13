@@ -126,6 +126,12 @@ begin
       raise exception 'CONCESSAO_OU_REPETICAO_3A: %', resposta;
     end if;
     resposta := pg_temp.aviso_rpc(prof, sessao_prof, 'avisos_privado', 'api.listar_avisos');
+    if resposta#>'{dados,itens}' is distinct from '[]'::jsonb
+      or resposta#>>'{dados,nao_lidos}' is distinct from '0' then
+      raise exception 'CLIENTE_LEGADO_RECEBEU_AVISO_3A: %', resposta;
+    end if;
+    resposta := pg_temp.aviso_rpc(prof, sessao_prof, 'avisos_privado', 'api.listar_avisos',
+      '{"tarefas_disponiveis":true}');
     if resposta->>'ok' is distinct from 'true'
       or resposta#>>'{dados,nao_lidos}' is distinct from '1'
       or jsonb_array_length(resposta#>'{dados,itens}') is distinct from 1
@@ -146,10 +152,9 @@ begin
     values(evento, admin, 'cadastro_guiado.atribuir_tarefa', 'tarefa_cuidado', caso, 'permitido', gen_random_uuid());
   insert into cadastro.tarefa_atribuicao(id, tarefa_id, paciente_id, versao, responsavel_usuario_id, ator_usuario_id, auditoria_id)
     values(gen_random_uuid(), caso, caso, 1, prof, admin, evento);
-  update identidade.configuracao_sistema c set valor = 'true'::jsonb where c.chave = 'ffcm.tarefas.ativas';
-
   comando := jsonb_build_object('tipo', 'vinculo_profissional', 'chave_origem', chave,
-    'paciente_id', caso, 'chave_idempotencia', 'leitura-prova-3a', 'digest_idempotencia', repeat('l', 43));
+    'paciente_id', caso, 'chave_idempotencia', 'leitura-prova-3a', 'digest_idempotencia', repeat('l', 43),
+    'tarefas_disponiveis', true);
   for i in 1..2 loop
     resposta := pg_temp.aviso_rpc(prof, sessao_prof, 'avisos_privado', 'api.marcar_aviso_lido', comando);
     if resposta->>'ok' is distinct from 'true'
@@ -173,15 +178,16 @@ begin
     raise exception 'REPASSE_INACESSIVEL_NO_DESTINO_3A: %', resposta;
   end if;
 
-  update identidade.configuracao_sistema c set valor = 'false'::jsonb where c.chave = 'ffcm.tarefas.ativas';
-  resposta := pg_temp.aviso_rpc(prof, sessao_prof, 'avisos_privado', 'api.listar_avisos');
+  resposta := pg_temp.aviso_rpc(prof, sessao_prof, 'avisos_privado', 'api.listar_avisos',
+    '{"tarefas_disponiveis":false}');
   if resposta#>>'{dados,itens,0,destino_vinculo}' is distinct from 'visao' then
     raise exception 'DESTINO_SEM_TAREFAS_ATIVAS_3A: %', resposta;
   end if;
 
   for ator in select * from (values (outro, sessao_outro), (familia, sessao_familia),
     (financeiro, sessao_financeiro)) as fixture(id, sid) loop
-    resposta := pg_temp.aviso_rpc(ator.id, ator.sid, 'avisos_privado', 'api.listar_avisos');
+    resposta := pg_temp.aviso_rpc(ator.id, ator.sid, 'avisos_privado', 'api.listar_avisos',
+      '{"tarefas_disponiveis":true}');
     if (case when ator.id = outro then resposta#>'{dados,itens}' is distinct from '[]'::jsonb
       else resposta#>>'{erro,codigo}' is distinct from 'sem_permissao' end) then
       raise exception 'LISTAGEM_AUDIENCIA_INDEVIDA_3A: %', resposta;
@@ -233,7 +239,8 @@ begin
       raise exception 'FAMILIA_MARCOU_VINCULO_DA_EQUIPE_3A: %', resposta;
     end if;
     reset role;
-    resposta := pg_temp.aviso_rpc(prof, sessao_prof, 'avisos_privado', 'api.listar_avisos');
+    resposta := pg_temp.aviso_rpc(prof, sessao_prof, 'avisos_privado', 'api.listar_avisos',
+      '{"tarefas_disponiveis":true}');
     if exists (select 1 from jsonb_array_elements(resposta#>'{dados,itens}') item
         where item->>'tipo' = 'plano_compartilhado') then
       raise exception 'PLANO_FAMILIAR_SAIU_NO_SINO_DE_EQUIPE_3A: %', resposta;
@@ -242,7 +249,8 @@ begin
 
   update cadastro.acesso_paciente set revogada_em = clock_timestamp(), revogado_por_usuario_id = admin,
     motivo_revogacao_cifrado = envelope, versao = versao + 1 where id = acesso;
-  resposta := pg_temp.aviso_rpc(prof, sessao_prof, 'avisos_privado', 'api.listar_avisos');
+  resposta := pg_temp.aviso_rpc(prof, sessao_prof, 'avisos_privado', 'api.listar_avisos',
+    '{"tarefas_disponiveis":true}');
   if resposta#>'{dados,itens}' is distinct from '[]'::jsonb then
     raise exception 'REVOGADO_APARECEU_3A: %', resposta;
   end if;

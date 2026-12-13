@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
 import { TelaAvisos, type ServicoAvisos } from './avisos.js';
 import type { ListaAvisos } from '../packages/contracts/src/aviso.js';
+import { criarServicoAvisosHttp } from './servico-avisos-http.js';
 
 const paciente = '47000000-0000-4000-8000-000000000001';
 const destinatario = '10000000-0000-4000-8000-000000000002';
@@ -175,4 +176,40 @@ it.each([
     expect(link?.textContent).toBe(rotulo);
     expect(link?.getAttribute('href')).toBe(`#paciente/${paciente}/${destino_vinculo}`);
   });
+});
+
+it('o leitor v2 consulta e marca avisos com o servidor legado', async () => {
+  const sessao = '20000000-0000-4000-8000-000000000002';
+  const antigo = aviso();
+  const fetchLegado = vi.fn(async (url: URL, init: RequestInit) => {
+    expect(new Headers(init.headers).get('x-avisos-versao')).toBe('2');
+    const leitura = url.pathname === '/api/avisos/leitura';
+    if (leitura) expect(new Headers(init.headers).get('x-chave-idempotencia')).toBeTruthy();
+    return Response.json({
+      request_id: crypto.randomUUID(),
+      dados: { itens: [{ ...antigo, lido: leitura }], nao_lidos: leitura ? 0 : 1 },
+    });
+  });
+  vi.stubGlobal('fetch', fetchLegado);
+  sessionStorage.setItem('modo-acesso', 'interno');
+  sessionStorage.setItem('fluxo-interno', 'a'.repeat(22));
+  try {
+    const servico = criarServicoAvisosHttp(() => ({
+      usuario_id: destinatario,
+      session_id: sessao,
+    }));
+    await expect(servico.listar()).resolves.toEqual({ itens: [antigo], nao_lidos: 1 });
+    await expect(
+      servico.marcarLido({
+        paciente_id: antigo.paciente_id,
+        tipo: antigo.tipo,
+        chave_origem: antigo.chave_origem,
+      }),
+    ).resolves.toEqual({ itens: [{ ...antigo, lido: true }], nao_lidos: 0 });
+    expect(fetchLegado).toHaveBeenCalledTimes(2);
+  } finally {
+    vi.unstubAllGlobals();
+    sessionStorage.removeItem('modo-acesso');
+    sessionStorage.removeItem('fluxo-interno');
+  }
 });
