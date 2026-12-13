@@ -1,5 +1,5 @@
 #!/bin/sh
-# Prova no esquema descartável de supabase/migrations/20261219100000_fotos_privadas_perfis.sql.
+# Prova no esquema descartável de supabase/migrations/20261219210000_fotos_privadas_perfis.sql.
 set -eu
 cd "$(dirname "$0")/.."
 maxima=$(cat supabase/referencia/producao/versao-maxima.txt)
