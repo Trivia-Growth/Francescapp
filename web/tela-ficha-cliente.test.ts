@@ -4,6 +4,7 @@ import { FalhaApi } from './api.js';
 import {
   criarTelaFichaSobDemanda,
   lerAberturaFichaProfissional,
+  planejarAberturaFicha,
   type PortasTelaFicha,
 } from './tela-ficha-cliente.js';
 
@@ -105,6 +106,87 @@ it('não procura cabeçalho alternativo depois de recusa e descarta resposta can
   await expect(
     lerAberturaFichaProfissional(caso, controle.signal, { meuCaso }),
   ).rejects.toMatchObject({ name: 'AbortError' });
+});
+
+it.each([
+  ['visao', true, true],
+  ['visao', true, false],
+  ['visao', false, true],
+  ['visao', false, false],
+  ['tarefas', true, false],
+  ['tarefas', false, false],
+] as const)(
+  'exige acesso atual a %s com carteira quente=%s e BFF=%s',
+  async (secao, quente, bff) => {
+    const retido = quente
+      ? { id: caso, nome: '[TESTE] Cabeçalho retido', nome_preferencia: null }
+      : undefined;
+    const plano = planejarAberturaFicha('profissional', secao, retido);
+    const controle = new AbortController();
+    const meuCaso = vi.fn().mockResolvedValue({ casos: [] });
+    const recusa = new FalhaApi('sem_permissao', 403);
+    const primeira = vi.fn().mockRejectedValue(recusa);
+    const abrir = vi.fn();
+
+    const abertura = lerAberturaFichaProfissional(caso, controle.signal, {
+      ...(bff && { tela: primeira }),
+      meuCaso,
+    }).then(({ paciente }) => {
+      if (paciente) abrir(paciente);
+    });
+    expect(plano).toEqual({ lerPorId: true });
+    expect(abrir).not.toHaveBeenCalled();
+    if (bff) {
+      await expect(abertura).rejects.toBe(recusa);
+      expect(meuCaso).not.toHaveBeenCalled();
+    } else {
+      await abertura;
+      expect(meuCaso).toHaveBeenCalledWith(caso, controle.signal);
+    }
+    expect(abrir).not.toHaveBeenCalled();
+  },
+);
+
+it.each([true, false])(
+  'descarta o cabeçalho que chega após o cancelamento, com BFF=%s',
+  async (bff) => {
+    const controle = new AbortController();
+    let entregar!: (resposta: { casos: { paciente_id: string; paciente_nome: string }[] }) => void;
+    let entregarTela!: (resposta: TelaFicha) => void;
+    const meuCaso = vi.fn(
+      () =>
+        new Promise<{ casos: { paciente_id: string; paciente_nome: string }[] }>((resolve) => {
+          entregar = resolve;
+        }),
+    );
+    const primeira = vi.fn(
+      () =>
+        new Promise<TelaFicha>((resolve) => {
+          entregarTela = resolve;
+        }),
+    );
+    const abertura = lerAberturaFichaProfissional(caso, controle.signal, {
+      ...(bff && { tela: primeira }),
+      meuCaso,
+    });
+    await Promise.resolve();
+    controle.abort();
+    if (bff) entregarTela(tela({}));
+    else entregar({ casos: [{ paciente_id: caso, paciente_nome: '[TESTE] Resposta atrasada' }] });
+    await expect(abertura).rejects.toMatchObject({ name: 'AbortError' });
+  },
+);
+
+it('preserva o caso retido para destinos fora do recorte profissional', () => {
+  const retido = { id: caso, ...tela({}).cabecalho, situacao: undefined };
+  expect(planejarAberturaFicha('profissional', 'diario', retido)).toEqual({
+    lerPorId: false,
+    emMemoria: retido,
+  });
+  expect(planejarAberturaFicha('administrador', 'visao', retido)).toEqual({
+    lerPorId: false,
+    emMemoria: retido,
+  });
 });
 
 it('a primeira dobra sai num pedido; cada bloco recebe a sua parte uma vez e depois usa a rota', async () => {

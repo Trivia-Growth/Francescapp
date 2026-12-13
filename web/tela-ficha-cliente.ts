@@ -5,6 +5,7 @@ import type {
 } from '../packages/contracts/src/tela-ficha.js';
 import { FalhaApi } from './api.js';
 import type { PacienteFicha } from './ficha-paciente.js';
+import type { Perfil } from '../packages/contracts/src/comum.js';
 
 /** bff-ficha (fatia 1, front): a Visão do caso lê a primeira dobra num pedido
  * (`/api/telas/ficha/:id`) e os blocos de baixo num pedido por rolagem (`.../blocos`), sem
@@ -47,6 +48,17 @@ export type TelaFichaSobDemanda = Readonly<{
 
 const naoEncontrada = (erro: unknown) =>
   erro instanceof FalhaApi && (erro.status === 404 || erro.codigo === 'nao_encontrado');
+
+/** A Visão e as Tarefas de um profissional sempre obtêm o cabeçalho pela leitura atual. */
+export function planejarAberturaFicha(
+  perfil: Perfil,
+  secao: string,
+  retido: Omit<PacienteFicha, 'situacao'> | false | undefined,
+) {
+  if (perfil === 'profissional' && (secao === 'visao' || secao === 'tarefas'))
+    return { lerPorId: true } as const;
+  return { lerPorId: false, ...(retido && { emMemoria: retido }) } as const;
+}
 
 /** Cabeçalho direto para abrir a ficha de um profissional sem depender da página da Carteira. */
 export async function lerAberturaFichaProfissional(

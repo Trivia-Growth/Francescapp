@@ -107,6 +107,7 @@ import { etapaCasoEquipeSchema } from '../packages/contracts/src/etapas-caso.js'
 import {
   criarTelaFichaSobDemanda,
   lerAberturaFichaProfissional,
+  planejarAberturaFicha,
   type TelaFichaSobDemanda,
 } from './tela-ficha-cliente.js';
 import { criarServicoExportacaoHttp } from './servico-exportacao-http.js';
@@ -6452,17 +6453,17 @@ async function abrirFichaPelaRota(): Promise<void> {
     !ficha &&
     sessao !== null;
   try {
-    const emMemoria = daFila || daHome || daLista;
     const perfil = atualSessao.usuario.perfil;
+    const { lerPorId, emMemoria } = planejarAberturaFicha(
+      perfil,
+      rota.secao,
+      daFila || daHome || daLista,
+    );
     // A leitura de edição exige administrar_cadastro no servidor.
     const podeLerEdicao =
       perfil === 'administrador' && atualSessao.capacidades.includes('administrar_cadastro');
     // Tome posse da leitura da Home antes de desmontá-la, quando a lista é a fonte.
     const rotaDoGuia = perfil === 'profissional' && secaoDoCadastroGuiado(rota.secao);
-    const lerPorId =
-      !emMemoria &&
-      perfil === 'profissional' &&
-      (rota.secao === 'visao' || rota.secao === 'tarefas');
     const primeira =
       emMemoria || podeLerEdicao || rotaDoGuia || lerPorId ? undefined : lerCarteira({}, signal);
     // Só com a lista lida dá para dizer que o caso não está nela (revisão do PR #322).
@@ -6478,10 +6479,10 @@ async function abrirFichaPelaRota(): Promise<void> {
     fecharHome();
     listaView.hidden = true;
     if (!emMemoria || atalho) {
-      casca.atualizarNavegacao({ rota: fragmento });
+      casca.atualizarNavegacao({ rota: fragmento, ...(lerPorId && { pessoa: '' }) });
       aviso('workspace-feedback', 'Confirmando acesso à ficha…');
     }
-    if (atalho) await api.confirmarVinculoPaciente(rota.id, signal);
+    if (atalho && !lerPorId) await api.confirmarVinculoPaciente(rota.id, signal);
     if (!atual()) return;
     if (podeLerEdicao && (!rota.secao || rota.secao === 'visao')) sondarCadastro();
     const edicaoInicial =
@@ -6523,11 +6524,12 @@ async function abrirFichaPelaRota(): Promise<void> {
       (perfil === 'familia' ? await api.consultarPacienteFamiliar(rota.id, signal) : null);
     if (!atual()) return;
     if (!paciente) {
+      if (lerPorId) throw new FalhaApi('sem_permissao', 403);
       trocarRota('#carteira');
       mostrarCarteira();
       aviso(
         'workspace-feedback',
-        rotaDoGuia || lerPorId
+        rotaDoGuia
           ? ACESSO_NEGADO_SECAO
           : listaLida
             ? 'Este caso não aparece na sua lista de casos. Escolha o caso na lista.'

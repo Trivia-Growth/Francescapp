@@ -40,6 +40,12 @@ O aplicativo SHALL apresentar no sino da equipe um aviso interno por concessão 
 - **THEN** o banco não apresenta o aviso nem concede acesso ao destino por essa via
 - **AND** o destinatário perde o aviso e o acesso quando o vínculo é revogado
 
+#### Scenario: Revogação depois de carregar a Carteira
+
+- **WHEN** a Home ou Carteira ainda retém o caso, mas o vínculo é revogado antes de abrir o aviso
+- **THEN** a ficha exige nova leitura por ID e a recusa ou ausência de resultado impede a exibição do cabeçalho e a montagem dos blocos
+- **AND** o retorno descarta os dados retidos do caso e uma resposta cancelada ou de sessão anterior não abre a ficha
+
 #### Scenario: Leitura e sigilo
 
 - **WHEN** o destinatário marca o aviso como lido

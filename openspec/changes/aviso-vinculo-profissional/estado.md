@@ -8,11 +8,11 @@ Fatia 3A e correções dos P2 implementadas sobre `10cc7147`. O PR draft #356 co
 
 ## Última tarefa concluída
 
-- Tarefa 2.1. Os três arquivos focais `aviso-nativo.test.ts`, `avisos.test.ts` e `tela-ficha-cliente.test.ts` passaram com 31 testes. A repetição do arquivo da ficha após limitar o mapeamento do cabeçalho passou com 14 testes. `pnpm run verificar:rapido` e `pnpm exec openspec validate aviso-vinculo-profissional --strict` passaram. As âncoras e a reversão textual da RPC foram conferidas contra o dump SQL, sem executar banco.
+- Tarefa 2.2. `scripts/local/com-vez-js.sh pnpm exec vitest run web/tela-ficha-cliente.test.ts` passou com 23 testes, incluindo caso retido, recusa com BFF, ausência sem BFF e resposta tardia cancelada. A abertura espera a leitura por ID e usa o fluxo existente de descarte e retorno quando o caso foi revogado. A navegação de ficha já aberta segue seu fluxo anterior.
 
 ## Próximo passo
 
-- Tarefa 3. Após revisão do delta de `f6094836` até o HEAD, reexecutar `scripts/testar-aviso-vinculo-profissional-producao-local.sh` na base descartável com a migration do Plano local `444ffa6e` (blob `377fa31d`) após Nome e antes da 3A. Executar `FFCM_BANCO_PARALELO=1 pnpm run verificar:banco` antes do push. O ensaio corrente sem o Plano também verifica a reversão.
+- Tarefa 3. Após revisão do delta de `48803c37` até o HEAD e repasse do LittleDev, reexecutar `scripts/testar-aviso-vinculo-profissional-producao-local.sh` na base descartável com a migration do Plano local `444ffa6e` (blob `377fa31d`) após Nome e antes da 3A. Executar `FFCM_BANCO_PARALELO=1 pnpm run verificar:banco` antes do push. O ensaio corrente sem o Plano também verifica a reversão.
 
 ## Bloqueadores
 
