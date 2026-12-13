@@ -47,7 +47,7 @@ const secoes = {
   contexto: 'Rotina e recursos',
   encaminhamentos: 'Encaminhamentos',
   'escala-turnos': 'Escala de turnos',
-  'gestao-caso': 'Gestão do caso',
+  'gestao-caso': 'Complexidade e responsável',
   dados: 'Dados da pessoa acompanhada',
   'agenda-familiar': 'Agenda',
   'falar-com-equipe': 'Falar com a equipe',
@@ -77,13 +77,13 @@ const areasAdministrativas = {
   'convidar-equipe': 'Convidar alguém',
   'plano-cuidado': 'Plano de cuidado',
   'modelo-ficha-plantao': 'Ficha de plantão — modelo',
-  'papel-declarado': 'Papéis declarados',
-  'estado-emocional': 'Estado emocional observado',
+  'papel-declarado': 'Papéis na rede de cuidado',
+  'estado-emocional': 'Opções de estado emocional',
   'plano-de-crise': 'Quem aprova plano de crise',
   'financeiro-concessao': 'Quem vê o financeiro',
-  integracoes: 'Credenciais das integrações',
-  auditoria: 'Auditoria',
-  solicitacoes: 'Solicitações do titular',
+  integracoes: 'Integrações',
+  auditoria: 'Histórico de ações',
+  solicitacoes: 'Pedidos de dados pessoais',
 } as const;
 
 const telas = [

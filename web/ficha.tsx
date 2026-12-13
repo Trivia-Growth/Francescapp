@@ -74,6 +74,10 @@ const gruposSecoes = [
   },
 ];
 
+function rotuloDaSecao(secao: SecaoFicha): string {
+  return secao.id === 'gestao-caso' ? 'Complexidade e responsável' : secao.rotulo;
+}
+
 const descartePadrao =
   'Há alterações não confirmadas. Ao sair, elas serão descartadas. Deseja continuar?';
 
@@ -358,7 +362,7 @@ export function TelaFicha({
           })
         }
       >
-        {secao.rotulo}
+        {rotuloDaSecao(secao)}
         {disponivel(secao) ? null : (
           <>
             {' '}
@@ -536,7 +540,7 @@ export function TelaFicha({
             >
               <span>
                 {equipe ? 'Mais' : 'Mais seções'}
-                {maisAtivo && secaoAtual ? ` · ${secaoAtual.rotulo}` : null}
+                {maisAtivo && secaoAtual ? ` · ${rotuloDaSecao(secaoAtual)}` : null}
               </span>
               <ChevronDown
                 aria-hidden="true"

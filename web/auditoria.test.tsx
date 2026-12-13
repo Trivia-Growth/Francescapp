@@ -414,7 +414,7 @@ describe('quem alcança o registro de acessos', () => {
     window.dispatchEvent(new PopStateEvent('popstate'));
     await vi.waitFor(() =>
       expect(document.getElementById('administracao-conteudo')?.textContent).toContain(
-        'Registro de acessos e alterações',
+        'Histórico de ações',
       ),
     );
     await vi.waitFor(() => expect(caminhos).toContain('/api/admin/auditoria'));
@@ -429,7 +429,7 @@ describe('quem alcança o registro de acessos', () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(document.querySelector('a[href="#administracao/auditoria"]')).toBeNull();
     expect(document.getElementById('administracao-conteudo')?.textContent).not.toContain(
-      'Registro de acessos e alterações',
+      'Histórico de ações',
     );
     expect(caminhos).not.toContain('/api/admin/auditoria');
   });

@@ -322,7 +322,7 @@ export function TelaAuditoria({
   return (
     <div data-tela="auditoria" data-largura="ampla" className="auditoria min-w-0">
       <MolduraTela
-        titulo="Registro de acessos e alterações"
+        titulo="Histórico de ações"
         explicacao="Cada consulta, alteração e mudança de acesso fica registrada com quem fez, quando e sobre o quê. O registro não guarda o conteúdo em si, e não pode ser apagado nem corrigido depois."
         status={status}
         ocupado={ocupada}

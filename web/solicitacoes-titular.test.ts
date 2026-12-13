@@ -309,7 +309,7 @@ describe('quem alcança a área de solicitações do titular', () => {
     window.dispatchEvent(new PopStateEvent('popstate'));
     await vi.waitFor(() =>
       expect(document.getElementById('administracao-conteudo')?.textContent).toContain(
-        'Solicitações sobre dados pessoais',
+        'Pedidos de dados pessoais',
       ),
     );
     expect(document.querySelector('a[href="#administracao/solicitacoes"]')).not.toBeNull();
@@ -325,7 +325,7 @@ describe('quem alcança a área de solicitações do titular', () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(document.querySelector('a[href="#administracao/solicitacoes"]')).toBeNull();
     expect(document.getElementById('administracao-conteudo')?.textContent).not.toContain(
-      'Solicitações sobre dados pessoais',
+      'Pedidos de dados pessoais',
     );
     expect(caminhos).not.toContain('/api/admin/solicitacoes-titular');
   });
