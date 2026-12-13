@@ -74,6 +74,7 @@ const gruposSecoes = [
   },
 ];
 
+// Remover a tradução local quando main.ts puder fornecer o rótulo novo (#341 e #335).
 function rotuloDaSecao(secao: SecaoFicha): string {
   return secao.id === 'gestao-caso' ? 'Complexidade e responsável' : secao.rotulo;
 }
@@ -628,7 +629,7 @@ export function TelaFicha({
               ) : null
             ) : (
               <>
-                <h2>{conteudo.secao.rotulo}: em breve</h2>
+                <h2>{rotuloDaSecao(conteudo.secao)}: em breve</h2>
                 <p>
                   Esta seção ainda não está disponível nesta versão. Nada foi registrado nem enviado
                   aqui.

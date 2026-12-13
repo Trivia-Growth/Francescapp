@@ -5,6 +5,7 @@ import {
   abrirAnotacoes,
   faseAnotacoes,
   formatarDataAnotacao,
+  prefixoAnotacoes,
   telaAnotacao,
   textoDasAnotacoes,
 } from './anotacoes-ajustes.js';
@@ -51,6 +52,27 @@ it('isola adesão, notas e exportação e não sobrescreve entre abas', () => {
     { tela: 'Saúde', texto: 'Rever um rótulo.', data: new Date(inicio + 1).toISOString() },
   ]);
   expect(textoDasAnotacoes(notas)).not.toMatch(/conta-a|conta-b/);
+});
+
+it.each([
+  ['Gestão do caso', 'Complexidade e responsável'],
+  ['Papéis declarados', 'Papéis na rede de cuidado'],
+  ['Estado emocional observado', 'Opções de estado emocional'],
+  ['Credenciais das integrações', 'Integrações'],
+  ['Auditoria', 'Histórico de ações'],
+  ['Solicitações do titular', 'Pedidos de dados pessoais'],
+])('lê e exporta nota v1 gravada como %s', (anterior, atual) => {
+  const conta = 'conta-a';
+  const data = new Date(inicio).toISOString();
+  const texto = 'Nota fictícia da versão anterior';
+  const chave = `${prefixoAnotacoes(conta)}nota.legada`;
+  const original = JSON.stringify({ tela: anterior, data, texto });
+  localStorage.setItem(chave, original);
+
+  const notas = abrirAnotacoes(localStorage, conta).lerNotas();
+  expect(notas).toEqual([{ tela: atual, data, texto }]);
+  expect(textoDasAnotacoes(notas)).toBe(`${atual}\n14/12/2026, 00:00 (Brasília)\n\n${texto}`);
+  expect(localStorage.getItem(chave)).toBe(original);
 });
 
 it('não registra uma nota ao falhar por quota', () => {

@@ -128,9 +128,25 @@ export function telaAnotacao({
   return destinos[destino];
 }
 
+// O armazenamento v1 contém rótulos de tela. Reconheça os anteriores também na exportação.
+const telasRenomeadas: Readonly<Partial<Record<string, TelaAnotacao>>> = {
+  'Gestão do caso': secoes['gestao-caso'],
+  'Papéis declarados': areasAdministrativas['papel-declarado'],
+  'Estado emocional observado': areasAdministrativas['estado-emocional'],
+  'Credenciais das integrações': areasAdministrativas.integracoes,
+  Auditoria: areasAdministrativas.auditoria,
+  'Solicitações do titular': areasAdministrativas.solicitacoes,
+};
+
 export const limiteTextoAnotacao = 2000;
 const notaSchema = z.object({
-  tela: z.enum(telas),
+  tela: z.preprocess(
+    (valor) =>
+      typeof valor === 'string' && Object.hasOwn(telasRenomeadas, valor)
+        ? telasRenomeadas[valor]
+        : valor,
+    z.enum(telas),
+  ),
   data: z.string().datetime(),
   texto: z.string().min(1).max(limiteTextoAnotacao),
 });
