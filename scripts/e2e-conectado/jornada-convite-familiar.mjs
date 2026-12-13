@@ -135,7 +135,7 @@ sql(`
   insert into identidade.configuracao_sistema(id,chave,valor,tipo,rotulo,exposicao)
     select gen_random_uuid(), chave,'true','booleano','Prova fictícia','servidor'
     from unnest(array[
-      'ffcm.acessos.ativo','ffcm.pacientes.ativo','ffcm.tarefas.escrita_ativa','ffcm.acesso_paciente.ativo',
+      'ffcm.acessos.ativo','ffcm.pacientes.ativo','ffcm.cadastro.edicao_ativa','ffcm.tarefas.escrita_ativa','ffcm.acesso_paciente.ativo',
       'ffcm.acesso_paciente.barreira_ativa','ffcm.tarefas.ativas','ffcm.tarefas.barreira_ativa',
       'ffcm.portal_familia.ativo'
     ]) chave
@@ -345,6 +345,9 @@ try {
       assert.equal(primeiroPedido, undefined, 'A reserva confirmada ainda não autoriza o envio.');
       await resolverBarreira('reconhecer', 'reconhecido');
       await expect(dialogo.getByText(/O caso foi salvo.*Convite enviado/)).toBeVisible();
+      // Na retomada o diálogo mostra o resultado até a Administradora fechá-lo.
+      await dialogo.getByRole('button', { name: 'Fechar', exact: true }).click();
+      await expect(dialogo).toBeHidden();
     } else
       await expect(pagina.getByText(/Caso cadastrado.*Convite enviado/)).toBeVisible({
         timeout: 40_000,
@@ -510,14 +513,28 @@ try {
         primeiraEntrega.retorno?.erro?.codigo,
       );
       const cancelado = await linkNaCaixa(emailAntigo, 1);
-      await pagina.goto(`${origem}/#paciente/${outroCaso}/acesso-familia`);
-      const painelConvites = pagina.getByRole('region', { name: 'Convites da família' });
+      const rotaDaGestao = `${origem}/#paciente/${outroCaso}/acesso-familia`;
+      // A mesma Administradora abre o link da ficha em outra aba, sem a carteira em memória.
+      const gestao = await admin.newPage();
+      const [ficha] = await Promise.all([
+        gestao.waitForResponse(
+          (r) =>
+            r.request().method() === 'GET' &&
+            new URL(r.url()).pathname === `/api/pacientes/${outroCaso}`,
+        ),
+        gestao.goto(rotaDaGestao),
+      ]);
+      assert.equal(ficha.status(), 200, 'A Administradora abre a ficha pela rota autorizada.');
+      assert.equal((await ficha.json()).dados?.id, outroCaso);
+      const painelConvites = gestao.getByRole('region', { name: 'Convites da família' });
       await expect(painelConvites).toBeVisible();
+      await expect(gestao).toHaveURL(rotaDaGestao);
       const item = painelConvites.getByRole('listitem').filter({ hasText: emailAntigo });
       await item.getByLabel('Motivo').fill('Correção fictícia de endereço');
       await item.getByRole('button', { name: 'Cancelar convite' }).click();
       await expect(item.getByText('Acesso encerrado')).toBeVisible();
-      await pagina.screenshot({ path: join(evidencias, 'administracao-convite-1440.png') });
+      await gestao.screenshot({ path: join(evidencias, 'administracao-convite-1440.png') });
+      await gestao.close();
       const visitante = await navegador.newContext({ viewport, serviceWorkers: 'block' });
       await configurarNavegador(visitante);
       const antiga = await visitante.newPage();
