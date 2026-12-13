@@ -10,6 +10,8 @@ Fatia 1 no PR #354, empilhado no #350. Revisão independente pediu proteger camp
 
 Nenhuma com os gates completos. No HEAD de revisão anterior, o contrato visual passou com 31 testes, conforto/axe passou em 10 cenários, e Chromium verificou corpo e foco no título a 390 e 1440 px. A pilha local também confirmou o acesso da Administradora à Equipe e a recusa ao Case Manager. A nova revisão de CSS exige repetir as provas afetadas.
 
+A régua em validação espera a carga em todas as cenas e restringe a tolerância aos blocos da Visão do caso sem fonte agregada. Em cerca de 54 cenas anteriores, a ausência do dublê da própria seção limitou a régua ao vazio ou erro. O álbum conectado é a evidência visual do conteúdo.
+
 ## Próximo passo
 
 - Reexecutar o contrato visual, a prova de conforto afetada, o álbum e a régua da revisão atual. Executar os gates de ativação e solicitar reconferência independente.
