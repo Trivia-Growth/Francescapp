@@ -64,7 +64,7 @@ function Tela({
 
   return (
     <MolduraTela
-      titulo="Estado emocional observado"
+      titulo="Opções de estado emocional"
       explicacao="Termos que o profissional escolhe ao registrar o estado emocional observado na ficha de plantão, como tranquilo, agitado ou comunicativo. São palavras de observação: não existe nota, escala, pontuação nem ordem de gravidade, e o registro guardado não tem número. Desativar um termo não altera ficha já gravada."
       acao={
         // `aria-disabled`, não `disabled`: quem acionou continua com o foco no botão

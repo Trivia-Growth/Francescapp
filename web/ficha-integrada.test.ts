@@ -254,7 +254,7 @@ it.each([
       'Execução e relatórios',
       'Escala de turnos',
       'Cadastro',
-      'Gestão do caso',
+      'Complexidade e responsável',
       'Equipe com acesso',
       'Exportação',
       'Acesso da família',
@@ -280,6 +280,17 @@ it.each([
         .map((aba) => aba.textContent)
         .sort(),
     ).toEqual([...secundarias].sort());
+    if (perfil === 'administrador') {
+      const mais = document.querySelector('#ficha-mais-secoes');
+      if (!(mais instanceof HTMLDetailsElement)) throw new Error('Menu Mais ausente');
+      mais.open = true;
+      within(mais).getByRole('button', { name: 'Complexidade e responsável' }).click();
+      await vi.waitFor(() =>
+        expect(mais.querySelector('summary')?.textContent).toBe(
+          'Mais · Complexidade e responsável',
+        ),
+      );
+    }
   },
 );
 
