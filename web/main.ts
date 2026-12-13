@@ -82,6 +82,7 @@ import {
   type PacienteFicha,
   type SecaoFicha,
 } from './ficha-paciente.js';
+import { EditorFotoPerfil } from './foto-perfil.js';
 import { secaoInicialDaFicha, TelaFicha } from './ficha.js';
 import { criarServicoSaudeHttp } from './servico-saude-http.js';
 import { criarServicoEncaminhamentosHttp } from './servico-encaminhamentos-http.js';
@@ -1703,7 +1704,25 @@ async function comporSecaoCadastro(
   return createElement(
     'div',
     { className: 'ficha-secao-colunas' },
-    createElement('div', { className: 'min-w-0' }, edicao),
+    createElement(
+      'div',
+      { className: 'min-w-0' },
+      servicoEdicao
+        ? createElement(
+            'section',
+            {
+              className: 'mb-sistema-5 grid min-w-0 gap-sistema-3',
+              'aria-label': 'Foto do paciente',
+            },
+            createElement('h2', { className: 'm-0 text-secao' }, 'Foto do paciente'),
+            createElement(EditorFotoPerfil, {
+              servico: api.servicoFotoPerfil({ escopo: 'paciente', id: pacienteId }),
+              aviso: 'Opcional. Visível somente no Cadastro para quem tem acesso à identificação.',
+            }),
+          )
+        : null,
+      edicao,
+    ),
     createElement(
       'div',
       { className: 'min-w-0' },
@@ -4272,7 +4291,7 @@ function mostrarAcesso(mensagem = '', tom: 'error' | 'success' | 'neutral' = 'ne
   logoutView.hidden = true;
   revalidacaoStatus.hidden = true;
   acoesRevalidacao.hidden = true;
-  casca.atualizarNavegacao({ visivel: false, contaAnotacoes: undefined });
+  casca.atualizarNavegacao({ visivel: false, contaAnotacoes: undefined, fotoConta: undefined });
   loginView.hidden = false;
   document.title = 'FFCMApp | Acesso';
   aviso('login-feedback', mensagem, tom);
@@ -6205,6 +6224,13 @@ function aplicarSessao(atual: Sessao): void {
     cadastro: podeCadastrar,
     revisaoAcesso: revisao,
     contaAnotacoes: atual.usuario.id,
+    fotoConta:
+      atual.usuario.perfil === 'familia'
+        ? undefined
+        : {
+            identidade: `${atual.usuario.id}:${atual.session_id}`,
+            servico: api.servicoFotoPerfil({ escopo: 'propria' }),
+          },
     perfil: atual.usuario.funcao
       ? funcoesConta[atual.usuario.funcao]
       : perfis[atual.usuario.perfil],
