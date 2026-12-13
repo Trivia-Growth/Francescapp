@@ -147,3 +147,45 @@ it('não tem porta de envio externo nem registro de dispositivo no servidor da f
     expect(fonte).not.toMatch(/fetch\(|pg_net|smtp|webhook|device_token|firebase|whatsapp/i);
   }
 });
+
+it('atesta a leitura do vínculo e devolve a ação da origem autorizada', async () => {
+  const item = {
+    tipo: 'vinculo_profissional',
+    paciente_id: paciente,
+    chave_origem: 'vinculo:ficticio',
+    instante: '2026-11-19T10:00:00.000Z',
+    destinatario_usuario_id: usuario,
+    por_substituicao: false,
+    lido: true,
+    motivo: null,
+    destino_vinculo: 'tarefas',
+  };
+  const { portas: p, executar } = portas((request_id) => ({
+    ok: true,
+    repeticao: false,
+    request_id,
+    dados: { itens: [item], nao_lidos: 0 },
+  }));
+  const resultado = await operarAvisoNativo(
+    pedido(crypto.randomUUID()),
+    {
+      operacao: 'marcar_lido',
+      tipo: item.tipo,
+      paciente_id: item.paciente_id,
+      chave_origem: item.chave_origem,
+    },
+    p,
+  );
+
+  expect(resultado).toMatchObject({ ok: true, dados: { itens: [item], nao_lidos: 0 } });
+  expect(executar).toHaveBeenCalledWith({
+    p_transporte: expect.objectContaining({
+      entrada: expect.objectContaining({
+        atestado: expect.objectContaining({ operacao: 'api.marcar_aviso_lido' }),
+        tipo: item.tipo,
+        paciente_id: item.paciente_id,
+        chave_origem: item.chave_origem,
+      }),
+    }),
+  });
+});

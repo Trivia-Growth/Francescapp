@@ -82,7 +82,8 @@ export async function operarAvisoNativo(
     if (comando.operacao === 'marcar_lido') {
       const chave = chaveIdempotenciaSchema.safeParse(request.headers.get('x-chave-idempotencia'));
       if (!chave.success) return erro('entrada_invalida');
-      const corpo = marcarAvisoLidoSchema.safeParse(comando);
+      const { operacao: _operacao, ...campos } = comando;
+      const corpo = marcarAvisoLidoSchema.safeParse(campos);
       if (!corpo.success) return erro('entrada_invalida');
       const pacienteId = corpo.data.paciente_id.toLowerCase();
       const digest = await portas.idempotencia.calcularDigestIdempotencia(

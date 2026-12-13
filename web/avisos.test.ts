@@ -154,3 +154,25 @@ it('não envia nada para fora do aplicativo nem registra token de dispositivo', 
   expect(fontes[1]).toContain("credentials: 'same-origin'");
   expect(fontes[1]).toContain("redirect: 'error'");
 });
+
+it.each([
+  ['tarefas', 'Ver tarefas'],
+  ['visao', 'Abrir caso'],
+] as const)('abre %s no aviso do novo vínculo', async (destino_vinculo, rotulo) => {
+  const { raiz, abrirAvisos } = montar({
+    listar: async () => ({
+      itens: [
+        aviso({ tipo: 'vinculo_profissional', chave_origem: 'vinculo:ficticio', destino_vinculo }),
+      ],
+      nao_lidos: 1,
+    }),
+  });
+
+  abrirAvisos();
+
+  await vi.waitFor(() => {
+    const link = raiz.querySelector('[data-tipo="vinculo_profissional"] a');
+    expect(link?.textContent).toBe(rotulo);
+    expect(link?.getAttribute('href')).toBe(`#paciente/${paciente}/${destino_vinculo}`);
+  });
+});
