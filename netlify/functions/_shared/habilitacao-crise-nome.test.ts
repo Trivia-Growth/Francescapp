@@ -1,8 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { criarAtestadorOperacao } from '../../../supabase/functions/_shared/atestado-operacao.ts';
 import { criarCifraAutenticada } from '../../../supabase/functions/_shared/cifra-autenticada.ts';
+import { criarEntradaFinanceiraNativa } from './entrada-financeiro-nativa.ts';
+import { criarEntradaHabilitacaoCriseNativa } from './entrada-habilitacao-crise-nativa.ts';
 import { operarHabilitacaoCriseNativa } from './habilitacao-crise-nativa.ts';
 import { criarIdempotenciaNativa } from './idempotencia-nativa.ts';
+import { pedidoDeNome } from './nome-equipe.ts';
 
 /** M1b: nome da pessoa na lista "Quem aprova plano de crise". Dados fictícios [TESTE].
  * A decisão de quem lê é do banco (só Administrador, provada em
@@ -135,6 +138,57 @@ describe('nome na lista de quem aprova plano de crise (M1b)', () => {
       portas,
     );
     expect(r).toMatchObject({ ok: false, erro: { codigo: 'servico_indisponivel' } });
+    expect(JSON.stringify(r)).not.toContain('Fictícia');
+  });
+});
+
+describe('pedido do nome forjado na consulta (M1b, revisão do #355)', () => {
+  it('só "nenhuma consulta" e exatamente `?com_nome=1` valem', () => {
+    expect(pedidoDeNome('')).toBe(false);
+    expect(pedidoDeNome('?com_nome=1')).toBe(true);
+    for (const busca of [
+      '?com_nome=0',
+      '?com_nome=true',
+      '?com_nome=1&x=1',
+      '?com_nome=1&com_nome=1',
+      '?x=1&com_nome=1',
+      '?COM_NOME=1',
+      '?com_nome',
+      '?',
+    ])
+      expect(pedidoDeNome(busca)).toBeUndefined();
+  });
+
+  it('as entradas recusam consulta forjada antes de tocar no cofre ou no banco', async () => {
+    // Dependências vazias: se a entrada chegasse ao cofre ou ao banco, o teste quebraria.
+    const crise = criarEntradaHabilitacaoCriseNativa({} as never);
+    const financeiro = criarEntradaFinanceiraNativa({} as never);
+    const pedir = (caminho: string, metodo = 'GET') =>
+      new Request(`https://exemplo.test${caminho}`, {
+        method: metodo,
+        headers: { 'x-sessao': session_id },
+      });
+    for (const busca of ['?com_nome=0', '?com_nome=1&x=1', '?com_nome=1&com_nome=1']) {
+      const r1 = await crise.atender(pedir(`/api/admin/habilitacao-plano-crise${busca}`));
+      expect(r1.status).toBe(404);
+      const r2 = await financeiro.atender(pedir(`/api/financeiro/concessoes${busca}`));
+      expect(r2.status).toBe(422);
+      expect(await r2.text()).not.toContain('nome');
+    }
+    // Gravar não aceita consulta nenhuma.
+    const r3 = await crise.atender(pedir('/api/admin/habilitacao-plano-crise?com_nome=1', 'POST'));
+    expect(r3.status).toBe(404);
+  });
+
+  it('quem não é Administrador pede com nome e é recusado sem consulta ao banco', async () => {
+    const { portas, executar } = preparar();
+    const r = await operarHabilitacaoCriseNativa(
+      pedido(),
+      { operacao: 'listar', com_nome: true },
+      { ...portas, autorizar: async () => ({ estado: 'sem_permissao' }) as const },
+    );
+    expect(r).toMatchObject({ ok: false, erro: { codigo: 'sem_permissao' } });
+    expect(executar).not.toHaveBeenCalled();
     expect(JSON.stringify(r)).not.toContain('Fictícia');
   });
 });

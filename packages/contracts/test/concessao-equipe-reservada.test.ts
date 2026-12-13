@@ -19,10 +19,23 @@ describe('nome no convite de equipe (M1b)', () => {
   it('exige o nome, limpa os espaços e recusa tamanho ou caractere fora do contrato', () => {
     const { nome: _sem, ...semNome } = dados;
     expect(criarConcessaoEquipeSchema.safeParse(semNome).success).toBe(false);
+    // Só espaços são normalizados (inclusive o espaço não separável).
     expect(
-      criarConcessaoEquipeSchema.parse({ ...dados, nome: '  Ana   Maria\tSouza  ' }).nome,
+      criarConcessaoEquipeSchema.parse({ ...dados, nome: '  Ana   Maria\u00a0Souza  ' }).nome,
     ).toBe('Ana Maria Souza');
-    for (const nome of ['', '   ', 'A', 'x'.repeat(121), 'Ana\u0000Souza', 'Ana\u200bSouza', 7]) {
+    // Caractere de controle ou de formatação é recusado, inclusive tab e quebra de linha.
+    for (const nome of [
+      '',
+      '   ',
+      'A',
+      'x'.repeat(121),
+      'Ana\tSouza',
+      'Ana\nSouza',
+      'Ana\r\nSouza',
+      'Ana\u0000Souza',
+      'Ana\u200bSouza',
+      7,
+    ]) {
       expect(criarConcessaoEquipeSchema.safeParse({ ...dados, nome }).success).toBe(false);
     }
     expect(criarConcessaoEquipeSchema.safeParse({ ...dados, nome: 'x'.repeat(120) }).success).toBe(

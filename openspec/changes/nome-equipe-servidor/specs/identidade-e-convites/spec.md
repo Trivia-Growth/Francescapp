@@ -7,11 +7,11 @@ O convite de equipe SHALL exigir o nome da pessoa. As listas de Equipe, Aprovado
 #### Scenario: convite com nome
 
 - **WHEN** a Administradora convida alguém informando nome, e-mail, perfil e motivo
-- **THEN** o nome é gravado cifrado na concessão, com os espaços limpos, e aparece nas listas acima do e-mail
+- **THEN** o nome é gravado cifrado na concessão, com os espaços de borda e repetidos normalizados, e aparece nas listas acima do e-mail
 
 #### Scenario: convite sem nome ou com nome inválido
 
-- **WHEN** o nome falta, tem menos de 2 ou mais de 120 caracteres, ou traz caractere de controle
+- **WHEN** o nome falta, tem menos de 2 ou mais de 120 caracteres, ou traz caractere de controle ou de formatação (inclusive tab e quebra de linha)
 - **THEN** o convite é recusado com erro no campo Nome e nada é gravado
 
 #### Scenario: pessoa sem nome cadastrado

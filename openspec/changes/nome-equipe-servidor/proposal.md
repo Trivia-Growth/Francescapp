@@ -14,14 +14,14 @@ O dono pediu (13/12/2026) que as telas da Administração mostrem **o nome da pe
 
 ## O que muda
 
-- Migration `20261219200000_nome_equipe.sql`: `nome_cifrado` (nulo) e `nome_versao` em `identidade.concessao_equipe`; as três listas devolvem o nome cifrado **somente quando pedido** (`com_nome`), da concessão ou, sem ele, da conta de Acessos; o convite grava o nome; `api.nome_concessao_equipe_privado` permite à Administradora preencher ou corrigir o nome, auditado.
+- Migration `20261219200000_nome_equipe.sql`: `nome_cifrado` (nulo) em `identidade.concessao_equipe`; as três listas devolvem o nome cifrado **somente quando pedido** (`com_nome`), da concessão ou, sem ele, da conta de Acessos; o convite grava o nome. A correção pela Administradora (RPC auditada) vem na parte 2, junto com quem a chama.
 - Edge: decifra o nome com o AAD da própria linha (campo `nome` admitido só para `identidade.concessao_equipe`); o convite exige nome (2–120 caracteres, espaços limpos, sem caractere de controle).
 - Front: campo Nome no convite; "Quem aprova plano de crise" e "Quem vê o financeiro" mostram o nome em cima e o e-mail embaixo; sem nome, só o e-mail. Nunca se deriva nome do e-mail.
 
 ## Entrega em duas partes (conflito com #349)
 
-- **Parte 1 (este PR, agora):** banco, reversão, provas, Edge das listas de plano de crise e financeiro, composição da lista de Equipe pronta, convite com nome, as duas telas de permissão.
-- **Parte 2 (depois do #349, decisão da coordenação de 13/12/2026):** aceitar `com_nome` na entrada HTTP da Equipe (`entrada-concessoes-equipe-nativa.ts`), Equipe e Aprovadores mostrando o nome, rota e tela "Editar nome" da Administradora na Equipe (`web/concessao-equipe.tsx`).
+- **Parte 1 (este PR, agora):** banco (sem a correção), reversão, provas, Edge das listas de plano de crise e financeiro, composição da lista de Equipe pronta, convite com nome, as duas telas de permissão e Aprovadores prontos para o nome.
+- **Parte 2 (depois do #349, decisão da coordenação de 13/12/2026):** aceitar `com_nome` na entrada HTTP da Equipe (`entrada-concessoes-equipe-nativa.ts`), Equipe e Aprovadores mostrando o nome, migration da correção + rota e tela "Editar nome" da Administradora na Equipe (`web/concessao-equipe.tsx`). Revisar também o `rotulo` do catálogo, que ainda cai em `nomeDeEmail` sem nome cadastrado (herdado do #351).
 
 ## Fora do escopo
 

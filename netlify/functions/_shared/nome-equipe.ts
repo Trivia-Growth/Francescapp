@@ -9,6 +9,15 @@ export type AadNomeEquipe = {
   formato: 1;
 };
 
+/** Pedido do nome numa lista da Administração pela consulta HTTP (M1b). Só duas formas valem:
+ * nenhuma consulta (`false`, resposta de antes) ou exatamente `?com_nome=1` (`true`). Qualquer
+ * outra coisa é entrada inválida (`undefined`). Não autoriza nada: quem pode ver a lista continua
+ * decidido pelo banco, só Administrador. */
+export function pedidoDeNome(busca: string): boolean | undefined {
+  if (busca === '') return false;
+  return busca === '?com_nome=1' ? true : undefined;
+}
+
 /** Nome da pessoa da equipe nas listas da Administração (M1b). O banco só manda o nome quando a
  * Edge pede (`com_nome`), e cada envelope abre apenas com o AAD da própria linha: o da concessão,
  * ou o da conta de Acessos que lhe deu origem. Pedido feito e chave ausente é banco fora do

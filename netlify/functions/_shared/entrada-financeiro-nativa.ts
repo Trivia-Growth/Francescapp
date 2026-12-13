@@ -20,6 +20,7 @@ import {
   type ComandoFinanceiro,
 } from './financeiro-nativo.ts';
 import { registrarFalhaDeResposta } from './falha-operacional.ts';
+import { pedidoDeNome } from './nome-equipe.ts';
 
 const headers = {
   'Cache-Control': 'private, no-store',
@@ -245,15 +246,9 @@ export function criarEntradaFinanceiraNativa(dependencias: Dependencias) {
           case 'listarConcessoes': {
             contrato = financeiroHttp.listarConcessoes;
             // M1b: só `?com_nome=1` (pedido do nome cadastrado) ou nenhuma consulta.
-            const consulta = financeiroHttp.listarConcessoes.entrada.safeParse(
-              Object.fromEntries(url.searchParams),
-            );
-            if (!consulta.success || (url.search && url.search !== '?com_nome=1'))
-              return erro('entrada_invalida');
-            comando = {
-              operacao: 'listarConcessoes',
-              ...(consulta.data.com_nome ? { com_nome: true } : {}),
-            };
+            const comNome = pedidoDeNome(url.search);
+            if (comNome === undefined) return erro('entrada_invalida');
+            comando = { operacao: 'listarConcessoes', ...(comNome ? { com_nome: true } : {}) };
             break;
           }
           case 'gravarConcessao': {

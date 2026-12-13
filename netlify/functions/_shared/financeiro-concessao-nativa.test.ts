@@ -396,3 +396,23 @@ describe('concessão da audiência financeira — metade de servidor (FR-068)', 
     expect(resultado.ok && (resultado.dados as object[]).every((i) => !('nome' in i))).toBe(true);
   });
 });
+
+describe('M1b: pedido com nome por quem não é Administrador', () => {
+  it('o banco recusa e a borda devolve a recusa, sem nome nem e-mail', async () => {
+    let recebida: Record<string, unknown> | undefined;
+    const { portas, request } = preparar({
+      responder: (_acao, entrada) => {
+        recebida = entrada;
+        return { ok: false, erro: { codigo: 'sem_permissao' }, request_id: entrada.request_id };
+      },
+    });
+    const r = await operarFinanceiroNativo(
+      request,
+      { operacao: 'listarConcessoes', com_nome: true },
+      portas,
+    );
+    expect(recebida?.com_nome).toBe(true);
+    expect(r).toMatchObject({ ok: false, erro: { codigo: 'sem_permissao' } });
+    expect(JSON.stringify(r)).not.toMatch(/nome|@/);
+  });
+});

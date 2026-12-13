@@ -9,12 +9,13 @@
 -- Fase 2: com `com_nome` a Administradora recebe o nome cifrado: da concessão, senão do acesso
 --   gerenciado (com o operacao_id do AAD), senão nulo. Pedido malformado é recusado.
 -- Fase 3: convite grava o nome; convite sem nome segue válido; envelope malformado é recusado.
--- Fase 4: correção pela Administradora: grava, audita, repete idempotente, recusa versão velha e
---   chave reaproveitada; a concessão passa a valer sobre o acesso gerenciado.
--- Fase 5: negativas — Profissional, Financeiro e Família não listam com nome nem corrigem; nome
---   inalterado e recusa auditada.
--- Fase 6: acesso direto — ninguém fora dos donos lê a coluna; `authenticated` não executa as
---   funções internas; dono novo sem login nem BYPASSRLS; SECURITY e search_path fixos.
+-- Fase 4: precedência — com nome na concessão, ele vale sobre o da conta de Acessos nas três
+--   listas, sem mudar o acesso gerenciado nem a versão da concessão.
+-- Fase 5: negativas — Profissional, Financeiro e Família pedem as listas com nome e são recusados,
+--   com a recusa auditada e sem nome na resposta.
+-- Fase 6: acesso direto — nenhum leitor novo da coluna além de quem já lia o e-mail cifrado;
+--   ninguém ganha escrita além da inserção do convite; `authenticated` não lê a coluna nem o acesso
+--   gerenciado nem executa a função de origem. (A correção pela Administradora é da parte 2.)
 \c - supabase_admin
 begin;
 alter table auth.users add column if not exists banned_until timestamptz;
@@ -91,10 +92,6 @@ create function pg_temp.nm_itens(r jsonb,lista text) returns jsonb language sql 
  select case lista when 'equipe' then r#>'{dados,itens}' else r->'dados' end $$;
 create function pg_temp.nm_item(r jsonb,lista text,concessao uuid) returns jsonb language sql as $$
  select i from jsonb_array_elements(pg_temp.nm_itens(r,lista)) i where i->>'concessao_id'=concessao::text $$;
-create function pg_temp.nm_gravar(ator uuid,sid uuid,alvo uuid,nome jsonb,versao integer,chave text,digest text default repeat('d',43)) returns jsonb language sql as $$
- select pg_temp.rv_rpc(ator,sid,'nome_concessao_equipe_privado','api.gravar_nome_concessao_equipe',
-  jsonb_build_object('concessao_id',alvo,'nome',nome,'versao_esperada',versao,'chave_idempotencia',chave,
-   'digest_idempotencia',digest,'auditoria_id',gen_random_uuid())) $$;
 
 -- Atores [TESTE]: A Administradora (Google); P Profissional; F Financeiro; M Família.
 -- Alvos: X convite pendente sem nome; I profissional com acesso gerenciado (nome no acesso).
@@ -204,53 +201,26 @@ end $$;
 
 -- Fase 4 -------------------------------------------------------------------------------------
 do $$
-declare r jsonb; x uuid:=pg_temp.nm_x(); lista text;
+declare r jsonb; lista text;
 begin
- r:=pg_temp.rv_ok(pg_temp.nm_gravar(pg_temp.nm_a(),pg_temp.nm_sa(),x,pg_temp.nm_env('NomeX'),0,'nm-x-1'),'4_GRAVAR');
- if r->'dados' is distinct from jsonb_build_object('concessao_id',x,'nome',pg_temp.nm_env('NomeX'),'versao',1) then raise exception '4_RESPOSTA %',r; end if;
- if not pg_temp.rv_auditoria((r->>'rv_req')::uuid,'api.gravar_nome_concessao_equipe','permitido') then raise exception '4_AUDITORIA_PERMITIDO'; end if;
- if exists(select 1 from auditoria.evento e where e.request_id=(r->>'rv_req')::uuid and e.objeto_id is distinct from x) then raise exception '4_AUDITORIA_OBJETO'; end if;
- -- Repetição idempotente: mesma chave e mesmo digest devolvem o mesmo resultado, sem nova versão.
- r:=pg_temp.rv_ok(pg_temp.nm_gravar(pg_temp.nm_a(),pg_temp.nm_sa(),x,pg_temp.nm_env('NomeX'),0,'nm-x-1'),'4_REPETIR');
- if (r#>>'{dados,versao}')::int<>1 then raise exception '4_REPETICAO_VERSAO %',r; end if;
- -- Mesma chave com outro conteúdo.
- r:=pg_temp.nm_gravar(pg_temp.nm_a(),pg_temp.nm_sa(),x,pg_temp.nm_env('Outro'),0,'nm-x-1',repeat('o',43));
- perform pg_temp.rv_codigo(r,'conflito_idempotencia','4_CHAVE_REAPROVEITADA');
- -- Versão velha (outra Administradora já corrigiu).
- r:=pg_temp.nm_gravar(pg_temp.nm_a(),pg_temp.nm_sa(),x,pg_temp.nm_env('Outro'),0,'nm-x-2');
- perform pg_temp.rv_codigo(r,'conflito','4_VERSAO_VELHA');
- if not pg_temp.rv_auditoria((r->>'rv_req')::uuid,'api.gravar_nome_concessao_equipe','negado') then raise exception '4_AUDITORIA_NEGADO'; end if;
- r:=pg_temp.rv_ok(pg_temp.nm_gravar(pg_temp.nm_a(),pg_temp.nm_sa(),x,pg_temp.nm_env('NomeX2'),1,'nm-x-3'),'4_CORRIGIR');
- -- Envelope malformado, nome em claro, alvo inexistente.
- perform pg_temp.nm_excecao(pg_temp.nm_gravar(pg_temp.nm_a(),pg_temp.nm_sa(),x,pg_temp.nm_env('Y')-'tag',2,'nm-x-4'),'23514','4_SEM_TAG');
- perform pg_temp.nm_excecao(pg_temp.nm_gravar(pg_temp.nm_a(),pg_temp.nm_sa(),x,'"Ana"',2,'nm-x-5'),'22023','4_EM_CLARO');
- perform pg_temp.rv_codigo(pg_temp.nm_gravar(pg_temp.nm_a(),pg_temp.nm_sa(),gen_random_uuid(),pg_temp.nm_env('Z'),0,'nm-x-6'),'conflito','4_ALVO_INEXISTENTE');
- -- Atestado de outra ação não grava.
- perform pg_temp.nm_excecao(pg_temp.rv_rpc(pg_temp.nm_a(),pg_temp.nm_sa(),'nome_concessao_equipe_privado','api.listar_concessoes_equipe',
-  jsonb_build_object('concessao_id',x,'nome',pg_temp.nm_env('W'),'versao_esperada',2,'chave_idempotencia','nm-x-7',
-   'digest_idempotencia',repeat('d',43),'auditoria_id',gen_random_uuid())),'42501','4_OUTRA_ACAO');
- if (select nome_cifrado from identidade.concessao_equipe where id=x) is distinct from pg_temp.nm_env('NomeX2')
-  or (select nome_versao from identidade.concessao_equipe where id=x)<>2 then raise exception '4_ESTADO_FINAL'; end if;
- -- Corrigir quem tem nome no acesso: a concessão passa a valer nas três listas.
- perform pg_temp.rv_ok(pg_temp.nm_gravar(pg_temp.nm_a(),pg_temp.nm_sa(),pg_temp.nm_ci(),pg_temp.nm_env('NomeCorrigido'),0,'nm-i-1'),'4_CORRIGIR_ACESSO');
+ -- Nome próprio da concessão (como gravará o convite ou, na parte 2, a correção).
+ update identidade.concessao_equipe set nome_cifrado=pg_temp.nm_env('NomeConcessao') where id=pg_temp.nm_ci();
  foreach lista in array array['equipe','crise','financeiro'] loop
   r:=pg_temp.rv_ok(pg_temp.nm_listar(pg_temp.nm_a(),pg_temp.nm_sa(),lista,'{"com_nome":true}'),'4_'||lista);
-  if pg_temp.nm_item(r,lista,pg_temp.nm_ci())->'nome' is distinct from jsonb_build_object('origem','concessao','cifra',pg_temp.nm_env('NomeCorrigido'))
-   or pg_temp.nm_item(r,lista,x)->'nome' is distinct from jsonb_build_object('origem','concessao','cifra',pg_temp.nm_env('NomeX2')) then
+  if pg_temp.nm_item(r,lista,pg_temp.nm_ci())->'nome' is distinct from jsonb_build_object('origem','concessao','cifra',pg_temp.nm_env('NomeConcessao')) then
    raise exception '4_PRECEDENCIA % %',lista,r;
   end if;
  end loop;
- -- A correção não mexe em versão da concessão (sessões admitidas continuam válidas) nem no acesso.
  if (select versao from identidade.concessao_equipe where id=pg_temp.nm_ci())<>1
   or (select nome_cifrado from identidade.acesso_gerenciado where operacao_id='3a400000-0000-4000-8000-0000000000e1') is distinct from pg_temp.nm_env('NomeAcesso') then
   raise exception '4_EFEITO_COLATERAL';
  end if;
- raise notice 'NM_FASE_4_CORRECAO_OK';
+ raise notice 'NM_FASE_4_PRECEDENCIA_OK';
 end $$;
 
 -- Fase 5 -------------------------------------------------------------------------------------
 do $$
-declare r jsonb; lista text; ator uuid; sid uuid; x uuid:=pg_temp.nm_x(); n integer:=0;
+declare r jsonb; lista text; ator uuid; sid uuid; n integer:=0;
 begin
  for ator,sid in values
   ('3a100000-0000-4000-8000-0000000000b1'::uuid,'3a200000-0000-4000-8000-0000000000b1'::uuid),
@@ -259,71 +229,52 @@ begin
   n:=n+1;
   foreach lista in array array['equipe','crise','financeiro'] loop
    r:=pg_temp.nm_listar(ator,sid,lista,'{"com_nome":true}');
-   if r ? 'dados' or r->>'ok'='true' then raise exception '5_LISTA_% % %',n,lista,r; end if;
+   perform pg_temp.rv_codigo(r,'sem_permissao','5_LISTA_'||n||'_'||lista);
+   if position('Nome' in r::text)>0 then raise exception '5_NOME_NA_RECUSA % %',n,lista; end if;
+   if not exists(select 1 from auditoria.evento e where e.request_id=(r->>'rv_req')::uuid and e.resultado='negado') then
+    raise exception '5_AUDITORIA_% %',n,lista;
+   end if;
   end loop;
-  r:=pg_temp.nm_gravar(ator,sid,x,pg_temp.nm_env('Intruso'),2,'nm-intruso-'||n);
-  perform pg_temp.rv_codigo(r,'sem_permissao','5_GRAVAR_'||n);
-  if not pg_temp.rv_auditoria((r->>'rv_req')::uuid,'api.gravar_nome_concessao_equipe','negado') then raise exception '5_AUDITORIA_%',n; end if;
  end loop;
- if (select nome_cifrado from identidade.concessao_equipe where id=x) is distinct from pg_temp.nm_env('NomeX2') then raise exception '5_NOME_MUDOU'; end if;
- -- Profissional também não corrige o próprio nome por aqui (só a Administradora).
- perform pg_temp.rv_codigo(pg_temp.nm_gravar('3a100000-0000-4000-8000-0000000000b1','3a200000-0000-4000-8000-0000000000b1',
-  (select id from identidade.concessao_equipe where usuario_id='3a100000-0000-4000-8000-0000000000b1'),pg_temp.nm_env('Proprio'),0,'nm-proprio'),
-  'sem_permissao','5_PROPRIO');
  raise notice 'NM_FASE_5_NEGATIVAS_OK';
 end $$;
 
 -- Fase 6 -------------------------------------------------------------------------------------
 do $$
 declare leitores text[]; esperado text[]:=array['ffcmapp_financeiro_concessao_owner','ffcmapp_habilitacao_crise_owner',
- 'ffcmapp_listar_equipe_owner','ffcmapp_nome_equipe_owner'];
+ 'ffcmapp_listar_equipe_owner'];
 begin
  -- Nenhum leitor novo: quem lê o nome já lia o e-mail cifrado da mesma linha (inclusive os papéis
- -- globais de leitura da plataforma), exceto o dono da correção, que não lê o e-mail.
+ -- globais de leitura da plataforma).
  select array_agg(r.rolname order by r.rolname) into leitores from pg_roles r
   where not r.rolsuper and r.rolname not in ('postgres','supabase_admin')
    and has_column_privilege(r.oid,'identidade.concessao_equipe','nome_cifrado','select')
    and not has_column_privilege(r.oid,'identidade.concessao_equipe','email_cifrado','select');
- if leitores is distinct from array['ffcmapp_nome_equipe_owner'] then raise exception '6_LEITORES_NOVOS %',leitores; end if;
+ if leitores is not null then raise exception '6_LEITORES_NOVOS %',leitores; end if;
  if exists(select 1 from unnest(esperado) e where not has_column_privilege(e,'identidade.concessao_equipe','nome_cifrado','select')) then
   raise exception '6_DONOS_SEM_LEITURA';
  end if;
- -- Quem lê o e-mail por outro caminho não ganha o nome: API, Família, Financeiro e o catálogo dele.
  if exists(select 1 from unnest(array['authenticated','anon','service_role','ffcmapp_financeiro_catalogo_owner',
    'ffcmapp_financeiro_conversao_owner','ffcmapp_criar_equipe_owner','ffcmapp_acessos_owner']) p
    where has_column_privilege(p,'identidade.concessao_equipe','nome_cifrado','select')) then
   raise exception '6_LEITOR_INDEVIDO';
  end if;
+ -- Escrita: só a inserção do convite; ninguém atualiza a coluna (a correção é da parte 2).
  select array_agg(r.rolname order by r.rolname) into leitores from pg_roles r
   where not r.rolsuper and r.rolname not in ('postgres','supabase_admin')
-   and has_column_privilege(r.oid,'identidade.concessao_equipe','nome_cifrado','update')
+   and (has_column_privilege(r.oid,'identidade.concessao_equipe','nome_cifrado','update')
+     or has_column_privilege(r.oid,'identidade.concessao_equipe','nome_cifrado','insert'))
    and not has_column_privilege(r.oid,'identidade.concessao_equipe','email_cifrado','update');
- if leitores is distinct from array['ffcmapp_nome_equipe_owner'] then raise exception '6_ESCRITORES_NOME %',leitores; end if;
- if exists(select 1 from unnest(array['authenticated','anon','service_role','ffcmapp_listar_equipe_owner',
-   'ffcmapp_habilitacao_crise_owner','ffcmapp_financeiro_concessao_owner','ffcmapp_criar_equipe_owner']) p
-   where has_column_privilege(p,'identidade.concessao_equipe','nome_cifrado','update')) then
-  raise exception '6_ESCRITOR_INDEVIDO';
+ if leitores is distinct from array['ffcmapp_criar_equipe_owner'] then raise exception '6_ESCRITORES_NOME %',leitores; end if;
+ if has_column_privilege('ffcmapp_criar_equipe_owner','identidade.concessao_equipe','nome_cifrado','update') then
+  raise exception '6_CONVITE_ATUALIZA';
  end if;
- if has_function_privilege('authenticated','operacao.gravar_nome_concessao_equipe_privada(jsonb)','execute')
-  or has_function_privilege('authenticated','identidade.nome_equipe_cifrado(uuid,jsonb)','execute')
-  or has_function_privilege('anon','api.nome_concessao_equipe_privado(jsonb)','execute')
-  or has_function_privilege('service_role','api.nome_concessao_equipe_privado(jsonb)','execute')
-  or not has_function_privilege('authenticated','api.nome_concessao_equipe_privado(jsonb)','execute') then
-  raise exception '6_EXECUCAO';
- end if;
- if exists(select 1 from pg_roles where rolname='ffcmapp_nome_equipe_owner' and (rolcanlogin or rolbypassrls or rolsuper or rolinherit))
-  -- A participação automática do criador (ADMIN, sem herança nem SET) existe em todo dono;
-  -- o que não pode sobrar é herança ou SET do migrador.
-  or pg_has_role('postgres','ffcmapp_nome_equipe_owner','USAGE')
-  or pg_has_role('postgres','ffcmapp_nome_equipe_owner','SET') then
-  raise exception '6_DONO';
- end if;
- if (select not prosecdef or proconfig is distinct from array['search_path=""','row_security=on'] from pg_proc where oid='api.nome_concessao_equipe_privado(jsonb)'::regprocedure)
-  or (select prosecdef or proconfig is distinct from array['search_path=""'] from pg_proc where oid='operacao.gravar_nome_concessao_equipe_privada(jsonb)'::regprocedure)
-  or (select prosecdef or proconfig is distinct from array['search_path=""'] from pg_proc where oid='identidade.nome_equipe_cifrado(uuid,jsonb)'::regprocedure) then
+ if has_function_privilege('authenticated','identidade.nome_equipe_cifrado(uuid,jsonb)','execute')
+  or has_function_privilege('anon','identidade.nome_equipe_cifrado(uuid,jsonb)','execute')
+  or (select prosecdef or proconfig is distinct from array['search_path=""'] from pg_proc where oid='identidade.nome_equipe_cifrado(uuid,jsonb)'::regprocedure)
+  or to_regprocedure('api.nome_concessao_equipe_privado(jsonb)') is not null then
   raise exception '6_FUNCOES';
  end if;
- -- `authenticated` não lê a coluna nem o acesso gerenciado diretamente.
  perform set_config('request.jwt.claims',jsonb_build_object('sub',pg_temp.nm_a(),'role','authenticated','session_id',pg_temp.nm_sa())::text,true);
  set local role authenticated;
  begin

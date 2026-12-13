@@ -1,11 +1,10 @@
 \set ON_ERROR_STOP on
--- Reversão de 20261219200000_nome_equipe numa transação única, como `postgres` (como faria o dono
--- com psql --single-transaction), e conferência contra a fotografia de antes
+-- Reversão de 20261219200000_nome_equipe (transação própria, begin/commit no arquivo), como `postgres`, e conferência contra a fotografia de antes
 -- (nome_equipe_antes_ensaio.sql): corpos, ACL, SECURITY, configuração e donos idênticos; colunas,
 -- papel, funções e policies novas ausentes.
-begin;
 \ir ../drafts/rollback_20261219200000_nome_equipe.sql
-commit;
+-- Rodar de novo não falha nem muda nada (reversão interrompida pode ser repetida).
+\ir ../drafts/rollback_20261219200000_nome_equipe.sql
 \c - supabase_admin
 do $$
 declare diferenca text;

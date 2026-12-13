@@ -19,7 +19,7 @@ rc=0
 saida=$(PAPEL_ENSAIO=postgres bash scripts/ensaiar-esquema-producao-local.sh ensaiar supabase/referencia/producao "$@") || rc=$?
 printf '%s\n' "$saida"
 [ "$rc" = 0 ] || exit "$rc"
-for marca in NM_ANTES_OK NM_FASE_1_COMPATIVEL_OK NM_FASE_2_LISTAS_COM_NOME_OK NM_FASE_3_CONVITE_OK NM_FASE_4_CORRECAO_OK \
+for marca in NM_ANTES_OK NM_FASE_1_COMPATIVEL_OK NM_FASE_2_LISTAS_COM_NOME_OK NM_FASE_3_CONVITE_OK NM_FASE_4_PRECEDENCIA_OK \
   NM_FASE_5_NEGATIVAS_OK NM_FASE_6_ACESSO_DIRETO_OK NM_REVERSAO_OK; do
   printf '%s\n' "$saida" | grep -q "$marca" || { echo "MARCA_AUSENTE: $marca"; exit 1; }
 done

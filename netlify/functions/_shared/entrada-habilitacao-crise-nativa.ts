@@ -7,6 +7,7 @@ import {
 import { habilitacaoPlanoCriseHttp } from '../../../packages/contracts/src/habilitacao-plano-crise.ts';
 import { comporHabilitacaoCriseNativa } from './compor-habilitacao-crise-nativo.ts';
 import { registrarFalhaDeResposta } from './falha-operacional.ts';
+import { pedidoDeNome } from './nome-equipe.ts';
 
 const headers = {
   'Cache-Control': 'private, no-store',
@@ -30,7 +31,7 @@ export function criarEntradaHabilitacaoCriseNativa(dependencias: Dependencias) {
         (request.method !== 'GET' && request.method !== 'POST') ||
         url.hash ||
         // M1b: a lista aceita só `?com_nome=1` (pedido do nome cadastrado); nada mais.
-        (request.method === 'GET' && url.search && url.search !== '?com_nome=1') ||
+        (request.method === 'GET' && pedidoDeNome(url.search) === undefined) ||
         (request.method === 'POST' && url.search)
       )
         return erro('nao_encontrado');
@@ -38,7 +39,7 @@ export function criarEntradaHabilitacaoCriseNativa(dependencias: Dependencias) {
         return erro('nao_autenticado');
       let comando: Parameters<typeof comporHabilitacaoCriseNativa>[1];
       if (request.method === 'GET') {
-        comando = { operacao: 'listar', com_nome: url.search === '?com_nome=1' };
+        comando = { operacao: 'listar', com_nome: pedidoDeNome(url.search) === true };
       } else {
         if (
           !chaveIdempotenciaSchema.safeParse(request.headers.get('x-chave-idempotencia')).success ||
