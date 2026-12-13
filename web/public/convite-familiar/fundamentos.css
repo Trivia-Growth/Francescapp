@@ -6,6 +6,9 @@
   /* Metadados, corpo, títulos de item, seção, página e saudação. */
   --texto-1: 0.875rem;
   --texto-2: 1rem;
+  --texto-2-desktop: 0.9375rem;
+  --entrelinha-corpo: 1.5rem;
+  --entrelinha-corpo-desktop: 1.4375rem;
   --texto-3: 1.125rem;
   --texto-4: 1.5rem;
   --texto-5: 2rem;
@@ -16,6 +19,7 @@
   --soft: #f5f0e7;
   --panel: #eee7db;
   --ink: #25271f;
+  --tinta-2: #4b4a42;
   --muted: #68665d;
   --primary: #252d1c;
   --primary-hover: #454d32;
@@ -23,20 +27,21 @@
   --brand-olive: #829053;
   --ouro-fosco: #b49a61;
   --line: #e7e1d7;
-  --field-line: #908372;
+  --field-line: #928674;
   --foco: #6e5525;
 
   --controle-md: 44px;
+  --controle-fino: 38px;
   --largura-sidebar: 236px;
   --altura-barra: 68px;
   --altura-barra-movel: 64px;
-  --radius-field: 10px;
-  --radius-control: 9px;
-  --radius-card: 14px;
+  --radius-field: 8px;
+  --radius-control: 8px;
+  --radius-card: 12px;
   --radius-panel: 16px;
-  --sombra-cartao: 0 2px 8px rgb(45 39 25 / 6%);
+  --sombra-cartao: 0 1px 2px rgb(45 39 25 / 4%);
   --sombra-menu: 0 12px 28px rgb(45 39 25 / 16%);
-  --sombra-modal: 0 18px 48px rgb(45 39 25 / 20%);
+  --sombra-modal: 0 12px 32px rgb(45 39 25 / 14%);
 
   --espaco-1: 4px;
   --espaco-2: 8px;
@@ -49,4 +54,11 @@
   --mov-estado: 160ms;
   --mov-troca: 180ms;
   --mov-contexto: 240ms;
+}
+
+@media (min-width: 64rem) {
+  :root {
+    --texto-2: var(--texto-2-desktop);
+    --entrelinha-corpo: var(--entrelinha-corpo-desktop);
+  }
 }
