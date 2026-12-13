@@ -48,7 +48,7 @@ describe('agruparAreas', () => {
       },
       {
         grupo: 'Modelos de cuidado',
-        areas: [{ id: 'plano-cuidado', rotulo: 'Modelo do plano de cuidado' }],
+        areas: [{ id: 'plano-cuidado', rotulo: 'Campos do plano de cuidado' }],
       },
       { grupo: 'Operação financeira', areas: [{ id: 'financeiro', rotulo: 'Financeiro' }] },
       {

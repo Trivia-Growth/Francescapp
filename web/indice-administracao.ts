@@ -41,7 +41,7 @@ const LUGARES: Readonly<Record<string, Lugar>> = {
   'convidar-equipe': { grupo: 'Pessoas e acessos', dentroDe: 'equipe' },
   acessos: { grupo: 'Pessoas e acessos' },
   'financeiro-concessao': { grupo: 'Pessoas e acessos' },
-  'plano-cuidado': { grupo: 'Modelos de cuidado', rotulo: 'Modelo do plano de cuidado' },
+  'plano-cuidado': { grupo: 'Modelos de cuidado', rotulo: 'Campos do plano de cuidado' },
   'modelo-ficha-plantao': { grupo: 'Modelos de cuidado', rotulo: 'Modelo da ficha de plantão' },
   'papel-declarado': { grupo: 'Modelos de cuidado', rotulo: 'Papéis na rede de cuidado' },
   'estado-emocional': { grupo: 'Modelos de cuidado', rotulo: 'Opções de estado emocional' },
