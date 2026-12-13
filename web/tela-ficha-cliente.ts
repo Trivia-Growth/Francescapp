@@ -54,10 +54,12 @@ export function planejarAberturaFicha(
   perfil: Perfil,
   secao: string,
   retido: Omit<PacienteFicha, 'situacao'> | false | undefined,
-) {
+):
+  | { lerPorId: true; emMemoria?: never }
+  | { lerPorId: false; emMemoria?: Omit<PacienteFicha, 'situacao'> } {
   if (perfil === 'profissional' && (secao === 'visao' || secao === 'tarefas'))
-    return { lerPorId: true } as const;
-  return { lerPorId: false, ...(retido && { emMemoria: retido }) } as const;
+    return { lerPorId: true };
+  return { lerPorId: false, ...(retido && { emMemoria: retido }) };
 }
 
 /** Cabeçalho direto para abrir a ficha de um profissional sem depender da página da Carteira. */
