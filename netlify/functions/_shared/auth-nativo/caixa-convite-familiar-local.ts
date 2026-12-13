@@ -21,12 +21,15 @@ function origemLoopback(valor: string | undefined): URL | undefined {
 
 /** Usa apenas a caixa sem relay da pilha descartável. A flag pública isolada não a habilita. */
 export function caixaConviteFamiliarLocal(fonte: FonteDeConfiguracao) {
-  if (fonte.FFCM_CONVITE_FAMILIAR_ATIVO !== 'true' || fonte.FFCM_INTEGRACOES_SIMULADAS !== '1')
+  if (fonte.FFCM_CONVITE_FAMILIAR_ATIVO !== 'true' || fonte.FFCM_INTEGRACOES_REAIS_LOCAL === '1')
     return;
   const app = origemLoopback(fonte.FFCM_APP_ORIGIN);
   const auth = origemLoopback(fonte.FFCM_SUPABASE_URL);
-  const caixa = origemLoopback(fonte.FFCM_CONVITE_FAMILIAR_CAIXA_LOCAL);
-  if (app && auth?.port === '55421' && caixa?.port === '55424') return { app, caixa };
+  if (app && auth?.port === '55421') return { app, caixa: new URL('http://127.0.0.1:55424') };
+}
+
+export function emailDaCaixaDeConvites(email: string): boolean {
+  return email.length <= 254 && /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+\.test$/.test(email);
 }
 
 export async function entregarConviteFamiliarNaCaixa(
@@ -39,8 +42,7 @@ export async function entregarConviteFamiliarNaCaixa(
   if (
     !configuracao ||
     signal.aborted ||
-    email.length > 254 ||
-    !/^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+\.test$/.test(email) ||
+    !emailDaCaixaDeConvites(email) ||
     link.origin !== configuracao.app.origin ||
     link.pathname !== '/convite-familiar/' ||
     link.search ||

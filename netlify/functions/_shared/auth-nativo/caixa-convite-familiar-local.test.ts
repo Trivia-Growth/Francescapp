@@ -6,10 +6,8 @@ import {
 
 const fonte = {
   FFCM_CONVITE_FAMILIAR_ATIVO: 'true',
-  FFCM_INTEGRACOES_SIMULADAS: '1',
   FFCM_APP_ORIGIN: 'http://localhost:26001',
   FFCM_SUPABASE_URL: 'http://127.0.0.1:55421',
-  FFCM_CONVITE_FAMILIAR_CAIXA_LOCAL: 'http://127.0.0.1:55424',
 };
 const link = new URL('http://localhost:26001/convite-familiar/#prova=fixture');
 
@@ -17,12 +15,12 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('Entrega do convite familiar na caixa descartável', () => {
   it.each([
-    { FFCM_INTEGRACOES_SIMULADAS: undefined },
+    { FFCM_INTEGRACOES_REAIS_LOCAL: '1' },
     { FFCM_CONVITE_FAMILIAR_ATIVO: 'false' },
     { FFCM_APP_ORIGIN: 'https://app.example.test' },
     { FFCM_SUPABASE_URL: 'https://remoto.supabase.co' },
-    { FFCM_CONVITE_FAMILIAR_CAIXA_LOCAL: 'http://127.0.0.1:55424/relay' },
-    { FFCM_CONVITE_FAMILIAR_CAIXA_LOCAL: 'http://127.0.0.1:55424@caixa.example.test/' },
+    { FFCM_SUPABASE_URL: 'http://127.0.0.1:55441' },
+    { FFCM_SUPABASE_URL: 'http://127.0.0.1:55421@auth.example.test/' },
   ])('fecha antes de chamar a rede quando a configuração é incompatível', async (desvio) => {
     const rede = vi.fn();
     vi.stubGlobal('fetch', rede);
