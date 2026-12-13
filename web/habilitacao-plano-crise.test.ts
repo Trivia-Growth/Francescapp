@@ -41,6 +41,7 @@ it('positivo: habilita quem tem acesso ativo, sob a versão lida', async () => {
   const desmontar = montarHabilitacaoPlanoCrise(raiz, { listar, gravar });
   try {
     await vi.waitFor(() => expect(raiz.textContent).toContain('equipe.ficticia@example.test'));
+    expect(raiz.textContent).toContain('Profissional · Acesso ativo');
     const caixa = raiz.querySelector('input[type="checkbox"]');
     if (!(caixa instanceof HTMLInputElement)) throw new Error('Caixa ausente');
     expect(caixa.disabled).toBe(false);
