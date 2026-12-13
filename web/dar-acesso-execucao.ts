@@ -344,6 +344,7 @@ export async function executarPlano(
         if (!ciclo) throw new Error('Convite indisponível');
         await liberarBarreiraEquipe(ciclo, { nosso: null, perguntar: portas.perguntar, sinal });
         const concessao = await ciclo.criar({
+          nome: plano.nome,
           email: plano.email,
           perfil: 'financeiro',
           metodo: 'google_workspace',

@@ -126,7 +126,10 @@ async function montarLiberada() {
 it('envio inválido foca o primeiro campo inválido e não chama o servidor', async () => {
   const { raiz, criar, campo, form, desmontar } = await montarLiberada();
   fireEvent.submit(form);
-  expect(document.activeElement).toBe(campo('equipe-email'));
+  // M1b: o nome é o primeiro campo do convite.
+  expect(document.activeElement).toBe(campo('equipe-nome'));
+  expect(campo('equipe-nome').getAttribute('aria-invalid')).toBe('true');
+  expect(raiz.querySelector('#equipe-nome-erro')?.textContent).toContain('nome da pessoa');
   expect(campo('equipe-email').getAttribute('aria-invalid')).toBe('true');
   expect(campo('equipe-motivo').getAttribute('aria-invalid')).toBe('true');
   expect(raiz.querySelector('#equipe-email-erro')?.textContent).toContain('e-mail válido');
@@ -162,13 +165,16 @@ it('corrigir o campo limpa o erro dele e mantém o dos outros', async () => {
   raiz.remove();
 });
 
-it('o payload enviado é exatamente o do contrato, com o e-mail aparado', async () => {
+it('o payload enviado é exatamente o do contrato, com nome e e-mail aparados', async () => {
   const { raiz, criar, campo, form, desmontar } = await montarLiberada();
+  expect(campo('equipe-nome').getAttribute('placeholder')).toBeTruthy();
+  fireEvent.change(campo('equipe-nome'), { target: { value: '  Pessoa   Fictícia [TESTE] ' } });
   fireEvent.change(campo('equipe-email'), { target: { value: '  pessoa@example.test ' } });
   fireEvent.change(campo('equipe-motivo'), { target: { value: 'Plantão de sábado' } });
   fireEvent.submit(form);
   await vi.waitFor(() => expect(criar).toHaveBeenCalledTimes(1));
   expect(criar.mock.calls[0]?.[0]).toEqual({
+    nome: 'Pessoa Fictícia [TESTE]',
     email: 'pessoa@example.test',
     perfil: 'profissional',
     metodo: 'google_workspace',
@@ -192,6 +198,7 @@ it('convidar descarta a lista da Equipe guardada', async () => {
   const equipe = criarEquipePorSessao(listar);
   await equipe.para(identidade)();
   const { raiz, criar, campo, form, desmontar } = await montarLiberada();
+  fireEvent.change(campo('equipe-nome'), { target: { value: 'Pessoa Fictícia' } });
   fireEvent.change(campo('equipe-email'), { target: { value: 'pessoa@example.test' } });
   fireEvent.change(campo('equipe-motivo'), { target: { value: 'Plantão de sábado' } });
   fireEvent.submit(form);

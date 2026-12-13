@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { uuidSchema } from './comum.ts';
-import { campoCifradoSchema } from './rpc.ts';
+import { campoCifradoSchema, nomeEquipeCifradoSchema } from './rpc.ts';
 
 /** FR-020: “profissional habilitado” é uma marca guardada na concessão de equipe,
  * preenchida pela administração na tela e nunca por constante no código
@@ -16,6 +16,8 @@ export const itemHabilitacaoSchema = z
     concessao_id: uuidSchema,
     usuario_id: uuidSchema.nullable(),
     email: z.string().min(1).max(254),
+    /** M1b: só quando a lista pede `com_nome`; `null` sem nome cadastrado. */
+    nome: z.string().min(1).max(200).nullable().optional(),
     // `financeiro` aparece na lista e nunca é marcável (CHECK da concessão); fatia 7.
     perfil: z.enum(['profissional', 'administrador', 'financeiro']),
     estado: z.enum(['pendente', 'vinculada', 'revogada']),
@@ -41,7 +43,8 @@ export const habilitacaoPlanoCriseHttp = {
   listar: {
     metodo: 'GET',
     caminho: '/api/admin/habilitacao-plano-crise',
-    entrada: z.object({}).strict(),
+    /** `com_nome` vai na consulta (`?com_nome=1`); sem ele a resposta é a de antes. */
+    entrada: z.object({ com_nome: z.literal('1').optional() }).strict(),
     saida: listaHabilitacaoSchema,
   },
   gravar: {
@@ -59,6 +62,7 @@ const itemPrivadoSchema = z
     concessao_id: uuidSchema,
     usuario_id: uuidSchema.nullable(),
     email: campoCifradoSchema,
+    nome: nomeEquipeCifradoSchema.optional(),
     // `financeiro` aparece na lista e nunca é marcável (CHECK da concessão); fatia 7.
     perfil: z.enum(['profissional', 'administrador', 'financeiro']),
     estado: z.enum(['pendente', 'vinculada', 'revogada']),

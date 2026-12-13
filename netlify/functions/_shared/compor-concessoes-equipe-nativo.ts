@@ -21,6 +21,7 @@ import {
   executarListagemConcessoesEquipe,
 } from './executor-concessoes-equipe-nativo.ts';
 import { verificarTokenAcesso } from './auth-nativo/autenticacao-pedido.ts';
+import { abrirNomeEquipe } from './nome-equipe.ts';
 
 type Dependencias = DependenciasNativas;
 type Consulta = ReturnType<typeof contratosRotas.listarConcessoes.entrada.parse>;
@@ -100,6 +101,8 @@ export async function comporListagemConcessoesEquipe(
       limite: consulta.limite,
       ...(consulta.estado === undefined ? {} : { estado: consulta.estado }),
       ...(cursor === undefined ? {} : { cursor }),
+      // M1b: o banco só devolve o nome quando pedido; o pedido vem da consulta HTTP.
+      ...(consulta.com_nome === '1' ? { com_nome: true as const } : {}),
       request_id: requestId,
     };
     const metadados = {
@@ -156,9 +159,16 @@ export async function comporListagemConcessoesEquipe(
         campo: 'email',
         formato: 1,
       });
+      const nome =
+        consulta.com_nome === '1'
+          ? await abrirNomeEquipe(item.nome, item.concessao_id, (valor, aad) =>
+              cofre.cifra.decifrar(valor, aad),
+            )
+          : undefined;
       itens.push({
         id: item.concessao_id,
         email,
+        ...(nome === undefined ? {} : { nome }),
         perfil: item.perfil,
         estado: item.estado,
         usuario_id: item.usuario_id,

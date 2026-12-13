@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { criarCifraAutenticada } from '../../../supabase/functions/_shared/cifra-autenticada.ts';
 import { prepararConcessaoEquipe } from '../src/preparar-concessao-equipe.ts';
 
-it('protege email e motivo e normaliza índice de concessão', async () => {
+it('protege nome, email e motivo e normaliza índice de concessão', async () => {
   const cifra = criarCifraAutenticada({
     keyIdAtiva: 'v1',
     chavesDeCifra: { v1: new Uint8Array(32).fill(1) },
@@ -14,6 +14,7 @@ it('protege email e motivo e normaliza índice de concessão', async () => {
     {
       concessaoId: id,
       corpo: {
+        nome: ' Pessoa  Fictícia [TESTE] ',
         email: ' Pessoa@Example.test ',
         perfil: 'profissional',
         metodo: 'google_workspace',
@@ -27,6 +28,7 @@ it('protege email e motivo e normaliza índice de concessão', async () => {
     },
   );
   expect(JSON.stringify(resultado)).not.toContain('Pessoa@Example.test');
+  expect(JSON.stringify(resultado)).not.toContain('Fictícia');
   // O HMAC vem da chave de e-mail conferida pelo banco, não da chave HMAC geral do cofre.
   expect(emailsHmac).toEqual(['pessoa@example.test']);
   expect(resultado.email_hmac).toBe('h'.repeat(43));
@@ -49,4 +51,13 @@ it('protege email e motivo e normaliza índice de concessão', async () => {
       formato: 1,
     }),
   ).resolves.toBe('Admissão fictícia');
+  // Nome sob o AAD da própria concessão, já com os espaços limpos.
+  await expect(
+    cifra.decifrar(resultado.nome, {
+      tabela: 'identidade.concessao_equipe',
+      registro_id: id,
+      campo: 'nome',
+      formato: 1,
+    }),
+  ).resolves.toBe('Pessoa Fictícia [TESTE]');
 });

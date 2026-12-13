@@ -275,6 +275,7 @@ describe('executarPlano', () => {
     );
     expect(criarConta).not.toHaveBeenCalled();
     expect(cicloEquipe.criar).toHaveBeenCalledWith({
+      nome: 'Ana Fictícia',
       email: 'ana@example.test',
       perfil: 'financeiro',
       metodo: 'google_workspace',

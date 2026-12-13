@@ -137,9 +137,17 @@ function LinhaHabilitacao({
   return (
     <Superficie
       titulo={
-        <span className="block wrap-anywhere font-sans text-(length:--texto-1) font-normal text-texto-suave">
-          {item.email}
-        </span>
+        // M1b: nome cadastrado em cima; o e-mail embaixo, secundário. Sem nome, só o e-mail.
+        <>
+          {item.nome ? (
+            <span className="block wrap-anywhere font-sans text-(length:--texto-2) font-medium">
+              {item.nome}
+            </span>
+          ) : null}
+          <span className="block wrap-anywhere font-sans text-(length:--texto-1) font-normal text-texto-suave">
+            {item.email}
+          </span>
+        </>
       }
       descricao={`${PERFIS[item.perfil]} · ${ESTADOS[item.estado]}`}
       acao={
