@@ -23,3 +23,9 @@ O sistema SHALL derivar o aviso interno de primeiro compartilhamento de um event
 
 - **WHEN** o CM registra revisão posterior com o Plano compartilhado
 - **THEN** o aviso de revisão mantém sua origem e pode ser lido independentemente do aviso de primeiro compartilhamento
+
+#### Scenario: Desativar Portal e manter a autorização do destino
+
+- **WHEN** a coordenação desliga a chave persistida do Portal da família
+- **THEN** a família deixa de ver ou marcar o aviso no Portal
+- **AND** uma pessoa que já sabe abrir o Plano só recebe objetivos vigentes compartilhados segundo a chave do Plano e seu vínculo vigente

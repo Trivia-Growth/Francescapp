@@ -14,6 +14,12 @@ O sistema SHALL permitir ao publicador autorizado preparar casos sem objetivo p�
 - **WHEN** outro profissional, CM sem alçada, conta desvinculada ou solicitação para versão obsoleta, não aprovada ou de outro caso tenta publicar
 - **THEN** o sistema recusa a publicação e mantém o conteúdo fora da audiência familiar
 
+#### Scenario: Separar conflito de versão e perda de acesso
+
+- **WHEN** a preparação ou publicação é recusada por conflito ou por perda exclusiva da alçada de escrever
+- **THEN** a tela reconfirma a leitura, exibe a versão atual autorizada e oferece a ação permitida
+- **AND** se a leitura for negada ou sessão ou caso mudar, a tela retira o conteúdo anterior e ignora a resposta tardia
+
 #### Scenario: Conservar histórico e fluxo de revisão
 
 - **WHEN** houver conteúdo compartilhado antes da mudança, revisão registrada ou a versão vigente voltar a interna

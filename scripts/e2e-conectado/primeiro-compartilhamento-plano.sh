@@ -28,7 +28,8 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 "$local_dir/pilha.sh" servir api FFCM_AUTH_ATIVADO=true FFCM_AUTH_INTERNO_ATIVADO=true \
   FFCM_PLANO_ATIVADO=true FFCM_APROVAR_OBJETIVO_PLANO_ATIVO=true \
-  FFCM_AUTH_FAMILIAR_ATIVADO=true >"$log" 2>&1 9>&- &
+  FFCM_AUTH_FAMILIAR_ATIVADO=true FFCM_FAMILIAR_PACIENTES_ATIVO=true \
+  FFCM_CONSULTA_PACIENTE_FAMILIAR=true FFCM_PACIENTES_ATIVADO=true >"$log" 2>&1 9>&- &
 servidor=$!
 for tentativa in $(seq 1 90); do
   kill -0 "$servidor"

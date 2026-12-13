@@ -10,4 +10,6 @@ A prova conectada `scripts/e2e-conectado/primeiro-compartilhamento-plano.sh` ret
 
 Na rodada serial seguinte, `pnpm run verificar:banco` terminou com exit 0. A suíte de cadeia focal passou e a cadeia nominal completa sem superusuário registrou a falha esperada em `20261124160000`, antes de chegar à migration desta change. O ensaio sobre a referência local restaurada passou e exercitou a migration `20261218300000` e sua prova de autorização. A trava foi devolvida ao #57.
 
-Próximo passo do PR draft: revisão independente e aceite. Sem ativação, merge, deploy ou migration remota.
+O parecer independente em `b1a4d73b` pediu separar a recusa da escrita da perda de leitura, provar a alçada efetiva do CM, explicitar as flags persistidas e abrir o destino do aviso em Chromium. A correção local trata conflito apenas após escopo e alçada, reconfirma uma leitura fresca e aborta respostas de uma sessão ou caso descartado. Em Node 22.23.5, passaram OpenSpec estrito, pre-push rápido e os três Vitest focais (27/27), com reteste da tela atualizada (21/21).
+
+Pendente: banco seletor, HTTP com cifra e Chromium em 390 e 1440, na janela serial depois de #48, #57 e convite #59. O draft aguarda a nova releitura e aceite. Sem ativação, merge, deploy ou migration remota.

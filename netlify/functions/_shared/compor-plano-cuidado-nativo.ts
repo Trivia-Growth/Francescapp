@@ -47,13 +47,8 @@ export function comporPlanoCuidadoNativo(
         });
         if (!lido.ok) return lido;
         const fonte = lido.dados && 'itens' in lido.dados ? lido.dados.itens[0] : undefined;
-        if (
-          !fonte ||
-          fonte.objetivo_id.toLowerCase() !== comando.objetivo_id.toLowerCase() ||
-          fonte.visibilidade !== 'interna' ||
-          !fonte.aprovacoes?.length
-        )
-          return { ok: false, erro: { codigo: 'conflito_versao' }, request_id: lido.request_id };
+        if (!fonte || fonte.objetivo_id.toLowerCase() !== comando.objetivo_id.toLowerCase())
+          return { ok: false, erro: { codigo: 'sem_permissao' }, request_id: lido.request_id };
         return executar({
           ...comando,
           operacao: 'gravar',

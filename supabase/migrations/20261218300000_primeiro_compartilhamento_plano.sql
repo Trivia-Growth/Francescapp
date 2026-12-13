@@ -207,20 +207,33 @@ end $$;
 -- Chamadas internas do Plano, sob sua trava de caso e sessão/atestado já conferidos.
 create function operacao.validar_primeiro_plano(
   p_paciente uuid, p_objetivo uuid, p_registro uuid, p_versao integer
-) returns uuid language sql security definer set search_path = '' set row_security = on as $$
-  select ap.id from cadastro.primeiro_plano_familiar x
+) returns table (aprovacao_id uuid, erro text)
+language plpgsql security definer set search_path = '' set row_security = on as $$
+declare
+  publicado timestamptz;
+  vigente record;
+  aprovacao uuid;
+begin
+  select x.publicado_em into publicado from cadastro.primeiro_plano_familiar x
   join cadastro.objetivo_cuidado o on o.paciente_id = x.paciente_id and o.id = p_objetivo
-  join lateral (
-    select v.id, v.versao, v.visibilidade from cadastro.objetivo_cuidado_versao v
-    where v.objetivo_id = o.id order by v.versao desc limit 1
-  ) atual on atual.id = p_registro and atual.versao = p_versao and atual.visibilidade = 'interna'
-  join cadastro.objetivo_cuidado_aprovacao ap on ap.registro_id = atual.id
-  where x.paciente_id = p_paciente and x.publicado_em is null
-    and exists (select 1 from identidade.configuracao_sistema
+  join cadastro.objetivo_cuidado_versao fonte on fonte.objetivo_id = o.id
+    and fonte.id = p_registro and fonte.versao = p_versao
+  where x.paciente_id = p_paciente;
+  if not found or not exists (select 1 from identidade.configuracao_sistema
       where chave = 'ffcm.plano.ativo' and valor = 'true'::jsonb)
-    and operacao.alcada_primeiro_plano(p_paciente, true)
-  order by ap.aprovado_em desc, ap.id
-  limit 1
+    or not operacao.alcada_primeiro_plano(p_paciente, true) then
+    return query select null::uuid, 'sem_permissao'::text;
+    return;
+  end if;
+
+  select v.id, v.visibilidade into vigente from cadastro.objetivo_cuidado_versao v
+    where v.objetivo_id = p_objetivo order by v.versao desc limit 1;
+  if publicado is null and vigente.id = p_registro and vigente.visibilidade = 'interna' then
+    select ap.id into aprovacao from cadastro.objetivo_cuidado_aprovacao ap
+      where ap.registro_id = p_registro order by ap.aprovado_em desc, ap.id limit 1;
+  end if;
+  return query select aprovacao, case when aprovacao is null then 'conflito'::text end;
+end;
 $$;
 
 create function operacao.registrar_primeiro_plano(
@@ -281,7 +294,7 @@ declare
   depois text;
   ajustes jsonb := jsonb_build_array(
     jsonb_build_object('antes', ' papel text; visibilidade text;', 'depois',
-      ' papel text; visibilidade text; primeira_aprovacao uuid;'),
+      ' papel text; visibilidade text; primeira_aprovacao uuid; erro_publicacao text;'),
     jsonb_build_object('antes', $a$'campos_extras_catalogo','registro_id_exportacao','versao_exportacao']$a$,
       'depois', $b$'campos_extras_catalogo','registro_id_exportacao','versao_exportacao','registro_aprovado_id']$b$),
     jsonb_build_object('antes', $a$  repeticao:=found;
@@ -293,12 +306,13 @@ declare
       or (e->>'registro_aprovado_id') !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
      raise exception using errcode='22023', message='ENTRADA_INVALIDA';
     end if;
-    primeira_aprovacao := operacao.validar_primeiro_plano(
-      paciente, objetivo, (e->>'registro_aprovado_id')::uuid, esperada);
+    select v.aprovacao_id, v.erro into primeira_aprovacao, erro_publicacao
+      from operacao.validar_primeiro_plano(paciente, objetivo, (e->>'registro_aprovado_id')::uuid, esperada) v;
     if primeira_aprovacao is null then
      insert into auditoria.evento(id,ator_usuario_id,acao,tipo_objeto,objeto_id,resultado,request_id)
        values(gen_random_uuid(),ator,acao,'paciente',paciente,'negado',req);
-     return jsonb_build_object('ok',false,'erro',jsonb_build_object('codigo','sem_permissao'),'request_id',req);
+     return jsonb_build_object('ok',false,'erro',
+       jsonb_build_object('codigo',coalesce(erro_publicacao,'sem_permissao')),'request_id',req);
     end if;
    elsif visibilidade = 'publica' and exists (
       select 1 from cadastro.primeiro_plano_familiar x where x.paciente_id = paciente) then

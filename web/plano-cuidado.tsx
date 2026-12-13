@@ -54,6 +54,7 @@ import {
   exigeNovoAcesso,
   mensagemFalha,
   resultadoIncerto,
+  semPermissao,
 } from './api.js';
 import { AreaTexto } from './componentes/ui/area-texto.js';
 import { Botao } from './componentes/ui/botao.js';
@@ -1249,9 +1250,9 @@ function BarreiraPlano({
 /* --- A tela. --- */
 
 type Fase =
-  | { fase: 'carregando' }
+  | { fase: 'carregando'; revalidarPublicacao?: true }
   | { fase: 'pronta'; pagina: Pagina<ObjetivoAtual>; cursorAtual?: string }
-  | { fase: 'erro'; erro: unknown; cursor?: string };
+  | { fase: 'erro'; erro: unknown; cursor?: string; revalidarPublicacao?: true };
 
 export function TelaPlanoCuidado({
   pacienteId,
@@ -1293,7 +1294,10 @@ export function TelaPlanoCuidado({
   const [primeiroPlano, definirPrimeiroPlano] = useState<PrimeiroCompartilhamentoPlano>();
   const [alterandoPublicacao, definirAlterandoPublicacao] = useState(false);
   const [avisoPublicacao, definirAvisoPublicacao] = useState('');
+  const [estadoPublicacaoIncerto, definirEstadoPublicacaoIncerto] = useState(false);
   const pedidoPublicacao = useRef<AbortController | null>(null);
+  const saidaPublicacao = useRef<HTMLOutputElement>(null);
+  const focarAvisoPublicacao = useRef(false);
   const [formAberto, definirFormAberto] = useState<AlvoObjetivo | null>(null);
   const [podeAplicar, definirPodeAplicar] = useState(false);
   const [tarefaAberta, definirTarefaAberta] = useState(false);
@@ -1321,6 +1325,7 @@ export function TelaPlanoCuidado({
 
   const descartarAcesso = useCallback((erro: unknown): boolean => {
     if (!exigeNovoAcesso(erro)) return false;
+    pedidoPublicacao.current?.abort();
     flushSync(() => definirDescartada(true));
     avisarPerda.current(erro);
     return true;
@@ -1382,76 +1387,124 @@ export function TelaPlanoCuidado({
     [buscarPagina],
   );
 
+  function anunciarPublicacao(mensagem: string) {
+    focarAvisoPublicacao.current = true;
+    definirAvisoPublicacao(mensagem);
+  }
+
+  useEffect(() => {
+    if (fase.fase === 'pronta' && !alterandoPublicacao && focarAvisoPublicacao.current) {
+      focarAvisoPublicacao.current = false;
+      saidaPublicacao.current?.focus({ preventScroll: true });
+    }
+  }, [fase.fase, alterandoPublicacao]);
+
+  async function comPedidoPublicacao(executar: (signal: AbortSignal) => Promise<void>) {
+    if (pedidoPublicacao.current) return;
+    const controle = new AbortController();
+    pedidoPublicacao.current = controle;
+    definirAlterandoPublicacao(true);
+    try {
+      await executar(controle.signal);
+    } finally {
+      if (pedidoPublicacao.current === controle) {
+        pedidoPublicacao.current = null;
+        if (!controle.signal.aborted) definirAlterandoPublicacao(false);
+      }
+    }
+  }
+
+  async function revalidarPublicacao(cursor: string | undefined, signal: AbortSignal) {
+    definirFase({ fase: 'carregando', revalidarPublicacao: true });
+    try {
+      let estado: PrimeiroCompartilhamentoPlano | undefined;
+      try {
+        estado = await servico.consultarPrimeiroCompartilhamento?.(pacienteId, signal);
+      } catch (falhaEstado) {
+        if (signal.aborted || (!semPermissao(falhaEstado) && descartarAcesso(falhaEstado))) return;
+      }
+      if (signal.aborted) return;
+      const pagina = await servico.consultarObjetivos(pacienteId, cursor, signal);
+      if (signal.aborted) return;
+      definirPrimeiroPlano(
+        (anterior) => estado ?? (anterior && { ...anterior, pode_publicar: false }),
+      );
+      definirEstadoPublicacaoIncerto(estado === undefined);
+      const mensagem =
+        estado?.estado === 'compartilhado'
+          ? 'O Plano já está compartilhado. Confira a versão atual.'
+          : estado?.pode_publicar
+            ? 'Plano atualizado. Confira a versão e a aprovação antes de compartilhar.'
+            : estado
+              ? 'Plano atualizado. Sua conta não pode compartilhar este objetivo.'
+              : 'Plano atualizado. Não foi possível confirmar a permissão de publicar.';
+      anunciarPublicacao(mensagem);
+      definirFase({ fase: 'pronta', pagina, cursorAtual: cursor });
+    } catch (falhaLeitura) {
+      if (signal.aborted || descartarAcesso(falhaLeitura)) return;
+      definirFase({ fase: 'erro', erro: falhaLeitura, cursor, revalidarPublicacao: true });
+    }
+  }
+
   async function alterarPublicacao(registro?: ObjetivoAtual) {
     if (
       formAberto !== null ||
       gravando ||
       ocupadoBarreira ||
       tarefaAberta ||
-      pedidoPublicacao.current
+      fase.fase !== 'pronta'
     )
       return;
-    const controle = new AbortController();
-    const { signal } = controle;
-    pedidoPublicacao.current = controle;
-    definirAlterandoPublicacao(true);
-    try {
-      const aceitou = await confirmar(
-        registro
-          ? {
-              titulo: 'Compartilhar esta versão com a família?',
-              detalhe: 'A família vinculada poderá ler este objetivo aprovado e receberá um aviso.',
-              acao: 'Compartilhar',
-            }
-          : {
-              titulo: 'Preparar o primeiro compartilhamento deste caso?',
-              detalhe:
-                'As edições ficam internas. Depois da aprovação, publique o primeiro objetivo com a ação de compartilhamento.',
-              acao: 'Preparar compartilhamento',
-            },
-        signal,
-      );
-      if (!aceitou || signal.aborted) return;
-      definirAvisoPublicacao('');
-      if (registro) {
-        if (!registro.registro_id || !servico.compartilharObjetivo) return;
-        await servico.compartilharObjetivo(
-          pacienteId,
-          registro.objetivo_id,
-          registro.versao,
-          registro.registro_id,
+    const cursor = fase.cursorAtual;
+    await comPedidoPublicacao(async (signal) => {
+      try {
+        const aceitou = await confirmar(
+          registro
+            ? {
+                titulo: 'Compartilhar esta versão com a família?',
+                detalhe:
+                  'A família vinculada poderá ler este objetivo aprovado e receberá um aviso.',
+                acao: 'Compartilhar',
+              }
+            : {
+                titulo: 'Preparar o primeiro compartilhamento deste caso?',
+                detalhe:
+                  'As edições ficam internas. Depois da aprovação, publique o primeiro objetivo com a ação de compartilhamento.',
+                acao: 'Preparar compartilhamento',
+              },
           signal,
         );
-        if (signal.aborted) return;
-        definirPrimeiroPlano({ estado: 'compartilhado', pode_publicar: true });
-        definirAvisoPublicacao('Objetivo compartilhado com a família.');
-        if (fase.fase === 'pronta') consultar(fase.cursorAtual);
-      } else if (servico.prepararPrimeiroCompartilhamento) {
-        const estado = await servico.prepararPrimeiroCompartilhamento(pacienteId, signal);
-        if (signal.aborted) return;
-        definirPrimeiroPlano(estado);
-        definirAvisoPublicacao(
-          estado.estado === 'preparando'
-            ? 'Caso pronto para escolher e aprovar o primeiro objetivo.'
-            : 'Este caso já tem um Plano compartilhado.',
-        );
-      }
-    } catch (erro) {
-      if (signal.aborted || descartarAcesso(erro)) return;
-      definirAvisoPublicacao(mensagemFalha(erro));
-      try {
-        const estado = await servico.consultarPrimeiroCompartilhamento?.(pacienteId, signal);
-        if (!signal.aborted && estado) {
+        if (!aceitou || signal.aborted) return;
+        definirAvisoPublicacao('');
+        if (registro) {
+          if (!registro.registro_id || !servico.compartilharObjetivo) return;
+          await servico.compartilharObjetivo(
+            pacienteId,
+            registro.objetivo_id,
+            registro.versao,
+            registro.registro_id,
+            signal,
+          );
+          if (signal.aborted) return;
+          definirPrimeiroPlano({ estado: 'compartilhado', pode_publicar: true });
+          anunciarPublicacao('Objetivo compartilhado com a família.');
+          consultar(cursor);
+        } else if (servico.prepararPrimeiroCompartilhamento) {
+          const estado = await servico.prepararPrimeiroCompartilhamento(pacienteId, signal);
+          if (signal.aborted) return;
           definirPrimeiroPlano(estado);
-          if (fase.fase === 'pronta') consultar(fase.cursorAtual);
+          definirAvisoPublicacao(
+            estado.estado === 'preparando'
+              ? 'Caso pronto para escolher e aprovar o primeiro objetivo.'
+              : 'Este caso já tem um Plano compartilhado.',
+          );
         }
-      } catch {
-        // Conservar o aviso da operação e permitir nova tentativa consciente.
+      } catch (erro) {
+        if (signal.aborted || (!semPermissao(erro) && descartarAcesso(erro))) return;
+        // A recusa da escrita só encerra a seção se a leitura também for recusada.
+        await revalidarPublicacao(cursor, signal);
       }
-    } finally {
-      if (!signal.aborted) definirAlterandoPublicacao(false);
-      pedidoPublicacao.current = null;
-    }
+    });
   }
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: dispara só na montagem.
@@ -1499,13 +1552,20 @@ export function TelaPlanoCuidado({
   // A paginação NÃO confere `bloqueada` — ela trava escrita, não leitura — só formulário
   // aberto, conferência em curso e gravação, como na versão imperativa.
   function avancarPagina() {
-    if (formAberto !== null || ocupadoBarreira || gravando || fase.fase !== 'pronta') return;
+    if (
+      formAberto !== null ||
+      ocupadoBarreira ||
+      gravando ||
+      alterandoPublicacao ||
+      fase.fase !== 'pronta'
+    )
+      return;
     cursoresAnterioresRef.current.push(fase.cursorAtual);
     consultar(fase.pagina.proximo_cursor ?? undefined);
   }
 
   function voltarPagina() {
-    if (formAberto !== null || ocupadoBarreira || gravando) return;
+    if (formAberto !== null || ocupadoBarreira || gravando || alterandoPublicacao) return;
     consultar(cursoresAnterioresRef.current.pop());
   }
 
@@ -1579,19 +1639,21 @@ export function TelaPlanoCuidado({
 
   if (descartada) return null;
 
-  if (fase.fase === 'carregando')
-    return comModelos(
+  if (fase.fase === 'carregando') {
+    const painel = (
       <div className="grid min-w-0 gap-4">
         <Esqueleto ocupado />
         {/* biome-ignore lint/a11y/useSemanticElements: `role="status"` é o gancho que as provas procuram. */}
         <p role="status" className="m-0 text-(length:--texto-1) text-texto-suave">
           Carregando plano de cuidado…
         </p>
-      </div>,
+      </div>
     );
+    return fase.revalidarPublicacao ? painel : comModelos(painel);
+  }
 
-  if (fase.fase === 'erro')
-    return comModelos(
+  if (fase.fase === 'erro') {
+    const painel = (
       <div className="grid min-w-0 justify-items-start gap-4">
         {/* biome-ignore lint/a11y/useSemanticElements: idem. */}
         <p role="status" className="m-0 text-(length:--texto-1) text-texto-suave">
@@ -1600,12 +1662,18 @@ export function TelaPlanoCuidado({
         <Botao
           className="m-0 justify-self-start"
           peso="secundario"
-          aoAtivar={() => consultar(fase.cursor)}
+          aoAtivar={() => {
+            if (fase.revalidarPublicacao)
+              void comPedidoPublicacao((signal) => revalidarPublicacao(fase.cursor, signal));
+            else consultar(fase.cursor);
+          }}
         >
           Tentar novamente
         </Botao>
-      </div>,
+      </div>
     );
+    return fase.revalidarPublicacao ? painel : comModelos(painel);
+  }
 
   const { pagina } = fase;
   const objetivos = pagina.itens;
@@ -1655,7 +1723,21 @@ export function TelaPlanoCuidado({
           Preparar primeiro compartilhamento
         </Botao>
       ) : null}
-      <output className="text-corpo empty:hidden">{avisoPublicacao}</output>
+      <output ref={saidaPublicacao} tabIndex={-1} className="text-corpo empty:hidden">
+        {avisoPublicacao}
+      </output>
+      {estadoPublicacaoIncerto ? (
+        <Botao
+          peso="secundario"
+          className="m-0 justify-self-start"
+          disabled={publicacaoOcupada}
+          aoAtivar={() =>
+            void comPedidoPublicacao((signal) => revalidarPublicacao(fase.cursorAtual, signal))
+          }
+        >
+          Confirmar permissão de publicar
+        </Botao>
+      ) : null}
 
       <div className="grid min-w-0 gap-4">
         {objetivos.map((registro) =>
