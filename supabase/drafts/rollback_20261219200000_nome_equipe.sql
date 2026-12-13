@@ -145,8 +145,17 @@ begin
   end loop;
   revoke execute on function auth_privado.uid(), auth_privado.jwt(), auth_privado.sessoes(), auth_privado.identidades(),
     bloqueios_auth.travar(uuid, uuid) from ffcmapp_nome_equipe_owner;
-  revoke all on public.usuario, identidade.concessao_equipe, identidade.configuracao_auth_nativo,
-    identidade.excecao_tecnica, identidade.sessao, operacao.requisicao, auditoria.evento from ffcmapp_nome_equipe_owner;
+  -- Revogações exatas, espelho dos grants (um REVOKE ALL de tabela materializaria o ACL padrão).
+  revoke select (id, perfil, ativo), update (versao) on public.usuario from ffcmapp_nome_equipe_owner;
+  revoke select (id, usuario_id, perfil, metodo, estado, subject_google, nome_cifrado, nome_versao),
+    update (nome_cifrado, nome_versao) on identidade.concessao_equipe from ffcmapp_nome_equipe_owner;
+  revoke select (dominio_workspace, google_unico_oauth_confirmado), update (dominio_workspace)
+    on identidade.configuracao_auth_nativo from ffcmapp_nome_equipe_owner;
+  revoke select (usuario_id, concessao_id), update (concessao_id) on identidade.excecao_tecnica from ffcmapp_nome_equipe_owner;
+  revoke select (session_id, usuario_id, concessao_id, metodo, revogada_em, encerrada_em), update (revogada_em)
+    on identidade.sessao from ffcmapp_nome_equipe_owner;
+  revoke select, insert, delete on operacao.requisicao from ffcmapp_nome_equipe_owner;
+  revoke insert (id, ator_usuario_id, acao, tipo_objeto, objeto_id, resultado, request_id) on auditoria.evento from ffcmapp_nome_equipe_owner;
   revoke usage on schema api, auditoria, auth_privado, bloqueios_auth, identidade, operacao, public from ffcmapp_nome_equipe_owner;
   drop role ffcmapp_nome_equipe_owner;
 end $$;

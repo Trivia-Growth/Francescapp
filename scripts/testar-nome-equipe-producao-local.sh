@@ -13,8 +13,8 @@ alvo=supabase/migrations/20261219200000_nome_equipe.sql
 antes=$(ls supabase/migrations/*.sql | awk -F/ -v m="$maxima" -v a=20261219200000 'substr($NF,1,14) > m && substr($NF,1,14) < a')
 depois=$(ls supabase/migrations/*.sql | awk -F/ -v a=20261219200000 'substr($NF,1,14) > a')
 # shellcheck disable=SC2086
-set -- $antes supabase/tests/nome_equipe_antes_producao.sql "$alvo" "$alvo" supabase/tests/nome_equipe_producao.sql \
-  supabase/tests/nome_equipe_reversao_producao.sql "$alvo" supabase/tests/nome_equipe_producao.sql $depois
+set -- $antes supabase/tests/nome_equipe_antes_ensaio.sql "$alvo" "$alvo" supabase/tests/nome_equipe_producao.sql \
+  supabase/tests/nome_equipe_reversao_ensaio.sql "$alvo" supabase/tests/nome_equipe_producao.sql $depois
 rc=0
 saida=$(PAPEL_ENSAIO=postgres bash scripts/ensaiar-esquema-producao-local.sh ensaiar supabase/referencia/producao "$@") || rc=$?
 printf '%s\n' "$saida"

@@ -312,7 +312,10 @@ begin
   raise exception '6_EXECUCAO';
  end if;
  if exists(select 1 from pg_roles where rolname='ffcmapp_nome_equipe_owner' and (rolcanlogin or rolbypassrls or rolsuper or rolinherit))
-  or pg_has_role('postgres','ffcmapp_nome_equipe_owner','member') then
+  -- A participação automática do criador (ADMIN, sem herança nem SET) existe em todo dono;
+  -- o que não pode sobrar é herança ou SET do migrador.
+  or pg_has_role('postgres','ffcmapp_nome_equipe_owner','USAGE')
+  or pg_has_role('postgres','ffcmapp_nome_equipe_owner','SET') then
   raise exception '6_DONO';
  end if;
  if (select not prosecdef or proconfig is distinct from array['search_path=""','row_security=on'] from pg_proc where oid='api.nome_concessao_equipe_privado(jsonb)'::regprocedure)
