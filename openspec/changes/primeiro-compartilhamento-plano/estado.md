@@ -1,6 +1,6 @@
 # Estado · Primeiro compartilhamento do Plano
 
-Base pública `5311347d9ef51fa2e9e3f728a0a60b0df00893bf`, em `codex/jornada-familia-plano-59`. Recorte independente de convite, Nova caso e atlas.
+Fatia iniciada sobre `5311347d9ef51fa2e9e3f728a0a60b0df00893bf`, em `codex/jornada-familia-plano-59`. A worktree local foi alinhada à main `10cc7147`. O draft #353 público ainda aponta para `837779e9`. Recorte independente de convite, Nova caso e atlas.
 
 Desenho alinhado com a coordenação. A alçada conservadora combina CM titular vinculado com indicação de aprovador ativa, ou Administradora autorizada. A aprovação válida se refere à versão exata e pode ser de outra pessoa autorizada. A adoção por ação no Plano protege só os casos que aderiram. O aviso novo parte da transação de publicação e preserva a revisão J9.
 
@@ -18,4 +18,6 @@ Em Node 22.23.5, `scripts/e2e-conectado/primeiro-compartilhamento-plano.sh` pass
 
 No Chromium (390 × 844 e 1440 × 900), o aviso abriu com Enter, recebeu foco no destino por Tab e o clique mostrou a seção e o objetivo fictício, sem rolagem horizontal. O navegador confirmou a ausência da central com o Portal desligado. A captura móvel de destino da primeira rodada pegou a transição de tela. A prova passou a pedir movimento reduzido nas capturas. Banco, vaga e slot foram devolvidos ao #349 às 16h11 BRT.
 
-Próximo passo: releitura independente e aceite no draft. Sem ativação, merge, deploy ou migration remota.
+No alinhamento local sobre `10cc7147`, a migration do Plano foi renumerada de `20261218300000` para `20261219230000` com SQL byte a byte idêntico. A faixa segue depois do Nome da equipe, das Fotos e do Convite, antes da Agenda. O SQL e o HTTP conectados anteriores são evidência de `20a978ef` com a numeração anterior. A prova visual sob a CSP original e o bundle registrado são de `837779e9` sobre `b472af09`.
+
+A leitura do diff de `10cc7147` confirmou que a mudança de cifra acrescenta o AAD de nome da concessão de equipe. O AAD de `cadastro.objetivo_cuidado_versao`, as rotas específicas do Plano e as guardas de sessão e vínculo conservam o contrato. A ordem das migrations e os módulos compartilhados de cifra e contratos mudaram. Na reserva seguinte, renovar o gate seletor de banco na referência restaurada e rodar uma prova HTTP conectada do primeiro Plano para verificar alçada, vínculo e leitura decifrada. O selo do candidato deve incluir a checagem Deno prevista. Renovar a prova da Central em 390 e 1440 sobre um bundle do novo HEAD e reaproveitar esse build no restante da validação. Push e aceite continuam pendentes.
