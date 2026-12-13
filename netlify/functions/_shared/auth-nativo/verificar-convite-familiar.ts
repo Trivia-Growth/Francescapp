@@ -1,3 +1,4 @@
+import { tokenHashConviteFamiliarSchema } from '../../../../packages/contracts/src/identidade.ts';
 import type { FonteDeConfiguracao } from '../../../../supabase/functions/_shared/configuracao.ts';
 import { criarContextoAuthNativo, fluxoValido } from './cliente.ts';
 
@@ -10,13 +11,13 @@ export async function verificarConviteFamiliarNativo(
   request: Request,
   fonte: FonteDeConfiguracao,
   tokenHash: string,
-  tipo: 'invite' | 'recovery',
+  tipo: 'invite' | 'email',
 ) {
   if (
     request.method !== 'POST' ||
     request.headers.get('origin') !== new URL(request.url).origin ||
     !fluxoValido(request.headers.get('x-fluxo')) ||
-    !/^[a-f0-9]{64}$/i.test(tokenHash)
+    !tokenHashConviteFamiliarSchema.safeParse(tokenHash).success
   )
     throw new Error('Convite indisponível.');
 

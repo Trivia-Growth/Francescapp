@@ -1,5 +1,6 @@
 import { criarErroPublicoSemCampos } from '../../../packages/contracts/src/erros.ts';
 import { ativarConviteFamiliarNativo } from './auth-nativo/ativar-convite-familiar.ts';
+import { caixaConviteFamiliarLocal } from './auth-nativo/caixa-convite-familiar-local.ts';
 import { concluirGoogleNativo } from './auth-nativo/callback.ts';
 import { entrarFamiliarNativa } from './auth-nativo/familiar.ts';
 import { iniciarGoogleNativo } from './auth-nativo/google.ts';
@@ -45,7 +46,9 @@ export function criarRotaAuth(
       ((caminho === '/api/familiar/sessao' || caminho === '/api/auth/familiar') &&
         fonte.FFCM_AUTH_FAMILIAR_ATIVADO !== 'true') ||
       (caminho === '/api/auth/familiar/ativar' &&
-        (!ativacaoFamiliarComprovada || fonte.FFCM_CONVITE_FAMILIAR_ATIVO !== 'true')) ||
+        ((!ativacaoFamiliarComprovada && !caixaConviteFamiliarLocal(fonte)) ||
+          fonte.FFCM_CONVITE_FAMILIAR_ATIVO !== 'true' ||
+          fonte.FFCM_AUTH_FAMILIAR_ATIVADO !== 'true')) ||
       (caminho === '/api/auth/tecnica' && fonte.FFCM_AUTH_TECNICA_ATIVADO !== 'true') ||
       (caminho.startsWith('/api/auth/interno') && fonte.FFCM_AUTH_INTERNO_ATIVADO !== 'true')
     ) {

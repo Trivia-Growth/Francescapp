@@ -568,7 +568,9 @@ function aadCanonico(aad: AadCifra): Uint8Array {
     if (
       typeof aad.registro_id !== 'string' ||
       !uuid.test(aad.registro_id) ||
-      (aad.campo !== 'email' && aad.campo !== 'motivo') ||
+      (aad.campo !== 'email' &&
+        aad.campo !== 'motivo' &&
+        !(aad.tabela === 'identidade.convite_familiar' && aad.campo === 'prova')) ||
       aad.formato !== formatoAtual
     ) {
       throw new ErroCifraAutenticada();

@@ -19,7 +19,29 @@ export const criarConviteFamiliarSchema = z
   })
   .strict();
 
-export const reenviarConviteFamiliarSchema = z.object({ convite_id: uuidSchema }).strict();
+export const reenviarConviteFamiliarSchema = z.strictObject({
+  reenviar: z.literal(true),
+  convite_id: uuidSchema,
+  tentativa_id: uuidSchema,
+});
+
+export const envioConviteFamiliarSchema = z.enum(['enviado', 'falha', 'resultado_incerto']);
+export const resultadoEnvioConviteFamiliarSchema = z.strictObject({
+  convite_id: uuidSchema,
+  envio: envioConviteFamiliarSchema,
+});
+export const conviteAdministrativoFamiliarSchema = z.strictObject({
+  convite_id: uuidSchema,
+  estado: z.enum(['pendente', 'enviado', 'falha', 'ativado']),
+  email: emailSchema,
+  envio_em_andamento: z.boolean(),
+  reenvio_disponivel: z.boolean(),
+  acesso_preautorizado_id: uuidSchema.nullable(),
+  acesso_revogado_em: z.string().nullable(),
+});
+export const listaConvitesAdministrativosFamiliarSchema = z.strictObject({
+  itens: z.array(conviteAdministrativoFamiliarSchema),
+});
 
 export const estadoConviteFamiliarSchema = z.enum(['pendente', 'enviado', 'falha', 'ativado']);
 export const ativarConviteFamiliarSchema = z
@@ -30,6 +52,38 @@ export const ativarConviteFamiliarSchema = z
     senha: z.string().min(1).max(1024),
   })
   .strict();
+// GoTrue gera o hexadecimal de SHA-224. Preserva também o formato de 64 do contrato preparado.
+export const tokenHashConviteFamiliarSchema = z.string().regex(/^(?:[a-f0-9]{56}|[a-f0-9]{64})$/);
+
+/** Prova de tentativa. O token Auth fica dentro do ticket cifrado. */
+export const dadosProvaConviteFamiliarSchema = z.strictObject({
+  convite_id: uuidSchema,
+  tentativa_id: uuidSchema,
+  usuario_id: uuidSchema,
+  modo: z.enum(['nova', 'existente']),
+  expira_em: z.iso.datetime(),
+  token_hash: tokenHashConviteFamiliarSchema,
+});
+export const provaConviteFamiliarSchema = z.strictObject({
+  convite_id: uuidSchema,
+  modo: dadosProvaConviteFamiliarSchema.shape.modo,
+  selo: campoCifradoSchema,
+});
+export type DadosProvaConviteFamiliar = z.infer<typeof dadosProvaConviteFamiliarSchema>;
+export type ProvaConviteFamiliar = z.infer<typeof provaConviteFamiliarSchema>;
+
+export const ativarTentativaFamiliarSchema = z
+  .strictObject({
+    prova: provaConviteFamiliarSchema,
+    senha: z.string().min(6).max(1024).optional(),
+  })
+  .refine(({ prova, senha }) => (prova.modo === 'nova') === (senha !== undefined));
+
+export const destinoConviteFamiliarSchema = z.strictObject({
+  paciente_id: uuidSchema,
+  entrada: z.enum(['familiar', 'interno']),
+});
+
 export const resultadoAtivacaoFamiliarSchema = z
   .object({ ok: z.literal(true), usuario_id: uuidSchema })
   .strict();
@@ -45,6 +99,8 @@ export const preautorizacaoFamiliarSchema = z
     paciente_id: uuidSchema,
     estado: z.enum(['pendente', 'enviado', 'falha', 'ativado']),
     email: campoCifradoSchema,
+    envio_em_andamento: z.boolean().optional(),
+    reenvio_disponivel: z.boolean().optional(),
     criado_em: z.string().min(1),
     acesso_preautorizado_id: uuidSchema.nullable(),
     acesso_autorizado_em: z.string().min(1).nullable(),

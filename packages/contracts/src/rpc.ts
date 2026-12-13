@@ -542,6 +542,12 @@ export const metadadosAadSchema = z.union([
   metadadosAadSolicitacaoTitularSchema,
   metadadosAadCamposSchema,
   metadadosAadConcessaoSchema,
+  z.strictObject({
+    tabela: z.literal('identidade.convite_familiar'),
+    registro_id: uuidSchema,
+    campo: z.literal('prova'),
+    formato: formatoCifraSchema,
+  }),
   metadadosAadAcessoPacienteSchema,
   metadadosAadSessaoSchema,
   metadadosAadAnamneseSchema,

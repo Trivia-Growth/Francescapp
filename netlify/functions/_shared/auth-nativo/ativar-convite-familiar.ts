@@ -1,6 +1,8 @@
+import { lerJsonAte8KiB } from '../ler-json-ate-8-kib.ts';
 import { criarErroPublicoSemCampos } from '../../../../packages/contracts/src/erros.ts';
 import {
-  ativarConviteFamiliarSchema,
+  ativarTentativaFamiliarSchema,
+  destinoConviteFamiliarSchema,
   recusaAtivacaoFamiliarSchema,
   resultadoAtivacaoFamiliarSchema,
 } from '../../../../packages/contracts/src/identidade.ts';
@@ -12,9 +14,18 @@ import type { FonteDeConfiguracao } from '../../../../supabase/functions/_shared
 import { carregarCofreNativo } from '../cofre-nativo.ts';
 import { metadadosAtestadoNativo } from '../compor-pacientes-nativo.ts';
 import type { DependenciasNativas } from '../configurar-dependencias-nativas.ts';
+import { caixaConviteFamiliarLocal } from './caixa-convite-familiar-local.ts';
+import {
+  abrirProvaConviteFamiliar,
+  provaConviteFamiliarVigente,
+} from './prova-convite-familiar.ts';
 import { verificarConviteFamiliarNativo } from './verificar-convite-familiar.ts';
 
-/** Rota ainda fechada: RPC de ativação, callback e autorização precisam de prova integrada. */
+const ativacaoTentativaSchema = resultadoAtivacaoFamiliarSchema.extend(
+  destinoConviteFamiliarSchema.shape,
+);
+
+/** A sessão de e-mail fica no servidor. A senha continua sendo a entrada no portal. */
 export async function ativarConviteFamiliarNativo(
   request: Request,
   fonte: FonteDeConfiguracao,
@@ -30,6 +41,7 @@ export async function ativarConviteFamiliarNativo(
     codigo: 'entrada_invalida' | 'sem_permissao' | 'servico_indisponivel',
     status: number,
   ) => Response.json(criarErroPublicoSemCampos(codigo, requestId), { status, headers });
+  if (!caixaConviteFamiliarLocal(fonte)) return erro('servico_indisponivel', 503);
   const url = new URL(request.url);
   if (
     request.method !== 'POST' ||
@@ -40,42 +52,17 @@ export async function ativarConviteFamiliarNativo(
   )
     return erro('entrada_invalida', 422);
   if (request.headers.get('origin') !== url.origin) return erro('sem_permissao', 403);
-  const leitor = request.body?.getReader();
-  if (!leitor) return erro('entrada_invalida', 422);
   let entrada: unknown;
   try {
-    const partes: Uint8Array[] = [];
-    let tamanho = 0;
-    while (true) {
-      const parte = await leitor.read();
-      if (parte.done) break;
-      tamanho += parte.value.byteLength;
-      if (tamanho > 8192) throw new Error();
-      partes.push(parte.value);
-    }
-    const bytes = new Uint8Array(tamanho);
-    let posicao = 0;
-    for (const parte of partes) {
-      bytes.set(parte, posicao);
-      posicao += parte.length;
-    }
-    entrada = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+    entrada = await lerJsonAte8KiB(request);
   } catch {
-    void leitor.cancel().catch(() => undefined);
     return erro('entrada_invalida', 422);
-  } finally {
-    leitor.releaseLock();
   }
-  const dados = ativarConviteFamiliarSchema.safeParse(entrada);
+  const dados = ativarTentativaFamiliarSchema.safeParse(entrada);
   if (!dados.success) return erro('entrada_invalida', 422);
+  let verificacao: Awaited<ReturnType<typeof verificarConviteFamiliarNativo>> | null = null;
   try {
-    const { contexto, usuarioId, sessaoId, email } = await verificarConviteFamiliarNativo(
-      request,
-      fonte,
-      dados.data.token_hash,
-      dados.data.tipo,
-    );
-    // O token é de uso único; falhas posteriores exigem reconciliação, não replay automático.
+    const { prova: selada, senha: senhaNova } = dados.data;
     const dependencias = obterDependencias();
     const cofre = await carregarCofreNativo(
       dependencias.pool,
@@ -83,10 +70,24 @@ export async function ativarConviteFamiliarNativo(
       dependencias.keyIdAtestado,
       request.signal,
     );
+    const tentativa = await abrirProvaConviteFamiliar(cofre.cifra, selada);
+    if (!tentativa || !(await provaConviteFamiliarVigente(dependencias.pool, tentativa)))
+      return erro('sem_permissao', 403);
+    const tipo = tentativa.modo === 'nova' ? 'invite' : 'email';
+    verificacao = await verificarConviteFamiliarNativo(
+      request,
+      fonte,
+      tentativa.token_hash,
+      tipo,
+    ).catch(() => null);
+    if (!verificacao || tentativa.usuario_id !== verificacao.usuarioId)
+      return erro('sem_permissao', 403);
+    const { contexto, usuarioId, sessaoId, email } = verificacao;
     const entradaAtestada = {
       request_id: requestId,
-      convite_id: dados.data.convite_id.toLowerCase(),
-      tipo: dados.data.tipo,
+      convite_id: tentativa.convite_id.toLowerCase(),
+      tentativa_id: tentativa.tentativa_id.toLowerCase(),
+      tipo,
       email_hmac: await cofre.cifra.calcularHmac(`email-concessao:${email}`),
     };
     const metadados = {
@@ -129,16 +130,31 @@ export async function ativarConviteFamiliarNativo(
     // (FR-054) sem revelar qual dos casos ocorreu.
     if (!resultado.error && recusaAtivacaoFamiliarSchema.safeParse(resultado.data).success)
       return erro('sem_permissao', 403);
-    const ativacao = resultadoAtivacaoFamiliarSchema.safeParse(resultado.data);
+    const ativacao = ativacaoTentativaSchema.safeParse(resultado.data);
     if (resultado.error || !ativacao.success || ativacao.data.usuario_id !== usuarioId)
       return erro('servico_indisponivel', 503);
-    // Só a conta e o vínculo já aprovados no banco podem receber senha.
-    const senha = await contexto.cliente.auth.updateUser({ password: dados.data.senha });
-    if (senha.error || senha.data.user?.id !== usuarioId) return erro('servico_indisponivel', 503);
+    if (senhaNova !== undefined) {
+      const senha = await contexto.cliente.auth.updateUser({ password: senhaNova });
+      if (senha.error || senha.data.user?.id !== usuarioId)
+        return erro('servico_indisponivel', 503);
+    }
     // A sessão OTP não é admitida nem enviada ao navegador. A entrada normal
     // por senha cria sessão separada e revalida perfil e acesso vigentes.
-    return Response.json({ dados: { senha_definida: true }, request_id: requestId }, { headers });
+    return Response.json(
+      {
+        dados: {
+          paciente_id: ativacao.data.paciente_id,
+          entrada: ativacao.data.entrada,
+          senha_definida: senhaNova !== undefined,
+        },
+        request_id: requestId,
+      },
+      { headers },
+    );
   } catch {
     return erro('servico_indisponivel', 503);
+  } finally {
+    if (verificacao)
+      await verificacao.contexto.cliente.auth.signOut({ scope: 'local' }).catch(() => undefined);
   }
 }
