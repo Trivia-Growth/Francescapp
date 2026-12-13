@@ -83,6 +83,15 @@ for (const viewport of VIEWPORTS) {
 
       await page.getByRole('button', { name: 'Enviar convite' }).click();
 
+      // M1b: o Nome é o primeiro campo; o foco vai a ele e o e-mail também fica marcado.
+      const nome = page.getByRole('textbox', { name: /^Nome/ });
+      await expect(nome).toBeFocused();
+      await expect(nome).toHaveAttribute('aria-invalid', 'true');
+      await expect(nome).toHaveAccessibleDescription(/nome da pessoa/);
+      await expect(nome).toHaveAttribute('placeholder', /\S/);
+      // Com o nome preenchido, o primeiro inválido passa a ser o e-mail.
+      await nome.fill('Pessoa Fictícia [TESTE]');
+      await page.getByRole('button', { name: 'Enviar convite' }).click();
       const email = page.getByRole('textbox', { name: /E-mail/ });
       await expect(email).toBeFocused();
       await expect(email).toHaveAttribute('aria-invalid', 'true');
@@ -115,6 +124,7 @@ for (const viewport of VIEWPORTS) {
     test('payload igual ao contrato, e o formulário limpa depois do envio', async ({ page }) => {
       await page.goto(`${origem}${PAGINA}`);
       await expect(page.getByText('Tudo conferido')).toBeVisible();
+      await page.getByRole('textbox', { name: /^Nome/ }).fill('  Pessoa   Fictícia [TESTE] ');
       await page.getByRole('textbox', { name: /E-mail/ }).fill('  pessoa.ficticia@example.test ');
       await page
         .getByRole('textbox', { name: /Por que esta pessoa precisa de acesso/ })
@@ -125,6 +135,7 @@ for (const viewport of VIEWPORTS) {
         await page.evaluate(() => (window as unknown as { __enviados: unknown[] }).__enviados),
       ).toEqual([
         {
+          nome: 'Pessoa Fictícia [TESTE]',
           email: 'pessoa.ficticia@example.test',
           perfil: 'profissional',
           metodo: 'google_workspace',
@@ -132,6 +143,7 @@ for (const viewport of VIEWPORTS) {
         },
       ]);
       await expect(page.getByRole('textbox', { name: /E-mail/ })).toHaveValue('');
+      await expect(page.getByRole('textbox', { name: /^Nome/ })).toHaveValue('');
     });
   });
 }
