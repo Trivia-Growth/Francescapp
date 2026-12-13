@@ -254,7 +254,7 @@ it.each([
       'Execução e relatórios',
       'Escala de turnos',
       'Cadastro',
-      'Gestão do caso',
+      'Complexidade e responsável',
       'Equipe com acesso',
       'Exportação',
       'Acesso da família',
