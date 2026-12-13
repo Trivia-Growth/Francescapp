@@ -14,6 +14,7 @@ export type ResponsavelOpcao = {
   rotulo: string;
   ativo: boolean;
   email?: string;
+  perfil?: 'administrador' | 'profissional';
 };
 
 /** Nome legível a partir do e-mail de acesso. Enquanto a equipe não tem nome próprio
@@ -58,6 +59,7 @@ export function criarCatalogoResponsaveis(
             usuario_id: item.usuario_id,
             ativo: item.ativo !== false,
             email: item.email,
+            perfil: item.perfil,
             rotulo: `${nomeDeEmail(item.email)} · ${item.perfil === 'administrador' ? 'Administrador' : 'Profissional'}`,
           });
       if (!resposta.proximo_cursor) return opcoes;

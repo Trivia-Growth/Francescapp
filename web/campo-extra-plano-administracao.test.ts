@@ -112,7 +112,13 @@ it('identifica aprovadores pelo nome disponível ou pelo e-mail literal', async 
     { usuario_id: outro, ativo: true, versao: 1 },
   ]);
   montarAdministracaoPlano(raiz, api, vi.fn(), async () => [
-    { usuario_id: id, rotulo: 'Agenda Plantao · Profissional', email, ativo: true },
+    {
+      usuario_id: id,
+      rotulo: 'Agenda Plantao · Profissional',
+      email,
+      perfil: 'profissional',
+      ativo: true,
+    },
     { usuario_id: outro, rotulo: 'Ângela Fictícia', ativo: true },
   ]);
 
@@ -120,12 +126,14 @@ it('identifica aprovadores pelo nome disponível ou pelo e-mail literal', async 
   abrirAba(raiz, 'Aprovadores');
 
   await vi.waitFor(() => {
-    expect(raiz.querySelector(`select option[value="${id}"]`)?.textContent).toBe(email);
+    expect(raiz.querySelector(`select option[value="${id}"]`)?.textContent).toBe(
+      `${email} · Profissional`,
+    );
     expect(raiz.querySelector(`select option[value="${outro}"]`)?.textContent).toBe(
       'Ângela Fictícia',
     );
     expect(Array.from(raiz.querySelectorAll('li span'), (item) => item.textContent)).toEqual(
-      expect.arrayContaining([email, 'Ângela Fictícia']),
+      expect.arrayContaining([`${email} · Profissional`, 'Ângela Fictícia']),
     );
     expect(raiz.textContent).not.toContain('Agenda Plantao');
   });

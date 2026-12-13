@@ -30,6 +30,15 @@ type EnvioPlano =
       entrada: Parameters<NonNullable<ServicoPlanoCuidado['gravarAprovador']>>[0];
     };
 
+const ROTULOS_PERFIL = { administrador: 'Administrador', profissional: 'Profissional' };
+
+function identificarAprovador(pessoa: ResponsavelOpcao): string {
+  // O catálogo atual traz o endereço e um rótulo derivado dele. Prefira o endereço
+  // literal até o contrato expor um campo próprio para o nome cadastrado.
+  if (!pessoa.email) return pessoa.rotulo;
+  return pessoa.perfil ? `${pessoa.email} · ${ROTULOS_PERFIL[pessoa.perfil]}` : pessoa.email;
+}
+
 const VAZIO: DadosPlano = { campos: [], aprovadores: [], equipe: [] };
 
 /** Metadados globais. Cada escrita é reautorizada pelo servidor e pelo banco.
@@ -236,7 +245,7 @@ export function TelaAdministracaoPlano({
                         .filter((pessoa) => pessoa.ativo)
                         .map((pessoa) => (
                           <option key={pessoa.usuario_id} value={pessoa.usuario_id}>
-                            {pessoa.email ?? pessoa.rotulo}
+                            {identificarAprovador(pessoa)}
                           </option>
                         ))}
                     </SelecaoAprimorada>
@@ -260,7 +269,7 @@ export function TelaAdministracaoPlano({
                         className="flex flex-wrap items-center gap-3 rounded-cartao border border-borda bg-superficie px-5 py-4"
                       >
                         <span className="min-w-0 flex-1 wrap-anywhere text-(length:--texto-1) font-normal text-texto-suave">
-                          {pessoa?.email ?? pessoa?.rotulo ?? 'Identificação indisponível'}
+                          {pessoa ? identificarAprovador(pessoa) : 'Identificação indisponível'}
                         </span>
                         <MarcaEstado tom={aprovador.ativo ? 'padrao' : 'contorno'}>
                           {aprovador.ativo ? 'ativo' : 'desativado'}
