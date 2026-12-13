@@ -86,7 +86,7 @@
   --sombra-controle: var(--sombra-cartao);
   --curva-entrada: cubic-bezier(0.2, 0, 0, 1);
   --curva-saida: cubic-bezier(0.4, 0, 1, 1);
-  font: 400 1rem / 1.6 var(--font-body);
+  font: 400 1rem / 1.5 var(--font-body);
   font-variant-numeric: lining-nums;
   color: var(--ink);
   background: var(--wash);
@@ -102,7 +102,8 @@ body {
   margin: 0;
   min-width: 320px;
   min-height: 100dvh;
-  font-size: var(--texto-2);
+  font-size: var(--text-corpo);
+  line-height: var(--text-corpo--line-height);
   display: flex;
   flex-direction: column;
 }
@@ -114,10 +115,7 @@ body {
   outline: 3px solid var(--primary);
   outline-offset: 4px;
 }
-/* Títulos e regiões recebem foco por programa só para reposicionar o leitor de tela.
-   Não são controles: o anel em volta deles parecia uma caixa desenhada por engano. */
-h1[tabindex="-1"]:focus,
-h2[tabindex="-1"]:focus,
+/* As regiões focadas por programa reposicionam o leitor de tela. */
 main[tabindex="-1"]:focus,
 section[tabindex="-1"]:focus {
   outline: none;
@@ -138,8 +136,8 @@ button {
   border-radius: var(--radius-control);
   padding: var(--espaco-2) var(--espaco-4);
   font-size: var(--text-controle);
-  font-weight: 600;
-  line-height: 1.4;
+  font-weight: var(--text-controle--font-weight);
+  line-height: var(--text-controle--line-height);
   cursor: pointer;
 }
 button:disabled,
@@ -162,20 +160,27 @@ p {
 h1,
 h2 {
   font-family: var(--font-display);
-  font-weight: 600;
-  letter-spacing: -.02em;
 }
 h1 {
-  font-size: var(--texto-6);
-  line-height: 1.15;
+  font-size: var(--text-pagina);
+  font-weight: var(--text-pagina--font-weight);
+  line-height: var(--text-pagina--line-height);
+  letter-spacing: var(--text-pagina--letter-spacing);
   text-wrap: balance;
 }
 h2 {
-  font-size: var(--texto-4);
-  line-height: 1.2;
+  font-size: var(--text-secao);
+  font-weight: var(--text-secao--font-weight);
+  line-height: var(--text-secao--line-height);
 }
 h3 {
-  font-size: var(--texto-3);
+  font-size: var(--text-item);
+  font-weight: var(--text-item--font-weight);
+  line-height: var(--text-item--line-height);
+}
+b,
+strong {
+  font-weight: 500;
 }
 p {
   max-width: 70ch;
@@ -193,8 +198,10 @@ label {
   flex-wrap: wrap;
   gap: 4px 12px;
   margin-bottom: 7px;
-  font-size: var(--texto-2);
-  font-weight: 600;
+  color: var(--tinta-2);
+  font-size: var(--text-rotulo);
+  font-weight: var(--text-rotulo--font-weight);
+  line-height: var(--text-rotulo--line-height);
 }
 input,
 select,
@@ -220,10 +227,14 @@ input[aria-invalid="true"] {
   border-color: var(--error);
 }
 
-@media (max-width: 760px) {
+@media (min-width: 64rem) {
   h1 {
-    font-size: var(--texto-5);
+    font-size: var(--text-pagina-desktop);
+    line-height: var(--text-pagina-desktop--line-height);
   }
+}
+
+@media (max-width: 760px) {
   /* 16 px evita o zoom automático do iOS ao focar. */
   :is(input, textarea, select):not([type="checkbox"], [type="radio"]) {
     font-size: 1rem;

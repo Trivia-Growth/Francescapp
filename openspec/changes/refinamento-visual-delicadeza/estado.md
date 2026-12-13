@@ -1,27 +1,28 @@
 # Estado — refinamento-visual-delicadeza
 
-**Atualizado em** 13/12/2026 · **Branch** `codex/refinamento-visual-regua` · **Por** Codex
+**Atualizado em** 13/12/2026 · **Branch** `codex/refinamento-visual-tokens` · **Por** Codex
 
 ## Onde está
 
-Fatia 0 no PR #350. A linha de base usa `origin/main` em `5311347d` e está em `/home/lucas/.orca/bots/devinho/reports/francescapp-revisao-visual-2026-12/execucao/etapa-1/antes/`.
+Fatia 1 empilhada no PR #350, a partir de `5311347d`. CSS compartilhado, contrato visual e DESIGN atualizados. Álbum conectado e relatório computado em execução.
 
 ## Última tarefa concluída
 
-- 1.1. Réguas Playwright `ESTILO_FASE=antes` passaram com 49 cenas em cada largura. O relatório registra duas cenas ainda em carga por limitação dos dublês.
-- Os 328 PNGs do álbum foram validados por largura, integridade e SHA-256 contra o atlas de referência.
+- 1.1. 49 cenas por largura na régua Playwright e 328 PNGs válidos da linha de base.
+- 1.2 em validação. Contrato visual passou com 31 testes. Playwright `conforto-celular` passou com 10 testes e axe. Chromium confirmou corpo 15/23 e 16/24 px, títulos padrão em 32/38 e 28/34 px, foco do título sem anel e tabulação com anel no controle.
 
 ## Próximo passo
 
-- Validar a ativação da fatia 0 e a revisão independente. Comparar a escala final da fatia 1 sobre a linha de base.
+- Conferir a comparação completa e finalizar a 1.2. Executar os gates de ativação e encaminhar o diff para revisão independente.
 
 ## Bloqueadores
 
-- Ativação depende de `verificar:pr`, `verificar:ativacao` e do roteiro local do PR. A revisão independente será despachada pela coordenação.
+- Álbum conectado, medição de diferenças, revisão independente e gates de ativação em andamento.
 
 ## Decisões vigentes nesta mudança
 
-- Escala, pesos e foco conforme `design.md`, aprovados em 13/12/2026. A coordenação liberou `DESIGN.md`, que também aparece no rascunho antigo #143.
+- Escala, pesos e foco conforme `design.md`, aprovados em 13/12/2026.
+- Borda de campo `#928674` mantém 3,01:1 sobre `#ebeddf`. O valor da proposta `#978c7a` mede 2,79:1 sobre esse fundo.
 
 ## Pendente de confirmação do solicitante
 

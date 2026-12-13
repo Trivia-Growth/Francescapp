@@ -107,30 +107,53 @@
   --movimento-controle: var(--mov-estado);
   --movimento-sobreposicao: var(--mov-troca);
 
-  --text-pagina-barra: 1.5rem;
-  --text-pagina-barra--line-height: 1.75rem;
-  --text-pagina-barra--font-weight: 600;
-  --text-pagina: var(--texto-5);
-  --text-pagina--line-height: 2.25rem;
-  --text-pagina--font-weight: 600;
-  --text-pagina-desktop: 2.25rem;
-  --text-pagina-desktop--line-height: 2.5rem;
-  --text-pagina-desktop--font-weight: 600;
-  --text-secao: var(--texto-4);
+  --font-weight-bold: 500;
+  --font-weight-extrabold: 500;
+  --font-weight-black: 500;
+
+  --text-pagina: 1.75rem;
+  --text-pagina--line-height: 2.125rem;
+  --text-pagina--font-weight: 500;
+  --text-pagina--letter-spacing: -0.01em;
+  --text-pagina-desktop: 2rem;
+  --text-pagina-desktop--line-height: 2.375rem;
+  --text-pagina-desktop--font-weight: var(--text-pagina--font-weight);
+  --text-pagina-desktop--letter-spacing: var(--text-pagina--letter-spacing);
+  --text-secao: 1.375rem;
   --text-secao--line-height: 1.75rem;
-  --text-secao--font-weight: 600;
-  --text-item: var(--texto-3);
+  --text-secao--font-weight: 500;
+  --text-pagina-barra: var(--text-secao);
+  --text-pagina-barra--line-height: var(--text-secao--line-height);
+  --text-pagina-barra--font-weight: var(--text-secao--font-weight);
+  --text-item: 1rem;
   --text-item--line-height: 1.5rem;
-  --text-item--font-weight: 600;
+  --text-item--font-weight: 500;
+  --text-item-desktop: 0.9375rem;
+  --text-item-desktop--line-height: 1.375rem;
   --text-corpo: var(--texto-2);
-  --text-corpo--line-height: 1.375rem;
+  --text-corpo--line-height: var(--entrelinha-corpo);
   --text-corpo--font-weight: 400;
   --text-controle: 0.875rem;
   --text-controle--line-height: 1.25rem;
-  --text-controle--font-weight: 600;
-  --text-meta: var(--texto-1);
-  --text-meta--line-height: 1.25rem;
-  --text-meta--font-weight: 500;
+  --text-controle--font-weight: 500;
+  --text-rotulo: 0.875rem;
+  --text-rotulo--line-height: 1.25rem;
+  --text-rotulo--font-weight: 500;
+  --text-rotulo-desktop: 0.84375rem;
+  --text-rotulo-desktop--line-height: 1.1875rem;
+  --text-meta: 0.8125rem;
+  --text-meta--line-height: 1.1875rem;
+  --text-meta--font-weight: 400;
+  --text-sobre: 0.6875rem;
+  --text-sobre--line-height: 1rem;
+  --text-sobre--font-weight: 500;
+  --text-sobre--letter-spacing: 0.1em;
+  --text-cabecalho-tabela: 0.75rem;
+  --text-cabecalho-tabela--line-height: 1rem;
+  --text-cabecalho-tabela--font-weight: 500;
+  --text-selo: 0.75rem;
+  --text-selo--line-height: 1.125rem;
+  --text-selo--font-weight: 500;
 }
 
 :root {
@@ -222,6 +245,26 @@
 
   --ease-entrada: var(--curva-entrada);
   --ease-saida: var(--curva-saida);
+}
+
+@layer components {
+  @media (min-width: 64rem) {
+    :root {
+      --text-item: var(--text-item-desktop);
+      --text-item--line-height: var(--text-item-desktop--line-height);
+      --text-rotulo: var(--text-rotulo-desktop);
+      --text-rotulo--line-height: var(--text-rotulo-desktop--line-height);
+    }
+  }
+
+  /* Títulos com tabindex negativo anunciam a rota. Sobrescreve inclusive o anel
+     das folhas de tela sem camada, mantendo o foco programático e o dos controles. */
+  :is(h1, h2, h3)[tabindex="-1"]:focus {
+    outline: none !important;
+  }
+  :is(h1, h2, h3)[tabindex="-1"]:not(.sr-only) {
+    max-inline-size: fit-content;
+  }
 }
 
 /* Botões e campos migram para o raio de controle sem mudar o raio das marcas de estado. */
