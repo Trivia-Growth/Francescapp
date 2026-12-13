@@ -297,8 +297,8 @@ test('a navegação por teclado foca o título de Casos sem desenhar contorno', 
 
   await page.keyboard.press('Tab');
   const seuDia = page.getByRole('link', { name: 'Seu dia', exact: true });
-  const filtros = page.getByRole('button', { name: 'Filtros', exact: true });
-  for (const controle of [seuDia, filtros]) {
+  const compactar = page.getByRole('button', { name: 'Compactar navegação', exact: true });
+  for (const controle of [seuDia, compactar]) {
     await controle.focus();
     await expect(controle).toBeFocused();
     await expect(controle).toHaveCSS('outline-style', 'solid');
