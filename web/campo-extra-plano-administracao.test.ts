@@ -139,6 +139,33 @@ it('identifica aprovadores pelo nome disponível ou pelo e-mail literal', async 
   });
 });
 
+it('M1b: nome cadastrado vem antes do e-mail, na opção e na linha do aprovador', async () => {
+  const raiz = document.createElement('div');
+  const api = servico();
+  const email = 'agenda+plantao@exemplo.test';
+  api.consultarAprovadores.mockResolvedValue([{ usuario_id: id, ativo: true, versao: 1 }]);
+  montarAdministracaoPlano(raiz, api, vi.fn(), async () => [
+    {
+      usuario_id: id,
+      rotulo: 'Lara Martins [TESTE] · Profissional',
+      nome: 'Lara Martins [TESTE]',
+      email,
+      perfil: 'profissional',
+      ativo: true,
+    },
+  ]);
+  await vi.waitFor(() => expect(raiz.textContent).toContain('Catálogo e aprovadores atualizados'));
+  abrirAba(raiz, 'Aprovadores');
+  await vi.waitFor(() => {
+    expect(raiz.querySelector(`select option[value="${id}"]`)?.textContent).toBe(
+      'Lara Martins [TESTE] · Profissional',
+    );
+    const linha = raiz.querySelector('li')?.textContent ?? '';
+    expect(linha.indexOf('Lara Martins [TESTE]')).toBeLessThan(linha.indexOf(email));
+    expect(linha).toContain(`${email} · Profissional`);
+  });
+});
+
 /* O ganho que o solicitante pediu em 24/11/2026: *"clicando nas abas um loading para
  * montar a página, horrível"*. Trocar de aba não pode remontar a tela nem refazer a
  * consulta — os dois assuntos leem os mesmos dados já carregados. A prova é a IDENTIDADE

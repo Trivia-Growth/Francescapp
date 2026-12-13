@@ -106,6 +106,9 @@ const consultaConcessoesSchema = z
     cursor: cursorSchema.optional(),
     limite: limitePaginaSchema,
     estado: z.enum(['pendente', 'vinculada', 'revogada']).optional(),
+    /** M1b: pede o nome cadastrado. Opcional para o site publicado continuar recebendo a
+     * resposta de sempre (contrato estrito) durante a publicação. */
+    com_nome: z.literal('1').optional(),
   })
   .strict();
 /** Filtros de FR-039: "identidade, data e objeto". `ator_id` casa tanto `ator_usuario_id`
@@ -385,6 +388,8 @@ export const contratosRotas = {
       concessaoEquipeSchema.omit({ metodo: true }).extend({
         email: z.string().email().max(254),
         ativo: z.boolean().nullable(),
+        /** Só com `com_nome`; `null` quando não há nome cadastrado. */
+        nome: z.string().min(1).max(200).nullable().optional(),
       }),
     ),
   ),

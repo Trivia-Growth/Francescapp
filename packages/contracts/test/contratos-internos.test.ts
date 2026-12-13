@@ -109,6 +109,7 @@ const entradas: Record<Rota, Record<string, unknown>> = {
     perfil: 'profissional',
     metodo: 'google_workspace',
     motivo: cifra,
+    nome: cifra,
   },
   revogarConcessao: { ...alteracao, concessao_id: uuid },
   atualizarAcessoUsuario: { ...alteracao, usuario_id: uuid, ativo: false },

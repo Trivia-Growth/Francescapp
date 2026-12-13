@@ -186,6 +186,10 @@ function LinhaConcessao({
       className="m-0 grid min-w-0 max-w-none gap-2 rounded-none border-0 border-t border-borda bg-transparent px-4 py-4 first:border-t-0"
     >
       <div>
+        {/* M1b: nome cadastrado em cima; o e-mail embaixo, secundário. Sem nome, só o e-mail. */}
+        {item.nome ? (
+          <p className="m-0 wrap-anywhere text-(length:--texto-2) font-medium">{item.nome}</p>
+        ) : null}
         <p className="m-0 wrap-anywhere text-(length:--texto-1) font-normal text-texto-suave">
           {item.email}
         </p>
