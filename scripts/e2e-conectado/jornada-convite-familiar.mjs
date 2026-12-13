@@ -224,7 +224,11 @@ async function abrirTicket(pagina, link) {
   } catch {
     throw new Error('Falhou ao abrir o ticket na origem de bancada.');
   }
-  assert.ok(!new URL(pagina.url()).hash, 'A página retirou o ticket do endereço.');
+  await expect
+    .poll(() => new URL(pagina.url()).hash.length, {
+      message: 'A página retirou o ticket do endereço.',
+    })
+    .toBe(0);
 }
 
 async function entrarPeloConvite(pagina, email) {
@@ -723,6 +727,8 @@ try {
       });
       assert.equal(otpConsumido.status, 200);
       await otpConsumido.body?.cancel();
+      const contaPendente = sql(`select id from auth.users where email=${literal(emailRetomada)}`);
+      assert.match(contaPendente, /^[a-f0-9-]{36}$/);
       const contextoRetomada = await navegador.newContext({ viewport, serviceWorkers: 'block' });
       await configurarNavegador(contextoRetomada);
       const pessoa = await contextoRetomada.newPage();
@@ -741,13 +747,18 @@ try {
       await pessoa.getByRole('button', { name: 'Confirmar convite' }).click();
       await expect(pessoa.getByText(/Senha definida/)).toBeVisible();
       await entrarPeloConvite(pessoa, emailRetomada);
-      await expect(pessoa).toHaveURL(`${origem}/#paciente/${outroCaso}/dados`);
+      await confirmarPortalDoConvite(pessoa, outroCaso, nomeCorrigido, 'familiar');
+      assert.equal(
+        sql(`select id from auth.users where email=${literal(emailRetomada)}`),
+        contaPendente,
+      );
       assert.equal(
         sql(
           `select count(*) from cadastro.acesso_paciente where id='${conviteRetomada.acesso_id}'`,
         ),
         '1',
       );
+      await pessoa.screenshot({ path: join(evidencias, 'portal-reenvio-1440.png') });
       console.log(
         'OTP consumido antes de definir a senha: reenvio explícito retoma a mesma conta e materializa um único acesso.',
       );

@@ -51,6 +51,7 @@ O aceite novo SHALL exigir a tentativa vigente e dentro da validade do fluxo Aut
 #### Scenario: OTP consumido antes da conclusão
 - **WHEN** o Auth confirmar o endereço da conta nova e a tentativa não concluir
 - **THEN** a página SHALL orientar novo envio explícito. O reenvio SHALL retomar a mesma conta pendente e criar uma única nova tentativa
+- **AND** abrir o link reenviado, em outra aba ou na mesma página já aberta, SHALL remover a prova do endereço e substituir o estado da tentativa anterior na tela
 
 #### Scenario: Caminho publicado fechado
 - **WHEN** o convite for solicitado fora da bancada explicitamente habilitada
