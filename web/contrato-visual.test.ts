@@ -87,6 +87,11 @@ it('mantém todo texto legível sobre o fundo em que é apresentado', () => {
   }
 });
 
+it('registra a exceção de 2,90:1 do contorno de campo sobre o painel', () => {
+  // A exceção vale para o exterior do campo. O contorno sobre o interior --white atende a 3:1.
+  expect(contraste(token('field-line'), token('panel'))).toBeGreaterThanOrEqual(2.9);
+});
+
 it('impede o oliva institucional de virar cor de texto', () => {
   /* O tom claro da marca serve a áreas e filetes. Texto usa o papel de ação. */
   const sobreBranco = contraste(token('brand-olive'), token('white'));
