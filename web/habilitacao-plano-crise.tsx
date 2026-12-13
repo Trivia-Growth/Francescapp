@@ -136,8 +136,12 @@ function LinhaHabilitacao({
 
   return (
     <Superficie
-      titulo={<span className="wrap-anywhere">{item.email}</span>}
-      descricao={`${PERFIS[item.perfil]} — ${ESTADOS[item.estado]}`}
+      titulo={
+        <span className="block wrap-anywhere font-sans text-(length:--texto-1) font-normal text-texto-suave">
+          {item.email}
+        </span>
+      }
+      descricao={`${PERFIS[item.perfil]} · ${ESTADOS[item.estado]}`}
       acao={
         <MarcaEstado tom={item.habilitado ? 'padrao' : 'contorno'}>
           {item.habilitado ? 'habilitado' : 'não habilitado'}

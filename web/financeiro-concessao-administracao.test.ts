@@ -65,6 +65,7 @@ it('lista a equipe sem revelar nenhum conteúdo financeiro', async () => {
   const api = servico();
   montarFinanceiroConcessaoAdministracao(raiz, api);
   await vi.waitFor(() => expect(raiz.textContent).toContain('colega.ficticia@exemplo.test'));
+  expect(raiz.textContent).toContain('Profissional · Acesso ativo');
   // A tela concede audiência; não mostra valor, despesa nem apuração de ninguém.
   for (const proibido of ['R$', 'centavos', 'despesa', 'apuraç', 'comprovante'])
     expect(raiz.textContent?.toLowerCase()).not.toContain(proibido.toLowerCase());
