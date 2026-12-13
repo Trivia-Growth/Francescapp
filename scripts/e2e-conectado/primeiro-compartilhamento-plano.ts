@@ -377,6 +377,7 @@ async function provarAvisoNoChromium(saida: string, portalAtivo = true) {
       const contexto = await navegador.newContext({
         viewport: { width: largura, height: largura === 390 ? 844 : 900 },
         locale: 'pt-BR',
+        reducedMotion: 'reduce',
         serviceWorkers: 'block',
       });
       try {
@@ -405,9 +406,12 @@ async function provarAvisoNoChromium(saida: string, portalAtivo = true) {
             pagina.getByRole('heading', { name: 'Dados da pessoa acompanhada' }),
           ).toBeVisible();
           await expect(pagina.getByRole('button', { name: /^Avisos/ })).toHaveCount(0);
-          await pagina.screenshot({ path: join(saida, 'portal-desativado-390.png') });
           await pagina.goto(`${origem}/#paciente/${caso}/plano`);
           await expect(pagina.getByText(objetivo.descricao, { exact: true })).toBeVisible();
+          await pagina.screenshot({
+            path: join(saida, 'plano-com-portal-desativado-390.png'),
+            animations: 'disabled',
+          });
           continue;
         }
         const abrirSino = pagina.getByRole('button', { name: 'Avisos', exact: true });
@@ -424,13 +428,19 @@ async function provarAvisoNoChromium(saida: string, portalAtivo = true) {
         )
           await pagina.keyboard.press('Tab');
         await expect(link).toBeFocused();
-        await pagina.screenshot({ path: join(saida, `aviso-${largura}.png`) });
+        await pagina.screenshot({
+          path: join(saida, `aviso-${largura}.png`),
+          animations: 'disabled',
+        });
         await link.click();
         await expect(pagina).toHaveURL(`${origem}/#paciente/${caso}/plano`);
         await expect(pagina.getByRole('heading', { name: 'Plano de cuidado' })).toBeVisible();
         await expect(pagina.getByText(objetivo.descricao, { exact: true })).toBeVisible();
         assert.ok(await pagina.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-        await pagina.screenshot({ path: join(saida, `plano-${largura}.png`) });
+        await pagina.screenshot({
+          path: join(saida, `plano-${largura}.png`),
+          animations: 'disabled',
+        });
       } finally {
         await contexto.close();
       }

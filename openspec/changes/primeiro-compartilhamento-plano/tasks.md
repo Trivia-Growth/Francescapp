@@ -10,5 +10,5 @@
 
 ## 3. Releitura do draft #353
 
-- [ ] 3.1 Distinguir conflito de versão de recusa de acesso e revalidar a leitura após a recusa da mutação.
-- [ ] 3.2 Provar alçada do CM, flags persistidas e destino do aviso no Chromium a 390 e 1440, com Node 22 e banco sob trava.
+- [x] 3.1 Distinguir conflito de versão de recusa de acesso e revalidar a leitura após a recusa da mutação.
+- [x] 3.2 Provar alçada do CM, flags persistidas e destino do aviso no Chromium a 390 e 1440, com Node 22 e banco sob trava.

@@ -12,4 +12,10 @@ Na rodada serial seguinte, `pnpm run verificar:banco` terminou com exit 0. A su�
 
 O parecer independente em `b1a4d73b` pediu separar a recusa da escrita da perda de leitura, provar a alçada efetiva do CM, explicitar as flags persistidas e abrir o destino do aviso em Chromium. A correção local trata conflito apenas após escopo e alçada, reconfirma uma leitura fresca e aborta respostas de uma sessão ou caso descartado. Em Node 22.23.5, passaram OpenSpec estrito, pre-push rápido e os três Vitest focais (27/27), com reteste da tela atualizada (21/21).
 
-Pendente: banco seletor, HTTP com cifra e Chromium em 390 e 1440, na janela serial depois de #48, #57 e convite #59. O draft aguarda a nova releitura e aceite. Sem ativação, merge, deploy ou migration remota.
+Em `20a978ef`, `FFCM_BANCO_PARALELO=1 pnpm run verificar:banco` terminou com exit 0. A migration e a prova SQL rodaram sobre a referência restaurada. A cadeia nominal sem superusuário repetiu a dívida conhecida em `20261124160000`, anterior à migration deste recorte.
+
+Em Node 22.23.5, `scripts/e2e-conectado/primeiro-compartilhamento-plano.sh` passou com Auth, Deno, PostgREST e Vault locais. O CM titular aprovou uma versão e publicou uma versão posterior aprovada pela Administradora. A prova confirmou conflito por edição concorrente, recusa após perda de alçada ou do próprio vínculo, leitura decifrada, revogação familiar, outro caso, retirada e revisão subsequente. Sem a chave persistida do Plano, a leitura legada continuou disponível e a adoção foi recusada. Com o Portal desativado, as rotas de aviso ficaram indisponíveis e o destino direto manteve a autorização própria do Plano.
+
+No Chromium (390 × 844 e 1440 × 900), o aviso abriu com Enter, recebeu foco no destino por Tab e o clique mostrou a seção e o objetivo fictício, sem rolagem horizontal. O navegador confirmou a ausência da central com o Portal desligado. A captura móvel de destino da primeira rodada pegou a transição de tela. A prova passou a pedir movimento reduzido nas capturas. Banco, vaga e slot foram devolvidos ao #349 às 16h11 BRT.
+
+Próximo passo: releitura independente e aceite no draft. Sem ativação, merge, deploy ou migration remota.
