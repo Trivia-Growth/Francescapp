@@ -292,14 +292,24 @@ test('título da casca mantém o foco e mostra contorno após navegação por te
   const carteira = page.getByRole('link', { name: 'Casos', exact: true });
   await carteira.press('Enter');
   // O título provisório é substituído quando o módulo da Carteira termina de carregar.
-  const tituloCarteira = page.locator('.francescato-casos [data-titulo-carteira]');
-  await expect(tituloCarteira).toHaveText('Casos');
-  await expect(tituloCarteira).toBeFocused();
-  await expect(tituloCarteira).toHaveCSS('outline-style', 'solid');
-  const espessura = await tituloCarteira.evaluate((no) =>
-    Number.parseFloat(getComputedStyle(no).outlineWidth),
-  );
-  expect(espessura).toBeGreaterThanOrEqual(2);
+  const seletorTituloCarteira = '.francescato-casos [data-titulo-carteira]';
+  await expect(page.locator(seletorTituloCarteira)).toHaveText('Casos');
+  await expect
+    .poll(() =>
+      page.evaluate((seletor) => {
+        const tituloDefinitivo = document.querySelector(seletor);
+        if (!tituloDefinitivo?.isConnected) return null;
+        const estilo = getComputedStyle(tituloDefinitivo);
+        const espessura = Number.parseFloat(estilo.outlineWidth);
+        return {
+          focado: document.activeElement === tituloDefinitivo,
+          contorno: estilo.outlineStyle,
+          espessura: estilo.outlineWidth,
+          espessuraValida: Number.isFinite(espessura) && espessura >= 2,
+        };
+      }, seletorTituloCarteira),
+    )
+    .toMatchObject({ focado: true, contorno: 'solid', espessuraValida: true });
 
   await page.getByRole('link', { name: 'Seu dia', exact: true }).click();
   await expect(titulo).toHaveAccessibleName('Seu dia');
