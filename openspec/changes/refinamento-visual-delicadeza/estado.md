@@ -4,24 +4,24 @@
 
 ## Onde está
 
-Fatia 0 no PR #350. A linha de base usa `origin/main` em `5311347d` e está em `/home/lucas/.orca/bots/devinho/reports/francescapp-revisao-visual-2026-12/execucao/etapa-1/antes/`.
+Fatia 0 em revisão no PR #350, na base `5311347d`. A régua aguarda as regiões visíveis em todas as cenas, com tolerância restrita aos blocos da Visão do caso quando falta o dublê da fonte agregada.
 
 ## Última tarefa concluída
 
-- 1.1. Réguas Playwright `ESTILO_FASE=antes` passaram com 49 cenas em cada largura. O relatório registra duas cenas ainda em carga por limitação dos dublês.
-- Os 328 PNGs do álbum foram validados por largura, integridade e SHA-256 contra o atlas de referência.
+Nenhuma. Os 328 PNGs da linha de base foram validados por largura, integridade e SHA-256 em `/home/lucas/.orca/bots/devinho/reports/francescapp-revisao-visual-2026-12/execucao/etapa-1/antes/`. Na revisão anterior da régua, o Playwright gravou 98 cenas. Cerca de 54 mostraram erro ou vazio onde faltava dublê da própria seção. A régua não atesta tabelas ou listas dessas cenas. Para o conteúdo, a referência visual é o atlas na pilha com dados fictícios.
 
 ## Próximo passo
 
-- Validar a ativação da fatia 0 e a revisão independente. Comparar a escala final da fatia 1 sobre a linha de base.
+- Reexecutar a régua antes e depois com a espera restrita. Validar os gates e o roteiro local do PR.
 
 ## Bloqueadores
 
-- Ativação depende de `verificar:pr`, `verificar:ativacao` e do roteiro local do PR. A revisão independente será despachada pela coordenação.
+- A tentativa de `verificar:pr` foi interrompida na fila Chromium para liberar a bancada do #48. Falta o selo e a ativação. A tarefa 1.1 continua aberta.
 
 ## Decisões vigentes nesta mudança
 
-- Escala, pesos e foco conforme `design.md`, aprovados em 13/12/2026. A coordenação liberou `DESIGN.md`, que também aparece no rascunho antigo #143.
+- Escala, pesos e foco conforme `design.md`, aprovados em 13/12/2026.
+- CSS e teste de escala sob o item 61. A alteração dos pesos das abas para 400 e 500 pertence à fatia 2.
 
 ## Pendente de confirmação do solicitante
 

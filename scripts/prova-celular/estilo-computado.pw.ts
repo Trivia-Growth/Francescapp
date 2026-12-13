@@ -123,6 +123,10 @@ async function preparar(pagina: Page, semDuble: Set<string>) {
       return rota.fulfill({ status: 503, json: { codigo: 'indisponivel' } });
     if (pathname === `/api/pacientes/${caso}`) return rota.fulfill({ json: envelope(paciente) });
     if (pathname === `/api/pacientes/${caso}/diario`) return rota.fulfill({ json: envelope([]) });
+    if (pathname === '/api/tour')
+      return rota.fulfill({
+        json: envelope({ ativo: false, tour: 'administrador', estado: null }),
+      });
     if (pathname === '/api/diario/disponibilidade')
       return rota.fulfill({ json: envelope({ disponivel: true, areas: [] }) });
     if (pathname === '/api/pacientes/edicao/reserva/encerrar')
@@ -139,12 +143,18 @@ async function preparar(pagina: Page, semDuble: Set<string>) {
 async function estabilizar(pagina: Page, semDuble: Set<string>, inicial = true) {
   await pagina.waitForLoadState('networkidle');
   await pagina.evaluate(() => document.fonts.ready);
-  // Uma região de rota sem dublê pode ficar em carga mesmo depois da resposta 404.
-  // A cena ainda entra na régua com o estado visível que a bancada consegue renderizar.
-  if (semDuble.size === 0) {
-    await expect(pagina.locator('[aria-busy="true"]:visible')).toHaveCount(0, {
-      timeout: 10_000,
-    });
+  const regioes = pagina.locator('[aria-busy="true"]:visible');
+  try {
+    await expect(regioes).toHaveCount(0, { timeout: 10_000 });
+  } catch (erro) {
+    // A bancada não monta a fonte agregada dos blocos da Visão do caso. Só
+    // toleramos carga dentro dessa seção, quando a rota dela respondeu sem dublê.
+    const blocosDaVisao = regioes.and(pagina.locator('[data-secao="visao"] [aria-busy="true"]'));
+    if (
+      !semDuble.has(`/api/telas/ficha/${caso}`) ||
+      (await regioes.count()) !== (await blocosDaVisao.count())
+    )
+      throw erro;
   }
   /* Captura só vale com a folha aplicada: um elemento de teste com a utilitária de pílula
      precisa medir 999 px. Funciona também na tela de acesso, que não tem pílula visível. */
@@ -208,12 +218,14 @@ async function retratar(pagina: Page, propriedades: string[]): Promise<Retrato> 
 }
 
 async function telas(pagina: Page, semDuble: Set<string>): Promise<string[]> {
+  semDuble.clear();
   await pagina.goto(`${origem}/#paciente/${caso}/visao`);
   await estabilizar(pagina, semDuble);
   const abas = await pagina
     .locator('[id^="ficha-aba-"]')
     .evaluateAll((nos) => nos.map((no) => no.id.replace('ficha-aba-', '')));
   await pagina.goto('about:blank');
+  semDuble.clear();
   await pagina.goto(`${origem}/#administracao/configuracao`);
   await estabilizar(pagina, semDuble);
   const areas = await pagina
