@@ -33,8 +33,13 @@ for (const viewport of [
     const botao = page.getByRole('button', { name: 'Ação do assunto' });
     const marca = page.getByText('Em acompanhamento', { exact: true }).first();
     for (const [controle, raio, fonte, entrelinha] of [
-      [campo, '10px', '16px', '22px'],
-      [botao, '9px', '14px', '20px'],
+      [
+        campo,
+        '8px',
+        viewport.width === 390 ? '16px' : '15px',
+        viewport.width === 390 ? '24px' : '23px',
+      ],
+      [botao, '8px', '14px', '20px'],
     ] as const) {
       expect(
         await controle.evaluate((no) => no.getBoundingClientRect().height),
