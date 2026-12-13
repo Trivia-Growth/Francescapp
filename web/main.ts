@@ -4272,7 +4272,7 @@ function mostrarAcesso(mensagem = '', tom: 'error' | 'success' | 'neutral' = 'ne
   logoutView.hidden = true;
   revalidacaoStatus.hidden = true;
   acoesRevalidacao.hidden = true;
-  casca.atualizarNavegacao({ visivel: false });
+  casca.atualizarNavegacao({ visivel: false, contaAnotacoes: undefined });
   loginView.hidden = false;
   document.title = 'FFCMApp | Acesso';
   aviso('login-feedback', mensagem, tom);
@@ -6204,6 +6204,7 @@ function aplicarSessao(atual: Sessao): void {
     financeiro: atual.usuario.perfil === 'financeiro',
     cadastro: podeCadastrar,
     revisaoAcesso: revisao,
+    contaAnotacoes: atual.usuario.id,
     perfil: atual.usuario.funcao
       ? funcoesConta[atual.usuario.funcao]
       : perfis[atual.usuario.perfil],
