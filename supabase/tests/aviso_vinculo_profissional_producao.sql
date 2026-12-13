@@ -99,14 +99,16 @@ begin
     end if;
   end loop;
 
+  -- Apenas a fixture de paciente, como nas demais provas do esquema restaurado.
+  set local session_replication_role = replica;
   insert into cadastro.paciente(id, nome_cifrado, criado_por_usuario_id) values(caso, envelope, admin);
-  -- Outro profissional tem vínculo histórico, sem o evento novo. Família e financeiro
-  -- têm vínculo de fixture para provar que vínculo isolado não libera o sino da equipe.
+  set local session_replication_role = origin;
+  -- Outro profissional tem vínculo histórico, sem o evento novo. O vínculo
+  -- familiar não libera o sino da equipe. Financeiro tem sua própria sessão.
   insert into cadastro.acesso_paciente(id, paciente_id, usuario_id, concedido_por_usuario_id,
     motivo_concessao_cifrado, projetar_aviso_vinculo)
   values (gen_random_uuid(), caso, outro, admin, envelope, false),
-    (acesso_familia, caso, familia, admin, envelope, true),
-    (gen_random_uuid(), caso, financeiro, admin, envelope, true);
+    (acesso_familia, caso, familia, admin, envelope, true);
 
   insert into operacao.barreira_concessao_acesso_profissional(ator_usuario_id, epoca, reserva_atual)
     values(admin, 1, reserva);
@@ -163,6 +165,12 @@ begin
     or not exists (select 1 from cadastro.tarefa_cuidado_versao where tarefa_id = caso and versao = 1)
     or (select count(*) from cadastro.aviso_leitura where chave_origem = chave) <> 1 then
     raise exception 'REPASSE_ALTERADO_OU_LEITURA_DUPLICADA_3A';
+  end if;
+  resposta := pg_temp.aviso_rpc(prof, sessao_prof, 'tarefa_cuidado_privado', 'api.ler_tarefas_cuidado',
+    jsonb_build_object('paciente_id', caso));
+  if resposta->>'ok' is distinct from 'true'
+    or not coalesce(resposta->'dados' @> jsonb_build_array(jsonb_build_object('tarefa_id', caso)), false) then
+    raise exception 'REPASSE_INACESSIVEL_NO_DESTINO_3A: %', resposta;
   end if;
 
   update identidade.configuracao_sistema c set valor = 'false'::jsonb where c.chave = 'ffcm.tarefas.ativas';

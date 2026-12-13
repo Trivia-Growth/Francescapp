@@ -8,10 +8,15 @@ declare
   projecao text := pg_get_functiondef('cadastro.avisos_pessoa(uuid)'::regprocedure);
   operacao text := pg_get_functiondef('operacao.avisos_privada(jsonb)'::regprocedure);
 begin
-  execute regexp_replace(
+  projecao := regexp_replace(
     regexp_replace(projecao, '\n  -- inicio origem_aviso_vinculo.*?-- fim origem_aviso_vinculo', ''),
     '\n      -- inicio destino_aviso_vinculo.*?-- fim destino_aviso_vinculo', ''
   );
+  if position('origem_aviso_vinculo' in projecao) > 0
+    or position('destino_aviso_vinculo' in projecao) > 0 then
+    raise exception 'REVERSAO_PROJECAO_AVISOS_DIVERGENTE';
+  end if;
+  execute projecao;
   execute replace(operacao, ', ' || quote_literal('vinculo_profissional'), '');
 end $$;
 
