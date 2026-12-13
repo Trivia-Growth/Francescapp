@@ -14,7 +14,7 @@ O produto SHALL oferecer anamnese de coordenação em seções, com preenchiment
 #### Scenario: Roteiro aplicável em caso novo
 
 - **WHEN** uma conta com edição abre a rota completa, inclusive quando a Anamnese está vazia
-- **THEN** a ficha SHALL mostrar os títulos das seções registradas e das perguntas aplicáveis do roteiro em ordem, com inclusão deliberada de cada sugestão
+- **THEN** a ficha SHALL mostrar os títulos das seções do roteiro com perguntas aplicáveis e das seções já registradas, inclusive quando estas estão sem campos e sem respostas, com inclusão deliberada de cada sugestão
 - **AND** abrir ou recolher seções SHALL manter rascunho e pendências e dispensar consultas adicionais e escrita.
 
 #### Scenario: Salvamento ou correção com seção recolhida

@@ -37,6 +37,7 @@ const caso = PACIENTE_IDS[0];
 const detalhe = `/api/pacientes/${caso}`;
 const anamnese = `${detalhe}/anamnese`;
 const anterior = 'RegistroFicticioSemEspacos'.repeat(12);
+const secaoVazia = { id: 'Seção registrada sem campos', camposEsperados: [], respostas: [] };
 const secoes = (valor: string, data = '2026-11-18') => [
   {
     id: 'Rotina',
@@ -91,6 +92,7 @@ async function preparar(
           ...secoes('Leitura em conjunto.'),
           ...(opcoes.composta
             ? [
+                secaoVazia,
                 {
                   id: 'Seção personalizada',
                   camposEsperados: ['Acordo da equipe'],
@@ -330,21 +332,58 @@ for (const largura of [390, 1440]) {
       expect(consultas).toHaveLength(feitas);
     });
 
-    test('revela erros e grava o rascunho de uma seção recolhida', async ({ page }) => {
-      await preparar(page, { composta: true });
+    test('preserva a seção vazia registrada sem criar outra ao abrir', async ({ page }) => {
+      const consultas = await preparar(page, { composta: true });
       const painel = page.locator('[data-secao=anamnese]');
       await expect(painel.locator('form details summary')).toHaveText([
         'Rotina',
         'História clínica',
         'Funcionalidade',
+        secaoVazia.id,
         'Seção personalizada',
       ]);
+      const registrada = painel.locator('details').filter({
+        has: page.locator('summary').filter({ hasText: secaoVazia.id }),
+      });
+      const vazio = registrada.getByText('Nenhuma pergunta registrada nesta seção.');
+      await expect(registrada.locator('summary')).toBeVisible();
+      await expect(painel.locator('form details[open]')).toHaveCount(0);
+      await expect(vazio).toBeHidden();
+      if (capturas) {
+        await registrada.scrollIntoViewIfNeeded();
+        await page.screenshot({
+          path: join(capturas, `preenchida-recolhida-${largura}.png`),
+          animations: 'disabled',
+        });
+      }
+      const feitas = consultas.length;
+      await abrir(registrada.locator('summary'));
+      await expect(vazio).toBeVisible();
+      await expect(registrada.locator('fieldset')).toHaveCount(0);
+      await expect(painel.getByText(/Seções com pendências/)).toHaveCount(0);
+      if (capturas)
+        await registrada.screenshot({
+          path: join(capturas, `registrada-vazia-${largura}.png`),
+          animations: 'disabled',
+        });
+      await painel.getByRole('textbox', { name: 'Outra seção' }).fill('Seção ainda não adicionada');
+      await expect(
+        painel.locator('summary').filter({ hasText: 'Seção ainda não adicionada' }),
+      ).toHaveCount(0);
+      expect(consultas).toHaveLength(feitas);
+    });
+
+    test('revela erros e grava alterações de duas seções em um PATCH', async ({ page }) => {
+      await preparar(page, { composta: true });
+      const painel = page.locator('[data-secao=anamnese]');
       const rotina = painel.locator('summary').filter({ hasText: /^Rotina$/ });
       const personalizada = painel.locator('summary').filter({ hasText: 'Seção personalizada' });
-      if (capturas)
-        await page.screenshot({ path: join(capturas, `preenchida-recolhida-${largura}.png`) });
       await abrir(rotina);
       await abrir(personalizada);
+      const respostaRotina = painel
+        .getByRole('group', { name: 'Rotina — Atividade preferida' })
+        .getByRole('textbox', { name: 'Resposta' });
+      await respostaRotina.fill('Nova rotina fictícia.');
       const grupo = painel.getByRole('group', { name: 'Seção personalizada — Acordo da equipe' });
       const resposta = grupo.getByRole('textbox', { name: 'Resposta' });
       const fonte = grupo.getByRole('textbox', { name: 'Fonte' });
@@ -360,12 +399,14 @@ for (const largura of [390, 1440]) {
       });
       await salvar.click();
       await expect(fonte).toBeFocused();
+      await expect(respostaRotina).toHaveValue('Nova rotina fictícia.');
       await expect(resposta).toHaveValue('Alteração fictícia mantida ao recolher.');
       expect(gravacoes).toHaveLength(0);
       await fonte.fill('Fonte fictícia corrigida');
       if (capturas)
         await page.screenshot({ path: join(capturas, `preenchida-aberta-${largura}.png`) });
       await abrir(personalizada);
+      await expect(resposta).toBeHidden();
       const gravar = page.waitForRequest(
         (req) => req.method() === 'PATCH' && new URL(req.url()).pathname === anamnese,
       );
@@ -373,7 +414,8 @@ for (const largura of [390, 1440]) {
       expect((await gravar).postDataJSON()).toMatchObject({
         versao_esperada: 2,
         secoes: [
-          ...secoes('Leitura em conjunto.'),
+          ...secoes('Nova rotina fictícia.'),
+          secaoVazia,
           {
             id: 'Seção personalizada',
             camposEsperados: ['Acordo da equipe'],
@@ -395,11 +437,14 @@ for (const largura of [390, 1440]) {
     });
 
     test('mostra somente a leitura administrativa autorizada', async ({ page }) => {
-      await preparar(page, { perfil: 'administrador' });
+      await preparar(page, { perfil: 'administrador', composta: true });
       const painel = page.locator('[data-secao=anamnese]');
-      await expect(painel.locator('form details summary')).toHaveText(['Rotina']);
+      await expect(painel.locator('form details summary')).toHaveText([
+        'Rotina',
+        'Seção personalizada',
+      ]);
       await expect(painel.getByText('Leitura em conjunto.')).toBeHidden();
-      await abrir(painel.locator('form details summary'));
+      await abrir(painel.locator('form details summary').first());
       await expect(painel.getByText('Leitura em conjunto.')).toBeVisible();
       await expect(painel.getByRole('heading', { name: 'Perguntas sugeridas' })).toHaveCount(0);
       await expect(painel.getByRole('button', { name: 'Salvar anamnese' })).toHaveCount(0);

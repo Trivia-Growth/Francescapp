@@ -776,8 +776,11 @@ export function TelaAnamnese({
         grupos.set(secao, novo);
         return novo;
       }
-      // O roteiro ordena as seções aplicáveis. As demais entram na ordem recebida.
-      if (podeEditar) for (const { secao } of sugestoes) grupo(secao);
+      // O roteiro vem primeiro. As demais seções registradas seguem a ordem recebida.
+      if (podeEditar) {
+        for (const { secao } of sugestoes) grupo(secao);
+        for (const { id } of secoes) grupo(id);
+      }
       for (const entrada of entradas) grupo(entrada.secao).perguntas.push(entrada);
       if (podeEditar)
         for (const sugestao of faltantes) grupo(sugestao.secao).disponiveis.push(sugestao);
@@ -826,6 +829,11 @@ export function TelaAnamnese({
                       {secao}
                     </summary>
                     <div className="grid min-w-0 gap-sistema-4 border-t border-sistema-divisor p-sistema-4 lateral:p-sistema-5">
+                      {!perguntas.length && !disponiveis.length ? (
+                        <p className="m-0 text-corpo text-sistema-texto-secundario">
+                          Nenhuma pergunta registrada nesta seção.
+                        </p>
+                      ) : null}
                       {perguntas.map((entrada) => desenharEntrada(entrada, podeEditar))}
                       {disponiveis.length ? (
                         <div className="grid min-w-0 gap-sistema-2">
