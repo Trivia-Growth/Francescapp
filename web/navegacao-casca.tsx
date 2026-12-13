@@ -772,6 +772,7 @@ export function NavegacaoCasca({
       financeiro: estado.financeiro || estado.areaAdministrativa === 'financeiro',
       instalacao: estado.rota === '#regras/instalar',
     }),
+    aoSair,
   );
 
   if (!estado.visivel) return null;
@@ -966,7 +967,12 @@ export function NavegacaoCasca({
   );
 
   const sair = (
-    <button type="button" id="logout" className="casca-menu" onClick={aoSair}>
+    <button
+      type="button"
+      id="logout"
+      className="casca-menu"
+      onClick={anotacoes?.pedirSaida ?? aoSair}
+    >
       <LogOut aria-hidden="true" size={18} /> Sair
     </button>
   );
@@ -974,6 +980,7 @@ export function NavegacaoCasca({
   return (
     <Dialog.Root open={gavetaVisivel} onOpenChange={definirAberta}>
       {anotacoes?.dialogo}
+      {anotacoes?.confirmacaoSaida}
       {createPortal(
         <header
           className="casca-topbar"
