@@ -1,5 +1,13 @@
 # Estado da importação da Agenda pessoal
 
+## Retomada pelo item 62
+
+O PR [#335](https://github.com/Trivia-Growth/Francescapp/pull/335) está ativo em `be126c4a`. As revisões, o selo e a Qualidade daquele candidato permanecem registrados no PR. O candidato local integra a main `8675660b`, preserva o SQL e move a migration para `20261219300000`, acima da main e dos lotes pendentes conhecidos. O conflito em `web/api.ts` foi resolvido mantendo os imports da Anamnese e da importação.
+
+A prova de bancada do espelho agora também verifica que a Administradora consulta o estado com o interruptor desligado e que a falta da concessão SET-only do D8 provoca indisponibilidade até sua restauração na pilha fictícia. Próximo passo na janela da Home: selo local, ensaio da migration sobre a referência e provas Edge dos dois sentidos com o Google simulado. Publicação, configuração remota e homologação externa aguardam autorização própria.
+
+## Evidências registradas durante o desenvolvimento do #335
+
 Base `fface68b7017`, worktree exclusiva `/home/lucas/worktrees/importacao-agenda-pessoal` na VM e PR [#335](https://github.com/Trivia-Growth/Francescapp/pull/335) em draft. Item 42 e1737/e1798/e1806 fecha titular exclusivo, calendário pessoal primário e ausência de caso. Escopo OAuth de leitura dos eventos de calendários próprios, com consulta fixa ao primário e cadastro futuro de cliente OAuth próprio.
 
 - 1.1 concluída. OpenSpec estrito passou e o desenho inicial está publicado.

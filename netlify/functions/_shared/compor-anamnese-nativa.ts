@@ -1,3 +1,4 @@
+import { listaConfigurada } from './configuracao-servidor.ts';
 import type { ConexaoCofrePostgres } from '../../../supabase/functions/_shared/cofre-vault-postgres.ts';
 import type { FonteDeConfiguracao } from '../../../supabase/functions/_shared/configuracao.ts';
 import type { ReferenciasCifraCofre } from '../../../supabase/functions/_shared/cofre-vault.ts';
@@ -92,6 +93,7 @@ export async function comporAnamneseNativa(
         metadados: (requestId) =>
           metadadosAtestadoNativo(dependencias.keyIdAtestado, requestId, Date.now()),
         cifra: cofre.cifra,
+        lerRoteiro: () => listaConfigurada(dependencias.pool, 'ffcm.anamnese.roteiro', []),
         idempotencia: criarIdempotenciaNativa(cofre.cifra),
         atestador: cofre.atestador,
         executar: (_request, transporte) => {

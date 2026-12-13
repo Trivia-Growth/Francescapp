@@ -4,7 +4,7 @@ set -eu
 projeto=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$projeto"
 maxima=$(cat supabase/referencia/producao/versao-maxima.txt)
-# supabase/migrations/20261218100100_agenda_google_importacao.sql
+# supabase/migrations/20261219300000_agenda_google_importacao.sql
 # shellcheck disable=SC2046
 set -- $(ls supabase/migrations/*.sql | awk -F/ -v m="$maxima" 'substr($NF,1,14) > m') \
   supabase/tests/agenda_importacao_producao.sql

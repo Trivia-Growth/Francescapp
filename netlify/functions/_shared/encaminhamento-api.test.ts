@@ -225,6 +225,41 @@ it('preserva os cabeçalhos de /api/* declarados em netlify.toml (2.2)', () => {
   expect(api?.values).toEqual(cabecalhosApiDeclarados);
 });
 
+it('aplica no-referrer no formulário sem alterar os cabeçalhos das outras rotas', () => {
+  const { headers } = toml.parse(ler('netlify.toml')) as {
+    headers: Array<{ for: string; values: Record<string, string> }>;
+  };
+  const normalizar = (valores: Readonly<Record<string, string>>) =>
+    Object.fromEntries(Object.entries(valores).map(([nome, valor]) => [nome.toLowerCase(), valor]));
+  // Netlify Dev combina as regras correspondentes na ordem declarada. Em produção, a regra
+  // global que vinha depois do formulário venceu o Referrer-Policy específico.
+  const cabecalhos = (caminho: string) =>
+    Object.assign(
+      {},
+      ...headers
+        .filter(({ for: padrao }) =>
+          padrao.endsWith('*') ? caminho.startsWith(padrao.slice(0, -1)) : caminho === padrao,
+        )
+        .map(({ values }) => normalizar(values)),
+    );
+
+  for (const caminho of ['/pre-anamnese/', '/pre-anamnese/index.html']) {
+    expect(cabecalhos(caminho), caminho).toMatchObject({
+      'cache-control': 'no-store',
+      'content-security-policy': "frame-ancestors 'none'",
+      'referrer-policy': 'no-referrer',
+      'x-frame-options': 'DENY',
+    });
+  }
+  expect(cabecalhos('/')).toMatchObject({
+    'cache-control': 'no-cache',
+    'referrer-policy': 'strict-origin-when-cross-origin',
+  });
+  expect(cabecalhos('/api/anamnese/pre-anamnese')).toMatchObject(
+    normalizar(cabecalhosApiDeclarados),
+  );
+});
+
 it('as variáveis de assinatura exigidas ficam abaixo do teto da produção', () => {
   // 05/12/2026: a criação do deploy de produção falhou com 500 com 356 variáveis de assinatura
   // no site e voltou com 211. Uma variável por função + prefixo, compartilhada pelas regras.

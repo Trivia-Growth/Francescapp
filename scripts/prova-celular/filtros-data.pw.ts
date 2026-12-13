@@ -409,3 +409,145 @@ test('Cadastro mantém a ação à vista e sem rolagem horizontal a 320 px', asy
   await expect(dialogo).toBeHidden();
   await expect(abrir).toBeFocused();
 });
+
+test.describe('Modal Novo caso', () => {
+  test.use({ hasTouch: true, locale: 'pt-BR' });
+
+  for (const { largura, altura, repasse } of [
+    { largura: 390, altura: 844, repasse: false },
+    { largura: 1440, altura: 900, repasse: true },
+  ]) {
+    test(`mostra a continuidade e envia o cadastro a ${largura} px`, async ({ page }) => {
+      const pessoa = concessoesEquipe.itens[0];
+      const cm = {
+        operacao_id: pessoa.id,
+        usuario_id: pessoa.usuario_id,
+        nome: 'Ana fictícia',
+        email: pessoa.email,
+        funcao: 'case_manager',
+        metodo: 'google_workspace',
+        estado: 'ativo',
+        criado_em: '2026-10-01T12:00:00Z',
+        criado_por_usuario_id: sessaoAdministrador.usuario.id,
+      };
+      await page.route('**/api/acessos', (rota) =>
+        rota.fulfill({ json: envelope({ itens: [cm], proximo_cursor: null }) }),
+      );
+      await page.route('**/api/pacientes', (rota) =>
+        rota.request().method() === 'POST'
+          ? rota.fulfill({
+              json: envelope({
+                id: caso,
+                nome: 'Paciente fictício',
+                nome_preferencia: 'Fictício',
+                data_nascimento: '2000-01-31',
+                contatos: [],
+                versao: 1,
+              }),
+            })
+          : rota.fallback(),
+      );
+      await page.setViewportSize({ width: largura, height: altura });
+      await page.goto(`${origem}/#carteira`);
+      const dialogo = page.getByRole('dialog', { name: 'Novo caso' });
+      const cadastrar = dialogo.getByRole('button', { name: 'Cadastrar caso' });
+      const abrirModal = async () => {
+        await page.locator('#lista-view').getByRole('button', { name: 'Novo caso' }).click();
+        await dialogo.getByRole('button', { name: 'Continuar', exact: true }).click();
+        await expect(cadastrar).toBeEnabled();
+      };
+      await abrirModal();
+      const fase = process.env.FFCM_MODAL_CAPTURA_FASE;
+      const pasta = process.env.FFCM_MODAL_CAPTURAS;
+      const caixa = dialogo.getByRole('checkbox', { name: /Conceder acesso a este novo caso/ });
+      const rotulo = dialogo.locator('label[for="cadastro-guia-acesso"]');
+      const etapas = dialogo.getByRole('list', { name: 'Etapas do novo caso' });
+      const atual = etapas.locator('[aria-current="step"]');
+      const nome = dialogo.locator('#patient-name');
+      if (pasta && fase) {
+        await page.evaluate(() => document.fonts.ready);
+        await dialogo.screenshot({ path: resolve(pasta, `${fase}-modal-${largura}.png`) });
+      }
+      if (fase !== 'antes') {
+        await expect(atual).toContainText('Identificação');
+        await expect(etapas.locator('small')).toHaveText(['Atual', 'Próxima', 'Próxima']);
+        await cadastrar.click();
+        await expect(nome).toBeFocused();
+        await expect(dialogo.getByText('Informe o nome com até 200 caracteres.')).toBeVisible();
+        await page.reload();
+        await abrirModal();
+      }
+      await nome.fill('Paciente fictício');
+      await dialogo.locator('#preferred-name').fill('Fictício');
+      await dialogo.locator('#birth-date-texto').fill('31/01/2000');
+      if (fase !== 'antes') await expect(atual).toContainText('Contato');
+      await dialogo.locator('#contact-value-1').fill('contato@exemplo.test');
+      if (fase !== 'antes') await expect(atual).toContainText('Acompanhamento');
+
+      const selecionar = async (id: string, valor: string) => {
+        await dialogo
+          .locator(`[data-aprimorada=selecao]:has(> #${id})`)
+          .getByRole('combobox')
+          .click();
+        await dialogo.locator(`[role="option"][data-valor="${valor}"]`).click();
+      };
+      await selecionar('case-status', 'ativo');
+      await selecionar('case-manager', String(pessoa.usuario_id));
+      await rotulo.scrollIntoViewIfNeeded();
+      if (pasta && fase) {
+        await dialogo.screenshot({ path: resolve(pasta, `${fase}-repasse-${largura}.png`) });
+        await rotulo.screenshot({ path: resolve(pasta, `${fase}-checkbox-${largura}.png`) });
+      }
+      if (fase === 'antes') return;
+
+      await expect(etapas.locator('small')).toHaveText(['Preenchida', 'Preenchida', 'Preenchida']);
+      await expect(caixa).toHaveCSS('width', '20px');
+      await expect(caixa).toHaveCSS('height', '20px');
+      expect(
+        await rotulo.evaluate((no) => no.getBoundingClientRect().height),
+      ).toBeGreaterThanOrEqual(44);
+      const fechar = dialogo.getByRole('button', { name: 'Fechar' });
+      expect(
+        await fechar.evaluate((no) => no.getBoundingClientRect().height),
+      ).toBeGreaterThanOrEqual(44);
+
+      if (repasse) {
+        await caixa.focus();
+        await page.keyboard.press('Space');
+      } else {
+        await rotulo.getByText(/Conceder acesso/).tap();
+      }
+      await expect(caixa).toBeChecked();
+      await expect(atual).toContainText('Acompanhamento');
+      const prazo = dialogo.getByLabel('Prazo para completar o cadastro');
+      await expect(prazo).toBeVisible();
+      await expect(dialogo.getByText('Continuar cadastro', { exact: true })).toBeVisible();
+      if (pasta && fase) {
+        await dialogo.getByText('Continuar cadastro', { exact: true }).scrollIntoViewIfNeeded();
+        await dialogo.screenshot({ path: resolve(pasta, `${fase}-prazo-${largura}.png`) });
+      }
+      if (repasse) {
+        await selecionar('case-manager', String(cm.usuario_id));
+        await prazo.fill('2026-10-20');
+      } else {
+        await rotulo.getByText(/Conceder acesso/).tap();
+        await expect(prazo).toBeHidden();
+        await selecionar('case-manager', String(pessoa.usuario_id));
+      }
+      await expect(etapas.locator('small')).toHaveText(['Preenchida', 'Preenchida', 'Preenchida']);
+      const pedido = page.waitForRequest(
+        (req) => new URL(req.url()).pathname === '/api/pacientes' && req.method() === 'POST',
+      );
+      await cadastrar.click();
+      const { entrada } = (await pedido).postDataJSON();
+      expect(entrada.cadastro_guiado).toEqual(
+        repasse ? { conceder_acesso: true, prazo: '2026-10-20' } : undefined,
+      );
+      await expect(dialogo).toBeHidden();
+      await expect(page.locator('#workspace-feedback')).toContainText(
+        repasse ? /tarefa foi enviada ao CM/ : /Caso cadastrado\./,
+      );
+      if (repasse) await expect(page).toHaveURL(/\/visao$/);
+    });
+  }
+});

@@ -115,7 +115,7 @@ it('compartilha o resumo em voo entre Seu dia e a carteira e repete só o agrega
 
   irPara('#carteira');
   await vi.waitFor(() =>
-    expect(casos.getByRole('button', { name: /Pessoa fictícia/ })).toBeDefined(),
+    expect(casos.getByRole('button', { name: 'Abrir ficha de Pessoa fictícia' })).toBeDefined(),
   );
   expect(responderResumo).toHaveLength(1);
   expect(leiturasPaciente.every((caminho) => caminho === '/api/pacientes')).toBe(true);
@@ -123,7 +123,7 @@ it('compartilha o resumo em voo entre Seu dia e a carteira e repete só o agrega
 
   const region = within(casos.getByRole('region', { name: 'Casos disponíveis para sua conta' }));
   await vi.waitFor(() => expect(region.getByRole('alert')).toBeDefined());
-  expect(casos.getByRole('button', { name: /Pessoa fictícia/ })).toBeDefined();
+  expect(casos.getByRole('button', { name: 'Abrir ficha de Pessoa fictícia' })).toBeDefined();
   const antesDaTentativa = leiturasPaciente.length;
   region.getByRole('button', { name: 'Tentar novamente' }).click();
   await vi.waitFor(() => expect(responderResumo).toHaveLength(2));
@@ -248,7 +248,7 @@ it('reconsulta na segunda do aparelho e aceita o domingo do servidor sem Date', 
   const casos = within(document.getElementById('lista-view') as HTMLElement);
   await vi.waitFor(() => expect(casos.getByText('3')).toBeDefined());
   await vi.waitFor(() =>
-    expect(casos.getByRole('button', { name: /Pessoa fictícia/ })).toBeDefined(),
+    expect(casos.getByRole('button', { name: 'Abrir ficha de Pessoa fictícia' })).toBeDefined(),
   );
   const pedidosAntesDaVirada = [...pedidos];
 
@@ -329,7 +329,7 @@ it('reconcilia a semana sem Date e cancela a próxima verificação ao sair do p
   const casos = within(document.getElementById('lista-view') as HTMLElement);
   await vi.waitFor(() => expect(casos.getByText('3')).toBeDefined());
   await vi.waitFor(() =>
-    expect(casos.getByRole('button', { name: /Pessoa fictícia/ })).toBeDefined(),
+    expect(casos.getByRole('button', { name: 'Abrir ficha de Pessoa fictícia' })).toBeDefined(),
   );
   const pedidosIniciais = [...pedidos];
 
@@ -404,7 +404,7 @@ it('renova o período pela segunda-feira do servidor com o relógio do aparelho 
   await vi.advanceTimersByTimeAsync(2_000);
   await vi.waitFor(() => expect(responderResumo).toHaveLength(2));
   expect(casos.queryByText('3')).toBeNull();
-  expect(casos.getByRole('button', { name: /Pessoa fictícia/ })).toBeDefined();
+  expect(casos.getByRole('button', { name: 'Abrir ficha de Pessoa fictícia' })).toBeDefined();
   responderResumo[1]?.(resumoComData(resumoDaSemanaSeguinte, '2026-12-07T03:00:00Z'));
   await vi.waitFor(() => expect(casos.getByText('0')).toBeDefined());
   await vi.advanceTimersByTimeAsync(300_000);
