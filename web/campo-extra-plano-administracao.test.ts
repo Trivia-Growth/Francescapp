@@ -102,6 +102,43 @@ it('cria campo global e indica aprovador selecionado pelo nome', async () => {
   );
 });
 
+it('identifica aprovadores pelo nome disponível ou pelo e-mail literal', async () => {
+  const raiz = document.createElement('div');
+  const api = servico();
+  const outro = 'a0000000-0000-4000-8000-000000000002';
+  const email = 'agenda+plantao@exemplo.test';
+  api.consultarAprovadores.mockResolvedValue([
+    { usuario_id: id, ativo: true, versao: 1 },
+    { usuario_id: outro, ativo: true, versao: 1 },
+  ]);
+  montarAdministracaoPlano(raiz, api, vi.fn(), async () => [
+    {
+      usuario_id: id,
+      rotulo: 'Agenda Plantao · Profissional',
+      email,
+      perfil: 'profissional',
+      ativo: true,
+    },
+    { usuario_id: outro, rotulo: 'Ângela Fictícia', ativo: true },
+  ]);
+
+  await vi.waitFor(() => expect(raiz.textContent).toContain('Catálogo e aprovadores atualizados'));
+  abrirAba(raiz, 'Aprovadores');
+
+  await vi.waitFor(() => {
+    expect(raiz.querySelector(`select option[value="${id}"]`)?.textContent).toBe(
+      `${email} · Profissional`,
+    );
+    expect(raiz.querySelector(`select option[value="${outro}"]`)?.textContent).toBe(
+      'Ângela Fictícia',
+    );
+    expect(Array.from(raiz.querySelectorAll('li span'), (item) => item.textContent)).toEqual(
+      expect.arrayContaining([`${email} · Profissional`, 'Ângela Fictícia']),
+    );
+    expect(raiz.textContent).not.toContain('Agenda Plantao');
+  });
+});
+
 /* O ganho que o solicitante pediu em 24/11/2026: *"clicando nas abas um loading para
  * montar a página, horrível"*. Trocar de aba não pode remontar a tela nem refazer a
  * consulta — os dois assuntos leem os mesmos dados já carregados. A prova é a IDENTIDADE
@@ -115,7 +152,7 @@ it('trocar de aba preserva a moldura e não refaz a consulta', async () => {
   await vi.waitFor(() => expect(raiz.textContent).toContain('Catálogo e aprovadores atualizados'));
   const titulo = raiz.querySelector('h2');
   const faixa = raiz.querySelector('[role="tablist"]');
-  expect(titulo?.textContent).toBe('Plano de cuidado — administração');
+  expect(titulo?.textContent).toBe('Campos do plano de cuidado');
   const consultas = api.consultarCatalogo.mock.calls.length;
 
   abrirAba(raiz, 'Aprovadores');
@@ -180,9 +217,7 @@ it('timeout seguido de lista anterior ao commit repete mesmo campo e chave sem c
       (item) => item.textContent === 'Repetir exatamente o envio conferido',
     )?.disabled,
   ).toBe(true);
-  [...raiz.querySelectorAll('button')]
-    .find((item) => item.textContent === 'Atualizar catálogo e aprovadores')
-    ?.click();
+  [...raiz.querySelectorAll('button')].find((item) => item.textContent === 'Atualizar')?.click();
   await vi.waitFor(() =>
     expect(
       [...raiz.querySelectorAll('button')].find(

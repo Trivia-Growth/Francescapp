@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
-import { fireEvent } from '@testing-library/dom';
+import { fireEvent, within } from '@testing-library/dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { montarCascaParaTeste } from './teste-casca.js';
 import { FalhaApi } from './api.ts';
@@ -413,9 +413,9 @@ describe('quem alcança o registro de acessos', () => {
     window.history.pushState(null, '', '#administracao/auditoria');
     window.dispatchEvent(new PopStateEvent('popstate'));
     await vi.waitFor(() =>
-      expect(document.getElementById('administracao-conteudo')?.textContent).toContain(
-        'Registro de acessos e alterações',
-      ),
+      expect(
+        within(document.body).queryByRole('heading', { name: 'Histórico de ações', exact: true }),
+      ).not.toBeNull(),
     );
     await vi.waitFor(() => expect(caminhos).toContain('/api/admin/auditoria'));
   });
@@ -428,9 +428,9 @@ describe('quem alcança o registro de acessos', () => {
     window.dispatchEvent(new PopStateEvent('popstate'));
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(document.querySelector('a[href="#administracao/auditoria"]')).toBeNull();
-    expect(document.getElementById('administracao-conteudo')?.textContent).not.toContain(
-      'Registro de acessos e alterações',
-    );
+    expect(
+      within(document.body).queryByRole('heading', { name: 'Histórico de ações', exact: true }),
+    ).toBeNull();
     expect(caminhos).not.toContain('/api/admin/auditoria');
   });
 });

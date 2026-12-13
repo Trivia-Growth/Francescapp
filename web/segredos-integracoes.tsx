@@ -166,7 +166,7 @@ export function TelaSegredosIntegracoes({
   return (
     <>
       <MolduraTela
-        titulo="Credenciais das integrações"
+        titulo="Integrações"
         explicacao="Cadastre as credenciais para preparar as integrações. Os valores enviados não podem ser consultados aqui. Substituir preserva a versão anterior. Cadastrado não significa conexão confirmada com o serviço."
         acao={
           <Botao disabled={atual.carregando || atual.gravando} aoAtivar={() => void carregar()}>

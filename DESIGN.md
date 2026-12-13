@@ -17,7 +17,8 @@ colors:
   ouro-fosco: "#b49a61"
   dourado-selecao: "#7d6634"
   divisor: "#e7e1d7"
-  contorno: "#908372"
+  contorno: "#928674"
+  rotulo: "#4b4a42"
   foco: "#6e5525"
   erro: "#903a30"
   fundo-erro: "#f6ece9"
@@ -32,41 +33,59 @@ colors:
 typography:
   pagina:
     fontFamily: '"Cormorant Garamond", Georgia, serif'
-    fontSize: "2rem"
-    fontSizeDesktop: "2.25rem"
-    fontWeight: 600
-    lineHeight: "2.25rem"
-    lineHeightDesktop: "2.5rem"
+    fontSize: "1.75rem"
+    fontSizeDesktop: "2rem"
+    fontWeight: 500
+    lineHeight: "2.125rem"
+    lineHeightDesktop: "2.375rem"
+    letterSpacing: "-0.01em"
   secao:
     fontFamily: '"Cormorant Garamond", Georgia, serif'
-    fontSize: "1.5rem"
-    fontWeight: 600
+    fontSize: "1.375rem"
+    fontWeight: 500
     lineHeight: "1.75rem"
   item:
     fontFamily: '"DM Sans", Arial, sans-serif'
-    fontSize: "1.125rem"
-    fontWeight: 600
+    fontSize: "1rem"
+    fontSizeDesktop: "0.9375rem"
+    fontWeight: 500
     lineHeight: "1.5rem"
+    lineHeightDesktop: "1.375rem"
   corpo:
     fontFamily: '"DM Sans", Arial, sans-serif'
     fontSize: "1rem"
+    fontSizeDesktop: "0.9375rem"
     fontWeight: 400
-    lineHeight: "1.375rem"
+    lineHeight: "1.5rem"
+    lineHeightDesktop: "1.4375rem"
   controle:
-    fontFamily: '"DM Sans", Arial, sans-serif'
-    fontSize: "0.875rem"
-    fontWeight: 600
-    lineHeight: "1.25rem"
-  meta:
     fontFamily: '"DM Sans", Arial, sans-serif'
     fontSize: "0.875rem"
     fontWeight: 500
     lineHeight: "1.25rem"
+  rotulo:
+    fontFamily: '"DM Sans", Arial, sans-serif'
+    fontSize: "0.875rem"
+    fontSizeDesktop: "0.84375rem"
+    fontWeight: 500
+    lineHeight: "1.25rem"
+    lineHeightDesktop: "1.1875rem"
+  meta:
+    fontFamily: '"DM Sans", Arial, sans-serif'
+    fontSize: "0.8125rem"
+    fontWeight: 400
+    lineHeight: "1.1875rem"
+  sobrescrito:
+    fontFamily: '"DM Sans", Arial, sans-serif'
+    fontSize: "0.6875rem"
+    fontWeight: 500
+    lineHeight: "1rem"
+    letterSpacing: "0.1em"
 rounded:
   pilula: "999px"
-  botao: "9px"
-  controle: "10px"
-  superficie: "14px"
+  botao: "8px"
+  controle: "8px"
+  superficie: "12px"
   dialogo: "16px"
 spacing:
   "1": "4px"
@@ -88,9 +107,9 @@ icons:
   base: "16px"
   navegacao: "20px"
 shadows:
-  cartao: "0 2px 8px rgb(45 39 25 / 6%)"
+  cartao: "0 1px 2px rgb(45 39 25 / 4%)"
   menu: "0 12px 28px rgb(45 39 25 / 16%)"
-  dialogo: "0 18px 48px rgb(45 39 25 / 20%)"
+  dialogo: "0 12px 32px rgb(45 39 25 / 14%)"
 motion:
   estado: "160ms"
   troca: "180ms"
@@ -192,10 +211,20 @@ DM Sans, com Arial de reserva, é usada em valores operacionais, nomes em listas
 rótulos e comandos. As duas famílias são servidas localmente em WOFF2 latino, com pesos
 variáveis de 400 a 700 e `font-display: swap`.
 
-A escala do tema usa títulos de página de 32 a 36 px, seção de 24 px, item de 18 px,
-corpo de 16 px, controle de 14 px e metadado de 14 px na base de 16 px. A saudação da Home
-usa 36–42 px em área ampla e 32 px quando o contêiner tem até 520 px. Os campos em que se
-digita no celular devem manter 16 px para evitar zoom automático ao focar.
+A escala tem oito degraus. Use página, seção, item, corpo, controle, rótulo, meta e
+sobrescrito, em ordem decrescente. O sobrescrito usa 11/16 px para grupos em
+maiúsculas espaçadas, 12/16 px para cabeçalhos de tabela e 12/18 px para selos.
+Na base de 16 px, a partir de 1024 px o título editorial de página tem 32 px e o
+corpo tem 15 px. Em tela estreita, são 28 e 16 px. Campos de digitação no toque
+mantêm 16 px para evitar zoom automático no foco.
+
+Use peso 400 para leitura e apoio e 500 para títulos, rótulos, ações e seleção.
+A escala reserva 600 ao contador de avisos, título de erro bloqueante e total financeiro.
+Durante a adoção pelos componentes, as utilitárias legadas de peso alto renderizam em 600.
+Títulos com foco programático anunciam a página sem anel. Controles interativos
+mantêm anel visível na navegação por teclado.
+
+Componentes e telas adotam a escala conforme o recorte da mudança. [Decisão do refinamento](openspec/changes/refinamento-visual-delicadeza/design.md)
 
 ## Espaçamento e navegação
 
@@ -211,7 +240,7 @@ de foco. [Casca](web/estilos/casca.css) · [Navegação](web/navegacao-casca.tsx
 
 ## Superfícies
 
-A primitiva `Superficie` usa papel, borda de 1 px, raio de 14 px e 20 px de recuo no corpo.
+A primitiva `Superficie` usa papel, borda de 1 px, raio de 12 px e 20 px de recuo no corpo.
 A variante plana serve a conteúdo dentro de um painel com moldura. Em Home e Casos, os
 painéis recebem raio de 16 px e sombra curta e quente. A saudação usa fundo oliva. A entrada
 pública também usa papel, borda e sombra curta, com raio de 16 px. Menus e diálogos contam
@@ -222,8 +251,8 @@ com sombras próprias. [Primitiva](web/componentes/ui/superficie.tsx) · [Home e
 ### Botão
 
 Use uma ação principal por região. O botão compartilhado usa altura mínima de 44 px,
-raio de 9 px, recuo horizontal de
-16 px, intervalo de 8 px entre ícone e rótulo e texto de 14 px com peso 600. O principal
+raio de 8 px, recuo horizontal de
+16 px, intervalo de 8 px entre ícone e rótulo e texto de 14 px com peso 500. O principal
 é oliva com texto marfim, o secundário usa papel e contorno e o discreto usa fundo
 transparente com texto de ação. Use o peso perigo em ação explicitamente destrutiva.
 ‘Salvando…’ conserva a largura e o foco. `aria-disabled` sinaliza e bloqueia o acionamento.
@@ -231,7 +260,7 @@ transparente com texto de ação. Use o peso perigo em ação explicitamente des
 ### Campo, área de texto e seleção
 
 A moldura reúne rótulo persistente, marca de obrigatoriedade quando aplicável, dica e erro.
-Campo de linha única usa altura mínima de 44 px e raio de 10 px. A área de texto compartilha
+Campo de linha única usa altura mínima de 44 px e raio de 8 px. A área de texto compartilha
 o raio, com mínimo de 120 px e expansão vertical. A marca no rótulo compõe o nome acessível.
 A dica e o erro são associados ao controle, e a borda de erro acompanha a mensagem.
 No toque, o campo, a seleção nativa e a busca da seleção usam o mesmo token de corpo com tamanho de 16 px.
@@ -255,7 +284,8 @@ e os demais continuam legíveis.
 
 ### Abas
 
-A seleção tem traço de 3 px em oliva institucional e peso 700. Use setas, Home e End para
+A seleção usa traço de 3 px em oliva institucional. A escala de abas usa peso 400 em
+repouso e 500 na seleção, conforme a adoção pelos componentes. Use setas, Home e End para
 navegar. Só a aba ativa entra na tabulação. A troca de aba preserva a página montada.
 
 ### Estados e movimento
