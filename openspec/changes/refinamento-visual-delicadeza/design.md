@@ -20,7 +20,7 @@ A direção aprovada em 13/12/2026 preserva a paleta quente e as famílias tipog
 | Meta | DM Sans 13/19, 400 | DM Sans 13/19, 400 |
 | Sobrescrito | Grupo 11/16, cabeçalho 12/16, selo 12/18, todos em 500 | Mesmas medidas |
 
-Medidas em px na base de 16 px, implementadas em rem. Peso 400 para leitura e apoio, 500 para nomear. Peso 600 reservado a contador de avisos, título de erro bloqueante e totais financeiros. Pesos 700 e superiores saem da escala; as declarações específicas de tela passam pelas próximas fatias.
+Medidas em px na base de 16 px, implementadas em rem. Peso 400 para leitura e apoio, 500 para nomear. Peso 600 reservado a contador de avisos, título de erro bloqueante e totais financeiros. Pesos 700 e superiores saem da escala. As declarações específicas de tela passam pelas próximas fatias.
 
 Raios de 8 px em controles, 12 px em superfícies e 16 px em diálogos. Sombra curta de 4% para cartão acionável e sombra de 14% para diálogo. O título segue recebendo foco programático para anunciar a página. Links e controles conservam indicação de foco no teclado.
 

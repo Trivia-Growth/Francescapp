@@ -16,4 +16,4 @@ A revisão de 13/12/2026 mostrou que 63% do texto em DM Sans usa peso 600 ou mai
 
 ## Impact
 
-CSS de fundamentos compartilhados, tema e regras globais; contrato visual, DESIGN.md e régua Playwright. Verificar também os fundamentos nas páginas públicas de convite.
+CSS de fundamentos compartilhados, tema e regras globais, contrato visual, DESIGN.md e régua Playwright. Verificar também os fundamentos nas páginas públicas de convite.
