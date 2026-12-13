@@ -90,6 +90,9 @@ async function cifrar(paciente_id: string, objetivo_id: string, registro_id: str
 }
 banco(`
   begin;
+  insert into identidade.configuracao_sistema (id,chave,valor,tipo,rotulo,exposicao)
+    values (gen_random_uuid(),'ffcm.plano.ativo','true','booleano','Plano fictício','servidor')
+    on conflict (chave) do update set valor = excluded.valor;
   update identidade.configuracao_sistema set valor = 'true'
     where chave in ('ffcm.plano.ativo', 'ffcm.portal_familia.ativo', 'ffcm.campo_extra_plano.ativo',
       'ffcm.plano.aprovacao_objetivo_ativa', 'ffcm.pacientes.ativo');
