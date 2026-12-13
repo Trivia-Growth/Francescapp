@@ -21,6 +21,7 @@ async function preparar(page: Page, baseURL: string | undefined) {
   if (!baseURL) throw new Error('Servidor local obrigatório.');
   let atual = sessaoAdministrador;
   let espera: Promise<void> | undefined;
+  let aguardarFoto: { liberar: Promise<void>; encerrar: () => void } | undefined;
   let falharEnvio = false;
   const fotos = new Map<string, FotoPerfil>();
   const pedidos: string[] = [];
@@ -54,7 +55,18 @@ async function preparar(page: Page, baseURL: string | undefined) {
           return rota.abort();
         }
       }
-      return rota.fulfill({ json: envelope(fotos.get(chave) ?? { revisao: null, foto: null }) });
+      const foto = fotos.get(chave) ?? { revisao: null, foto: null };
+      if (rota.request().method() === 'GET' && aguardarFoto) {
+        const esperaDaFoto = aguardarFoto;
+        aguardarFoto = undefined;
+        await esperaDaFoto.liberar;
+        try {
+          return await rota.fulfill({ json: envelope(foto) });
+        } finally {
+          esperaDaFoto.encerrar();
+        }
+      }
+      return rota.fulfill({ json: envelope(foto) });
     }
     if (caminho === '/api/tour')
       return rota.fulfill({
@@ -95,6 +107,18 @@ async function preparar(page: Page, baseURL: string | undefined) {
     operacoes,
     perderResposta() {
       falharEnvio = true;
+    },
+    atrasarLeituraDaFoto() {
+      let liberar = () => {};
+      let encerrar = () => {};
+      const espera = new Promise<void>((resolver) => {
+        liberar = resolver;
+      });
+      const encerrada = new Promise<void>((resolver) => {
+        encerrar = resolver;
+      });
+      aguardarFoto = { liberar: espera, encerrar };
+      return { liberar, encerrada };
     },
     suspenderParaOutraConta() {
       let liberar = () => {};
@@ -145,6 +169,7 @@ test('1440 · foto própria opcional, envio, troca, retry, recarga e remoção',
   baseURL,
 }, prova) => {
   await page.setViewportSize({ width: 1440, height: 900 });
+  await page.clock.install();
   const api = await preparar(page, baseURL);
   await page.goto('/web/index.html#regras');
   await expect(page.getByRole('heading', { name: 'Canais de retorno' })).toBeVisible();
@@ -165,6 +190,17 @@ test('1440 · foto própria opcional, envio, troca, retry, recarga e remoção',
   api.perderResposta();
   await modal.getByRole('button', { name: 'Salvar foto' }).press('Enter');
   await expect(modal.getByText(/Não foi possível confirmar/)).toBeVisible();
+  const rechecagem = api.atrasarLeituraDaFoto();
+  try {
+    await page.clock.runFor(60_000);
+    await expect(modal.getByText('Conferindo acesso à foto…')).toBeVisible();
+    await expect(modal.locator('img')).toHaveCount(0);
+    await expect(modal.getByRole('button', { name: 'Tentar novamente' })).toBeDisabled();
+    await expect.poll(() => api.pedidos.length).toBe(3);
+  } finally {
+    rechecagem.liberar();
+  }
+  await expect(modal.getByRole('button', { name: 'Tentar novamente' })).toBeEnabled();
   await modal.getByRole('button', { name: 'Tentar novamente' }).press('Enter');
   await expect(modal.getByText('Foto salva.')).toBeVisible();
   expect(new Set(api.operacoes).size).toBe(1);
@@ -229,6 +265,7 @@ test('a sessão pendente desmonta o retrato e a nova conta começa sem foto', as
   page,
   baseURL,
 }) => {
+  await page.clock.install();
   const api = await preparar(page, baseURL);
   await page.goto('/web/index.html#regras');
   await expect(page.getByRole('heading', { name: 'Canais de retorno' })).toBeVisible();
@@ -240,6 +277,14 @@ test('a sessão pendente desmonta o retrato e a nova conta começa sem foto', as
   await escolherFoto(page, modal, '#227766');
   await modal.getByRole('button', { name: 'Salvar foto' }).click();
   await expect(modal.locator('img')).toBeVisible();
+  const leituraAntiga = api.atrasarLeituraDaFoto();
+  await page.clock.runFor(60_000);
+  await expect(modal.getByText('Conferindo acesso à foto…')).toBeVisible();
+  await expect(modal.locator('img')).toHaveCount(0);
+  await expect.poll(() => api.pedidos.length).toBe(3);
+  const cancelamento = page.waitForEvent('requestfailed', {
+    predicate: (pedido) => new URL(pedido.url()).pathname === daConta && pedido.method() === 'GET',
+  });
   await suspender(page, true);
   const liberar = api.suspenderParaOutraConta();
   await suspender(page, false);
@@ -257,5 +302,8 @@ test('a sessão pendente desmonta o retrato e a nova conta começa sem foto', as
   await conta.click();
   await abrir.click();
   await expect(modal.getByText('Sem foto.')).toBeVisible();
+  leituraAntiga.liberar();
+  await leituraAntiga.encerrada;
+  expect((await cancelamento).failure()).not.toBeNull();
   await expect(modal.locator('img')).toHaveCount(0);
 });

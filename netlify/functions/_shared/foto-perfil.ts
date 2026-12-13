@@ -8,6 +8,7 @@ import {
 } from '../../../packages/contracts/src/foto-perfil.ts';
 import { z } from 'zod';
 import { uuidSchema } from '../../../packages/contracts/src/comum.ts';
+import { decodificarMiniaturaPerfil } from '../../../supabase/functions/_shared/decodificar-miniatura-perfil.ts';
 import { casarCaminho } from '../../../supabase/functions/_shared/edge/caminho-edge.ts';
 import {
   criarErroPublicoSemCampos,
@@ -107,6 +108,9 @@ export async function atenderFotoPerfil(request: Request, dependencias: Dependen
       ? gravarFotoPerfilSchema.safeParse(await lerJsonLimitado(request, 19_000).catch(() => null))
       : null;
     if (comando && !comando.success) return erro('entrada_invalida');
+    if (comando?.data.foto && !(await decodificarMiniaturaPerfil(comando.data.foto)))
+      return erro('entrada_invalida');
+    verificarCancelamento();
     const cofre = await carregarCofreNativo(
       dependencias.pool,
       dependencias.referencias,

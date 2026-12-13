@@ -1,5 +1,14 @@
 import { UserRound } from 'lucide-react';
-import { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import {
   limiteFotoPerfil,
   type FotoPerfil,
@@ -24,6 +33,7 @@ type OpcoesFoto = {
 };
 
 export const SessaoFotoPerfil = createContext<string | undefined>(undefined);
+const intervaloDeRechecagemMs = 60_000;
 
 export function EditorFotoPerfil(opcoes: OpcoesFoto) {
   const sessao = useContext(SessaoFotoPerfil);
@@ -37,6 +47,7 @@ function CamposFotoPerfil({ servico, iniciais, aviso }: OpcoesFoto) {
   const [erro, definirErro] = useState('');
   const [status, definirStatus] = useState('');
   const [ocupado, definirOcupado] = useState(true);
+  const [rechecando, definirRechecando] = useState(false);
   const [pendente, definirPendente] = useState<GravarFotoPerfil>();
   const ciclo = useRef<AbortController>(null);
   const operando = useRef(false);
@@ -46,8 +57,10 @@ function CamposFotoPerfil({ servico, iniciais, aviso }: OpcoesFoto) {
     const controle = new AbortController();
     ciclo.current = controle;
     definirOcupado(true);
+    definirRechecando(false);
     definirRetrato(undefined);
     definirErro('');
+    definirStatus('');
     definirPendente(undefined);
     selecionar(undefined);
     operando.current = true;
@@ -67,14 +80,53 @@ function CamposFotoPerfil({ servico, iniciais, aviso }: OpcoesFoto) {
       });
   }, [servico]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     carregar();
     return () => ciclo.current?.abort();
   }, [carregar]);
 
+  // Só o editor aberto na aba visível faz a leitura periódica. Uma prévia local
+  // não renova o prazo. Ocultamos a imagem antes de esperar uma gravação em curso.
+  useEffect(() => {
+    if (!retrato || document.hidden) return;
+    const prazo = window.setTimeout(() => {
+      if (!document.hidden) definirRechecando(true);
+    }, intervaloDeRechecagemMs);
+    return () => window.clearTimeout(prazo);
+  }, [retrato]);
+
+  useLayoutEffect(() => {
+    if (!rechecando || ocupado || !retrato || document.hidden) return;
+    ciclo.current?.abort();
+    const controle = new AbortController();
+    definirStatus('');
+    void servico.ler(controle.signal).then(
+      (resposta) => {
+        if (controle.signal.aborted) return;
+        ciclo.current = new AbortController();
+        if (resposta.revisao !== retrato.revisao && resposta.revisao !== pendente?.operacao_id) {
+          definirPendente(undefined);
+          selecionar(undefined);
+          definirErro('A foto mudou. Confira a foto vigente antes de alterá-la.');
+        }
+        definirRetrato(resposta);
+        definirRechecando(false);
+      },
+      (falha: unknown) => {
+        if (controle.signal.aborted) return;
+        definirRetrato(undefined);
+        definirPendente(undefined);
+        selecionar(undefined);
+        definirErro(mensagemFalha(falha));
+        definirRechecando(false);
+      },
+    );
+    return () => controle.abort();
+  }, [ocupado, pendente, rechecando, retrato, servico]);
+
   async function escolher(arquivo: File) {
     const sinal = ciclo.current?.signal;
-    if (!sinal || sinal.aborted || operando.current) return;
+    if (!sinal || sinal.aborted || operando.current || rechecando) return;
     operando.current = true;
     definirOcupado(true);
     definirErro('');
@@ -95,7 +147,7 @@ function CamposFotoPerfil({ servico, iniciais, aviso }: OpcoesFoto) {
 
   async function enviar(foto: string | null) {
     const sinal = ciclo.current?.signal;
-    if (!sinal || sinal.aborted || operando.current || !retrato) return;
+    if (!sinal || sinal.aborted || operando.current || rechecando || !retrato) return;
     operando.current = true;
     definirOcupado(true);
     definirErro('');
@@ -116,11 +168,24 @@ function CamposFotoPerfil({ servico, iniciais, aviso }: OpcoesFoto) {
     } catch (falha) {
       if (sinal.aborted) return;
       if (falha instanceof FalhaApi && falha.codigo === 'conflito_versao') {
+        definirRechecando(false);
         definirRetrato(undefined);
         definirPendente(undefined);
         selecionar(undefined);
         definirErro('A foto mudou. Atualize para conferir a foto vigente.');
-      } else if (falha instanceof FalhaApi && (falha.status === 401 || falha.status === 403)) {
+      } else if (falha instanceof FalhaApi && falha.codigo === 'entrada_invalida') {
+        definirPendente(undefined);
+        selecionar(undefined);
+        definirErro('A foto não pôde ser lida. Escolha outra imagem.');
+      } else if (
+        falha instanceof FalhaApi &&
+        ([401, 403, 404].includes(falha.status) ||
+          (falha.status === 503 && falha.codigo === 'servico_indisponivel'))
+      ) {
+        ciclo.current?.abort();
+        definirOcupado(false);
+        definirRechecando(false);
+        operando.current = false;
         definirRetrato(undefined);
         definirPendente(undefined);
         selecionar(undefined);
@@ -136,9 +201,10 @@ function CamposFotoPerfil({ servico, iniciais, aviso }: OpcoesFoto) {
     }
   }
 
-  const exibida = selecionada ?? retrato?.foto;
+  const exibida = rechecando ? null : (selecionada ?? retrato?.foto);
+  const bloqueado = ocupado || rechecando;
   return (
-    <div className="grid min-w-0 gap-sistema-3" aria-busy={ocupado}>
+    <div className="grid min-w-0 gap-sistema-3" aria-busy={bloqueado}>
       <p className="m-0 text-corpo text-sistema-texto-secundario">{aviso}</p>
       <div className="flex min-w-0 items-center gap-sistema-3">
         <span
@@ -156,15 +222,17 @@ function CamposFotoPerfil({ servico, iniciais, aviso }: OpcoesFoto) {
           ) : null}
         </span>
         <p className="m-0 text-corpo">
-          {selecionada
-            ? 'Nova foto selecionada.'
-            : retrato?.foto
-              ? 'Foto atual.'
-              : retrato
-                ? 'Sem foto.'
-                : ocupado
-                  ? 'Carregando foto…'
-                  : 'Foto indisponível.'}
+          {rechecando
+            ? 'Conferindo acesso à foto…'
+            : selecionada
+              ? 'Nova foto selecionada.'
+              : retrato?.foto
+                ? 'Foto atual.'
+                : retrato
+                  ? 'Sem foto.'
+                  : ocupado
+                    ? 'Carregando foto…'
+                    : 'Foto indisponível.'}
         </p>
       </div>
       {retrato && !pendente ? (
@@ -174,7 +242,7 @@ function CamposFotoPerfil({ servico, iniciais, aviso }: OpcoesFoto) {
           tipo="file"
           accept="image/jpeg,image/png,image/webp"
           dica="JPEG, PNG ou WebP de até 5 MB."
-          disabled={ocupado}
+          disabled={bloqueado}
           onChange={(evento) => {
             const arquivo = evento.currentTarget.files?.[0];
             evento.currentTarget.value = '';
@@ -183,24 +251,24 @@ function CamposFotoPerfil({ servico, iniciais, aviso }: OpcoesFoto) {
         />
       ) : null}
       <output className="text-corpo text-sistema-erro">{erro}</output>
-      <output className="text-corpo">{ocupado ? 'Aguarde…' : status}</output>
+      <output className="text-corpo">{bloqueado ? 'Aguarde…' : status}</output>
       <div className="flex flex-wrap gap-sistema-2">
         {pendente ? (
-          <Botao peso="principal" disabled={ocupado} aoAtivar={() => void enviar(pendente.foto)}>
+          <Botao peso="principal" disabled={bloqueado} aoAtivar={() => void enviar(pendente.foto)}>
             Tentar novamente
           </Botao>
         ) : selecionada ? (
-          <Botao peso="principal" disabled={ocupado} aoAtivar={() => void enviar(selecionada)}>
+          <Botao peso="principal" disabled={bloqueado} aoAtivar={() => void enviar(selecionada)}>
             Salvar foto
           </Botao>
         ) : null}
         {retrato?.foto && !pendente ? (
-          <Botao peso="secundario" disabled={ocupado} aoAtivar={() => void enviar(null)}>
+          <Botao peso="secundario" disabled={bloqueado} aoAtivar={() => void enviar(null)}>
             Remover foto
           </Botao>
         ) : null}
         {pendente || (!retrato && !ocupado) ? (
-          <Botao peso="discreto" disabled={ocupado} aoAtivar={carregar}>
+          <Botao peso="discreto" disabled={bloqueado} aoAtivar={carregar}>
             Atualizar foto
           </Botao>
         ) : null}

@@ -14,6 +14,7 @@ import {
 } from './entrada-concessoes-equipe-nativa.ts';
 import { causaDaFalha, registrarFalhaOperacional } from './falha-operacional.ts';
 import { atenderFotoPerfil, rotaFotoPerfil } from './foto-perfil.ts';
+import { caminhosFotoPerfil } from '../../../packages/contracts/src/foto-perfil.ts';
 
 /** Rota de concessões da equipe, a mesma nos dois runtimes (migrar-rotas-para-edge-functions,
  * 6.1, D3): a função Netlify a monta com `process.env`, a Edge Function com o isolate. */
@@ -45,7 +46,7 @@ export function criarRotaConcessoesEquipe(
     }
     // O ambiente é o padrão de última instância dos interruptores e a origem das referências de
     // idempotência; a disponibilidade vem do banco e a autorização continua no banco.
-    if (rotaFotoPerfil(new URL(request.url).pathname))
+    if (rotaFotoPerfil(new URL(request.url).pathname)?.padrao === caminhosFotoPerfil.propria)
       return atenderFotoPerfil(request, dependencias);
     return entrada.atender(request, {
       criacaoAtiva: ambiente.FFCM_CRIACAO_EQUIPE_ATIVA === 'true',
