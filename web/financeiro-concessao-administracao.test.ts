@@ -211,3 +211,23 @@ it('a conta do Financeiro aparece como tal, sem marca a alternar', async () => {
   expect(caixaDe(raiz, concessaoColega)?.disabled).toBe(true);
   expect(raiz.textContent).toContain('1 conta do Financeiro');
 });
+
+it('M1b: nome cadastrado em cima e e-mail embaixo; sem nome, só o e-mail, nunca um nome inventado', async () => {
+  const raiz = document.createElement('div');
+  const [admin, colega] = linhas();
+  const api = servico({
+    listarConcessoes: vi.fn().mockResolvedValue([
+      { ...admin, nome: 'Admin Fictícia [TESTE]' },
+      { ...colega, nome: null },
+    ]),
+  });
+  montarFinanceiroConcessaoAdministracao(raiz, api);
+  await vi.waitFor(() => expect(raiz.textContent).toContain('Admin Fictícia [TESTE]'));
+  const texto = raiz.textContent ?? '';
+  expect(texto.indexOf('Admin Fictícia [TESTE]')).toBeLessThan(
+    texto.indexOf('admin.ficticia@exemplo.test'),
+  );
+  expect(texto).toContain('colega.ficticia@exemplo.test');
+  // Do e-mail `colega.ficticia@…` não se deriva "Colega Ficticia".
+  expect(texto.toLowerCase()).not.toContain('colega ficticia');
+});
