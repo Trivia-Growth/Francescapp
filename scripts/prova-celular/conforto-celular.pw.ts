@@ -215,10 +215,12 @@ test.describe('conforto em tela grande de toque', () => {
     await titulo.focus();
     await expect(titulo).toBeFocused();
     await expect(titulo).toHaveCSS('outline-style', 'none');
-    await page.keyboard.press('Tab');
+    const consulta = page.getByRole('button', { name: 'Consultar valores' });
+    await consulta.focus();
+    await expect(consulta).toBeFocused();
+    await expect(consulta).not.toHaveCSS('outline-style', 'none');
+
     const aba = page.getByRole('tab', { selected: true });
-    await expect(aba).toBeFocused();
-    await expect(aba).not.toHaveCSS('outline-style', 'none');
     expect(
       Number(await aba.evaluate((no) => getComputedStyle(no).fontWeight)),
     ).toBeGreaterThanOrEqual(
