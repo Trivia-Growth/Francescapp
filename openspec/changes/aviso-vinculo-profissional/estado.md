@@ -4,20 +4,21 @@
 
 ## Onde está
 
-Fatia 3A e correções dos P2 implementadas sobre `10cc7147`. A releitura `ctx_5d88e0ff7a4b` aprovou estaticamente o P2 de revogação no código `73b07fb7`. A prova SQL composta com o Plano passou. O PR draft #356 contém o planejamento original e o push da implementação aguarda o gate de banco.
+Fatia 3A e correções dos P2 implementadas sobre `10cc7147` para o PR draft #356. As releituras `ctx_d1e661b176cd` e `ctx_5d88e0ff7a4b` aprovaram o contrato v2, o rollback e o último ajuste de revogação. As provas SQL composta e sem Plano passaram.
 
 ## Última tarefa concluída
 
 - Tarefa 2.2. `scripts/local/com-vez-js.sh pnpm exec vitest run web/tela-ficha-cliente.test.ts` passou com 23 testes, incluindo caso retido, recusa com BFF, ausência sem BFF e resposta tardia cancelada. A abertura espera a leitura por ID e usa o fluxo existente de descarte e retorno quando o caso foi revogado. A navegação de ficha já aberta segue seu fluxo anterior.
-- Evidência parcial da tarefa 3. Às 19h28 de 13/12, o script focal descartável terminou com código 0 na sequência Nome → Plano local `444ffa6e` (blob `377fa31d`) → 3A → 3A → prova funcional → reversão/reaplicação → prova funcional. O log `composta-73b07fb7-r3.log` registrou dois `AVISO_VINCULO_PROFISSIONAL_OK` e um `REVERSAO_AVISO_VINCULO_PROFISSIONAL_OK`. O ensaio anterior encontrou a ausência da configuração explícita do Plano na fixture e um erro de sintaxe no teste de reversão. As correções ficaram nos arquivos de prova.
+- Tarefa 3. A composta Nome → Plano local `444ffa6e` (blob `377fa31d`) → 3A → 3A → prova funcional → reversão/reaplicação → prova funcional saiu 0, com duas marcas `AVISO_VINCULO_PROFISSIONAL_OK` e uma `REVERSAO_AVISO_VINCULO_PROFISSIONAL_OK` no log `composta-73b07fb7-r3.log`. Em `c4b3b13a`, `FFCM_BANCO_PARALELO=1 pnpm run verificar:banco` saiu 0. O log `verificar-banco-c4b3b13a.log` registrou a suíte sem Plano 1/1 e o ensaio da referência restaurada com 118 arquivos e marca `AVISO_VINCULO_PROFISSIONAL_OK`.
+- Tarefa 4. As duas releituras independentes e a evidência do gate sustentam o roteiro e as decisões de integração do PR draft #356.
 
 ## Próximo passo
 
-- Tarefa 3. Executar `FFCM_BANCO_PARALELO=1 pnpm run verificar:banco` na próxima janela do LittleDev, incluindo o ensaio e a reversão sem o Plano. Só depois do gate enviar a implementação ao PR draft.
+- Tarefa 5. Executar a prova conectada de revogação a partir do aviso retido na Home ou Carteira, com BFF ligado e desligado, na janela separada da coordenação.
 
 ## Bloqueadores
 
-- Janela devolvida depois da prova composta. Restava cerca de 1m30, abaixo do tempo observado em duas restaurações de referência, que o gate requer. `verificar:banco`, a prova sem Plano e o push aguardam novo repasse. A prova conectada de revogação está no roteiro da tarefa 5 e exige janela separada.
+- A prova conectada registrada no roteiro da tarefa 5 aguarda janela separada. A ativação do PR fica com a coordenação.
 
 ## Decisões vigentes nesta mudança
 
