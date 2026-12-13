@@ -278,14 +278,32 @@ do $$
 declare leitores text[]; esperado text[]:=array['ffcmapp_financeiro_concessao_owner','ffcmapp_habilitacao_crise_owner',
  'ffcmapp_listar_equipe_owner','ffcmapp_nome_equipe_owner'];
 begin
+ -- Nenhum leitor novo: quem lê o nome já lia o e-mail cifrado da mesma linha (inclusive os papéis
+ -- globais de leitura da plataforma), exceto o dono da correção, que não lê o e-mail.
  select array_agg(r.rolname order by r.rolname) into leitores from pg_roles r
   where not r.rolsuper and r.rolname not in ('postgres','supabase_admin')
-   and has_column_privilege(r.oid,'identidade.concessao_equipe','nome_cifrado','select');
- if leitores is distinct from esperado then raise exception '6_LEITORES_NOME %',leitores; end if;
+   and has_column_privilege(r.oid,'identidade.concessao_equipe','nome_cifrado','select')
+   and not has_column_privilege(r.oid,'identidade.concessao_equipe','email_cifrado','select');
+ if leitores is distinct from array['ffcmapp_nome_equipe_owner'] then raise exception '6_LEITORES_NOVOS %',leitores; end if;
+ if exists(select 1 from unnest(esperado) e where not has_column_privilege(e,'identidade.concessao_equipe','nome_cifrado','select')) then
+  raise exception '6_DONOS_SEM_LEITURA';
+ end if;
+ -- Quem lê o e-mail por outro caminho não ganha o nome: API, Família, Financeiro e o catálogo dele.
+ if exists(select 1 from unnest(array['authenticated','anon','service_role','ffcmapp_financeiro_catalogo_owner',
+   'ffcmapp_financeiro_conversao_owner','ffcmapp_criar_equipe_owner','ffcmapp_acessos_owner']) p
+   where has_column_privilege(p,'identidade.concessao_equipe','nome_cifrado','select')) then
+  raise exception '6_LEITOR_INDEVIDO';
+ end if;
  select array_agg(r.rolname order by r.rolname) into leitores from pg_roles r
   where not r.rolsuper and r.rolname not in ('postgres','supabase_admin')
-   and has_column_privilege(r.oid,'identidade.concessao_equipe','nome_cifrado','update');
+   and has_column_privilege(r.oid,'identidade.concessao_equipe','nome_cifrado','update')
+   and not has_column_privilege(r.oid,'identidade.concessao_equipe','email_cifrado','update');
  if leitores is distinct from array['ffcmapp_nome_equipe_owner'] then raise exception '6_ESCRITORES_NOME %',leitores; end if;
+ if exists(select 1 from unnest(array['authenticated','anon','service_role','ffcmapp_listar_equipe_owner',
+   'ffcmapp_habilitacao_crise_owner','ffcmapp_financeiro_concessao_owner','ffcmapp_criar_equipe_owner']) p
+   where has_column_privilege(p,'identidade.concessao_equipe','nome_cifrado','update')) then
+  raise exception '6_ESCRITOR_INDEVIDO';
+ end if;
  if has_function_privilege('authenticated','operacao.gravar_nome_concessao_equipe_privada(jsonb)','execute')
   or has_function_privilege('authenticated','identidade.nome_equipe_cifrado(uuid,jsonb)','execute')
   or has_function_privilege('anon','api.nome_concessao_equipe_privado(jsonb)','execute')
