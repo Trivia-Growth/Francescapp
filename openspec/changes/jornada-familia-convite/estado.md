@@ -11,3 +11,5 @@ A rodada curta foi devolvida ao #57 e #48, recibos `msg_906ff17335e7` e `msg_fe4
 ## Próximo passo
 
 Preparar as dependências restritas à bancada, sem retirar os gates publicados. O link precisa unir o token Auth ao convite e à tentativa vigente. Conta ativa Família não recebe redefinição de senha. A próxima rodada de banco, pilha e Chromium será combinada em série com #48. O desenvolvimento posterior de etapas da família, equipe e primeiro plano fica fora desta mudança.
+
+1.2. O Vitest focal do adapter de caixa passou 9/9. Cobre recusa antes da rede fora do loopback/porta de prova, flag isolada, destinatário externo, link de outra origem, mensagem neutra, recibo obrigatório e resultado de transporte incerto sem repetição automática. O HTTP da caixa ainda usa dublê nessa prova. As rotas publicadas continuam fechadas e o adapter ainda não está ligado a uma rota.

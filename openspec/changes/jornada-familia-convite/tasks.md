@@ -3,7 +3,7 @@
 ## 1. Recorte e contratos
 
 - [x] 1.1 Formalizar FR-051/052/054 e provar o recorte SQL da base. Evidência em `estado.md`.
-- [ ] 1.2 Preparar entrega local neutra, com guarda fechada fora da bancada e estados de transporte comprovados. Depende de 1.1. Evidência de que destino externo e fixture inválida são recusados antes de qualquer rede.
+- [x] 1.2 Preparar entrega local neutra, com guarda fechada fora da bancada e estados de transporte comprovados. Depende de 1.1. Evidência de que destino externo e fixture inválida são recusados antes de qualquer rede.
 - [ ] 1.3 Vincular a prova Auth à tentativa ativa sem conceder vínculo na etapa de identidade. Preservar alçada, manter senha da conta existente e manter atos auditáveis. Depende de 1.1–1.2. Aceite SQL/servidor para caso, e-mail, identidade, perfil, validade, concorrência e acesso direto.
 
 ## 2. Jornada
