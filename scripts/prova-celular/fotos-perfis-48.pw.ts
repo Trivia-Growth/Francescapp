@@ -276,6 +276,9 @@ test('a sessão pendente desmonta o retrato e a nova conta começa sem foto', as
   await abrir.click();
   await escolherFoto(page, modal, '#227766');
   await modal.getByRole('button', { name: 'Salvar foto' }).click();
+  // A prévia já tem imagem. Conte o prazo apenas depois de confirmar a foto salva.
+  await expect(modal.getByText('Foto salva.', { exact: true })).toBeVisible();
+  await expect(modal.getByText('Foto atual.', { exact: true })).toBeVisible();
   await expect(modal.locator('img')).toBeVisible();
   const leituraAntiga = api.atrasarLeituraDaFoto();
   await page.clock.runFor(60_000);
