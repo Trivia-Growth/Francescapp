@@ -56,17 +56,28 @@ export const ativarConviteFamiliarSchema = z
 export const tokenHashConviteFamiliarSchema = z.string().regex(/^(?:[a-f0-9]{56}|[a-f0-9]{64})$/);
 
 /** Prova de tentativa. O token Auth fica dentro do ticket cifrado. */
-export const dadosProvaConviteFamiliarSchema = z.strictObject({
+const identidadeDaTentativaFamiliar = z.strictObject({
   convite_id: uuidSchema,
   tentativa_id: uuidSchema,
   usuario_id: uuidSchema,
-  modo: z.enum(['nova', 'existente']),
   expira_em: z.iso.datetime(),
-  token_hash: tokenHashConviteFamiliarSchema,
 });
+const entradaFamiliarSchema = z.enum(['familiar', 'interno']);
+export const dadosProvaConviteFamiliarSchema = z.discriminatedUnion('modo', [
+  identidadeDaTentativaFamiliar.extend({
+    modo: z.literal('nova'),
+    token_hash: tokenHashConviteFamiliarSchema,
+    token_tipo: z.enum(['invite', 'recovery']),
+  }),
+  identidadeDaTentativaFamiliar.extend({
+    modo: z.literal('existente'),
+    entrada: entradaFamiliarSchema,
+  }),
+]);
 export const provaConviteFamiliarSchema = z.strictObject({
   convite_id: uuidSchema,
-  modo: dadosProvaConviteFamiliarSchema.shape.modo,
+  modo: z.enum(['nova', 'existente']),
+  entrada: entradaFamiliarSchema.optional(),
   selo: campoCifradoSchema,
 });
 export type DadosProvaConviteFamiliar = z.infer<typeof dadosProvaConviteFamiliarSchema>;
@@ -75,9 +86,9 @@ export type ProvaConviteFamiliar = z.infer<typeof provaConviteFamiliarSchema>;
 export const ativarTentativaFamiliarSchema = z
   .strictObject({
     prova: provaConviteFamiliarSchema,
-    senha: z.string().min(6).max(1024).optional(),
+    senha: z.string().min(6).max(1024),
   })
-  .refine(({ prova, senha }) => (prova.modo === 'nova') === (senha !== undefined));
+  .refine(({ prova }) => prova.modo === 'nova');
 
 export const destinoConviteFamiliarSchema = z.strictObject({
   paciente_id: uuidSchema,

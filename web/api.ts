@@ -1,4 +1,8 @@
 import {
+  type ProvaConviteFamiliar,
+  provaConviteFamiliarSchema,
+} from '../packages/contracts/src/identidade.ts';
+import {
   faixaEtariaAnamneseSchema,
   type FaixaEtariaAnamnese,
 } from '../packages/contracts/src/anamnese.js';
@@ -407,7 +411,7 @@ const rotas = {
   entrarInterno: {
     metodo: 'POST',
     caminho: '/api/auth/interno',
-    entrada: entrarInternoSchema,
+    entrada: entrarInternoSchema.extend({ convite: provaConviteFamiliarSchema.optional() }),
     saida: sessaoNativaSchema,
   },
   entrarTecnico: {
@@ -419,7 +423,7 @@ const rotas = {
   entrarFamiliar: {
     metodo: 'POST',
     caminho: '/api/auth/familiar',
-    entrada: entrarFamiliarSchema,
+    entrada: entrarFamiliarSchema.extend({ convite: provaConviteFamiliarSchema.optional() }),
     saida: sessaoNativaSchema,
   },
   sessaoFamiliar: {
@@ -1400,18 +1404,30 @@ export class ClienteFFCM {
     return this.#entrar(email, senha, 'tecnica');
   }
 
-  async entrarInterno(email: string, senha: string): Promise<Dados<'sessaoAtual'>> {
-    return this.#entrar(email, senha, 'interno');
+  async entrarInterno(
+    email: string,
+    senha: string,
+    convite?: ProvaConviteFamiliar,
+    confirmarCaso?: (pacienteId: string) => void,
+  ): Promise<Dados<'sessaoAtual'>> {
+    return this.#entrar(email, senha, 'interno', convite, confirmarCaso);
   }
 
-  async entrarFamiliar(email: string, senha: string): Promise<Dados<'sessaoFamiliar'>> {
-    return this.#entrar(email, senha, 'familiar');
+  async entrarFamiliar(
+    email: string,
+    senha: string,
+    convite?: ProvaConviteFamiliar,
+    confirmarCaso?: (pacienteId: string) => void,
+  ): Promise<Dados<'sessaoFamiliar'>> {
+    return this.#entrar(email, senha, 'familiar', convite, confirmarCaso);
   }
 
   async #entrar(
     email: string,
     senha: string,
     modo: 'tecnica' | 'familiar' | 'interno',
+    convite?: ProvaConviteFamiliar,
+    confirmarCaso?: (pacienteId: string) => void,
   ): Promise<Dados<'sessaoAtual'>> {
     const tentativa = ++this.#tentativaEntrada;
     this.limpar();
@@ -1437,19 +1453,29 @@ export class ClienteFFCM {
             : 'fluxo-familiar';
       sessionStorage.setItem(chaveFluxo, fluxo);
       if (sessionStorage.getItem(chaveFluxo) !== fluxo) throw new Error();
+      let casoDoConvite: string | null = null;
       const entrada = await this.#enviar(
         modo === 'interno'
           ? 'entrarInterno'
           : modo === 'tecnica'
             ? 'entrarTecnico'
             : 'entrarFamiliar',
-        { email, senha },
-        { fluxoEntrada: fluxo },
+        { email, senha, ...(convite ? { convite } : {}) },
+        {
+          fluxoEntrada: fluxo,
+          aoLerMetadados: (cabecalhos) => {
+            casoDoConvite = cabecalhos.get('x-ffcm-caso-convite');
+          },
+        },
       );
       sessionStorage.setItem('modo-acesso', modo);
       this.#familiaConta = entrada.usuario.perfil === 'familia';
       // Consulta independente confirma concessão e perfil atuais; não confia só no login.
-      return await this.#consultarSessao(entrada, modo === 'familiar');
+      const sessaoConfirmada = await this.#consultarSessao(entrada, modo === 'familiar');
+      const destino = uuidSchema.safeParse(casoDoConvite);
+      if (convite && sessaoConfirmada.usuario.perfil === 'familia' && destino.success)
+        confirmarCaso?.(destino.data);
+      return sessaoConfirmada;
     } catch (erro) {
       try {
         if (tentativa === this.#tentativaEntrada) {

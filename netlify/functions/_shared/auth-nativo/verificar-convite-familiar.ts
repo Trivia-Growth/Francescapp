@@ -11,7 +11,7 @@ export async function verificarConviteFamiliarNativo(
   request: Request,
   fonte: FonteDeConfiguracao,
   tokenHash: string,
-  tipo: 'invite' | 'email',
+  tipo: 'invite' | 'recovery',
 ) {
   if (
     request.method !== 'POST' ||

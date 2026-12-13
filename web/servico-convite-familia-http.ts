@@ -8,6 +8,7 @@ import {
   cancelarPreautorizacaoFamiliarSchema,
   criarConviteFamiliarSchema,
   destinoConviteFamiliarSchema,
+  provaConviteFamiliarSchema,
   listaConvitesAdministrativosFamiliarSchema,
   resultadoEnvioConviteFamiliarSchema,
 } from '../packages/contracts/src/identidade.ts';
@@ -116,6 +117,27 @@ export function lerDestinoConviteFamiliar() {
     return destino
       ? (destinoConviteFamiliarSchema.safeParse(JSON.parse(destino)).data ?? null)
       : null;
+  } catch {
+    return null;
+  }
+}
+
+export function lerProvaDeEntradaFamiliar() {
+  if (!conviteFamiliarDeBancada()) return undefined;
+  try {
+    const prova = sessionStorage.getItem('convite-familiar-prova');
+    const ticket = prova ? provaConviteFamiliarSchema.safeParse(JSON.parse(prova)).data : undefined;
+    return ticket?.modo === 'existente' ? ticket : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function lerEntradaFamiliarDoConvite() {
+  if (!conviteFamiliarDeBancada()) return null;
+  try {
+    const metodo = sessionStorage.getItem('convite-familiar-entrada');
+    return metodo === 'interno' || metodo === 'familiar' ? metodo : null;
   } catch {
     return null;
   }

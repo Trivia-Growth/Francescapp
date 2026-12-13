@@ -28,13 +28,20 @@ afterEach(() => {
   vi.resetModules();
 });
 
-async function preparar(salvoNoServidor: boolean, semRede = false) {
+async function preparar(
+  salvoNoServidor: boolean,
+  semRede = false,
+  convite?: 'mesma reserva' | 'outra reserva',
+) {
   document.documentElement.innerHTML = readFileSync('web/index.html', 'utf8');
   let autenticada = false;
   let barreira: 'vazia' | 'reserva' | 'resultado' = 'vazia';
+  let reservaId = id;
   let offline = false;
   const envios: string[] = [];
-  vi.stubGlobal('fetch', async (url: URL, init: RequestInit) => {
+  const convites: unknown[] = [];
+  vi.stubGlobal('fetch', async (entrada: URL | string, init: RequestInit) => {
+    const url = new URL(entrada, location.origin);
     if (url.pathname === '/api/auth/tecnica') {
       autenticada = true;
       return envelope(sessao);
@@ -52,10 +59,18 @@ async function preparar(salvoNoServidor: boolean, semRede = false) {
         reserva: barreira === 'reserva' ? { id, estado: 'aberta' } : null,
         resultado_pendente:
           barreira === 'resultado'
-            ? { recibo_id: id, reserva_id: id, resultado: 'confirmada', paciente_id: id }
+            ? {
+                recibo_id: id,
+                reserva_id: convite === 'mesma reserva' ? reservaId : id,
+                resultado: 'confirmada',
+                paciente_id: id,
+              }
             : null,
       });
-    if (url.pathname === '/api/cadastro/barreira/reservar') return envelope({ estado: 'aberta' });
+    if (url.pathname === '/api/cadastro/barreira/reservar') {
+      ({ reserva_id: reservaId } = JSON.parse(String(init.body)));
+      return envelope({ estado: 'aberta' });
+    }
     if (url.pathname === '/api/cadastro/barreira/encerrar') {
       barreira = 'vazia';
       return envelope({ estado: 'cancelada' });
@@ -75,6 +90,11 @@ async function preparar(salvoNoServidor: boolean, semRede = false) {
       }
       return envelope({ id, nome: 'Paciente fictício', nome_preferencia: 'Pac', versao: 1 });
     }
+    if (url.pathname === '/api/admin/convites-familiares') {
+      if (init.method === 'GET') return envelope({ disponivel: true });
+      convites.push(JSON.parse(String(init.body)));
+      return envelope({ convite_id: id, envio: 'enviado' });
+    }
     throw new Error(`Rota inesperada ${url.pathname}`);
   });
   await montarCascaParaTeste();
@@ -90,8 +110,13 @@ async function preparar(salvoNoServidor: boolean, semRede = false) {
   document.querySelector<HTMLButtonElement>('[data-acao="encerrar"]')?.click();
   await vi.waitFor(() => expect(el<HTMLButtonElement>('create-submit').disabled).toBe(false));
   await preencherCasoNovo();
+  if (convite) {
+    await vi.waitFor(() => expect(el('cadastro-convite-familia').hidden).toBe(false));
+    el<HTMLInputElement>('cadastro-convite-autorizar').click();
+    el<HTMLInputElement>('cadastro-convite-email').value = 'responsavel@example.test';
+  }
   el('create-form').dispatchEvent(new Event('submit', { cancelable: true }));
-  return { envios };
+  return { envios, convites };
 }
 
 it('rede caiu e nada foi salvo: diz que caiu, mantém o preenchido e libera o reenvio', async () => {
@@ -125,6 +150,33 @@ it('rede caiu mas o caso foi salvo: diz que foi salvo e limpa o formulário', as
   expect(el<HTMLInputElement>('patient-name').value).toBe('');
   expect(envios).toHaveLength(1);
 });
+
+it.each(['mesma reserva', 'outra reserva'] as const)(
+  'recibo da %s: só retoma o convite autorizado para o cadastro recuperado',
+  async (reserva) => {
+    const { envios, convites } = await preparar(true, false, reserva);
+    await vi.waitFor(() => expect(el('create-feedback').textContent).toContain('foi salvo'));
+    expect(convites).toHaveLength(0);
+    document.querySelector<HTMLButtonElement>('[data-acao="reconhecer"]')?.click();
+    await vi.waitFor(() => expect(el<HTMLButtonElement>('create-submit').disabled).toBe(false));
+    if (reserva === 'mesma reserva') {
+      const feedback = el<HTMLDialogElement>('cadastro-dialogo').open
+        ? 'create-feedback'
+        : 'workspace-feedback';
+      await vi.waitFor(() => expect(el(feedback).textContent).toContain('Convite enviado'));
+      expect(convites).toEqual([
+        expect.objectContaining({
+          paciente_id: id,
+          email: 'responsavel@example.test',
+          autorizar_acesso: true,
+        }),
+      ]);
+    } else {
+      expect(convites).toHaveLength(0);
+    }
+    expect(envios).toHaveLength(1);
+  },
+);
 
 it('sem conexão também na consulta: diz que está sem conexão e mantém o preenchido', async () => {
   const { envios } = await preparar(false, true);

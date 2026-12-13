@@ -1,7 +1,12 @@
+import { decodeJwt } from 'jose';
+import { uuidSchema } from '../../../../packages/contracts/src/comum.ts';
+import type { User } from '@supabase/supabase-js';
 import { lerJsonAte8KiB } from '../ler-json-ate-8-kib.ts';
 import { criarErroPublicoSemCampos } from '../../../../packages/contracts/src/erros.ts';
 import {
   ativarTentativaFamiliarSchema,
+  type DadosProvaConviteFamiliar,
+  type ProvaConviteFamiliar,
   destinoConviteFamiliarSchema,
   recusaAtivacaoFamiliarSchema,
   resultadoAtivacaoFamiliarSchema,
@@ -14,6 +19,7 @@ import type { FonteDeConfiguracao } from '../../../../supabase/functions/_shared
 import { carregarCofreNativo } from '../cofre-nativo.ts';
 import { metadadosAtestadoNativo } from '../compor-pacientes-nativo.ts';
 import type { DependenciasNativas } from '../configurar-dependencias-nativas.ts';
+import type { criarContextoAuthNativo } from './cliente.ts';
 import { caixaConviteFamiliarLocal } from './caixa-convite-familiar-local.ts';
 import {
   abrirProvaConviteFamiliar,
@@ -73,79 +79,44 @@ export async function ativarConviteFamiliarNativo(
     const tentativa = await abrirProvaConviteFamiliar(cofre.cifra, selada);
     if (!tentativa || !(await provaConviteFamiliarVigente(dependencias.pool, tentativa)))
       return erro('sem_permissao', 403);
-    const tipo = tentativa.modo === 'nova' ? 'invite' : 'email';
+    if (tentativa.modo !== 'nova') return erro('sem_permissao', 403);
     verificacao = await verificarConviteFamiliarNativo(
       request,
       fonte,
       tentativa.token_hash,
-      tipo,
+      tentativa.token_tipo,
     ).catch(() => null);
     if (!verificacao || tentativa.usuario_id !== verificacao.usuarioId)
       return erro('sem_permissao', 403);
-    const { contexto, usuarioId, sessaoId, email } = verificacao;
-    const entradaAtestada = {
-      request_id: requestId,
-      convite_id: tentativa.convite_id.toLowerCase(),
-      tentativa_id: tentativa.tentativa_id.toLowerCase(),
-      tipo,
-      email_hmac: await cofre.cifra.calcularHmac(`email-concessao:${email}`),
-    };
-    const metadados = {
-      ...metadadosAtestadoNativo(dependencias.keyIdAtestado, requestId, Date.now()),
-      usuario_id: usuarioId.toLowerCase(),
-      session_id: sessaoId.toLowerCase(),
-      operacao: 'api.ativar_convite_familiar',
-    };
-    const prova = resultadoAtestacaoSchema.parse(
-      await cofre.atestador.atestarEntrada(metadados, entradaAtestada),
+    const conferida = await ativarNoBanco(
+      verificacao,
+      cofre,
+      dependencias.keyIdAtestado,
+      tentativa,
+      tentativa.token_tipo,
+      'conferir',
     );
-    const dadosAtestado = dadosAtestadoSchema.parse(JSON.parse(prova.dadosCanonicos));
-    const entradaCanonica = JSON.parse(prova.entradaCanonica) as Record<string, unknown>;
-    if (
-      Object.entries(entradaAtestada).some(([campo, valor]) => entradaCanonica[campo] !== valor) ||
-      Object.keys(entradaCanonica).length !== Object.keys(entradaAtestada).length ||
-      Object.entries(metadados).some(
-        ([campo, valor]) => dadosAtestado[campo as keyof typeof metadados] !== valor,
-      )
-    )
-      throw new Error();
-    const transporte = {
-      p_transporte: {
-        entrada: { ...entradaCanonica, atestado: { ...dadosAtestado, mac: prova.atestado.mac } },
-        entrada_canonica: prova.entradaCanonica,
-        dados_canonicos: prova.dadosCanonicos,
-      },
-    };
-    let resultado = await contexto.cliente
-      .schema('api')
-      .rpc('ativar_convite_familiar_privado', transporte);
-    // O commit pode ter ocorrido antes de uma falha de transporte. A mesma prova
-    // só confirma o mesmo usuário e revalida o vínculo; não recria concessão.
-    if (resultado.error && !request.signal.aborted && Date.now() < Date.parse(metadados.expira_em))
-      resultado = await contexto.cliente
-        .schema('api')
-        .rpc('ativar_convite_familiar_privado', transporte);
-    // Recusa é resposta normal, não indisponibilidade: link inválido, expirado, já
-    // usado ou sem pré-autorização vigente da equipe. A tela orienta pedir novo link
-    // (FR-054) sem revelar qual dos casos ocorreu.
-    if (!resultado.error && recusaAtivacaoFamiliarSchema.safeParse(resultado.data).success)
-      return erro('sem_permissao', 403);
-    const ativacao = ativacaoTentativaSchema.safeParse(resultado.data);
-    if (resultado.error || !ativacao.success || ativacao.data.usuario_id !== usuarioId)
+    if (!conferida) return erro('sem_permissao', 403);
+    // Uma falha neste passo deixa o convite pendente para reenvio explícito à mesma conta.
+    const senha = await verificacao.contexto.cliente.auth.updateUser({ password: senhaNova });
+    if (senha.error || senha.data.user?.id !== verificacao.usuarioId)
       return erro('servico_indisponivel', 503);
-    if (senhaNova !== undefined) {
-      const senha = await contexto.cliente.auth.updateUser({ password: senhaNova });
-      if (senha.error || senha.data.user?.id !== usuarioId)
-        return erro('servico_indisponivel', 503);
-    }
+    const ativacao = await ativarNoBanco(
+      verificacao,
+      cofre,
+      dependencias.keyIdAtestado,
+      tentativa,
+      tentativa.token_tipo,
+    );
+    if (!ativacao) return erro('sem_permissao', 403);
     // A sessão OTP não é admitida nem enviada ao navegador. A entrada normal
     // por senha cria sessão separada e revalida perfil e acesso vigentes.
     return Response.json(
       {
         dados: {
-          paciente_id: ativacao.data.paciente_id,
-          entrada: ativacao.data.entrada,
-          senha_definida: senhaNova !== undefined,
+          paciente_id: ativacao.paciente_id,
+          entrada: ativacao.entrada,
+          senha_definida: true,
         },
         request_id: requestId,
       },
@@ -157,4 +128,101 @@ export async function ativarConviteFamiliarNativo(
     if (verificacao)
       await verificacao.contexto.cliente.auth.signOut({ scope: 'local' }).catch(() => undefined);
   }
+}
+
+type IdentidadeConvite = {
+  contexto: ReturnType<typeof criarContextoAuthNativo>;
+  usuarioId: string;
+  sessaoId: string;
+  email: string;
+};
+
+async function ativarNoBanco(
+  identidade: IdentidadeConvite,
+  cofre: Awaited<ReturnType<typeof carregarCofreNativo>>,
+  keyId: string,
+  tentativa: DadosProvaConviteFamiliar,
+  tipo: 'invite' | 'recovery' | 'password',
+  etapa?: 'conferir',
+) {
+  const requestId = crypto.randomUUID();
+  const entrada = {
+    request_id: requestId,
+    convite_id: tentativa.convite_id,
+    tentativa_id: tentativa.tentativa_id,
+    tipo,
+    ...(etapa ? { etapa } : {}),
+    email_hmac: await cofre.cifra.calcularHmac(`email-concessao:${identidade.email}`),
+  };
+  const metadados = {
+    ...metadadosAtestadoNativo(keyId, requestId, Date.now()),
+    usuario_id: identidade.usuarioId,
+    session_id: identidade.sessaoId,
+    operacao: 'api.ativar_convite_familiar',
+  };
+  const prova = resultadoAtestacaoSchema.parse(
+    await cofre.atestador.atestarEntrada(metadados, entrada),
+  );
+  const dados = dadosAtestadoSchema.parse(JSON.parse(prova.dadosCanonicos));
+  const assinada = JSON.parse(prova.entradaCanonica) as Record<string, unknown>;
+  if (
+    Object.keys(assinada).length !== Object.keys(entrada).length ||
+    Object.entries(entrada).some(([campo, valor]) => assinada[campo] !== valor) ||
+    Object.entries(metadados).some(([campo, valor]) => dados[campo as keyof typeof dados] !== valor)
+  )
+    throw new Error('Atestado do convite indisponível.');
+  const transporte = {
+    p_transporte: {
+      entrada: { ...assinada, atestado: { ...dados, mac: prova.atestado.mac } },
+      entrada_canonica: prova.entradaCanonica,
+      dados_canonicos: prova.dadosCanonicos,
+    },
+  };
+  const rpc = () =>
+    identidade.contexto.cliente.schema('api').rpc('ativar_convite_familiar_privado', transporte);
+  let resultado = await rpc();
+  // Repetição da mesma autorização usa a sessão Auth que fez a tentativa.
+  if (resultado.error && Date.now() < Date.parse(metadados.expira_em)) resultado = await rpc();
+  if (resultado.error) throw new Error('Ativação indisponível.');
+  if (recusaAtivacaoFamiliarSchema.safeParse(resultado.data).success) return null;
+  const ativacao = ativacaoTentativaSchema.parse(resultado.data);
+  if (ativacao.usuario_id !== identidade.usuarioId) throw new Error('Identidade divergente.');
+  return ativacao;
+}
+
+/** A conta existente prova sua identidade dentro do login normal por senha. */
+export async function aceitarConviteNaEntrada(
+  ticket: ProvaConviteFamiliar,
+  entrada: 'interno' | 'familiar',
+  contexto: IdentidadeConvite['contexto'],
+  usuario: User,
+  token: string,
+  dependencias: DependenciasNativas,
+  sinal: AbortSignal,
+): Promise<string | null> {
+  const email = usuario.email?.trim().toLowerCase();
+  if (!email || !usuario.email_confirmed_at) return null;
+  const sessao = uuidSchema.safeParse(decodeJwt(token).session_id);
+  if (!sessao.success) return null;
+  const cofre = await carregarCofreNativo(
+    dependencias.pool,
+    dependencias.referencias,
+    dependencias.keyIdAtestado,
+    sinal,
+  );
+  const tentativa = await abrirProvaConviteFamiliar(cofre.cifra, ticket);
+  if (
+    tentativa?.modo !== 'existente' ||
+    tentativa.usuario_id !== usuario.id ||
+    tentativa.entrada !== entrada
+  )
+    return null;
+  const ativacao = await ativarNoBanco(
+    { contexto, usuarioId: usuario.id, sessaoId: sessao.data, email },
+    cofre,
+    dependencias.keyIdAtestado,
+    tentativa,
+    'password',
+  );
+  return ativacao?.entrada === entrada ? ativacao.paciente_id : null;
 }

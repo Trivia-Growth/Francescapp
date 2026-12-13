@@ -67,13 +67,13 @@ export function criarRotaAuth(
       case '/api/auth/tecnica':
         return entrarTecnicaNativa(request, fonte);
       case '/api/auth/interno':
-        return entrarInternoNativo(request, fonte);
+        return entrarInternoNativo(request, fonte, obterDependencias);
       case '/api/auth/interno/confirmacao/solicitar':
         return confirmarEmailInternoNativo(request, fonte, 'solicitar');
       case '/api/auth/interno/confirmacao/verificar':
         return confirmarEmailInternoNativo(request, fonte, 'verificar');
       case '/api/auth/familiar':
-        return entrarFamiliarNativa(request, fonte);
+        return entrarFamiliarNativa(request, fonte, obterDependencias);
       case '/api/auth/familiar/ativar':
         return ativarConviteFamiliarNativo(request, fonte, obterDependencias);
       case '/api/auth/callback':

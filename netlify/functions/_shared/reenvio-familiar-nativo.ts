@@ -20,8 +20,14 @@ const destinatarioSchema = z.discriminatedUnion('modo', [
     ok: z.literal(true),
     modo: z.literal('nova'),
     usuario_id: uuidSchema.optional(),
+    retomar: z.literal(true).optional(),
   }),
-  z.strictObject({ ok: z.literal(true), modo: z.literal('existente'), usuario_id: uuidSchema }),
+  z.strictObject({
+    ok: z.literal(true),
+    modo: z.literal('existente'),
+    usuario_id: uuidSchema,
+    entrada: z.enum(['familiar', 'interno']),
+  }),
   z.strictObject({ ok: z.literal(true), modo: z.literal('inelegivel') }),
 ]);
 
@@ -125,8 +131,17 @@ export async function reenviarFamiliarNativo(
             {
               conviteId: reserva.convite_id,
               tentativaId,
-              modo: destinatario.modo,
-              usuarioEsperado: destinatario.usuario_id,
+              ...(destinatario.modo === 'nova'
+                ? {
+                    modo: 'nova',
+                    usuarioEsperado: destinatario.usuario_id,
+                    retomar: destinatario.retomar,
+                  }
+                : {
+                    modo: 'existente',
+                    usuarioEsperado: destinatario.usuario_id,
+                    entrada: destinatario.entrada,
+                  }),
             },
             cofre.cifra,
             async ({ usuario_id, modo, expira_em }) => {

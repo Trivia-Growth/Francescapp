@@ -11,14 +11,12 @@ import {
 import { carregarConfiguracaoAuthNativo } from './cliente.ts';
 import { selarProvaConviteFamiliar } from './prova-convite-familiar.ts';
 
-type Identificacao = {
-  conviteId: string;
-  tentativaId: string;
-  modo: DadosProvaConviteFamiliar['modo'];
-  usuarioEsperado?: string;
-};
+type Identificacao = { conviteId: string; tentativaId: string } & (
+  | { modo: 'nova'; usuarioEsperado?: string; retomar?: boolean }
+  | { modo: 'existente'; usuarioEsperado: string; entrada: 'familiar' | 'interno' }
+);
 
-/** Gera a credencial no Auth e só entrega depois de vincular a tentativa reservada no banco. */
+/** Entrega apenas depois de vincular o destinatário e a tentativa reservada. */
 export async function enviarConviteFamiliarNativo(
   fonte: FonteDeConfiguracao,
   email: string,
@@ -29,54 +27,68 @@ export async function enviarConviteFamiliarNativo(
 ): Promise<'enviado' | 'falha' | 'resultado_incerto'> {
   const ambiente = caixaConviteFamiliarLocal(fonte);
   if (!ambiente || signal.aborted || !emailDaCaixaDeConvites(email)) return 'falha';
-  const segredo = fonte.FFCM_SUPABASE_AUTH_SECRET_KEY;
-  if (!segredo || segredo !== segredo.trim()) return 'falha';
-  const config = carregarConfiguracaoAuthNativo(fonte);
-  const cliente = createClient(config.supabaseUrl.href, segredo, {
-    auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
-    global: {
-      fetch: (input, init) =>
-        fetchMedido(fetch)(input, {
-          ...init,
-          signal: AbortSignal.any([
-            signal,
-            AbortSignal.timeout(10_000),
-            ...(init?.signal ? [init.signal] : []),
-          ]),
-        }),
-    },
-  });
+  const tentativa = {
+    convite_id: identificacao.conviteId,
+    tentativa_id: identificacao.tentativaId,
+    expira_em: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+  };
   let link: URL;
   try {
-    const { data, error } = await cliente.auth.admin.generateLink({
-      type: identificacao.modo === 'nova' ? 'invite' : 'magiclink',
-      email,
-      ...(identificacao.modo === 'nova'
-        ? { options: { data: { convite_familiar_id: identificacao.conviteId } } }
-        : {}),
-    });
-    const id = data?.user?.id;
-    const confirmado = Boolean(data?.user?.email_confirmed_at);
-    if (
-      error ||
-      !id ||
-      data.user.email?.trim().toLowerCase() !== email ||
-      (identificacao.usuarioEsperado && identificacao.usuarioEsperado !== id) ||
-      confirmado !== (identificacao.modo === 'existente') ||
-      (identificacao.modo === 'nova' &&
-        data.user.user_metadata?.convite_familiar_id !== identificacao.conviteId) ||
-      signal.aborted
-    )
-      return 'falha';
-
-    const prova = dadosProvaConviteFamiliarSchema.parse({
-      convite_id: identificacao.conviteId,
-      tentativa_id: identificacao.tentativaId,
-      usuario_id: id,
-      modo: identificacao.modo,
-      expira_em: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
-      token_hash: data.properties.hashed_token,
-    });
+    let prova: DadosProvaConviteFamiliar;
+    if (identificacao.modo === 'existente') {
+      prova = dadosProvaConviteFamiliarSchema.parse({
+        ...tentativa,
+        usuario_id: identificacao.usuarioEsperado,
+        modo: 'existente',
+        entrada: identificacao.entrada,
+      });
+    } else {
+      const segredo = fonte.FFCM_SUPABASE_AUTH_SECRET_KEY;
+      if (!segredo || segredo !== segredo.trim()) return 'falha';
+      const config = carregarConfiguracaoAuthNativo(fonte);
+      const cliente = createClient(config.supabaseUrl.href, segredo, {
+        auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+        global: {
+          fetch: (input, init) =>
+            fetchMedido(fetch)(input, {
+              ...init,
+              signal: AbortSignal.any([
+                signal,
+                AbortSignal.timeout(10_000),
+                ...(init?.signal ? [init.signal] : []),
+              ]),
+            }),
+        },
+      });
+      const tipo = identificacao.retomar ? 'recovery' : 'invite';
+      const { data, error } = await cliente.auth.admin.generateLink(
+        tipo === 'invite'
+          ? {
+              type: 'invite',
+              email,
+              options: { data: { convite_familiar_id: identificacao.conviteId } },
+            }
+          : { type: 'recovery', email },
+      );
+      const id = data?.user?.id;
+      if (
+        error ||
+        !id ||
+        data.user.email?.trim().toLowerCase() !== email ||
+        (identificacao.usuarioEsperado && identificacao.usuarioEsperado !== id) ||
+        Boolean(data.user.email_confirmed_at) !== Boolean(identificacao.retomar) ||
+        data.user.user_metadata?.convite_familiar_id !== identificacao.conviteId ||
+        signal.aborted
+      )
+        return 'falha';
+      prova = dadosProvaConviteFamiliarSchema.parse({
+        ...tentativa,
+        usuario_id: id,
+        modo: 'nova',
+        token_tipo: tipo,
+        token_hash: data.properties.hashed_token,
+      });
+    }
     await vincular(prova);
     const assinada = await selarProvaConviteFamiliar(cifra, prova);
     link = new URL('/convite-familiar/', ambiente.app);

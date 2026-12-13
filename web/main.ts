@@ -39,6 +39,8 @@ import {
   criarPedidoConviteFamiliar,
   criarServicoConviteFamiliaHttp,
   lerDestinoConviteFamiliar,
+  lerEntradaFamiliarDoConvite,
+  lerProvaDeEntradaFamiliar,
   mensagemEnvioConvite,
   mensagemFalhaConvite,
 } from './servico-convite-familia-http.js';
@@ -698,7 +700,14 @@ const familiarFields = elemento<HTMLFieldSetElement>('familiar-login-fields');
 const familiarEmail = elemento<HTMLInputElement>('familiar-email');
 const familiarSenha = elemento<HTMLInputElement>('familiar-senha');
 const familiarBotao = elemento<HTMLButtonElement>('familiar-login-submit');
-if (lerDestinoConviteFamiliar()) {
+const familiarSemConvite = elemento<HTMLButtonElement>('familiar-sem-convite');
+familiarSemConvite.hidden = !lerProvaDeEntradaFamiliar();
+familiarSemConvite.addEventListener('click', () => {
+  sessionStorage.removeItem('convite-familiar-prova');
+  familiarSemConvite.hidden = true;
+  familiarEmail.focus();
+});
+if (lerDestinoConviteFamiliar() || lerEntradaFamiliarDoConvite()) {
   const acessoFamiliar = elemento<HTMLDetailsElement>('acesso-familiar');
   acessoFamiliar.hidden = false;
   acessoFamiliar.open = true;
@@ -3658,7 +3667,14 @@ type PedidoCadastro = { entrada: CriarPaciente; chave: string; emailDoConvite?: 
 let cadastroPendente: PedidoCadastro | null = null;
 let cadastroEmRevalidacao: { usuarioId: string; pedido: PedidoCadastro } | null = null;
 const usuariosComCadastroIncerto = new Set<string>();
-let ciclo: ReturnType<typeof criarCicloCadastro> | null = null;
+type CicloCadastro = ReturnType<typeof criarCicloCadastro>;
+let ciclo: CicloCadastro | null = null;
+let conviteDaReserva: {
+  ciclo: CicloCadastro;
+  reservaId: string;
+  email: string;
+  casoConfirmado?: string;
+} | null = null;
 let cadastroLiberado = false;
 const usuariosCadastroSemConfirmacao = new Set<string>();
 /** Item 35, I4: o envio do Novo caso caiu por falta de conexão. A conferência diz isso, em
@@ -3690,6 +3706,14 @@ async function consultarCadastro(): Promise<void> {
     if (ciclo !== atual) return;
     if (situacao.resultado_pendente) {
       const confirmado = situacao.resultado_pendente.resultado === 'confirmada';
+      if (
+        conviteDaReserva?.ciclo === atual &&
+        conviteDaReserva.reservaId === situacao.resultado_pendente.reserva_id
+      ) {
+        if (situacao.resultado_pendente.resultado === 'confirmada')
+          conviteDaReserva.casoConfirmado = situacao.resultado_pendente.paciente_id;
+        else conviteDaReserva = null;
+      }
       if (confirmado && sessao && usuariosCadastroSemConfirmacao.has(sessao.usuario.id))
         atualizarCarteiraAposGravacao();
       aviso(
@@ -3743,13 +3767,21 @@ recuperarCadastro.addEventListener('click', async () => {
   const acaoPedida = recuperarCadastro.dataset.acao;
   const resultadoVisto = recuperarCadastro.dataset.resultado;
   let confirmada = false;
+  let retomouConvite = false;
   try {
     if (acaoPedida === 'consultar') {
       await consultarCadastro();
       return;
     }
-    if (acaoPedida === 'reconhecer') await atual.reconhecer();
-    else await atual.encerrar();
+    if (acaoPedida === 'reconhecer') {
+      await atual.reconhecer();
+      if (ciclo === atual && conviteDaReserva?.ciclo === atual && conviteDaReserva.casoConfirmado) {
+        const { casoConfirmado, email } = conviteDaReserva;
+        conviteDaReserva = null;
+        retomouConvite = true;
+        void enviarConviteDoCadastro(casoConfirmado, email, 'O caso foi salvo.');
+      }
+    } else await atual.encerrar();
     confirmada = true;
     const situacao = await atual.consultar();
     if (ciclo !== atual) return;
@@ -3769,13 +3801,14 @@ recuperarCadastro.addEventListener('click', async () => {
     createFields.disabled = false;
     createButton.disabled = false;
     recuperarCadastro.hidden = true;
-    aviso(
-      'create-feedback',
-      caiu && !salvoAntes
-        ? 'Cadastro disponível. Os dados continuam no formulário; confira e envie de novo.'
-        : 'Cadastro disponível.',
-      'success',
-    );
+    if (!retomouConvite)
+      aviso(
+        'create-feedback',
+        caiu && !salvoAntes
+          ? 'Cadastro disponível. Os dados continuam no formulário; confira e envie de novo.'
+          : 'Cadastro disponível.',
+        'success',
+      );
   } catch (erro) {
     if (ciclo !== atual || acessoPerdido(erro)) return;
     if (confirmada) {
@@ -4284,6 +4317,7 @@ function mostrarAcesso(mensagem = '', tom: 'error' | 'success' | 'neutral' = 'ne
   leituraEntradaFamiliar = null;
   marcarEntradaFamiliar();
   ciclo = null;
+  conviteDaReserva = null;
   cadastroCaiuPorRede = false;
   cadastroLiberado = false;
   recuperarCadastro.hidden = true;
@@ -6168,6 +6202,7 @@ function aplicarSessao(atual: Sessao): void {
       trocarRota('#carteira');
     ++revisao;
     ciclo = null;
+    conviteDaReserva = null;
     cadastroCaiuPorRede = false;
     cadastroLiberado = false;
     modConsultas?.esquecerConsultas();
@@ -6201,6 +6236,7 @@ function aplicarSessao(atual: Sessao): void {
     createButton.disabled = true;
   } else if (!podeCadastrar) {
     ciclo = null;
+    conviteDaReserva = null;
     cadastroCaiuPorRede = false;
     cadastroLiberado = false;
     recuperarCadastro.hidden = true;
@@ -6344,16 +6380,25 @@ async function entrarFamiliar(evento: SubmitEvent): Promise<void> {
   const versao = revisao;
   try {
     const destino = lerDestinoConviteFamiliar();
+    const prova = lerProvaDeEntradaFamiliar();
+    const metodo = destino?.entrada ?? lerEntradaFamiliarDoConvite();
+    let pacienteId = destino?.paciente_id;
+    const confirmarCaso = (id: string) => {
+      pacienteId = id;
+    };
     const atual =
-      destino?.entrada === 'interno'
-        ? await api.entrarInterno(email, senha)
-        : await api.entrarFamiliar(email, senha);
+      metodo === 'interno'
+        ? await api.entrarInterno(email, senha, prova, confirmarCaso)
+        : await api.entrarFamiliar(email, senha, prova, confirmarCaso);
     if (versao !== revisao) return;
     aplicarSessao(atual);
-    if (destino && atual.usuario.perfil === 'familia') {
-      trocarRota(hashFicha(destino.paciente_id, 'dados'));
+    if (atual.usuario.perfil === 'familia' && pacienteId) {
+      trocarRota(hashFicha(pacienteId, 'dados'));
       try {
         sessionStorage.removeItem('convite-familiar-destino');
+        sessionStorage.removeItem('convite-familiar-prova');
+        sessionStorage.removeItem('convite-familiar-entrada');
+        familiarSemConvite.hidden = true;
       } catch {
         // A rota continua sujeita ao vínculo validado pelo servidor.
       }
@@ -6859,6 +6904,23 @@ async function carregarPacientes(): Promise<boolean> {
   }
 }
 
+async function enviarConviteDoCadastro(pacienteId: string, email: string, mensagem: string) {
+  const versao = revisao;
+  const convite = criarServicoConviteFamiliaHttp(identidadeAtual);
+  const avisar = (texto: string, tom: 'success' | 'error') => {
+    if (versao !== revisao) return;
+    const dialogo = elemento<HTMLDialogElement>('cadastro-dialogo');
+    aviso(dialogo.open ? 'create-feedback' : 'workspace-feedback', `${mensagem} ${texto}`, tom);
+  };
+  try {
+    const { envio } = await convite.autorizar(criarPedidoConviteFamiliar(email, pacienteId));
+    avisar(mensagemEnvioConvite(envio), envio === 'enviado' ? 'success' : 'error');
+  } catch (erro) {
+    if (versao !== revisao || acessoPerdido(erro)) return;
+    avisar(mensagemFalhaConvite(erro), 'error');
+  }
+}
+
 async function cadastrar(evento: SubmitEvent): Promise<void> {
   evento.preventDefault();
   if (cadastroOcupado || !sessao || registration.hidden || !cadastroLiberado || !ciclo) return;
@@ -6976,8 +7038,14 @@ async function cadastrar(evento: SubmitEvent): Promise<void> {
   try {
     cadastroLiberado = false;
     usuariosCadastroSemConfirmacao.add(sessao.usuario.id);
-    const criado = await ciclo.criar(pedido.entrada);
+    const atual = ciclo;
+    conviteDaReserva = null;
+    const criado = await atual.criar(pedido.entrada, (reservaId) => {
+      if (pedido.emailDoConvite && ciclo === atual)
+        conviteDaReserva = { ciclo: atual, reservaId, email: pedido.emailDoConvite };
+    });
     if (versao !== revisao) return;
+    conviteDaReserva = null;
     if (sessao) usuariosCadastroSemConfirmacao.delete(sessao.usuario.id);
     cadastroPendente = null;
     reiniciarFormularioCadastro();
@@ -6996,25 +7064,8 @@ async function cadastrar(evento: SubmitEvent): Promise<void> {
     }
     const informarCadastro = (mensagem: string) => {
       aviso('workspace-feedback', mensagem, 'success');
-      if (!pedido.emailDoConvite) return;
-      const convite = criarServicoConviteFamiliaHttp(identidadeAtual);
-      const email = pedido.emailDoConvite;
-      void Promise.resolve()
-        .then(() => convite.autorizar(criarPedidoConviteFamiliar(email, criado.id)))
-        .then(
-          ({ envio }) => {
-            if (versao === revisao)
-              aviso(
-                'workspace-feedback',
-                `${mensagem} ${mensagemEnvioConvite(envio)}`,
-                envio === 'enviado' ? 'success' : 'error',
-              );
-          },
-          (erro: unknown) => {
-            if (versao !== revisao || acessoPerdido(erro)) return;
-            aviso('workspace-feedback', `${mensagem} ${mensagemFalhaConvite(erro)}`, 'error');
-          },
-        );
+      if (pedido.emailDoConvite)
+        void enviarConviteDoCadastro(criado.id, pedido.emailDoConvite, mensagem);
     };
     void consultarCadastro();
     if (pedido.entrada.cadastro_guiado) {
@@ -7065,6 +7116,7 @@ async function sair(): Promise<void> {
   trocarRota('#home');
   logoutOcupado = true;
   ciclo = null;
+  conviteDaReserva = null;
   cadastroCaiuPorRede = false;
   cadastroLiberado = false;
   recuperarCadastro.hidden = true;

@@ -16,6 +16,10 @@ A Administradora SHALL poder aprovar explicitamente o endereço do destinatário
 - **WHEN** a entrega puder ter ocorrido e a resposta ficar incerta
 - **THEN** o estado SHALL indicar a incerteza e repetir a tentativa SHALL evitar nova entrega automática e novos registros
 
+#### Scenario: Resposta da criação do caso perdida
+- **WHEN** o recibo da mesma reserva confirmar que Novo caso gravou o caso
+- **THEN** o reconhecimento SHALL retomar a autorização pendente na mesma aba sem gravar outro caso. Em outra aba ou após recarregar, a Administradora SHALL poder autorizar o convite pelo caso recuperado
+
 ### Requirement: FR-052 — Confirmar o destinatário e entrar no portal do caso autorizado
 
 A confirmação SHALL verificar a titularidade do endereço pelo Supabase Auth, associar a prova à tentativa exata vigente e não criar autorização. O destinatário de conta nova SHALL poder definir sua senha. A conta Família já confirmada e elegível SHALL manter suas credenciais e usar a entrada habitual. A primeira entrada SHALL materializar somente a autorização já aprovada para a identidade e o caso. O portal SHALL conferir a autorização do caso de destino e voltar a verificá-la nas leituras.
@@ -28,13 +32,21 @@ A confirmação SHALL verificar a titularidade do endereço pelo Supabase Auth, 
 - **WHEN** a prova for trocada por outra, o usuário for inelegível ou o familiar tentar abrir um caso alheio
 - **THEN** o sistema SHALL negar o acesso sem dados ou indicação pública de existência de conta e sem alterar credenciais ou conceder vínculo
 
+#### Scenario: Vínculo manual preexistente
+- **WHEN** a admissão familiar encontra uma relação manual para a conta e o caso
+- **THEN** SHALL preservar a alçada, a origem e o motivo do vínculo vigente. Uma relação encerrada SHALL permanecer encerrada. Cancelar o convite SHALL preservar uma concessão independente
+
 ### Requirement: FR-054 — Recusar tentativa expirada, substituída, usada ou revogada
 
-O aceite novo SHALL exigir a tentativa vigente e dentro da validade do fluxo Auth. O reenvio explícito SHALL invalidar a credencial anterior e manter a mesma autorização vigente. Cancelamento SHALL impedir novos aceites e encerrar acesso já materializado. A publicação existente SHALL manter o caminho de convite fechado até decisão e prova externas específicas.
+O aceite novo SHALL exigir a tentativa vigente e dentro da validade do fluxo Auth. O reenvio explícito SHALL substituir o ticket anterior e manter a mesma autorização vigente. Cancelamento SHALL impedir novos aceites e encerrar o acesso materializado pelo próprio convite. A publicação existente SHALL manter o caminho de convite fechado até decisão e prova externas específicas.
 
 #### Scenario: Reenvio, expiração, reuso e revogação
 - **WHEN** a pessoa usar tentativa vencida, usada, substituída ou cancelada, inclusive após revogação com sessão aberta
 - **THEN** o caminho SHALL recusar acesso ou ativação nova e SHALL preservar a autorização anterior sem reabri-la
+
+#### Scenario: OTP consumido antes da conclusão
+- **WHEN** o Auth confirmar o endereço da conta nova e a tentativa não concluir
+- **THEN** a página SHALL orientar novo envio explícito. O reenvio SHALL retomar a mesma conta pendente e criar uma única nova tentativa
 
 #### Scenario: Caminho publicado fechado
 - **WHEN** o convite for solicitado fora da bancada explicitamente habilitada

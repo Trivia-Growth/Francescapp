@@ -123,7 +123,7 @@ export function criarCicloCadastro(
           throw erro;
         }
       }),
-    criar: (dados: CriarPaciente) =>
+    criar: (dados: CriarPaciente, aoEnviar?: (reservaId: string) => void) =>
       executar(async () => {
         const entrada = criarPacienteSchema.parse(dados);
         if (
@@ -147,6 +147,7 @@ export function criarCicloCadastro(
         );
         verificarIdentidade();
         if (estado !== 'aberta') throw new Error('Reserva não confirmada');
+        aoEnviar?.(reserva_id);
         const paciente = pacienteAdministrativoSchema.parse(
           await chamar(() =>
             portas.criar({ entrada, chave, reserva_id, geracao_reserva: epoca }, identidade),

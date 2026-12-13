@@ -25,11 +25,34 @@ function prepararConvite() {
   const confirmar = document.getElementById('convite-confirmar');
   const retorno = document.getElementById('convite-retorno');
   const entrar = document.getElementById('convite-entrar');
+  entrar.addEventListener('click', () => {
+    // O convite pede nova confirmação por senha só nesta aba.
+    sessionStorage.setItem('modo-acesso', 'bloqueada');
+  });
   fechado.hidden = true;
   painel.hidden = false;
-  campoSenha.hidden = prova.modo !== 'nova';
-  senha.disabled = campoSenha.hidden;
-  senha.required = !campoSenha.hidden;
+  try {
+    sessionStorage.removeItem('convite-familiar-destino');
+    sessionStorage.removeItem('convite-familiar-prova');
+    if (prova.modo === 'existente') {
+      if (!['interno', 'familiar'].includes(prova.entrada)) return;
+      sessionStorage.setItem('convite-familiar-entrada', prova.entrada);
+      sessionStorage.setItem('convite-familiar-prova', JSON.stringify(prova));
+      formulario.hidden = true;
+      retorno.textContent = 'Entre com seu e-mail e sua senha para confirmar o convite.';
+      entrar.hidden = false;
+      entrar.focus();
+      return;
+    }
+    sessionStorage.setItem('convite-familiar-entrada', 'familiar');
+  } catch {
+    retorno.textContent = 'Use uma aba que permita guardar a tentativa e abra o convite de novo.';
+    formulario.hidden = true;
+    return;
+  }
+  campoSenha.hidden = false;
+  senha.disabled = false;
+  senha.required = true;
 
   formulario.addEventListener('submit', async (evento) => {
     evento.preventDefault();
@@ -75,8 +98,11 @@ function prepararConvite() {
       entrar.hidden = false;
       entrar.focus();
     } catch {
-      retorno.textContent = 'Não foi possível confirmar o convite. Procure quem acompanha o caso.';
+      retorno.textContent =
+        'Não foi possível concluir o convite. Se já definiu a senha, tente entrar. Caso contrário, peça um novo convite à equipe.';
       formulario.hidden = true;
+      entrar.hidden = false;
+      entrar.focus();
     } finally {
       prova = null;
       entrada.senha = undefined;

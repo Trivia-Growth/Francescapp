@@ -27,6 +27,7 @@ export async function selarProvaConviteFamiliar(
   return {
     convite_id: entrada.convite_id,
     modo: entrada.modo,
+    ...(entrada.modo === 'existente' ? { entrada: entrada.entrada } : {}),
     selo: await cifra.cifrar(JSON.stringify(entrada), aad(entrada.convite_id)),
   };
 }
@@ -41,6 +42,7 @@ export async function abrirProvaConviteFamiliar(
     const dados = dadosProvaConviteFamiliarSchema.parse(JSON.parse(texto));
     return dados.convite_id === prova.convite_id &&
       dados.modo === prova.modo &&
+      prova.entrada === (dados.modo === 'existente' ? dados.entrada : undefined) &&
       Date.parse(dados.expira_em) > agora
       ? dados
       : null;

@@ -215,6 +215,13 @@ async function abrirTicket(pagina, link) {
   assert.ok(!new URL(pagina.url()).hash, 'A página retirou o ticket do endereço.');
 }
 
+async function entrarPeloConvite(pagina, email) {
+  await pagina.getByRole('link', { name: 'Ir para a entrada da família' }).click();
+  const login = pagina.locator('#familiar-login-form');
+  await login.getByLabel('E-mail').fill(email);
+  await login.getByLabel('Senha').fill(senha);
+  await login.getByRole('button', { name: 'Entrar', exact: true }).click();
+}
 const camposConvite = (caso, email) => ({
   paciente_id: caso,
   email,
@@ -260,7 +267,8 @@ try {
       assert.ok(repetido.ok(), (await repetido.json())?.erro?.codigo);
       assert.equal((await repetido.json()).dados.id, (await primeiro.json()).dados.id);
       repetiuCadastro = true;
-      await rota.fulfill({ response: primeiro });
+      if (width === 1440) await rota.abort('failed');
+      else await rota.fulfill({ response: primeiro });
     });
     await pagina.route('**/api/admin/convites-familiares', async (rota) => {
       if (rota.request().method() !== 'POST') return rota.fallback();
@@ -294,9 +302,15 @@ try {
     await dialogo.locator('#cadastro-convite-email').fill(email);
     await pagina.screenshot({ path: join(evidencias, `novo-caso-${width}.png`) });
     await dialogo.getByRole('button', { name: 'Cadastrar caso' }).click();
-    await expect(pagina.getByText(/Caso cadastrado.*Convite enviado/)).toBeVisible({
-      timeout: 40_000,
-    });
+    if (width === 1440) {
+      await expect(dialogo.getByText(/cadastro enviado antes foi salvo/)).toBeVisible();
+      assert.equal((await mensagens(email)).length, 0);
+      await dialogo.locator('[data-acao="reconhecer"]').click();
+      await expect(dialogo.getByText(/O caso foi salvo.*Convite enviado/)).toBeVisible();
+    } else
+      await expect(pagina.getByText(/Caso cadastrado.*Convite enviado/)).toBeVisible({
+        timeout: 40_000,
+      });
     assert.match(paciente, /^[0-9a-f-]{36}$/);
     assert.ok(repetiuCadastro);
     if (width === 1440) {
@@ -386,7 +400,7 @@ try {
     await abrirTicket(replay, link);
     await replay.getByLabel('Crie sua senha').fill(senha);
     await replay.getByRole('button', { name: 'Confirmar convite' }).click();
-    await expect(replay.getByText(/Não foi possível confirmar/)).toBeVisible();
+    await expect(replay.getByText(/Não foi possível concluir/)).toBeVisible();
     await replay.close();
     const fechar = await pedir(`${convites}/cancelamento`, cabecalhos, {
       convite_id: primeiroPedido.convite_id,
@@ -394,6 +408,18 @@ try {
       motivo: 'Revogação fictícia',
     });
     assert.equal(fechar.status, 200, fechar.retorno?.erro?.codigo);
+    const motivoCifrado = JSON.parse(
+      sql(`select motivo_revogacao_cifrado
+      from cadastro.acesso_paciente where id='${primeiroPedido.acesso_id}'`),
+    );
+    const aad = {
+      tabela: 'cadastro.acesso_paciente',
+      registro_id: primeiroPedido.acesso_id,
+      campo: 'motivo_revogacao',
+      formato: 1,
+    };
+    assert.equal(await cifra.decifrar(motivoCifrado, aad), 'Revogação fictícia');
+    await assert.rejects(cifra.decifrar(motivoCifrado, { ...aad, registro_id: outroCaso }));
     const revogado = await entrada.request.get(`${origem}${destino}/${paciente}`, { headers: s });
     assert.ok([401, 403, 404].includes(revogado.status()));
     await familia.close();
@@ -422,7 +448,7 @@ try {
       await abrirTicket(antiga, cancelado);
       await antiga.getByLabel('Crie sua senha').fill(senha);
       await antiga.getByRole('button', { name: 'Confirmar convite' }).click();
-      await expect(antiga.getByText(/Não foi possível confirmar/)).toBeVisible();
+      await expect(antiga.getByText(/Não foi possível concluir/)).toBeVisible();
       assert.equal(
         sql(
           `select (email_confirmed_at is null)::text from auth.users where email=${literal(emailAntigo)}`,
@@ -446,29 +472,65 @@ try {
       });
       assert.equal(repeticao.retorno.dados?.envio, 'enviado', repeticao.retorno?.erro?.codigo);
       const vigente = await linkNaCaixa(email, 3);
+      assert.equal(
+        sql(
+          `select (nullif(recovery_token,'') is null)::text from auth.users where email=${literal(email)}`,
+        ),
+        'true',
+        'O envio para a conta confirmada não emitiu credencial de recuperação no Auth.',
+      );
       const existente = await navegador.newContext({ viewport, serviceWorkers: 'block' });
       await configurarNavegador(existente);
       const confirmar = await existente.newPage();
+      const idConta = sql(`select id from auth.users where email=${literal(email)}`);
+      const acessoManual = crypto.randomUUID();
+      const motivoManual = await cifra.cifrar('Vínculo manual fictício', {
+        tabela: 'cadastro.acesso_paciente',
+        registro_id: acessoManual,
+        campo: 'motivo_concessao',
+        formato: 1,
+      });
+      sql(`
+        insert into cadastro.acesso_paciente(id,paciente_id,usuario_id,concedido_por_usuario_id,
+          motivo_concessao_cifrado,revogada_em,revogado_por_usuario_id,motivo_revogacao_cifrado)
+          values(gen_random_uuid(),'${outroCaso}','${idConta}','10000000-0000-4000-8000-000000000001',
+            ${literal(JSON.stringify(motivoManual))},clock_timestamp(),
+            '10000000-0000-4000-8000-000000000001',${literal(JSON.stringify(motivoManual))});
+        insert into cadastro.acesso_paciente(id,paciente_id,usuario_id,concedido_por_usuario_id,motivo_concessao_cifrado)
+        values('${acessoManual}','${outroCaso}','${idConta}','10000000-0000-4000-8000-000000000001',
+          ${literal(JSON.stringify(motivoManual))})`);
       await abrirTicket(confirmar, inicial);
       await expect(confirmar.getByLabel('Crie sua senha')).toBeHidden();
-      await confirmar.getByRole('button', { name: 'Confirmar convite' }).click();
-      await expect(confirmar.getByText(/Não foi possível confirmar/)).toBeVisible();
+      await entrarPeloConvite(confirmar, email);
+      await expect(confirmar.getByText(/Entrada não autorizada/)).toBeVisible();
       await abrirTicket(confirmar, vigente);
-      await confirmar.getByRole('button', { name: 'Confirmar convite' }).click();
-      await expect(confirmar.getByText(/senha de sempre/)).toBeVisible();
-      await confirmar.getByRole('link', { name: 'Ir para a entrada da família' }).click();
-      const login = confirmar.locator('#familiar-login-form');
-      await login.getByLabel('E-mail').fill(email);
-      await login.getByLabel('Senha').fill(senha);
-      await login.getByRole('button', { name: 'Entrar', exact: true }).click();
+      await entrarPeloConvite(confirmar, email);
       await expect(confirmar).toHaveURL(`${origem}/#paciente/${outroCaso}/dados`);
       await expect(confirmar.getByText(nomeCorrigido).first()).toBeVisible();
       assert.equal(
         sql(`select count(*) from cadastro.acesso_paciente where id='${novo.acesso_id}'`),
-        '1',
+        '0',
+      );
+      const cancelamentoCruzado = await pedir(`${convites}/cancelamento`, cabecalhos, {
+        convite_id: novo.convite_id,
+        acesso_id: acessoManual,
+        motivo: 'Cruzamento fictício',
+      });
+      assert.equal(cancelamentoCruzado.status, 403);
+      const semRetirarManual = await pedir(`${convites}/cancelamento`, cabecalhos, {
+        convite_id: novo.convite_id,
+        acesso_id: novo.acesso_id,
+        motivo: 'Só encerrar o convite',
+      });
+      assert.equal(semRetirarManual.status, 200, semRetirarManual.retorno?.erro?.codigo);
+      assert.equal(
+        sql(
+          `select (revogada_em is null)::text from cadastro.acesso_paciente where id='${acessoManual}'`,
+        ),
+        'true',
       );
       console.log(
-        'Conta Família existente: reenvio explícito invalida o anterior e a senha original abre somente o vínculo vigente.',
+        'Conta Família existente: o ticket substituído é recusado, a senha original abre o portal, e o cancelamento preserva o vínculo manual.',
       );
       await existente.close();
 
@@ -512,13 +574,7 @@ try {
       await configurarNavegador(contextoGerenciado);
       const contaGerenciada = await contextoGerenciado.newPage();
       await abrirTicket(contaGerenciada, await linkNaCaixa(emailGerenciado, 1));
-      await contaGerenciada.getByRole('button', { name: 'Confirmar convite' }).click();
-      await expect(contaGerenciada.getByText(/senha de sempre/)).toBeVisible();
-      await contaGerenciada.getByRole('link', { name: 'Ir para a entrada da família' }).click();
-      const gerenciadaLogin = contaGerenciada.locator('#familiar-login-form');
-      await gerenciadaLogin.getByLabel('E-mail').fill(emailGerenciado);
-      await gerenciadaLogin.getByLabel('Senha').fill(senha);
-      await gerenciadaLogin.getByRole('button', { name: 'Entrar', exact: true }).click();
+      await entrarPeloConvite(contaGerenciada, emailGerenciado);
       await expect(contaGerenciada).toHaveURL(`${origem}/#paciente/${outroCaso}/dados`);
       await expect(contaGerenciada.getByText(nomeCorrigido).first()).toBeVisible();
       assert.equal(
@@ -535,6 +591,59 @@ try {
         'Conta Família confirmada de Acessos materializa o vínculo após admissão interna com a senha original.',
       );
       await contextoGerenciado.close();
+
+      const emailRetomada = 'retomada-convite@example.test';
+      const conviteRetomada = camposConvite(outroCaso, emailRetomada);
+      const primeiroEnvio = await pedir(convites, cabecalhos, conviteRetomada);
+      assert.equal(primeiroEnvio.retorno.dados?.envio, 'enviado');
+      const primeiroLink = await linkNaCaixa(emailRetomada, 1);
+      const ticket = JSON.parse(
+        new URLSearchParams(new URL(primeiroLink).hash.slice(1)).get('prova'),
+      );
+      const dadosTicket = JSON.parse(
+        await cifra.decifrar(ticket.selo, {
+          tabela: 'identidade.convite_familiar',
+          registro_id: ticket.convite_id,
+          campo: 'prova',
+          formato: 1,
+        }),
+      );
+      const otpConsumido = await fetch(`${supabaseUrl}/auth/v1/verify`, {
+        method: 'POST',
+        headers: { apikey: anon, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type: 'invite', token_hash: dadosTicket.token_hash }),
+      });
+      assert.equal(otpConsumido.status, 200);
+      await otpConsumido.body?.cancel();
+      const contextoRetomada = await navegador.newContext({ viewport, serviceWorkers: 'block' });
+      await configurarNavegador(contextoRetomada);
+      const pessoa = await contextoRetomada.newPage();
+      await abrirTicket(pessoa, primeiroLink);
+      await pessoa.getByLabel('Crie sua senha').fill(senha);
+      await pessoa.getByRole('button', { name: 'Confirmar convite' }).click();
+      await expect(pessoa.getByText(/peça um novo convite/)).toBeVisible();
+      const reenvioRetomada = await pedir(convites, cabecalhos, {
+        reenviar: true,
+        convite_id: conviteRetomada.convite_id,
+        tentativa_id: crypto.randomUUID(),
+      });
+      assert.equal(reenvioRetomada.retorno.dados?.envio, 'enviado');
+      await abrirTicket(pessoa, await linkNaCaixa(emailRetomada, 2));
+      await pessoa.getByLabel('Crie sua senha').fill(senha);
+      await pessoa.getByRole('button', { name: 'Confirmar convite' }).click();
+      await expect(pessoa.getByText(/Senha definida/)).toBeVisible();
+      await entrarPeloConvite(pessoa, emailRetomada);
+      await expect(pessoa).toHaveURL(`${origem}/#paciente/${outroCaso}/dados`);
+      assert.equal(
+        sql(
+          `select count(*) from cadastro.acesso_paciente where id='${conviteRetomada.acesso_id}'`,
+        ),
+        '1',
+      );
+      console.log(
+        'OTP consumido antes de definir a senha: reenvio explícito retoma a mesma conta e materializa um único acesso.',
+      );
+      await contextoRetomada.close();
     }
     await admin.close();
   }
