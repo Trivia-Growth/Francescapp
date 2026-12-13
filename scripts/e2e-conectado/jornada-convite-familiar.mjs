@@ -234,6 +234,22 @@ async function entrarPeloConvite(pagina, email) {
   await login.getByLabel('Senha').fill(senha);
   await login.getByRole('button', { name: 'Entrar', exact: true }).click();
 }
+async function confirmarPortalDoConvite(pagina, pacienteId, nome, modo) {
+  await expect(pagina).toHaveURL(`${origem}/#paciente/${pacienteId}/dados`);
+  const ficha = pagina.getByRole('region', { name: 'Ficha do caso' });
+  await expect(ficha.getByRole('heading', { name: nome, exact: true })).toBeVisible();
+  const headers = await pagina.evaluate(
+    (entrada) => ({
+      'X-Fluxo': sessionStorage.getItem(`fluxo-${entrada}`),
+      'X-Sessao': sessionStorage.getItem(`sessao-${entrada}`),
+    }),
+    modo,
+  );
+  assert.ok(headers['X-Fluxo'] && headers['X-Sessao'], 'Sessão da conta que aceitou o convite.');
+  const resposta = await pagina.request.get(portal(pacienteId), { headers });
+  assert.equal(resposta.status(), 200, 'A conta que aceitou pode ler o portal deste caso.');
+  assert.equal((await resposta.json()).dados?.paciente_id, pacienteId);
+}
 const camposConvite = (caso, email) => ({
   paciente_id: caso,
   email,
@@ -598,8 +614,8 @@ try {
       await expect(confirmar.getByText(/Entrada não autorizada/)).toBeVisible();
       await abrirTicket(confirmar, vigente);
       await entrarPeloConvite(confirmar, email);
-      await expect(confirmar).toHaveURL(`${origem}/#paciente/${outroCaso}/dados`);
-      await expect(confirmar.getByText(nomeCorrigido).first()).toBeVisible();
+      await confirmarPortalDoConvite(confirmar, outroCaso, nomeCorrigido, 'familiar');
+      await confirmar.screenshot({ path: join(evidencias, 'portal-endereco-corrigido-1440.png') });
       assert.equal(
         sql(`select count(*) from cadastro.acesso_paciente where id='${novo.acesso_id}'`),
         '0',
@@ -668,8 +684,7 @@ try {
       const contaGerenciada = await contextoGerenciado.newPage();
       await abrirTicket(contaGerenciada, await linkNaCaixa(emailGerenciado, 1));
       await entrarPeloConvite(contaGerenciada, emailGerenciado);
-      await expect(contaGerenciada).toHaveURL(`${origem}/#paciente/${outroCaso}/dados`);
-      await expect(contaGerenciada.getByText(nomeCorrigido).first()).toBeVisible();
+      await confirmarPortalDoConvite(contaGerenciada, outroCaso, nomeCorrigido, 'interno');
       assert.equal(
         sql(
           `select count(*) from cadastro.acesso_paciente where id='${conviteGerenciado.acesso_id}'`,
