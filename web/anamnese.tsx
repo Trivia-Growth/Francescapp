@@ -253,47 +253,52 @@ export function TelaAnamnese({
     return { ...campo, estado, valor, fonte, data };
   }, []);
 
-  /** O texto de pendências, recalculado lendo o DOM. Mantido numa referência para os
-   *  ouvintes nativos sempre chamarem a versão corrente sem religar o ouvinte. */
+  const somenteLeitura = consulta.fase === 'pronta' && !consulta.podeEditar;
+
+  /** O rascunho vive no DOM. Na leitura, as entradas vêm da versão persistida. */
   const calcularResumo = useCallback((): string => {
+    if (somenteLeitura && !entradas.length) return '';
     if (!entradas.length && !secoes.length)
       return 'Escolha uma pergunta sugerida ou crie a sua para começar.';
     const secoesPendentes = [
       ...new Set(
         entradas
-          .filter(
-            (entrada) =>
-              (passoCadastro ? perguntaObrigatoriaNoGuia(entrada, sugestoes) : entrada.esperado) &&
-              (leitura(envelope.current, `${PREFIXO_ESTADO}${entrada.id}`) === 'pendente' ||
-                !salvarAnamneseSchema.safeParse({
-                  versao_esperada: versaoRef.current,
-                  secoes: [
-                    {
-                      id: entrada.secao,
-                      camposEsperados: [entrada.campo],
-                      respostas: [respostaDe(entrada)],
-                    },
-                  ],
-                }).success),
-          )
+          .filter((entrada) => {
+            const esperada = passoCadastro
+              ? perguntaObrigatoriaNoGuia(entrada, sugestoes)
+              : entrada.esperado;
+            if (!esperada) return false;
+            if (somenteLeitura) return (entrada.inicial?.estado ?? 'pendente') === 'pendente';
+            return (
+              leitura(envelope.current, `${PREFIXO_ESTADO}${entrada.id}`) === 'pendente' ||
+              !salvarAnamneseSchema.safeParse({
+                versao_esperada: versaoRef.current,
+                secoes: [
+                  {
+                    id: entrada.secao,
+                    camposEsperados: [entrada.campo],
+                    respostas: [respostaDe(entrada)],
+                  },
+                ],
+              }).success
+            );
+          })
           .map((entrada) => entrada.secao),
       ),
     ];
     return secoesPendentes.length
       ? `Seções com pendências: ${secoesPendentes.join(', ')}.`
       : 'Nenhuma pendência identificada nos campos informados.';
-  }, [entradas, secoes, respostaDe, passoCadastro, sugestoes]);
+  }, [somenteLeitura, entradas, secoes, respostaDe, passoCadastro, sugestoes]);
 
   const resumoAgora = useRef(calcularResumo);
   resumoAgora.current = calcularResumo;
 
-  /* Depois de cada pintura em que a lista de perguntas muda, o resumo é refeito a partir
-     do DOM já montado — é o equivalente das chamadas a `atualizarPendencias()` que a
-     versão imperativa fazia logo depois de cada `adicionar`. */
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `entradas` e `secoes` não são lidas no corpo — o resumo é recalculado LENDO O DOM, por referência viva. Elas estão aqui como gatilho: depois de cada pintura em que a lista de perguntas muda, o resumo precisa ser refeito a partir dos nós recém-montados.
+  /* A edição recalcula o resumo depois que os novos controles estão montados. */
+  // biome-ignore lint/correctness/useExhaustiveDependencies: os valores disparam o recálculo pela referência viva quando mudam as entradas, o roteiro ou o modo de leitura.
   useEffect(() => {
     definirResumo(resumoAgora.current());
-  }, [entradas, secoes, sugestoes]);
+  }, [entradas, secoes, sugestoes, somenteLeitura]);
 
   /* Os ouvintes NATIVOS. Ficam no invólucro de fora, e não no `<form>`, porque assim
      alcançam qualquer controle da tela sem depender de uma referência ao formulário; e
@@ -792,7 +797,9 @@ export function TelaAnamnese({
           {passoCadastro ? null : (
             <h2 className="m-0 font-sans text-secao">Anamnese de coordenação</h2>
           )}
-          <p className="m-0 max-w-texto text-corpo text-sistema-texto-secundario">{resumo}</p>
+          {!somenteLeitura || resumo ? (
+            <p className="m-0 max-w-texto text-corpo text-sistema-texto-secundario">{resumo}</p>
+          ) : null}
           {consulta.podeEditar && !faixa ? (
             <p className="m-0 text-corpo text-sistema-texto-secundario">
               Nascimento indisponível. As sugestões seguem o roteiro comum.

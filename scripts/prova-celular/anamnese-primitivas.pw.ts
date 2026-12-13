@@ -446,8 +446,21 @@ for (const largura of [390, 1440]) {
       await expect(painel.getByText('Leitura em conjunto.')).toBeHidden();
       await abrir(painel.locator('form details summary').first());
       await expect(painel.getByText('Leitura em conjunto.')).toBeVisible();
+      await expect(
+        painel.getByText('Nenhuma pendência identificada nos campos informados.'),
+      ).toBeVisible();
+      await expect(painel.getByText(/Seções com pendências:/)).toHaveCount(0);
       await expect(painel.getByRole('heading', { name: 'Perguntas sugeridas' })).toHaveCount(0);
       await expect(painel.getByRole('button', { name: 'Salvar anamnese' })).toHaveCount(0);
+      if (capturas) {
+        await painel
+          .getByRole('heading', { name: 'Anamnese de coordenação' })
+          .scrollIntoViewIfNeeded();
+        await page.screenshot({
+          path: join(capturas, `d5-resumo-${largura}.png`),
+          animations: 'disabled',
+        });
+      }
     });
   });
 }

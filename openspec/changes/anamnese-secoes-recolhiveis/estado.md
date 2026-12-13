@@ -8,4 +8,6 @@ Chromium com fixtures passou em 16 cenários. A rota recolhe todos os grupos, pe
 
 Após o parecer do #347, a edição também mostra os títulos das seções já registradas sem campos e sem respostas, após o roteiro e na ordem recebida. A leitura D5 continua mostrando os blocos com entradas autorizadas. A rodada focal Chromium passou em 12 cenários, incluindo a distinção entre seção registrada e título ainda não adicionado, o foco de erro e um único PATCH com respostas alteradas em duas seções a 390 e 1440 px. A validação OpenSpec estrita passou e a bancada foi devolvida ao #48.
 
-Próximos passos são a releitura do ajuste e o aceite da demonstração por Lucas no PR em draft. A prova é de interface e usa apenas fixtures locais.
+A prova conectada no SHA `a584d43c` confirmou dois salvamentos de duas respostas, um PATCH por largura (390 e 1440 px), recarga, recusa de outro caso e leitura D5 com PATCH recusado. A captura D5 mostrou pendências falsas em campos respondidos. O cálculo da base também consultava controles de edição, ausentes nesse perfil.
+
+O ajuste calcula o resumo da leitura pelas respostas persistidas das entradas autorizadas e mantém pendência em campo esperado sem resposta ou marcado como pendente. O resumo de edição e guia continua usando o rascunho. A regressão focal falhou nos três cenários com `a584d43c` e os dois arquivos Vitest passaram com a correção (37 testes). Próximos passos são a captura focal D5 na janela serial e o aceite visual no draft.

@@ -94,6 +94,62 @@ it('mostra pendências e respostas recebidas sem interpretar conteúdo como HTML
   expect(raiz.textContent).toContain('Pendente');
 });
 
+it.each([
+  { pendencia: 'nenhuma', resumo: 'Nenhuma pendência identificada nos campos informados.' },
+  { pendencia: 'persistida', resumo: 'Seções com pendências: Rotina.' },
+  { pendencia: 'sem resposta', resumo: 'Seções com pendências: Rotina.' },
+])('resume a leitura administrativa com pendência $pendencia', async ({ pendencia, resumo }) => {
+  const raiz = document.createElement('div');
+  const desmontar = montarAnamnese(
+    raiz,
+    'paciente',
+    {
+      consultarAnamneseParaFicha: vi.fn().mockResolvedValue({
+        podeEditar: false,
+        dados: {
+          versao: 1,
+          secoes: [
+            {
+              id: 'História',
+              camposEsperados: ['Relato'],
+              respostas: [
+                {
+                  campo: 'Relato',
+                  estado: 'informado',
+                  valor: 'Relato fictício',
+                  fonte: 'Família',
+                  data: '2026-01-01',
+                },
+              ],
+            },
+            ...(pendencia === 'nenhuma'
+              ? []
+              : [
+                  {
+                    id: 'Rotina',
+                    camposEsperados: ['Atividade'],
+                    respostas:
+                      pendencia === 'persistida'
+                        ? [{ campo: 'Atividade', estado: 'pendente' }]
+                        : [],
+                  },
+                ]),
+          ],
+        },
+      }),
+      salvarAnamnese: vi.fn(),
+    },
+    vi.fn(),
+  );
+  try {
+    await vi.waitFor(() => expect(raiz.textContent).toContain('Consulta administrativa.'));
+    expect(raiz.textContent).toContain(resumo);
+    expect(raiz.querySelector('select, textarea, button[type=submit]')).toBeNull();
+  } finally {
+    desmontar();
+  }
+});
+
 it('não apresenta dados ou sucesso quando consulta falha', async () => {
   const raiz = document.createElement('div');
   montarAnamnese(
