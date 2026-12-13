@@ -182,7 +182,8 @@ export function criarEntradaFinanceiraNativa(dependencias: Dependencias) {
         rota.tipo === 'listarNotasFiscais' ||
         rota.tipo === 'apuracao' ||
         rota.tipo === 'extrato' ||
-        rota.tipo === 'avulsosSugeridos';
+        rota.tipo === 'avulsosSugeridos' ||
+        rota.tipo === 'listarConcessoes';
       if (url.hash || (url.search && !comConsulta)) return erro('entrada_invalida');
       if (!uuidSchema.safeParse(request.headers.get('x-sessao')).success)
         return erro('nao_autenticado');
@@ -243,7 +244,16 @@ export function criarEntradaFinanceiraNativa(dependencias: Dependencias) {
           }
           case 'listarConcessoes': {
             contrato = financeiroHttp.listarConcessoes;
-            comando = { operacao: 'listarConcessoes' };
+            // M1b: só `?com_nome=1` (pedido do nome cadastrado) ou nenhuma consulta.
+            const consulta = financeiroHttp.listarConcessoes.entrada.safeParse(
+              Object.fromEntries(url.searchParams),
+            );
+            if (!consulta.success || (url.search && url.search !== '?com_nome=1'))
+              return erro('entrada_invalida');
+            comando = {
+              operacao: 'listarConcessoes',
+              ...(consulta.data.com_nome ? { com_nome: true } : {}),
+            };
             break;
           }
           case 'gravarConcessao': {

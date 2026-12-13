@@ -7,12 +7,29 @@ import {
 
 const id = '31a7e0e6-8b2f-4c85-8baf-9422b39a4175';
 const dados = {
+  nome: 'Pessoa Fictícia [TESTE]',
   email: 'pessoa@example.test',
   perfil: 'profissional',
   metodo: 'google_workspace',
   motivo: 'Admissão fictícia',
 };
 const envelope = { entrada: dados, reserva_id: id, geracao_reserva: 1 };
+
+describe('nome no convite de equipe (M1b)', () => {
+  it('exige o nome, limpa os espaços e recusa tamanho ou caractere fora do contrato', () => {
+    const { nome: _sem, ...semNome } = dados;
+    expect(criarConcessaoEquipeSchema.safeParse(semNome).success).toBe(false);
+    expect(
+      criarConcessaoEquipeSchema.parse({ ...dados, nome: '  Ana   Maria\tSouza  ' }).nome,
+    ).toBe('Ana Maria Souza');
+    for (const nome of ['', '   ', 'A', 'x'.repeat(121), 'Ana\u0000Souza', 'Ana\u200bSouza', 7]) {
+      expect(criarConcessaoEquipeSchema.safeParse({ ...dados, nome }).success).toBe(false);
+    }
+    expect(criarConcessaoEquipeSchema.safeParse({ ...dados, nome: 'x'.repeat(120) }).success).toBe(
+      true,
+    );
+  });
+});
 
 describe('concessão de equipe reservada', () => {
   it('separa dados públicos da reserva e rejeita gerações inválidas', () => {

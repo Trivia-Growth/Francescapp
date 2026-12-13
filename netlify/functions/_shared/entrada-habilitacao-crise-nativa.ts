@@ -29,14 +29,16 @@ export function criarEntradaHabilitacaoCriseNativa(dependencias: Dependencias) {
         url.pathname !== habilitacaoPlanoCriseHttp.listar.caminho ||
         (request.method !== 'GET' && request.method !== 'POST') ||
         url.hash ||
-        (request.method === 'GET' && url.search)
+        // M1b: a lista aceita só `?com_nome=1` (pedido do nome cadastrado); nada mais.
+        (request.method === 'GET' && url.search && url.search !== '?com_nome=1') ||
+        (request.method === 'POST' && url.search)
       )
         return erro('nao_encontrado');
       if (!uuidSchema.safeParse(request.headers.get('x-sessao')).success)
         return erro('nao_autenticado');
       let comando: Parameters<typeof comporHabilitacaoCriseNativa>[1];
       if (request.method === 'GET') {
-        comando = { operacao: 'listar' };
+        comando = { operacao: 'listar', com_nome: url.search === '?com_nome=1' };
       } else {
         if (
           !chaveIdempotenciaSchema.safeParse(request.headers.get('x-chave-idempotencia')).success ||

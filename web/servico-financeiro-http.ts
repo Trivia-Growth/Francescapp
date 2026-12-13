@@ -336,7 +336,11 @@ export function criarServicoFinanceiroHttp(
     // Administração da audiência financeira (FR-068). Esconder a área não autoriza nada: as
     // duas chamadas abaixo podem voltar `sem_permissao` do banco a quem não é Administrador.
     listarConcessoes: async () =>
-      enviar(financeiroHttp.listarConcessoes, financeiroHttp.listarConcessoes.caminho),
+      // M1b: pede o nome cadastrado junto com o e-mail.
+      enviar(
+        financeiroHttp.listarConcessoes,
+        `${financeiroHttp.listarConcessoes.caminho}?com_nome=1`,
+      ),
     gravarConcessao: async (entrada, chave) =>
       enviar(
         financeiroHttp.gravarConcessao,

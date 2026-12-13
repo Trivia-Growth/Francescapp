@@ -108,8 +108,24 @@ export const metodoConcessaoSchema = z.literal('google_workspace');
 export const estadoConcessaoSchema = z.enum(['pendente', 'vinculada', 'revogada']);
 export type EstadoConcessao = z.infer<typeof estadoConcessaoSchema>;
 
+/** Nome da pessoa convidada para a equipe (M1b, decisão do dono de 13/12/2026): obrigatório no
+ * convite novo, com os espaços limpos (bordas e repetidos) e sem caractere de controle. É o nome
+ * que a pessoa usa; nunca é derivado do e-mail. */
+export const nomePessoaEquipeSchema = z
+  .string()
+  .max(400)
+  .transform((valor) => valor.replace(/\s+/gu, ' ').trim())
+  .pipe(
+    z
+      .string()
+      .min(2)
+      .max(120)
+      .regex(/^[^\p{Cc}\p{Cf}]+$/u),
+  );
+
 export const criarConcessaoEquipeSchema = z
   .object({
+    nome: nomePessoaEquipeSchema,
     email: emailSchema,
     perfil: perfilSchema.exclude(['familia']),
     metodo: metodoConcessaoSchema,

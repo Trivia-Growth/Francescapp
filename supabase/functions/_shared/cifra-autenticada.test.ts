@@ -54,6 +54,61 @@ describe('cifra autenticada de campos', () => {
     await expect(cifra.cifrar('x', { ...concessao, campo: 'outro' } as never)).rejects.toThrow();
   });
 
+  it('aceita o nome só na concessão de equipe, sem mudar o que já estava gravado (M1b)', async () => {
+    const cifra = criarCifraParaTeste();
+    const concessao = {
+      tabela: 'identidade.concessao_equipe',
+      registro_id: 'd3bc7baf-8868-44ca-97a2-a5dfe73e567a',
+      formato: 1,
+    } as const;
+    // Envelopes gerados pelo código ANTERIOR a esta mudança, com as mesmas chaves fictícias:
+    // a linha antiga (e-mail e motivo, sem nome) continua legível.
+    const emailAntigo = {
+      formato: 1,
+      key_id: 'pii-v2',
+      nonce: 'kSfQmby27smUU2st',
+      ciphertext: '9xUFoIl1Y_npSQophliX2k4-_bbVxac_2E0',
+      tag: '4A-o_M-IPa9A3LNo6ElVOg',
+    } as const;
+    const motivoAntigo = {
+      formato: 1,
+      key_id: 'pii-v2',
+      nonce: 'ucYsO63H4ITrMpmL',
+      ciphertext: 'YCMMOZcaCs0I_ra8MYhlcSBLxYRxSgk',
+      tag: 'eYLyP5HYEE7QyVXVumSrrw',
+    } as const;
+    await expect(cifra.decifrar(emailAntigo, { ...concessao, campo: 'email' })).resolves.toBe(
+      'pessoa.antiga@example.test',
+    );
+    await expect(cifra.decifrar(motivoAntigo, { ...concessao, campo: 'motivo' })).resolves.toBe(
+      'Motivo antigo fictício',
+    );
+    const nome = await cifra.cifrar('Ana Ficcional [TESTE]', { ...concessao, campo: 'nome' });
+    await expect(cifra.decifrar(nome, { ...concessao, campo: 'nome' })).resolves.toBe(
+      'Ana Ficcional [TESTE]',
+    );
+    // O nome de uma concessão não abre em outra, nem como outro campo, nem no acesso gerenciado.
+    await expect(
+      cifra.decifrar(nome, {
+        ...concessao,
+        campo: 'nome',
+        registro_id: 'd3bc7baf-8868-44ca-97a2-a5dfe73e567b',
+      }),
+    ).rejects.toThrow();
+    await expect(cifra.decifrar(nome, { ...concessao, campo: 'email' })).rejects.toThrow();
+    await expect(
+      cifra.decifrar(nome, { ...concessao, tabela: 'identidade.acesso_gerenciado', campo: 'nome' }),
+    ).rejects.toThrow();
+    // O convite familiar não ganhou o campo.
+    await expect(
+      cifra.cifrar('x', {
+        ...concessao,
+        tabela: 'identidade.convite_familiar',
+        campo: 'nome',
+      } as never),
+    ).rejects.toThrow();
+  });
+
   it('cifra a justificativa da complexidade e vincula o envelope à versão', async () => {
     const cifra = criarCifraParaTeste();
     const versao = {

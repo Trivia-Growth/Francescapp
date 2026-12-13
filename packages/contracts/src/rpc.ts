@@ -63,6 +63,28 @@ export const metadadosAadConcessaoSchema = z
   })
   .strict();
 
+/** Nome da pessoa da equipe (M1b), ligado à linha da concessão. Só `concessao_equipe`: o convite
+ * familiar não tem nome por este caminho. */
+export const metadadosAadNomeConcessaoSchema = z
+  .object({
+    tabela: z.literal('identidade.concessao_equipe'),
+    registro_id: uuidSchema,
+    campo: z.literal('nome'),
+    formato: formatoCifraSchema,
+  })
+  .strict();
+
+/** Nome cifrado como as listas da Administração o devolvem quando pedido (`com_nome`): o da
+ * concessão; sem ele, o da conta de Acessos (AAD da linha do acesso); `null` se não houver. */
+export const nomeEquipeCifradoSchema = z
+  .discriminatedUnion('origem', [
+    z.object({ origem: z.literal('concessao'), cifra: campoCifradoSchema }).strict(),
+    z
+      .object({ origem: z.literal('acesso'), operacao_id: uuidSchema, cifra: campoCifradoSchema })
+      .strict(),
+  ])
+  .nullable();
+
 const metadadosAadAcessoPacienteSchema = z
   .object({
     tabela: z.literal('cadastro.acesso_paciente'),
@@ -542,6 +564,7 @@ export const metadadosAadSchema = z.union([
   metadadosAadSolicitacaoTitularSchema,
   metadadosAadCamposSchema,
   metadadosAadConcessaoSchema,
+  metadadosAadNomeConcessaoSchema,
   metadadosAadAcessoPacienteSchema,
   metadadosAadSessaoSchema,
   metadadosAadAnamneseSchema,
@@ -975,6 +998,7 @@ export const financeiroConcessaoSaidaSchema = z
     concessao_id: uuidSchema,
     usuario_id: uuidSchema.nullable(),
     email: campoCifradoSchema,
+    nome: nomeEquipeCifradoSchema.optional(),
     perfil: perfilSchema,
     estado: estadoConcessaoSchema,
     habilitado: z.boolean(),
@@ -1193,9 +1217,18 @@ export const assinaturasRpc = {
     'leitura-auditada',
     'administrador',
     contextoRpcUsuarioSchema
-      .extend({ ...paginacao, estado: estadoConcessaoSchema.optional() })
+      .extend({
+        ...paginacao,
+        estado: estadoConcessaoSchema.optional(),
+        com_nome: z.literal(true).optional(),
+      })
       .strict(),
-    paginaInterna(concessaoSaidaSchema.extend({ ativo: z.boolean().nullable() })),
+    paginaInterna(
+      concessaoSaidaSchema.extend({
+        ativo: z.boolean().nullable(),
+        nome: nomeEquipeCifradoSchema.optional(),
+      }),
+    ),
   ),
   criarConcessao: assinatura(
     'api.criar_concessao_equipe',
@@ -1219,6 +1252,7 @@ export const assinaturasRpc = {
         perfil: perfilSchema.exclude(['familia']),
         metodo: z.literal('google_workspace'),
         motivo: campoCifradoSchema,
+        nome: campoCifradoSchema,
       })
       .strict(),
     concessaoSaidaSchema,

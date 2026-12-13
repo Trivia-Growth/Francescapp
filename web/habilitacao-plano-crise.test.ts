@@ -19,7 +19,7 @@ function montarHabilitacaoPlanoCrise(
 
 const concessaoId = 'e0000000-0000-4000-8000-000000000001';
 
-function pessoa(sobrescrever: Partial<ReturnType<typeof base>> = {}) {
+function pessoa(sobrescrever: Partial<ReturnType<typeof base>> & { nome?: string | null } = {}) {
   return { ...base(), ...sobrescrever };
 }
 function base() {
@@ -117,6 +117,28 @@ it('conta do Financeiro na lista não derruba a tela e não é marcável (fatia 
     expect(raiz.textContent).toContain('Conta do Financeiro não aprova plano de crise.');
     const caixas = [...raiz.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')];
     expect(caixas.map((caixa) => caixa.disabled)).toEqual([false, true]);
+  } finally {
+    desmontar();
+  }
+});
+
+it('M1b: nome cadastrado em cima e e-mail embaixo; sem nome, só o e-mail, nunca um nome inventado', async () => {
+  const raiz = document.createElement('div');
+  const segunda = 'e0000000-0000-4000-8000-000000000002';
+  const listar = vi.fn(async () => [
+    pessoa({ nome: 'Equipe Fictícia [TESTE]' }),
+    pessoa({ concessao_id: segunda, email: 'sem.nome@example.test', nome: null }),
+  ]);
+  const desmontar = montarHabilitacaoPlanoCrise(raiz, { listar, gravar: vi.fn() });
+  try {
+    await vi.waitFor(() => expect(raiz.textContent).toContain('Equipe Fictícia [TESTE]'));
+    const texto = raiz.textContent ?? '';
+    expect(texto.indexOf('Equipe Fictícia [TESTE]')).toBeLessThan(
+      texto.indexOf('equipe.ficticia@example.test'),
+    );
+    expect(texto).toContain('sem.nome@example.test');
+    // Do e-mail `sem.nome@…` não se deriva "Sem Nome".
+    expect(texto).not.toMatch(/sem nome/i);
   } finally {
     desmontar();
   }

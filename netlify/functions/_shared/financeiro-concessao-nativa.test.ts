@@ -3,6 +3,7 @@ import { criarAtestadorOperacao } from '../../../supabase/functions/_shared/ates
 import { criarCifraAutenticada } from '../../../supabase/functions/_shared/cifra-autenticada.ts';
 import { metadadosAadConcessaoSchema } from '../../../packages/contracts/src/rpc.ts';
 import { criarIdempotenciaNativa } from './idempotencia-nativa.ts';
+import { abrirNomeEquipe } from './nome-equipe.ts';
 import {
   operarFinanceiroNativo,
   type ComandoFinanceiro,
@@ -78,6 +79,9 @@ function preparar(opcoes: { responder: RespostaFalsa }) {
             formato: 1,
           }),
         ),
+      // Mesma composição da produção (M1b): AAD montado pela origem do nome.
+      decifrarNomeEquipe: (nome, concessaoId) =>
+        abrirNomeEquipe(nome, concessaoId, (valor, aad) => cifra.decifrar(valor, aad)),
     },
     metadados: (request_id: string) => ({
       key_id: 'teste',
@@ -317,5 +321,78 @@ describe('concessão da audiência financeira — metade de servidor (FR-068)', 
     const resultado = await operarFinanceiroNativo(request, listar, semIdentidade);
     expect(resultado).toMatchObject({ ok: false, erro: { codigo: 'servico_indisponivel' } });
     expect(JSON.stringify(resultado)).not.toContain('ciphertext');
+  });
+
+  it('M1b: com o pedido, devolve o nome da concessão, o da conta de Acessos ou nulo', async () => {
+    const operacao_id = 'f0000000-0000-4000-8000-000000000006';
+    const terceira = 'f1000000-0000-4000-8000-000000000007';
+    let recebida: Record<string, unknown> | undefined;
+    let trocarEnvelope = false;
+    const { portas, request, cifra } = preparar({
+      responder: async (acao, entrada) => {
+        recebida = entrada;
+        const base = await bancoFalso(equipeFicticia(), cifra).responder(acao, entrada);
+        const linhas = (base as { dados: Record<string, unknown>[] }).dados;
+        const daConcessao = await cifra.cifrar('Admin Fictícia [TESTE]', {
+          tabela: 'identidade.concessao_equipe',
+          registro_id: trocarEnvelope ? concessao_colega : concessao_propria,
+          campo: 'nome',
+          formato: 1,
+        });
+        const doAcesso = await cifra.cifrar('Colega Fictícia [TESTE]', {
+          tabela: 'identidade.acesso_gerenciado',
+          registro_id: operacao_id,
+          campo: 'nome',
+          formato: 1,
+        });
+        const terceiraLinha = {
+          ...linhas[1],
+          concessao_id: terceira,
+          email: await cifrarEmail(cifra, terceira, 'sem.nome@exemplo.test'),
+          nome: null,
+        };
+        return {
+          ...(base as object),
+          dados: [
+            { ...linhas[0], nome: { origem: 'concessao', cifra: daConcessao } },
+            { ...linhas[1], nome: { origem: 'acesso', operacao_id, cifra: doAcesso } },
+            terceiraLinha,
+          ],
+        };
+      },
+    });
+    const resultado = await operarFinanceiroNativo(
+      request,
+      { operacao: 'listarConcessoes', com_nome: true },
+      portas,
+    );
+    expect(recebida?.com_nome).toBe(true);
+    expect(resultado.ok).toBe(true);
+    if (!resultado.ok) return;
+    expect(
+      (resultado.dados as { email: string; nome: string | null }[]).map((i) => i.nome),
+    ).toEqual(['Admin Fictícia [TESTE]', 'Colega Fictícia [TESTE]', null]);
+    // Um envelope de nome cifrado para OUTRA concessão não abre aqui: falha fechada.
+    trocarEnvelope = true;
+    const trocado = await operarFinanceiroNativo(
+      request,
+      { operacao: 'listarConcessoes', com_nome: true },
+      portas,
+    );
+    expect(trocado).toMatchObject({ ok: false, erro: { codigo: 'servico_indisponivel' } });
+    expect(JSON.stringify(trocado)).not.toContain('Fictícia');
+  });
+
+  it('M1b: sem o pedido não manda `com_nome` ao banco nem devolve a chave `nome`', async () => {
+    let recebida: Record<string, unknown> | undefined;
+    const { portas, request, cifra } = preparar({
+      responder: (acao, entrada) => {
+        recebida = entrada;
+        return bancoFalso(equipeFicticia(), cifra).responder(acao, entrada);
+      },
+    });
+    const resultado = await operarFinanceiroNativo(request, listar, portas);
+    expect(recebida).not.toHaveProperty('com_nome');
+    expect(resultado.ok && (resultado.dados as object[]).every((i) => !('nome' in i))).toBe(true);
   });
 });
