@@ -569,7 +569,10 @@ function aadCanonico(aad: AadCifra): Uint8Array {
     if (
       typeof aad.registro_id !== 'string' ||
       !uuid.test(aad.registro_id) ||
-      (aad.campo !== 'email' && aad.campo !== 'motivo') ||
+      // `nome` (M1b) só na concessão de equipe; o convite familiar segue com e-mail e motivo.
+      (aad.campo !== 'email' &&
+        aad.campo !== 'motivo' &&
+        !(aad.tabela === 'identidade.concessao_equipe' && aad.campo === 'nome')) ||
       aad.formato !== formatoAtual
     ) {
       throw new ErroCifraAutenticada();

@@ -245,6 +245,7 @@ describe('contratos HTTP da fundação', () => {
     expect(consultaPacientesSchema.safeParse({ cursor: '', limite: 25 }).success).toBe(false);
     expect(
       criarConcessaoEquipeSchema.safeParse({
+        nome: 'Equipe Fictícia',
         email: 'equipe@exemplo.test',
         perfil: 'familia',
         metodo: 'google_workspace',

@@ -15,6 +15,8 @@ export type ResponsavelOpcao = {
   ativo: boolean;
   email?: string;
   perfil?: 'administrador' | 'profissional';
+  /** M1b: nome cadastrado (convite, correção da Administradora ou conta de Acessos). */
+  nome?: string;
 };
 
 /** Nome legível a partir do e-mail de acesso. Enquanto a equipe não tem nome próprio
@@ -35,6 +37,7 @@ type PaginaConcessoes = {
     usuario_id: string | null;
     email: string;
     ativo: boolean | null;
+    nome?: string | null;
   }[];
   proximo_cursor: string | null;
 };
@@ -60,7 +63,8 @@ export function criarCatalogoResponsaveis(
             ativo: item.ativo !== false,
             email: item.email,
             perfil: item.perfil,
-            rotulo: `${nomeDeEmail(item.email)} · ${item.perfil === 'administrador' ? 'Administrador' : 'Profissional'}`,
+            ...(item.nome ? { nome: item.nome } : {}),
+            rotulo: `${item.nome ?? nomeDeEmail(item.email)} · ${item.perfil === 'administrador' ? 'Administrador' : 'Profissional'}`,
           });
       if (!resposta.proximo_cursor) return opcoes;
       cursor = resposta.proximo_cursor;

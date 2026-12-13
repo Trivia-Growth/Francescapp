@@ -9,6 +9,7 @@ import {
   resultadoAtestacaoSchema,
   type CampoCifrado,
 } from '../../../packages/contracts/src/rpc.ts';
+import { abrirNomeEquipe, type AadNomeEquipe } from './nome-equipe.ts';
 
 type AadEmail = {
   tabela: 'identidade.concessao_equipe';
@@ -21,7 +22,7 @@ type Autorizacao =
   | { estado: 'autorizado'; identidade: Identidade }
   | { estado: 'nao_autenticado' | 'sem_permissao' | 'servico_indisponivel' };
 type Comando =
-  | { operacao: 'listar' }
+  | { operacao: 'listar'; com_nome?: boolean }
   | { operacao: 'gravar'; concessao_id: string; habilitado: unknown; versao_esperada: number };
 
 /** Marca de habilitação para aprovar plano de crise (FR-020), sem rota ou privilégio de banco.
@@ -39,7 +40,7 @@ export async function operarHabilitacaoCriseNativa(
       expira_em: string;
       request_id: string;
     };
-    cifra: { decifrar(valor: CampoCifrado, aad: AadEmail): Promise<string> };
+    cifra: { decifrar(valor: CampoCifrado, aad: AadEmail | AadNomeEquipe): Promise<string> };
     idempotencia: { calcularDigestIdempotencia(comandoLogico: string): Promise<string> };
     atestador: {
       canonicalizar(valor: unknown): string;
@@ -104,6 +105,8 @@ export async function operarHabilitacaoCriseNativa(
     )
       return erro('nao_autenticado');
     const entrada: Record<string, unknown> = { request_id: requestId };
+    const comNome = comando.operacao === 'listar' && comando.com_nome === true;
+    if (comNome) entrada.com_nome = true;
     if (comando.operacao === 'gravar' && concessaoId !== undefined) {
       const digest = await portas.idempotencia.calcularDigestIdempotencia(
         portas.atestador.canonicalizar({
@@ -173,7 +176,20 @@ export async function operarHabilitacaoCriseNativa(
         campo: 'email',
         formato: 1,
       });
-      itens.push(itemHabilitacaoSchema.parse({ ...bruto, email }));
+      const { nome: nomeCifrado, ...semNome } = bruto;
+      itens.push(
+        itemHabilitacaoSchema.parse({
+          ...semNome,
+          email,
+          ...(comNome
+            ? {
+                nome: await abrirNomeEquipe(nomeCifrado, bruto.concessao_id, (valor, aad) =>
+                  portas.cifra.decifrar(valor, aad),
+                ),
+              }
+            : {}),
+        }),
+      );
     }
     const primeiro = itens[0];
     if (
