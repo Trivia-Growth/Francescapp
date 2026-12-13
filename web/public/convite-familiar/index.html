@@ -12,10 +12,24 @@
 <body>
   <header><img src="/convite-familiar/assets/francescato-assinatura.jpg" width="1280" height="1280" alt="Francescato Family Case Management"><span>FFCMApp</span></header>
   <main>
-    <h1>O acesso da família ainda não está aberto</h1>
-    <p>Este link não abre o acompanhamento. A entrada da família ainda não foi liberada neste aplicativo, e não há senha para criar agora.</p>
-    <p>Procure quem acompanha o caso. A equipe segue acompanhando e repassando as informações como sempre.</p>
-    <a class="voltar" href="/">Voltar para a entrada</a>
+    <section id="convite-fechado">
+      <h1>O acesso da família ainda não está aberto</h1>
+      <p>Este link não abre o acompanhamento. A entrada da família ainda não foi liberada neste aplicativo, e não há senha para criar agora.</p>
+      <p>Procure quem acompanha o caso. A equipe segue acompanhando e repassando as informações como sempre.</p>
+      <a class="voltar" href="/">Voltar para a entrada</a>
+    </section>
+    <section id="convite-bancada" hidden>
+      <h1>Confirme seu convite</h1>
+      <form id="confirmar-convite" method="post" aria-describedby="convite-retorno">
+        <div id="convite-senha-campo" hidden>
+          <label for="convite-senha">Crie sua senha</label>
+          <input id="convite-senha" type="password" autocomplete="new-password" minlength="6" maxlength="1024" disabled>
+        </div>
+        <button id="convite-confirmar" type="submit">Confirmar convite</button>
+      </form>
+      <p id="convite-retorno" role="status" aria-live="polite"></p>
+      <a id="convite-entrar" class="voltar" href="/" hidden>Ir para a entrada da família</a>
+    </section>
   </main>
 </body>
 </html>

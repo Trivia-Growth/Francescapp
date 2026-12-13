@@ -34,6 +34,14 @@ import {
 } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
+import {
+  conviteFamiliarDeBancada,
+  criarPedidoConviteFamiliar,
+  criarServicoConviteFamiliaHttp,
+  lerDestinoConviteFamiliar,
+  mensagemEnvioConvite,
+  mensagemFalhaConvite,
+} from './servico-convite-familia-http.js';
 import { criarServicoAcessosHttp } from './servico-acessos-http.js';
 import { type ComandoLoginInterno, TelaLoginInterno } from './login-interno.js';
 import { iniciarAcao } from './esqueleto.js';
@@ -690,6 +698,12 @@ const familiarFields = elemento<HTMLFieldSetElement>('familiar-login-fields');
 const familiarEmail = elemento<HTMLInputElement>('familiar-email');
 const familiarSenha = elemento<HTMLInputElement>('familiar-senha');
 const familiarBotao = elemento<HTMLButtonElement>('familiar-login-submit');
+if (lerDestinoConviteFamiliar()) {
+  const acessoFamiliar = elemento<HTMLDetailsElement>('acesso-familiar');
+  acessoFamiliar.hidden = false;
+  acessoFamiliar.open = true;
+  familiarFields.disabled = false;
+}
 const googleForm = elemento<HTMLFormElement>('google-login-form');
 const botaoGoogle = elemento<HTMLButtonElement>('google-login-submit');
 botaoGoogle.addEventListener('focus', anteciparDnsGoogle);
@@ -829,8 +843,22 @@ function lerFormularioCadastro() {
       : undefined,
   });
 }
+const conviteNoCadastro = elemento('cadastro-convite-familia');
+const autorizarConviteNoCadastro = elemento<HTMLInputElement>('cadastro-convite-autorizar');
+const emailConviteNoCadastro = elemento<HTMLInputElement>('cadastro-convite-email');
+const erroConviteNoCadastro = elemento('cadastro-convite-erro');
+function atualizarConviteNoCadastro(): void {
+  const preenchendo = !conviteNoCadastro.hidden && autorizarConviteNoCadastro.checked;
+  elemento('cadastro-convite-email-quadro').hidden = !preenchendo;
+  emailConviteNoCadastro.required = preenchendo;
+  emailConviteNoCadastro.removeAttribute('aria-invalid');
+  erroConviteNoCadastro.textContent = '';
+}
+autorizarConviteNoCadastro.addEventListener('change', atualizarConviteNoCadastro);
+emailConviteNoCadastro.addEventListener('input', atualizarConviteNoCadastro);
 function reiniciarFormularioCadastro(): void {
   createForm.reset();
+  atualizarConviteNoCadastro();
   atualizarPrazoDoGuia();
   comandoCasoNovo.current?.reiniciar();
 }
@@ -3022,17 +3050,29 @@ function secoesDaFicha(
     secoes.push({
       id: 'acesso-familia',
       rotulo: 'Acesso da família',
-      // Orca 27: vínculo de conta Família pela equipe; o convite por e-mail segue desligado.
       compor: async () => {
         const [{ TelaAcessoFamilia }, { criarServicoVinculoFamiliaHttp }] = await Promise.all([
           import('./acesso-familia.js'),
           import('./servico-vinculo-familia-http.js'),
         ]);
-        return createElement(TelaAcessoFamilia, {
+        const manual = createElement(TelaAcessoFamilia, {
           pacienteId: paciente.id,
           servico: criarServicoVinculoFamiliaHttp(identidadeAtual),
           acessoPerdido,
         });
+        if (atual.usuario.perfil !== 'administrador' || !conviteFamiliarDeBancada()) return manual;
+        const { TelaConvitesFamilia } = await import('./convites-familia.js');
+        return createElement(
+          Fragment,
+          null,
+          createElement(TelaConvitesFamilia, {
+            key: paciente.id,
+            pacienteId: paciente.id,
+            servico: criarServicoConviteFamiliaHttp(identidadeAtual),
+            acessoPerdido,
+          }),
+          manual,
+        );
       },
     });
   secoes.push(
@@ -3614,7 +3654,7 @@ const TelaHoje = lazy(() =>
   import('./hoje-profissional-vinculo.js').then(({ TelaHoje }) => ({ default: TelaHoje })),
 );
 let homeEditorial: (PropsHomeProfissional & { hoje?: PropsHoje }) | null = null;
-type PedidoCadastro = { entrada: CriarPaciente; chave: string };
+type PedidoCadastro = { entrada: CriarPaciente; chave: string; emailDoConvite?: string };
 let cadastroPendente: PedidoCadastro | null = null;
 let cadastroEmRevalidacao: { usuarioId: string; pedido: PedidoCadastro } | null = null;
 const usuariosComCadastroIncerto = new Set<string>();
@@ -6303,9 +6343,21 @@ async function entrarFamiliar(evento: SubmitEvent): Promise<void> {
   familiarForm.reset();
   const versao = revisao;
   try {
-    const atual = await api.entrarFamiliar(email, senha);
+    const destino = lerDestinoConviteFamiliar();
+    const atual =
+      destino?.entrada === 'interno'
+        ? await api.entrarInterno(email, senha)
+        : await api.entrarFamiliar(email, senha);
     if (versao !== revisao) return;
     aplicarSessao(atual);
+    if (destino && atual.usuario.perfil === 'familia') {
+      trocarRota(hashFicha(destino.paciente_id, 'dados'));
+      try {
+        sessionStorage.removeItem('convite-familiar-destino');
+      } catch {
+        // A rota continua sujeita ao vínculo validado pelo servidor.
+      }
+    }
     loginView.hidden = true;
     logoutView.hidden = true;
     if (document.hidden) {
@@ -6900,7 +6952,18 @@ async function cadastrar(evento: SubmitEvent): Promise<void> {
       );
       return;
     }
-    cadastroPendente = { entrada: cadastro.data, chave: crypto.randomUUID() };
+    const vaiConvidar = !conviteNoCadastro.hidden && autorizarConviteNoCadastro.checked;
+    if (vaiConvidar && !emailConviteNoCadastro.validity.valid) {
+      emailConviteNoCadastro.setAttribute('aria-invalid', 'true');
+      erroConviteNoCadastro.textContent = 'Informe um e-mail válido para enviar o convite.';
+      emailConviteNoCadastro.focus();
+      return;
+    }
+    cadastroPendente = {
+      entrada: cadastro.data,
+      chave: crypto.randomUUID(),
+      ...(vaiConvidar ? { emailDoConvite: emailConviteNoCadastro.value } : {}),
+    };
   }
   const pedido = cadastroPendente;
   const versao = revisao;
@@ -6931,24 +6994,40 @@ async function cadastrar(evento: SubmitEvent): Promise<void> {
       // O sucesso fica na lista; o diálogo reabre limpo (revisão do #327).
       aviso('create-feedback', '');
     }
+    const informarCadastro = (mensagem: string) => {
+      aviso('workspace-feedback', mensagem, 'success');
+      if (!pedido.emailDoConvite) return;
+      const convite = criarServicoConviteFamiliaHttp(identidadeAtual);
+      const email = pedido.emailDoConvite;
+      void Promise.resolve()
+        .then(() => convite.autorizar(criarPedidoConviteFamiliar(email, criado.id)))
+        .then(
+          ({ envio }) => {
+            if (versao === revisao)
+              aviso(
+                'workspace-feedback',
+                `${mensagem} ${mensagemEnvioConvite(envio)}`,
+                envio === 'enviado' ? 'success' : 'error',
+              );
+          },
+          (erro: unknown) => {
+            if (versao !== revisao || acessoPerdido(erro)) return;
+            aviso('workspace-feedback', `${mensagem} ${mensagemFalhaConvite(erro)}`, 'error');
+          },
+        );
+    };
     void consultarCadastro();
     if (pedido.entrada.cadastro_guiado) {
       abrirFicha({ ...criado, situacao: pedido.entrada.situacao }, 'visao', true);
-      aviso(
-        'workspace-feedback',
-        'Caso cadastrado. O acesso foi concedido e a tarefa foi enviada ao CM.',
-        'success',
-      );
+      informarCadastro('Caso cadastrado. O acesso foi concedido e a tarefa foi enviada ao CM.');
       return;
     }
     const atualizou = await carregarPacientes();
     if (versao !== revisao) return;
-    aviso(
-      'workspace-feedback',
+    informarCadastro(
       atualizou
         ? 'Caso cadastrado. Lista atualizada.'
         : 'Caso cadastrado. A lista ainda precisa ser atualizada.',
-      'success',
     );
   } catch (erro) {
     if (versao !== revisao || acessoPerdido(erro)) return;
@@ -7489,6 +7568,20 @@ elemento('administracao-abas').addEventListener('click', (evento) => {
 newPatientLink.addEventListener('click', (evento) => {
   evento.preventDefault();
   if (registration.hidden || patientsView.hidden) return;
+  conviteNoCadastro.hidden = true;
+  if (sessao?.usuario.perfil === 'administrador' && conviteFamiliarDeBancada()) {
+    void criarServicoConviteFamiliaHttp(identidadeAtual)
+      .disponivel()
+      .then(
+        () => {
+          conviteNoCadastro.hidden = false;
+          atualizarConviteNoCadastro();
+        },
+        () => {
+          // A origem de bancada sozinha não habilita a entrega.
+        },
+      );
+  }
   if (!cadastroLiberado && !cadastroOcupado) void consultarCadastro();
   atualizarEquipeDoCadastro(comandoCasoNovo.current);
   elemento('create-title').focus();

@@ -124,7 +124,7 @@ SOFTWARE.
                  digitava a senha e levava um erro genérico. A decisão fica no HTML, e não numa
                  consulta ao servidor, porque esta tela garante que uma aba sem acesso estabelecido
                  não faz requisição nenhuma — garantia que os testes de fluxo Google cobram. Ao
-                 ligar a jornada familiar, remover o `hidden` daqui e o `disabled` do fieldset. -->
+                 confirmar um convite na bancada, o app pode abrir o formulário nesta aba. -->
             <details id="acesso-familiar" hidden>
               <summary>Acesso de familiares</summary>
               <p>Entre com a conta familiar autorizada pela equipe.</p>
@@ -284,6 +284,18 @@ SOFTWARE.
                           <p class="m-0 text-meta text-sistema-texto-secundario">Escolha uma conta ativa da função Case Manager. Na ficha, o CM poderá usar <strong>Continuar cadastro</strong>.</p>
                         </div>
                       </fieldset>
+                    </section>
+                    <section id="cadastro-convite-familia" class="novo-caso-grupo" aria-labelledby="cadastro-convite-titulo" hidden>
+                      <h3 id="cadastro-convite-titulo">Convite da família</h3>
+                      <label class="novo-caso-repasse" for="cadastro-convite-autorizar">
+                        <input type="checkbox" id="cadastro-convite-autorizar">
+                        <span>Autorizar este responsável a acompanhar o novo caso</span>
+                      </label>
+                      <div id="cadastro-convite-email-quadro" class="grid gap-sistema-1" hidden>
+                        <label for="cadastro-convite-email">E-mail do responsável</label>
+                        <input type="email" id="cadastro-convite-email" autocomplete="off" maxlength="254" aria-describedby="cadastro-convite-erro">
+                        <span id="cadastro-convite-erro" class="text-meta text-sistema-erro empty:hidden"></span>
+                      </div>
                     </section>
                   </fieldset>
                   <p class="mt-sistema-4 mb-0 text-meta text-sistema-texto-secundario">Para dar acesso a um familiar, use Acesso da família na ficha do caso.</p>
