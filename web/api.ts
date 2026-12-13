@@ -1157,6 +1157,8 @@ export class ClienteFFCM {
     if (/\/:[a-z_]+/.test(caminho)) throw new FalhaApi('entrada_invalida', 422);
     const url = new URL(caminho, window.location.origin);
     const headers = new Headers({ Accept: 'application/json' });
+    if (rota === 'consultarAvisosFamilia' || rota === 'marcarAvisoFamilia')
+      headers.set('x-ffcm-avisos-plano', '1');
     if (opcoes.protegido) {
       if (!sessionId || (this.#saindo && !opcoes.encerramento))
         throw new FalhaApi('nao_autenticado', 401);

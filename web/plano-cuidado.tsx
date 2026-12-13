@@ -47,6 +47,7 @@ import {
   type VisibilidadeObjetivo,
 } from '../packages/contracts/src/plano-cuidado.js';
 import type { criarCicloPlano } from './ciclo-plano.js';
+import type { PrimeiroCompartilhamentoPlano } from '../packages/contracts/src/plano-http.js';
 import {
   type ClienteFFCM,
   FalhaApi,
@@ -62,7 +63,7 @@ import { Esqueleto } from './componentes/ui/esqueleto.js';
 import { EstadoVazio } from './componentes/ui/estado-vazio.js';
 import { MarcaEstado } from './componentes/ui/marca-estado.js';
 import { SelecaoAprimorada } from './componentes/ui/selecao-aprimorada.js';
-import { confirmarDescarte } from './confirmacao.js';
+import { confirmar, confirmarDescarte } from './confirmacao.js';
 import './estilos/tema.css';
 import { Formulario, valorDe } from './telas/formulario.js';
 
@@ -94,6 +95,21 @@ export type ServicoPlanoCuidado = {
   aprovarObjetivo?(
     registroId: string,
   ): Promise<{ registro_id: string; aprovador_usuario_id: string; aprovado_em: string }>;
+  consultarPrimeiroCompartilhamento?(
+    pacienteId: string,
+    sinal: AbortSignal,
+  ): Promise<PrimeiroCompartilhamentoPlano>;
+  prepararPrimeiroCompartilhamento?(
+    pacienteId: string,
+    sinal: AbortSignal,
+  ): Promise<PrimeiroCompartilhamentoPlano>;
+  compartilharObjetivo?(
+    pacienteId: string,
+    objetivoId: string,
+    versao: number,
+    registroAprovadoId: string,
+    sinal: AbortSignal,
+  ): Promise<void>;
   consultarHistorico(
     pacienteId: string,
     objetivoId: string,
@@ -521,6 +537,7 @@ function FormularioObjetivo({
   aoReservar,
   aoGravandoMudou,
   aoAlterado,
+  somenteInterno = false,
   focarAoAbrir = false,
 }: {
   pacienteId: string;
@@ -543,6 +560,7 @@ function FormularioObjetivo({
   aoReservar?: (reservaId: string) => void;
   aoGravandoMudou: (emCurso: boolean) => void;
   aoAlterado: () => void;
+  somenteInterno?: boolean;
   focarAoAbrir?: boolean;
 }) {
   const id = useId();
@@ -606,7 +624,8 @@ function FormularioObjetivo({
       estado: valorDe(formulario, 'estado'),
     });
     const motivo = atual ? valorDe(formulario, 'motivo').trim() : undefined;
-    const audiencia = valorDe(formulario, 'visibilidade') === 'publica' ? 'publica' : 'interna';
+    const audiencia =
+      !somenteInterno && valorDe(formulario, 'visibilidade') === 'publica' ? 'publica' : 'interna';
     if (!validado.success || (atual && !motivo)) {
       definirAviso('Preencha os campos obrigatórios e confira as datas.');
       return;
@@ -781,14 +800,16 @@ function FormularioObjetivo({
         <SelecaoObjetivo
           rotulo="Visibilidade para a família"
           name="visibilidade"
-          defaultValue={atual?.visibilidade ?? 'interna'}
+          defaultValue={somenteInterno ? 'interna' : (atual?.visibilidade ?? 'interna')}
           onChange={onDirty}
         >
-          {VISIBILIDADES.map(([valor, rotulo]) => (
-            <option key={valor} value={valor}>
-              {rotulo}
-            </option>
-          ))}
+          {VISIBILIDADES.filter(([valor]) => !somenteInterno || valor === 'interna').map(
+            ([valor, rotulo]) => (
+              <option key={valor} value={valor}>
+                {rotulo}
+              </option>
+            ),
+          )}
         </SelecaoObjetivo>
         <fieldset className={camposObjetivo}>
           <legend className="mb-sistema-1 p-0 text-controle">Medida do resultado (opcional)</legend>
@@ -957,6 +978,8 @@ function ItemObjetivo({
   servico,
   descartarAcesso,
   onAbrir,
+  aoCompartilhar,
+  compartilhamentoOcupado,
 }: {
   pacienteId: string;
   registro: ObjetivoAtual;
@@ -971,6 +994,8 @@ function ItemObjetivo({
    *  no pai, em `tentarAbrir` — "Revisar objetivo" nunca fica com o atributo `disabled`,
    *  igual à versão imperativa; o clique simplesmente não abre nada enquanto bloqueado. */
   onAbrir: () => void;
+  aoCompartilhar?: () => void;
+  compartilhamentoOcupado?: boolean;
 }) {
   const [aprovando, definirAprovando] = useState(false);
   const [resultadoAprovacao, definirResultadoAprovacao] = useState('');
@@ -1034,7 +1059,7 @@ function ItemObjetivo({
     <article className={cartaoObjetivo}>
       <DadosObjetivo registro={registro} catalogo={catalogo} mostrarVisibilidade />
       {(registro.aprovacoes ?? []).map((aprovacao) => (
-        <p key={aprovacao.registro_id} className="m-0">
+        <p key={`${aprovacao.registro_id}:${aprovacao.aprovador_usuario_id}`} className="m-0">
           {`Versão ${registro.versao} aprovada por ${
             nomeDoUsuario(aprovacao.aprovador_usuario_id) ??
             'Aprovador sem identificação disponível'
@@ -1058,6 +1083,19 @@ function ItemObjetivo({
             {resultadoAprovacao}
           </p>
         </div>
+      ) : null}
+      {aoCompartilhar &&
+      registro.registro_id &&
+      registro.visibilidade === 'interna' &&
+      (aprovado || Boolean(registro.aprovacoes?.length)) ? (
+        <Botao
+          peso="secundario"
+          className="m-0 justify-self-start"
+          disabled={compartilhamentoOcupado}
+          aoAtivar={aoCompartilhar}
+        >
+          Compartilhar com a família
+        </Botao>
       ) : null}
       <HistoricoObjetivo
         pacienteId={pacienteId}
@@ -1252,6 +1290,10 @@ export function TelaPlanoCuidado({
   const [bloqueada, definirBloqueada] = useState(false);
   const [gravando, definirGravando] = useState(false);
   const [ocupadoBarreira, definirOcupadoBarreira] = useState(false);
+  const [primeiroPlano, definirPrimeiroPlano] = useState<PrimeiroCompartilhamentoPlano>();
+  const [alterandoPublicacao, definirAlterandoPublicacao] = useState(false);
+  const [avisoPublicacao, definirAvisoPublicacao] = useState('');
+  const pedidoPublicacao = useRef<AbortController | null>(null);
   const [formAberto, definirFormAberto] = useState<AlvoObjetivo | null>(null);
   const [podeAplicar, definirPodeAplicar] = useState(false);
   const [tarefaAberta, definirTarefaAberta] = useState(false);
@@ -1283,6 +1325,23 @@ export function TelaPlanoCuidado({
     avisarPerda.current(erro);
     return true;
   }, []);
+
+  useEffect(() => {
+    if (ehFamilia) return;
+    const controle = new AbortController();
+    void servicoAtual.current.consultarPrimeiroCompartilhamento?.(pacienteId, controle.signal).then(
+      (estado) => {
+        if (!controle.signal.aborted) definirPrimeiroPlano(estado);
+      },
+      () => {
+        // Uma versão anterior do servidor continua oferecendo o Plano.
+      },
+    );
+    return () => {
+      controle.abort();
+      pedidoPublicacao.current?.abort();
+    };
+  }, [ehFamilia, pacienteId]);
 
   /** Busca a página e, quando aplicável, o catálogo — sem mexer em `fase` antes. Usada
    *  direto na montagem, onde o estado já nasce `carregando` (`useState` acima): um
@@ -1323,6 +1382,78 @@ export function TelaPlanoCuidado({
     [buscarPagina],
   );
 
+  async function alterarPublicacao(registro?: ObjetivoAtual) {
+    if (
+      formAberto !== null ||
+      gravando ||
+      ocupadoBarreira ||
+      tarefaAberta ||
+      pedidoPublicacao.current
+    )
+      return;
+    const controle = new AbortController();
+    const { signal } = controle;
+    pedidoPublicacao.current = controle;
+    definirAlterandoPublicacao(true);
+    try {
+      const aceitou = await confirmar(
+        registro
+          ? {
+              titulo: 'Compartilhar esta versão com a família?',
+              detalhe: 'A família vinculada poderá ler este objetivo aprovado e receberá um aviso.',
+              acao: 'Compartilhar',
+            }
+          : {
+              titulo: 'Preparar o primeiro compartilhamento deste caso?',
+              detalhe:
+                'As edições ficam internas. Depois da aprovação, publique o primeiro objetivo com a ação de compartilhamento.',
+              acao: 'Preparar compartilhamento',
+            },
+        signal,
+      );
+      if (!aceitou || signal.aborted) return;
+      definirAvisoPublicacao('');
+      if (registro) {
+        if (!registro.registro_id || !servico.compartilharObjetivo) return;
+        await servico.compartilharObjetivo(
+          pacienteId,
+          registro.objetivo_id,
+          registro.versao,
+          registro.registro_id,
+          signal,
+        );
+        if (signal.aborted) return;
+        definirPrimeiroPlano({ estado: 'compartilhado', pode_publicar: true });
+        definirAvisoPublicacao('Objetivo compartilhado com a família.');
+        if (fase.fase === 'pronta') consultar(fase.cursorAtual);
+      } else if (servico.prepararPrimeiroCompartilhamento) {
+        const estado = await servico.prepararPrimeiroCompartilhamento(pacienteId, signal);
+        if (signal.aborted) return;
+        definirPrimeiroPlano(estado);
+        definirAvisoPublicacao(
+          estado.estado === 'preparando'
+            ? 'Caso pronto para escolher e aprovar o primeiro objetivo.'
+            : 'Este caso já tem um Plano compartilhado.',
+        );
+      }
+    } catch (erro) {
+      if (signal.aborted || descartarAcesso(erro)) return;
+      definirAvisoPublicacao(mensagemFalha(erro));
+      try {
+        const estado = await servico.consultarPrimeiroCompartilhamento?.(pacienteId, signal);
+        if (!signal.aborted && estado) {
+          definirPrimeiroPlano(estado);
+          if (fase.fase === 'pronta') consultar(fase.cursorAtual);
+        }
+      } catch {
+        // Conservar o aviso da operação e permitir nova tentativa consciente.
+      }
+    } finally {
+      if (!signal.aborted) definirAlterandoPublicacao(false);
+      pedidoPublicacao.current = null;
+    }
+  }
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: dispara só na montagem.
   useEffect(() => {
     buscarPagina();
@@ -1334,6 +1465,7 @@ export function TelaPlanoCuidado({
     (alvo: AlvoObjetivo, peloAtalho = false) => {
       if (
         ehFamilia ||
+        alterandoPublicacao ||
         ((alvo === 'novo' || 'sugestao' in alvo) && criacaoIncerta) ||
         tarefaAberta ||
         gravando ||
@@ -1347,7 +1479,16 @@ export function TelaPlanoCuidado({
       else flushSync(() => definirFormAberto(alvo));
       return true;
     },
-    [ehFamilia, criacaoIncerta, gravando, bloqueada, ocupadoBarreira, formAberto, tarefaAberta],
+    [
+      ehFamilia,
+      alterandoPublicacao,
+      criacaoIncerta,
+      gravando,
+      bloqueada,
+      ocupadoBarreira,
+      formAberto,
+      tarefaAberta,
+    ],
   );
 
   useEffect(() => {
@@ -1468,6 +1609,8 @@ export function TelaPlanoCuidado({
 
   const { pagina } = fase;
   const objetivos = pagina.itens;
+  const publicacaoOcupada =
+    alterandoPublicacao || formAberto !== null || gravando || ocupadoBarreira;
   const servicoComumItem = {
     aprovarObjetivo: servico.aprovarObjetivo,
     consultarObjetivos: servico.consultarObjetivos,
@@ -1500,6 +1643,19 @@ export function TelaPlanoCuidado({
       ) : null}
 
       {!objetivos.length ? <EstadoVazio titulo="Nenhum objetivo nesta página." /> : null}
+      {primeiroPlano?.estado === 'disponivel' &&
+      primeiroPlano.pode_publicar &&
+      servico.prepararPrimeiroCompartilhamento ? (
+        <Botao
+          peso="secundario"
+          className="m-0 justify-self-start"
+          disabled={publicacaoOcupada}
+          aoAtivar={() => void alterarPublicacao()}
+        >
+          Preparar primeiro compartilhamento
+        </Botao>
+      ) : null}
+      <output className="text-corpo empty:hidden">{avisoPublicacao}</output>
 
       <div className="grid min-w-0 gap-4">
         {objetivos.map((registro) =>
@@ -1517,6 +1673,14 @@ export function TelaPlanoCuidado({
               servico={servicoComumItem}
               descartarAcesso={descartarAcesso}
               onAbrir={() => tentarAbrir(registro)}
+              aoCompartilhar={
+                primeiroPlano?.estado === 'preparando' &&
+                primeiroPlano.pode_publicar &&
+                servico.compartilharObjetivo
+                  ? () => void alterarPublicacao(registro)
+                  : undefined
+              }
+              compartilhamentoOcupado={publicacaoOcupada}
             />
           ),
         )}
@@ -1555,6 +1719,9 @@ export function TelaPlanoCuidado({
                   : undefined
               }
               focarAoAbrir={focarAoAbrir.current}
+              somenteInterno={
+                primeiroPlano?.estado === 'preparando' || primeiroPlano?.estado === 'compartilhado'
+              }
               catalogo={catalogo}
               servico={servicoComumForm}
               descartarAcesso={descartarAcesso}

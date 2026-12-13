@@ -55,6 +55,70 @@ const objetivo = {
 };
 const atual = { objetivo_id: 'objetivo', versao: 1, objetivo, visibilidade: 'interna' as const };
 
+it('prepara o caso e publica somente com aprovação e confirmação explícitas', async () => {
+  const raiz = document.createElement('div');
+  document.body.append(raiz);
+  const registro = { ...atual, registro_id: 'registro-ficticio' };
+  const consultarObjetivos = vi.fn().mockResolvedValue({ itens: [registro], proximo_cursor: null });
+  const preparar = vi.fn().mockResolvedValue({ estado: 'preparando', pode_publicar: true });
+  const publicar = vi.fn().mockResolvedValue(undefined);
+  const confirmacoes = responderConfirmacoes(true);
+  const desmontar = montarPlanoCuidado(
+    raiz,
+    'paciente',
+    {
+      consultarHistorico: vi.fn(),
+      consultarObjetivos,
+      criarObjetivo: vi.fn(),
+      revisarObjetivo: vi.fn(),
+      consultarPrimeiroCompartilhamento: vi.fn().mockResolvedValue({
+        estado: 'disponivel',
+        pode_publicar: true,
+      }),
+      prepararPrimeiroCompartilhamento: preparar,
+      compartilharObjetivo: publicar,
+      aprovarObjetivo: vi.fn().mockResolvedValue({
+        registro_id: registro.registro_id,
+        aprovador_usuario_id: 'outra-pessoa',
+        aprovado_em: '2026-12-10T12:00:00Z',
+      }),
+    },
+    vi.fn(),
+  );
+  const botao = (texto: string) =>
+    [...raiz.querySelectorAll('button')].find((item) => item.textContent?.trim() === texto);
+  try {
+    await vi.waitFor(() => expect(botao('Preparar primeiro compartilhamento')).toBeDefined());
+    botao('Preparar primeiro compartilhamento')?.click();
+    await vi.waitFor(() => expect(preparar).toHaveBeenCalledTimes(1));
+    expect(botao('Compartilhar com a família')).toBeUndefined();
+    botao('Aprovar esta versão')?.click();
+    await vi.waitFor(() => expect(botao('Compartilhar com a família')).toBeDefined());
+    confirmacoes.resposta = false;
+    botao('Compartilhar com a família')?.click();
+    await aguardarConfirmacao();
+    expect(publicar).not.toHaveBeenCalled();
+    confirmacoes.resposta = true;
+    botao('Compartilhar com a família')?.click();
+    await vi.waitFor(() =>
+      expect(publicar).toHaveBeenCalledWith(
+        'paciente',
+        'objetivo',
+        1,
+        'registro-ficticio',
+        expect.any(AbortSignal),
+      ),
+    );
+    expect(
+      confirmacoes.chamadas.some((chamada) => chamada.includes('Compartilhar esta versão')),
+    ).toBe(true);
+  } finally {
+    confirmacoes.encerrar();
+    desmontar();
+    raiz.remove();
+  }
+});
+
 it('mostra texto como texto e envia revisão com versão esperada', async () => {
   const raiz = document.createElement('div');
   const revisarObjetivo = vi.fn().mockResolvedValue(undefined);

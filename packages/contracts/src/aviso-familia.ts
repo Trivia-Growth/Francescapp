@@ -8,6 +8,7 @@ const tipoAvisoFamiliaSchema = z.enum([
   'documento_publicado',
   'compromisso',
   'plano_revisado',
+  'plano_compartilhado',
   'relatorio_mensal',
   'remarcacao_expirada',
 ]);
