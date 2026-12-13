@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium, expect } from '@playwright/test';
+import { caminhoPortalFamilia } from '../../packages/contracts/src/portal-familia.ts';
 import { criarCifraAutenticada } from '../../supabase/functions/_shared/cifra-autenticada.ts';
 import {
   cabecalhoAssinaturaProxy,
@@ -28,8 +29,8 @@ const fluxo = 'DDDDDDDDDDDDDDDDDDDDDD';
 const painel = 'Responsável por convite';
 const senha = 'senha-ficticia-59-alfa!';
 const outroCaso = '40000000-0000-4000-8000-000000000032';
-const destino = '/api/familiar/pacientes';
 const ativacao = '/api/auth/familiar/ativar';
+const portal = (caso) => `${origem}${caminhoPortalFamilia.replace(':paciente_id', caso)}`;
 
 const sql = (comando) =>
   execFileSync(
@@ -125,7 +126,8 @@ sql(`
     select gen_random_uuid(), chave,'true','booleano','Prova fictícia','servidor'
     from unnest(array[
       'ffcm.acessos.ativo','ffcm.pacientes.ativo','ffcm.tarefas.escrita_ativa','ffcm.acesso_paciente.ativo',
-      'ffcm.acesso_paciente.barreira_ativa','ffcm.tarefas.ativas','ffcm.tarefas.barreira_ativa'
+      'ffcm.acesso_paciente.barreira_ativa','ffcm.tarefas.ativas','ffcm.tarefas.barreira_ativa',
+      'ffcm.portal_familia.ativo'
     ]) chave
     on conflict(chave) do update set valor='true';
 `);
@@ -386,8 +388,15 @@ try {
       'X-Fluxo': sessionStorage.getItem('fluxo-familiar'),
       'X-Sessao': sessionStorage.getItem('sessao-familiar'),
     }));
-    const negado = await entrada.request.get(`${origem}${destino}/${outroCaso}`, { headers: s });
-    assert.ok([403, 404].includes(negado.status()));
+    assert.ok(s['X-Fluxo'] && s['X-Sessao']);
+    const minhaFicha = await entrada.request.get(portal(paciente), { headers: s });
+    assert.equal(minhaFicha.status(), 200, 'A mesma sessão lê o portal concedido.');
+    assert.equal((await minhaFicha.json()).dados.paciente_id, paciente);
+    const negado = await entrada.request.get(portal(outroCaso), { headers: s });
+    assert.equal(negado.status(), 403, 'A sessão vigente não lê o portal alheio.');
+    const recusa = await negado.json();
+    assert.equal(recusa.erro?.codigo, 'sem_permissao');
+    assert.equal(recusa.dados, undefined);
     const semAlcada = await entrada.request.get(`${origem}${convites}?paciente_id=${paciente}`, {
       headers: s,
     });
@@ -420,8 +429,12 @@ try {
     };
     assert.equal(await cifra.decifrar(motivoCifrado, aad), 'Revogação fictícia');
     await assert.rejects(cifra.decifrar(motivoCifrado, { ...aad, registro_id: outroCaso }));
-    const revogado = await entrada.request.get(`${origem}${destino}/${paciente}`, { headers: s });
-    assert.ok([401, 403, 404].includes(revogado.status()));
+    const revogado = await entrada.request.get(portal(paciente), { headers: s });
+    assert.ok(
+      [401, 403, 404].includes(revogado.status()),
+      `Portal revogado devolveu HTTP ${revogado.status()}.`,
+    );
+    assert.equal((await revogado.json()).dados, undefined);
     await familia.close();
 
     if (width === 1440) {
