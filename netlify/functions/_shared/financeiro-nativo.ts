@@ -18,6 +18,7 @@ import {
   financeiroApuracaoSaidaSchema,
   financeiroCatalogoSaidaSchema,
   financeiroConcessaoSaidaSchema,
+  type nomeEquipeCifradoSchema,
   financeiroConversaoSaidaSchema,
   financeiroDespesaSaidaSchema,
   financeiroValorSaidaSchema,
@@ -58,7 +59,7 @@ type Autorizacao =
 
 export type ComandoFinanceiro =
   | { operacao: 'consultarAudiencia' }
-  | { operacao: 'listarConcessoes' }
+  | { operacao: 'listarConcessoes'; com_nome?: boolean }
   | ({ operacao: 'gravarConcessao' } & z.infer<typeof gravarConcessaoFinanceiraSchema>)
   | ({ operacao: 'converterConta'; concessao_id: string } & z.infer<
       typeof converterContaFinanceiroSchema
@@ -118,6 +119,12 @@ export type PortasFinanceiras = {
    * fechado (`servico_indisponivel`) em vez de devolverem e-mail cifrado para a tela. */
   identidade?: {
     decifrarEmailConcessao(valor: CampoCifrado, concessaoId: string): Promise<string>;
+    /** M1b: nome da pessoa da equipe, só na lista de concessões e só quando pedido. O AAD é
+     * montado pela composição a partir da origem (concessão ou conta de Acessos). */
+    decifrarNomeEquipe?(
+      nome: z.infer<typeof nomeEquipeCifradoSchema> | undefined,
+      concessaoId: string,
+    ): Promise<string | null>;
   };
   /** Decifra só o NOME de um caso, para a lista de escolha do financeiro (fatia 7). Mesma
    * lógica da porta de identidade: o AAD (`cadastro.paciente`, campo `nome`) é montado pela
@@ -355,6 +362,7 @@ export async function operarFinanceiroNativo(
     const abrirConcessao = async (
       linha: z.infer<typeof financeiroConcessaoSaidaSchema>,
       decifrar: (valor: CampoCifrado, concessaoId: string) => Promise<string>,
+      abrirNome?: NonNullable<NonNullable<PortasFinanceiras['identidade']>['decifrarNomeEquipe']>,
     ) => {
       // `identidade.concessao_equipe` só admite 'administrador' ou 'profissional' por CHECK;
       // 'familia' vindo daqui significa banco fora do contrato, e a resposta falha fechada em
@@ -364,6 +372,9 @@ export async function operarFinanceiroNativo(
         concessao_id: linha.concessao_id,
         usuario_id: linha.usuario_id,
         email: await decifrar(linha.email, linha.concessao_id.toLowerCase()),
+        ...(abrirNome
+          ? { nome: await abrirNome(linha.nome, linha.concessao_id.toLowerCase()) }
+          : {}),
         perfil: linha.perfil,
         estado: linha.estado,
         habilitado: linha.habilitado,
@@ -465,13 +476,18 @@ export async function operarFinanceiroNativo(
           // e quem pode vê-la é decidido pelo banco, que exige Administrador.
           const abrirEmail = portas.identidade?.decifrarEmailConcessao;
           if (!abrirEmail) throw new Error();
+          // M1b: com o pedido do nome a porta própria é obrigatória (falha fechada sem ela).
+          const abrirNome = comando.com_nome ? portas.identidade?.decifrarNomeEquipe : undefined;
+          if (comando.com_nome && !abrirNome) throw new Error();
           const r = await chamar(
             ACOES.listarConcessoes,
-            {},
+            comando.com_nome ? { com_nome: true } : {},
             z.array(financeiroConcessaoSaidaSchema).max(500),
           );
           if (!r.ok) return erro(r.codigo);
-          resultado = await Promise.all(r.dados.map((linha) => abrirConcessao(linha, abrirEmail)));
+          resultado = await Promise.all(
+            r.dados.map((linha) => abrirConcessao(linha, abrirEmail, abrirNome)),
+          );
           break;
         }
         case 'gravarConcessao': {

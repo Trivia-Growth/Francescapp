@@ -568,8 +568,10 @@ function aadCanonico(aad: AadCifra): Uint8Array {
     if (
       typeof aad.registro_id !== 'string' ||
       !uuid.test(aad.registro_id) ||
+      // Cada campo adicional pertence à sua própria tabela.
       (aad.campo !== 'email' &&
         aad.campo !== 'motivo' &&
+        !(aad.tabela === 'identidade.concessao_equipe' && aad.campo === 'nome') &&
         !(aad.tabela === 'identidade.convite_familiar' && aad.campo === 'prova')) ||
       aad.formato !== formatoAtual
     ) {

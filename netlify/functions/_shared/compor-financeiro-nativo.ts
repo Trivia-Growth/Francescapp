@@ -7,6 +7,7 @@ import {
   metadadosAadFinanceiroSchema,
   metadadosAadSchema,
 } from '../../../packages/contracts/src/rpc.ts';
+import { abrirNomeEquipe } from './nome-equipe.ts';
 import {
   operarFinanceiroNativo,
   type ComandoFinanceiro,
@@ -152,6 +153,12 @@ export async function comporFinanceiroNativo(
                 campo: 'email',
                 formato: 1,
               }),
+            ),
+          // M1b: nome só pelo AAD da origem (concessão ou conta de Acessos), conferido pelo
+          // schema do contrato; tabela e campo fixos aqui.
+          decifrarNomeEquipe: (nome, concessaoId) =>
+            abrirNomeEquipe(nome, concessaoId, (valor, aad) =>
+              cofre.cifra.decifrar(valor, metadadosAadSchema.parse(aad)),
             ),
         },
         // Porta estreita para o NOME do caso (fatia 7), no mesmo molde: tabela e campo fixos

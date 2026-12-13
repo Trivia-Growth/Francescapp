@@ -58,7 +58,8 @@ export const financeiroHttp = {
   listarConcessoes: {
     metodo: 'GET',
     caminho: '/api/financeiro/concessoes',
-    entrada: vazio,
+    /** M1b: `?com_nome=1` pede o nome cadastrado; sem ele a resposta é a de antes. */
+    entrada: z.object({ com_nome: z.literal('1').optional() }).strict(),
     saida: listaConcessaoFinanceiraSchema,
   },
   /** Conceder e revogar pela mesma rota: `habilitado: false` revoga, e a leitura seguinte

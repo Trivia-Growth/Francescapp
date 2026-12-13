@@ -88,6 +88,7 @@ describe('derivações sem o refinamento do atestado', () => {
       perfil: 'profissional',
       metodo: 'google_workspace',
       motivo: cifrado,
+      nome: cifrado,
     };
     expect(assinada.safeParse(valida).success).toBe(true);
     expect(entrada.safeParse({ ...valida, atestado: atestado(op, id(7)) }).success).toBe(true);
