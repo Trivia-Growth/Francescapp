@@ -6,6 +6,6 @@
 
 ## 2. Ajustes da revisão do draft
 
-- [ ] 2.1 Decodificar a miniatura na Edge antes da cifra. Provar que conteúdo indecodificável preserva foto e revisão, com entrada legítima perto do teto e artefato Edge local em rede fechada.
-- [ ] 2.2 Rechecar a foto aberta e retirar a imagem durante a espera. Provar retry com autorização mantida, revogação em aba ativa e descarte de resposta antiga após troca de sessão.
-- [ ] 2.3 Aplicar a disponibilidade operativa de Equipe à foto administrativa e provar foto própria disponível com listagem desligada. Atualizar o draft para releitura.
+- [x] 2.1 Decodificar a miniatura na Edge antes da cifra. Provar que conteúdo indecodificável preserva foto e revisão, com entrada legítima perto do teto e artefato Edge local em rede fechada.
+- [x] 2.2 Rechecar a foto aberta e retirar a imagem durante a espera. Provar retry com autorização mantida, revogação em aba ativa e descarte de resposta antiga após troca de sessão.
+- [x] 2.3 Aplicar a disponibilidade operativa de Equipe à foto administrativa e provar foto própria disponível com listagem desligada. Atualizar o draft para releitura.

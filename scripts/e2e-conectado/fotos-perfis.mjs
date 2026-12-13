@@ -180,7 +180,9 @@ try {
   const pagina = await contexto.newPage();
   await pagina.clock.install();
   await pagina.goto(`${origem}/#regras`);
-  await expect(pagina.getByRole('heading', { name: 'Canais de retorno' })).toBeVisible();
+  await expect(
+    pagina.getByRole('heading', { name: 'Como funciona e onde pedir ajuda' }),
+  ).toBeVisible();
   await pagina.getByLabel('Conta', { exact: true }).click();
   await pagina.getByRole('button', { name: 'Minha foto' }).click();
   const modal = pagina.getByRole('dialog', { name: 'Minha foto' });
