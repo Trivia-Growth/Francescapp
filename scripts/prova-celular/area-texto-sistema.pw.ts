@@ -144,7 +144,7 @@ async function confirmarFolha(pagina: Page) {
   /* Captura só vale com a folha do Sistema aplicada: o campo de uma linha da página tem de
      ter o raio do campo e a fonte do corpo, o que só acontece com as utilitárias carregadas. */
   const campo = pagina.getByRole('textbox').and(pagina.locator('input:visible')).first();
-  await expect(campo).toHaveCSS('border-top-left-radius', '10px');
+  await expect(campo).toHaveCSS('border-top-left-radius', '8px');
   await expect(campo).toHaveCSS('font-size', '16px');
 }
 
@@ -184,7 +184,7 @@ for (const { tela, secao, campo } of telas) {
     await capturar(page, `${tela}-390-foco`, area);
     info.annotations.push({ type: 'medida', description: JSON.stringify({ medida, foco }) });
 
-    expect(medida.raio).toBe('10px');
+    expect(medida.raio).toBe('8px');
     expect(medida.alturaMinima).toBe('120px');
     expect(Number.parseFloat(medida.altura)).toBeGreaterThanOrEqual(120);
     expect(medida.fonte).toBe('16px/22px');
@@ -229,7 +229,7 @@ test('galeria: área de texto com erro tem a borda e a frase do campo com erro',
   await expect(area).toHaveAccessibleDescription('Escreva a observação antes de salvar.');
   await capturar(page, 'galeria-erro-390', area);
   expect((await medir(area)).borda).toBe((await medir(campo)).borda);
-  expect((await medir(area)).raio).toBe('10px');
+  expect((await medir(area)).raio).toBe('8px');
   expect((await conferirAxe(page, 'Área de texto · galeria com erro · 390 px')).toleradas).toEqual(
     [],
   );
