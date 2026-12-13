@@ -32,11 +32,12 @@ type EnvioPlano =
 
 const ROTULOS_PERFIL = { administrador: 'Administrador', profissional: 'Profissional' };
 
+/** Precedência (M1b): nome cadastrado, senão o e-mail literal; nunca um nome derivado do
+ * e-mail. Sem nenhum dos dois, o rótulo que o catálogo já trazia. */
 function identificarAprovador(pessoa: ResponsavelOpcao): string {
-  // O catálogo atual traz o endereço e um rótulo derivado dele. Prefira o endereço
-  // literal até o contrato expor um campo próprio para o nome cadastrado.
-  if (!pessoa.email) return pessoa.rotulo;
-  return pessoa.perfil ? `${pessoa.email} · ${ROTULOS_PERFIL[pessoa.perfil]}` : pessoa.email;
+  const principal = pessoa.nome ?? pessoa.email;
+  if (!principal) return pessoa.rotulo;
+  return pessoa.perfil ? `${principal} · ${ROTULOS_PERFIL[pessoa.perfil]}` : principal;
 }
 
 const VAZIO: DadosPlano = { campos: [], aprovadores: [], equipe: [] };
@@ -268,9 +269,23 @@ export function TelaAdministracaoPlano({
                         key={aprovador.usuario_id}
                         className="flex flex-wrap items-center gap-3 rounded-cartao border border-borda bg-superficie px-5 py-4"
                       >
-                        <span className="min-w-0 flex-1 wrap-anywhere text-(length:--texto-1) font-normal text-texto-suave">
-                          {pessoa ? identificarAprovador(pessoa) : 'Identificação indisponível'}
-                        </span>
+                        {pessoa?.nome ? (
+                          // Nome em cima; e-mail e perfil embaixo, secundários.
+                          <span className="min-w-0 flex-1 wrap-anywhere">
+                            <span className="block text-(length:--texto-2) font-medium">
+                              {pessoa.nome}
+                            </span>
+                            <span className="block text-(length:--texto-1) font-normal text-texto-suave">
+                              {[pessoa.email, pessoa.perfil ? ROTULOS_PERFIL[pessoa.perfil] : null]
+                                .filter(Boolean)
+                                .join(' · ')}
+                            </span>
+                          </span>
+                        ) : (
+                          <span className="min-w-0 flex-1 wrap-anywhere text-(length:--texto-1) font-normal text-texto-suave">
+                            {pessoa ? identificarAprovador(pessoa) : 'Identificação indisponível'}
+                          </span>
+                        )}
                         <MarcaEstado tom={aprovador.ativo ? 'padrao' : 'contorno'}>
                           {aprovador.ativo ? 'ativo' : 'desativado'}
                         </MarcaEstado>
