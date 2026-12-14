@@ -81,6 +81,7 @@ import type { CatalogoEquipe } from './selecao-profissional.js';
 import { correspondeBuscaPacienteLocal } from './busca-pacientes-local.js';
 import {
   ACESSO_NEGADO_SECAO,
+  consumirAberturaPeloAviso,
   SECOES_DE_GESTAO,
   secaoAguardaGestao,
   destinosPrimarios,
@@ -115,7 +116,12 @@ import { classesBotao } from './componentes/ui/botao.js';
 import { classesCampo } from './componentes/ui/campo.js';
 import { criarServicoLinhaTempoHttp } from './servico-linha-tempo-http.js';
 import { etapaCasoEquipeSchema } from '../packages/contracts/src/etapas-caso.js';
-import { criarTelaFichaSobDemanda, type TelaFichaSobDemanda } from './tela-ficha-cliente.js';
+import {
+  criarTelaFichaSobDemanda,
+  lerAberturaFichaProfissional,
+  planejarAberturaFicha,
+  type TelaFichaSobDemanda,
+} from './tela-ficha-cliente.js';
 import { criarServicoExportacaoHttp } from './servico-exportacao-http.js';
 import {
   consultarDisponibilidadeDocumentos,
@@ -1088,6 +1094,7 @@ function telaFichaDaAbertura(
   pacienteId: string,
   atual: Sessao,
   abertura: number,
+  primeira?: Awaited<ReturnType<typeof api.consultarTelaFicha>>,
 ): TelaFichaSobDemanda | undefined {
   if (atual.usuario.perfil !== 'administrador' && atual.usuario.perfil !== 'profissional')
     return undefined;
@@ -1098,7 +1105,8 @@ function telaFichaDaAbertura(
   telaDaFicha?.cliente.encerrar();
   const assinatura = `${atual.usuario.id}:${assinaturaSessao(atual)}`;
   const cliente = criarTelaFichaSobDemanda(pacienteId, {
-    primeira: (id, sinal) => api.consultarTelaFicha(id, sinal),
+    primeira: (id, sinal) =>
+      primeira ? Promise.resolve(primeira) : api.consultarTelaFicha(id, sinal),
     blocos: (id, nomes, sinal) => api.consultarBlocosFicha(id, nomes, sinal),
     indisponivel: {
       consultar: () => telaFichaIndisponivel === assinatura,
@@ -3441,6 +3449,7 @@ function abrirFicha(
   empilhar: boolean,
   atalhoInicial?: IntencaoFicha,
   edicaoInicial?: PacienteEdicao,
+  telaInicial?: Awaited<ReturnType<typeof api.consultarTelaFicha>>,
 ): void {
   encerrarResumoCarteira();
   const atual = sessao;
@@ -3461,6 +3470,7 @@ function abrirFicha(
   casca.atualizarNavegacao({ pessoa: paciente.nome });
   let primeira = empilhar;
   const abertura = consultaFicha;
+  if (telaInicial) telaFichaDaAbertura(paciente.id, atual, abertura, telaInicial);
   const intencao: { atual?: IntencaoFicha } = { atual: atalhoInicial };
   const modo = modoDeAcessoAtual();
   const acoesEquipe: AcaoFichaEquipe[] =
@@ -6614,14 +6624,20 @@ async function abrirFichaPelaRota(): Promise<void> {
     !ficha &&
     sessao !== null;
   try {
-    const emMemoria = daFila || daHome || daLista;
     const perfil = atualSessao.usuario.perfil;
+    const { lerPorId, emMemoria } = planejarAberturaFicha(
+      perfil,
+      rota.secao,
+      daFila || daHome || daLista,
+      consumirAberturaPeloAviso(rota.id),
+    );
     // A leitura de edição exige administrar_cadastro no servidor.
     const podeLerEdicao =
       perfil === 'administrador' && atualSessao.capacidades.includes('administrar_cadastro');
     // Tome posse da leitura da Home antes de desmontá-la, quando a lista é a fonte.
     const rotaDoGuia = perfil === 'profissional' && secaoDoCadastroGuiado(rota.secao);
-    const primeira = emMemoria || podeLerEdicao || rotaDoGuia ? undefined : lerCarteira({}, signal);
+    const primeira =
+      emMemoria || podeLerEdicao || rotaDoGuia || lerPorId ? undefined : lerCarteira({}, signal);
     // Só com a lista lida dá para dizer que o caso não está nela (revisão do PR #322).
     let listaLida = false;
     const localizarNaCarteira = async (pedido?: Promise<PaginaDaCarteira>) => {
@@ -6635,10 +6651,10 @@ async function abrirFichaPelaRota(): Promise<void> {
     fecharHome();
     listaView.hidden = true;
     if (!emMemoria || atalho) {
-      casca.atualizarNavegacao({ rota: fragmento });
+      casca.atualizarNavegacao({ rota: fragmento, ...(lerPorId && { pessoa: '' }) });
       aviso('workspace-feedback', 'Confirmando acesso à ficha…');
     }
-    if (atalho) await api.confirmarVinculoPaciente(rota.id, signal);
+    if (atalho && !lerPorId) await api.confirmarVinculoPaciente(rota.id, signal);
     if (!atual()) return;
     if (podeLerEdicao && (!rota.secao || rota.secao === 'visao')) sondarCadastro();
     const edicaoInicial =
@@ -6656,18 +6672,31 @@ async function abrirFichaPelaRota(): Promise<void> {
     if (!atual()) return;
     if (guiado) registrarGestaoDosCasos(atualSessao, guiado.casos, rota.id);
     const meuCaso = guiado?.casos.find(({ paciente_id }) => paciente_id === rota.id);
+    const assinaturaDaAbertura = `${atualSessao.usuario.id}:${assinaturaSessao(atualSessao)}`;
+    const aberturaDireta = lerPorId
+      ? await lerAberturaFichaProfissional(rota.id, signal, {
+          ...(rota.secao === 'visao' && telaFichaIndisponivel !== assinaturaDaAbertura
+            ? { tela: (id, sinal) => api.consultarTelaFicha(id, sinal) }
+            : {}),
+          meuCaso: (id, sinal) => api.consultarMeusCasos({ paciente_id: id }, sinal),
+        })
+      : undefined;
+    if (!atual()) return;
+    if (aberturaDireta?.telaIndisponivel) telaFichaIndisponivel = assinaturaDaAbertura;
     const paciente =
       emMemoria ||
       edicaoInicial ||
+      aberturaDireta?.paciente ||
       (meuCaso && {
         id: meuCaso.paciente_id,
         nome: meuCaso.paciente_nome,
         nome_preferencia: null,
       }) ||
-      (!rotaDoGuia && (await localizarNaCarteira(primeira))) ||
+      (!rotaDoGuia && !lerPorId && (await localizarNaCarteira(primeira))) ||
       (perfil === 'familia' ? await api.consultarPacienteFamiliar(rota.id, signal) : null);
     if (!atual()) return;
     if (!paciente) {
+      if (lerPorId) throw new FalhaApi('sem_permissao', 403);
       trocarRota('#carteira');
       mostrarCarteira();
       aviso(
@@ -6688,6 +6717,7 @@ async function abrirFichaPelaRota(): Promise<void> {
       false,
       atalho,
       edicaoInicial && 'acompanhamento' in edicaoInicial ? edicaoInicial : undefined,
+      aberturaDireta?.tela,
     );
   } catch (erro) {
     if (!atual()) return;
