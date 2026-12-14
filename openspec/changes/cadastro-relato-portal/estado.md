@@ -2,7 +2,7 @@
 
 ## Agora (14/12/2026) — completar para produção
 
-**Onde está.** PR #363, branch `codex/59-2a-cadastro-relato-portal`, sobre `fc4e448a`. Tarefas 3.1–3.3 concluídas no código; 3.4 (CI remota) em andamento. Migration `20261219970000` (renumerada em 14/12 de `20261219410000`; numeração final do coordenador: acima de `…900000` (#367) e `…950000` (#362); `…960000`/`…960100` são do #366) editada no lugar: não aplicada em ambiente nenhum e **não vai a produção sem decisão do dono**. Entrada (`FFCM_CADASTRO_RELATO_PORTAL_ATIVADO`) e retenção (`ffcm.cadastro_relato_portal.retencao_ativa`) nascem desligadas.
+**Onde está.** PR #363, branch `codex/59-2a-cadastro-relato-portal`, sobre `fc4e448a`. Tarefas 3.1–3.3 concluídas; 3.4 com CI verde em `b5df7f80` e revisão final "SIM"; falta a CI no merge com o #366. Migration `20261219970000` (renumerada em 14/12 de `20261219410000`; numeração final do coordenador: acima de `…900000` (#367) e `…950000` (#362); `…960000`/`…960100` são do #366) editada no lugar: não aplicada em ambiente nenhum e **não vai a produção sem decisão do dono**. Entrada (`FFCM_CADASTRO_RELATO_PORTAL_ATIVADO`) e retenção (`ffcm.cadastro_relato_portal.retencao_ativa`) nascem desligadas.
 
 **Decisões vigentes.** Retenção do dono: rascunho apagado após 30 dias sem uso e ao revogar o vínculo; relato enviado fica. Regime de 14/12: sem bancada local (selo, ativação, banco amplo, Chromium); CI remota e revisão independente confirmam. Uma só chave de retenção libera o expurgo e destrava a família (detalhes no `design.md`, seção "Retenção, intertravamento e conta gerenciada").
 
@@ -16,13 +16,17 @@
 
 **CI de `14ec0e7b`.** `verificar-banco` verde de novo; Vitest de `verificar-ativacao` todo verde (1637). Falharam duas provas de celular: a família tocava `/api/anamnese/...` (a prova de segurança "Família não abre a Anamnese interna" exige que nunca toque) e a contagem de pedidos do Portal. Correção de produto, sem afrouxar a asserção: a sondagem foi para `/api/familiar/cadastro-relato/disponibilidade`, com rewrite exato que reusa a assinatura do prefixo familiar (44 variáveis, iguais à main); a prova do Portal passa a esperar a sondagem. Paridade regenerada (só as quatro entradas da 2A); focais 82/82.
 
-**CI de `cc81def7`** (renumerada para `20261219970000`, main com #367/#362). `verificar-banco` verde; `verificar-ativacao` só falhou na paridade TOML×tabela porque o rewrite da sondagem ficou fora do commit (o `netlify.toml` regenerado não foi incluído). Commit do TOML a seguir; 44 variáveis `signed`, iguais à main.
+**CI de `cc81def7`** (renumerada para `20261219970000`, main com #367/#362). `verificar-banco` verde; `verificar-ativacao` só falhou na paridade TOML×tabela porque o rewrite da sondagem ficou fora do commit (o `netlify.toml` regenerado não foi incluído). Corrigido em `b5df7f80`; 44 variáveis `signed`, iguais à main.
+
+**CI de `b5df7f80`: verde nos dois jobs** (`verificar-ativacao` e `verificar-banco`). Revisão final independente desse HEAD: SIM, com as condições abaixo.
+
+**Merge com o #366 (`77fc7f83`).** Sem conflito. A migration da 2A continua `20261219970000`, acima de `20261219960100`, a maior da main; `verificar-migrations` com 349 arquivos coerentes; TOML em dia; 44 variáveis `signed`, iguais à main. A CI desse HEAD e a conferência das marcas SQL no log do `verificar-banco` (nenhuma suíte da 2A PULADA) são a condição pendente.
 
 **Não executado (bloqueador para ligar, não para o merge desligado).** SQL (`testar-cadastro-relato-portal-producao-local`, marcas CATALOGO, AUTORIZACAO, GERENCIADA, RETENCAO, CONCORRENCIA, ROLLBACK) fica para a CI `verificar-banco`; HTTP (`testar-cadastro-relato-portal-http-local`, nova marca `HTTP_RETENCAO_OK`) e Chromium (branch `codex/59-2a-prova-chromium`, que herda a fixture HTTP) escritos, não executados. F1 não tem prova HTTP com conta gerenciada (Google no GoTrue local); a prova é SQL.
 
-**O que impede ligar a entrada.** Decisão do dono de aplicar a migration; CI verde no SHA final; HTTP e Chromium executados no SHA final (incluindo o Diário depois do #359); revisão independente do delta; ligar a chave de retenção junto com a Edge.
+**Condições para ligar (revisão final de `b5df7f80`).** (1) #366 incorporado por merge normal; (2) CI verde nos dois jobs no HEAD final, com o log do `verificar-banco` mostrando as suítes SQL da 2A com GERENCIADA, RETENCAO, CATALOGO, AUTORIZACAO, CONCORRENCIA e ROLLBACK e nenhuma PULADA; (3) aplicação pelo dono no pacote: migration e chave de retenção antes da chave da Edge. Seguem como dívida registrada, não como bloqueio da revisão: HTTP e Chromium conectados escritos, não executados; prova HTTP da conta gerenciada (hoje só SQL).
 
-**Próximo passo.** Acompanhar a CI do PR fora de draft. Merge da main com #348 feito em 14/12 (ver evidências); repetir só se a main mudar de novo.
+**Próximo passo.** CI no merge com o #366 e conferência das marcas no log; depois o dono aplica pelo pacote.
 
 ## Histórico
 
