@@ -146,3 +146,27 @@ it('regra de 1 dia no singular; "Ajustar regra" pede o ajuste da regra de atenç
   expect(tomarAjustePedido()).toBe('ffcm.atencao.dias_sem_registro');
   expect(tomarAjustePedido()).toBeNull();
 });
+
+it('oferece Registrar atendimento na Central somente quando recebe o registro', async () => {
+  const central = { atencao: async () => atencao, indicadores: async () => indicadores };
+  const { rerender } = render(
+    createElement(TelaCentralAdministradora, { central, acessoPerdido: vi.fn() }),
+  );
+  await screen.findByRole('list', { name: 'Motivos de atenção de Maria Fictícia' });
+  expect(screen.queryByRole('heading', { name: /Registrar atendimento/ })).toBeNull();
+  rerender(
+    createElement(TelaCentralAdministradora, {
+      central,
+      acessoPerdido: vi.fn(),
+      registro: {
+        identidadeAtual: () => null,
+        listarCasos: async () => ({ itens: [], proximo_cursor: null }),
+        acessoPerdido: vi.fn(),
+        aoCompleto: async () => undefined,
+        aoRegistrar: vi.fn(),
+      },
+    }),
+  );
+  expect(await screen.findByRole('heading', { name: /Registrar atendimento/ })).toBeTruthy();
+  expect(screen.getByRole('button', { name: /Registrar atendimento/ })).toBeTruthy();
+});

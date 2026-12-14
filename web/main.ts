@@ -5235,6 +5235,29 @@ function painelMinhasTarefas() {
   );
 }
 
+function registroAtendimentoDaCentral() {
+  const controle = leituraHome;
+  return {
+    identidadeAtual,
+    listarCasos: (cursor: string | undefined, sinal: AbortSignal) =>
+      api.listarPacientes(
+        cursor,
+        undefined,
+        controle ? AbortSignal.any([sinal, controle.signal]) : sinal,
+      ),
+    acessoPerdido: (erro: unknown) => {
+      if (leituraHome === controle) acessoPerdido(erro);
+    },
+    aoCompleto: async (pessoa: PacienteLista) => {
+      abrirFicha(pessoa, 'diario', true, 'registrar-evolucao');
+    },
+    aoRegistrar: (id: string) => {
+      esquecerGuardado(['diario', id]);
+      esquecerGuardado(['linha-tempo', id]);
+    },
+  };
+}
+
 function desenharHomeEditorial(): void {
   if (!homeEditorial) return;
   const hoje = homeEditorial.hoje;
@@ -5280,6 +5303,7 @@ function desenharHomeEditorial(): void {
       ? createElement(TelaCentralAdministradora, {
           ...homeEditorial,
           central: centralDaApi,
+          registro: registroAtendimentoDaCentral(),
           aoAbrirCarteiraResponsavel: abrirCarteiraDoResponsavel,
           ...(agendaEditorial ? { agenda: agendaEditorial } : {}),
         })
