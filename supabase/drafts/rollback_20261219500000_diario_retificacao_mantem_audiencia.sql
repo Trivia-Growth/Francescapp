@@ -9,7 +9,7 @@
 begin;
 set local lock_timeout = '2s';
 
-create function pg_temp.diario_retificacao_desfazer(
+create or replace function pg_temp.diario_retificacao_desfazer(
  alvo regprocedure, md5_antes text, md5_depois text, antigo text, novo text
 ) returns void language plpgsql set search_path = '' as $$
 declare
