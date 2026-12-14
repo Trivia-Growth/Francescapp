@@ -268,7 +268,7 @@ it.each([
   ['GET', ler],
   ['POST', (cookie: string) => gravar(cookie)],
 ] as const)(
-  'exceção 22023 da RPC (o papel não pode gravar isso) é recusa definitiva: 403, sem pedir reenvio (%s)',
+  'exceção 22023 da RPC é recusa definitiva: 422 entrada_invalida, sem reenvio nem perda de acesso (%s)',
   async (_metodo, montar) => {
     const { cookie, operacoesDiario } = prepararRede({
       dedicada: true,
@@ -276,10 +276,12 @@ it.each([
       banco: 'excecao',
     });
     const resposta = await criarEntradaDiarioNativa(dependencias).atender(montar(cookie));
-    expect(resposta.status).toBe(403);
+    // 422 e não 401/403: a tela não trata como perda de acesso e mantém o texto digitado.
+    expect(resposta.status).toBe(422);
+    expect(resposta.headers.get('cache-control')).toBe('private, no-store');
     const corpo = await resposta.json();
     expect(corpo).not.toHaveProperty('dados');
-    expect(corpo).toMatchObject({ erro: { codigo: 'sem_permissao' } });
+    expect(corpo).toMatchObject({ erro: { codigo: 'entrada_invalida' } });
     expect(operacoesDiario()).toHaveLength(1);
   },
 );

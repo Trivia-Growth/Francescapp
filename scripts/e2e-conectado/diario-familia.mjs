@@ -265,12 +265,12 @@ let relatoA;
   // Recusas definitivas, cada uma com o status e o código exatos; nada gravado.
   const [registros, versoes] = [registrosA(), versoesA()];
   const ev = await gravar(a, evolucao('equipe_e_familia'));
-  assert.equal(ev.status, 403, `evolução pela família: ${ev.status}`);
-  assert.equal(ev.json?.erro?.codigo, 'sem_permissao');
+  assert.equal(ev.status, 422, `evolução pela família: ${ev.status}`);
+  assert.equal(ev.json?.erro?.codigo, 'entrada_invalida');
   // O contrato da Edge aceita `tarefa_id` no relato; quem recusa é a guarda do banco.
   const tarefa = await gravar(a, { ...relato(), tarefa_id: randomUUID() });
-  assert.equal(tarefa.status, 403, `relato com tarefa: ${tarefa.status}`);
-  assert.equal(tarefa.json?.erro?.codigo, 'sem_permissao');
+  assert.equal(tarefa.status, 422, `relato com tarefa: ${tarefa.status}`);
+  assert.equal(tarefa.json?.erro?.codigo, 'entrada_invalida');
   const ampla = await gravar(a, relato('equipe_e_familia'));
   assert.equal(ampla.status, 422, `relato ampliado: ${ampla.status}`);
   assert.equal(ampla.json?.erro?.codigo, 'entrada_invalida');
@@ -292,7 +292,7 @@ let relatoA;
     0,
   );
   ok(
-    'família A: evolução 403 sem_permissao; relato com tarefa 403 sem_permissao (guarda do banco); relato ampliado 422 entrada_invalida (contrato); retificação de registro alheio 409 conflito_versao; nada gravado',
+    'família A: evolução 422 entrada_invalida (guarda do banco); relato com tarefa 422 entrada_invalida (guarda do banco); relato ampliado 422 entrada_invalida (contrato da Edge); retificação de registro alheio 409 conflito_versao; nada gravado',
   );
   // Controle logo depois das recusas: a infraestrutura estava de pé.
   const controle = await gravar(a, relato());
