@@ -3,7 +3,7 @@
 ## 1. Desenho e recorte próprio
 
 - [x] 1.1 Confrontar a 2A com a base fixada, as decisões #41 e a matriz #59. Registrar campos, fronteiras e arquivos da integração e enviar o desenho ao LittleDev (FR-001, FR-003, FR-036 a FR-040).
-- [ ] 1.2 Entregar o contrato e o componente próprios com fixture [TESTE]. Provar passo a passo, retomada na nova sessão, descarte de resposta tardia, perda de acesso e reenvio do mesmo comando após perda de resposta (cenários de conferência, envio e acesso).
+- [x] 1.2 Entregar o contrato e o componente próprios com fixture [TESTE]. Provar passo a passo, retomada na nova sessão, descarte de resposta tardia, perda de acesso e reenvio do mesmo comando após perda de resposta (cenários de conferência, envio e acesso).
 
 ## 2. Integração única e prova em bancada
 
