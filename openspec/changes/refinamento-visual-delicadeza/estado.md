@@ -1,6 +1,6 @@
 # Estado — refinamento-visual-delicadeza
 
-**Atualizado em** 14/12/2026 · **Branch** `codex/refinamento-visual-permissoes` · **Por** Codex
+**Atualizado em** 14/12/2026 · **Branch** `codex/refinamento-visual-permissoes` · **Por** Claude Code (retomada do Codex)
 
 ## Onde está
 
@@ -28,7 +28,9 @@ As fatias 0 e 1 entraram na main pelos PRs #350 (`8c469b75`) e #354 (`b472af09`)
 
 - A revisão Opus da 4A em `e7578124` aprovou regras e idempotência e pediu cinco ajustes de interface. A resposta da revisão mantém a região viva, concilia resultado incerto com a leitura existente, corrige a ajuda para marcas sem efeito, deixa uma confirmação do pedido atual e recupera o foco ao encerrar acesso familiar.
 - Em `91c42c25`, as seis focais Playwright e as 98 cenas da régua passaram. A conferência aprovou o código e encontrou a prova indireta de Crise ainda ligada ao formulário antigo. O delta adapta o teste, distingue a releitura em curso da espera e alinha a coluna de chaves a 1440 px.
-- Refazer as focais, a régua e o selo após a reconferência. Depois, prova conectada de Dar acesso, ativação e CI.
+- Em `c56cc3d5` (merge da main `fc4e448a`, sem conflito), `verificar:pr` passou com 59 arquivos e 358 testes Vitest, 369 Playwright e 15 pulos condicionais. Nenhuma suíte de banco foi afetada.
+- A prova conectada de Dar acesso falhou na primeira tentativa no HEAD `c56cc3d5`. O localizador `[aria-current="step"]` encontrou também o passo estático do diálogo Novo caso, em `web/index.html`, vindo do #340 na main. O delta restringe o localizador à lista "Passos" do assistente e mantém a asserção do passo atual. Com a pilha descartável, a segunda tentativa terminou com `DAR_ACESSO_E2E_OK`: A–E positivos e F com recusas 403 exatas para profissional comum, Financeiro, Família e CM em caso alheio.
+- Próximo: novo selo no HEAD com esse delta, `verificar:ativacao`, `scripts/pr-pronto.sh` e os jobs `verificar-ativacao` e `verificar-banco` da CI.
 
 ## Bloqueadores
 

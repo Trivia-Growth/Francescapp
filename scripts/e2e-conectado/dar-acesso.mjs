@@ -340,7 +340,11 @@ try {
       continue;
     }
     await passo1(pagina, ana);
-    await expect(pagina.locator('[aria-current="step"]')).toContainText('O que vai fazer');
+    // Escopo na lista do assistente: o diálogo estático "Novo caso" (web/index.html) também tem
+    // um passo com aria-current="step" no DOM.
+    await expect(
+      pagina.getByRole('list', { name: 'Passos', exact: true }).locator('[aria-current="step"]'),
+    ).toContainText('O que vai fazer');
     await pagina.getByRole('radio', { name: /Profissional/ }).check();
     await capturar(pagina, `a-passo2-${largura}`);
     await continuar(pagina);
