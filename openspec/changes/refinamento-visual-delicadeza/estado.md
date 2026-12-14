@@ -26,7 +26,8 @@ As fatias 0 e 1 entraram na main pelos PRs #350 (`8c469b75`) e #354 (`b472af09`)
 
 ## Próximo passo
 
-- Implementar e provar o recorte 4A da tarefa 2.1, refazer as capturas e pedir revisão independente em Opus.
+- A revisão Opus da 4A em `e7578124` aprovou regras e idempotência e pediu cinco ajustes de interface. A resposta da revisão mantém a região viva, concilia resultado incerto com a leitura existente, corrige a ajuda para marcas sem efeito, deixa uma confirmação do pedido atual e recupera o foco ao encerrar acesso familiar.
+- Refazer as focais e a régua no delta da revisão. Depois, selo, prova conectada de Dar acesso, ativação e CI.
 
 ## Bloqueadores
 
@@ -45,4 +46,4 @@ As fatias 0 e 1 entraram na main pelos PRs #350 (`8c469b75`) e #354 (`b472af09`)
 
 ## Pendente de confirmação do solicitante
 
-- Revisão independente da fatia 4A antes da ativação.
+- Conferência do delta dos cinco achados da revisão Opus antes da ativação da fatia 4A.

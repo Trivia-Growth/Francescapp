@@ -116,6 +116,7 @@ async function preparar(pagina: Page, secao: string, familia = false) {
     { sid: sessaoAdministrador.session_id, modo },
   );
   const consultas: string[] = [];
+  let familiaRevogada = false;
   const pacienteFamiliar = {
     id: caso,
     nome: paciente.nome,
@@ -151,12 +152,18 @@ async function preparar(pagina: Page, secao: string, familia = false) {
       return rota.fulfill({ json: envelope({ disponivel: true, categorias: ['Laudo'] }) });
     if (pathname === `${detalhe}/documentos`)
       return rota.fulfill({ json: envelope({ documentos: [documento] }) });
-    if (pathname === rotaRevogacaoFamilia)
+    if (pathname === rotaRevogacaoFamilia && req.method() === 'POST') {
+      familiaRevogada = true;
       return rota.fulfill({
         json: envelope({ acesso_id: acessoFamilia.acesso_id, repeticao: false }),
       });
-    if (pathname === rotaFamilia)
-      return rota.fulfill({ json: envelope({ itens: [acessoFamilia, acessoEncerrado] }) });
+    }
+    if (pathname === rotaFamilia) {
+      const acesso = familiaRevogada
+        ? { ...acessoFamilia, revogada_em: '2026-12-12T13:00:00.000Z' }
+        : acessoFamilia;
+      return rota.fulfill({ json: envelope({ itens: [acesso, acessoEncerrado] }) });
+    }
     const json = responder(req.url());
     return json
       ? rota.fulfill({ json })
@@ -283,6 +290,15 @@ test('Acesso da família exige motivo e envia o encerramento do item visível', 
     acesso_id: acessoFamilia.acesso_id,
     motivo: 'Encerramento fictício.',
   });
+  await expect(abrir).toHaveCount(0);
+  await expect(
+    painel.getByRole('heading', { name: 'Acesso da família', exact: true }),
+  ).toBeFocused();
+  await expect(
+    painel
+      .getByRole('status')
+      .filter({ hasText: 'Acesso encerrado. A família deixou de ver o caso.' }),
+  ).toHaveAttribute('aria-live', 'polite');
 });
 
 test('Revogação de vínculo aparece num cartão do Sistema a 320 px', async ({ page }) => {

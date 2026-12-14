@@ -198,6 +198,7 @@ export function TelaAcessoFamilia({
   servicoAtual.current = servico;
   const avisarPerda = useRef(acessoPerdido);
   avisarPerda.current = acessoPerdido;
+  const tituloLista = useRef<HTMLHeadingElement>(null);
   const trava = useRef<string | null>(null);
   /** Id do pedido de concessão em aberto: reaproveitado só se o mesmo pedido for reenviado. */
   const pedidoConcessao = useRef<{ id: string; chave: string } | null>(null);
@@ -313,7 +314,12 @@ export function TelaAcessoFamilia({
       servicoAtual.current
         .revogar({ paciente_id: pacienteId, acesso_id: item.acesso_id, motivo })
         .then(async () => {
-          if (await carregar()) definirStatus('Acesso encerrado. A família deixou de ver o caso.');
+          const atualizada = await carregar();
+          if (!atualizada) return;
+          definirStatus('Acesso encerrado. A família deixou de ver o caso.');
+          requestAnimationFrame(() => {
+            if (document.activeElement === document.body) tituloLista.current?.focus();
+          });
         })
         .catch(async (erro: unknown) => {
           if (descartarAcesso(erro)) return;
@@ -332,7 +338,9 @@ export function TelaAcessoFamilia({
 
   return (
     <section className="grid min-w-0 gap-sistema-4">
-      <h2 className="m-0 font-sans text-secao">Acesso da família</h2>
+      <h2 ref={tituloLista} tabIndex={-1} className="m-0 font-sans text-secao">
+        Acesso da família
+      </h2>
       <p className="m-0 max-w-texto text-corpo text-sistema-texto-secundario">
         Quem da família acompanha este caso pelo aplicativo. Dar ou encerrar um acesso tem efeito
         imediato.
@@ -389,7 +397,7 @@ export function TelaAcessoFamilia({
       <p
         role="status"
         aria-live="polite"
-        className="m-0 max-w-texto text-controle text-sistema-texto empty:hidden"
+        className={status ? 'm-0 max-w-texto text-controle text-sistema-texto' : 'sr-only'}
       >
         {status}
       </p>

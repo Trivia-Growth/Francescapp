@@ -337,8 +337,8 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
   const embutido = props.modo === 'case_manager' && props.embutido === true;
   const base = useId().replace(/:/g, '');
   const ROTULOS = administracao
-    ? ['Quem é', 'O que vai fazer', 'Casos e entrada', 'Revisar e confirmar']
-    : ['Quem é', 'Casos', 'Revisar e confirmar'];
+    ? ['Quem é', 'O que vai fazer', 'Casos e entrada', 'Revisar']
+    : ['Quem é', 'Casos', 'Revisar'];
 
   /* A identidade da montagem: troca de conta sem recarregar invalida tudo daqui. */
   const identidadeRef = useRef<Identidade | null>(null);
@@ -676,7 +676,9 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
       const confirmarAcesso = await confirmar(
         {
           titulo: `Dar acesso a ${pessoa}?`,
-          detalhe: 'O sistema vai executar os passos descritos na revisão.',
+          detalhe: passosDoPlano(plano)
+            .map(({ rotulo }) => `${rotulo}.`)
+            .join(' '),
           acao: 'Confirmar acesso',
           cancelar: 'Voltar à revisão',
         },
@@ -1185,7 +1187,7 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
           </div>
         </dl>
         <div className="grid gap-2">
-          <p className="m-0 text-corpo font-medium">Ao confirmar, o sistema vai:</p>
+          <p className="m-0 text-corpo font-medium">Ações previstas</p>
           <ol className="m-0 grid gap-1 pl-6 text-corpo">
             {passosPlano.map((item) => (
               <li key={item.id}>{item.rotulo}</li>
@@ -1280,7 +1282,7 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
                   marca={ultimo ? 'dar-acesso-confirmar' : 'dar-acesso-continuar'}
                   disabled={ultimo && bloqueioConta}
                 >
-                  {ultimo ? 'Dar acesso' : 'Continuar'}
+                  {ultimo ? 'Continuar para confirmar' : 'Continuar'}
                 </Botao>
               )}
               {props.modo === 'case_manager' && props.aoFechar ? (

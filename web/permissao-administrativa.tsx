@@ -12,8 +12,11 @@ export type AlteracaoPermissao = {
 
 type Retorno =
   | { fase: 'salvando'; alteracao: AlteracaoPermissao }
-  | { fase: 'erro'; mensagem: string; repetir?: AlteracaoPermissao }
+  | { fase: 'conferindo' | 'incerto' | 'nao-salvo'; alteracao: AlteracaoPermissao }
+  | { fase: 'erro'; mensagem: string }
   | { fase: 'salvo' };
+
+type EstadoPermissao = { habilitado: boolean; versao: number };
 
 export function PermissaoAdministrativa({
   id,
@@ -25,6 +28,7 @@ export function PermissaoAdministrativa({
   desabilitado,
   aoConfirmar,
   aoGravar,
+  aoConferir,
   mensagemDeErro,
 }: {
   id: string;
@@ -36,6 +40,7 @@ export function PermissaoAdministrativa({
   desabilitado: boolean;
   aoConfirmar: (habilitar: boolean) => PedidoConfirmacao;
   aoGravar: (alteracao: AlteracaoPermissao) => Promise<void>;
+  aoConferir: () => Promise<EstadoPermissao | undefined>;
   mensagemDeErro: (erro: unknown) => string;
 }) {
   const [retorno, definirRetorno] = useState<Retorno | null>(null);
@@ -45,15 +50,36 @@ export function PermissaoAdministrativa({
   versaoAtual.current = versao;
   const bloqueioAtual = useRef(desabilitado);
   bloqueioAtual.current = desabilitado;
-  const repetir =
-    retorno?.fase === 'erro' && retorno.repetir?.versao === versao ? retorno.repetir : undefined;
+  const pendente =
+    retorno?.fase === 'conferindo' || retorno?.fase === 'incerto' || retorno?.fase === 'nao-salvo'
+      ? retorno.alteracao
+      : undefined;
+  const salvo =
+    retorno?.fase === 'salvo' || (pendente !== undefined && pendente.habilitado === habilitado);
+  const podeReenviar = !salvo && retorno?.fase === 'nao-salvo' && pendente?.versao === versao;
 
   useEffect(() => () => operacao.current?.abort(), []);
   useEffect(() => {
-    if (retorno?.fase !== 'salvo') return;
+    if (!salvo) return;
     const tempo = setTimeout(() => definirRetorno(null), 4_000);
     return () => clearTimeout(tempo);
-  }, [retorno]);
+  }, [salvo]);
+
+  async function conferir(alteracao: AlteracaoPermissao, sinal: AbortSignal) {
+    definirRetorno({ fase: 'conferindo', alteracao });
+    try {
+      const atual = await aoConferir();
+      if (sinal.aborted) return;
+      if (!atual || atual.versao < versaoAtual.current)
+        definirRetorno({ fase: 'incerto', alteracao });
+      else if (atual.habilitado === alteracao.habilitado) definirRetorno({ fase: 'salvo' });
+      else definirRetorno({ fase: 'nao-salvo', alteracao });
+    } catch (erro) {
+      if (sinal.aborted) return;
+      if (exigeNovoAcesso(erro)) definirRetorno({ fase: 'erro', mensagem: mensagemDeErro(erro) });
+      else definirRetorno({ fase: 'incerto', alteracao });
+    }
+  }
 
   async function gravar(alteracao: AlteracaoPermissao, sinal: AbortSignal) {
     definirRetorno({ fase: 'salvando', alteracao });
@@ -62,16 +88,22 @@ export function PermissaoAdministrativa({
       if (!sinal.aborted) definirRetorno({ fase: 'salvo' });
     } catch (erro) {
       if (sinal.aborted) return;
-      definirRetorno({
-        fase: 'erro',
-        mensagem: mensagemDeErro(erro),
-        ...(resultadoIncerto(erro) && !exigeNovoAcesso(erro) ? { repetir: alteracao } : {}),
-      });
+      if (resultadoIncerto(erro) && !exigeNovoAcesso(erro)) {
+        await conferir(alteracao, sinal);
+      } else {
+        definirRetorno({ fase: 'erro', mensagem: mensagemDeErro(erro) });
+      }
     }
   }
 
   async function alterar(proximo: boolean) {
-    if (operacao.current || desabilitado || repetir || proximo === habilitado) return;
+    if (
+      operacao.current ||
+      desabilitado ||
+      (pendente?.versao === versao && !salvo) ||
+      proximo === habilitado
+    )
+      return;
     const controlador = new AbortController();
     operacao.current = controlador;
     try {
@@ -87,27 +119,36 @@ export function PermissaoAdministrativa({
     }
   }
 
-  async function reenviar(alteracao: AlteracaoPermissao) {
-    if (operacao.current || desabilitado) return;
+  async function recuperar(acao: 'conferir' | 'reenviar') {
+    if (operacao.current || desabilitado || !pendente) return;
     const controlador = new AbortController();
     operacao.current = controlador;
     chave.current?.focus();
     try {
-      await gravar(alteracao, controlador.signal);
+      if (acao === 'conferir') await conferir(pendente, controlador.signal);
+      else await gravar(pendente, controlador.signal);
     } finally {
       operacao.current = null;
     }
   }
 
   const salvando = retorno?.fase === 'salvando';
-  const mensagem = salvando ? 'Salvando…' : retorno?.fase === 'salvo' ? 'Salvo' : retorno?.mensagem;
-
-  const corMensagem =
-    retorno?.fase === 'salvo'
-      ? 'text-sistema-acao'
-      : retorno?.fase === 'erro'
-        ? 'text-sistema-erro'
-        : 'text-texto-suave';
+  let mensagem = '';
+  let corMensagem = 'text-texto-suave';
+  if (salvo) {
+    mensagem = 'Salvo';
+    corMensagem = 'text-sistema-acao';
+  } else if (salvando) {
+    mensagem = 'Salvando…';
+  } else if (retorno?.fase === 'conferindo' || retorno?.fase === 'incerto') {
+    mensagem = 'Conferindo…';
+  } else if (retorno?.fase === 'nao-salvo') {
+    mensagem = 'Não foi salvo. Tente de novo.';
+    corMensagem = 'text-sistema-erro';
+  } else if (retorno?.fase === 'erro') {
+    mensagem = retorno.mensagem;
+    corMensagem = 'text-sistema-erro';
+  }
 
   return (
     <div className="grid min-w-0 gap-1">
@@ -119,7 +160,7 @@ export function PermissaoAdministrativa({
         aria-describedby={ajuda ? `${id}-ajuda` : undefined}
         checked={salvando ? retorno.alteracao.habilitado : habilitado}
         disabled={desabilitado}
-        aria-disabled={salvando || Boolean(repetir) || undefined}
+        aria-disabled={salvando || (pendente?.versao === versao && !salvo) || undefined}
         onChange={(evento) => void alterar(evento.currentTarget.checked)}
         className="text-controle"
       />
@@ -128,16 +169,27 @@ export function PermissaoAdministrativa({
           {ajuda}
         </p>
       ) : null}
-      <output className={`block text-meta empty:hidden ${corMensagem}`} aria-live="polite">
+      <output
+        className={mensagem ? `block text-meta ${corMensagem}` : 'sr-only'}
+        aria-live="polite"
+      >
         {mensagem}
       </output>
-      {repetir ? (
+      {retorno?.fase === 'incerto' && !salvo ? (
         <Botao
           peso="discreto"
           className="justify-self-start"
-          aoAtivar={() => void reenviar(repetir)}
+          aoAtivar={() => void recuperar('conferir')}
         >
-          {repetir.habilitado ? 'Tentar ativar de novo' : 'Tentar desativar de novo'}
+          Conferir situação
+        </Botao>
+      ) : podeReenviar && pendente ? (
+        <Botao
+          peso="discreto"
+          className="justify-self-start"
+          aoAtivar={() => void recuperar('reenviar')}
+        >
+          {pendente.habilitado ? 'Tentar ativar de novo' : 'Tentar desativar de novo'}
         </Botao>
       ) : null}
     </div>

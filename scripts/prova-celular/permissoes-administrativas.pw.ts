@@ -90,6 +90,10 @@ for (const [largura, toque] of [
       const chave = page.locator(`#financeiro-concessao-${pessoa.concessao_id}`);
       await expect(chave).toBeChecked();
       const linha = chave.locator('xpath=../..');
+      const aviso = linha.getByRole('status');
+      await expect(aviso).toHaveAttribute('aria-live', 'polite');
+      await expect(aviso).not.toHaveCSS('display', 'none');
+      await expect(aviso).toBeEmpty();
       if (toque)
         expect((await chave.locator('xpath=..').boundingBox())?.height).toBeGreaterThanOrEqual(44);
       if (capturas)
@@ -130,11 +134,11 @@ for (const [largura, toque] of [
       } finally {
         responderFalha.resolve();
       }
-      await expect(linha.getByText('Não foi possível salvar. Tente de novo.')).toBeVisible();
+      await expect(aviso).toHaveText('Não foi salvo. Tente de novo.');
       await expect(chave).toBeChecked();
       const repetir = linha.getByRole('button', { name: 'Tentar desativar de novo' });
       await repetir.press('Enter');
-      await expect(linha.getByText('Salvo', { exact: true })).toBeVisible();
+      await expect(aviso).toHaveText('Salvo');
       await expect(chave).not.toBeChecked();
       expect(pedidos).toHaveLength(2);
       expect(pedidos[1]).toEqual(pedidos[0]);
@@ -160,6 +164,7 @@ for (const [largura, toque] of [
           return rota.fulfill({ json: envelope([aprovador, ...aprovadoresPlano.slice(1)]) });
         pedidos.push(rota.request().postDataJSON());
         aprovador = { ...aprovador, ativo: false, versao: aprovador.versao + 1 };
+        if (toque) return rota.abort('failed');
         return rota.fulfill({ json: envelope(aprovador) });
       });
       await page.goto(`${origem}/#administracao/plano-cuidado`);
@@ -176,6 +181,10 @@ for (const [largura, toque] of [
       await page.getByRole('tab', { name: /Aprovadores/ }).click();
       const chave = page.getByRole('list', { name: 'Aprovadores' }).getByRole('switch').first();
       await expect(chave).toBeChecked();
+      const aviso = chave.locator('xpath=../..').getByRole('status');
+      await expect(aviso).toHaveAttribute('aria-live', 'polite');
+      await expect(aviso).not.toHaveCSS('display', 'none');
+      await expect(aviso).toBeEmpty();
       if (capturas)
         await page.screenshot({
           path: join(capturas, `aprovadores-${largura}.png`),
@@ -188,8 +197,13 @@ for (const [largura, toque] of [
       await expect(dialogo).toBeVisible();
       expect(pedidos).toHaveLength(0);
       await dialogo.getByRole('button', { name: 'Retirar permissão' }).press('Enter');
+      if (toque) {
+        await expect(aviso).toHaveText('Conferindo…');
+        await expect(chave).toBeChecked();
+        await page.getByRole('button', { name: 'Atualizar', exact: true }).click();
+      }
       await expect(chave).not.toBeChecked();
-      await expect(page.getByText('Salvo', { exact: true })).toBeVisible();
+      await expect(aviso).toHaveText('Salvo');
       expect(pedidos).toEqual([
         { usuario_id_aprovador: alvo.usuario_id, ativo: false, versao_esperada: alvo.versao },
       ]);
@@ -236,11 +250,13 @@ test('Dar acesso não cria a conta ao cancelar e só envia uma criação depois 
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.screenshot({ path: join(capturas, 'dar-acesso-revisao-390.png'), fullPage: true });
   }
-  const dar = page.getByRole('button', { name: 'Dar acesso', exact: true });
+  const dar = page.getByRole('button', { name: 'Continuar para confirmar', exact: true });
   await dar.focus();
   await dar.press('Enter');
   const dialogo = page.getByRole('dialog', { name: 'Dar acesso a Pessoa fictícia?' });
-  await expect(dialogo).toBeVisible();
+  await expect(dialogo).toHaveAccessibleDescription('Criar a conta de Pessoa fictícia.');
+  await expect(page.getByRole('dialog')).toHaveCount(1);
+  if (capturas) await page.screenshot({ path: join(capturas, 'dar-acesso-confirmacao-390.png') });
   await page.keyboard.press('Escape');
   await expect(dar).toBeFocused();
   expect(criacoes).toHaveLength(0);

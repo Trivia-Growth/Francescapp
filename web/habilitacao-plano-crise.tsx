@@ -81,6 +81,17 @@ export function TelaHabilitacaoPlanoCrise({ servico }: { servico: ServicoHabilit
     );
   }
 
+  async function conferir(concessaoId: string) {
+    const atual = (await servico.listar()).find((item) => item.concessao_id === concessaoId);
+    if (servicoAtual.current !== servico || !atual) return undefined;
+    definirItens((anteriores) =>
+      anteriores.map((item) =>
+        item.concessao_id === atual.concessao_id && item.versao <= atual.versao ? atual : item,
+      ),
+    );
+    return atual;
+  }
+
   return (
     <MolduraTela
       titulo="Quem aprova plano de crise"
@@ -108,6 +119,7 @@ export function TelaHabilitacaoPlanoCrise({ servico }: { servico: ServicoHabilit
               item={item}
               bloqueado={carregando}
               aoGravar={(alteracao) => gravar(item, alteracao)}
+              aoConferir={() => conferir(item.concessao_id)}
             />
           ))}
         </ul>
@@ -120,18 +132,24 @@ function LinhaHabilitacao({
   item,
   bloqueado,
   aoGravar,
+  aoConferir,
 }: {
   item: ItemHabilitacao;
   bloqueado: boolean;
   aoGravar: (alteracao: AlteracaoPermissao) => Promise<void>;
+  aoConferir: () => Promise<ItemHabilitacao | undefined>;
 }) {
   const pessoa = item.nome ?? item.email;
   const podeMarcar = item.estado === 'vinculada' && item.perfil !== 'financeiro';
   const ajuda = podeMarcar
     ? undefined
     : item.perfil === 'financeiro'
-      ? 'Conta do Financeiro não aprova plano de crise.'
-      : 'Só quem tem acesso ativo pode ser habilitado.';
+      ? item.habilitado
+        ? 'Esta marca não dá permissão a uma conta do Financeiro. Você pode retirá-la.'
+        : 'Conta do Financeiro não aprova plano de crise.'
+      : item.habilitado
+        ? 'A habilitação está sem efeito enquanto o acesso não está ativo. Você pode retirá-la.'
+        : 'Só quem tem acesso ativo pode ser habilitado.';
 
   return (
     <li className="grid min-w-0 items-start gap-x-6 gap-y-2 border-t border-borda px-sistema-4 py-sistema-3 first:border-t-0 sm:grid-cols-[minmax(0,1fr)_minmax(13rem,auto)]">
@@ -170,6 +188,7 @@ function LinhaHabilitacao({
           cancelar: 'Cancelar',
         })}
         aoGravar={aoGravar}
+        aoConferir={aoConferir}
         mensagemDeErro={(erro) => {
           const codigo =
             erro && typeof erro === 'object' && 'codigo' in erro ? String(erro.codigo) : '';

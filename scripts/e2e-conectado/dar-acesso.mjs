@@ -308,7 +308,7 @@ async function assistenteAdmin(largura = 1440) {
 const continuar = (pagina) => pagina.getByRole('button', { name: 'Continuar' }).click();
 
 async function confirmarAcesso(pagina, escopo = pagina) {
-  await escopo.getByRole('button', { name: 'Dar acesso', exact: true }).click();
+  await escopo.getByRole('button', { name: 'Continuar para confirmar', exact: true }).click();
   const confirmacao = pagina.getByRole('dialog', { name: /^Dar acesso a .+\?$/ });
   await confirmacao.getByRole('button', { name: 'Confirmar acesso' }).click();
 }

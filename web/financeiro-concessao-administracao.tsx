@@ -105,7 +105,7 @@ function ConverterConta({
       <Botao peso="discreto" disabled={enviando} aoAtivar={() => void converter()}>
         Converter em conta do Financeiro
       </Botao>
-      <output className="m-0 block empty:hidden" aria-live="polite">
+      <output className={aviso ? 'm-0 block' : 'sr-only'} aria-live="polite">
         {aviso}
       </output>
     </div>
@@ -116,11 +116,13 @@ function LinhaConcessao({
   item,
   bloqueado,
   aoGravar,
+  aoConferir,
   aoConverter,
 }: {
   item: ConcessaoFinanceira;
   bloqueado: boolean;
   aoGravar: (alteracao: AlteracaoPermissao) => Promise<void>;
+  aoConferir: () => Promise<ConcessaoFinanceira | undefined>;
   aoConverter: () => Promise<void>;
 }) {
   const pessoa = item.nome ?? item.email;
@@ -157,7 +159,13 @@ function LinhaConcessao({
           id={`financeiro-concessao-${item.concessao_id}`}
           rotulo="Pode ver o financeiro"
           pessoa={pessoa}
-          ajuda={podeMarcar ? undefined : 'Só quem tem acesso ativo pode ser marcado.'}
+          ajuda={
+            podeMarcar
+              ? undefined
+              : item.habilitado
+                ? 'A marca está sem efeito enquanto o acesso não está ativo. Você pode retirá-la.'
+                : 'Só quem tem acesso ativo pode ser marcado.'
+          }
           habilitado={item.habilitado}
           versao={item.versao}
           desabilitado={bloqueado || (!podeMarcar && !item.habilitado)}
@@ -170,6 +178,7 @@ function LinhaConcessao({
             cancelar: 'Cancelar',
           })}
           aoGravar={aoGravar}
+          aoConferir={aoConferir}
           mensagemDeErro={(erro) => {
             const codigo = codigoDe(erro);
             if (
@@ -197,6 +206,8 @@ export function TelaFinanceiroConcessao({ servico }: { servico: ServicoFinanceir
   const [status, definirStatus] = useState('Carregando equipe…');
   const [carregando, definirCarregando] = useState(true);
   const [recusada, definirRecusada] = useState(false);
+  const servicoAtual = useRef(servico);
+  servicoAtual.current = servico;
 
   const carregar = useCallback(
     async (mensagemInicial = 'Carregando equipe…'): Promise<void> => {
@@ -271,6 +282,20 @@ export function TelaFinanceiroConcessao({ servico }: { servico: ServicoFinanceir
     [servico, carregar],
   );
 
+  async function conferir(concessaoId: string) {
+    const atual = (await servico.listarConcessoes()).find(
+      (item) => item.concessao_id === concessaoId,
+    );
+    if (servicoAtual.current !== servico || !atual) return undefined;
+    definirItens((anteriores) =>
+      anteriores.map((item) =>
+        item.concessao_id === atual.concessao_id && item.versao <= atual.versao ? atual : item,
+      ),
+    );
+    definirStatus('');
+    return atual;
+  }
+
   return (
     <section className="grid gap-5">
       <header className="grid gap-2">
@@ -304,6 +329,7 @@ export function TelaFinanceiroConcessao({ servico }: { servico: ServicoFinanceir
                 item={item}
                 bloqueado={carregando}
                 aoGravar={(alteracao) => gravar(item, alteracao)}
+                aoConferir={() => conferir(item.concessao_id)}
                 aoConverter={() => converter(item)}
               />
             ))}

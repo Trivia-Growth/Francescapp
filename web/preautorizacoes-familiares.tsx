@@ -198,6 +198,7 @@ export function TelaPreautorizacoesFamiliares({
   servicoAtual.current = servico;
   const avisarPerda = useRef(acessoPerdido);
   avisarPerda.current = acessoPerdido;
+  const tituloLista = useRef<HTMLHeadingElement>(null);
   const idEmCursoRef = useRef<string | null>(null);
 
   /** Revalidação de acesso: a seção inteira é retirada ANTES de avisar. */
@@ -266,7 +267,13 @@ export function TelaPreautorizacoesFamiliares({
       });
       servicoAtual.current
         .cancelar({ convite_id: item.convite_id, acesso_id: acessoId, motivo: texto })
-        .then(() => carregar().then(() => definirStatus('Acesso encerrado.')))
+        .then(async () => {
+          await carregar();
+          definirStatus('Acesso encerrado.');
+          requestAnimationFrame(() => {
+            if (document.activeElement === document.body) tituloLista.current?.focus();
+          });
+        })
         .catch((erro: unknown) => {
           if (descartarAcesso(erro)) return;
           definirStatus(
@@ -289,7 +296,9 @@ export function TelaPreautorizacoesFamiliares({
 
   return (
     <section className="grid min-w-0 gap-sistema-4">
-      <h2 className="m-0 font-sans text-secao">Acesso da família</h2>
+      <h2 ref={tituloLista} tabIndex={-1} className="m-0 font-sans text-secao">
+        Acesso da família
+      </h2>
       <p className="m-0 max-w-texto text-corpo text-sistema-texto-secundario">
         Quem a equipe autorizou a acompanhar este caso. Encerrar um acesso tem efeito imediato.
       </p>
@@ -297,7 +306,7 @@ export function TelaPreautorizacoesFamiliares({
       <p
         role="status"
         aria-live="polite"
-        className="m-0 max-w-texto text-controle text-sistema-texto empty:hidden"
+        className={status ? 'm-0 max-w-texto text-controle text-sistema-texto' : 'sr-only'}
       >
         {status}
       </p>

@@ -118,7 +118,13 @@ describe('Acesso da família', () => {
     await act(async () => {
       screen.getByRole('button', { name: 'Encerrar acesso' }).closest('form')?.requestSubmit();
     });
-    await screen.findByText('Acesso encerrado. A família deixou de ver o caso.');
+    const status = await screen.findByText('Acesso encerrado. A família deixou de ver o caso.');
+    expect(status.getAttribute('aria-live')).toBe('polite');
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole('heading', { name: 'Acesso da família' }),
+      ),
+    );
     expect(revogar).toHaveBeenCalledWith({
       paciente_id: caso,
       acesso_id: vinculo.acesso_id,

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
 import { createElement, type ComponentProps, Fragment } from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { TelaHabilitacaoPlanoCrise } from './habilitacao-plano-crise.js';
 import { FalhaApi } from './api.ts';
 import { Confirmacoes } from './confirmacao.js';
@@ -160,6 +160,7 @@ it('M1b: nome cadastrado em cima e e-mail embaixo; sem nome, só o e-mail, nunca
 });
 
 afterEach(() => {
+  cleanup();
   vi.unstubAllGlobals();
   sessionStorage.clear();
 });
@@ -200,7 +201,7 @@ it('reenvia a mesma confirmação com a mesma chave HTTP e reserva chaves novas 
 
   fireEvent.click(chave);
   fireEvent.click(await screen.findByRole('button', { name: 'Permitir aprovação' }));
-  await screen.findByText('Não foi possível salvar. Tente de novo.');
+  await screen.findByText('Não foi salvo. Tente de novo.');
   expect(chave.checked).toBe(false);
   expect(requisicoes).toHaveLength(1);
   fireEvent.click(await screen.findByRole('button', { name: 'Tentar ativar de novo' }));
@@ -227,5 +228,42 @@ it('reenvia a mesma confirmação com a mesma chave HTTP e reserva chaves novas 
     { concessao_id: outra.concessao_id, habilitado: true, versao_esperada: 3 },
   ]);
   expect(new Set(requisicoes.map((envio) => envio.chave)).size).toBe(3);
-  expect(buscar.mock.calls.filter(([, opcoes]) => opcoes.method === 'GET')).toHaveLength(1);
+  expect(buscar.mock.calls.filter(([, opcoes]) => opcoes.method === 'GET')).toHaveLength(2);
+});
+
+it('anuncia a confirmação da releitura no mesmo elemento quando a resposta da gravação se perde', async () => {
+  const raiz = document.createElement('div');
+  const releitura = Promise.withResolvers<ReturnType<typeof pessoa>[]>();
+  const listar = vi
+    .fn<() => Promise<ReturnType<typeof pessoa>[]>>()
+    .mockResolvedValueOnce([pessoa()])
+    .mockReturnValueOnce(releitura.promise);
+  const gravar = vi.fn(async () => {
+    throw new FalhaApi('falha_conexao', 0);
+  });
+  const desmontar = montarHabilitacaoPlanoCrise(raiz, { listar, gravar });
+  try {
+    const chave = (await screen.findByRole('switch')) as HTMLInputElement;
+    const regiao = raiz.querySelector('output[aria-live="polite"]');
+    expect(regiao).toBeInstanceOf(HTMLOutputElement);
+    expect(regiao?.textContent).toBe('');
+    expect(getComputedStyle(regiao as Element).display).not.toBe('none');
+
+    fireEvent.click(chave);
+    fireEvent.click(await screen.findByRole('button', { name: 'Permitir aprovação' }));
+    await screen.findByText('Conferindo…');
+    expect(chave.checked).toBe(false);
+    expect(regiao?.textContent).toBe('Conferindo…');
+
+    releitura.resolve([pessoa({ habilitado: true, versao: 4 })]);
+    await screen.findByText('Salvo');
+    expect(raiz.querySelector('output[aria-live="polite"]')).toBe(regiao);
+    expect(regiao?.textContent).toBe('Salvo');
+    expect(chave.checked).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Tentar ativar de novo' })).toBeNull();
+    expect(gravar).toHaveBeenCalledOnce();
+  } finally {
+    releitura.resolve([]);
+    desmontar();
+  }
 });

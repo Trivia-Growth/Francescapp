@@ -56,13 +56,15 @@ Na fase Inicial, as telas administrativas SHALL apresentar o nome cadastrado aci
 #### Scenario: Resultado incerto ou alteração recusada
 
 - **WHEN** uma gravação confirmada falha ou tem resposta incerta
-- **THEN** a chave volta ao valor confirmado e a interface anuncia o motivo ou “Não foi possível salvar”
+- **THEN** a chave volta ao último valor confirmado e a interface anuncia o motivo da recusa ou “Conferindo…” para resultado incerto
+- **AND** quando a leitura do servidor confirma o valor desejado a região viva anuncia “Salvo”; quando confirma o anterior anuncia “Não foi salvo. Tente de novo.”
 - **AND** uma falha de rede conserva a escolha para repetição explícita com a mesma chave e versão da operação
 - **AND** um envio concorrente é bloqueado e confirmações novas, mudanças opostas e pessoas diferentes usam chaves distintas
 
 #### Scenario: Dar ou encerrar acesso
 
 - **WHEN** a pessoa chega à revisão final de Dar acesso ou solicita o encerramento de um acesso da família
-- **THEN** a confirmação identifica a consequência antes de escrever e é operável por teclado
+- **THEN** uma confirmação para o pedido atual identifica quem e quais os efeitos antes de escrever e é operável por teclado
 - **AND** só aceita a ação após confirmação e validação dos dados obrigatórios existentes
+- **AND** o encerramento é anunciado e o foco volta à lista quando a linha perde o botão
 - **AND** uma sessão sem autorização continua recebendo a recusa do serviço existente

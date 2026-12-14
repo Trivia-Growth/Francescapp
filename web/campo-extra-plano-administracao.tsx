@@ -132,7 +132,7 @@ export function TelaAdministracaoPlano({
         : dados.aprovadores.some(
             (item) =>
               item.usuario_id === envio.entrada.usuario_id_aprovador &&
-              item.versao === envio.entrada.versao_esperada + 1 &&
+              item.versao > envio.entrada.versao_esperada &&
               item.ativo === envio.entrada.ativo,
           ),
     VAZIO,
@@ -145,13 +145,26 @@ export function TelaAdministracaoPlano({
       (item) =>
         item.usuario_id === ultimaIndicacao.id &&
         item.ativo === ultimaIndicacao.ativo &&
-        item.versao === ultimaIndicacao.versao + 1,
+        item.versao > ultimaIndicacao.versao,
     );
   useEffect(() => {
     if (!salvo) return;
     const tempo = setTimeout(() => definirUltimaIndicacao(null), 4_000);
     return () => clearTimeout(tempo);
   }, [salvo]);
+
+  const tentativa = catalogo.tentativa;
+  const tentativaAprovador = tentativa?.entrada.tipo === 'aprovador' ? tentativa : null;
+  const mensagemIndicacao =
+    catalogo.status === CATALOGO_SALVANDO && tentativaAprovador
+      ? 'Salvando…'
+      : salvo
+        ? 'Salvo'
+        : tentativaAprovador
+          ? !catalogo.ocupado && tentativaAprovador.consultada
+            ? 'Não foi salvo. Tente de novo.'
+            : 'Conferindo…'
+          : '';
 
   if (catalogo.perdido) return null;
 
@@ -215,26 +228,34 @@ export function TelaAdministracaoPlano({
           </Botao>
         ) : undefined
       }
-      status={
-        catalogo.status === CATALOGO_ATUALIZADO
-          ? ''
-          : ultimaIndicacao && catalogo.tentativa?.entrada.tipo === 'aprovador' && !catalogo.ocupado
-            ? 'Não foi possível salvar. Confira antes de repetir.'
-            : catalogo.status
-      }
+      status={catalogo.status === CATALOGO_ATUALIZADO || tentativaAprovador ? '' : catalogo.status}
       ocupado={catalogo.ocupado}
       antes={
-        <Recuperacao
-          alvo={
-            catalogo.tentativa === null || catalogo.status === CATALOGO_SALVANDO
-              ? null
-              : catalogo.tentativa.entrada.tipo === 'campo'
-                ? `Campo: ${catalogo.tentativa.entrada.entrada.nome}`
-                : 'Indicação de aprovador'
-          }
-          podeRepetir={!catalogo.ocupado && catalogo.tentativa?.consultada === true}
-          aoRepetir={catalogo.repetir}
-        />
+        tentativaAprovador ? (
+          !catalogo.ocupado && (
+            <div className="grid justify-items-start gap-2">
+              {tentativaAprovador.consultada ? (
+                <Botao peso="discreto" aoAtivar={catalogo.repetir}>
+                  Repetir exatamente o envio conferido
+                </Botao>
+              ) : (
+                <p className="m-0 text-meta text-texto-suave">
+                  Use Atualizar para conferir a situação.
+                </p>
+              )}
+            </div>
+          )
+        ) : (
+          <Recuperacao
+            alvo={
+              tentativa?.entrada.tipo === 'campo' && catalogo.status !== CATALOGO_SALVANDO
+                ? `Campo: ${tentativa.entrada.entrada.nome}`
+                : null
+            }
+            podeRepetir={!catalogo.ocupado && tentativa?.consultada === true}
+            aoRepetir={catalogo.repetir}
+          />
+        )
       }
     >
       {/* Nada de conteúdo antes da primeira leitura concluída: a região fica
@@ -296,6 +317,16 @@ export function TelaAdministracaoPlano({
               )}
             </PainelAba>
             <PainelAba value="aprovadores" className="grid gap-4">
+              <output
+                className={
+                  ultimaIndicacao?.versao === 0 && mensagemIndicacao
+                    ? 'text-meta text-texto-suave'
+                    : 'sr-only'
+                }
+                aria-live="polite"
+              >
+                {ultimaIndicacao?.versao === 0 ? mensagemIndicacao : ''}
+              </output>
               <Superficie
                 titulo="Indicar aprovador"
                 descricao="Administradores podem aprovar por padrão. Selecione um colaborador para indicar ou reativar um aprovador extra."
@@ -353,12 +384,16 @@ export function TelaAdministracaoPlano({
                       pessoa?.email ??
                       pessoa?.rotulo ??
                       'Identificação indisponível';
-                    const tentativa = catalogo.tentativa?.entrada;
+                    const envio = tentativa?.entrada;
                     const salvando =
                       catalogo.status === CATALOGO_SALVANDO &&
-                      tentativa?.tipo === 'aprovador' &&
-                      tentativa.entrada.usuario_id_aprovador === aprovador.usuario_id;
-                    const ativo = salvando ? tentativa.entrada.ativo : aprovador.ativo;
+                      envio?.tipo === 'aprovador' &&
+                      envio.entrada.usuario_id_aprovador === aprovador.usuario_id;
+                    const ativo = salvando ? envio.entrada.ativo : aprovador.ativo;
+                    const mensagem =
+                      ultimaIndicacao?.id === aprovador.usuario_id && ultimaIndicacao.versao > 0
+                        ? mensagemIndicacao
+                        : '';
                     return (
                       <li
                         key={aprovador.usuario_id}
@@ -394,14 +429,10 @@ export function TelaAdministracaoPlano({
                             }
                           />
                           <output
-                            className="block text-meta text-texto-suave empty:hidden"
+                            className={mensagem ? 'block text-meta text-texto-suave' : 'sr-only'}
                             aria-live="polite"
                           >
-                            {salvando
-                              ? 'Salvando…'
-                              : salvo && ultimaIndicacao?.id === aprovador.usuario_id
-                                ? 'Salvo'
-                                : ''}
+                            {mensagem}
                           </output>
                         </div>
                       </li>

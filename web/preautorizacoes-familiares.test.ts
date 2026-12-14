@@ -102,7 +102,14 @@ describe('acesso da família: concessão de acesso a dado clínico', () => {
     const dialogo = await abrirEncerramento(raiz);
     preencherMotivo(dialogo, 'Acompanhamento encerrado (dado fictício).');
 
-    await vi.waitFor(() => expect(raiz.textContent).toContain('Acesso encerrado.'));
+    await vi.waitFor(() =>
+      expect(raiz.querySelector('[aria-live="polite"]')?.textContent).toBe('Acesso encerrado.'),
+    );
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole('heading', { name: 'Acesso da família' }),
+      ),
+    );
     expect(cancelar).toHaveBeenCalledWith({
       convite_id: convite,
       acesso_id: acesso,
