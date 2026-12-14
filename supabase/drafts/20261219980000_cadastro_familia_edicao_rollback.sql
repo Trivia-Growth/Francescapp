@@ -8,7 +8,8 @@
 -- O QUE REMOVE: a RPC api.cadastro_familia, o histórico cadastro.alteracao_cadastro_familia e seu
 -- gatilho, a chave ffcm.portal_familia.edicao_cadastro_ativa, as políticas cadastro_familia_* das
 -- tabelas compartilhadas, o tipo de aviso `cadastro_familia` (projeção v2, lista de tipos
--- marcáveis, constraint e marcas de leitura desse tipo) e o papel ffcmapp_cadastro_familia_owner.
+-- marcáveis e constraint) e o papel ffcmapp_cadastro_familia_owner. As marcas de leitura desse
+-- tipo ficam (a tabela é imutável); com elas, a constraint restaurada fica `not valid`.
 --
 -- BLOQUEIO: se houver histórico gravado, recusa e não muda nada. Para descartar o histórico de
 -- forma explícita, rode antes, na mesma transação:
@@ -58,8 +59,9 @@ begin
     raise exception 'REVERSAO_AVISOS_DIVERGENTE_CADASTRO_FAMILIA';
   end if;
 
-  delete from cadastro.aviso_leitura where tipo = 'cadastro_familia';
-  -- A constraint guarda, no comentário, a expressão e o comentário anteriores à migration.
+  -- `cadastro.aviso_leitura` é imutável: as marcas de leitura do tipo ficam. A constraint guarda,
+  -- no comentário, a expressão e o comentário anteriores; volta `not valid` e só é validada se
+  -- não houver marca do tipo (com marcas, segue valendo para as linhas novas).
   select obj_description(c.oid, 'pg_constraint')::jsonb into comentario
     from pg_constraint c
     where c.conrelid = 'cadastro.aviso_leitura'::regclass and c.conname = 'aviso_leitura_tipo_check';
@@ -67,7 +69,9 @@ begin
   if anterior is not null and position(quote_literal('cadastro_familia') in anterior) = 0 then
     alter table cadastro.aviso_leitura drop constraint aviso_leitura_tipo_check;
     execute format('alter table cadastro.aviso_leitura add constraint aviso_leitura_tipo_check check (%s) not valid', anterior);
-    alter table cadastro.aviso_leitura validate constraint aviso_leitura_tipo_check;
+    if not exists (select 1 from cadastro.aviso_leitura where tipo = 'cadastro_familia') then
+      alter table cadastro.aviso_leitura validate constraint aviso_leitura_tipo_check;
+    end if;
     execute format('comment on constraint aviso_leitura_tipo_check on cadastro.aviso_leitura is %L',
       comentario->>'comentario_anterior');
   end if;
