@@ -24,6 +24,7 @@ import { criarInfraGoogleJwks } from '../../../supabase/functions/_shared/identi
 import { autorizarOperacaoNativa } from './auth-nativo/operacao-protegida.ts';
 import { criarCookieAgenda } from './agenda-google-cookie.ts';
 import { processarConexaoAgenda } from './agenda-google-conexao-handler.ts';
+import { pilotoImportacaoAgendaAtivo } from './agenda-google-importacao-piloto.ts';
 import { derivarChavesAgendaGoogle } from './chaves-agenda-google.ts';
 import type { DependenciasNativas } from './configurar-dependencias-nativas.ts';
 import { lerJsonLimitado } from './ler-json-ate-8-kib.ts';
@@ -39,7 +40,7 @@ const headers = {
   'X-Content-Type-Options': 'nosniff',
 };
 
-const listaCifrada = listaImportacaoAgendaSchema.extend({
+const listaCifrada = listaImportacaoAgendaSchema.omit({ disponivel: true }).extend({
   itens: z.array(
     listaImportacaoAgendaSchema.shape.itens.element
       .omit({ titulo: true })
@@ -77,10 +78,10 @@ const selecao = z.object({
 export function pedidoImportacaoAgenda(request: Request): boolean {
   const url = new URL(request.url);
   if (url.pathname === callback)
-    return /^importar_[A-Za-z0-9_-]{43}$/.test(url.searchParams.get('state') ?? '');
+    return url.searchParams.getAll('state').some((state) => state.startsWith('importar_'));
   return (
     url.pathname === caminho ||
-    (url.pathname === conectar && request.headers.get('x-ffcm-agenda-importacao') === '1')
+    (url.pathname === conectar && request.headers.has('x-ffcm-agenda-importacao'))
   );
 }
 
@@ -95,15 +96,22 @@ const semPermissao = () =>
     status: 403,
     headers,
   });
+const indisponivel = () =>
+  Response.json(criarErroPublicoSemCampos('servico_indisponivel', crypto.randomUUID()), {
+    status: 503,
+    headers,
+  });
+
+type Dependencias = Omit<DependenciasNativas, 'fonte'>;
 
 export async function comporImportacaoAgenda(
   request: Request,
   fonte: FonteDeConfiguracao,
-  deps: Omit<DependenciasNativas, 'fonte'>,
+  obterDependencias: () => Dependencias,
   origem: string,
 ): Promise<Response> {
   try {
-    return await atenderImportacaoAgenda(request, fonte, deps, origem);
+    return await atenderImportacaoAgenda(request, fonte, obterDependencias, origem);
   } catch (erro) {
     if (erro instanceof SessaoImportacaoAgendaEncerrada) return sessaoEncerrada();
     throw erro;
@@ -113,19 +121,36 @@ export async function comporImportacaoAgenda(
 async function atenderImportacaoAgenda(
   request: Request,
   fonte: FonteDeConfiguracao,
-  deps: Omit<DependenciasNativas, 'fonte'>,
+  obterDependencias: () => Dependencias,
   origem: string,
 ): Promise<Response> {
   const url = new URL(request.url);
   if (url.origin !== origem) return new Response(null, { status: 403, headers });
-  const autorizar = async (entrada: Request): Promise<Identidade | null> => {
-    const atual = await autorizarOperacaoNativa(entrada, fonte);
-    if (atual.estado !== 'autorizado' || atual.sessao.usuario.perfil !== 'profissional')
-      return null;
-    return { usuarioId: atual.sessao.usuario.id, sessaoId: atual.sessao.session_id };
-  };
+  const retornoOAuth = url.pathname === callback;
+  if (
+    retornoOAuth
+      ? request.method !== 'GET'
+      : request.method !== 'POST' ||
+        url.search ||
+        request.headers.get('origin') !== origem ||
+        (url.pathname === conectar &&
+          (request.headers.get('x-ffcm-agenda-importacao') !== '1' ||
+            request.headers.has('x-ffcm-agenda-institucional')))
+  )
+    return semPermissao();
+
+  const pilotoAtivo = () => pilotoImportacaoAgendaAtivo(fonte, origem);
+  let identidade: Identidade | undefined;
+  if (!retornoOAuth) {
+    const acesso = await autorizarOperacaoNativa(request, fonte);
+    if (acesso.estado === 'servico_indisponivel') return indisponivel();
+    if (acesso.estado !== 'autorizado') return sessaoEncerrada();
+    if (acesso.sessao.usuario.perfil !== 'profissional') return semPermissao();
+    identidade = { usuarioId: acesso.sessao.usuario.id, sessaoId: acesso.sessao.session_id };
+  }
+
   const executar = (identidade: Identidade, acao: string, dados: object = {}) =>
-    transacaoEspelho(deps.pool, 'ffcmapp_agenda_importacao_executor', async (db) => {
+    transacaoEspelho(obterDependencias().pool, 'ffcmapp_agenda_importacao_executor', async (db) => {
       const result = await db.query(
         'select identidade.agenda_importacao_comando($1::uuid,$2::uuid,$3::text,$4::jsonb) as resultado',
         [identidade.usuarioId, identidade.sessaoId, acao, JSON.stringify(dados)],
@@ -133,19 +158,34 @@ async function atenderImportacaoAgenda(
       return result.rows[0]?.resultado;
     });
 
-  const obterCifra = async () =>
-    (await carregarCofreNativo(deps.pool, deps.referencias, deps.keyIdAtestado, request.signal))
-      .cifra;
-  let identidade: Identidade | null = null;
+  const obterCifra = async () => {
+    const { pool, referencias, keyIdAtestado } = obterDependencias();
+    return (await carregarCofreNativo(pool, referencias, keyIdAtestado, request.signal)).cifra;
+  };
+  const carregarOAuth = async () => {
+    const { pool, referencias } = obterDependencias();
+    const [clientId, clientSecret, textoChave] = await Promise.all([
+      lerSegredoIntegracao(pool, 'ffcmapp.integracao.google_importacao_client_id'),
+      lerSegredoIntegracao(pool, 'ffcmapp.integracao.google_importacao_client_secret'),
+      criarExecutorCofrePostgres(pool).executar('identidade.ler_chave_cifra_vault', {
+        p_referencia: referencias.referenciaHmac,
+      }),
+    ]);
+    if (typeof textoChave !== 'string' || !/^[A-Za-z0-9+/]{43}=$/.test(textoChave))
+      throw new Error();
+    return {
+      textoChave,
+      oauth: {
+        clientId,
+        clientSecret,
+        redirectUri: `${origem}${callback}`,
+        escopos: [escopoImportacaoAgenda],
+        prefixoState: 'importar_' as const,
+      },
+    };
+  };
   let entrada: PedidoImportacaoAgenda | undefined;
-  if (url.pathname === caminho) {
-    if (request.method !== 'POST' || url.search || request.headers.get('origin') !== origem)
-      return new Response(null, { status: 403, headers });
-    const acesso = await autorizarOperacaoNativa(request, fonte);
-    if (acesso.estado === 'servico_indisponivel') throw new Error();
-    if (acesso.estado !== 'autorizado') return sessaoEncerrada();
-    if (acesso.sessao.usuario.perfil !== 'profissional') return semPermissao();
-    identidade = { usuarioId: acesso.sessao.usuario.id, sessaoId: acesso.sessao.session_id };
+  if (url.pathname === caminho && identidade) {
     const validado = pedidoImportacaoAgendaSchema.safeParse(
       await lerJsonLimitado(request, 8192).catch(() => null),
     );
@@ -165,45 +205,52 @@ async function atenderImportacaoAgenda(
       return Response.json({ ok: true }, { headers });
     }
     if (entrada.acao === 'listar') {
-      const lista = listaCifrada.parse(await executar(identidade, 'listar', entrada));
-      if (!lista.itens.length) return Response.json(lista, { headers });
-      const cifra = await obterCifra();
-      const itens = await Promise.all(
-        lista.itens.map(async ({ tituloCifrado, ...item }) => ({
-          ...item,
-          titulo: await cifra.decifrar(tituloCifrado, aad(item.id)),
-        })),
-      );
-      return Response.json({ conectada: lista.conectada, itens }, { headers });
+      try {
+        const lista = listaCifrada.parse(await executar(identidade, 'listar', entrada));
+        const disponivel =
+          pilotoAtivo() &&
+          (await carregarOAuth().then(
+            () => pilotoAtivo(),
+            () => false,
+          ));
+        if (!lista.itens.length) return Response.json({ ...lista, disponivel }, { headers });
+        const cifra = await obterCifra();
+        const itens = await Promise.all(
+          lista.itens.map(async ({ tituloCifrado, ...item }) => ({
+            ...item,
+            titulo: await cifra.decifrar(tituloCifrado, aad(item.id)),
+          })),
+        );
+        return Response.json({ disponivel, conectada: lista.conectada, itens }, { headers });
+      } catch (erro) {
+        if (erro instanceof SessaoImportacaoAgendaEncerrada) throw erro;
+        return Response.json({ disponivel: false, conectada: false, itens: [] }, { headers });
+      }
     }
   }
-  const [clientId, clientSecret, textoChave] = await Promise.all([
-    lerSegredoIntegracao(deps.pool, 'ffcmapp.integracao.google_importacao_client_id'),
-    lerSegredoIntegracao(deps.pool, 'ffcmapp.integracao.google_importacao_client_secret'),
-    criarExecutorCofrePostgres(deps.pool).executar('identidade.ler_chave_cifra_vault', {
-      p_referencia: deps.referencias.referenciaHmac,
-    }),
-  ]);
-  if (typeof textoChave !== 'string' || !/^[A-Za-z0-9+/]{43}=$/.test(textoChave)) throw new Error();
+  if (!pilotoAtivo()) return indisponivel();
+  const { oauth, textoChave } = await carregarOAuth();
   const chave = Uint8Array.from(atob(textoChave), (item) => item.charCodeAt(0));
   const chaves = await derivarChavesAgendaGoogle(chave);
   chave.fill(0);
-  const oauth = {
-    clientId,
-    clientSecret,
-    redirectUri: `${origem}${callback}`,
-    escopos: [escopoImportacaoAgenda],
-    prefixoState: 'importar_' as const,
-  };
-
   if (!entrada || !identidade) {
     return processarConexaoAgenda(request, {
       origem,
       retorno: '/#agenda',
       oauth,
-      autorizar,
+      async autorizar(pedido) {
+        if (!retornoOAuth) return pilotoAtivo() ? (identidade ?? null) : null;
+        const atual = await autorizarOperacaoNativa(pedido, fonte);
+        if (
+          atual.estado !== 'autorizado' ||
+          atual.sessao.usuario.perfil !== 'profissional' ||
+          !pilotoAtivo()
+        )
+          return null;
+        return { usuarioId: atual.sessao.usuario.id, sessaoId: atual.sessao.session_id };
+      },
       validacao: (nonce) => ({
-        audienciaEsperada: clientId,
+        audienciaEsperada: oauth.clientId,
         dominioWorkspace: null,
         nonceEsperado: nonce,
         chaveDeVerificacao: jwks.chaveDeVerificacao,
@@ -231,6 +278,13 @@ async function atenderImportacaoAgenda(
   );
   const confirmarConexao = () =>
     executar(atual, 'filtrar', { geracao: conexao.geracao, eventos: [] });
+  const carregarGoogle = async () => {
+    if (!pilotoAtivo()) throw new Error();
+    const acesso = await renovarAcessoAgenda(oauth, conexao.refresh);
+    await confirmarConexao();
+    if (!pilotoAtivo()) throw new Error();
+    return criarLeituraImportacaoAgenda(acesso);
+  };
   const emitir = (dados: Omit<z.infer<typeof selecao>, keyof Identidade | 'geracao' | 'expira'>) =>
     new CompactEncrypt(
       new TextEncoder().encode(
@@ -268,8 +322,7 @@ async function atenderImportacaoAgenda(
       escolhido.expira <= Date.now()
     )
       return new Response(null, { status: 409, headers });
-    const google = criarLeituraImportacaoAgenda(await renovarAcessoAgenda(oauth, conexao.refresh));
-    await confirmarConexao();
+    const google = await carregarGoogle();
     const evento = await google.consultar(escolhido.evento);
     if (
       !evento ||
@@ -279,29 +332,32 @@ async function atenderImportacaoAgenda(
     )
       return new Response(null, { status: 409, headers });
     if (escolhido.expira <= Date.now()) return new Response(null, { status: 409, headers });
+    if (!pilotoAtivo()) return indisponivel();
     if (evento.cancelado) {
       await executar(atual, 'cancelar', escolhido);
     } else {
       const id = escolhido.acao === 'importar' ? crypto.randomUUID() : escolhido.id;
       if (!id) throw new Error();
       const cifra = await obterCifra();
+      const tituloCifrado = await cifra.cifrar(evento.titulo, aad(id));
+      if (!pilotoAtivo()) return indisponivel();
       await executar(atual, escolhido.acao, {
         ...escolhido,
         id,
         inicio: evento.inicio,
         fim: evento.fim,
-        tituloCifrado: await cifra.cifrar(evento.titulo, aad(id)),
+        tituloCifrado,
       });
     }
     return Response.json({ ok: true }, { headers });
   }
 
-  const google = criarLeituraImportacaoAgenda(await renovarAcessoAgenda(oauth, conexao.refresh));
-  await confirmarConexao();
+  const google = await carregarGoogle();
   if (entrada.acao === 'previa') {
     const itens = (await google.listar(entrada.inicio, entrada.fim)).filter(
       (item) => !item.cancelado,
     );
+    if (!pilotoAtivo()) return indisponivel();
     const ids = new Set(
       z.array(z.string()).parse(
         await executar(atual, 'filtrar', {
@@ -326,6 +382,7 @@ async function atenderImportacaoAgenda(
   if (!conexao.id || !conexao.evento || !conexao.revisaoLocal) throw new Error();
   const evento = await google.consultar(conexao.evento);
   await confirmarConexao();
+  if (!pilotoAtivo()) return indisponivel();
   if (!evento || (!evento.cancelado && evento.revisao === conexao.revisaoLocal))
     return Response.json({ estado: evento ? 'igual' : 'indisponivel' }, { headers });
   const acao = evento.cancelado ? 'cancelar' : 'atualizar';

@@ -95,6 +95,7 @@ try {
       'servir',
       'agenda-google',
       `FFCM_APP_ORIGIN=${origem}`,
+      `FFCM_AGENDA_IMPORTACAO_PILOTO=${JSON.stringify({ ativo: true, origem, ref: 'local' })}`,
       `FFCM_INTEGRACOES_STUB_URL=http://127.0.0.1:${porta + 7}`,
       'FFCM_INTEGRACOES_REAIS_LOCAL=0',
       'FFCM_VAULT_DB_HOST=127.0.0.1',

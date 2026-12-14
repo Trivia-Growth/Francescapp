@@ -15,6 +15,7 @@ export const pedidoImportacaoAgendaSchema = z.discriminatedUnion('acao', [
 
 const evento = { titulo: z.string().min(1).max(200), ...periodo };
 export const listaImportacaoAgendaSchema = z.strictObject({
+  disponivel: z.boolean().default(false),
   conectada: z.boolean(),
   itens: z.array(
     z.strictObject({

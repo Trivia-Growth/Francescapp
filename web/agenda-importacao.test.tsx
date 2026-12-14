@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import { FalhaApi } from './api.js';
@@ -16,6 +16,7 @@ it('confirma somente o evento escolhido e preserva o compromisso ao desconectar'
   const operar = vi.fn<ServicoImportacaoAgenda['operar']>(async (pedido) => {
     if (pedido.acao === 'listar')
       return {
+        disponivel: true,
         conectada,
         itens: importado
           ? [
@@ -64,6 +65,7 @@ it('limpa itens e prévia privados antes de seguir a saída da Agenda quando o a
   const operar = vi.fn<ServicoImportacaoAgenda['operar']>(async (pedido) => {
     if (pedido.acao === 'listar')
       return {
+        disponivel: true,
         conectada: true,
         itens: [
           {
@@ -115,7 +117,7 @@ it.each([
   try {
     const operar = vi
       .fn<ServicoImportacaoAgenda['operar']>()
-      .mockResolvedValue({ conectada: true, itens: [] });
+      .mockResolvedValue({ disponivel: true, conectada: true, itens: [] });
     render(
       <AgendaImportacao
         inicio="2026-12-11T14:00:00Z"
@@ -131,4 +133,49 @@ it.each([
   } finally {
     window.history.replaceState(null, '', '/');
   }
+});
+
+it('retira a prévia quando o piloto fecha e mantém a desconexão e os compromissos privados', async () => {
+  const inicio = '2026-12-11T14:00:00Z';
+  const fim = '2026-12-11T15:00:00Z';
+  const item = {
+    id: 'e02bb611-7159-4f20-a458-7ed1b765e059',
+    titulo: 'Compromisso aceito',
+    inicio,
+    fim,
+    atualizadoEm: inicio,
+    conferivel: true,
+  };
+  const conectar = vi.fn();
+  const abrir = vi.fn<ServicoImportacaoAgenda['operar']>(async (pedido) =>
+    pedido.acao === 'listar'
+      ? { disponivel: true, conectada: true, itens: [item] }
+      : { itens: [{ titulo: 'Evento em prévia', inicio, fim, comprovante: 'previa' }] },
+  );
+  const operacaoFechada = vi.fn<ServicoImportacaoAgenda['operar']>();
+  operacaoFechada
+    .mockResolvedValueOnce({ disponivel: false, conectada: true, itens: [item] })
+    .mockResolvedValueOnce({ ok: true })
+    .mockResolvedValue({ disponivel: false, conectada: false, itens: [item] });
+
+  const pessoa = userEvent.setup();
+  const tela = render(
+    <AgendaImportacao inicio={inicio} fim={fim} servico={{ operar: abrir, conectar }} />,
+  );
+  await pessoa.click(await screen.findByRole('button', { name: 'Ver eventos do Google Agenda' }));
+  expect(await screen.findByText('Evento em prévia')).toBeTruthy();
+  tela.rerender(
+    <AgendaImportacao inicio={inicio} fim={fim} servico={{ operar: operacaoFechada, conectar }} />,
+  );
+  await waitFor(() => expect(screen.queryByText('Evento em prévia')).toBeNull());
+  expect(screen.getByText('Compromisso aceito')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Ver eventos do Google Agenda' })).toBeNull();
+  expect(screen.queryByRole('button', { name: /Conferir no Google/ })).toBeNull();
+  await pessoa.click(screen.getByRole('button', { name: 'Desconectar importação' }));
+  expect(operacaoFechada).toHaveBeenCalledWith({ acao: 'desconectar' }, expect.any(AbortSignal));
+  await waitFor(() =>
+    expect(screen.queryByRole('button', { name: 'Desconectar importação' })).toBeNull(),
+  );
+  expect(screen.getByText('Compromisso aceito')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Conectar Google Agenda para importar' })).toBeNull();
 });

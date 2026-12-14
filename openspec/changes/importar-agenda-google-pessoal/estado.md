@@ -6,7 +6,9 @@ O PR [#335](https://github.com/Trivia-Growth/Francescapp/pull/335) permanece ati
 
 O candidato local incorpora `8511a4c2` (Anamnese #347) por merge sem conflitos. A Home reservou `20261219205000` para a Agenda após a máxima aplicada `20261219200000` e antes dos lotes Fotos, Convite, Plano e Aviso de vínculo. A migration renomeada conserva os bytes de `20261219300000`, e o seletor de banco aponta para o novo nome.
 
-Na próxima janela da Home, renovar o selo, provar a nova ordem e a autorização no banco, atualizar as provas afetadas e conferir a Qualidade do merge ref renovado. A publicação e a homologação fictícia autorizadas no item #62 ainda dependem da janela e dos insumos operacionais. A proteção de disponibilidade, os acessos D8 e a configuração de um alvo isolado continuam em planejamento.
+Sobre `b4ed4266`, a tarefa 1.5 acrescenta disponibilidade decidida no servidor para a sessão profissional. O piloto requer origem HTTPS e ref isoladas explícitas. O loopback só admite Google simulado. Quando indisponível, a consulta devolve estado genérico e preserva itens e desconexão da sessão quando o D8 do ambiente está utilizável. A interface esconde as ações Google e descarta prévias, preservando os compromissos privados retornados pelo servidor. A migration e o SQL continuam iguais.
+
+OpenSpec estrito e `pnpm run verificar:rapido` passaram. Três arquivos de testes focais passaram (25/25) com proxy assinado e dublês. A prova conectada precisa ser repetida com a nova origem piloto do roteiro. A 1.4 aguarda a revisão independente do delta, o ensaio sobre a referência, provas conectadas de autorização e o selo/Qualidade renovados. A publicação segue sujeita à janela da Home. A homologação real depende de autorização para um alvo isolado, D8/Vault e OAuth separados e contas e eventos fictícios.
 
 ## Evidências registradas durante o desenvolvimento do #335
 

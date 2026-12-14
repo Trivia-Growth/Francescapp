@@ -40,12 +40,18 @@ export async function comporAgendaGoogle(
   request: Request,
   fonte: FonteDeConfiguracao,
   compartilhadas?: Omit<DependenciasNativas, 'fonte'>,
+  configurar: (fonte: FonteDeConfiguracao) => DependenciasNativas = configurarDependenciasNativas,
 ): Promise<Response> {
-  const deps = compartilhadas ?? configurarDependenciasNativas(fonte);
+  let dependencias = compartilhadas;
+  const obterDependencias = () => {
+    dependencias ??= configurar(fonte);
+    return dependencias;
+  };
   try {
     const origem = carregarConfiguracaoAuthNativo(fonte).origem;
     if (pedidoImportacaoAgenda(request))
-      return await comporImportacaoAgenda(request, fonte, deps, origem);
+      return await comporImportacaoAgenda(request, fonte, obterDependencias, origem);
+    const deps = obterDependencias();
     const institucional = pedidoAgendaInstitucional(request);
     if (institucional && new URL(request.url).pathname === '/api/agenda/google/conexao')
       return await consultarAgendaInstitucional(request, fonte, deps.pool);
@@ -240,7 +246,8 @@ export async function comporAgendaGoogle(
       },
     });
   } finally {
-    if (!compartilhadas && 'end' in deps.pool && typeof deps.pool.end === 'function')
-      await deps.pool.end();
+    const pool = dependencias?.pool;
+    if (!compartilhadas && pool && 'end' in pool && typeof pool.end === 'function')
+      await pool.end();
   }
 }

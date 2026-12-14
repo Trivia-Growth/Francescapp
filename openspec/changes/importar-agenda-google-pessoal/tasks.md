@@ -4,3 +4,4 @@
 - [x] 1.2 Entregar OAuth separado, persistência e comandos de prévia/aceite/desconexão. Provar escopo, deduplicação concorrente, isolamento direto, cancelamento e revogação.
 - [x] 1.3 Conectar a Agenda ao fluxo e comprovar estados de seleção, atualização e desconexão, preservando outras origens.
 - [ ] 1.4 Validar localmente sob coordenação com Google simulado e banco isolado sobre esquema restaurado. Encaminhar revisão independente de padrões e aderência, corrigir e atualizar PR draft.
+- [x] 1.5 Fechar a disponibilidade da importação por padrão, admitir somente piloto explícito e provar localmente a consulta, a recusa e a preservação dos itens privados com dublês.

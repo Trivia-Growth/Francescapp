@@ -23,3 +23,8 @@ Na evolução de FR-023 e FR-025, o sistema SHALL oferecer ao titular importaç�
 
 - **WHEN** a conexão for encerrada ou a sessão perder autorização
 - **THEN** o sistema SHALL bloquear novas leituras e aceites de prévias anteriores. Em desconexão, os compromissos já escolhidos SHALL continuar sob controles normais do titular.
+
+#### Scenario: Importação indisponível
+
+- **WHEN** o alvo piloto estiver ausente, incompatível ou sem a configuração necessária
+- **THEN** o servidor SHALL sinalizar indisponibilidade sem chamar o Google nem encaminhar ao OAuth de outra finalidade, e a Agenda SHALL limpar a prévia e ocultar os controles de importação até obter disponibilidade positiva da sessão vigente. A leitura dos compromissos já aceitos e a desconexão local SHALL continuar sob autorização do titular quando o banco estiver disponível.

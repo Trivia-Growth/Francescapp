@@ -57,12 +57,13 @@ export function AgendaImportacao({
         .enum(['conectada', 'cancelada', 'autorizar-novamente'])
         .safeParse(new URLSearchParams(window.location.search).get('agenda-importacao')).data,
   );
-  const [mensagem, avisar] = useState(retornoOAuth ? mensagensOAuth[retornoOAuth] : '');
+  const [mensagem, avisar] = useState('');
   const [falhou, indicarFalha] = useState(false);
   const [ocupada, ocupar] = useState(false);
   const [rodada, recarregar] = useState(0);
   const operacao = useRef<AbortController | undefined>(undefined);
   const acessoEncerrado = useRef(false);
+  const disponivel = lista?.disponivel === true;
   useEffect(() => {
     const url = new URL(window.location.href);
     if (url.searchParams.has('agenda-importacao')) {
@@ -70,24 +71,32 @@ export function AgendaImportacao({
       window.history.replaceState(window.history.state, '', url);
     }
   }, []);
+  const limparSelecao = useCallback(() => {
+    guardarPrevia(undefined);
+    guardarConferencia(undefined);
+  }, []);
+
+  const interromperOperacao = useCallback(() => {
+    operacao.current?.abort();
+    limparSelecao();
+    ocupar(false);
+  }, [limparSelecao]);
+
   const tratarSessao = useCallback(
     (erro: unknown) => {
       if (!(erro instanceof FalhaApi) || (erro.status !== 401 && !erro.exigeReautenticacao))
         return false;
       if (acessoEncerrado.current) return true;
       acessoEncerrado.current = true;
-      operacao.current?.abort();
+      interromperOperacao();
       guardarLista(undefined);
-      guardarPrevia(undefined);
-      guardarConferencia(undefined);
       guardarRetirada(undefined);
-      ocupar(false);
       indicarFalha(true);
       avisar('Seu acesso foi encerrado.');
       sessaoEncerrada?.(erro);
       return true;
     },
-    [sessaoEncerrada],
+    [interromperOperacao, sessaoEncerrada],
   );
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: rodada dispara a releitura após o aceite local.
@@ -97,17 +106,22 @@ export function AgendaImportacao({
     void servico
       .operar({ acao: 'listar', inicio, fim }, leitura.signal)
       .then((dados) => {
-        if (!leitura.signal.aborted && !acessoEncerrado.current)
-          guardarLista(listaImportacaoAgendaSchema.parse(dados));
+        if (leitura.signal.aborted || acessoEncerrado.current) return;
+        const nova = listaImportacaoAgendaSchema.parse(dados);
+        if (!nova.disponivel) interromperOperacao();
+        guardarLista(nova);
       })
       .catch((erro) => {
         if (!leitura.signal.aborted && !tratarSessao(erro)) {
+          interromperOperacao();
+          guardarLista(undefined);
+          guardarRetirada(undefined);
           indicarFalha(true);
           avisar('Não foi possível consultar os compromissos privados.');
         }
       });
     return () => leitura.abort();
-  }, [inicio, fim, rodada, servico, tratarSessao]);
+  }, [inicio, fim, rodada, servico, interromperOperacao, tratarSessao]);
 
   useEffect(() => () => operacao.current?.abort(), []);
 
@@ -122,6 +136,13 @@ export function AgendaImportacao({
       await acao(controle.signal);
     } catch (erro) {
       if (!controle.signal.aborted && !tratarSessao(erro)) {
+        if (erro instanceof FalhaApi && (erro.status === 403 || erro.status === 503)) {
+          limparSelecao();
+          guardarLista((atual) =>
+            erro.status === 503 && atual ? { ...atual, disponivel: false } : undefined,
+          );
+          guardarRetirada(undefined);
+        }
         indicarFalha(true);
         avisar('Não foi possível concluir. Confira a Agenda e tente de novo.');
       }
@@ -180,18 +201,20 @@ export function AgendaImportacao({
   async function desconectar(sinal: AbortSignal) {
     await servico.operar({ acao: 'desconectar' }, sinal);
     sinal.throwIfAborted();
-    guardarPrevia(undefined);
-    guardarConferencia(undefined);
+    limparSelecao();
     guardarLista((atual) => atual && { ...atual, conectada: false });
     avisar('Google Agenda desconectado. Seus compromissos privados continuam na Agenda.');
     recarregar((valor) => valor + 1);
   }
 
+  if (!falhou && !disponivel && !lista?.conectada && !lista?.itens.length) return null;
+
   return (
     <section aria-label="Compromissos privados" aria-busy={ocupada}>
       <h3>Compromissos privados</h3>
-      <output role={falhou ? 'alert' : 'status'}>{mensagem}</output>
-      {!lista && !falhou ? <p>Carregando compromissos privados…</p> : null}
+      <output role={falhou ? 'alert' : 'status'}>
+        {mensagem || (disponivel && retornoOAuth ? mensagensOAuth[retornoOAuth] : '')}
+      </output>
       {!lista && falhou && !acessoEncerrado.current ? (
         <Botao
           peso="secundario"
@@ -204,7 +227,7 @@ export function AgendaImportacao({
           Tentar de novo
         </Botao>
       ) : null}
-      {lista?.conectada ? (
+      {disponivel && lista?.conectada ? (
         <div>
           {retornoOAuth === 'autorizar-novamente' || retornoOAuth === 'cancelada' ? (
             <Botao peso="secundario" disabled={ocupada} onClick={() => void executar(conectar)}>
@@ -218,16 +241,18 @@ export function AgendaImportacao({
           >
             Ver eventos do Google Agenda
           </Botao>
-          <Botao peso="secundario" disabled={ocupada} onClick={() => void executar(desconectar)}>
-            Desconectar importação
-          </Botao>
         </div>
-      ) : lista ? (
+      ) : disponivel ? (
         <Botao peso="secundario" disabled={ocupada} onClick={() => void executar(conectar)}>
           Conectar Google Agenda para importar
         </Botao>
       ) : null}
-      {previa?.length ? (
+      {lista?.conectada ? (
+        <Botao peso="secundario" disabled={ocupada} onClick={() => void executar(desconectar)}>
+          Desconectar importação
+        </Botao>
+      ) : null}
+      {disponivel && previa?.length ? (
         <ul aria-label="Prévia de eventos">
           {previa.map((item) => (
             <li key={item.comprovante}>
@@ -243,7 +268,7 @@ export function AgendaImportacao({
             </li>
           ))}
         </ul>
-      ) : previa ? (
+      ) : disponivel && previa ? (
         <p>Não há novos eventos para importar neste período.</p>
       ) : null}
       {lista?.itens.length ? (
@@ -254,7 +279,7 @@ export function AgendaImportacao({
               <small>
                 Google Agenda · atualizado em {formato.format(new Date(item.atualizadoEm))}
               </small>{' '}
-              {lista.conectada && item.conferivel ? (
+              {disponivel && lista.conectada && item.conferivel ? (
                 <Botao
                   peso="secundario"
                   disabled={ocupada}
@@ -292,7 +317,7 @@ export function AgendaImportacao({
                   Remover
                 </Botao>
               )}
-              {conferencia?.id === item.id ? (
+              {disponivel && conferencia?.id === item.id ? (
                 <div>
                   {conferencia.estado === 'atualizar' ? (
                     <p>
