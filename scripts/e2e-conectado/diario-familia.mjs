@@ -340,6 +340,35 @@ const b = await entrarFamilia(familiaB);
   const nova = await gravar(cm, evolucao('equipe'));
   assert.equal(nova.status, 200);
   ok('CM publica nova evolução em P1: 200');
+  // 20261219500000: a retificação mantém a audiência do que já foi publicado. Restringir o
+  // compartilhado é recusado (422, nada gravado); retificar na mesma audiência segue valendo, e a
+  // família passa a ver a versão nova.
+  const versoesCompartilhado = () =>
+    contar(`cadastro.diario_registro_versao where diario_registro_id='${criados.compartilhado}'`);
+  const retificar = (audiencia) =>
+    gravar(cm, {
+      ...evolucao(audiencia, 'retificado'),
+      diario_registro_id: criados.compartilhado,
+      versao_esperada: 1,
+      justificativa: 'Correção da equipe [TESTE]',
+    });
+  const v0 = versoesCompartilhado();
+  const restringe = await retificar('equipe');
+  assert.equal(restringe.status, 422, `retificação que restringe: ${restringe.status}`);
+  assert.equal(restringe.json?.erro?.codigo, 'entrada_invalida');
+  assert.equal(versoesCompartilhado(), v0);
+  const mantem = await retificar('equipe_e_familia');
+  assert.equal(mantem.status, 200, `retificação na mesma audiência: ${mantem.status}`);
+  assert.equal(mantem.json.dados.versao, 2);
+  const lidoFamilia = await ler(a);
+  assert.equal(lidoFamilia.status, 200);
+  assert.equal(
+    lidoFamilia.json.dados.find((i) => i.diario_registro_id === criados.compartilhado)?.versao,
+    2,
+  );
+  ok(
+    'CM retifica o compartilhado: restringir a audiência 422 entrada_invalida, nada gravado; mesma audiência 200 (v2), e a família vê a v2',
+  );
   const semVinculo = await ler(cm, P2);
   assert.equal(semVinculo.status, 403);
   ok('profissional sem vínculo com P2 lê o Diário de P2: 403');
