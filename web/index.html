@@ -290,11 +290,12 @@ SOFTWARE.
                       <h3 id="cadastro-convite-titulo">Convite da família</h3>
                       <label class="novo-caso-repasse" for="cadastro-convite-autorizar">
                         <input type="checkbox" id="cadastro-convite-autorizar">
-                        <span>Autorizar este responsável a acompanhar o novo caso</span>
+                        <span id="cadastro-convite-autorizar-texto">Autorizar este responsável a acompanhar o novo caso</span>
                       </label>
                       <div id="cadastro-convite-email-quadro" class="grid gap-sistema-1" hidden>
                         <label for="cadastro-convite-email">E-mail do responsável</label>
-                        <input type="email" id="cadastro-convite-email" autocomplete="off" maxlength="254" aria-describedby="cadastro-convite-erro">
+                        <input type="email" id="cadastro-convite-email" autocomplete="off" maxlength="254" aria-describedby="cadastro-convite-link-dica cadastro-convite-erro">
+                        <span id="cadastro-convite-link-dica" class="text-meta text-sistema-texto-secundario" hidden>Depois de salvar o caso, o link aparece para você copiar e enviar à família. É com este e-mail e a senha que ela criar que a pessoa vai entrar.</span>
                         <span id="cadastro-convite-erro" class="text-meta text-sistema-erro empty:hidden"></span>
                       </div>
                     </section>

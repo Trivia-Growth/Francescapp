@@ -177,3 +177,8 @@ label > .loading-indicator {
   height: 8px;
   margin: 0;
 }
+.dica {
+  margin: -0.4rem 0 0.8rem;
+  color: var(--muted);
+  font-size: var(--texto-1);
+}

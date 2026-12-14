@@ -102,7 +102,7 @@ async function preparar(
       return envelope({ id, nome: 'Paciente fictício', nome_preferencia: 'Pac', versao: 1 });
     }
     if (url.pathname === '/api/admin/convites-familiares') {
-      if (init.method === 'GET') return envelope({ disponivel: true });
+      if (init.method === 'GET') return envelope({ disponivel: true, canais: ['caixa'] });
       convites.push(JSON.parse(String(init.body)));
       return envelope({ convite_id: id, envio: 'enviado' });
     }
