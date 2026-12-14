@@ -16,6 +16,8 @@
 
 **CI de `14ec0e7b`.** `verificar-banco` verde de novo; Vitest de `verificar-ativacao` todo verde (1637). Falharam duas provas de celular: a família tocava `/api/anamnese/...` (a prova de segurança "Família não abre a Anamnese interna" exige que nunca toque) e a contagem de pedidos do Portal. Correção de produto, sem afrouxar a asserção: a sondagem foi para `/api/familiar/cadastro-relato/disponibilidade`, com rewrite exato que reusa a assinatura do prefixo familiar (44 variáveis, iguais à main); a prova do Portal passa a esperar a sondagem. Paridade regenerada (só as quatro entradas da 2A); focais 82/82.
 
+**CI de `cc81def7`** (renumerada para `20261219970000`, main com #367/#362). `verificar-banco` verde; `verificar-ativacao` só falhou na paridade TOML×tabela porque o rewrite da sondagem ficou fora do commit (o `netlify.toml` regenerado não foi incluído). Commit do TOML a seguir; 44 variáveis `signed`, iguais à main.
+
 **Não executado (bloqueador para ligar, não para o merge desligado).** SQL (`testar-cadastro-relato-portal-producao-local`, marcas CATALOGO, AUTORIZACAO, GERENCIADA, RETENCAO, CONCORRENCIA, ROLLBACK) fica para a CI `verificar-banco`; HTTP (`testar-cadastro-relato-portal-http-local`, nova marca `HTTP_RETENCAO_OK`) e Chromium (branch `codex/59-2a-prova-chromium`, que herda a fixture HTTP) escritos, não executados. F1 não tem prova HTTP com conta gerenciada (Google no GoTrue local); a prova é SQL.
 
 **O que impede ligar a entrada.** Decisão do dono de aplicar a migration; CI verde no SHA final; HTTP e Chromium executados no SHA final (incluindo o Diário depois do #359); revisão independente do delta; ligar a chave de retenção junto com a Edge.
