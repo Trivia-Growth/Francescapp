@@ -1,8 +1,7 @@
 #!/bin/sh
 # Selar no checkout HTTP recomposto depois do build. Conferir na cópia Chromium.
 set -eu
-http=122a3cd669b5121cc61e54d5a3ac9df1c07fec31
-historico=7835b4e8070079655d3cd634aa8629b5bb7605288c735b1acdf7de19ff61d74e
+http=58d8fef67ffbd7a223bfeffe9fd191fb03fd0bdc
 manifesto=test-results/59-2a-web-dist."$http".sha256
 case "${1:-}" in
   http) printf '%s\n' "$http"; exit 0 ;;
@@ -34,10 +33,14 @@ find web/dist -type f -print0 > "$trabalho/lista"
 LC_ALL=C sort -z -o "$trabalho/lista" "$trabalho/lista"
 xargs -0 -r -a "$trabalho/lista" sha256sum > "$trabalho/hashes"
 [ -s "$trabalho/hashes" ] || exit 66
-[ "$(sha256sum "$trabalho/hashes" | cut -d' ' -f1)" != "$historico" ] || {
-  echo 'Chromium 2A: o build histórico não serve para o HTTP recomposto.' >&2
-  exit 77
-}
+# Inventários históricos de 154 e 156 arquivos, sem o cabeçalho que indica o candidato.
+case "$(sha256sum "$trabalho/hashes" | cut -d' ' -f1)" in
+  7835b4e8070079655d3cd634aa8629b5bb7605288c735b1acdf7de19ff61d74e|\
+  ec1b9bb85eff92ebe850e37ea24207d46138c3fd151be903e13de48070315d9c)
+    echo 'Chromium 2A: o build histórico não serve para o HTTP recomposto.' >&2
+    exit 77
+    ;;
+esac
 
 inventario_com_candidato() {
   printf '# http=%s\n' "$http"
