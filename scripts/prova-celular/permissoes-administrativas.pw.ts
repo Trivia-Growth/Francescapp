@@ -163,7 +163,9 @@ for (const [largura, toque] of [
         return rota.fulfill({ json: envelope(aprovador) });
       });
       await page.goto(`${origem}/#administracao/plano-cuidado`);
-      await expect(page.getByPlaceholder('Ex.: Sessões contratadas no mês')).toBeVisible();
+      const campoNovo = page.getByRole('textbox', { name: 'Nome', exact: true });
+      await expect(campoNovo).toBeVisible();
+      await expect(campoNovo).toHaveAttribute('placeholder', 'Ex.: Sessões contratadas no mês');
       await expect(page.getByRole('switch', { name: 'Campo ativo' })).toHaveCount(0);
       if (capturas)
         await page.screenshot({
