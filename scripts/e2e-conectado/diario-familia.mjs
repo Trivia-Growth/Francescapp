@@ -247,19 +247,44 @@ if (fase === 'antes') {
     `família A lê P1: 200, no-store, itens=${itens.length}, compartilhado=true, interno=false, rascunho_alheio=false`,
   );
 }
+const registrosA = () => contar(`cadastro.diario_registro where autor_usuario_id='${familiaA}'`);
+const versoesA = () =>
+  contar(`cadastro.diario_registro_versao where criado_por_usuario_id='${familiaA}'`);
+let relatoA;
 {
-  const antes = contar(`cadastro.diario_registro where autor_usuario_id='${familiaA}'`);
+  const antes = registrosA();
   const r = await gravar(a, relato());
   assert.equal(r.status, 200, `relato da família: ${r.status}`);
   assert.equal(r.json.dados.tipo, 'relato_familiar');
   assert.equal(r.json.dados.audiencia, 'equipe');
-  assert.equal(contar(`cadastro.diario_registro where autor_usuario_id='${familiaA}'`), antes + 1);
+  assert.equal(registrosA(), antes + 1);
+  relatoA = r.json.dados.diario_registro_id;
   ok('família A grava relato_familiar (audiência equipe) em P1: 200');
+}
+{
+  // Recusas definitivas, cada uma com o status e o código exatos; nada gravado.
+  const [registros, versoes] = [registrosA(), versoesA()];
   const ev = await gravar(a, evolucao('equipe_e_familia'));
-  assert.notEqual(ev.status, 200);
+  assert.equal(ev.status, 403, `evolução pela família: ${ev.status}`);
+  assert.equal(ev.json?.erro?.codigo, 'sem_permissao');
+  // O contrato da Edge aceita `tarefa_id` no relato; quem recusa é a guarda do banco.
+  const tarefa = await gravar(a, { ...relato(), tarefa_id: randomUUID() });
+  assert.equal(tarefa.status, 403, `relato com tarefa: ${tarefa.status}`);
+  assert.equal(tarefa.json?.erro?.codigo, 'sem_permissao');
   const ampla = await gravar(a, relato('equipe_e_familia'));
-  assert.notEqual(ampla.status, 200);
-  assert.equal(contar(`cadastro.diario_registro where autor_usuario_id='${familiaA}'`), antes + 1);
+  assert.equal(ampla.status, 422, `relato ampliado: ${ampla.status}`);
+  assert.equal(ampla.json?.erro?.codigo, 'entrada_invalida');
+  const alheia = await gravar(a, {
+    ...relato(),
+    diario_registro_id: criados.compartilhado,
+    versao_esperada: 1,
+    estado: 'retificado',
+    justificativa: 'Retificação alheia [TESTE]',
+  });
+  assert.equal(alheia.status, 409, `retificação de registro alheio: ${alheia.status}`);
+  assert.equal(alheia.json?.erro?.codigo, 'conflito_versao');
+  assert.equal(registrosA(), registros);
+  assert.equal(versoesA(), versoes);
   assert.equal(
     contar(
       `cadastro.diario_registro where autor_usuario_id='${familiaA}' and tipo<>'relato_familiar'`,
@@ -267,8 +292,23 @@ if (fase === 'antes') {
     0,
   );
   ok(
-    `família A não publica evolução (status=${ev.status}) nem amplia a audiência do relato (status=${ampla.status}); nada gravado`,
+    'família A: evolução 403 sem_permissao; relato com tarefa 403 sem_permissao (guarda do banco); relato ampliado 422 entrada_invalida (contrato); retificação de registro alheio 409 conflito_versao; nada gravado',
   );
+  // Controle logo depois das recusas: a infraestrutura estava de pé.
+  const controle = await gravar(a, relato());
+  assert.equal(controle.status, 200);
+  ok('controle: novo relato válido de A logo depois das recusas: 200');
+  // FR-012: o próprio relato publicado só muda retificando, com justificativa.
+  const propria = await gravar(a, {
+    ...relato(),
+    diario_registro_id: relatoA,
+    versao_esperada: 1,
+    estado: 'retificado',
+    justificativa: 'Correção da família [TESTE]',
+  });
+  assert.equal(propria.status, 200, `retificação do próprio relato: ${propria.status}`);
+  assert.equal(propria.json.dados.versao, 2);
+  ok('família A retifica o próprio relato com justificativa (FR-012): 200, versão 2');
 }
 {
   const r = await ler(a, P2);
@@ -305,15 +345,38 @@ const b = await entrarFamilia(familiaB);
   ok('profissional sem vínculo com P2 lê o Diário de P2: 403');
 }
 {
+  // Revogação pela administração (não a saída): a sessão de B deixa de valer.
+  sql(`update identidade.sessao set revogada_em = clock_timestamp(),
+    revogada_por_usuario_id = '${pessoa(1)}',
+    motivo_revogacao_cifrado = '{"formato":1,"key_id":"fixture","nonce":"fixture","ciphertext":"fixture","tag":"fixture"}'
+    where session_id = '${b['x-sessao']}' and revogada_em is null`);
+  const r = await ler(b, P2);
+  assert.equal(r.status, 401, `sessão revogada: ${r.status}`);
+  ok('sessão de B revogada pela administração: Diário de P2 401');
+}
+{
+  const b2 = await entrarFamilia(familiaB);
+  assert.equal((await ler(b2, P2)).status, 200);
   const saida = await chamar('auth', '/api/familiar/sessao/sair', {
     metodo: 'POST',
-    headers: { ...b, Origin: origem },
+    headers: { ...b2, Origin: origem },
     corpo: {},
   });
   assert.equal(saida.status, 200);
-  const r = await ler(b, P2);
+  const r = await ler(b2, P2);
   assert.equal(r.status, 401);
-  ok('família B encerra a sessão; o Diário de P2 passa a 401');
+  ok('nova sessão de B lê P2 (200), encerra a sessão e o Diário de P2 passa a 401');
+}
+{
+  const b3 = await entrarFamilia(familiaB);
+  assert.equal((await ler(b3, P2)).status, 200);
+  sql(`update public.usuario set ativo = false where id = '${familiaB}'`);
+  const r = await ler(b3, P2);
+  assert.equal(r.status, 401, `conta desativada: ${r.status}`);
+  assert.equal(r.json?.dados, undefined);
+  const g = await gravar(b3, relato(), P2);
+  assert.equal(g.status, 401, `gravação com conta desativada: ${g.status}`);
+  ok('conta de B desativada com sessão aberta: leitura 401 e gravação 401, sem dados');
 }
 {
   sql(`update cadastro.acesso_paciente set revogada_em = clock_timestamp(),
@@ -321,10 +384,11 @@ const b = await entrarFamilia(familiaB);
     motivo_revogacao_cifrado = '{"formato":1,"key_id":"fixture","nonce":"fixture","ciphertext":"fixture","tag":"fixture"}'
     where usuario_id = '${familiaA}' and paciente_id = '${P1}' and revogada_em is null`);
   const r = await ler(a);
-  assert.ok(r.status === 401 || r.status === 403, `após revogação: ${r.status}`);
+  // A só tinha vínculo com P1: sem vínculo vigente algum, a sessão familiar não se resolve.
+  assert.equal(r.status, 401, `após revogação: ${r.status}`);
   assert.equal(r.json?.dados, undefined);
   const g = await gravar(a, relato());
-  assert.ok(g.status === 401 || g.status === 403, `gravação após revogação: ${g.status}`);
+  assert.equal(g.status, 401, `gravação após revogação: ${g.status}`);
   ok(`vínculo de A revogado: leitura ${r.status} e gravação ${g.status}, sem dados`);
 }
 console.log('DIARIO_FAMILIA_DEPOIS_OK');
