@@ -1,6 +1,7 @@
 import { metadadosAadExecucaoTurnoSchema } from './turno-execucao.ts';
 import { z } from 'zod';
 import { eventoAuditoriaSchema } from './auditoria.ts';
+import { aadAlteracaoCadastroFamiliaSchema } from './cadastro-familia.ts';
 import { resumoCarteiraSchema, vinculoPacienteSchema } from './cadastro.ts';
 
 import {
@@ -590,6 +591,8 @@ export const metadadosAadSchema = z.union([
   metadadosAadAudioTranscricaoSchema,
   metadadosAadDocumentoCasoSchema,
   metadadosAadRelatorioMensalSchema,
+  // 2C-1 (jornada #59): antes e depois da alteração do cadastro pela família.
+  aadAlteracaoCadastroFamiliaSchema,
 ]);
 
 export const dadosAtestadoSchema = z

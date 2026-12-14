@@ -1,5 +1,9 @@
 import { caminhoAvisosAparelho } from '../../../packages/contracts/src/avisos-aparelho.ts';
 import {
+  caminhoAlteracoesCadastroFamilia,
+  caminhoCadastroFamilia,
+} from '../../../packages/contracts/src/cadastro-familia.ts';
+import {
   caminhoPreAnamneseCm,
   caminhoPreAnamnesePublica,
 } from '../../../packages/contracts/src/pre-anamnese.ts';
@@ -63,6 +67,7 @@ export const dominiosExclusivosDaApi: readonly string[] = [
   'avisos-aparelho',
   'avisos-familia',
   'busca',
+  'cadastro-familia',
   'complexidade-caso',
   'compromissos',
   'contatos-coordenacao',
@@ -513,6 +518,9 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
   { padrao: '/api/anamnese/historico/disponibilidade', funcao: 'anamnese', destino: 'api' },
   { padrao: caminhoPreAnamnesePublica, funcao: 'pre-anamnese', destino: 'api' },
   { padrao: caminhoPreAnamneseCm, funcao: 'pre-anamnese', destino: 'api' },
+  // 2C-1 (jornada #59): a família corrige o nome de preferência; a equipe vê e desfaz.
+  { padrao: caminhoCadastroFamilia, funcao: 'cadastro-familia', destino: 'api' },
+  { padrao: caminhoAlteracoesCadastroFamilia, funcao: 'cadastro-familia', destino: 'api' },
   { padrao: '/api/pacientes/:paciente_id/diario', funcao: 'diario', destino: 'api' },
   { padrao: '/api/diario/disponibilidade', funcao: 'diario', destino: 'api' },
   { padrao: '/api/pacientes/:paciente_id/saude', funcao: 'saude', destino: 'api' },

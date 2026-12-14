@@ -234,6 +234,15 @@ export function TelaAvisos({
                     {item.destino_vinculo === 'tarefas' ? 'Ver tarefas' : 'Abrir caso'}
                   </a>
                 ) : null}
+                {item.tipo === 'cadastro_familia' ? (
+                  <a
+                    className="inline-flex min-h-alvo-toque items-center justify-self-start underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                    href={hashFicha(item.paciente_id, 'gestao-caso')}
+                    onClick={() => marcarAberturaPeloAviso(item.paciente_id)}
+                  >
+                    Ver o que mudou
+                  </a>
+                ) : null}
                 {item.lido ? null : (
                   <Botao
                     peso="discreto"
