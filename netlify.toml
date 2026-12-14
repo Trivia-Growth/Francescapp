@@ -699,6 +699,22 @@
   headers = { x-region = "sa-east-1" }
 
 [[redirects]]
+  from = "/api/familiar/cadastro-relato/disponibilidade"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/familiar/cadastro-relato/disponibilidade"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_PREFIXO_9A11D659DF2A76FF55B82B45"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/familiar/pacientes/:paciente_id/cadastro-relato"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/familiar/pacientes/:paciente_id/cadastro-relato"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_PREFIXO_9A11D659DF2A76FF55B82B45"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
   from = "/api/pacientes/:paciente_id/diario"
   to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/pacientes/:paciente_id/diario"
   status = 200

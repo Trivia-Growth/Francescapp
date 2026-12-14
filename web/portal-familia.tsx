@@ -99,6 +99,7 @@ type Props = {
   pacienteId: string;
   acesso: AcessoPortalFamilia;
   legado: ReactNode;
+  cadastroRelato?: ReactNode;
   secoes: readonly string[];
   pontos: PontosPortalFamiliar | undefined;
 };
@@ -151,7 +152,14 @@ function Tentar({
   );
 }
 
-export function PortalFamilia({ pacienteId, acesso, legado, secoes, pontos }: Props) {
+export function PortalFamilia({
+  pacienteId,
+  acesso,
+  legado,
+  cadastroRelato,
+  secoes,
+  pontos,
+}: Props) {
   const [feed, definirFeed] = useState<Regiao<FeedPortalFamilia> | { fase: 'legado' }>({
     fase: 'lendo',
   });
@@ -476,6 +484,7 @@ export function PortalFamilia({ pacienteId, acesso, legado, secoes, pontos }: Pr
         ? createPortal(<FotoPublicada base64={identidade.foto} />, pontos.foto)
         : null}
       {!escopoIncerto ? (pontos ? createPortal(avisos, pontos.avisos) : avisos) : null}
+      {!escopoIncerto && lido ? cadastroRelato : null}
       {!escopoIncerto && (exibirAgenda || exibirTurno) ? (
         <div className="portal-familia-destaques">
           {exibirAgenda ? (

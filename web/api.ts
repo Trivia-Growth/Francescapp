@@ -1,4 +1,14 @@
 import {
+  andamentoCadastroRelatoPortalSchema,
+  caminhoCadastroRelatoPortal,
+  caminhoDisponibilidadeRelatoPortal,
+  caminhoOriginalRelatoPortal,
+  comandoCadastroRelatoPortalHttpSchema,
+  disponibilidadeRelatoPortalSchema,
+  originalRelatoPortalSchema,
+  type ComandoCadastroRelatoPortal,
+} from '../packages/contracts/src/cadastro-relato-portal.js';
+import {
   type ProvaConviteFamiliar,
   provaConviteFamiliarSchema,
 } from '../packages/contracts/src/identidade.ts';
@@ -625,6 +635,30 @@ const rotas = {
     caminho: '/api/familiar/pacientes/:paciente_id',
     saida: pacienteBasicoSchema,
   },
+  consultarCadastroRelatoPortal: {
+    metodo: 'GET',
+    caminho: caminhoCadastroRelatoPortal,
+    entrada: z.object({}).strict(),
+    saida: andamentoCadastroRelatoPortalSchema,
+  },
+  operarCadastroRelatoPortal: {
+    metodo: 'POST',
+    caminho: caminhoCadastroRelatoPortal,
+    entrada: comandoCadastroRelatoPortalHttpSchema,
+    saida: andamentoCadastroRelatoPortalSchema,
+  },
+  disponibilidadeRelatoPortal: {
+    metodo: 'GET',
+    caminho: caminhoDisponibilidadeRelatoPortal,
+    entrada: z.object({}).strict(),
+    saida: disponibilidadeRelatoPortalSchema,
+  },
+  lerOriginalRelatoPortal: {
+    metodo: 'GET',
+    caminho: caminhoOriginalRelatoPortal,
+    entrada: z.object({}).strict(),
+    saida: originalRelatoPortalSchema,
+  },
   consultarRetratoEquipe: {
     metodo: 'GET',
     caminho: caminhosFichaEquipe.retrato,
@@ -1218,6 +1252,8 @@ export class ClienteFFCM {
         rota === 'sairFamiliar' ||
         rota === 'listarPacientesFamiliar' ||
         rota === 'consultarPacienteFamiliar' ||
+        rota === 'consultarCadastroRelatoPortal' ||
+        rota === 'operarCadastroRelatoPortal' ||
         rota === 'consultarPortalFamilia' ||
         rota === 'consultarAvisosFamilia' ||
         rota === 'consultarRedeFamilia' ||
@@ -1233,12 +1269,14 @@ export class ClienteFFCM {
       const rotaTour =
         rota === 'consultarTour' || rota === 'marcarTour' || rota === 'avisosAparelho';
       // A renovação do token (item 32) vale para a sessão familiar dedicada também.
+      // A sondagem da 2A serve ao Portal (família) e ao painel do CM; não traz dado do caso.
       if (
         familiar &&
         !rotaFamiliar &&
         !rotaTour &&
         rota !== 'buscarGlobal' &&
-        rota !== 'renovarAcesso'
+        rota !== 'renovarAcesso' &&
+        rota !== 'disponibilidadeRelatoPortal'
       )
         throw new FalhaApi('servico_indisponivel', 503);
       if (
@@ -1876,6 +1914,56 @@ export class ClienteFFCM {
     sinal?: AbortSignal,
   ): Promise<Dados<'consultarPacienteFamiliar'>> {
     return this.#enviar('consultarPacienteFamiliar', {}, { protegido: true, pacienteId, sinal });
+  }
+
+  consultarCadastroRelatoPortal(pacienteId: string, sinal?: AbortSignal) {
+    return this.#enviar(
+      'consultarCadastroRelatoPortal',
+      {},
+      { protegido: true, pacienteId, sinal },
+    );
+  }
+
+  operarCadastroRelatoPortal(
+    pacienteId: string,
+    entrada: ComandoCadastroRelatoPortal,
+    sinal?: AbortSignal,
+  ) {
+    return this.#enviar('operarCadastroRelatoPortal', entrada, {
+      protegido: true,
+      pacienteId,
+      sinal,
+    });
+  }
+
+  /** Decide se alguma interface da 2A pode montar. Falha fechada: 404 (entrada desligada) e
+   * qualquer outra falha devolvem `false`, sem tratar como perda de acesso. */
+  async disponibilidadeRelatoPortal(sinal?: AbortSignal): Promise<boolean> {
+    try {
+      return (
+        (await this.#enviar('disponibilidadeRelatoPortal', {}, { protegido: true, sinal }))
+          .disponivel === true
+      );
+    } catch {
+      return false;
+    }
+  }
+
+  async lerOriginalRelatoPortal(pacienteId: string, relatoId: string, sinal?: AbortSignal) {
+    const relato = await this.#enviar(
+      'lerOriginalRelatoPortal',
+      {},
+      {
+        protegido: true,
+        pacienteId,
+        parametros: { relato_id: relatoId },
+        sinal,
+      },
+    );
+    if (relato.paciente_id !== pacienteId.toLowerCase() || relato.id !== relatoId.toLowerCase()) {
+      throw new FalhaApi('servico_indisponivel');
+    }
+    return relato;
   }
 
   consultarRetratoEquipe(pacienteId: string, sinal: AbortSignal) {

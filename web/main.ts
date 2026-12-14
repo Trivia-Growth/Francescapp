@@ -2297,15 +2297,29 @@ function secoesDaFicha(
         rotulo: 'Dados da pessoa acompanhada',
         portalFamiliar: true,
         compor: async (_pendente, pontos) => {
-          const [{ PortalFamilia }, { TelaDadosFamiliar }] = await Promise.all([
+          // C3: com a entrada da 2A desligada, nenhuma parte dela é montada no Portal.
+          const [
+            { PortalFamilia },
+            { TelaDadosFamiliar, SecaoCadastroRelatoFamiliar },
+            relatoDisponivel,
+          ] = await Promise.all([
             import('./portal-familia.js'),
             import('./secao-dados-familiar.js'),
+            api.disponibilidadeRelatoPortal(AbortSignal.timeout(5000)),
           ]);
           return createElement(PortalComAudiencia, {
             Tela: PortalFamilia,
             pacienteId: paciente.id,
             pontos,
             acesso: portal,
+            cadastroRelato: relatoDisponivel
+              ? createElement(SecaoCadastroRelatoFamiliar, {
+                  dados: paciente,
+                  escopoSessao: assinaturaSessao(atual),
+                  servico: api,
+                  aoPerderAcesso: portal.aoPerderAcesso,
+                })
+              : undefined,
             legado: createElement(TelaDadosFamiliar, {
               pacienteId: paciente.id,
               servico: api,
@@ -2797,8 +2811,13 @@ function secoesDaFicha(
            Quem decide o que fazer com a falha continua sendo o `.catch` de cada argumento,
            que devolve `false` e lista vazia. */
         disponibilidade.catch(() => undefined);
+        // C3: o painel do relato do Portal só monta com a entrada da 2A ligada. Nunca rejeita.
+        const relatoDisponivel =
+          podeConduzirCadastro && !modoCadastro
+            ? api.disponibilidadeRelatoPortal(AbortSignal.timeout(5000))
+            : Promise.resolve(false);
         const { TelaAnamnese } = await import('./anamnese.js');
-        return createElement(TelaAnamnese, {
+        const anamnese = createElement(TelaAnamnese, {
           pacienteId: paciente.id,
           servico: {
             consultarAnamneseParaFicha: api.consultarAnamneseParaFicha.bind(api),
@@ -2830,6 +2849,18 @@ function secoesDaFicha(
             .catch(() => false),
           roteiroSugerido: disponibilidade.then(({ roteiro = [] }) => roteiro).catch(() => []),
         });
+        if (!(await relatoDisponivel)) return anamnese;
+        const { PainelRelatoPortal } = await import('./painel-pre-anamnese.js');
+        return createElement(
+          Fragment,
+          null,
+          createElement(PainelRelatoPortal, {
+            key: JSON.stringify([assinaturaSessao(atual), paciente.id]),
+            ler: (id, sinal) => api.lerOriginalRelatoPortal(paciente.id, id, sinal),
+            acessoPerdido,
+          }),
+          anamnese,
+        );
       },
     },
     {

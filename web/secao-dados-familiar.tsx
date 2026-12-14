@@ -18,13 +18,16 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import type { ClienteFFCM } from './api.js';
+import { type ClienteFFCM, exigeNovoAcesso, FalhaApi } from './api.js';
+import { CadastroRelatoPortal } from './cadastro-relato-portal.js';
 import { mensagemFalhaFamilia } from './tom-familia.js';
 import { Botao } from './componentes/ui/botao.js';
 import { Esqueleto } from './componentes/ui/esqueleto.js';
 import './estilos/tema.css';
 
 type ServicoDadosFamiliar = Pick<ClienteFFCM, 'consultarPacienteFamiliar'>;
+
+/** Dados que a conta de família pode consultar do paciente vinculado. */
 type PacienteFamiliar = Awaited<ReturnType<ClienteFFCM['consultarPacienteFamiliar']>>;
 
 export function TelaDadosFamiliar({
@@ -116,4 +119,67 @@ export function TelaDadosFamiliar({
   );
 }
 
-/** Dados que a conta de família pode consultar do paciente vinculado. */
+type ServicoRelatoFamiliar = Pick<
+  ClienteFFCM,
+  'consultarCadastroRelatoPortal' | 'operarCadastroRelatoPortal'
+>;
+type PropsRelatoFamiliar = {
+  dados: Pick<PacienteFamiliar, 'id' | 'nome' | 'nome_preferencia'>;
+  escopoSessao: string;
+  servico: ServicoRelatoFamiliar;
+  aoPerderAcesso: (erro: unknown) => void;
+};
+
+export function SecaoCadastroRelatoFamiliar(props: PropsRelatoFamiliar) {
+  return (
+    <CadastroRelatoDisponivel
+      key={JSON.stringify([props.escopoSessao, props.dados.id])}
+      {...props}
+    />
+  );
+}
+
+function CadastroRelatoDisponivel({
+  dados,
+  escopoSessao,
+  servico,
+  aoPerderAcesso,
+}: PropsRelatoFamiliar) {
+  const [aberto, definirAberto] = useState(false);
+  const [indisponivel, definirIndisponivel] = useState(false);
+
+  return (
+    <details
+      className="portal-familia-cartao"
+      onToggle={(evento) => {
+        definirAberto(evento.currentTarget.open);
+        if (!evento.currentTarget.open) definirIndisponivel(false);
+      }}
+    >
+      <summary className="cursor-pointer text-corpo font-semibold">Cadastro e relato</summary>
+      {aberto &&
+        (indisponivel ? (
+          <p>O cadastro e relato está indisponível neste momento.</p>
+        ) : (
+          <CadastroRelatoPortal
+            dados={dados}
+            escopoSessao={escopoSessao}
+            acessoPerdido={(erro) => {
+              if (erro instanceof FalhaApi && erro.status === 404) {
+                definirIndisponivel(true);
+                return true;
+              }
+              if (!exigeNovoAcesso(erro)) return false;
+              definirAberto(false);
+              aoPerderAcesso(erro);
+              return true;
+            }}
+            consultar={(id, sinal) => servico.consultarCadastroRelatoPortal(id, sinal)}
+            executar={(id, comando, sinal) =>
+              servico.operarCadastroRelatoPortal(id, comando, sinal)
+            }
+          />
+        ))}
+    </details>
+  );
+}
