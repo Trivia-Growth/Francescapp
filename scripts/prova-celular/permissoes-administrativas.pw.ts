@@ -71,7 +71,6 @@ for (const [largura, toque] of [
       if (!pessoa) throw new Error('Concessão fictícia ausente.');
       const pedidos: { chave: string | null; corpo: unknown }[] = [];
       const responderFalha = Promise.withResolvers<void>();
-      await page.route(`${origem}/api/financeiro/concessoes?**`, (rota) => rota.fallback());
       await page.route(`${origem}/api/financeiro/concessoes`, async (rota) => {
         if (rota.request().method() !== 'POST') return rota.fallback();
         pedidos.push({
@@ -226,9 +225,9 @@ test('Dar acesso não cria a conta ao cancelar e só envia uma criação depois 
   await page.getByRole('textbox', { name: /^Nome/ }).fill('Pessoa fictícia');
   await page.getByRole('textbox', { name: /^E-mail/ }).fill('nova@exemplo.test');
   await continuar.click();
-  await page.getByRole('radio', { name: 'Profissional', exact: true }).check();
+  await page.getByRole('radio', { name: /^Profissional/ }).check();
   await continuar.click();
-  await page.getByRole('radio', { name: 'Google da empresa', exact: true }).check();
+  await page.getByRole('radio', { name: /^Google da empresa/ }).check();
   await continuar.click();
   await page.getByRole('textbox', { name: /Por que/ }).fill('Acompanhamento fictício.');
   if (capturas)

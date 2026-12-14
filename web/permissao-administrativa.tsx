@@ -102,6 +102,13 @@ export function PermissaoAdministrativa({
   const salvando = retorno?.fase === 'salvando';
   const mensagem = salvando ? 'Salvando…' : retorno?.fase === 'salvo' ? 'Salvo' : retorno?.mensagem;
 
+  const corMensagem =
+    retorno?.fase === 'salvo'
+      ? 'text-sistema-acao'
+      : retorno?.fase === 'erro'
+        ? 'text-sistema-erro'
+        : 'text-texto-suave';
+
   return (
     <div className="grid min-w-0 gap-1">
       <Interruptor
@@ -121,7 +128,7 @@ export function PermissaoAdministrativa({
           {ajuda}
         </p>
       ) : null}
-      <output className="block text-meta text-texto-suave empty:hidden" aria-live="polite">
+      <output className={`block text-meta empty:hidden ${corMensagem}`} aria-live="polite">
         {mensagem}
       </output>
       {repetir ? (
