@@ -103,7 +103,11 @@
       "FFCM_TRANSCRICAO_ATIVA",
       "FFCM_VAULT_IDEMPOTENCIA_EQUIPE_ATIVA"
     ],
-    "somentePilhaLocal": ["FFCM_INTEGRACOES_REAIS_LOCAL", "FFCM_INTEGRACOES_STUB_URL"]
+    "somentePilhaLocal": [
+      "FFCM_INTEGRACOES_REAIS_LOCAL",
+      "FFCM_INTEGRACOES_STUB_URL",
+      "FFCM_PILHA_SLOT"
+    ]
   },
   "$comentarioSomentePilhaLocal": "somentePilhaLocal: lidas por supabase/functions/_shared/integracao-url.ts só quando FFCM_SUPABASE_URL é loopback; production e deploy-preview NÃO as declaram (se declararem, são ignoradas)."
 }

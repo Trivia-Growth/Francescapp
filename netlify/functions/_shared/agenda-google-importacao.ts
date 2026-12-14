@@ -144,14 +144,6 @@ async function atenderImportacaoAgenda(
   )
     return semPermissao();
 
-  let identidade: Identidade | undefined;
-  if (!retornoOAuth) {
-    const acesso = await autorizarOperacaoNativa(request, fonte);
-    if (acesso.estado === 'servico_indisponivel') return indisponivel();
-    if (acesso.estado !== 'autorizado') return sessaoEncerrada();
-    if (acesso.sessao.usuario.perfil !== 'profissional') return semPermissao();
-    identidade = { usuarioId: acesso.sessao.usuario.id, sessaoId: acesso.sessao.session_id };
-  }
   const piloto = lerPilotoImportacaoAgenda(fonte, origem);
   const pilotoAtivo = () => piloto.estado === 'configurado';
   const dependencias = () => {
@@ -164,6 +156,19 @@ async function atenderImportacaoAgenda(
     }
     return deps;
   };
+
+  // Na fixture, até a consulta de sessão deve permanecer no slot declarado. Construir
+  // a conexão D8 aqui só confere as opções do conector e não abre o socket.
+  if (piloto.estado !== 'desligado' && piloto.local) dependencias();
+
+  let identidade: Identidade | undefined;
+  if (!retornoOAuth) {
+    const acesso = await autorizarOperacaoNativa(request, fonte);
+    if (acesso.estado === 'servico_indisponivel') return indisponivel();
+    if (acesso.estado !== 'autorizado') return sessaoEncerrada();
+    if (acesso.sessao.usuario.perfil !== 'profissional') return semPermissao();
+    identidade = { usuarioId: acesso.sessao.usuario.id, sessaoId: acesso.sessao.session_id };
+  }
 
   const executar = (identidade: Identidade, acao: string, dados: object = {}) =>
     transacaoEspelho(dependencias().pool, 'ffcmapp_agenda_importacao_executor', async (db) => {

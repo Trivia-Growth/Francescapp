@@ -13,9 +13,12 @@ const env = (nome: string) => {
 const supabaseUrl = env('FFCM_SUPABASE_URL');
 const edge = env('FFCM_PROVA_EDGE_BASE');
 const projeto = env('FFCM_PILHA_PROJETO');
+const slot = Number(env('FFCM_PILHA_SLOT'));
 for (const url of [supabaseUrl, edge]) assert.match(url, /^http:\/\/127\.0\.0\.1:554\d{2}$/);
 assert.match(projeto, /^ffcmapp(?:-[a-z0-9]+)*$/);
 const porta = Number(new URL(supabaseUrl).port);
+assert.ok(Number.isInteger(slot) && slot >= 1 && slot <= 4);
+assert.equal(porta, 55421 + (slot - 1) * 20);
 const origem = `https://localhost:${porta + 6}`;
 const sql = (input: string) =>
   execFileSync(
@@ -95,6 +98,7 @@ try {
       'servir',
       'agenda-google',
       `FFCM_APP_ORIGIN=${origem}`,
+      `SUPABASE_URL=${supabaseUrl}`,
       `FFCM_AGENDA_IMPORTACAO_PILOTO=${JSON.stringify({ ativo: true, origem, ref: 'local' })}`,
       `FFCM_INTEGRACOES_STUB_URL=http://127.0.0.1:${porta + 7}`,
       'FFCM_INTEGRACOES_REAIS_LOCAL=0',
@@ -216,6 +220,7 @@ try {
     [200, 200],
   );
   const lista = await (await operar({ acao: 'listar', ...periodo })).json();
+  assert.equal(lista.disponivel, true);
   assert.equal(lista.itens.length, 1);
   assert.equal(lista.itens[0].titulo, evento.summary);
   assert.equal((await (await operar({ acao: 'listar', ...periodo }, 4)).json()).itens.length, 0);

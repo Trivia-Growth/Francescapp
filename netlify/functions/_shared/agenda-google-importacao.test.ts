@@ -91,7 +91,9 @@ function preparar(
   const fonte = {
     FFCM_APP_ORIGIN: app,
     FFCM_SUPABASE_URL: opcoes.supabase ?? supabase,
+    SUPABASE_URL: supabase,
     FFCM_SUPABASE_ANON_KEY: 'anon-ficticia',
+    FFCM_PILHA_SLOT: '3',
     FFCM_VAULT_DB_HOST: '127.0.0.1',
     FFCM_VAULT_DB_PORT: '55465',
     FFCM_VAULT_DB_USER: 'ffcmapp_vault_login.pooler-dev',
@@ -135,6 +137,10 @@ function preparar(
       return { rows: [{ chave: Buffer.alloc(32, 7).toString('base64') }] };
     return { rows: [] };
   });
+  const abrirD8 = vi.fn(async () => ({
+    query: consulta as unknown as ClienteCofrePostgres['query'],
+    release: vi.fn(),
+  }));
   const configurar = vi.fn(() => {
     if (opcoes.semD8) throw new Error('D8 indisponível');
     return {
@@ -149,10 +155,7 @@ function preparar(
           database: fonte.FFCM_VAULT_DB_NAME,
           ...opcoes.opcoesD8,
         },
-        connect: async () => ({
-          query: consulta as unknown as ClienteCofrePostgres['query'],
-          release: vi.fn(),
-        }),
+        connect: abrirD8,
       },
       referencias: {
         keyIdAtiva: 'fixture',
@@ -173,6 +176,7 @@ function preparar(
   return {
     consulta,
     configurar,
+    abrirD8,
     async chamar(rota: string, corpo?: object, assinado = true) {
       const url = new URL(rota, app);
       const headers = new Headers({
@@ -200,7 +204,6 @@ function preparar(
 it.each([
   ['sem flag', { flag: undefined }],
   ['flag inválida', { flag: 'true' }],
-  ['origem diferente', { origem: 'https://localhost:55427' }],
   [
     'destino produtivo',
     {
@@ -227,18 +230,72 @@ it.each([
 });
 
 it.each([
+  ['slot ausente', { ambiente: { FFCM_PILHA_SLOT: undefined } }],
+  ['slot inválido', { ambiente: { FFCM_PILHA_SLOT: '5' } }],
+  ['origem divergente da flag', { origem: 'https://localhost:55427' }],
+  [
+    'origem declarada em outro slot',
+    {
+      origem: 'https://localhost:55427',
+      flag: JSON.stringify({ ativo: true, origem: 'https://localhost:55427', ref: 'local' }),
+    },
+  ],
   ['backend local incompatível', { supabase: supabasePiloto }],
+  ['API Auth de outro slot', { supabase: 'http://127.0.0.1:55421' }],
+  ['API interna ausente', { ambiente: { SUPABASE_URL: undefined } }],
+  ['API interna de outro slot', { ambiente: { SUPABASE_URL: 'http://127.0.0.1:55421' } }],
   ['projeto hospedado no runtime local', { ambiente: { SUPABASE_URL: supabasePiloto } }],
+  ['pooler de outro slot', { ambiente: { FFCM_VAULT_DB_PORT: '55425' } }],
   ['pooler local fora dos slots', { ambiente: { FFCM_VAULT_DB_PORT: '5432' } }],
-] as const)('fecha antes de consultar o D8 para %s', async (_caso, opcoes) => {
-  const { chamar, consulta } = preparar(opcoes);
-  expect(await (await chamar(caminho, lista)).json()).toEqual({
-    disponivel: false,
-    conectada: false,
-    itens: [],
-  });
+  ['pooler efetivo de outro slot', { opcoesD8: { port: 55425 } }],
+  ['pooler efetivo indisponível', { semD8: true }],
+  ['dublê de outro slot', { ambiente: { FFCM_INTEGRACOES_STUB_URL: 'http://127.0.0.1:55428' } }],
+  [
+    'pilha coerente fora do slot reservado',
+    {
+      origem: 'https://localhost:55427',
+      supabase: 'http://127.0.0.1:55421',
+      flag: JSON.stringify({ ativo: true, origem: 'https://localhost:55427', ref: 'local' }),
+      ambiente: {
+        SUPABASE_URL: 'http://127.0.0.1:55421',
+        FFCM_VAULT_DB_PORT: '55425',
+        FFCM_INTEGRACOES_STUB_URL: 'http://127.0.0.1:55428',
+      },
+    },
+  ],
+] as const)('recusa %s antes de Auth, D8 ou Google', async (_caso, opcoes) => {
+  const { chamar, abrirD8 } = preparar(opcoes);
+  expect((await chamar(caminho, lista)).status).toBe(503);
   expect((await chamar(caminho, { acao: 'desconectar' })).status).toBe(503);
-  expect(consulta).not.toHaveBeenCalled();
+  expect((await chamar(conectar, {})).status).toBe(503);
+  expect(autorizar).not.toHaveBeenCalled();
+  expect(abrirD8).not.toHaveBeenCalled();
+  expect(rede).not.toHaveBeenCalled();
+});
+
+it.each([1, 2, 3, 4])('mantém lista privada e desconexão autorizadas no slot %i', async (slot) => {
+  const portaApi = 55421 + (slot - 1) * 20;
+  const origem = `https://localhost:${portaApi + 6}`;
+  const api = `http://127.0.0.1:${portaApi}`;
+  const { chamar, consulta } = preparar({
+    origem,
+    supabase: api,
+    flag: JSON.stringify({ ativo: true, origem, ref: 'local' }),
+    ambiente: {
+      FFCM_PILHA_SLOT: String(slot),
+      SUPABASE_URL: api,
+      FFCM_VAULT_DB_PORT: String(portaApi + 4),
+      FFCM_INTEGRACOES_STUB_URL: `http://127.0.0.1:${portaApi + 7}`,
+    },
+    ler: () => ({ lista: { conectada: true, itens: [itemPrivado] }, geracao: '1' }),
+  });
+  expect(await (await chamar(caminho, lista)).json()).toMatchObject({
+    disponivel: true,
+    conectada: true,
+    itens: [{ titulo: 'Compromisso fictício' }],
+  });
+  expect((await chamar(caminho, { acao: 'desconectar' })).status).toBe(200);
+  expect(consulta.mock.calls.some(([, args]) => args?.[2] === 'desconectar')).toBe(true);
   expect(rede).not.toHaveBeenCalled();
 });
 
@@ -349,7 +406,7 @@ it.each(['sessão', 'geração', 'retirada', 'mantida'] as const)(
 );
 
 it('recusa sem proxy, sessão ou perfil profissional e preserva a recusa da revogação SQL', async () => {
-  const { chamar, configurar } = preparar({ sessaoEncerrada: true });
+  const { chamar, configurar } = preparar({ flag: undefined, sessaoEncerrada: true });
   expect((await chamar(caminho, lista, false)).status).toBe(404);
   expect(autorizar).not.toHaveBeenCalled();
   autorizar.mockResolvedValueOnce({ estado: 'nao_autenticado' });
@@ -365,7 +422,7 @@ it('recusa sem proxy, sessão ou perfil profissional e preserva a recusa da revo
 });
 
 it('responde genericamente sem configuração D8 ou OAuth e mantém a desconexão local possível', async () => {
-  const semD8 = preparar({ semD8: true });
+  const semD8 = preparar({ flag: undefined, semD8: true });
   expect(await (await semD8.chamar(caminho, lista)).json()).toEqual({
     disponivel: false,
     conectada: false,

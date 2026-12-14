@@ -33,3 +33,8 @@ Na evolução de FR-023 e FR-025, o sistema SHALL oferecer ao titular importaç�
 
 - **WHEN** a sessão do titular, a geração da conexão ou os compromissos mudarem enquanto o servidor consulta a configuração ou decifra os títulos
 - **THEN** o servidor SHALL revalidar a leitura ao final e descartar o resultado anterior em caso de perda de autorização ou divergência.
+
+#### Scenario: Destino de outro slot na fixture local
+
+- **WHEN** um piloto local explícito aponta uma API, o D8, a origem ou o dublê para um destino fora do slot do runner, ou falta informação para confirmar esse slot
+- **THEN** o servidor SHALL recusar a operação antes de consultar Auth, PostgreSQL ou Google, inclusive em pedidos de lista privada ou desconexão.
