@@ -17,7 +17,8 @@ colors:
   ouro-fosco: "#b49a61"
   dourado-selecao: "#7d6634"
   divisor: "#e7e1d7"
-  contorno: "#908372"
+  contorno: "#928674"
+  rotulo: "#4b4a42"
   foco: "#6e5525"
   erro: "#903a30"
   fundo-erro: "#f6ece9"
@@ -32,41 +33,59 @@ colors:
 typography:
   pagina:
     fontFamily: '"Cormorant Garamond", Georgia, serif'
-    fontSize: "2rem"
-    fontSizeDesktop: "2.25rem"
-    fontWeight: 600
-    lineHeight: "2.25rem"
-    lineHeightDesktop: "2.5rem"
+    fontSize: "1.75rem"
+    fontSizeDesktop: "2rem"
+    fontWeight: 500
+    lineHeight: "2.125rem"
+    lineHeightDesktop: "2.375rem"
+    letterSpacing: "-0.01em"
   secao:
     fontFamily: '"Cormorant Garamond", Georgia, serif'
-    fontSize: "1.5rem"
-    fontWeight: 600
+    fontSize: "1.375rem"
+    fontWeight: 500
     lineHeight: "1.75rem"
   item:
     fontFamily: '"DM Sans", Arial, sans-serif'
-    fontSize: "1.125rem"
-    fontWeight: 600
+    fontSize: "1rem"
+    fontSizeDesktop: "0.9375rem"
+    fontWeight: 500
     lineHeight: "1.5rem"
+    lineHeightDesktop: "1.375rem"
   corpo:
     fontFamily: '"DM Sans", Arial, sans-serif'
     fontSize: "1rem"
+    fontSizeDesktop: "0.9375rem"
     fontWeight: 400
-    lineHeight: "1.375rem"
+    lineHeight: "1.5rem"
+    lineHeightDesktop: "1.4375rem"
   controle:
-    fontFamily: '"DM Sans", Arial, sans-serif'
-    fontSize: "0.875rem"
-    fontWeight: 600
-    lineHeight: "1.25rem"
-  meta:
     fontFamily: '"DM Sans", Arial, sans-serif'
     fontSize: "0.875rem"
     fontWeight: 500
     lineHeight: "1.25rem"
+  rotulo:
+    fontFamily: '"DM Sans", Arial, sans-serif'
+    fontSize: "0.875rem"
+    fontSizeDesktop: "0.84375rem"
+    fontWeight: 500
+    lineHeight: "1.25rem"
+    lineHeightDesktop: "1.1875rem"
+  meta:
+    fontFamily: '"DM Sans", Arial, sans-serif'
+    fontSize: "0.8125rem"
+    fontWeight: 400
+    lineHeight: "1.1875rem"
+  sobrescrito:
+    fontFamily: '"DM Sans", Arial, sans-serif'
+    fontSize: "0.6875rem"
+    fontWeight: 500
+    lineHeight: "1rem"
+    letterSpacing: "0.1em"
 rounded:
   pilula: "999px"
-  botao: "9px"
-  controle: "10px"
-  superficie: "14px"
+  botao: "8px"
+  controle: "8px"
+  superficie: "12px"
   dialogo: "16px"
 spacing:
   "1": "4px"
@@ -88,9 +107,9 @@ icons:
   base: "16px"
   navegacao: "20px"
 shadows:
-  cartao: "0 2px 8px rgb(45 39 25 / 6%)"
+  cartao: "0 1px 2px rgb(45 39 25 / 4%)"
   menu: "0 12px 28px rgb(45 39 25 / 16%)"
-  dialogo: "0 18px 48px rgb(45 39 25 / 20%)"
+  dialogo: "0 12px 32px rgb(45 39 25 / 14%)"
 motion:
   estado: "160ms"
   troca: "180ms"
@@ -185,6 +204,11 @@ seleção, foco e interação. O contrato automatizado cobre pares declarados, m
 presença de regras de foco e movimento reduzido. A comparação no navegador e o registro de
 validação da fatia são acompanhados no OpenSpec. [Contrato visual](web/contrato-visual.test.ts) · [Estado da fatia](openspec/changes/redesign-experiencia-francescato/estado.md)
 
+O contorno decorativo do botão secundário usa `--color-sistema-contorno-secundario`
+(`#cfc6b6`). É uma exceção de contraste de contorno inferior a 3:1 aprovada para esta
+variante. O texto identifica a ação e tem contraste de pelo menos 4,5:1 no papel e nas
+superfícies de interação. Hover muda fundo e sublinha o texto. O foco tem anel visível.
+
 ## Tipografia
 
 Cormorant Garamond, com Georgia de reserva, é usada na saudação e em títulos editoriais.
@@ -192,10 +216,20 @@ DM Sans, com Arial de reserva, é usada em valores operacionais, nomes em listas
 rótulos e comandos. As duas famílias são servidas localmente em WOFF2 latino, com pesos
 variáveis de 400 a 700 e `font-display: swap`.
 
-A escala do tema usa títulos de página de 32 a 36 px, seção de 24 px, item de 18 px,
-corpo de 16 px, controle de 14 px e metadado de 14 px na base de 16 px. A saudação da Home
-usa 36–42 px em área ampla e 32 px quando o contêiner tem até 520 px. Os campos em que se
-digita no celular devem manter 16 px para evitar zoom automático ao focar.
+A escala tem oito degraus. Use página, seção, item, corpo, controle, rótulo, meta e
+sobrescrito, em ordem decrescente. O sobrescrito usa 11/16 px para grupos em
+maiúsculas espaçadas, 12/16 px para cabeçalhos de tabela e 12/18 px para selos.
+Na base de 16 px, a partir de 1024 px o título editorial de página tem 32 px e o
+corpo tem 15 px. Em tela estreita, são 28 e 16 px. Campos de digitação no toque
+mantêm 16 px para evitar zoom automático no foco.
+
+Use peso 400 para leitura e apoio e 500 para títulos, rótulos, ações e seleção.
+A escala reserva 600 ao contador de avisos, título de erro bloqueante e total financeiro.
+Durante a adoção pelos componentes, as utilitárias legadas de peso alto renderizam em 600.
+Títulos com foco programático anunciam a página sem anel. Controles interativos
+mantêm anel visível na navegação por teclado.
+
+Componentes e telas adotam a escala conforme o recorte da mudança. [Decisão do refinamento](openspec/changes/refinamento-visual-delicadeza/design.md)
 
 ## Espaçamento e navegação
 
@@ -207,11 +241,19 @@ No desktop, a lateral de 236 px recolhe a um trilho de 80 px. O trilho apresenta
 em foco ou ao passar o ponteiro. A preferência persiste em `localStorage`, e o controle
 mantém o foco ao recolher e expandir. Abaixo de 1024 px, a barra inferior dá acesso aos
 destinos principais da audiência. **Mais** abre a gaveta, com fechamento por Esc e retorno
-de foco. [Casca](web/estilos/casca.css) · [Navegação](web/navegacao-casca.tsx)
+de foco. A barra inferior usa rótulos de 12 px, em peso 400 nos destinos comuns e 500 no
+destino atual, com fundo e sublinhado. [Casca](web/estilos/casca.css) · [Navegação](web/navegacao-casca.tsx)
+
+A lateral usa itens de 40 px e o índice interno de Administração, de 34 px, somente em
+telas a partir de 64 rem com ponteiro fino. Em tela estreita ou com ponteiro grosseiro,
+os itens têm pelo menos 44 px. O destino atual combina fundo, filete de 2 px e peso 500.
+As migalhas usam separador decorativo `›`. Os títulos de página são em Cormorant 500
+sem filete. Equipe e Acessos usam cabeçalhos de tabela de 12/16 px em peso 500 e selos base
+de 12 px em peso 500. Acesso revogado usa contorno neutro nas duas áreas. [Administração](web/estilos/administracao.css)
 
 ## Superfícies
 
-A primitiva `Superficie` usa papel, borda de 1 px, raio de 14 px e 20 px de recuo no corpo.
+A primitiva `Superficie` usa papel, borda de 1 px, raio de 12 px e 20 px de recuo no corpo.
 A variante plana serve a conteúdo dentro de um painel com moldura. Em Home e Casos, os
 painéis recebem raio de 16 px e sombra curta e quente. A saudação usa fundo oliva. A entrada
 pública também usa papel, borda e sombra curta, com raio de 16 px. Menus e diálogos contam
@@ -221,29 +263,33 @@ com sombras próprias. [Primitiva](web/componentes/ui/superficie.tsx) · [Home e
 
 ### Botão
 
-Use uma ação principal por região. O botão compartilhado usa altura mínima de 44 px,
-raio de 9 px, recuo horizontal de
-16 px, intervalo de 8 px entre ícone e rótulo e texto de 14 px com peso 600. O principal
+Use uma ação principal por região. Em tela estreita ou com ponteiro grosseiro o botão
+tem alvo mínimo de 44 px. A partir de 64 rem com ponteiro fino, a altura é de 38 px,
+ou 32 px para a variante de linha. O botão tem raio de 8 px, recuo horizontal de 16 px
+na medida padrão, intervalo de 8 px entre ícone e rótulo e texto de 14 px com peso 500. O principal
 é oliva com texto marfim, o secundário usa papel e contorno e o discreto usa fundo
-transparente com texto de ação. Use o peso perigo em ação explicitamente destrutiva.
+transparente com texto de ação. Uma ação destrutiva usa contorno e ícone de atenção.
+Nas confirmações ela pode usar o fundo tijolo.
 ‘Salvando…’ conserva a largura e o foco. `aria-disabled` sinaliza e bloqueia o acionamento.
 
 ### Campo, área de texto e seleção
 
-A moldura reúne rótulo persistente, marca de obrigatoriedade quando aplicável, dica e erro.
-Campo de linha única usa altura mínima de 44 px e raio de 10 px. A área de texto compartilha
-o raio, com mínimo de 120 px e expansão vertical. A marca no rótulo compõe o nome acessível.
+A moldura reúne rótulo persistente, marca visível de opção quando aplicável, dica e erro.
+Obrigatoriedade continua disponível no nome ou estado acessível do campo.
+Campo de linha única usa raio de 8 px e mínimo de 44 px em tela estreita ou com
+ponteiro grosseiro, e 38 px em tela ampla com ponteiro fino. A área de texto compartilha
+o raio, começa em 84 px e cresce com o conteúdo quando o navegador suporta o recurso.
+O fallback sem `field-sizing` mede o conteúdo antes da pintura e mantém o mesmo mínimo de
+84 px. A pessoa pode ajustar a altura verticalmente.
 A dica e o erro são associados ao controle, e a borda de erro acompanha a mensagem.
-No toque, o campo, a seleção nativa e a busca da seleção usam o mesmo token de corpo com tamanho de 16 px.
-
-A regra de utilitárias em `tema.css` resolve o raio de `rounded-pilula` nos botões, links
-e campos de linha única. A pílula de 999 px continua disponível para marcas de estado.
+Os campos de digitação mantêm 16 px em tela estreita ou com ponteiro grosseiro.
 
 ### Diálogo
 
 O diálogo é centralizado com raio de 16 px e teto de altura em
 `min(640px, calc(100dvh - 64px))`. Cabeçalho e rodapé permanecem acessíveis com rolagem
-no corpo e um sinal visual de continuidade. Abaixo de 768 px, o diálogo vira folha inferior
+no corpo e um sinal visual de continuidade. Em computador, o título tem 22 px e peso 500 e
+as ações do rodapé ficam lado a lado quando cabem. Abaixo de 768 px, o diálogo vira folha inferior
 com rodapé invertido, botões largos e `env(safe-area-inset-bottom)`. O clique fora conserva
 o diálogo. O fechamento respeita a guarda de rascunho.
 
@@ -255,13 +301,25 @@ e os demais continuam legíveis.
 
 ### Abas
 
-A seleção tem traço de 3 px em oliva institucional e peso 700. Use setas, Home e End para
+A seleção usa traço de 2 px em oliva institucional. As abas têm 44 px em tela estreita ou
+ponteiro grosseiro, e 40 px em tela ampla com ponteiro fino. A escala de abas usa peso 400 em
+repouso e 500 na seleção, conforme a adoção pelos componentes. Use setas, Home e End para
 navegar. Só a aba ativa entra na tabulação. A troca de aba preserva a página montada.
+
+### Caixa de marcar, chave e selos
+
+A caixa e o rádio têm 18 px. A chave tem trilho de 34 × 20 px e botão de 16 px. A linha
+do rótulo é acionável. O teclado usa Espaço para alternar a caixa e a chave e mantém o
+anel visível. O estado desabilitado distingue o controle sem apagar a marca ou a posição.
+
+O selo tem 12 px em peso 500, altura mínima de 22 px e ponto de 6 px com a cor do texto.
+O estado fica escrito no selo. Os quatro tons são ativo, aguardando, atenção e neutro.
 
 ### Estados e movimento
 
-A carga preserva a moldura e indica a região. O vazio fica dentro do painel, com frase e
-próximo passo. O erro indica causa e recuperação. Apresente zero quando a fonte confirmar
+A carga preserva a moldura e indica a região. O vazio fica dentro do painel, centralizado
+e sem moldura, com uma frase e próximo passo. O erro usa faixa compacta com ícone, causa e
+recuperação. Apresente zero quando a fonte confirmar
 esse valor e identifique explicitamente a indisponibilidade.
 
 Os tokens de movimento são 160 ms para controle, 180 ms para troca e 240 ms para contexto.

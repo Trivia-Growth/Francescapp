@@ -214,7 +214,14 @@ async function abrir(n, width) {
   return contexto;
 }
 
-async function pedir(pagina, n, caminho, dados, metodo = dados === undefined ? 'GET' : 'POST') {
+async function pedir(
+  pagina,
+  n,
+  caminho,
+  dados,
+  metodo = dados === undefined ? 'GET' : 'POST',
+  cabecalhos = {},
+) {
   const resposta = await pagina.request.fetch(`${origem}${caminho}`, {
     method: metodo,
     headers: {
@@ -222,6 +229,7 @@ async function pedir(pagina, n, caminho, dados, metodo = dados === undefined ? '
       'X-Fluxo': fluxoFicticio(n),
       'X-Sessao': sessao(n),
       ...(dados === undefined ? {} : { 'X-Chave-Idempotencia': crypto.randomUUID() }),
+      ...cabecalhos,
     },
     ...(dados === undefined ? {} : { data: dados }),
   });
@@ -272,7 +280,7 @@ async function acionarBarreira(pagina, caminho, corpo) {
 }
 
 const passo = (casoId, nome) => `${origem}/#paciente/${casoId}/cadastro-guiado/${nome}`;
-try {
+async function provarCadastroGuiado() {
   for (const largura of [390, 1440]) {
     const contexto = await abrir(2, largura);
     const pagina = await contexto.newPage();
@@ -789,6 +797,15 @@ try {
   console.log(
     'F2: interruptores, cadastro comum, repasse concorrente, auditoria, termo interno, retomada e revogação em sessão aberta conferidos.',
   );
+}
+
+try {
+  if (process.env.FFCM_PROVA_AVISO_VINCULO === '1') {
+    const { provarAvisoVinculo } = await import('./aviso-vinculo-profissional.mjs');
+    await provarAvisoVinculo({ abrir, pedir, acionarBarreira, sql, origem });
+  } else {
+    await provarCadastroGuiado();
+  }
 } finally {
   await navegador.close();
 }

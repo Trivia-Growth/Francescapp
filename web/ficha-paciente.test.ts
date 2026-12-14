@@ -566,9 +566,11 @@ it.each([
       'linha-tempo',
       'meu-turno',
       'rede',
+      'anamnese',
     ],
     abas: [
       'visao',
+      'anamnese',
       'diario',
       'plano',
       'pendencias',
@@ -577,6 +579,11 @@ it.each([
       'linha-tempo',
       'meu-turno',
     ],
+  },
+  {
+    perfil: 'quem não recebe a Anamnese (sem a aba, mesmo com Visão)',
+    secoes: ['visao', 'diario', 'plano', 'documentos', 'rede'],
+    abas: ['visao', 'diario', 'plano', 'documentos'],
   },
   {
     perfil: 'administrador com Tarefas',

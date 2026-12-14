@@ -57,6 +57,10 @@ const paresDeLeitura: ReadonlyArray<readonly [string, string]> = [
   ['muted', 'white'],
   ['muted', 'panel'],
   ['muted', 'soft'],
+  ['tinta-2', 'wash'],
+  ['tinta-2', 'white'],
+  ['tinta-2', 'soft'],
+  ['tinta-2', 'panel'],
   ['primary', 'white'],
   ['primary', 'wash'],
   ['primary', 'panel'],
@@ -81,6 +85,11 @@ it('mantém todo texto legível sobre o fundo em que é apresentado', () => {
       `--${frente} sobre --${fundo} mede ${medido.toFixed(2)}:1 e o mínimo para texto é 4,5:1`,
     ).toBe(`--${frente} sobre --${fundo}: ${Math.max(medido, 4.5).toFixed(2)}:1`);
   }
+});
+
+it('registra a exceção de 2,90:1 do contorno de campo sobre o painel', () => {
+  // A exceção vale para o exterior do campo. O contorno sobre o interior --white atende a 3:1.
+  expect(contraste(token('field-line'), token('panel'))).toBeGreaterThanOrEqual(2.9);
 });
 
 it('impede o oliva institucional de virar cor de texto', () => {
@@ -181,6 +190,11 @@ it('expõe as cores do Sistema no @theme estático', () => {
     'marca',
     'divisor',
     'contorno',
+    'contorno-secundario',
+    'acao-discreta',
+    'exemplo-campo',
+    'interruptor-ativo',
+    'contorno-perigo',
     'foco',
     'sucesso',
     'fundo-sucesso',
@@ -204,6 +218,25 @@ it.each([
   ['erro', 'fundo-erro', 4.5],
   ['contorno', 'hoje', 3],
   ['contorno', 'superficie', 3],
+  ['exemplo-campo', 'superficie', 4.5],
+  ['acao-discreta', 'superficie', 4.5],
+  ['acao-discreta', 'fundo', 4.5],
+  ['acao-discreta', 'fundo-desabilitado', 4.5],
+  ['acao-discreta', 'hoje', 4.5],
+  ['acao', 'superficie', 4.5],
+  ['acao', 'hoje', 4.5],
+  ['acao', 'fundo-desabilitado', 4.5],
+  ['foco', 'superficie', 3],
+  ['foco', 'hoje', 3],
+  ['interruptor-ativo', 'superficie', 3],
+  ['interruptor-ativo', 'fundo', 3],
+  ['interruptor-ativo', 'hoje', 3],
+  ['superficie', 'interruptor-ativo', 3],
+  ['erro', 'superficie', 4.5],
+  ['contorno-perigo', 'superficie', 3],
+  ['contorno-perigo', 'fundo-erro', 3],
+  ['texto-secundario', 'superficie', 3],
+  ['texto-secundario', 'hoje', 3],
 ] as const)(
   'mantém o contraste do Sistema de %s sobre %s em pelo menos %s:1',
   (frente, fundo, minimo) => {
@@ -213,6 +246,21 @@ it.each([
     );
   },
 );
+
+it('declara a exceção do contorno decorativo do botão secundário', () => {
+  expect(token('color-sistema-contorno-secundario')).toBe('#cfc6b6');
+  expect(contraste(token('color-sistema-contorno-secundario'), token('white'))).toBeLessThan(3);
+});
+
+it('mantém contorno e botão da chave desligada distinguíveis', () => {
+  const contorno = token('color-sistema-texto-secundario');
+  for (const fundo of ['areia-superficie', 'white', 'wash', 'panel']) {
+    expect(
+      contraste(contorno, token(fundo)),
+      `Contorno da chave sobre ${fundo}`,
+    ).toBeGreaterThanOrEqual(3);
+  }
+});
 
 it('expõe a escala de medidas do Sistema com as unidades previstas', () => {
   for (const [nome, valor] of Object.entries({
@@ -224,18 +272,19 @@ it('expõe a escala de medidas do Sistema com as unidades previstas', () => {
     'spacing-sistema-6': '32px',
     'spacing-sistema-7': '48px',
     'spacing-sistema-8': '72px',
+    'controle-fino': '38px',
     'espessura-borda': '1px',
     'espessura-filete': '3px',
     'espessura-barra-ativa': '4px',
     'espessura-foco': '2px',
     'recuo-foco': '2px',
-    'radius-sistema-controle': '10px',
-    'radius-superficie': '14px',
+    'radius-sistema-controle': '8px',
+    'radius-superficie': '12px',
     'radius-dialogo': '16px',
     'radius-pilula': '999px',
     'radius-avatar': '50%',
-    'shadow-cartao': '0 2px 8px rgb(45 39 25 / 6%)',
-    'shadow-dialogo': '0 18px 48px rgb(45 39 25 / 20%)',
+    'shadow-cartao': '0 1px 2px rgb(45 39 25 / 4%)',
+    'shadow-dialogo': '0 12px 32px rgb(45 39 25 / 14%)',
     'container-trabalho': '90rem',
     'container-texto': '65ch',
     'container-formulario': '35rem',
@@ -252,14 +301,18 @@ it('expõe a escala de medidas do Sistema com as unidades previstas', () => {
 });
 
 it.each([
-  ['pagina-barra', '1.5rem', '1.75rem', '600'],
-  ['pagina', '2rem', '2.25rem', '600'],
-  ['pagina-desktop', '2.25rem', '2.5rem', '600'],
-  ['secao', '1.5rem', '1.75rem', '600'],
-  ['item', '1.125rem', '1.5rem', '600'],
-  ['corpo', '1rem', '1.375rem', '400'],
-  ['controle', '0.875rem', '1.25rem', '600'],
-  ['meta', '0.875rem', '1.25rem', '500'],
+  ['pagina-barra', '1.375rem', '1.75rem', '500'],
+  ['pagina', '1.75rem', '2.125rem', '500'],
+  ['pagina-desktop', '2rem', '2.375rem', '500'],
+  ['secao', '1.375rem', '1.75rem', '500'],
+  ['item', '1rem', '1.5rem', '500'],
+  ['corpo', '1rem', '1.5rem', '400'],
+  ['controle', '0.875rem', '1.25rem', '500'],
+  ['rotulo', '0.875rem', '1.25rem', '500'],
+  ['meta', '0.8125rem', '1.1875rem', '400'],
+  ['sobre', '0.6875rem', '1rem', '500'],
+  ['cabecalho-tabela', '0.75rem', '1rem', '500'],
+  ['selo', '0.75rem', '1.125rem', '500'],
 ] as const)(
   'expõe tamanho, entrelinha e peso do papel tipográfico %s',
   (papel, tamanho, entrelinha, peso) => {
@@ -269,6 +322,18 @@ it.each([
     expect(token(`${nome}--font-weight`)).toBe(peso);
   },
 );
+
+it('expõe as medidas de leitura em tela ampla e limita a ênfase forte a 600', () => {
+  expect(token('texto-2-desktop')).toBe('0.9375rem');
+  expect(token('entrelinha-corpo-desktop')).toBe('1.4375rem');
+  expect(token('text-item-desktop')).toBe('0.9375rem');
+  expect(token('text-item-desktop--line-height')).toBe('1.375rem');
+  expect(token('text-rotulo-desktop')).toBe('0.84375rem');
+  expect(token('text-rotulo-desktop--line-height')).toBe('1.1875rem');
+  for (const peso of ['bold', 'extrabold', 'black']) {
+    expect(token(`font-weight-${peso}`)).toBe('600');
+  }
+});
 
 it('mantém o CSS legado dentro de uma camada, para a utilitária poder vencer', () => {
   /* Medido em Chromium em 25/11/2026: regra SEM camada vence regra EM camada, qualquer

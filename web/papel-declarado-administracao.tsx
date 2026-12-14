@@ -63,7 +63,7 @@ export function TelaPapelDeclarado({
 
   return (
     <MolduraTela
-      titulo="Papéis declarados"
+      titulo="Papéis na rede de cuidado"
       explicacao="Termos que o profissional escolhe ao assinar a ficha de plantão, como Acompanhante terapêutico e Enfermeira. O papel é rótulo do registro: não dá, tira nem amplia acesso — quem decide acesso continua sendo o perfil e o vínculo com o caso. Desativar um papel não altera ficha já gravada."
       acao={
         // `aria-disabled`, não `disabled`: o foco fica no botão durante a consulta.

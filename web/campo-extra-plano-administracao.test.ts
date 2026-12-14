@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { beforeEach, expect, it, vi } from 'vitest';
-import { createElement, type ComponentProps } from 'react';
-import { render } from '@testing-library/react';
+import { createElement, type ComponentProps, Fragment } from 'react';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { Confirmacoes } from './confirmacao.js';
 import { TelaAdministracaoPlano } from './campo-extra-plano-administracao.js';
 import type { ServicoPlanoCuidado } from './plano-cuidado.js';
 import { ClienteFFCM, FalhaApi } from './api.ts';
@@ -17,7 +18,12 @@ function montarAdministracaoPlano(
   consultarEquipe: ComponentProps<typeof TelaAdministracaoPlano>['consultarEquipe'],
 ) {
   return render(
-    createElement(TelaAdministracaoPlano, { servico, acessoPerdido, consultarEquipe }),
+    createElement(
+      Fragment,
+      null,
+      createElement(TelaAdministracaoPlano, { servico, acessoPerdido, consultarEquipe }),
+      createElement(Confirmacoes),
+    ),
     { container: raiz },
   ).unmount;
 }
@@ -66,8 +72,8 @@ it('cria campo global e indica aprovador selecionado pelo nome', async () => {
   montarAdministracaoPlano(raiz, api, vi.fn(), async () => [
     { usuario_id: id, rotulo: 'Profissional fictício', ativo: true },
   ]);
-  await vi.waitFor(() => expect(raiz.textContent).toContain('Catálogo e aprovadores atualizados'));
-  const novoCampo = formularioDe(raiz, 'Criar campo');
+  await vi.waitFor(() => expect(raiz.querySelector('[role=tablist]')).not.toBeNull());
+  const novoCampo = formularioDe(raiz, 'Adicionar campo');
   const nome = novoCampo.querySelector('input');
   if (!nome) throw new Error('Nome ausente');
   nome.value = 'Campo fictício';
@@ -94,12 +100,78 @@ it('cria campo global e indica aprovador selecionado pelo nome', async () => {
   if (!select) throw new Error('Equipe ausente');
   select.value = id;
   indicacao.requestSubmit();
+  expect(api.gravarAprovador).not.toHaveBeenCalled();
+  fireEvent.click(await screen.findByRole('button', { name: 'Permitir aprovação' }));
   await vi.waitFor(() =>
     expect(api.gravarAprovador).toHaveBeenCalledWith(
       { usuario_id_aprovador: id, ativo: true, versao_esperada: 0 },
       expect.any(String),
     ),
   );
+});
+
+it('identifica aprovadores pelo nome disponível ou pelo e-mail literal', async () => {
+  const raiz = document.createElement('div');
+  const api = servico();
+  const outro = 'a0000000-0000-4000-8000-000000000002';
+  const email = 'agenda+plantao@exemplo.test';
+  api.consultarAprovadores.mockResolvedValue([
+    { usuario_id: id, ativo: true, versao: 1 },
+    { usuario_id: outro, ativo: true, versao: 1 },
+  ]);
+  montarAdministracaoPlano(raiz, api, vi.fn(), async () => [
+    {
+      usuario_id: id,
+      rotulo: 'Agenda Plantao · Profissional',
+      email,
+      perfil: 'profissional',
+      ativo: true,
+    },
+    { usuario_id: outro, rotulo: 'Ângela Fictícia', ativo: true },
+  ]);
+
+  await vi.waitFor(() => expect(raiz.querySelector('[role=tablist]')).not.toBeNull());
+  abrirAba(raiz, 'Aprovadores');
+
+  await vi.waitFor(() => {
+    expect(raiz.querySelector(`select option[value="${id}"]`)?.textContent).toBe(
+      `${email} · Profissional`,
+    );
+    expect(raiz.querySelector(`select option[value="${outro}"]`)?.textContent).toBe(
+      'Ângela Fictícia',
+    );
+    expect(Array.from(raiz.querySelectorAll('li span'), (item) => item.textContent)).toEqual(
+      expect.arrayContaining([`${email} · Profissional`, 'Ângela Fictícia']),
+    );
+    expect(raiz.textContent).not.toContain('Agenda Plantao');
+  });
+});
+
+it('M1b: nome cadastrado vem antes do e-mail, na opção e na linha do aprovador', async () => {
+  const raiz = document.createElement('div');
+  const api = servico();
+  const email = 'agenda+plantao@exemplo.test';
+  api.consultarAprovadores.mockResolvedValue([{ usuario_id: id, ativo: true, versao: 1 }]);
+  montarAdministracaoPlano(raiz, api, vi.fn(), async () => [
+    {
+      usuario_id: id,
+      rotulo: 'Lara Martins [TESTE] · Profissional',
+      nome: 'Lara Martins [TESTE]',
+      email,
+      perfil: 'profissional',
+      ativo: true,
+    },
+  ]);
+  await vi.waitFor(() => expect(raiz.querySelector('[role=tablist]')).not.toBeNull());
+  abrirAba(raiz, 'Aprovadores');
+  await vi.waitFor(() => {
+    expect(raiz.querySelector(`select option[value="${id}"]`)?.textContent).toBe(
+      'Lara Martins [TESTE] · Profissional',
+    );
+    const linha = raiz.querySelector('li')?.textContent ?? '';
+    expect(linha.indexOf('Lara Martins [TESTE]')).toBeLessThan(linha.indexOf(email));
+    expect(linha).toContain(`${email} · Profissional`);
+  });
 });
 
 /* O ganho que o solicitante pediu em 24/11/2026: *"clicando nas abas um loading para
@@ -112,10 +184,10 @@ it('trocar de aba preserva a moldura e não refaz a consulta', async () => {
   montarAdministracaoPlano(raiz, api, vi.fn(), async () => [
     { usuario_id: id, rotulo: 'Profissional fictício', ativo: true },
   ]);
-  await vi.waitFor(() => expect(raiz.textContent).toContain('Catálogo e aprovadores atualizados'));
+  await vi.waitFor(() => expect(raiz.querySelector('[role=tablist]')).not.toBeNull());
   const titulo = raiz.querySelector('h2');
   const faixa = raiz.querySelector('[role="tablist"]');
-  expect(titulo?.textContent).toBe('Plano de cuidado — administração');
+  expect(titulo?.textContent).toBe('Campos do plano de cuidado');
   const consultas = api.consultarCatalogo.mock.calls.length;
 
   abrirAba(raiz, 'Aprovadores');
@@ -125,7 +197,9 @@ it('trocar de aba preserva a moldura e não refaz a consulta', async () => {
   expect(raiz.querySelector('[aria-busy="true"]')).toBeNull();
 
   abrirAba(raiz, 'Campos adicionais');
-  await vi.waitFor(() => expect(raiz.textContent).toContain('Novo campo adicional'));
+  await vi.waitFor(() =>
+    expect(raiz.querySelector('input[id=plano-campo-novo-nome]')).not.toBeNull(),
+  );
   expect(raiz.querySelector('h2')).toBe(titulo);
   expect(raiz.querySelector('[aria-busy="true"]')).toBeNull();
   expect(api.consultarCatalogo).toHaveBeenCalledTimes(consultas);
@@ -180,9 +254,7 @@ it('timeout seguido de lista anterior ao commit repete mesmo campo e chave sem c
       (item) => item.textContent === 'Repetir exatamente o envio conferido',
     )?.disabled,
   ).toBe(true);
-  [...raiz.querySelectorAll('button')]
-    .find((item) => item.textContent === 'Atualizar catálogo e aprovadores')
-    ?.click();
+  [...raiz.querySelectorAll('button')].find((item) => item.textContent === 'Atualizar')?.click();
   await vi.waitFor(() =>
     expect(
       [...raiz.querySelectorAll('button')].find(
@@ -344,15 +416,13 @@ it('revogado por fora: a volta relê a equipe e o colaborador some dos aprovador
   const api = servicoCom(vi.fn().mockResolvedValue([campoDe('Campo')]));
   const primeira = document.createElement('div');
   const fechar = montarAdministracaoPlano(primeira, api, vi.fn(), consultarEquipe);
-  await vi.waitFor(() =>
-    expect(primeira.textContent).toContain('Catálogo e aprovadores atualizados'),
-  );
+  await vi.waitFor(() => expect(primeira.querySelector('[role=tablist]')).not.toBeNull());
   abrirAba(primeira, 'Aprovadores');
   await vi.waitFor(() => expect(primeira.textContent).toContain('Pessoa revogada fictícia'));
   fechar();
   const volta = document.createElement('div');
   const desmontar = montarAdministracaoPlano(volta, api, vi.fn(), consultarEquipe);
-  await vi.waitFor(() => expect(volta.textContent).toContain('Catálogo e aprovadores atualizados'));
+  await vi.waitFor(() => expect(consultarEquipe).toHaveBeenCalledTimes(2));
   expect(consultarEquipe).toHaveBeenCalledTimes(2);
   abrirAba(volta, 'Aprovadores');
   expect(volta.textContent).not.toContain('Pessoa revogada fictícia');

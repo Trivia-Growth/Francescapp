@@ -5,6 +5,7 @@ import type {
 } from '../../../packages/contracts/src/rpc.ts';
 
 import { LIMITE_BASE64_RASCUNHO_FICHA } from '../../../packages/contracts/src/ficha-plantao.ts';
+import { aadFotoPerfilSchema } from '../../../packages/contracts/src/foto-perfil.ts';
 
 export type { CampoCifrado, MetadadosAad, MetadadosAadFinanceiro };
 
@@ -84,6 +85,11 @@ function keyIdValido(keyId: unknown): keyId is string {
 }
 
 function aadCanonico(aad: AadCifra): Uint8Array {
+  if (aad?.tabela === 'identidade.foto_perfil') {
+    const dados = aadFotoPerfilSchema.safeParse(aad);
+    if (!dados.success) throw new ErroCifraAutenticada();
+    return codificador.encode(JSON.stringify(dados.data));
+  }
   if (
     typeof aad === 'object' &&
     aad !== null &&
@@ -568,7 +574,11 @@ function aadCanonico(aad: AadCifra): Uint8Array {
     if (
       typeof aad.registro_id !== 'string' ||
       !uuid.test(aad.registro_id) ||
-      (aad.campo !== 'email' && aad.campo !== 'motivo') ||
+      // Cada campo adicional pertence à sua própria tabela.
+      (aad.campo !== 'email' &&
+        aad.campo !== 'motivo' &&
+        !(aad.tabela === 'identidade.concessao_equipe' && aad.campo === 'nome') &&
+        !(aad.tabela === 'identidade.convite_familiar' && aad.campo === 'prova')) ||
       aad.formato !== formatoAtual
     ) {
       throw new ErroCifraAutenticada();

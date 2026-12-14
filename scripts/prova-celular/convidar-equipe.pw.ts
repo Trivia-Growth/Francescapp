@@ -39,12 +39,15 @@ test.afterAll(async () => {
 const PAGINA = '/scripts/prova-celular/convidar-equipe.html';
 
 /** Falha se a folha de estilo não carregou: sem ela a captura e o axe de contraste mentem.
- *  O botão do Sistema usa raio de 9px e alvo de 44px; o principal usa o oliva de ação. */
+ *  O botão do Sistema usa raio de 8 px e preserva o alvo de toque; o principal usa o oliva de ação. */
 async function folhaCarregou(page: Page, botao: string, principal = true) {
   const alvo = page.getByRole('button', { name: botao });
   if (principal) await expect(alvo).toHaveCSS('background-color', 'rgb(37, 45, 28)');
-  await expect(alvo).toHaveCSS('border-top-left-radius', '9px');
-  expect(await alvo.evaluate((no) => no.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+  await expect(alvo).toHaveCSS('border-top-left-radius', '8px');
+  const toque = await page.evaluate(() => matchMedia('(pointer: coarse)').matches);
+  expect(await alvo.evaluate((no) => no.getBoundingClientRect().height)).toBeGreaterThanOrEqual(
+    toque ? 44 : 38,
+  );
 }
 
 const VIEWPORTS = [
@@ -62,7 +65,10 @@ test.beforeEach(async ({ context }) => {
 
 for (const viewport of VIEWPORTS) {
   test.describe(`convidar alguém (${viewport.nome})`, () => {
-    test.use({ viewport: { width: viewport.width, height: viewport.height } });
+    test.use({
+      viewport: { width: viewport.width, height: viewport.height },
+      hasTouch: viewport.width === 390,
+    });
 
     test('envio inválido foca o primeiro campo e o erro é anunciado uma vez', async ({ page }) => {
       await page.goto(`${origem}${PAGINA}`);
@@ -83,6 +89,23 @@ for (const viewport of VIEWPORTS) {
 
       await page.getByRole('button', { name: 'Enviar convite' }).click();
 
+      // M1b: o Nome é o primeiro campo; o foco vai a ele e o e-mail também fica marcado.
+      const nome = page.getByRole('textbox', { name: /^Nome/ });
+      await expect(nome).toBeFocused();
+      if (viewport.width === 390) {
+        expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
+        await expect(nome).toHaveCSS('font-size', '16px');
+        expect((await nome.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+        await page.keyboard.press('Tab');
+        await nome.focus();
+        await expect(nome).toHaveCSS('outline-style', 'solid');
+      }
+      await expect(nome).toHaveAttribute('aria-invalid', 'true');
+      await expect(nome).toHaveAccessibleDescription(/nome da pessoa/);
+      await expect(nome).toHaveAttribute('placeholder', /\S/);
+      // Com o nome preenchido, o primeiro inválido passa a ser o e-mail.
+      await nome.fill('Pessoa Fictícia [TESTE]');
+      await page.getByRole('button', { name: 'Enviar convite' }).click();
       const email = page.getByRole('textbox', { name: /E-mail/ });
       await expect(email).toBeFocused();
       await expect(email).toHaveAttribute('aria-invalid', 'true');
@@ -115,6 +138,7 @@ for (const viewport of VIEWPORTS) {
     test('payload igual ao contrato, e o formulário limpa depois do envio', async ({ page }) => {
       await page.goto(`${origem}${PAGINA}`);
       await expect(page.getByText('Tudo conferido')).toBeVisible();
+      await page.getByRole('textbox', { name: /^Nome/ }).fill('  Pessoa   Fictícia [TESTE] ');
       await page.getByRole('textbox', { name: /E-mail/ }).fill('  pessoa.ficticia@example.test ');
       await page
         .getByRole('textbox', { name: /Por que esta pessoa precisa de acesso/ })
@@ -125,6 +149,7 @@ for (const viewport of VIEWPORTS) {
         await page.evaluate(() => (window as unknown as { __enviados: unknown[] }).__enviados),
       ).toEqual([
         {
+          nome: 'Pessoa Fictícia [TESTE]',
           email: 'pessoa.ficticia@example.test',
           perfil: 'profissional',
           metodo: 'google_workspace',
@@ -132,6 +157,7 @@ for (const viewport of VIEWPORTS) {
         },
       ]);
       await expect(page.getByRole('textbox', { name: /E-mail/ })).toHaveValue('');
+      await expect(page.getByRole('textbox', { name: /^Nome/ })).toHaveValue('');
     });
   });
 }
@@ -143,7 +169,7 @@ for (const viewport of VIEWPORTS) {
     await page.goto(`${origem}${PAGINA}?tela=equipe`);
     const link = page.getByRole('link', { name: 'Convidar alguém' });
     await expect(link).toHaveAttribute('href', '#administracao/convidar-equipe');
-    await expect(link).toHaveCSS('border-top-left-radius', '9px');
+    await expect(link).toHaveCSS('border-top-left-radius', '8px');
     await expect(link).toHaveCSS('background-color', 'rgb(37, 45, 28)');
     if (viewport.width >= 720) {
       await expect(page.getByRole('table')).toBeVisible();

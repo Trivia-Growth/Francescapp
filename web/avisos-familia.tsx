@@ -52,6 +52,11 @@ const textos: Record<Tipo, { titulo: string; acao: string; secao: string }> = {
     acao: 'Ver plano',
     secao: 'plano',
   },
+  plano_compartilhado: {
+    titulo: 'A equipe compartilhou o plano de cuidado',
+    acao: 'Ver plano',
+    secao: 'plano',
+  },
   relatorio_mensal: {
     titulo: 'O relatório do mês chegou',
     acao: 'Ler relatório',

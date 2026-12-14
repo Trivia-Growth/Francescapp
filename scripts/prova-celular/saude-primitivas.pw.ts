@@ -115,7 +115,7 @@ test('Saúde mantém hipótese e relato identificados e envia os valores visíve
   expect(alinhamento.inicio, 'título dentro do recuo superior do cartão').toBeGreaterThanOrEqual(
     alinhamento.recuo,
   );
-  await expect(grupo.getByRole('textbox', { name: 'Origem' })).toHaveCSS('border-radius', '10px');
+  await expect(grupo.getByRole('textbox', { name: 'Origem' })).toHaveCSS('border-radius', '8px');
   await conferirAlinhamentoDaData(grupo.locator('[data-aprimorada=data]'));
   const medida = await painel.evaluate((no) => ({
     largura: no.clientWidth,

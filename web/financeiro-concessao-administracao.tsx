@@ -20,10 +20,13 @@
  * resposta atrasada. Não sobrou nenhuma: `ilha()` desmonta a raiz React e escrever estado
  * depois disso não produz efeito.
  */
-import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ConcessaoFinanceira } from '../packages/contracts/src/financeiro.js';
 import { Botao } from './componentes/ui/botao.js';
-import { ConfirmacaoGravacao } from './componentes/ui/confirmacao-gravacao.js';
+import { DicaContextual } from './componentes/ui/dica-contextual.js';
+import { MarcaEstado } from './componentes/ui/marca-estado.js';
+import { confirmar } from './confirmacao.js';
+import { type AlteracaoPermissao, PermissaoAdministrativa } from './permissao-administrativa.js';
 import { Esqueleto } from './componentes/ui/esqueleto.js';
 import { EstadoVazio } from './componentes/ui/estado-vazio.js';
 import './estilos/tema.css';
@@ -54,18 +57,33 @@ function ConverterConta({
   item: ConcessaoFinanceira;
   aoConverter: () => Promise<void>;
 }) {
-  const [confirmando, definirConfirmando] = useState(false);
   const [enviando, definirEnviando] = useState(false);
   const [aviso, definirAviso] = useState('');
-  const enviandoRef = useRef(false);
-  const id = `financeiro-conversao-${item.concessao_id}`;
-  const converter = () => {
-    if (enviandoRef.current) return;
-    enviandoRef.current = true;
-    definirEnviando(true);
-    definirAviso('Convertendo…');
-    void aoConverter()
-      .catch((erro: unknown) => {
+  const operacao = useRef<AbortController | null>(null);
+  const pessoa = item.nome ?? item.email;
+  useEffect(() => () => operacao.current?.abort(), []);
+
+  async function converter() {
+    if (operacao.current) return;
+    const controlador = new AbortController();
+    operacao.current = controlador;
+    try {
+      const confirmado = await confirmar(
+        {
+          titulo: `Converter a conta de ${pessoa}?`,
+          detalhe:
+            'A pessoa perderá o acesso clínico, passará a ver o financeiro de todos os casos e precisará entrar de novo. Encerre os vínculos com casos antes de converter.',
+          acao: 'Confirmar conversão',
+          cancelar: 'Manter conta',
+        },
+        controlador.signal,
+      );
+      if (!confirmado || controlador.signal.aborted) return;
+      definirEnviando(true);
+      definirAviso('Convertendo…');
+      await aoConverter();
+    } catch (erro: unknown) {
+      if (!controlador.signal.aborted) {
         const codigo = codigoDe(erro);
         definirAviso(
           codigo === 'conflito' || codigo === 'conflito_idempotencia'
@@ -74,152 +92,112 @@ function ConverterConta({
               ? 'Sua conta não pode converter contas.'
               : 'Não foi possível converter agora. Tente de novo.',
         );
-      })
-      .finally(() => {
-        enviandoRef.current = false;
-        definirEnviando(false);
-      });
-  };
+      }
+    } finally {
+      operacao.current = null;
+      if (!controlador.signal.aborted) definirEnviando(false);
+    }
+  }
+
   return (
-    <div className="grid gap-2 rounded-campo bg-superficie-2 p-3">
-      <p id={`${id}-texto`} className="m-0 text-(length:--texto-1) text-texto-suave">
-        {confirmando
-          ? 'Ao converter, a pessoa deixa de ver casos, Diário, Anamnese, Plano, Saúde, Meu turno e Tarefas, passa a ver o financeiro de todos os casos e precisa entrar de novo. Os vínculos de caso precisam estar revogados.'
-          : 'Esta conta é de profissional com a marca do financeiro. Para separar dinheiro de prontuário, converta-a em conta do Financeiro (contas criadas em Acessos não são convertidas; nesse caso, convide uma conta nova com o perfil Financeiro).'}
-      </p>
-      <div className="flex flex-wrap items-center gap-3">
-        {confirmando ? (
-          <>
-            <Botao
-              peso="principal"
-              disabled={enviando}
-              aria-describedby={`${id}-texto`}
-              aoAtivar={converter}
-            >
-              Confirmar conversão
-            </Botao>
-            <Botao peso="discreto" disabled={enviando} aoAtivar={() => definirConfirmando(false)}>
-              Cancelar
-            </Botao>
-          </>
-        ) : (
-          <Botao peso="secundario" aoAtivar={() => definirConfirmando(true)}>
-            Converter em conta do Financeiro
-          </Botao>
-        )}
-        <output className="m-0 block text-(length:--texto-1) text-texto-suave" aria-live="polite">
-          {aviso}
-        </output>
-      </div>
+    <div className="grid justify-items-start gap-1 text-meta text-texto-suave">
+      <p className="m-0">A conversão separa o financeiro do prontuário.</p>
+      <Botao peso="discreto" disabled={enviando} aoAtivar={() => void converter()}>
+        Converter em conta do Financeiro
+      </Botao>
+      <output className={aviso ? 'm-0 block' : 'sr-only'} aria-live="polite">
+        {aviso}
+      </output>
     </div>
   );
 }
 
 function LinhaConcessao({
   item,
+  bloqueado,
   aoGravar,
+  aoConferir,
   aoConverter,
 }: {
   item: ConcessaoFinanceira;
-  aoGravar: (habilitado: boolean) => Promise<void>;
+  bloqueado: boolean;
+  aoGravar: (alteracao: AlteracaoPermissao) => Promise<void>;
+  aoConferir: () => Promise<ConcessaoFinanceira | undefined>;
   aoConverter: () => Promise<void>;
 }) {
-  const [aviso, definirAviso] = useState('');
-  const [enviando, marcarEnviando] = useState(false);
-  const enviandoRef = useRef(false);
-  const caixaRef = useRef<HTMLInputElement | null>(null);
-
-  const identificador = `financeiro-concessao-${item.concessao_id}`;
-  // Marcar exige profissional com acesso ativo; desmarcar continua possível sempre, para
-  // que REVOGAR a audiência financeira nunca fique travado. O banco aplica a mesma regra.
+  const pessoa = item.nome ?? item.email;
+  // Continua possível revogar a marca existente mesmo para uma conta sem acesso ativo.
   const podeMarcar = item.estado === 'vinculada' && item.perfil === 'profissional';
-  const desligada = !podeMarcar && !item.habilitado;
-  const ajuda =
-    item.perfil === 'administrador'
-      ? 'Administrador já vê o financeiro pelo próprio perfil.'
-      : item.perfil === 'financeiro'
-        ? 'Conta do Financeiro: vê o financeiro de todos os casos pelo próprio perfil, sem acesso clínico.'
-        : podeMarcar
-          ? ''
-          : 'Só quem tem acesso ativo pode ser marcado.';
-
-  function enviar(evento: FormEvent<HTMLFormElement>) {
-    evento.preventDefault();
-    // Reentrância, e só. A autorização é do servidor e do banco; repeti-la aqui daria a
-    // impressão de que a tela decide, e ela não decide.
-    if (enviandoRef.current) return;
-    const marcado = caixaRef.current?.checked ?? item.habilitado;
-    if (marcado === item.habilitado) {
-      definirAviso('Nada mudou nesta linha.');
-      return;
-    }
-    enviandoRef.current = true;
-    marcarEnviando(true);
-    definirAviso('Salvando…');
-    void aoGravar(marcado)
-      .then(() => definirAviso('Salvo.'))
-      .catch((erro: unknown) => {
-        const codigo = codigoDe(erro);
-        definirAviso(
-          codigo === 'conflito' || codigo === 'conflito_idempotencia'
-            ? 'Não foi possível aplicar esta marca. Recarregue e confira o acesso da pessoa.'
-            : codigo === 'sem_permissao'
-              ? 'Sua conta não pode alterar quem vê o financeiro.'
-              : 'Não foi possível salvar. Tente de novo.',
-        );
-        // A marca volta ao que o servidor confirmou: deixar a caixa no estado recusado
-        // afirmaria uma concessão que não existe.
-        if (caixaRef.current) caixaRef.current.checked = item.habilitado;
-      })
-      .finally(() => {
-        enviandoRef.current = false;
-        marcarEnviando(false);
-      });
-  }
-
   return (
-    <form
-      onSubmit={enviar}
-      noValidate
-      // `.administracao-conteudo form` (camada legado, compartilhada) moldurava cada linha
-      // dentro do cartão da lista: as utilitárias deixam só o filete entre as linhas.
-      className="m-0 grid min-w-0 max-w-none gap-2 rounded-none border-0 border-t border-borda bg-transparent px-4 py-4 first:border-t-0"
-    >
-      <p className="m-0 wrap-anywhere text-(length:--texto-2) font-semibold">
-        {`${item.email} — ${PERFIS[item.perfil]} — ${ESTADOS[item.estado]}`}
-      </p>
-      {ajuda ? (
-        <p id={`${identificador}-ajuda`} className="m-0 text-(length:--texto-1) text-texto-suave">
-          {ajuda}
-        </p>
-      ) : null}
-      <div className="flex flex-wrap items-center gap-3">
-        <input
-          ref={caixaRef}
-          type="checkbox"
-          id={identificador}
-          defaultChecked={item.habilitado}
-          disabled={desligada || enviando}
-          {...(ajuda ? { 'aria-describedby': `${identificador}-ajuda` } : {})}
-          className="size-5 min-h-0 accent-primaria"
-        />
-        <label htmlFor={identificador} className="m-0 text-(length:--texto-2)">
-          Pode ver o financeiro
-        </label>
-        <Botao peso="principal" tipo="submit" disabled={desligada || enviando}>
-          Salvar
-        </Botao>
-        <ConfirmacaoGravacao
-          salvo={aviso === 'Salvo.'}
-          className="block text-(length:--texto-1) text-texto-suave"
-        >
-          {aviso}
-        </ConfirmacaoGravacao>
+    <li className="grid min-w-0 items-start gap-x-6 gap-y-2 border-t border-borda px-sistema-4 py-sistema-3 first:border-t-0 sm:grid-cols-[minmax(0,1fr)_minmax(13rem,auto)] lateral:grid-cols-[minmax(0,1fr)_18rem]">
+      <div className="min-w-0">
+        {item.nome ? <p className="m-0 wrap-anywhere text-item font-medium">{item.nome}</p> : null}
+        <p className="m-0 wrap-anywhere text-meta text-texto-suave">{item.email}</p>
+        <div className="mt-1 flex flex-wrap items-center gap-2 text-meta text-texto-suave">
+          <span>{PERFIS[item.perfil]}</span>
+          <MarcaEstado
+            tom={
+              item.estado === 'vinculada'
+                ? 'padrao'
+                : item.estado === 'pendente'
+                  ? 'aguardando'
+                  : 'contorno'
+            }
+          >
+            {ESTADOS[item.estado]}
+          </MarcaEstado>
+        </div>
       </div>
-      {item.perfil === 'profissional' && item.estado === 'vinculada' && item.habilitado ? (
+      {item.perfil === 'administrador' ? (
+        <p className="m-0 text-meta text-texto-suave">Acesso já incluído na função.</p>
+      ) : item.perfil === 'financeiro' ? (
+        <p className="m-0 text-meta text-texto-suave">
+          Conta do Financeiro: vê o financeiro de todos os casos, sem acesso clínico.
+        </p>
+      ) : (
+        <PermissaoAdministrativa
+          id={`financeiro-concessao-${item.concessao_id}`}
+          rotulo="Pode ver o financeiro"
+          pessoa={pessoa}
+          ajuda={
+            podeMarcar
+              ? undefined
+              : item.habilitado
+                ? 'A marca está sem efeito enquanto o acesso não está ativo. Você pode retirá-la.'
+                : 'Só quem tem acesso ativo pode ser marcado.'
+          }
+          habilitado={item.habilitado}
+          versao={item.versao}
+          desabilitado={bloqueado || (!podeMarcar && !item.habilitado)}
+          aoConfirmar={(habilitado) => ({
+            titulo: habilitado
+              ? `Permitir que ${pessoa} veja o financeiro?`
+              : `Retirar o acesso de ${pessoa} ao financeiro?`,
+            detalhe: 'Vale para os casos vinculados a esta conta.',
+            acao: habilitado ? 'Permitir acesso' : 'Retirar acesso',
+            cancelar: 'Cancelar',
+          })}
+          aoGravar={aoGravar}
+          aoConferir={aoConferir}
+          mensagemDeErro={(erro) => {
+            const codigo = codigoDe(erro);
+            if (
+              codigo === 'conflito' ||
+              codigo === 'conflito_versao' ||
+              codigo === 'conflito_idempotencia'
+            ) {
+              return 'A permissão mudou. Recarregue e confira o acesso da pessoa.';
+            }
+            if (codigo === 'sem_permissao')
+              return 'Sua conta não pode alterar quem vê o financeiro.';
+            return 'Não foi possível salvar. Tente de novo.';
+          }}
+        />
+      )}
+      {podeMarcar && item.habilitado ? (
         <ConverterConta item={item} aoConverter={aoConverter} />
       ) : null}
-    </form>
+    </li>
   );
 }
 
@@ -228,6 +206,8 @@ export function TelaFinanceiroConcessao({ servico }: { servico: ServicoFinanceir
   const [status, definirStatus] = useState('Carregando equipe…');
   const [carregando, definirCarregando] = useState(true);
   const [recusada, definirRecusada] = useState(false);
+  const servicoAtual = useRef(servico);
+  servicoAtual.current = servico;
 
   const carregar = useCallback(
     async (mensagemInicial = 'Carregando equipe…'): Promise<void> => {
@@ -236,7 +216,13 @@ export function TelaFinanceiroConcessao({ servico }: { servico: ServicoFinanceir
       try {
         const lidos = await servico.listarConcessoes();
         definirRecusada(false);
-        definirItens(lidos);
+        definirItens((anteriores) => {
+          const porId = new Map(anteriores.map((item) => [item.concessao_id, item]));
+          return lidos.map((item) => {
+            const atual = porId.get(item.concessao_id);
+            return atual && atual.versao > item.versao ? atual : item;
+          });
+        });
         const marcados = lidos.filter((item) => item.habilitado).length;
         const contas = lidos.filter(
           (item) => item.perfil === 'financeiro' && item.estado === 'vinculada',
@@ -268,16 +254,24 @@ export function TelaFinanceiroConcessao({ servico }: { servico: ServicoFinanceir
   }, [carregar]);
 
   const gravar = useCallback(
-    async (item: ConcessaoFinanceira, habilitado: boolean) => {
-      await servico.gravarConcessao(
-        { concessao_id: item.concessao_id, habilitado, versao_esperada: item.versao },
-        crypto.randomUUID(),
+    async (item: ConcessaoFinanceira, { habilitado, versao, chave }: AlteracaoPermissao) => {
+      const salvo = await servico.gravarConcessao(
+        { concessao_id: item.concessao_id, habilitado, versao_esperada: versao },
+        chave,
       );
-      // A leitura seguinte é um novo pedido ao servidor, não um estado local otimista: a
-      // marca que a tela mostra tem de ser a que o banco guardou.
-      await carregar('Marca do financeiro atualizada.');
+      if (salvo.concessao_id !== item.concessao_id || salvo.habilitado !== habilitado) {
+        throw new Error('Resposta não confirmou a permissão solicitada.');
+      }
+      definirItens((anteriores) =>
+        anteriores.map((atual) =>
+          atual.concessao_id === salvo.concessao_id && atual.versao <= salvo.versao
+            ? { ...atual, ...salvo }
+            : atual,
+        ),
+      );
+      definirStatus('');
     },
-    [servico, carregar],
+    [servico],
   );
 
   const converter = useCallback(
@@ -288,18 +282,36 @@ export function TelaFinanceiroConcessao({ servico }: { servico: ServicoFinanceir
     [servico, carregar],
   );
 
+  async function conferir(concessaoId: string) {
+    const atual = (await servico.listarConcessoes()).find(
+      (item) => item.concessao_id === concessaoId,
+    );
+    if (servicoAtual.current !== servico || !atual) return undefined;
+    definirItens((anteriores) =>
+      anteriores.map((item) =>
+        item.concessao_id === atual.concessao_id && item.versao <= atual.versao ? atual : item,
+      ),
+    );
+    definirStatus('');
+    return atual;
+  }
+
   return (
     <section className="grid gap-5">
       <header className="grid gap-2">
-        <h2 className="m-0 font-serifada text-(length:--texto-5) font-semibold leading-[1.2]">
+        <h2 className="m-0 font-serifada text-pagina font-medium lateral:text-pagina-desktop">
           Quem vê o financeiro
         </h2>
-        <p className="m-0 max-w-[68ch] text-texto-suave">
-          A conta do Financeiro vê e lança o financeiro de todos os casos, sem acesso clínico; para
-          criar uma, convide com o perfil Financeiro em Equipe. Contas de profissional marcadas aqui
-          continuam funcionando como antes, presas aos casos vinculados, até você convertê-las.
-          Administrador já vê o financeiro pelo próprio perfil.
-        </p>
+        <div className="flex max-w-[62ch] items-center gap-1">
+          <p className="m-0 min-w-0 text-texto-suave">
+            Escolha quem pode ver o financeiro dos casos em que atua.
+          </p>
+          <DicaContextual
+            dica="perfilConvite"
+            rotulo="quem vê o financeiro"
+            texto="A conta do Financeiro vê e lança o financeiro de todos os casos, sem acesso clínico. Para criar uma, convide com o perfil Financeiro em Equipe. Administrador já vê pelo perfil."
+          />
+        </div>
         <output className="m-0 text-(length:--texto-1) text-texto-suave block" aria-live="polite">
           {status}
         </output>
@@ -307,18 +319,21 @@ export function TelaFinanceiroConcessao({ servico }: { servico: ServicoFinanceir
 
       <Esqueleto ocupado={carregando}>
         {itens.length ? (
-          <div className="overflow-hidden rounded-cartao border border-borda bg-superficie">
+          <ul
+            aria-label="Pessoas e acesso ao financeiro"
+            className="m-0 list-none rounded-cartao border border-borda bg-superficie p-0"
+          >
             {itens.map((item) => (
-              // A chave carrega versão e marca: quando o servidor confirma a gravação, a
-              // linha é outra, e a caixa não controlada nasce de novo com o valor lido.
               <LinhaConcessao
-                key={`${item.concessao_id}:${String(item.versao)}:${String(item.habilitado)}`}
+                key={item.concessao_id}
                 item={item}
-                aoGravar={(habilitado) => gravar(item, habilitado)}
+                bloqueado={carregando}
+                aoGravar={(alteracao) => gravar(item, alteracao)}
+                aoConferir={() => conferir(item.concessao_id)}
                 aoConverter={() => converter(item)}
               />
             ))}
-          </div>
+          </ul>
         ) : null}
         {!carregando && !recusada && itens.length === 0 ? (
           <EstadoVazio titulo="Nenhuma pessoa com acesso cadastrado." />

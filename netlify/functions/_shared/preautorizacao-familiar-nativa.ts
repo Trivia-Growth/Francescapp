@@ -14,7 +14,13 @@ type Autorizacao =
   | { estado: 'nao_autenticado' | 'sem_permissao' | 'servico_indisponivel' };
 type Comando =
   | { operacao: 'listar'; paciente_id: string }
-  | { operacao: 'cancelar'; convite_id: string; motivo_cifrado: unknown };
+  | {
+      operacao: 'cancelar';
+      convite_id: string;
+      acesso_id: string;
+      motivo: string;
+      motivo_cifrado: unknown;
+    };
 
 /** Operação administrativa de pré-autorização familiar, server-only.
  * A listagem é leitura e vai direto à RPC, que confere a sessão administrativa no
@@ -95,18 +101,24 @@ export async function operarPreautorizacaoFamiliarNativa(
     }
 
     const chave = chaveIdempotenciaSchema.safeParse(request.headers.get('x-chave-idempotencia'));
-    if (!chave.success || !uuidSchema.safeParse(comando.convite_id).success)
+    if (
+      !chave.success ||
+      !uuidSchema.safeParse(comando.convite_id).success ||
+      !uuidSchema.safeParse(comando.acesso_id).success
+    )
       return erro('entrada_invalida');
     const digest = await portas.idempotencia.calcularDigestIdempotencia(
       portas.atestador.canonicalizar({
         convite_id: comando.convite_id,
-        motivo_cifrado: comando.motivo_cifrado,
+        acesso_id: comando.acesso_id,
+        motivo: comando.motivo,
       }),
     );
     if (!/^[A-Za-z0-9_-]{43}$/.test(digest)) throw new Error();
     const entrada: Record<string, unknown> = {
       request_id: requestId,
       convite_id: comando.convite_id,
+      acesso_id: comando.acesso_id,
       motivo_cifrado: comando.motivo_cifrado,
       chave_idempotencia: chave.data,
       digest_idempotencia: digest,

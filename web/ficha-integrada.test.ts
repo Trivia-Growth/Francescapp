@@ -160,9 +160,8 @@ it('reabre na mesma seção ao recarregar, revalidando a sessão antes de mostra
   const caminhos = preparar('profissional', []);
   await montarCascaParaTeste();
   await vi.waitFor(() => expect(el('ficha-view').hidden).toBe(false));
-  // Anamnese fica em "Mais seções" (destinos primários de 3.1): o destaque de quem está
-  // ativa ali usa "aria-current", não "aria-selected" (reservado à tablist).
-  expect(el('ficha-aba-anamnese').getAttribute('aria-current')).toBe('true');
+  // Anamnese é aba fixa (14/12/2026): a ativa marca "aria-selected" na tablist.
+  expect(el('ficha-aba-anamnese').getAttribute('aria-selected')).toBe('true');
   expect(document.querySelector('#ficha-mais-secoes')?.hasAttribute('open')).toBe(false);
   expect(el('ficha-title').textContent).toBe('Helena Souza');
   await vi.waitFor(() => expect(caminhos).toContain(`/api/pacientes/${A}/anamnese`));
@@ -216,6 +215,7 @@ it.each([
     capacidades: [],
     primarias: [
       'Visão do caso',
+      'Anamnese',
       'Diário',
       'Plano de cuidado',
       'Pendências',
@@ -225,7 +225,6 @@ it.each([
       'Meu turno',
     ],
     secundarias: [
-      'Anamnese',
       'Saúde',
       'Plano de crise',
       'Escala de turnos',
@@ -240,6 +239,7 @@ it.each([
     capacidades: ['administrar_cadastro', 'administrar_concessoes'],
     primarias: [
       'Visão do caso',
+      'Anamnese',
       'Diário',
       'Plano de cuidado',
       'Pendências',
@@ -248,13 +248,12 @@ it.each([
       'Linha do tempo',
     ],
     secundarias: [
-      'Anamnese',
       'Saúde',
       'Plano de crise',
       'Execução e relatórios',
       'Escala de turnos',
       'Cadastro',
-      'Gestão do caso',
+      'Complexidade e responsável',
       'Equipe com acesso',
       'Exportação',
       'Acesso da família',
@@ -280,6 +279,17 @@ it.each([
         .map((aba) => aba.textContent)
         .sort(),
     ).toEqual([...secundarias].sort());
+    if (perfil === 'administrador') {
+      const mais = document.querySelector('#ficha-mais-secoes');
+      if (!(mais instanceof HTMLDetailsElement)) throw new Error('Menu Mais ausente');
+      mais.open = true;
+      within(mais).getByRole('button', { name: 'Complexidade e responsável' }).click();
+      await vi.waitFor(() =>
+        expect(mais.querySelector('summary')?.textContent).toBe(
+          'Mais · Complexidade e responsável',
+        ),
+      );
+    }
   },
 );
 

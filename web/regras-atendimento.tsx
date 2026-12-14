@@ -7,6 +7,7 @@ import { Superficie } from './componentes/ui/superficie.js';
 import { MolduraTela } from './telas/moldura-tela.js';
 import { pedirReaberturaDoTour, useTourDisponivel } from './tour-estado.js';
 import { ROTA_INSTALACAO } from './instalacao.js';
+import { ManualDeUso } from './manual-uso.js';
 
 const formatadorData = new Intl.DateTimeFormat('pt-BR', {
   dateStyle: 'long',
@@ -143,6 +144,7 @@ export function TelaRegrasAtendimento({
       }
       status={tela.status}
       ocupado={tela.carregando}
+      antes={<ManualDeUso />}
     >
       <AcolhimentoInstitucional
         itens={acolhimento}

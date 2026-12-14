@@ -19,7 +19,29 @@ export const criarConviteFamiliarSchema = z
   })
   .strict();
 
-export const reenviarConviteFamiliarSchema = z.object({ convite_id: uuidSchema }).strict();
+export const reenviarConviteFamiliarSchema = z.strictObject({
+  reenviar: z.literal(true),
+  convite_id: uuidSchema,
+  tentativa_id: uuidSchema,
+});
+
+export const envioConviteFamiliarSchema = z.enum(['enviado', 'falha', 'resultado_incerto']);
+export const resultadoEnvioConviteFamiliarSchema = z.strictObject({
+  convite_id: uuidSchema,
+  envio: envioConviteFamiliarSchema,
+});
+export const conviteAdministrativoFamiliarSchema = z.strictObject({
+  convite_id: uuidSchema,
+  estado: z.enum(['pendente', 'enviado', 'falha', 'ativado']),
+  email: emailSchema,
+  envio_em_andamento: z.boolean(),
+  reenvio_disponivel: z.boolean(),
+  acesso_preautorizado_id: uuidSchema.nullable(),
+  acesso_revogado_em: z.string().nullable(),
+});
+export const listaConvitesAdministrativosFamiliarSchema = z.strictObject({
+  itens: z.array(conviteAdministrativoFamiliarSchema),
+});
 
 export const estadoConviteFamiliarSchema = z.enum(['pendente', 'enviado', 'falha', 'ativado']);
 export const ativarConviteFamiliarSchema = z
@@ -30,6 +52,49 @@ export const ativarConviteFamiliarSchema = z
     senha: z.string().min(1).max(1024),
   })
   .strict();
+// GoTrue gera o hexadecimal de SHA-224. Preserva também o formato de 64 do contrato preparado.
+export const tokenHashConviteFamiliarSchema = z.string().regex(/^(?:[a-f0-9]{56}|[a-f0-9]{64})$/);
+
+/** Prova de tentativa. O token Auth fica dentro do ticket cifrado. */
+const identidadeDaTentativaFamiliar = z.strictObject({
+  convite_id: uuidSchema,
+  tentativa_id: uuidSchema,
+  usuario_id: uuidSchema,
+  expira_em: z.iso.datetime(),
+});
+const entradaFamiliarSchema = z.enum(['familiar', 'interno']);
+export const dadosProvaConviteFamiliarSchema = z.discriminatedUnion('modo', [
+  identidadeDaTentativaFamiliar.extend({
+    modo: z.literal('nova'),
+    token_hash: tokenHashConviteFamiliarSchema,
+    token_tipo: z.enum(['invite', 'recovery']),
+  }),
+  identidadeDaTentativaFamiliar.extend({
+    modo: z.literal('existente'),
+    entrada: entradaFamiliarSchema,
+  }),
+]);
+export const provaConviteFamiliarSchema = z.strictObject({
+  convite_id: uuidSchema,
+  modo: z.enum(['nova', 'existente']),
+  entrada: entradaFamiliarSchema.optional(),
+  selo: campoCifradoSchema,
+});
+export type DadosProvaConviteFamiliar = z.infer<typeof dadosProvaConviteFamiliarSchema>;
+export type ProvaConviteFamiliar = z.infer<typeof provaConviteFamiliarSchema>;
+
+export const ativarTentativaFamiliarSchema = z
+  .strictObject({
+    prova: provaConviteFamiliarSchema,
+    senha: z.string().min(6).max(1024),
+  })
+  .refine(({ prova }) => prova.modo === 'nova');
+
+export const destinoConviteFamiliarSchema = z.strictObject({
+  paciente_id: uuidSchema,
+  entrada: z.enum(['familiar', 'interno']),
+});
+
 export const resultadoAtivacaoFamiliarSchema = z
   .object({ ok: z.literal(true), usuario_id: uuidSchema })
   .strict();
@@ -45,6 +110,8 @@ export const preautorizacaoFamiliarSchema = z
     paciente_id: uuidSchema,
     estado: z.enum(['pendente', 'enviado', 'falha', 'ativado']),
     email: campoCifradoSchema,
+    envio_em_andamento: z.boolean().optional(),
+    reenvio_disponivel: z.boolean().optional(),
     criado_em: z.string().min(1),
     acesso_preautorizado_id: uuidSchema.nullable(),
     acesso_autorizado_em: z.string().min(1).nullable(),
@@ -108,8 +175,20 @@ export const metodoConcessaoSchema = z.literal('google_workspace');
 export const estadoConcessaoSchema = z.enum(['pendente', 'vinculada', 'revogada']);
 export type EstadoConcessao = z.infer<typeof estadoConcessaoSchema>;
 
+/** Nome da pessoa convidada para a equipe (M1b, decisão do dono de 13/12/2026): obrigatório no
+ * convite novo. Caractere de controle ou de formatação (inclusive tab e quebra de linha) é
+ * recusado; só os espaços são normalizados (bordas e repetidos). É o nome que a pessoa usa;
+ * nunca é derivado do e-mail. */
+export const nomePessoaEquipeSchema = z
+  .string()
+  .max(400)
+  .regex(/^[^\p{Cc}\p{Cf}]*$/u)
+  .transform((valor) => valor.replace(/\p{Zs}+/gu, ' ').trim())
+  .pipe(z.string().min(2).max(120));
+
 export const criarConcessaoEquipeSchema = z
   .object({
+    nome: nomePessoaEquipeSchema,
     email: emailSchema,
     perfil: perfilSchema.exclude(['familia']),
     metodo: metodoConcessaoSchema,

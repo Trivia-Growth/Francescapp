@@ -1,4 +1,8 @@
 import {
+  type ProvaConviteFamiliar,
+  provaConviteFamiliarSchema,
+} from '../packages/contracts/src/identidade.ts';
+import {
   faixaEtariaAnamneseSchema,
   type FaixaEtariaAnamnese,
 } from '../packages/contracts/src/anamnese.js';
@@ -143,6 +147,13 @@ import {
 } from '../packages/contracts/src/etapas-caso.js';
 import { mensagensErro, statusErroHttp } from '../packages/contracts/src/erros.js';
 import {
+  caminhosFotoPerfil,
+  fotoPerfilSchema,
+  gravarFotoPerfilSchema,
+  type AlvoFotoPerfil,
+  type GravarFotoPerfil,
+} from '../packages/contracts/src/foto-perfil.ts';
+import {
   renovacaoAcessoSchema,
   sessaoNativaSchema,
   entrarTecnicoSchema,
@@ -272,7 +283,19 @@ export function semRespostaDaRede(erro: unknown): boolean {
   return erro instanceof FalhaApi && erro.semResposta;
 }
 
+const lerFoto = { metodo: 'GET', entrada: z.object({}).strict(), saida: fotoPerfilSchema } as const;
+const gravarFoto = {
+  metodo: 'PUT',
+  entrada: gravarFotoPerfilSchema,
+  saida: fotoPerfilSchema,
+} as const;
 const rotas = {
+  lerFotoPropria: { ...lerFoto, caminho: caminhosFotoPerfil.propria },
+  lerFotoEquipe: { ...lerFoto, caminho: caminhosFotoPerfil.equipe },
+  lerFotoPaciente: { ...lerFoto, caminho: caminhosFotoPerfil.paciente },
+  gravarFotoPropria: { ...gravarFoto, caminho: caminhosFotoPerfil.propria },
+  gravarFotoEquipe: { ...gravarFoto, caminho: caminhosFotoPerfil.equipe },
+  gravarFotoPaciente: { ...gravarFoto, caminho: caminhosFotoPerfil.paciente },
   registrarContatoCoordenacao: {
     metodo: 'POST',
     caminho: caminhoContatoCoordenacao,
@@ -407,7 +430,7 @@ const rotas = {
   entrarInterno: {
     metodo: 'POST',
     caminho: '/api/auth/interno',
-    entrada: entrarInternoSchema,
+    entrada: entrarInternoSchema.extend({ convite: provaConviteFamiliarSchema.optional() }),
     saida: sessaoNativaSchema,
   },
   entrarTecnico: {
@@ -419,7 +442,7 @@ const rotas = {
   entrarFamiliar: {
     metodo: 'POST',
     caminho: '/api/auth/familiar',
-    entrada: entrarFamiliarSchema,
+    entrada: entrarFamiliarSchema.extend({ convite: provaConviteFamiliarSchema.optional() }),
     saida: sessaoNativaSchema,
   },
   sessaoFamiliar: {
@@ -1157,6 +1180,8 @@ export class ClienteFFCM {
     if (/\/:[a-z_]+/.test(caminho)) throw new FalhaApi('entrada_invalida', 422);
     const url = new URL(caminho, window.location.origin);
     const headers = new Headers({ Accept: 'application/json' });
+    if (rota === 'consultarAvisosFamilia' || rota === 'marcarAvisoFamilia')
+      headers.set('x-ffcm-avisos-plano', '1');
     if (opcoes.protegido) {
       if (!sessionId || (this.#saindo && !opcoes.encerramento))
         throw new FalhaApi('nao_autenticado', 401);
@@ -1400,18 +1425,30 @@ export class ClienteFFCM {
     return this.#entrar(email, senha, 'tecnica');
   }
 
-  async entrarInterno(email: string, senha: string): Promise<Dados<'sessaoAtual'>> {
-    return this.#entrar(email, senha, 'interno');
+  async entrarInterno(
+    email: string,
+    senha: string,
+    convite?: ProvaConviteFamiliar,
+    confirmarCaso?: (pacienteId: string) => void,
+  ): Promise<Dados<'sessaoAtual'>> {
+    return this.#entrar(email, senha, 'interno', convite, confirmarCaso);
   }
 
-  async entrarFamiliar(email: string, senha: string): Promise<Dados<'sessaoFamiliar'>> {
-    return this.#entrar(email, senha, 'familiar');
+  async entrarFamiliar(
+    email: string,
+    senha: string,
+    convite?: ProvaConviteFamiliar,
+    confirmarCaso?: (pacienteId: string) => void,
+  ): Promise<Dados<'sessaoFamiliar'>> {
+    return this.#entrar(email, senha, 'familiar', convite, confirmarCaso);
   }
 
   async #entrar(
     email: string,
     senha: string,
     modo: 'tecnica' | 'familiar' | 'interno',
+    convite?: ProvaConviteFamiliar,
+    confirmarCaso?: (pacienteId: string) => void,
   ): Promise<Dados<'sessaoAtual'>> {
     const tentativa = ++this.#tentativaEntrada;
     this.limpar();
@@ -1437,19 +1474,29 @@ export class ClienteFFCM {
             : 'fluxo-familiar';
       sessionStorage.setItem(chaveFluxo, fluxo);
       if (sessionStorage.getItem(chaveFluxo) !== fluxo) throw new Error();
+      let casoDoConvite: string | null = null;
       const entrada = await this.#enviar(
         modo === 'interno'
           ? 'entrarInterno'
           : modo === 'tecnica'
             ? 'entrarTecnico'
             : 'entrarFamiliar',
-        { email, senha },
-        { fluxoEntrada: fluxo },
+        { email, senha, ...(convite ? { convite } : {}) },
+        {
+          fluxoEntrada: fluxo,
+          aoLerMetadados: (cabecalhos) => {
+            casoDoConvite = cabecalhos.get('x-ffcm-caso-convite');
+          },
+        },
       );
       sessionStorage.setItem('modo-acesso', modo);
       this.#familiaConta = entrada.usuario.perfil === 'familia';
       // Consulta independente confirma concessão e perfil atuais; não confia só no login.
-      return await this.#consultarSessao(entrada, modo === 'familiar');
+      const sessaoConfirmada = await this.#consultarSessao(entrada, modo === 'familiar');
+      const destino = uuidSchema.safeParse(casoDoConvite);
+      if (convite && sessaoConfirmada.usuario.perfil === 'familia' && destino.success)
+        confirmarCaso?.(destino.data);
+      return sessaoConfirmada;
     } catch (erro) {
       try {
         if (tentativa === this.#tentativaEntrada) {
@@ -1833,6 +1880,53 @@ export class ClienteFFCM {
 
   consultarRetratoEquipe(pacienteId: string, sinal: AbortSignal) {
     return this.#enviar('consultarRetratoEquipe', {}, { protegido: true, pacienteId, sinal });
+  }
+
+  servicoFotoPerfil(alvo: AlvoFotoPerfil) {
+    const inicial = this.identidadeAtual();
+    const conferir = () => {
+      const atual = this.identidadeAtual();
+      if (
+        !inicial ||
+        !atual ||
+        inicial.usuario_id !== atual.usuario_id ||
+        inicial.session_id !== atual.session_id
+      )
+        throw new FalhaApi('nao_autenticado', 401);
+    };
+    const parametros =
+      alvo.escopo === 'paciente'
+        ? { pacienteId: alvo.id }
+        : alvo.escopo === 'equipe'
+          ? { parametros: { usuario_id: alvo.id } }
+          : {};
+    const leitura =
+      alvo.escopo === 'paciente'
+        ? 'lerFotoPaciente'
+        : alvo.escopo === 'equipe'
+          ? 'lerFotoEquipe'
+          : 'lerFotoPropria';
+    const escrita =
+      alvo.escopo === 'paciente'
+        ? 'gravarFotoPaciente'
+        : alvo.escopo === 'equipe'
+          ? 'gravarFotoEquipe'
+          : 'gravarFotoPropria';
+    return {
+      ler: async (sinal: AbortSignal) => {
+        conferir();
+        return this.#enviar(leitura, {}, { ...parametros, protegido: true, sinal });
+      },
+      gravar: async (entrada: GravarFotoPerfil, sinal: AbortSignal) => {
+        conferir();
+        return this.#enviar(escrita, entrada, {
+          ...parametros,
+          protegido: true,
+          sinal,
+          chave: entrada.operacao_id,
+        });
+      },
+    };
   }
 
   consultarTelaFicha(pacienteId: string, sinal: AbortSignal) {

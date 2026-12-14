@@ -1,7 +1,7 @@
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { expect, type Page, test } from '@playwright/test';
 import { createServer, type ViteDevServer } from 'vite';
-import { envelope, id } from '../../web/fixtures/comum.js';
+import { envelope } from '../../web/fixtures/comum.js';
 import { responder } from '../../web/fixtures/despachante.js';
 import { PACIENTE_IDS, pacientes, sessaoAdministrador } from '../../web/fixtures/sessao.js';
 import { conferirAxe } from './axe.js';
@@ -37,6 +37,7 @@ const caso = PACIENTE_IDS[0];
 const detalhe = `/api/pacientes/${caso}`;
 const anamnese = `${detalhe}/anamnese`;
 const anterior = 'RegistroFicticioSemEspacos'.repeat(12);
+const secaoVazia = { id: 'Seção registrada sem campos', camposEsperados: [], respostas: [] };
 const secoes = (valor: string, data = '2026-11-18') => [
   {
     id: 'Rotina',
@@ -53,8 +54,24 @@ const secoes = (valor: string, data = '2026-11-18') => [
   },
 ];
 
-async function preparar(pagina: Page, familia = false) {
-  const modo = familia ? 'familiar' : 'tecnica';
+const roteiro = [
+  'Rotina :: Outro assunto',
+  'História clínica :: Acompanhamentos',
+  'adulto | Funcionalidade :: Trabalho',
+  'infantil | Infância :: Brincadeira',
+];
+
+async function preparar(
+  pagina: Page,
+  opcoes: {
+    perfil?: 'familia' | 'administrador';
+    novo?: boolean;
+    composta?: boolean;
+    guia?: boolean;
+  } = {},
+) {
+  const modo = opcoes.perfil === 'familia' ? 'familiar' : 'tecnica';
+  const perfil = opcoes.perfil ?? 'profissional';
   await pagina.addInitScript(
     ({ id, modo }) => {
       sessionStorage.setItem('modo-acesso', modo);
@@ -67,6 +84,32 @@ async function preparar(pagina: Page, familia = false) {
     { id: sessaoAdministrador.session_id, modo },
   );
   const consultas: string[] = [];
+  const dadosAtuais = opcoes.novo
+    ? null
+    : {
+        versao: 2,
+        secoes: [
+          ...secoes('Leitura em conjunto.'),
+          ...(opcoes.composta
+            ? [
+                secaoVazia,
+                {
+                  id: 'Seção personalizada',
+                  camposEsperados: ['Acordo da equipe'],
+                  respostas: [
+                    {
+                      campo: 'Acordo da equipe',
+                      estado: 'informado',
+                      valor: 'Rascunho original fictício',
+                      fonte: 'Equipe fictícia',
+                      data: '2026-11-18',
+                    },
+                  ],
+                },
+              ]
+            : []),
+        ],
+      };
   await pagina.route('**/*', (rota) => {
     const req = rota.request();
     const { origin, pathname } = new URL(req.url());
@@ -77,7 +120,11 @@ async function preparar(pagina: Page, familia = false) {
       return rota.fulfill({
         json: envelope({
           ...sessaoAdministrador,
-          usuario: { ...sessaoAdministrador.usuario, perfil: familia ? 'familia' : 'profissional' },
+          usuario: {
+            ...sessaoAdministrador.usuario,
+            perfil,
+            ...(opcoes.guia ? { funcao: 'case_manager' } : {}),
+          },
           capacidades: [],
         }),
       });
@@ -86,16 +133,31 @@ async function preparar(pagina: Page, familia = false) {
         json: envelope({ ...pacientes.itens[0], data_nascimento: null, contatos: [] }),
       });
     if (pathname === '/api/familiar/pacientes') return rota.fulfill({ json: envelope(pacientes) });
+    if (pathname === '/api/meus-casos')
+      return rota.fulfill({
+        json: envelope({
+          motivos_disponiveis: false,
+          revisao_disponivel: false,
+          casos: [{ paciente_id: caso, paciente_nome: 'Pessoa fictícia', papel: 'titular' }],
+        }),
+      });
+    if (pathname === `${detalhe}/vinculo`)
+      return rota.fulfill({ json: envelope({ paciente_id: caso }) });
+    if (pathname === `/api/anamnese/pre-anamnese/${caso}`)
+      return rota.fulfill({ json: envelope({ links: [] }) });
     if (pathname === '/api/anamnese/historico/disponibilidade')
       return rota.fulfill({
-        json: envelope({ disponivel: true, roteiro: ['Rotina :: Outro assunto'] }),
+        json: envelope({ disponivel: true, roteiro }),
       });
     if (pathname === anamnese)
       return rota.fulfill({
-        json:
-          req.method() === 'PATCH'
-            ? envelope({ versao: 3, secoes: secoes('Leitura em conjunto.', '2026-11-19') })
-            : envelope({ versao: 2, secoes: secoes('Leitura em conjunto.') }),
+        headers:
+          perfil === 'administrador'
+            ? { 'x-ffcm-anamnese-edicao': 'false' }
+            : { 'x-ffcm-anamnese-faixa': 'adulto' },
+        json: envelope(
+          req.method() === 'PATCH' ? { versao: 3, secoes: req.postDataJSON().secoes } : dadosAtuais,
+        ),
       });
     if (pathname === `${anamnese}/historico`)
       return rota.fulfill({
@@ -106,17 +168,23 @@ async function preparar(pagina: Page, familia = false) {
       ? rota.fulfill({ json })
       : rota.fulfill({ status: 404, json: { codigo: 'nao_encontrado' } });
   });
-  await pagina.goto(`${origem}/#paciente/${caso}/anamnese`);
+  await pagina.goto(
+    `${origem}/#paciente/${caso}/${opcoes.guia ? 'cadastro-guiado/historia' : 'anamnese'}`,
+  );
   return consultas;
 }
 
 test('Anamnese conserva histórico integral, fonte e data no envio a 320 px', async ({ page }) => {
   await preparar(page);
   const painel = page.locator('[data-secao=anamnese]');
+  await painel
+    .locator('summary')
+    .filter({ hasText: /^Rotina$/ })
+    .click();
   const titulo = 'Rotina — Atividade preferida';
   const grupo = painel.getByRole('group', { name: titulo, exact: true });
   await expect(grupo).toBeVisible();
-  const tituloVisivel = grupo.getByText(titulo, { exact: true }).and(grupo.locator('p, span'));
+  const tituloVisivel = grupo.getByText('Atividade preferida', { exact: true });
   const alinhamento = await tituloVisivel.evaluate((no) => {
     const cartao = no.closest('fieldset');
     if (!cartao) throw new Error('Título sem grupo de campos.');
@@ -128,7 +196,7 @@ test('Anamnese conserva histórico integral, fonte e data no envio a 320 px', as
   expect(alinhamento.inicio, 'título dentro do recuo superior do cartão').toBeGreaterThanOrEqual(
     alinhamento.recuo,
   );
-  await expect(painel.getByRole('textbox', { name: 'Fonte' })).toHaveCSS('border-radius', '10px');
+  await expect(painel.getByRole('textbox', { name: 'Fonte' })).toHaveCSS('border-radius', '8px');
   await conferirAlinhamentoDaData(painel.locator('[data-aprimorada=data]'));
   const salvar = painel.getByRole('button', { name: 'Salvar anamnese', exact: true });
   expect(await salvar.evaluate((no) => no.getBoundingClientRect().height)).toBeGreaterThanOrEqual(
@@ -169,7 +237,7 @@ test('Anamnese conserva histórico integral, fonte e data no envio a 320 px', as
 test('Família não abre a Anamnese interna nem consulta histórico por link direto', async ({
   page,
 }) => {
-  const consultas = await preparar(page, true);
+  const consultas = await preparar(page, { perfil: 'familia' });
   const ficha = page.locator('#ficha-view');
   await expect(ficha.getByRole('tab', { name: 'Dados da pessoa acompanhada' })).toHaveAttribute(
     'aria-selected',
@@ -177,4 +245,238 @@ test('Família não abre a Anamnese interna nem consulta histórico por link dir
   );
   await expect(ficha.getByRole('heading', { name: 'Anamnese de coordenação' })).toHaveCount(0);
   expect(consultas.some((pedido) => pedido.includes('/anamnese'))).toBe(false);
+});
+
+const capturas = process.env.CAPTURAS_ANAMNESE_57;
+
+test('registra a tela anterior com a mesma fixture preenchida', async ({ page }) => {
+  test.skip(process.env.CAPTURAS_ANTES_ANAMNESE_57 !== '1' || !capturas);
+  for (const largura of [390, 1440]) {
+    await page.setViewportSize({ width: largura, height: largura === 390 ? 844 : 900 });
+    if (largura === 390) await preparar(page, { composta: true });
+    else await page.reload();
+    const painel = page.locator('[data-secao=anamnese]');
+    await expect(painel.getByRole('textbox', { name: 'Resposta' }).first()).toBeVisible();
+    await page.screenshot({ path: join(capturas ?? '', `preenchida-antes-${largura}.png`) });
+  }
+});
+
+test('mantém os controles abertos no passo de história do cadastro', async ({ page }) => {
+  await preparar(page, { guia: true });
+  await expect(
+    page.getByRole('heading', { name: 'Anamnese — Contexto e história clínica' }),
+  ).toBeVisible();
+  const grupo = page.getByRole('combobox', { name: 'Perguntas sugeridas' });
+  await expect(grupo).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Salvar e continuar' })).toBeVisible();
+  await expect(page.locator('form details')).toHaveCount(0);
+  await grupo.click();
+  await expect(
+    page.getByRole('option', { name: 'História clínica — Acompanhamentos' }),
+  ).toBeVisible();
+  await expect(page.getByRole('option', { name: 'Funcionalidade — Trabalho' })).toHaveCount(0);
+});
+
+for (const largura of [390, 1440]) {
+  test.describe(`Anamnese em seções a ${largura} px`, () => {
+    test.use({
+      viewport: { width: largura, height: largura === 390 ? 844 : 900 },
+      hasTouch: largura === 390,
+    });
+
+    async function abrir(secao: ReturnType<Page['locator']>) {
+      if (largura === 390) await secao.tap();
+      else await secao.press('Enter');
+    }
+
+    test('organiza o roteiro de um caso novo sem consultas ou alterações ao abrir', async ({
+      page,
+    }) => {
+      const consultas = await preparar(page, { novo: true });
+      const painel = page.locator('[data-secao=anamnese]');
+      const sessoes = painel.locator('form details');
+      const titulos = sessoes.locator('summary');
+      await expect(titulos).toHaveText(['Rotina', 'História clínica', 'Funcionalidade']);
+      await expect(painel.getByRole('heading', { name: 'Pré-anamnese' })).toBeVisible();
+      await expect(painel.getByText('Nenhuma pergunta registrada ainda.')).toBeVisible();
+      await expect(painel.getByRole('button', { name: 'Adicionar Trabalho' })).toBeHidden();
+      expect(
+        await sessoes
+          .locator('summary')
+          .first()
+          .evaluate((el) => el.getBoundingClientRect().height),
+      ).toBeGreaterThanOrEqual(44);
+      if (capturas)
+        await page.screenshot({ path: join(capturas, `novo-recolhida-${largura}.png`) });
+      const rotaOriginal = page.url();
+      const feitas = consultas.length;
+      await abrir(titulos.nth(0));
+      await abrir(titulos.nth(2));
+      await expect(painel.locator('details[open] summary')).toHaveText([
+        'Rotina',
+        'Funcionalidade',
+      ]);
+      await expect(painel.getByRole('button', { name: 'Adicionar Trabalho' })).toBeVisible();
+      await expect(painel.locator('fieldset')).toHaveCount(0);
+      await expect(painel.getByText(/Seções com pendências/)).toHaveCount(0);
+      expect(consultas).toHaveLength(feitas);
+      expect(page.url()).toBe(rotaOriginal);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(largura);
+      expect((await conferirAxe(page, `Anamnese · caso novo · ${largura} px`)).toleradas).toEqual(
+        [],
+      );
+      await painel.getByRole('button', { name: 'Adicionar Trabalho' }).click();
+      await expect(painel.getByRole('combobox', { name: 'Estado' })).toBeFocused();
+      await expect(painel.getByRole('group', { name: 'Funcionalidade — Trabalho' })).toBeVisible();
+      await expect(painel.getByText('Seções com pendências: Funcionalidade.')).toBeVisible();
+      expect(consultas).toHaveLength(feitas);
+    });
+
+    test('preserva a seção vazia registrada sem criar outra ao abrir', async ({ page }) => {
+      const consultas = await preparar(page, { composta: true });
+      const painel = page.locator('[data-secao=anamnese]');
+      await expect(painel.locator('form details summary')).toHaveText([
+        'Rotina',
+        'História clínica',
+        'Funcionalidade',
+        secaoVazia.id,
+        'Seção personalizada',
+      ]);
+      const registrada = painel.locator('details').filter({
+        has: page.locator('summary').filter({ hasText: secaoVazia.id }),
+      });
+      const vazio = registrada.getByText('Nenhuma pergunta registrada nesta seção.');
+      await expect(registrada.locator('summary')).toBeVisible();
+      await expect(painel.locator('form details[open]')).toHaveCount(0);
+      await expect(vazio).toBeHidden();
+      if (capturas) {
+        await registrada.scrollIntoViewIfNeeded();
+        await page.screenshot({
+          path: join(capturas, `preenchida-recolhida-${largura}.png`),
+          animations: 'disabled',
+        });
+      }
+      const feitas = consultas.length;
+      await abrir(registrada.locator('summary'));
+      await expect(vazio).toBeVisible();
+      await expect(registrada.locator('fieldset')).toHaveCount(0);
+      await expect(painel.getByText(/Seções com pendências/)).toHaveCount(0);
+      if (capturas)
+        await registrada.screenshot({
+          path: join(capturas, `registrada-vazia-${largura}.png`),
+          animations: 'disabled',
+        });
+      await painel.getByRole('textbox', { name: 'Outra seção' }).fill('Seção ainda não adicionada');
+      await expect(
+        painel.locator('summary').filter({ hasText: 'Seção ainda não adicionada' }),
+      ).toHaveCount(0);
+      expect(consultas).toHaveLength(feitas);
+    });
+
+    test('revela erros e grava alterações de duas seções em um PATCH', async ({ page }) => {
+      await preparar(page, { composta: true });
+      const painel = page.locator('[data-secao=anamnese]');
+      const rotina = painel.locator('summary').filter({ hasText: /^Rotina$/ });
+      const personalizada = painel.locator('summary').filter({ hasText: 'Seção personalizada' });
+      await abrir(rotina);
+      await abrir(personalizada);
+      const respostaRotina = painel
+        .getByRole('group', { name: 'Rotina — Atividade preferida' })
+        .getByRole('textbox', { name: 'Resposta' });
+      await respostaRotina.fill('Nova rotina fictícia.');
+      const grupo = painel.getByRole('group', { name: 'Seção personalizada — Acordo da equipe' });
+      const resposta = grupo.getByRole('textbox', { name: 'Resposta' });
+      const fonte = grupo.getByRole('textbox', { name: 'Fonte' });
+      await resposta.fill('Alteração fictícia mantida ao recolher.');
+      await fonte.fill('');
+      await abrir(personalizada);
+      await expect(resposta).toBeHidden();
+      const salvar = painel.getByRole('button', { name: 'Salvar anamnese' });
+      const gravacoes: string[] = [];
+      page.on('request', (req) => {
+        if (req.method() === 'PATCH' && new URL(req.url()).pathname === anamnese)
+          gravacoes.push(req.url());
+      });
+      await salvar.click();
+      await expect(fonte).toBeFocused();
+      await expect(respostaRotina).toHaveValue('Nova rotina fictícia.');
+      await expect(resposta).toHaveValue('Alteração fictícia mantida ao recolher.');
+      expect(gravacoes).toHaveLength(0);
+      await fonte.fill('Fonte fictícia corrigida');
+      if (capturas)
+        await page.screenshot({ path: join(capturas, `preenchida-aberta-${largura}.png`) });
+      await abrir(personalizada);
+      await expect(resposta).toBeHidden();
+      const gravar = page.waitForRequest(
+        (req) => req.method() === 'PATCH' && new URL(req.url()).pathname === anamnese,
+      );
+      await salvar.click();
+      expect((await gravar).postDataJSON()).toMatchObject({
+        versao_esperada: 2,
+        secoes: [
+          ...secoes('Nova rotina fictícia.'),
+          secaoVazia,
+          {
+            id: 'Seção personalizada',
+            camposEsperados: ['Acordo da equipe'],
+            respostas: [
+              {
+                campo: 'Acordo da equipe',
+                estado: 'informado',
+                valor: 'Alteração fictícia mantida ao recolher.',
+                fonte: 'Fonte fictícia corrigida',
+                data: '2026-11-18',
+              },
+            ],
+          },
+        ],
+      });
+      await expect(painel.getByText('Anamnese salva.')).toBeVisible();
+      expect(gravacoes).toHaveLength(1);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(largura);
+    });
+
+    test('mostra somente a leitura administrativa autorizada', async ({ page }) => {
+      await preparar(page, { perfil: 'administrador', composta: true });
+      const painel = page.locator('[data-secao=anamnese]');
+      await expect(painel.locator('form details summary')).toHaveText([
+        'Rotina',
+        'Seção personalizada',
+      ]);
+      await expect(painel.getByText('Leitura em conjunto.')).toBeHidden();
+      await abrir(painel.locator('form details summary').first());
+      await expect(painel.getByText('Leitura em conjunto.')).toBeVisible();
+      await expect(
+        painel.getByText('Nenhuma pendência identificada nos campos informados.'),
+      ).toBeVisible();
+      await expect(painel.getByText(/Seções com pendências:/)).toHaveCount(0);
+      await expect(painel.getByRole('heading', { name: 'Perguntas sugeridas' })).toHaveCount(0);
+      await expect(painel.getByRole('button', { name: 'Salvar anamnese' })).toHaveCount(0);
+      if (capturas) {
+        await painel
+          .getByRole('heading', { name: 'Anamnese de coordenação' })
+          .scrollIntoViewIfNeeded();
+        await page.screenshot({
+          path: join(capturas, `d5-resumo-${largura}.png`),
+          animations: 'disabled',
+        });
+      }
+    });
+  });
+}
+
+test('abre e foca a seção recolhida ao adicionar um campo personalizado', async ({ page }) => {
+  await preparar(page, { composta: true });
+  const painel = page.locator('[data-secao=anamnese]');
+  const titulo = painel.locator('summary').filter({ hasText: 'Seção personalizada' });
+  await expect(titulo).toBeVisible();
+  await painel.getByRole('textbox', { name: 'Outra seção' }).fill('Seção personalizada');
+  await painel.getByRole('textbox', { name: 'Outro campo' }).fill('Pergunta nova');
+  await painel.getByRole('button', { name: 'Adicionar campo' }).click();
+  const grupo = painel.getByRole('group', { name: 'Seção personalizada — Pergunta nova' });
+  await expect(grupo.getByRole('combobox', { name: 'Estado' })).toBeFocused();
+  await expect(
+    painel.getByRole('group', { name: 'Seção personalizada — Acordo da equipe' }),
+  ).toBeVisible();
+  await expect(painel.getByRole('textbox', { name: 'Outro campo' })).toBeEmpty();
 });

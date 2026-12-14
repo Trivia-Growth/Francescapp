@@ -24,10 +24,42 @@ it('percorre as páginas, mantém só concessão vinculada com usuário e marca 
   const opcoes = await criarCatalogoResponsaveis(listar)();
   expect(listar.mock.calls.map(([cursor]) => cursor)).toEqual([undefined, 'p2']);
   expect(opcoes).toEqual([
-    { usuario_id: 'a', ativo: true, rotulo: 'A · Profissional' },
-    { usuario_id: 'c', ativo: false, rotulo: 'C · Profissional' },
-    { usuario_id: 'd', ativo: true, rotulo: 'D · Administrador' },
+    {
+      usuario_id: 'a',
+      ativo: true,
+      email: 'a@exemplo.test',
+      perfil: 'profissional',
+      rotulo: 'A · Profissional',
+    },
+    {
+      usuario_id: 'c',
+      ativo: false,
+      email: 'c@exemplo.test',
+      perfil: 'profissional',
+      rotulo: 'C · Profissional',
+    },
+    {
+      usuario_id: 'd',
+      ativo: true,
+      email: 'd@exemplo.test',
+      perfil: 'administrador',
+      rotulo: 'D · Administrador',
+    },
   ]);
+});
+
+it('M1b: usa o nome cadastrado quando o servidor o manda; sem ele, nada muda', async () => {
+  const listar = vi.fn().mockResolvedValue({
+    itens: [item('a', { nome: 'Lara Martins [TESTE]' }), item('b', { nome: null })],
+    proximo_cursor: null,
+  });
+  const [comNome, semNome] = await criarCatalogoResponsaveis(listar)();
+  expect(comNome).toMatchObject({
+    nome: 'Lara Martins [TESTE]',
+    rotulo: 'Lara Martins [TESTE] · Profissional',
+  });
+  expect(semNome).not.toHaveProperty('nome');
+  expect(semNome?.rotulo).toBe('B · Profissional');
 });
 
 it('reaproveita a lista carregada, mas tenta de novo depois de uma falha', async () => {

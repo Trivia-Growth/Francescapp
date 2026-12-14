@@ -1,17 +1,32 @@
 // @vitest-environment jsdom
-import { expect, it, vi } from 'vitest';
-import { createElement, type ComponentProps } from 'react';
-import { render } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+import { createElement, type ComponentProps, Fragment } from 'react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { TelaFinanceiroConcessao } from './financeiro-concessao-administracao.js';
 import type { ConcessaoFinanceira } from '../packages/contracts/src/index.ts';
 import type { ServicoFinanceiro } from './servico-financeiro-http.ts';
 import { FalhaApi } from './api.ts';
+import { Confirmacoes } from './confirmacao.js';
+
+afterEach(() => {
+  cleanup();
+  document.body.replaceChildren();
+});
 
 function montarFinanceiroConcessaoAdministracao(
   raiz: HTMLElement,
   servico: ComponentProps<typeof TelaFinanceiroConcessao>['servico'],
 ) {
-  return render(createElement(TelaFinanceiroConcessao, { servico }), { container: raiz }).unmount;
+  document.body.append(raiz);
+  return render(
+    createElement(
+      Fragment,
+      null,
+      createElement(TelaFinanceiroConcessao, { servico }),
+      createElement(Confirmacoes),
+    ),
+    { container: raiz },
+  ).unmount;
 }
 
 /** Dados fictícios. Nenhum e-mail real, e nenhum valor financeiro em lugar nenhum. */
@@ -65,6 +80,8 @@ it('lista a equipe sem revelar nenhum conteúdo financeiro', async () => {
   const api = servico();
   montarFinanceiroConcessaoAdministracao(raiz, api);
   await vi.waitFor(() => expect(raiz.textContent).toContain('colega.ficticia@exemplo.test'));
+  expect(raiz.textContent).toContain('Profissional');
+  expect(raiz.textContent).toContain('Acesso ativo');
   // A tela concede audiência; não mostra valor, despesa nem apuração de ninguém.
   for (const proibido of ['R$', 'centavos', 'despesa', 'apuraç', 'comprovante'])
     expect(raiz.textContent?.toLowerCase()).not.toContain(proibido.toLowerCase());
@@ -74,66 +91,54 @@ it('lista a equipe sem revelar nenhum conteúdo financeiro', async () => {
   expect(raiz.textContent).toContain('1 profissional marcado');
 });
 
-it('revoga enviando a versão lida e recarrega com a marca já negada', async () => {
+it('cancela sem escrita e, após confirmar, aplica a revogação devolvida pelo servidor', async () => {
   const raiz = document.createElement('div');
-  const depois = linhas();
-  const colega = depois[1];
+  const colega = linhas()[1];
   if (!colega) throw new Error('Equipe fictícia incompleta.');
-  const colegaRevogado = { ...colega, habilitado: false, versao: 3 };
-  depois[1] = colegaRevogado;
-  const listarConcessoes = vi
-    .fn()
-    .mockResolvedValueOnce(linhas())
-    .mockResolvedValue(depois) as unknown as ServicoFinanceiro['listarConcessoes'];
   const api = servico({
-    listarConcessoes,
-    gravarConcessao: vi.fn().mockResolvedValue(colegaRevogado),
+    gravarConcessao: vi.fn().mockResolvedValue({ ...colega, habilitado: false, versao: 3 }),
   });
   montarFinanceiroConcessaoAdministracao(raiz, api);
-  await vi.waitFor(() => expect(caixaDe(raiz, concessaoColega)?.checked).toBe(true));
-  const caixa = caixaDe(raiz, concessaoColega);
-  const formulario = caixa?.closest('form');
-  if (!caixa || !formulario) throw new Error('Linha da colega ausente.');
-  caixa.checked = false;
-  formulario.requestSubmit();
+  const chave = (await screen.findByRole('switch', {
+    name: /colega.ficticia/,
+  })) as HTMLInputElement;
+  fireEvent.click(chave);
+  fireEvent.click(await screen.findByRole('button', { name: 'Cancelar' }));
+  await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(chave.checked).toBe(true);
+  expect(api.gravarConcessao).not.toHaveBeenCalled();
+
+  fireEvent.click(chave);
+  expect(chave.checked).toBe(true);
+  fireEvent.click(await screen.findByRole('button', { name: 'Retirar acesso' }));
   await vi.waitFor(() =>
     expect(api.gravarConcessao).toHaveBeenCalledWith(
       { concessao_id: concessaoColega, habilitado: false, versao_esperada: 2 },
       expect.any(String),
     ),
   );
-  // A leitura seguinte é um novo pedido ao servidor, não um estado local otimista.
-  //
-  // REESCRITO na migração para React: a espera passou a ser pela CONTAGEM relida, não
-  // pela caixa. A caixa é o lugar errado para esperar porque a própria prova acabou de
-  // desmarcá-la à mão — a condição já estava satisfeita antes de o servidor responder, e
-  // a prova seguia adiante lendo a tela no meio da gravação. A contagem só muda quando a
-  // listagem volta do servidor, que é exatamente o que este caso afirma.
-  await vi.waitFor(() => expect(raiz.textContent).toContain('Nenhum profissional está marcado'));
-  expect(caixaDe(raiz, concessaoColega)?.checked).toBe(false);
+  await screen.findByText('Salvo');
+  expect(chave.checked).toBe(false);
+  expect(api.listarConcessoes).toHaveBeenCalledOnce();
 });
 
-it('a recusa de autoconcessão vem do servidor e a tela não a apresenta como sucesso', async () => {
+it('mostra o acesso inerente ao perfil e reverte uma tentativa recusada pelo servidor', async () => {
   const raiz = document.createElement('div');
-  // O banco recusa marcar uma concessão de Administrador: a marca só vale para profissional.
   const api = servico({
     gravarConcessao: vi.fn().mockRejectedValue(new FalhaApi('conflito', 409)),
   });
   montarFinanceiroConcessaoAdministracao(raiz, api);
-  await vi.waitFor(() => expect(caixaDe(raiz, concessaoAdmin)).not.toBeNull());
-  const caixa = caixaDe(raiz, concessaoAdmin);
-  const formulario = caixa?.closest('form');
-  const salvar = formulario?.querySelector<HTMLButtonElement>('button[type=submit]');
-  if (!caixa || !formulario || !salvar) throw new Error('Linha do Administrador ausente.');
-  // A tela já desencoraja: a linha de Administrador não é marcável. Mas forçar o envio
-  // continua sendo recusado pelo servidor, e é isso que o teste prova.
-  expect(caixa.disabled).toBe(true);
-  caixa.disabled = false;
-  caixa.checked = true;
-  salvar.disabled = false;
-  formulario.requestSubmit();
-  await vi.waitFor(() => expect(raiz.textContent).toContain('Não foi possível aplicar esta marca'));
-  expect(caixaDe(raiz, concessaoAdmin)?.checked).toBe(false);
+  await screen.findByText('Acesso já incluído na função.');
+  expect(caixaDe(raiz, concessaoAdmin)).toBeNull();
+  const chave = (await screen.findByRole('switch', {
+    name: /colega.ficticia/,
+  })) as HTMLInputElement;
+  fireEvent.click(chave);
+  fireEvent.click(await screen.findByRole('button', { name: 'Retirar acesso' }));
+  await screen.findByText('A permissão mudou. Recarregue e confira o acesso da pessoa.');
+  expect(chave.checked).toBe(true);
+  expect(screen.queryByText('Salvo')).toBeNull();
+  expect(api.gravarConcessao).toHaveBeenCalledTimes(1);
 });
 
 it('a negativa de quem não é Administrador aparece sem lista nenhuma', async () => {
@@ -169,9 +174,9 @@ it('converte a conta marcada só depois da confirmação, com a versão mostrada
     ),
   ).toHaveLength(1);
   botaoDe(raiz, 'Converter em conta do Financeiro').click();
-  await vi.waitFor(() => expect(raiz.textContent).toContain('precisa entrar de novo'));
+  await screen.findByText(/precisará entrar de novo/);
   expect(converterConta).not.toHaveBeenCalled();
-  botaoDe(raiz, 'Confirmar conversão').click();
+  fireEvent.click(await screen.findByRole('button', { name: 'Confirmar conversão' }));
   await vi.waitFor(() => expect(converterConta).toHaveBeenCalledTimes(1));
   expect(converterConta.mock.calls[0]?.slice(0, 2)).toEqual([concessaoColega, 2]);
   await vi.waitFor(() => expect(api.listarConcessoes).toHaveBeenCalledTimes(2));
@@ -184,8 +189,7 @@ it('recusa da conversão explica vínculo de caso e não recarrega como sucesso'
   montarFinanceiroConcessaoAdministracao(raiz, api);
   await vi.waitFor(() => botaoDe(raiz, 'Converter em conta do Financeiro'));
   botaoDe(raiz, 'Converter em conta do Financeiro').click();
-  await vi.waitFor(() => botaoDe(raiz, 'Confirmar conversão'));
-  botaoDe(raiz, 'Confirmar conversão').click();
+  fireEvent.click(await screen.findByRole('button', { name: 'Confirmar conversão' }));
   await vi.waitFor(() => expect(raiz.textContent).toContain('ainda está vinculada a algum caso'));
   expect(api.listarConcessoes).toHaveBeenCalledTimes(1);
 });
@@ -207,6 +211,26 @@ it('a conta do Financeiro aparece como tal, sem marca a alternar', async () => {
   await vi.waitFor(() =>
     expect(raiz.textContent).toContain('Conta do Financeiro: vê o financeiro'),
   );
-  expect(caixaDe(raiz, concessaoColega)?.disabled).toBe(true);
+  expect(caixaDe(raiz, concessaoColega)).toBeNull();
   expect(raiz.textContent).toContain('1 conta do Financeiro');
+});
+
+it('M1b: nome cadastrado em cima e e-mail embaixo; sem nome, só o e-mail, nunca um nome inventado', async () => {
+  const raiz = document.createElement('div');
+  const [admin, colega] = linhas();
+  const api = servico({
+    listarConcessoes: vi.fn().mockResolvedValue([
+      { ...admin, nome: 'Admin Fictícia [TESTE]' },
+      { ...colega, nome: null },
+    ]),
+  });
+  montarFinanceiroConcessaoAdministracao(raiz, api);
+  await vi.waitFor(() => expect(raiz.textContent).toContain('Admin Fictícia [TESTE]'));
+  const texto = raiz.textContent ?? '';
+  expect(texto.indexOf('Admin Fictícia [TESTE]')).toBeLessThan(
+    texto.indexOf('admin.ficticia@exemplo.test'),
+  );
+  expect(texto).toContain('colega.ficticia@exemplo.test');
+  // Do e-mail `colega.ficticia@…` não se deriva "Colega Ficticia".
+  expect(texto.toLowerCase()).not.toContain('colega ficticia');
 });

@@ -8,6 +8,7 @@ import { configurarDependenciasEdge } from '../_shared/edge/dependencias-edge.ts
 
 export const nome = 'edicao-paciente';
 export const caminhos = [
+  '/api/pacientes/:paciente_id/foto-identificacao',
   '/api/pacientes/:paciente_id',
   '/api/pacientes/edicao/disponibilidade',
   '/api/pacientes/edicao/reserva/consultar',

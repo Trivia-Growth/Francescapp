@@ -34,7 +34,7 @@ Use somente dados fictícios. Essa prévia não conecta o Supabase e não é um 
 
 ## Base local de desenvolvimento
 
-Pré-requisitos desta preparação: Node 22.12 ou superior na série 22 e pnpm 9.15.9. Na raiz do repositório, instale somente o que está congelado no lockfile e execute a verificação desta base:
+Use Node 22.13 ou superior na série 22 e pnpm 9.15.9. Na raiz do repositório, instale somente o que está congelado no lockfile e execute a verificação desta base:
 
 ```sh
 pnpm install --frozen-lockfile

@@ -6,6 +6,7 @@ import type { PacienteLista } from '../packages/contracts/src/cadastro.js';
 import { avisoSinalOperacional } from '../packages/contracts/src/pendencia.js';
 import { EstadoDeRede } from './estado-rede.js';
 import { hashFicha, lerRotaFicha, type RotaFicha } from './ficha-paciente.js';
+import { SessaoFotoPerfil } from './foto-perfil.js';
 import { lerDestaqueAgenda } from './rota-compromisso.js';
 import { TelaHomeProfissional, type ServicoHome } from './home-profissional.js';
 import { AvisoInstalacao, GuiaInstalacao } from './guia-instalacao.js';
@@ -202,7 +203,9 @@ function Casca({
   }, [aoHistorico]);
 
   return (
-    <>
+    <SessaoFotoPerfil
+      value={navegacao.estado.visivel ? navegacao.estado.fotoConta?.identidade : undefined}
+    >
       <Confirmacoes />
       {navegacao.estado.visivel
         ? createPortal(
@@ -282,7 +285,7 @@ function Casca({
             destinoAgenda,
           )
         : null}
-    </>
+    </SessaoFotoPerfil>
   );
 }
 

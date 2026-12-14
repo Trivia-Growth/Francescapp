@@ -105,13 +105,14 @@ test('moldura da ficha exibe as seções completas a 320 px e mantém a navegaç
   await expect(ficha.getByRole('heading', { name: 'Visão do caso' })).toBeVisible();
   await expect(ficha.getByRole('button', { name: 'Voltar aos casos' })).toHaveCSS(
     'border-radius',
-    '9px',
+    '8px',
   );
   await expect(ficha.locator('[data-situacao=ativo]')).toHaveCSS('border-radius', '999px');
 
   const faixa = ficha.getByRole('tablist', { name: 'Seções da ficha' });
   await expect(faixa.getByRole('tab')).toHaveText([
     'Visão do caso',
+    'Anamnese',
     'Diário',
     'Plano de cuidado',
     'Pendências',
@@ -145,9 +146,12 @@ test('moldura da ficha exibe as seções completas a 320 px e mantém a navegaç
   expect(axe.toleradas).toEqual([]);
 
   const visao = faixa.getByRole('tab', { name: 'Visão do caso' });
+  const anamnese = faixa.getByRole('tab', { name: 'Anamnese' });
   const diario = faixa.getByRole('tab', { name: 'Diário' });
   await visao.focus();
   await visao.press('ArrowRight');
+  await expect(anamnese).toBeFocused();
+  await anamnese.press('ArrowRight');
   await expect(diario).toBeFocused();
   await expect(visao).toHaveAttribute('aria-selected', 'true');
 
@@ -193,7 +197,14 @@ for (const largura of [320, 390, 768, 820, 1024, 1440]) {
     await expect(rede).toBeVisible();
     await expect(resumo).toBeFocused();
     // Nada das abas fixas se repete em "Mais".
-    for (const fixa of ['Visão do caso', 'Diário', 'Documentos', 'Tarefas', 'Meu turno'])
+    for (const fixa of [
+      'Visão do caso',
+      'Anamnese',
+      'Diário',
+      'Documentos',
+      'Tarefas',
+      'Meu turno',
+    ])
       await expect(indice.getByRole('button', { name: fixa, exact: true })).toHaveCount(0);
     await expect(indice.getByRole('button', { name: 'Equipe com acesso' })).toHaveCount(0);
     expect(consultas.slice(antes)).toEqual([]);
@@ -242,16 +253,36 @@ async function conferirLarguraDaMarca(marca: Locator) {
     await document.fonts.ready;
     const texto = document.createRange();
     texto.selectNodeContents(no);
-    const { paddingInlineStart, paddingInlineEnd } = getComputedStyle(no);
+    const {
+      paddingInlineStart,
+      paddingInlineEnd,
+      borderInlineStartWidth,
+      borderInlineEndWidth,
+      columnGap,
+    } = getComputedStyle(no);
+    const ponto = getComputedStyle(no, '::before');
+    const caixa = no.getBoundingClientRect();
+    const celula = no.parentElement?.getBoundingClientRect();
     return {
-      marca: no.getBoundingClientRect().width,
+      marca: caixa.width,
       interna:
         texto.getBoundingClientRect().width +
         Number.parseFloat(paddingInlineStart) +
-        Number.parseFloat(paddingInlineEnd),
+        Number.parseFloat(paddingInlineEnd) +
+        Number.parseFloat(borderInlineStartWidth) +
+        Number.parseFloat(borderInlineEndWidth) +
+        Number.parseFloat(columnGap) +
+        Number.parseFloat(ponto.width),
+      linhas: new Set([...texto.getClientRects()].map(({ top }) => top)).size,
+      cabeNaCelula: !!celula && caixa.left >= celula.left && caixa.right <= celula.right,
     };
   });
-  expect(medidas.marca, 'marca ajustada ao texto e ao recuo').toBeCloseTo(medidas.interna, 0);
+  expect(medidas.marca, 'marca ajustada ao texto, ponto, intervalo e bordas').toBeCloseTo(
+    medidas.interna,
+    0,
+  );
+  expect(medidas.linhas, 'o texto do selo cabe em uma linha').toBe(1);
+  expect(medidas.cabeNaCelula, 'o selo inteiro cabe na célula').toBe(true);
 }
 
 for (const largura of [320, 1440]) {

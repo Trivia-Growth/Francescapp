@@ -24,5 +24,6 @@ export async function prepararConcessaoEquipe(
     perfil: dados.perfil,
     metodo: dados.metodo,
     motivo: campoCifradoSchema.parse(await cifra.cifrar(dados.motivo, { ...aad, campo: 'motivo' })),
+    nome: campoCifradoSchema.parse(await cifra.cifrar(dados.nome, { ...aad, campo: 'nome' })),
   };
 }

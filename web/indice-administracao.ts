@@ -14,7 +14,7 @@ export type GrupoAdministracao =
   | 'Pessoas e acessos'
   | 'Modelos de cuidado'
   | 'Operação financeira'
-  | 'Governança'
+  | 'Registros e privacidade'
   | 'Sistema';
 
 type Lugar = {
@@ -30,7 +30,7 @@ const ORDEM_GRUPOS: readonly GrupoAdministracao[] = [
   'Pessoas e acessos',
   'Modelos de cuidado',
   'Operação financeira',
-  'Governança',
+  'Registros e privacidade',
   'Sistema',
 ];
 
@@ -41,16 +41,16 @@ const LUGARES: Readonly<Record<string, Lugar>> = {
   'convidar-equipe': { grupo: 'Pessoas e acessos', dentroDe: 'equipe' },
   acessos: { grupo: 'Pessoas e acessos' },
   'financeiro-concessao': { grupo: 'Pessoas e acessos' },
-  'plano-cuidado': { grupo: 'Modelos de cuidado', rotulo: 'Modelo do plano de cuidado' },
+  'plano-cuidado': { grupo: 'Modelos de cuidado', rotulo: 'Campos do plano de cuidado' },
   'modelo-ficha-plantao': { grupo: 'Modelos de cuidado', rotulo: 'Modelo da ficha de plantão' },
-  'papel-declarado': { grupo: 'Modelos de cuidado' },
-  'estado-emocional': { grupo: 'Modelos de cuidado' },
+  'papel-declarado': { grupo: 'Modelos de cuidado', rotulo: 'Papéis na rede de cuidado' },
+  'estado-emocional': { grupo: 'Modelos de cuidado', rotulo: 'Opções de estado emocional' },
   'plano-de-crise': { grupo: 'Modelos de cuidado' },
   financeiro: { grupo: 'Operação financeira' },
-  auditoria: { grupo: 'Governança' },
-  solicitacoes: { grupo: 'Governança' },
+  auditoria: { grupo: 'Registros e privacidade', rotulo: 'Histórico de ações' },
+  solicitacoes: { grupo: 'Registros e privacidade', rotulo: 'Pedidos de dados pessoais' },
   configuracao: { grupo: 'Sistema' },
-  integracoes: { grupo: 'Sistema' },
+  integracoes: { grupo: 'Sistema', rotulo: 'Integrações' },
 };
 
 export type AreaIndice = { id: string; rotulo: string };

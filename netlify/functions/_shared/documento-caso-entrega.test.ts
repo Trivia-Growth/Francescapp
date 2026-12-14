@@ -118,12 +118,18 @@ it('negação inicial do banco não alcança Google nem retorna conteúdo', asyn
   expect(obter).not.toHaveBeenCalled();
 });
 
-it.each(['revogado', 'versao'] as const)(
-  'descarta bytes se autorização ou versão mudou durante Google: %s',
-  async (opcao) => {
+// Autorização perdida durante o download é recusa (403); documento que segue visível mas
+// mudou de versão é conflito (409), para a tela pedir nova abertura e não tratar como perda
+// de acesso. Nos dois casos, nenhum byte sai.
+it.each([
+  ['revogado', 'sem_permissao'],
+  ['versao', 'conflito_versao'],
+] as const)(
+  'descarta bytes se autorização ou versão mudou durante Google: %s → %s',
+  async (opcao, codigo) => {
     const { portas, request, executar, obter } = preparar(opcao);
     const resultado = await entregarDocumentoCaso(request, { paciente_id, documento_id }, portas);
-    expect(resultado).toMatchObject({ ok: false, erro: { codigo: 'sem_permissao' } });
+    expect(resultado).toMatchObject({ ok: false, erro: { codigo } });
     expect(executar).toHaveBeenCalledTimes(2);
     expect(obter).toHaveBeenCalledTimes(1);
     expect(resultado).not.toHaveProperty('dados');

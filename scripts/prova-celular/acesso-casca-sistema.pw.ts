@@ -33,10 +33,13 @@ for (const [largura, altura] of [
     const cartao = page.locator('.acesso-cartao');
     await expect(cartao).toHaveCSS('animation-name', 'none');
     const entrada = page.getByRole('button', { name: 'Entrar com Google da organização' });
-    await expect(entrada).toHaveCSS('border-top-left-radius', '9px');
+    await expect(entrada).toHaveCSS('border-top-left-radius', '8px');
+    const alturaMinima = await page.evaluate(() =>
+      matchMedia('(min-width: 64rem) and (pointer: fine)').matches ? 38 : 44,
+    );
     expect(
       await entrada.evaluate((no) => no.getBoundingClientRect().height),
-    ).toBeGreaterThanOrEqual(44);
+    ).toBeGreaterThanOrEqual(alturaMinima);
     const medida = await page.evaluate(() => ({
       conteudo: document.documentElement.scrollWidth,
       janela: document.documentElement.clientWidth,
@@ -132,7 +135,18 @@ test('Google aquece o DNS na intenção, preserva o fluxo e mede o retorno autor
     );
   });
   await botao.click();
-  await expect(page.locator('#revalidacao-status')).toBeVisible();
+  const forma = page.locator('#abertura-esqueleto');
+  const conteudo = page.locator('#conteudo');
+  const progresso = page.locator('#progresso-acesso');
+  await expect(forma).toBeVisible();
+  await expect(conteudo).toHaveAttribute('aria-busy', 'true');
+  await expect(progresso).toHaveText('Verificando seu acesso…');
+  await expect(progresso).toHaveAttribute('role', 'status');
+  await expect(progresso).toHaveCSS('width', '1px');
+  await expect(page.locator('[aria-busy="true"] #progresso-acesso')).toHaveCount(0);
+  await expect(page.locator('#revalidacao-status')).toBeHidden();
+  await expect(page.locator('#login-view')).toBeHidden();
+  await expect(page.locator('#patients-view')).toBeHidden();
   expect(await page.evaluate(() => sessionStorage.getItem('teste:marcas-antes-do-redirect'))).toBe(
     JSON.stringify(['ffcm:google:clique', 'ffcm:google:oauth-inicio']),
   );
@@ -142,10 +156,14 @@ test('Google aquece o DNS na intenção, preserva o fluxo e mede o retorno autor
         .filter(({ name }) => name.startsWith('ffcm:google:'))
         .map(({ name, detail }) => ({ name, detail })),
     );
-  const recebidas = await marcasDoRetorno();
-  expect(recebidas.map(({ name }) => name)).toEqual(['ffcm:google:callback-retorno']);
+  await expect
+    .poll(async () => (await marcasDoRetorno()).map(({ name }) => name))
+    .toEqual(['ffcm:google:callback-retorno']);
   liberarSessao();
   await expect(page.locator('#patients-view')).toBeVisible();
+  await expect(forma).toBeHidden();
+  await expect(page.locator('#conteudo[aria-busy]')).toHaveCount(0);
+  await expect(progresso).toBeEmpty();
   const marcas = await marcasDoRetorno();
   expect(marcas.map(({ name }) => name)).toEqual([
     'ffcm:google:callback-retorno',

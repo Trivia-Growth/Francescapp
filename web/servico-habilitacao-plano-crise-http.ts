@@ -15,7 +15,7 @@ type Identidade = { usuario_id: string; session_id: string };
 
 export type ServicoHabilitacaoPlanoCrise = {
   listar(): Promise<ItemHabilitacao[]>;
-  gravar(entrada: GravarHabilitacao): Promise<ItemHabilitacao>;
+  gravar(entrada: GravarHabilitacao, chave?: string): Promise<ItemHabilitacao>;
 };
 
 /** Serviço isolado da marca de habilitação (FR-020); sessão, perfil e atestado continuam
@@ -64,16 +64,20 @@ export function criarServicoHabilitacaoPlanoCriseHttp(
     if (rota.metodo !== 'GET') headers.set('Content-Type', 'application/json');
     let resposta: Response;
     try {
-      resposta = await buscarProtegido(rota.caminho, {
-        method: rota.metodo,
-        headers,
-        ...(rota.metodo === 'GET' ? {} : { body: JSON.stringify(corpo) }),
-        credentials: 'same-origin',
-        cache: 'no-store',
-        redirect: 'error',
-        referrerPolicy: 'no-referrer',
-        signal: AbortSignal.timeout(20_000),
-      });
+      // M1b: a lista pede o nome cadastrado; a gravação não tem consulta.
+      resposta = await buscarProtegido(
+        rota.metodo === 'GET' ? `${rota.caminho}?com_nome=1` : rota.caminho,
+        {
+          method: rota.metodo,
+          headers,
+          ...(rota.metodo === 'GET' ? {} : { body: JSON.stringify(corpo) }),
+          credentials: 'same-origin',
+          cache: 'no-store',
+          redirect: 'error',
+          referrerPolicy: 'no-referrer',
+          signal: AbortSignal.timeout(20_000),
+        },
+      );
       if (rota.metodo !== 'GET' && resposta.status === 202) throw new Error();
       if (!resposta.headers.get('content-type')?.includes('application/json')) throw new Error();
       const envelope: unknown = await resposta.json();
@@ -101,11 +105,7 @@ export function criarServicoHabilitacaoPlanoCriseHttp(
   };
   return {
     listar: async () => (await enviar(habilitacaoPlanoCriseHttp.listar, {})) as ItemHabilitacao[],
-    gravar: async (entrada) =>
-      (await enviar(
-        habilitacaoPlanoCriseHttp.gravar,
-        entrada,
-        crypto.randomUUID(),
-      )) as ItemHabilitacao,
+    gravar: async (entrada, chave = crypto.randomUUID()) =>
+      (await enviar(habilitacaoPlanoCriseHttp.gravar, entrada, chave)) as ItemHabilitacao,
   };
 }
