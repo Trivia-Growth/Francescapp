@@ -133,15 +133,17 @@ begin
  end if;
  r := pg_temp.lb_ler('M','rel_familia','7f300000-0000-4000-8000-000000000002');
  if pg_temp.lb_estado(r->'r') <> 'negado' then raise exception 'FAMILIA_OUTRO_CASO %', r; end if;
- -- Pacote só para o CM vigente e vinculado; Administradora sem vínculo, Profissional não CM,
- -- sem vínculo e Família recusados.
+ -- Pacote só para quem gere o caso: CM vigente e vinculado e, desde 14/12/2026 (dono), a
+ -- Administradora mesmo sem vínculo. Profissional não CM, sem vínculo e Família recusados.
  r := pg_temp.lb_ler('C','rel_pacote');
  if pg_temp.lb_estado(r->'r') <> 'ok' then raise exception 'CM_PACOTE %', r; end if;
  if not (r->'ev') @> '[["consultar_sessao_pedido","permitido","POST /api/relatorios-mensais/~"]]'
     or not (r->'ev') @> '[["api.relatorio_mensal.pacote","permitido"]]' then
   raise exception 'EVENTOS_PACOTE %', r->'ev';
  end if;
- foreach rot in array array['A','P','S','M'] loop
+ r := pg_temp.lb_ler('A','rel_pacote');
+ if pg_temp.lb_estado(r->'r') <> 'ok' then raise exception 'ADMIN_PACOTE %', r; end if;
+ foreach rot in array array['P','S','M'] loop
   r := pg_temp.lb_ler(rot,'rel_pacote');
   if pg_temp.lb_estado(r->'r') not in ('negado','nao_autenticado') then raise exception 'PACOTE_FORA_DA_REGRA_% %', rot, r; end if;
  end loop;

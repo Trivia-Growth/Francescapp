@@ -1543,8 +1543,6 @@ async function comporSecaoTarefas(
   pendente: (valor: boolean) => void,
   acessoPerdido: (erro: unknown) => boolean,
   sugestao?: import('./tarefas-cuidado.js').TarefaSugerida,
-  /** Administradora (06/12/2026): lê e atribui responsável, sem criar nem editar conteúdo. */
-  somenteLeitura = false,
 ): Promise<ReactElement> {
   const [
     { TarefasComDisponibilidade },
@@ -1563,48 +1561,45 @@ async function comporSecaoTarefas(
     portas: {
       identidadeAtual,
       casoAtual: () => fichaPaciente?.id ?? null,
-      consultarDisponibilidade: somenteLeitura
-        ? async () => ({ escrita_disponivel: false })
-        : servicoTarefas.consultarDisponibilidade,
+      consultarDisponibilidade: servicoTarefas.consultarDisponibilidade,
       acessoPerdido,
       compor: (escritaDisponivel, identidadeDaSecao) => {
-        const cicloTarefas =
-          escritaDisponivel && !somenteLeitura
-            ? criarCicloTarefaCuidado({
-                identidadeAtual: identidadeDaSecao,
-                ...portasBarreiraTarefa(),
-                gravar: aoConfirmarGravacaoNaCarteira(
-                  async ({
-                    paciente_id,
-                    tarefa_id,
-                    versao_esperada,
-                    tarefa,
-                    chave,
-                    reserva_id,
-                    epoca,
-                  }) => {
-                    const reserva = { reserva_id, geracao_reserva: epoca };
-                    if (versao_esperada === 0)
-                      await servicoTarefas.criarTarefa(
-                        paciente_id,
-                        tarefa_id,
-                        chave,
-                        tarefa,
-                        reserva,
-                      );
-                    else
-                      await servicoTarefas.atualizarTarefa(
-                        paciente_id,
-                        tarefa_id,
-                        versao_esperada,
-                        chave,
-                        tarefa,
-                        reserva,
-                      );
-                  },
-                ),
-              })
-            : null;
+        const cicloTarefas = escritaDisponivel
+          ? criarCicloTarefaCuidado({
+              identidadeAtual: identidadeDaSecao,
+              ...portasBarreiraTarefa(),
+              gravar: aoConfirmarGravacaoNaCarteira(
+                async ({
+                  paciente_id,
+                  tarefa_id,
+                  versao_esperada,
+                  tarefa,
+                  chave,
+                  reserva_id,
+                  epoca,
+                }) => {
+                  const reserva = { reserva_id, geracao_reserva: epoca };
+                  if (versao_esperada === 0)
+                    await servicoTarefas.criarTarefa(
+                      paciente_id,
+                      tarefa_id,
+                      chave,
+                      tarefa,
+                      reserva,
+                    );
+                  else
+                    await servicoTarefas.atualizarTarefa(
+                      paciente_id,
+                      tarefa_id,
+                      versao_esperada,
+                      chave,
+                      tarefa,
+                      reserva,
+                    );
+                },
+              ),
+            })
+          : null;
         const servico: ServicoTarefasCuidado = {
           consultarTarefas: servicoTarefas.consultarTarefas,
           // Responsável por conta: a alçada de atribuir é conferida no banco a cada pedido.
@@ -2810,8 +2805,9 @@ function secoesDaFicha(
             consultarHistoricoAnamnese: api.consultarHistoricoAnamnese.bind(api),
             salvarAnamnese: aoConfirmarGravacaoNaCarteira(api.salvarAnamnese.bind(api)),
           },
+          // 14/12/2026 (dono): a Administradora também opera a pré-anamnese de qualquer caso.
           operarPreAnamnese:
-            atual.usuario.perfil === 'profissional'
+            atual.usuario.perfil === 'profissional' || atual.usuario.perfil === 'administrador'
               ? (entrada, sinal) => api.operarPreAnamnese(paciente.id, entrada, sinal)
               : undefined,
           acessoPerdido,
@@ -2945,21 +2941,14 @@ function secoesDaFicha(
         }),
     },
   ];
-  // 06/12/2026: a Administradora consulta as tarefas de qualquer caso (como a D5) e atribui o
-  // responsável; criar e editar o conteúdo segue com a profissional do caso.
+  // 14/12/2026 (dono): a Administradora lê, cria e edita as tarefas de qualquer caso, sem
+  // vínculo, e atribui o responsável. A autorização continua no banco.
   if (atual.usuario.perfil === 'profissional' || atual.usuario.perfil === 'administrador')
     secoes.push({
       id: 'tarefas',
       rotulo: 'Tarefas',
       descarte: descarteTarefa,
-      compor: async (pendente) =>
-        comporSecaoTarefas(
-          paciente.id,
-          pendente,
-          acessoPerdido,
-          undefined,
-          atual.usuario.perfil === 'administrador',
-        ),
+      compor: async (pendente) => comporSecaoTarefas(paciente.id, pendente, acessoPerdido),
     });
   if (atual.usuario.perfil === 'profissional')
     secoes.push({
@@ -3258,7 +3247,10 @@ function secoesDaFicha(
       const usaContaDaEquipe = modo === 'google' || modo === 'interno';
       // Conversão, áudio e a tela chegam juntos, não um módulo depois do outro.
       const [conversao, transcricao, { TelaDiario }] = await Promise.all([
-        atual.usuario.perfil === 'profissional' && usaContaDaEquipe ? carregarConversao() : null,
+        (atual.usuario.perfil === 'profissional' || atual.usuario.perfil === 'administrador') &&
+        usaContaDaEquipe
+          ? carregarConversao()
+          : null,
         usaContaDaEquipe ? import('./transcricao-audio.js') : null,
         import('./diario.js'),
       ]);
