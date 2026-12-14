@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import type { originalRelatoPortalSchema } from '../packages/contracts/src/cadastro-relato-portal.js';
+import { uuidSchema } from '../packages/contracts/src/comum.js';
 import type { Anamnese, SecaoAnamnese } from '../packages/contracts/src/anamnese.js';
 import {
   camposPreAnamnese,
@@ -16,9 +18,10 @@ import {
   type respostaPreAnamneseCmSchema,
 } from '../packages/contracts/src/pre-anamnese.js';
 import type { z } from 'zod';
-import { FalhaApi, mensagemFalha, semPermissao } from './api.js';
+import { exigeNovoAcesso, FalhaApi, mensagemFalha, semPermissao } from './api.js';
 import { AreaTexto } from './componentes/ui/area-texto.js';
 import { Botao } from './componentes/ui/botao.js';
+import { Campo } from './componentes/ui/campo.js';
 
 export type OperarPreAnamnese = (
   entrada: PedidoPreAnamneseCm,
@@ -31,6 +34,118 @@ const formatarData = new Intl.DateTimeFormat('pt-BR', {
   timeStyle: 'short',
 });
 const data = (instante: string) => formatarData.format(new Date(instante));
+
+type OriginalRelatoPortal = z.infer<typeof originalRelatoPortalSchema>;
+
+/** A Anamnese também abre originais do Portal por referência, sem ações sobre o conteúdo. */
+export function PainelRelatoPortal({
+  ler,
+  acessoPerdido,
+}: {
+  ler: (id: string, sinal: AbortSignal) => Promise<OriginalRelatoPortal>;
+  acessoPerdido: (erro: unknown) => boolean;
+}) {
+  const campoId = useId();
+  const [referencia, definirReferencia] = useState('');
+  const [relato, definirRelato] = useState<OriginalRelatoPortal | null>(null);
+  const [erro, definirErro] = useState('');
+  const [lendo, definirLendo] = useState(false);
+  const pedido = useRef<AbortController>(null);
+  useEffect(() => () => pedido.current?.abort(), []);
+
+  async function abrir() {
+    const id = uuidSchema.safeParse(referencia.trim());
+    if (!id.success || pedido.current) {
+      if (!id.success) definirErro('Informe a referência do relato.');
+      return;
+    }
+    const controle = new AbortController();
+    pedido.current = controle;
+    definirLendo(true);
+    definirRelato(null);
+    definirErro('');
+    try {
+      const recebido = await ler(id.data, controle.signal);
+      if (!controle.signal.aborted) definirRelato(recebido);
+    } catch (falha) {
+      if (controle.signal.aborted) return;
+      if (exigeNovoAcesso(falha) && !semPermissao(falha) && acessoPerdido(falha)) return;
+      definirErro('Não foi possível abrir o relato com esta referência.');
+    } finally {
+      if (pedido.current === controle) {
+        pedido.current = null;
+        if (!controle.signal.aborted) definirLendo(false);
+      }
+    }
+  }
+
+  return (
+    <details
+      className="mb-sistema-5 rounded-superficie border border-sistema-divisor p-sistema-4"
+      onToggle={(evento) => {
+        if (evento.currentTarget.open) return;
+        pedido.current?.abort();
+        pedido.current = null;
+        definirLendo(false);
+        definirRelato(null);
+        definirReferencia('');
+        definirErro('');
+      }}
+    >
+      <summary className="cursor-pointer text-corpo font-semibold">
+        Relato do Portal da Família
+      </summary>
+      <form
+        className="mt-sistema-3 grid max-w-texto gap-sistema-3"
+        onSubmit={(evento) => {
+          evento.preventDefault();
+          void abrir();
+        }}
+      >
+        <Campo
+          id={campoId}
+          rotulo="Referência do relato"
+          value={referencia}
+          autoComplete="off"
+          spellCheck={false}
+          maxLength={36}
+          required
+          readOnly={lendo}
+          onChange={(evento) => {
+            definirReferencia(evento.currentTarget.value);
+            definirRelato(null);
+            definirErro('');
+          }}
+        />
+        <Botao tipo="submit" aria-disabled={lendo} className="justify-self-start">
+          {lendo ? 'Abrindo…' : 'Abrir original'}
+        </Botao>
+      </form>
+      {erro && <p role="alert">{erro}</p>}
+      {relato && (
+        <div className="mt-sistema-3 grid max-w-texto gap-sistema-2">
+          <dl className="m-0 grid gap-sistema-1">
+            <div>
+              <dt>Origem</dt>
+              <dd className="m-0">Portal da Família</dd>
+            </div>
+            <div>
+              <dt>Autor (identificador da conta)</dt>
+              <dd className="m-0 wrap-anywhere">{relato.autor_id}</dd>
+            </div>
+            <div>
+              <dt>Recebido em</dt>
+              <dd className="m-0">
+                <time dateTime={relato.recebido_em}>{data(relato.recebido_em)}</time>
+              </dd>
+            </div>
+          </dl>
+          <p className="m-0 whitespace-pre-wrap wrap-anywhere">{relato.texto}</p>
+        </div>
+      )}
+    </details>
+  );
+}
 
 // Pares do catálogo F1. Campos genéricos como "Vínculos" só correspondem na seção indicada.
 const roteiroF1: Readonly<Record<CampoPreAnamnese, readonly (readonly [string, string])[]>> = {
