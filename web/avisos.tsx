@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { rotulosTipoAviso, type Aviso, type ListaAvisos } from '../packages/contracts/src/aviso.ts';
 import { Botao } from './componentes/ui/botao.js';
-import { hashFicha } from './ficha-paciente.js';
+import { hashFicha, marcarAberturaPeloAviso } from './ficha-paciente.js';
 
 /** Serviço dos avisos no aplicativo (FR-072). Implementado por `servico-avisos-http.ts`;
  * aqui só existe o contrato, para que a tela seja testável sem rede. */
@@ -229,6 +229,7 @@ export function TelaAvisos({
                   <a
                     className="inline-flex min-h-alvo-toque items-center justify-self-start underline focus-visible:outline-2 focus-visible:outline-offset-2"
                     href={hashFicha(item.paciente_id, item.destino_vinculo)}
+                    onClick={() => marcarAberturaPeloAviso(item.paciente_id)}
                   >
                     {item.destino_vinculo === 'tarefas' ? 'Ver tarefas' : 'Abrir caso'}
                   </a>

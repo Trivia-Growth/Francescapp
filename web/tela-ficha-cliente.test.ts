@@ -121,7 +121,7 @@ it.each([
     const retido = quente
       ? { id: caso, nome: '[TESTE] Cabeçalho retido', nome_preferencia: null }
       : undefined;
-    const plano = planejarAberturaFicha('profissional', secao, retido);
+    const plano = planejarAberturaFicha('profissional', secao, retido, true);
     const controle = new AbortController();
     const meuCaso = vi.fn().mockResolvedValue({ casos: [] });
     const recusa = new FalhaApi('sem_permissao', 403);
@@ -187,6 +187,17 @@ it('preserva o caso retido para destinos fora do recorte profissional', () => {
     lerPorId: false,
     emMemoria: retido,
   });
+});
+
+it('sem o clique no aviso, o profissional abre a Visão e as Tarefas pelo fluxo de sempre', () => {
+  const retido = { id: caso, ...tela({}).cabecalho, situacao: undefined };
+  for (const secao of ['visao', 'tarefas']) {
+    expect(planejarAberturaFicha('profissional', secao, retido)).toEqual({
+      lerPorId: false,
+      emMemoria: retido,
+    });
+    expect(planejarAberturaFicha('profissional', secao, false)).toEqual({ lerPorId: false });
+  }
 });
 
 it('a primeira dobra sai num pedido; cada bloco recebe a sua parte uma vez e depois usa a rota', async () => {

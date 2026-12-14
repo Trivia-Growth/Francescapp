@@ -49,15 +49,17 @@ export type TelaFichaSobDemanda = Readonly<{
 const naoEncontrada = (erro: unknown) =>
   erro instanceof FalhaApi && (erro.status === 404 || erro.codigo === 'nao_encontrado');
 
-/** A Visão e as Tarefas de um profissional sempre obtêm o cabeçalho pela leitura atual. */
+/** Só o clique no aviso de novo vínculo leva a Visão ou as Tarefas do profissional a obter o
+ * cabeçalho pela leitura atual do caso; os demais caminhos mantêm a abertura de sempre. */
 export function planejarAberturaFicha(
   perfil: Perfil,
   secao: string,
   retido: Omit<PacienteFicha, 'situacao'> | false | undefined,
+  doAviso = false,
 ):
   | { lerPorId: true; emMemoria?: never }
   | { lerPorId: false; emMemoria?: Omit<PacienteFicha, 'situacao'> } {
-  if (perfil === 'profissional' && (secao === 'visao' || secao === 'tarefas'))
+  if (doAviso && perfil === 'profissional' && (secao === 'visao' || secao === 'tarefas'))
     return { lerPorId: true };
   return { lerPorId: false, ...(retido && { emMemoria: retido }) };
 }

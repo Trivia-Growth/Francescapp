@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
 import { TelaAvisos, type ServicoAvisos } from './avisos.js';
 import type { ListaAvisos } from '../packages/contracts/src/aviso.js';
+import { consumirAberturaPeloAviso } from './ficha-paciente.js';
 import { criarServicoAvisosHttp } from './servico-avisos-http.js';
 
 const paciente = '47000000-0000-4000-8000-000000000001';
@@ -176,6 +177,11 @@ it.each([
     expect(link?.textContent).toBe(rotulo);
     expect(link?.getAttribute('href')).toBe(`#paciente/${paciente}/${destino_vinculo}`);
   });
+  // Só o clique no aviso marca a abertura direta por ID (uso único).
+  expect(consumirAberturaPeloAviso(paciente)).toBe(false);
+  raiz.querySelector<HTMLAnchorElement>('[data-tipo="vinculo_profissional"] a')?.click();
+  expect(consumirAberturaPeloAviso(paciente)).toBe(true);
+  expect(consumirAberturaPeloAviso(paciente)).toBe(false);
 });
 
 it('o leitor v2 consulta e marca avisos com o servidor legado', async () => {

@@ -71,6 +71,7 @@ import type { CatalogoEquipe } from './selecao-profissional.js';
 import { correspondeBuscaPacienteLocal } from './busca-pacientes-local.js';
 import {
   ACESSO_NEGADO_SECAO,
+  consumirAberturaPeloAviso,
   SECOES_DE_GESTAO,
   secaoAguardaGestao,
   destinosPrimarios,
@@ -6458,6 +6459,7 @@ async function abrirFichaPelaRota(): Promise<void> {
       perfil,
       rota.secao,
       daFila || daHome || daLista,
+      consumirAberturaPeloAviso(rota.id),
     );
     // A leitura de edição exige administrar_cadastro no servidor.
     const podeLerEdicao =
