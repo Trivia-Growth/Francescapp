@@ -89,17 +89,22 @@ test('Equipe alterna entre lista e tabela a 719/720 px e preserva a paginação 
     'Função',
     'Conta',
     'Acesso',
+    'Foto',
   ]);
   await expect(linhasLista.first().locator('dd')).toHaveText([
     emailLongo,
     'Profissional',
     'Conta ativa',
     'Convite pendente',
+    '—',
   ]);
   await expect(linhasLista.locator('dd').filter({ hasText: '@exemplo.test' })).toHaveText([
     emailLongo,
     segunda.email,
   ]);
+  await expect(
+    linhasLista.nth(1).getByRole('button', { name: `Gerenciar foto de ${segunda.email}` }),
+  ).toBeVisible();
   await expect(carregarMais).toBeEnabled();
 
   await registros.evaluate((no) => {
@@ -113,13 +118,18 @@ test('Equipe alterna entre lista e tabela a 719/720 px e preserva a paginação 
     'Função',
     'Conta',
     'Acesso',
+    'Foto',
   ]);
   await expect(linhasTabela.first().locator('th, td')).toHaveText([
     emailLongo,
     'Profissional',
     'Conta ativa',
     'Convite pendente',
+    '—',
   ]);
+  await expect(
+    linhasTabela.nth(1).getByRole('button', { name: `Gerenciar foto de ${segunda.email}` }),
+  ).toBeVisible();
   await expect(linhasTabela.getByRole('rowheader')).toHaveText([emailLongo, segunda.email]);
 
   const proximaPagina = page.waitForResponse((resposta) => {

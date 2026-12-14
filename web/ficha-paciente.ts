@@ -173,6 +173,18 @@ export function secaoConhecidaDaFicha(secao: string): boolean {
   return SECOES_CONHECIDAS.has(secao) || secaoDoCadastroGuiado(secao);
 }
 
+/** Caso aberto pelo clique no aviso de novo vínculo: só ele abre a ficha do profissional por ID,
+ * sem depender da lista da Carteira. Uso único; os demais caminhos seguem o fluxo de sempre. */
+let casoAbertoPeloAviso: string | null = null;
+export function marcarAberturaPeloAviso(pacienteId: string): void {
+  casoAbertoPeloAviso = pacienteId;
+}
+export function consumirAberturaPeloAviso(pacienteId: string): boolean {
+  const doAviso = casoAbertoPeloAviso === pacienteId;
+  casoAbertoPeloAviso = null;
+  return doAviso;
+}
+
 export function hashFicha(id: string, secao: string, item?: string): string {
   const passo = passoDaSecaoCadastro(secao);
   if (passo) return `#paciente/${id}/${secaoInicialCadastroGuiado}/${passo}`;
@@ -199,7 +211,7 @@ export function iniciais(nome: string): string {
 
 /** Abas fixas da ficha da equipe (item 34, problema 8): a única navegação do caso. Cada
  * perfil só vê as que já recebe em `secoesDaFicha`; o restante fica em "Mais", agrupado por
- * tarefa. Tarefas fica logo depois de Pendências (atribuição por conta, 07/12/2026); vale para
+ * tarefa. Anamnese é informação principal e fica logo depois da Visão (14/12/2026). Tarefas fica logo depois de Pendências (atribuição por conta, 07/12/2026); vale para
  * todo perfil cuja audiência entrega a seção — profissional hoje, e a Administradora quando a
  * atribuição por conta (#300) lhe der leitura de tarefas em qualquer caso.
  *
@@ -207,6 +219,7 @@ export function iniciais(nome: string): string {
  * a faixa única (`ficha-paciente.ts` cai nela quando nenhum id de `primarias` bate). */
 export const abasFixasDaFicha = [
   'visao',
+  'anamnese',
   'diario',
   'plano',
   'pendencias',

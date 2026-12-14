@@ -1,59 +1,101 @@
 import { createClient } from '@supabase/supabase-js';
-import { fetchMedido } from '../../../../supabase/functions/_shared/cronometro-pedido.ts';
-import { uuidSchema } from '../../../../packages/contracts/src/comum.ts';
+import type { DadosProvaConviteFamiliar } from '../../../../packages/contracts/src/identidade.ts';
+import { dadosProvaConviteFamiliarSchema } from '../../../../packages/contracts/src/identidade.ts';
 import type { FonteDeConfiguracao } from '../../../../supabase/functions/_shared/configuracao.ts';
+import { fetchMedido } from '../../../../supabase/functions/_shared/cronometro-pedido.ts';
+import {
+  caixaConviteFamiliarLocal,
+  entregarConviteFamiliarNaCaixa,
+  emailDaCaixaDeConvites,
+} from './caixa-convite-familiar-local.ts';
 import { carregarConfiguracaoAuthNativo } from './cliente.ts';
+import { selarProvaConviteFamiliar } from './prova-convite-familiar.ts';
 
-/**
- * Preparação privada, sem rota. O chamador precisará antes reservar a tentativa
- * autorizada e auditada no banco e usar somente o email decifrado dessa reserva.
- * Não classificar falha de transporte como rejeição definitiva: Auth pode ter
- * aceitado o envio. Não registrar email, chave, resposta do Auth ou link.
- */
+type Identificacao = { conviteId: string; tentativaId: string } & (
+  | { modo: 'nova'; usuarioEsperado?: string; retomar?: boolean }
+  | { modo: 'existente'; usuarioEsperado: string; entrada: 'familiar' | 'interno' }
+);
+
+/** Entrega apenas depois de vincular o destinatário e a tentativa reservada. */
 export async function enviarConviteFamiliarNativo(
   fonte: FonteDeConfiguracao,
-  emailReservado: string,
-  conviteId: string,
+  email: string,
+  identificacao: Identificacao,
+  cifra: Parameters<typeof selarProvaConviteFamiliar>[0],
+  vincular: (dados: DadosProvaConviteFamiliar) => Promise<void>,
   signal: AbortSignal,
-): Promise<'enviado' | 'resultado_incerto'> {
-  // O callback, o template, a recuperação e as provas integradas ainda não existem.
-  const integracaoComprovada = false;
-  if (!integracaoComprovada || fonte.FFCM_CONVITE_FAMILIAR_ATIVO !== 'true')
-    throw new Error('Convite indisponível.');
-  const config = carregarConfiguracaoAuthNativo(fonte);
-  const segredo = fonte.FFCM_SUPABASE_AUTH_SECRET_KEY;
-  const email = emailReservado.trim().toLowerCase();
-  if (
-    !segredo ||
-    segredo !== segredo.trim() ||
-    !email ||
-    email.length > 254 ||
-    !/^[!-~]+@[!-~]+$/.test(email) ||
-    !uuidSchema.safeParse(conviteId).success ||
-    signal.aborted
-  )
-    throw new Error('Convite indisponível.');
-  const cliente = createClient(config.supabaseUrl.href, segredo, {
-    auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
-    global: {
-      fetch: (input, init) =>
-        fetchMedido(fetch)(input, {
-          ...init,
-          signal: AbortSignal.any([
-            signal,
-            AbortSignal.timeout(10_000),
-            ...(init?.signal ? [init.signal] : []),
-          ]),
-        }),
-    },
-  });
+): Promise<'enviado' | 'falha' | 'resultado_incerto'> {
+  const ambiente = caixaConviteFamiliarLocal(fonte);
+  if (!ambiente || signal.aborted || !emailDaCaixaDeConvites(email)) return 'falha';
+  const tentativa = {
+    convite_id: identificacao.conviteId,
+    tentativa_id: identificacao.tentativaId,
+    expira_em: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+  };
+  let link: URL;
   try {
-    const resultado = await cliente.auth.admin.inviteUserByEmail(email, {
-      redirectTo: `${config.origem}/convite-familiar?convite=${conviteId.toLowerCase()}`,
-    });
-    if (resultado.error || !resultado.data.user || signal.aborted) return 'resultado_incerto';
-    return 'enviado';
+    let prova: DadosProvaConviteFamiliar;
+    if (identificacao.modo === 'existente') {
+      prova = dadosProvaConviteFamiliarSchema.parse({
+        ...tentativa,
+        usuario_id: identificacao.usuarioEsperado,
+        modo: 'existente',
+        entrada: identificacao.entrada,
+      });
+    } else {
+      const segredo = fonte.FFCM_SUPABASE_AUTH_SECRET_KEY;
+      if (!segredo || segredo !== segredo.trim()) return 'falha';
+      const config = carregarConfiguracaoAuthNativo(fonte);
+      const cliente = createClient(config.supabaseUrl.href, segredo, {
+        auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+        global: {
+          fetch: (input, init) =>
+            fetchMedido(fetch)(input, {
+              ...init,
+              signal: AbortSignal.any([
+                signal,
+                AbortSignal.timeout(10_000),
+                ...(init?.signal ? [init.signal] : []),
+              ]),
+            }),
+        },
+      });
+      const tipo = identificacao.retomar ? 'recovery' : 'invite';
+      const { data, error } = await cliente.auth.admin.generateLink(
+        tipo === 'invite'
+          ? {
+              type: 'invite',
+              email,
+              options: { data: { convite_familiar_id: identificacao.conviteId } },
+            }
+          : { type: 'recovery', email },
+      );
+      const id = data?.user?.id;
+      if (
+        error ||
+        !id ||
+        data.user.email?.trim().toLowerCase() !== email ||
+        (identificacao.usuarioEsperado && identificacao.usuarioEsperado !== id) ||
+        Boolean(data.user.email_confirmed_at) !== Boolean(identificacao.retomar) ||
+        data.user.user_metadata?.convite_familiar_id !== identificacao.conviteId ||
+        signal.aborted
+      )
+        return 'falha';
+      prova = dadosProvaConviteFamiliarSchema.parse({
+        ...tentativa,
+        usuario_id: id,
+        modo: 'nova',
+        token_tipo: tipo,
+        token_hash: data.properties.hashed_token,
+      });
+    }
+    await vincular(prova);
+    const assinada = await selarProvaConviteFamiliar(cifra, prova);
+    link = new URL('/convite-familiar/', ambiente.app);
+    link.hash = new URLSearchParams({ prova: JSON.stringify(assinada) }).toString();
   } catch {
-    return 'resultado_incerto';
+    // O Auth pode ter registrado a conta, mas a caixa ainda não recebeu a mensagem.
+    return 'falha';
   }
+  return entregarConviteFamiliarNaCaixa(fonte, email, link, signal);
 }

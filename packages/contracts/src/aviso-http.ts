@@ -2,6 +2,8 @@ import { z } from 'zod';
 import { listaAvisosSchema, marcarAvisoLidoSchema } from './aviso.ts';
 
 const vazio = z.object({}).strict();
+export const cabecalhoVersaoAvisos = 'x-avisos-versao';
+export const versaoAvisosComVinculo = '2';
 
 /** Contrato HTTP isolado dos avisos no aplicativo (FR-072).
  *

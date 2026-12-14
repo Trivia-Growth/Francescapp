@@ -34,6 +34,16 @@ import {
 } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
+import {
+  conviteFamiliarDeBancada,
+  criarPedidoConviteFamiliar,
+  criarServicoConviteFamiliaHttp,
+  lerDestinoConviteFamiliar,
+  lerEntradaFamiliarDoConvite,
+  lerProvaDeEntradaFamiliar,
+  mensagemEnvioConvite,
+  mensagemFalhaConvite,
+} from './servico-convite-familia-http.js';
 import { criarServicoAcessosHttp } from './servico-acessos-http.js';
 import { type ComandoLoginInterno, TelaLoginInterno } from './login-interno.js';
 import { iniciarAcao } from './esqueleto.js';
@@ -59,7 +69,7 @@ import {
 } from './api.js';
 import { lerCadastro } from './cadastro.js';
 import { CamposCasoNovo, type ComandoCamposCasoNovo } from './campos-caso-novo.js';
-import { criarCicloCadastro } from './ciclo-cadastro.js';
+import { criarCicloCadastro, type ReciboCadastro } from './ciclo-cadastro.js';
 import { criarServicoPlanoHttp } from './servico-plano-http.js';
 import {
   criarServicoEstadoEmocionalHttp,
@@ -71,6 +81,7 @@ import type { CatalogoEquipe } from './selecao-profissional.js';
 import { correspondeBuscaPacienteLocal } from './busca-pacientes-local.js';
 import {
   ACESSO_NEGADO_SECAO,
+  consumirAberturaPeloAviso,
   SECOES_DE_GESTAO,
   secaoAguardaGestao,
   destinosPrimarios,
@@ -82,6 +93,7 @@ import {
   type PacienteFicha,
   type SecaoFicha,
 } from './ficha-paciente.js';
+import { EditorFotoPerfil } from './foto-perfil.js';
 import { secaoInicialDaFicha, TelaFicha } from './ficha.js';
 import { criarServicoSaudeHttp } from './servico-saude-http.js';
 import { criarServicoEncaminhamentosHttp } from './servico-encaminhamentos-http.js';
@@ -104,7 +116,12 @@ import { classesBotao } from './componentes/ui/botao.js';
 import { classesCampo } from './componentes/ui/campo.js';
 import { criarServicoLinhaTempoHttp } from './servico-linha-tempo-http.js';
 import { etapaCasoEquipeSchema } from '../packages/contracts/src/etapas-caso.js';
-import { criarTelaFichaSobDemanda, type TelaFichaSobDemanda } from './tela-ficha-cliente.js';
+import {
+  criarTelaFichaSobDemanda,
+  lerAberturaFichaProfissional,
+  planejarAberturaFicha,
+  type TelaFichaSobDemanda,
+} from './tela-ficha-cliente.js';
 import { criarServicoExportacaoHttp } from './servico-exportacao-http.js';
 import {
   consultarDisponibilidadeDocumentos,
@@ -690,6 +707,19 @@ const familiarFields = elemento<HTMLFieldSetElement>('familiar-login-fields');
 const familiarEmail = elemento<HTMLInputElement>('familiar-email');
 const familiarSenha = elemento<HTMLInputElement>('familiar-senha');
 const familiarBotao = elemento<HTMLButtonElement>('familiar-login-submit');
+const familiarSemConvite = elemento<HTMLButtonElement>('familiar-sem-convite');
+familiarSemConvite.hidden = !lerProvaDeEntradaFamiliar();
+familiarSemConvite.addEventListener('click', () => {
+  sessionStorage.removeItem('convite-familiar-prova');
+  familiarSemConvite.hidden = true;
+  familiarEmail.focus();
+});
+if (lerDestinoConviteFamiliar() || lerEntradaFamiliarDoConvite()) {
+  const acessoFamiliar = elemento<HTMLDetailsElement>('acesso-familiar');
+  acessoFamiliar.hidden = false;
+  acessoFamiliar.open = true;
+  familiarFields.disabled = false;
+}
 const googleForm = elemento<HTMLFormElement>('google-login-form');
 const botaoGoogle = elemento<HTMLButtonElement>('google-login-submit');
 botaoGoogle.addEventListener('focus', anteciparDnsGoogle);
@@ -829,8 +859,22 @@ function lerFormularioCadastro() {
       : undefined,
   });
 }
+const conviteNoCadastro = elemento('cadastro-convite-familia');
+const autorizarConviteNoCadastro = elemento<HTMLInputElement>('cadastro-convite-autorizar');
+const emailConviteNoCadastro = elemento<HTMLInputElement>('cadastro-convite-email');
+const erroConviteNoCadastro = elemento('cadastro-convite-erro');
+function atualizarConviteNoCadastro(): void {
+  const preenchendo = !conviteNoCadastro.hidden && autorizarConviteNoCadastro.checked;
+  elemento('cadastro-convite-email-quadro').hidden = !preenchendo;
+  emailConviteNoCadastro.required = preenchendo;
+  emailConviteNoCadastro.removeAttribute('aria-invalid');
+  erroConviteNoCadastro.textContent = '';
+}
+autorizarConviteNoCadastro.addEventListener('change', atualizarConviteNoCadastro);
+emailConviteNoCadastro.addEventListener('input', atualizarConviteNoCadastro);
 function reiniciarFormularioCadastro(): void {
   createForm.reset();
+  atualizarConviteNoCadastro();
   atualizarPrazoDoGuia();
   comandoCasoNovo.current?.reiniciar();
 }
@@ -1050,6 +1094,7 @@ function telaFichaDaAbertura(
   pacienteId: string,
   atual: Sessao,
   abertura: number,
+  primeira?: Awaited<ReturnType<typeof api.consultarTelaFicha>>,
 ): TelaFichaSobDemanda | undefined {
   if (atual.usuario.perfil !== 'administrador' && atual.usuario.perfil !== 'profissional')
     return undefined;
@@ -1060,7 +1105,8 @@ function telaFichaDaAbertura(
   telaDaFicha?.cliente.encerrar();
   const assinatura = `${atual.usuario.id}:${assinaturaSessao(atual)}`;
   const cliente = criarTelaFichaSobDemanda(pacienteId, {
-    primeira: (id, sinal) => api.consultarTelaFicha(id, sinal),
+    primeira: (id, sinal) =>
+      primeira ? Promise.resolve(primeira) : api.consultarTelaFicha(id, sinal),
     blocos: (id, nomes, sinal) => api.consultarBlocosFicha(id, nomes, sinal),
     indisponivel: {
       consultar: () => telaFichaIndisponivel === assinatura,
@@ -1703,7 +1749,25 @@ async function comporSecaoCadastro(
   return createElement(
     'div',
     { className: 'ficha-secao-colunas' },
-    createElement('div', { className: 'min-w-0' }, edicao),
+    createElement(
+      'div',
+      { className: 'min-w-0' },
+      servicoEdicao
+        ? createElement(
+            'section',
+            {
+              className: 'mb-sistema-5 grid min-w-0 gap-sistema-3',
+              'aria-label': 'Foto do paciente',
+            },
+            createElement('h2', { className: 'm-0 text-secao' }, 'Foto do paciente'),
+            createElement(EditorFotoPerfil, {
+              servico: api.servicoFotoPerfil({ escopo: 'paciente', id: pacienteId }),
+              aviso: 'Opcional. Visível somente no Cadastro para quem tem acesso à identificação.',
+            }),
+          )
+        : null,
+      edicao,
+    ),
     createElement(
       'div',
       { className: 'min-w-0' },
@@ -3022,17 +3086,29 @@ function secoesDaFicha(
     secoes.push({
       id: 'acesso-familia',
       rotulo: 'Acesso da família',
-      // Orca 27: vínculo de conta Família pela equipe; o convite por e-mail segue desligado.
       compor: async () => {
         const [{ TelaAcessoFamilia }, { criarServicoVinculoFamiliaHttp }] = await Promise.all([
           import('./acesso-familia.js'),
           import('./servico-vinculo-familia-http.js'),
         ]);
-        return createElement(TelaAcessoFamilia, {
+        const manual = createElement(TelaAcessoFamilia, {
           pacienteId: paciente.id,
           servico: criarServicoVinculoFamiliaHttp(identidadeAtual),
           acessoPerdido,
         });
+        if (atual.usuario.perfil !== 'administrador' || !conviteFamiliarDeBancada()) return manual;
+        const { TelaConvitesFamilia } = await import('./convites-familia.js');
+        return createElement(
+          Fragment,
+          null,
+          createElement(TelaConvitesFamilia, {
+            key: paciente.id,
+            pacienteId: paciente.id,
+            servico: criarServicoConviteFamiliaHttp(identidadeAtual),
+            acessoPerdido,
+          }),
+          manual,
+        );
       },
     });
   secoes.push(
@@ -3373,6 +3449,7 @@ function abrirFicha(
   empilhar: boolean,
   atalhoInicial?: IntencaoFicha,
   edicaoInicial?: PacienteEdicao,
+  telaInicial?: Awaited<ReturnType<typeof api.consultarTelaFicha>>,
 ): void {
   encerrarResumoCarteira();
   const atual = sessao;
@@ -3393,6 +3470,7 @@ function abrirFicha(
   casca.atualizarNavegacao({ pessoa: paciente.nome });
   let primeira = empilhar;
   const abertura = consultaFicha;
+  if (telaInicial) telaFichaDaAbertura(paciente.id, atual, abertura, telaInicial);
   const intencao: { atual?: IntencaoFicha } = { atual: atalhoInicial };
   const modo = modoDeAcessoAtual();
   const acoesEquipe: AcaoFichaEquipe[] =
@@ -3614,11 +3692,19 @@ const TelaHoje = lazy(() =>
   import('./hoje-profissional-vinculo.js').then(({ TelaHoje }) => ({ default: TelaHoje })),
 );
 let homeEditorial: (PropsHomeProfissional & { hoje?: PropsHoje }) | null = null;
-type PedidoCadastro = { entrada: CriarPaciente; chave: string };
+type PedidoCadastro = { entrada: CriarPaciente; chave: string; emailDoConvite?: string };
 let cadastroPendente: PedidoCadastro | null = null;
 let cadastroEmRevalidacao: { usuarioId: string; pedido: PedidoCadastro } | null = null;
 const usuariosComCadastroIncerto = new Set<string>();
-let ciclo: ReturnType<typeof criarCicloCadastro> | null = null;
+type CicloCadastro = ReturnType<typeof criarCicloCadastro>;
+let ciclo: CicloCadastro | null = null;
+let conviteDaReserva: {
+  ciclo: CicloCadastro;
+  reservaId: string;
+  email: string;
+  recibo?: Extract<ReciboCadastro, { resultado: 'confirmada' }>;
+} | null = null;
+let reciboCadastroExibido: { ciclo: CicloCadastro; recibo: ReciboCadastro } | null = null;
 let cadastroLiberado = false;
 const usuariosCadastroSemConfirmacao = new Set<string>();
 /** Item 35, I4: o envio do Novo caso caiu por falta de conexão. A conferência diz isso, em
@@ -3648,8 +3734,22 @@ async function consultarCadastro(): Promise<void> {
   try {
     const situacao = await atual.consultar();
     if (ciclo !== atual) return;
-    if (situacao.resultado_pendente) {
-      const confirmado = situacao.resultado_pendente.resultado === 'confirmada';
+    const recibo = situacao.resultado_pendente;
+    reciboCadastroExibido = recibo ? { ciclo: atual, recibo } : null;
+    if (conviteDaReserva?.ciclo === atual) {
+      const anterior = conviteDaReserva.recibo;
+      if (
+        recibo?.resultado === 'confirmada' &&
+        recibo.reserva_id === conviteDaReserva.reservaId &&
+        (!anterior ||
+          (anterior.recibo_id === recibo.recibo_id && anterior.paciente_id === recibo.paciente_id))
+      )
+        conviteDaReserva.recibo = recibo;
+      else if (recibo || situacao.reserva?.id !== conviteDaReserva.reservaId || anterior)
+        conviteDaReserva = null;
+    }
+    if (recibo) {
+      const confirmado = recibo.resultado === 'confirmada';
       if (confirmado && sessao && usuariosCadastroSemConfirmacao.has(sessao.usuario.id))
         atualizarCarteiraAposGravacao();
       aviso(
@@ -3665,7 +3765,6 @@ async function consultarCadastro(): Promise<void> {
       );
       recuperarCadastro.textContent = 'Continuar';
       recuperarCadastro.dataset.acao = 'reconhecer';
-      recuperarCadastro.dataset.resultado = situacao.resultado_pendente.resultado;
     } else {
       aviso(
         'create-feedback',
@@ -3701,15 +3800,37 @@ recuperarCadastro.addEventListener('click', async () => {
   recuperarCadastro.disabled = true;
   // Lidos antes de qualquer espera: outra consulta em paralelo pode trocar o botão.
   const acaoPedida = recuperarCadastro.dataset.acao;
-  const resultadoVisto = recuperarCadastro.dataset.resultado;
+  const exibido = reciboCadastroExibido?.ciclo === atual ? reciboCadastroExibido.recibo : null;
   let confirmada = false;
+  let retomouConvite = false;
+  let reciboReconhecido: ReciboCadastro | null = null;
   try {
     if (acaoPedida === 'consultar') {
       await consultarCadastro();
       return;
     }
-    if (acaoPedida === 'reconhecer') await atual.reconhecer();
-    else await atual.encerrar();
+    if (acaoPedida === 'reconhecer') {
+      if (!exibido) return;
+      const intencao = conviteDaReserva;
+      reciboReconhecido = await atual.reconhecer(exibido);
+      if (ciclo !== atual) return;
+      if (intencao?.ciclo === atual && conviteDaReserva === intencao) {
+        conviteDaReserva = null;
+        if (
+          reciboReconhecido.resultado === 'confirmada' &&
+          reciboReconhecido.recibo_id === intencao.recibo?.recibo_id &&
+          reciboReconhecido.reserva_id === intencao.reservaId &&
+          reciboReconhecido.paciente_id === intencao.recibo.paciente_id
+        ) {
+          retomouConvite = true;
+          void enviarConviteDoCadastro(
+            reciboReconhecido.paciente_id,
+            intencao.email,
+            'O caso foi salvo.',
+          );
+        }
+      }
+    } else await atual.encerrar();
     confirmada = true;
     const situacao = await atual.consultar();
     if (ciclo !== atual) return;
@@ -3720,22 +3841,23 @@ recuperarCadastro.addEventListener('click', async () => {
     atual.liberar();
     if (sessao) usuariosCadastroSemConfirmacao.delete(sessao.usuario.id);
     // O caso enviado foi salvo: o formulário não pode continuar pronto para repeti-lo.
-    const salvoAntes = acaoPedida === 'reconhecer' && resultadoVisto === 'confirmada';
+    const salvoAntes = reciboReconhecido?.resultado === 'confirmada';
     if (salvoAntes) reiniciarFormularioCadastro();
     const caiu = cadastroCaiuPorRede;
     cadastroCaiuPorRede = false;
-    delete recuperarCadastro.dataset.resultado;
+    reciboCadastroExibido = null;
     cadastroLiberado = true;
     createFields.disabled = false;
     createButton.disabled = false;
     recuperarCadastro.hidden = true;
-    aviso(
-      'create-feedback',
-      caiu && !salvoAntes
-        ? 'Cadastro disponível. Os dados continuam no formulário; confira e envie de novo.'
-        : 'Cadastro disponível.',
-      'success',
-    );
+    if (!retomouConvite)
+      aviso(
+        'create-feedback',
+        caiu && !salvoAntes
+          ? 'Cadastro disponível. Os dados continuam no formulário; confira e envie de novo.'
+          : 'Cadastro disponível.',
+        'success',
+      );
   } catch (erro) {
     if (ciclo !== atual || acessoPerdido(erro)) return;
     if (confirmada) {
@@ -4244,6 +4366,8 @@ function mostrarAcesso(mensagem = '', tom: 'error' | 'success' | 'neutral' = 'ne
   leituraEntradaFamiliar = null;
   marcarEntradaFamiliar();
   ciclo = null;
+  conviteDaReserva = null;
+  reciboCadastroExibido = null;
   cadastroCaiuPorRede = false;
   cadastroLiberado = false;
   recuperarCadastro.hidden = true;
@@ -4272,7 +4396,7 @@ function mostrarAcesso(mensagem = '', tom: 'error' | 'success' | 'neutral' = 'ne
   logoutView.hidden = true;
   revalidacaoStatus.hidden = true;
   acoesRevalidacao.hidden = true;
-  casca.atualizarNavegacao({ visivel: false, contaAnotacoes: undefined });
+  casca.atualizarNavegacao({ visivel: false, contaAnotacoes: undefined, fotoConta: undefined });
   loginView.hidden = false;
   document.title = 'FFCMApp | Acesso';
   aviso('login-feedback', mensagem, tom);
@@ -5121,6 +5245,29 @@ function painelMinhasTarefas() {
   );
 }
 
+function registroAtendimentoDaCentral() {
+  const controle = leituraHome;
+  return {
+    identidadeAtual,
+    listarCasos: (cursor: string | undefined, sinal: AbortSignal) =>
+      api.listarPacientes(
+        cursor,
+        undefined,
+        controle ? AbortSignal.any([sinal, controle.signal]) : sinal,
+      ),
+    acessoPerdido: (erro: unknown) => {
+      if (leituraHome === controle) acessoPerdido(erro);
+    },
+    aoCompleto: async (pessoa: PacienteLista) => {
+      abrirFicha(pessoa, 'diario', true, 'registrar-evolucao');
+    },
+    aoRegistrar: (id: string) => {
+      esquecerGuardado(['diario', id]);
+      esquecerGuardado(['linha-tempo', id]);
+    },
+  };
+}
+
 function desenharHomeEditorial(): void {
   if (!homeEditorial) return;
   const hoje = homeEditorial.hoje;
@@ -5166,6 +5313,7 @@ function desenharHomeEditorial(): void {
       ? createElement(TelaCentralAdministradora, {
           ...homeEditorial,
           central: centralDaApi,
+          registro: registroAtendimentoDaCentral(),
           aoAbrirCarteiraResponsavel: abrirCarteiraDoResponsavel,
           ...(agendaEditorial ? { agenda: agendaEditorial } : {}),
         })
@@ -6128,6 +6276,8 @@ function aplicarSessao(atual: Sessao): void {
       trocarRota('#carteira');
     ++revisao;
     ciclo = null;
+    conviteDaReserva = null;
+    reciboCadastroExibido = null;
     cadastroCaiuPorRede = false;
     cadastroLiberado = false;
     modConsultas?.esquecerConsultas();
@@ -6161,6 +6311,8 @@ function aplicarSessao(atual: Sessao): void {
     createButton.disabled = true;
   } else if (!podeCadastrar) {
     ciclo = null;
+    conviteDaReserva = null;
+    reciboCadastroExibido = null;
     cadastroCaiuPorRede = false;
     cadastroLiberado = false;
     recuperarCadastro.hidden = true;
@@ -6205,6 +6357,13 @@ function aplicarSessao(atual: Sessao): void {
     cadastro: podeCadastrar,
     revisaoAcesso: revisao,
     contaAnotacoes: atual.usuario.id,
+    fotoConta:
+      atual.usuario.perfil === 'familia'
+        ? undefined
+        : {
+            identidade: `${atual.usuario.id}:${atual.session_id}`,
+            servico: api.servicoFotoPerfil({ escopo: 'propria' }),
+          },
     perfil: atual.usuario.funcao
       ? funcoesConta[atual.usuario.funcao]
       : perfis[atual.usuario.perfil],
@@ -6303,9 +6462,30 @@ async function entrarFamiliar(evento: SubmitEvent): Promise<void> {
   familiarForm.reset();
   const versao = revisao;
   try {
-    const atual = await api.entrarFamiliar(email, senha);
+    const destino = lerDestinoConviteFamiliar();
+    const prova = lerProvaDeEntradaFamiliar();
+    const metodo = destino?.entrada ?? lerEntradaFamiliarDoConvite();
+    let pacienteId = destino?.paciente_id;
+    const confirmarCaso = (id: string) => {
+      pacienteId = id;
+    };
+    const atual =
+      metodo === 'interno'
+        ? await api.entrarInterno(email, senha, prova, confirmarCaso)
+        : await api.entrarFamiliar(email, senha, prova, confirmarCaso);
     if (versao !== revisao) return;
     aplicarSessao(atual);
+    if (atual.usuario.perfil === 'familia' && pacienteId) {
+      trocarRota(hashFicha(pacienteId, 'dados'));
+      try {
+        sessionStorage.removeItem('convite-familiar-destino');
+        sessionStorage.removeItem('convite-familiar-prova');
+        sessionStorage.removeItem('convite-familiar-entrada');
+        familiarSemConvite.hidden = true;
+      } catch {
+        // A rota continua sujeita ao vínculo validado pelo servidor.
+      }
+    }
     loginView.hidden = true;
     logoutView.hidden = true;
     if (document.hidden) {
@@ -6444,14 +6624,20 @@ async function abrirFichaPelaRota(): Promise<void> {
     !ficha &&
     sessao !== null;
   try {
-    const emMemoria = daFila || daHome || daLista;
     const perfil = atualSessao.usuario.perfil;
+    const { lerPorId, emMemoria } = planejarAberturaFicha(
+      perfil,
+      rota.secao,
+      daFila || daHome || daLista,
+      consumirAberturaPeloAviso(rota.id),
+    );
     // A leitura de edição exige administrar_cadastro no servidor.
     const podeLerEdicao =
       perfil === 'administrador' && atualSessao.capacidades.includes('administrar_cadastro');
     // Tome posse da leitura da Home antes de desmontá-la, quando a lista é a fonte.
     const rotaDoGuia = perfil === 'profissional' && secaoDoCadastroGuiado(rota.secao);
-    const primeira = emMemoria || podeLerEdicao || rotaDoGuia ? undefined : lerCarteira({}, signal);
+    const primeira =
+      emMemoria || podeLerEdicao || rotaDoGuia || lerPorId ? undefined : lerCarteira({}, signal);
     // Só com a lista lida dá para dizer que o caso não está nela (revisão do PR #322).
     let listaLida = false;
     const localizarNaCarteira = async (pedido?: Promise<PaginaDaCarteira>) => {
@@ -6465,10 +6651,10 @@ async function abrirFichaPelaRota(): Promise<void> {
     fecharHome();
     listaView.hidden = true;
     if (!emMemoria || atalho) {
-      casca.atualizarNavegacao({ rota: fragmento });
+      casca.atualizarNavegacao({ rota: fragmento, ...(lerPorId && { pessoa: '' }) });
       aviso('workspace-feedback', 'Confirmando acesso à ficha…');
     }
-    if (atalho) await api.confirmarVinculoPaciente(rota.id, signal);
+    if (atalho && !lerPorId) await api.confirmarVinculoPaciente(rota.id, signal);
     if (!atual()) return;
     if (podeLerEdicao && (!rota.secao || rota.secao === 'visao')) sondarCadastro();
     const edicaoInicial =
@@ -6486,18 +6672,31 @@ async function abrirFichaPelaRota(): Promise<void> {
     if (!atual()) return;
     if (guiado) registrarGestaoDosCasos(atualSessao, guiado.casos, rota.id);
     const meuCaso = guiado?.casos.find(({ paciente_id }) => paciente_id === rota.id);
+    const assinaturaDaAbertura = `${atualSessao.usuario.id}:${assinaturaSessao(atualSessao)}`;
+    const aberturaDireta = lerPorId
+      ? await lerAberturaFichaProfissional(rota.id, signal, {
+          ...(rota.secao === 'visao' && telaFichaIndisponivel !== assinaturaDaAbertura
+            ? { tela: (id, sinal) => api.consultarTelaFicha(id, sinal) }
+            : {}),
+          meuCaso: (id, sinal) => api.consultarMeusCasos({ paciente_id: id }, sinal),
+        })
+      : undefined;
+    if (!atual()) return;
+    if (aberturaDireta?.telaIndisponivel) telaFichaIndisponivel = assinaturaDaAbertura;
     const paciente =
       emMemoria ||
       edicaoInicial ||
+      aberturaDireta?.paciente ||
       (meuCaso && {
         id: meuCaso.paciente_id,
         nome: meuCaso.paciente_nome,
         nome_preferencia: null,
       }) ||
-      (!rotaDoGuia && (await localizarNaCarteira(primeira))) ||
+      (!rotaDoGuia && !lerPorId && (await localizarNaCarteira(primeira))) ||
       (perfil === 'familia' ? await api.consultarPacienteFamiliar(rota.id, signal) : null);
     if (!atual()) return;
     if (!paciente) {
+      if (lerPorId) throw new FalhaApi('sem_permissao', 403);
       trocarRota('#carteira');
       mostrarCarteira();
       aviso(
@@ -6518,6 +6717,7 @@ async function abrirFichaPelaRota(): Promise<void> {
       false,
       atalho,
       edicaoInicial && 'acompanhamento' in edicaoInicial ? edicaoInicial : undefined,
+      aberturaDireta?.tela,
     );
   } catch (erro) {
     if (!atual()) return;
@@ -6807,6 +7007,23 @@ async function carregarPacientes(): Promise<boolean> {
   }
 }
 
+async function enviarConviteDoCadastro(pacienteId: string, email: string, mensagem: string) {
+  const versao = revisao;
+  const convite = criarServicoConviteFamiliaHttp(identidadeAtual);
+  const avisar = (texto: string, tom: 'success' | 'error') => {
+    if (versao !== revisao) return;
+    const dialogo = elemento<HTMLDialogElement>('cadastro-dialogo');
+    aviso(dialogo.open ? 'create-feedback' : 'workspace-feedback', `${mensagem} ${texto}`, tom);
+  };
+  try {
+    const { envio } = await convite.autorizar(criarPedidoConviteFamiliar(email, pacienteId));
+    avisar(mensagemEnvioConvite(envio), envio === 'enviado' ? 'success' : 'error');
+  } catch (erro) {
+    if (versao !== revisao || acessoPerdido(erro)) return;
+    avisar(mensagemFalhaConvite(erro), 'error');
+  }
+}
+
 async function cadastrar(evento: SubmitEvent): Promise<void> {
   evento.preventDefault();
   if (cadastroOcupado || !sessao || registration.hidden || !cadastroLiberado || !ciclo) return;
@@ -6900,7 +7117,18 @@ async function cadastrar(evento: SubmitEvent): Promise<void> {
       );
       return;
     }
-    cadastroPendente = { entrada: cadastro.data, chave: crypto.randomUUID() };
+    const vaiConvidar = !conviteNoCadastro.hidden && autorizarConviteNoCadastro.checked;
+    if (vaiConvidar && !emailConviteNoCadastro.validity.valid) {
+      emailConviteNoCadastro.setAttribute('aria-invalid', 'true');
+      erroConviteNoCadastro.textContent = 'Informe um e-mail válido para enviar o convite.';
+      emailConviteNoCadastro.focus();
+      return;
+    }
+    cadastroPendente = {
+      entrada: cadastro.data,
+      chave: crypto.randomUUID(),
+      ...(vaiConvidar ? { emailDoConvite: emailConviteNoCadastro.value } : {}),
+    };
   }
   const pedido = cadastroPendente;
   const versao = revisao;
@@ -6913,8 +7141,14 @@ async function cadastrar(evento: SubmitEvent): Promise<void> {
   try {
     cadastroLiberado = false;
     usuariosCadastroSemConfirmacao.add(sessao.usuario.id);
-    const criado = await ciclo.criar(pedido.entrada);
+    const atual = ciclo;
+    conviteDaReserva = null;
+    const criado = await atual.criar(pedido.entrada, (reservaId) => {
+      if (pedido.emailDoConvite && ciclo === atual)
+        conviteDaReserva = { ciclo: atual, reservaId, email: pedido.emailDoConvite };
+    });
     if (versao !== revisao) return;
+    conviteDaReserva = null;
     if (sessao) usuariosCadastroSemConfirmacao.delete(sessao.usuario.id);
     cadastroPendente = null;
     reiniciarFormularioCadastro();
@@ -6931,24 +7165,23 @@ async function cadastrar(evento: SubmitEvent): Promise<void> {
       // O sucesso fica na lista; o diálogo reabre limpo (revisão do #327).
       aviso('create-feedback', '');
     }
+    const informarCadastro = (mensagem: string) => {
+      aviso('workspace-feedback', mensagem, 'success');
+      if (pedido.emailDoConvite)
+        void enviarConviteDoCadastro(criado.id, pedido.emailDoConvite, mensagem);
+    };
     void consultarCadastro();
     if (pedido.entrada.cadastro_guiado) {
       abrirFicha({ ...criado, situacao: pedido.entrada.situacao }, 'visao', true);
-      aviso(
-        'workspace-feedback',
-        'Caso cadastrado. O acesso foi concedido e a tarefa foi enviada ao CM.',
-        'success',
-      );
+      informarCadastro('Caso cadastrado. O acesso foi concedido e a tarefa foi enviada ao CM.');
       return;
     }
     const atualizou = await carregarPacientes();
     if (versao !== revisao) return;
-    aviso(
-      'workspace-feedback',
+    informarCadastro(
       atualizou
         ? 'Caso cadastrado. Lista atualizada.'
         : 'Caso cadastrado. A lista ainda precisa ser atualizada.',
-      'success',
     );
   } catch (erro) {
     if (versao !== revisao || acessoPerdido(erro)) return;
@@ -6986,6 +7219,8 @@ async function sair(): Promise<void> {
   trocarRota('#home');
   logoutOcupado = true;
   ciclo = null;
+  conviteDaReserva = null;
+  reciboCadastroExibido = null;
   cadastroCaiuPorRede = false;
   cadastroLiberado = false;
   recuperarCadastro.hidden = true;
@@ -7489,6 +7724,20 @@ elemento('administracao-abas').addEventListener('click', (evento) => {
 newPatientLink.addEventListener('click', (evento) => {
   evento.preventDefault();
   if (registration.hidden || patientsView.hidden) return;
+  conviteNoCadastro.hidden = true;
+  if (sessao?.usuario.perfil === 'administrador' && conviteFamiliarDeBancada()) {
+    void criarServicoConviteFamiliaHttp(identidadeAtual)
+      .disponivel()
+      .then(
+        () => {
+          conviteNoCadastro.hidden = false;
+          atualizarConviteNoCadastro();
+        },
+        () => {
+          // A origem de bancada sozinha não habilita a entrega.
+        },
+      );
+  }
   if (!cadastroLiberado && !cadastroOcupado) void consultarCadastro();
   atualizarEquipeDoCadastro(comandoCasoNovo.current);
   elemento('create-title').focus();

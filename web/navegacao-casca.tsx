@@ -58,6 +58,7 @@ import { telaAnotacao } from './anotacoes-ajustes.js';
 import { TelaAvisos, type ServicoAvisos } from './avisos.js';
 import { useTravaRolagem } from './componentes/ui/trava-rolagem.js';
 import { hashFicha, lerRotaFicha } from './ficha-paciente.js';
+import { MinhaFoto, type ServicoFotoPerfil } from './foto-perfil.js';
 import { abaDaRotaFinanceira, assinarRota, destinosFinanceiro } from './navegacao-financeiro.js';
 
 const destinos = {
@@ -130,6 +131,7 @@ export type EstadoNavegacao = {
   rota?: string;
   revisaoAcesso?: number;
   contaAnotacoes?: string;
+  fotoConta?: { identidade: string; servico: ServicoFotoPerfil };
   areaAdministrativa?: string;
   entradaAdministracao?: string;
   cadastro?: boolean;
@@ -1037,7 +1039,12 @@ export function NavegacaoCasca({
                 className="casca-conta"
                 ref={conta}
                 onKeyDown={(evento) => {
-                  if (evento.key !== 'Escape' || !evento.currentTarget.open) return;
+                  if (
+                    evento.defaultPrevented ||
+                    evento.key !== 'Escape' ||
+                    !evento.currentTarget.open
+                  )
+                    return;
                   evento.currentTarget.open = false;
                   evento.currentTarget.querySelector('summary')?.focus();
                 }}
@@ -1047,6 +1054,12 @@ export function NavegacaoCasca({
                 </summary>
                 <div className="casca-conta-painel">
                   <span id="session-role">{estado.perfil}</span>
+                  {estado.fotoConta ? (
+                    <MinhaFoto
+                      key={estado.fotoConta.identidade}
+                      servico={estado.fotoConta.servico}
+                    />
+                  ) : null}
                   {anotacoes?.conta}
                   {sair}
                 </div>
@@ -1135,6 +1148,9 @@ export function NavegacaoCasca({
               <div className="casca-conta-movel">
                 <span>Conta</span>
                 <span id="session-role">{estado.perfil}</span>
+                {estado.fotoConta ? (
+                  <MinhaFoto key={estado.fotoConta.identidade} servico={estado.fotoConta.servico} />
+                ) : null}
                 {anotacoes?.conta}
                 {sair}
               </div>

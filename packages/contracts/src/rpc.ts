@@ -23,6 +23,7 @@ import {
   valorCentavosSchema,
 } from './financeiro.ts';
 import { sinalCarteiraSchema } from './pendencia.ts';
+import { aadFotoPerfilSchema } from './foto-perfil.ts';
 
 // Reexportados de `comum.ts`: quem já importava daqui continua importando daqui. A definição
 // mudou de lugar para quebrar o ciclo `identidade.ts` <-> `rpc.ts`.
@@ -526,6 +527,7 @@ const metadadosAadCompromissoCasoSchema = z.discriminatedUnion('tabela', [
 ]);
 
 export const metadadosAadSchema = z.union([
+  aadFotoPerfilSchema,
   metadadosAadNivelObjetivoSchema,
   metadadosAadCompromissoCasoSchema,
   z
@@ -565,6 +567,12 @@ export const metadadosAadSchema = z.union([
   metadadosAadCamposSchema,
   metadadosAadConcessaoSchema,
   metadadosAadNomeConcessaoSchema,
+  z.strictObject({
+    tabela: z.literal('identidade.convite_familiar'),
+    registro_id: uuidSchema,
+    campo: z.literal('prova'),
+    formato: formatoCifraSchema,
+  }),
   metadadosAadAcessoPacienteSchema,
   metadadosAadSessaoSchema,
   metadadosAadAnamneseSchema,

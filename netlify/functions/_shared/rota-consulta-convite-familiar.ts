@@ -4,6 +4,7 @@ import {
   dadosAtestadoSchema,
   resultadoAtestacaoSchema,
 } from '../../../packages/contracts/src/rpc.ts';
+import { caixaConviteFamiliarLocal } from './auth-nativo/caixa-convite-familiar-local.ts';
 import { autorizarOperacaoNativa } from './auth-nativo/operacao-protegida.ts';
 import { carregarCofreNativo } from './cofre-nativo.ts';
 import { metadadosAtestadoNativo } from './compor-pacientes-nativo.ts';
@@ -35,7 +36,10 @@ export function criarRotaConsultaConviteFamiliar(
       status: number,
     ) => Response.json(criarErroPublicoSemCampos(codigo, requestId), { status, headers });
     const integracaoComprovada = false;
-    if (!integracaoComprovada || ambiente.FFCM_CONVITE_FAMILIAR_ATIVO !== 'true')
+    if (
+      (!integracaoComprovada && !caixaConviteFamiliarLocal(ambiente)) ||
+      ambiente.FFCM_CONVITE_FAMILIAR_ATIVO !== 'true'
+    )
       return erro('servico_indisponivel', 503);
     const url = new URL(request.url);
     if (

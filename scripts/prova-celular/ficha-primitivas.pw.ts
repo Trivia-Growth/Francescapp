@@ -112,6 +112,7 @@ test('moldura da ficha exibe as seções completas a 320 px e mantém a navegaç
   const faixa = ficha.getByRole('tablist', { name: 'Seções da ficha' });
   await expect(faixa.getByRole('tab')).toHaveText([
     'Visão do caso',
+    'Anamnese',
     'Diário',
     'Plano de cuidado',
     'Pendências',
@@ -145,9 +146,12 @@ test('moldura da ficha exibe as seções completas a 320 px e mantém a navegaç
   expect(axe.toleradas).toEqual([]);
 
   const visao = faixa.getByRole('tab', { name: 'Visão do caso' });
+  const anamnese = faixa.getByRole('tab', { name: 'Anamnese' });
   const diario = faixa.getByRole('tab', { name: 'Diário' });
   await visao.focus();
   await visao.press('ArrowRight');
+  await expect(anamnese).toBeFocused();
+  await anamnese.press('ArrowRight');
   await expect(diario).toBeFocused();
   await expect(visao).toHaveAttribute('aria-selected', 'true');
 
@@ -193,7 +197,14 @@ for (const largura of [320, 390, 768, 820, 1024, 1440]) {
     await expect(rede).toBeVisible();
     await expect(resumo).toBeFocused();
     // Nada das abas fixas se repete em "Mais".
-    for (const fixa of ['Visão do caso', 'Diário', 'Documentos', 'Tarefas', 'Meu turno'])
+    for (const fixa of [
+      'Visão do caso',
+      'Anamnese',
+      'Diário',
+      'Documentos',
+      'Tarefas',
+      'Meu turno',
+    ])
       await expect(indice.getByRole('button', { name: fixa, exact: true })).toHaveCount(0);
     await expect(indice.getByRole('button', { name: 'Equipe com acesso' })).toHaveCount(0);
     expect(consultas.slice(antes)).toEqual([]);

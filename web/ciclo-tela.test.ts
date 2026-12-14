@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { criarErroPublico } from '../packages/contracts/src/comum.ts';
 import { montarCascaParaTeste } from './teste-casca.js';
 import {
   CAMINHO_EQUIPE,
@@ -32,12 +33,15 @@ afterEach(() => {
 it('exige confirmação para liberar e envia reserva vinculada à criação', async () => {
   document.documentElement.innerHTML = readFileSync('web/index.html', 'utf8');
   const chamadas: { caminho: string; corpo: unknown }[] = [];
-  vi.stubGlobal('fetch', async (url: URL, init: RequestInit) => {
+  vi.stubGlobal('fetch', async (entrada: string | URL, init: RequestInit) => {
+    const url = new URL(entrada, window.location.origin);
     chamadas.push({
       caminho: url.pathname,
       corpo: init.body ? JSON.parse(String(init.body)) : null,
     });
     if (url.pathname === '/api/sessao') return envelope(sessao);
+    if (url.pathname === '/api/admin/convites-familiares' && init.method === 'GET')
+      return Response.json(criarErroPublico('servico_indisponivel', id), { status: 503 });
     if (url.pathname === CAMINHO_EQUIPE) return respostaEquipe();
     if (url.pathname === '/api/cadastro/barreira')
       return envelope({ epoca: 1, reserva: null, resultado_pendente: null });

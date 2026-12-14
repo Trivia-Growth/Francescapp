@@ -6,6 +6,7 @@ import {
   type DependenciasNativas,
 } from './configurar-dependencias-nativas.ts';
 import { criarEntradaEdicaoPacienteNativa } from './entrada-edicao-paciente-nativa.ts';
+import { atenderFotoPerfil, rotaFotoPerfil } from './foto-perfil.ts';
 
 /** Rota de edição de paciente, a mesma nos dois runtimes (migrar-rotas-para-edge-functions,
  * 6.1, D3): a função Netlify a monta com `process.env`, a Edge Function com o isolate. */
@@ -39,6 +40,7 @@ export function criarRotaEdicaoPaciente(
     );
     if (disponibilidade) return respostaDisponibilidade(disponivel);
     if (!disponivel) return falha('servico_indisponivel');
+    if (rotaFotoPerfil(url.pathname)) return atenderFotoPerfil(request, dependencias);
     return entrada.atender(request);
   };
 }

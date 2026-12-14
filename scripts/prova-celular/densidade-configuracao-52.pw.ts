@@ -247,9 +247,7 @@ for (const largura of [390, 1440]) {
     await expect(ficha.getByText('Planejamento', { exact: true }).first()).toBeVisible();
     await caber(page);
     if (capturas) await page.screenshot({ path: join(capturas, `visao-${largura}.png`) });
-    const mais = ficha.locator('#ficha-mais-secoes');
-    await mais.locator('summary').click();
-    await mais.getByRole('button', { name: 'Anamnese', exact: true }).click();
+    await ficha.getByRole('tab', { name: 'Anamnese', exact: true }).click();
     await expect(ficha.getByRole('heading', { name: 'Anamnese de coordenação' })).toBeVisible();
     await ficha
       .locator('form details summary')
