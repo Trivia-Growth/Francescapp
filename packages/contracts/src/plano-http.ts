@@ -38,8 +38,29 @@ const pagina = z
   })
   .strict();
 const vazio = z.object({}).strict();
+const primeiroCompartilhamento = z
+  .object({
+    estado: z.enum(['disponivel', 'preparando', 'compartilhado', 'legado']),
+    pode_publicar: z.boolean(),
+  })
+  .strict();
+export type PrimeiroCompartilhamentoPlano = z.output<typeof primeiroCompartilhamento>;
+const caminhoPrimeiroCompartilhamento =
+  '/api/pacientes/:paciente_id/plano/primeiro-compartilhamento';
 /** Contrato preparado, sem registrar rota pública. */
 export const planoHttp = {
+  consultarPrimeiroCompartilhamento: {
+    metodo: 'GET',
+    caminho: caminhoPrimeiroCompartilhamento,
+    entrada: vazio,
+    saida: primeiroCompartilhamento,
+  },
+  prepararPrimeiroCompartilhamento: {
+    metodo: 'POST',
+    caminho: caminhoPrimeiroCompartilhamento,
+    entrada: vazio,
+    saida: primeiroCompartilhamento,
+  },
   consultar: {
     metodo: 'GET',
     caminho: '/api/pacientes/:paciente_id/plano',
@@ -69,14 +90,22 @@ export const planoHttp = {
   revisar: {
     metodo: 'PATCH',
     caminho: '/api/pacientes/:paciente_id/plano/:objetivo_id',
-    entrada: z
-      .object({
-        versao_esperada: z.number().int().positive().max(2147483646),
-        objetivo: objetivoSchema,
-        motivo: motivoPlanoSchema,
-        visibilidade: visibilidadeObjetivoSchema,
-      })
-      .strict(),
+    entrada: z.union([
+      z
+        .object({
+          versao_esperada: z.number().int().positive().max(2147483646),
+          objetivo: objetivoSchema,
+          motivo: motivoPlanoSchema,
+          visibilidade: visibilidadeObjetivoSchema,
+        })
+        .strict(),
+      z
+        .object({
+          versao_esperada: z.number().int().positive().max(2147483646),
+          registro_aprovado_id: uuidSchema,
+        })
+        .strict(),
+    ]),
     saida: registroObjetivoPlanoSchema,
   },
   consultarReserva: {
