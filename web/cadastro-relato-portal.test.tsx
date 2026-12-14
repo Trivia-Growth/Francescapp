@@ -7,6 +7,7 @@ import {
   comandoCadastroRelatoPortalSchema,
   textoRelatoPortalSchema,
 } from '../packages/contracts/src/cadastro-relato-portal.js';
+import { FalhaApi } from './api.js';
 import { CadastroRelatoPortal } from './cadastro-relato-portal.js';
 
 const caso = '10000000-0000-4000-8000-000000000001';
@@ -124,4 +125,80 @@ it('preserva o texto aceito e recusa envio com autoria ou texto declarados pelo 
     false,
   );
   expect(comandoCadastroRelatoPortalSchema.safeParse({ ...comando, texto }).success).toBe(false);
+});
+
+it('repete a mesma chave após perda de resposta e cria outra após confirmação', async () => {
+  const salvo: AndamentoCadastroRelatoPortal = {
+    estado: 'rascunho',
+    paciente_id: caso,
+    revisao: { id: rascunho, versao: 1 },
+    texto: '',
+  };
+  const executar = vi.fn(async (_id: string, _pedido: ComandoCadastroRelatoPortal) => salvo);
+  executar.mockRejectedValueOnce(new Error('[TESTE] Resposta de gravação perdida.'));
+  render(
+    <CadastroRelatoPortal
+      escopoSessao="sessao-a"
+      dados={dados}
+      consultar={async () => inicial}
+      executar={executar}
+      acessoPerdido={() => false}
+    />,
+  );
+  fireEvent.click(await screen.findByRole('button', { name: confirmar }));
+  await screen.findByRole('alert');
+  fireEvent.click(screen.getByRole('button', { name: confirmar }));
+  const campo = await screen.findByRole('textbox', { name: 'Seu relato' });
+  expect(executar.mock.calls[0]?.[1]).toEqual(executar.mock.calls[1]?.[1]);
+  fireEvent.change(campo, { target: { value: texto } });
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar rascunho' }));
+  await screen.findByText('Rascunho salvo.');
+  expect(executar.mock.calls[2]?.[1]).toMatchObject({
+    comando_id: expect.any(String),
+    revisao: salvo.revisao,
+    texto,
+  });
+  expect(executar.mock.calls[2]?.[1]).not.toMatchObject({
+    comando_id:
+      executar.mock.calls[0]?.[1].acao === 'salvar' ? executar.mock.calls[0][1].comando_id : '',
+  });
+});
+
+it('recarrega a revisão concorrente sem gravar automaticamente nem perder o texto local', async () => {
+  const salvo: AndamentoCadastroRelatoPortal = {
+    estado: 'rascunho',
+    paciente_id: caso,
+    revisao: { id: rascunho, versao: 1 },
+    texto: '',
+  };
+  const atual: AndamentoCadastroRelatoPortal = {
+    ...salvo,
+    revisao: { id: rascunho, versao: 2 },
+    texto: '[TESTE] Outra aba.',
+  };
+  const consultar = vi.fn().mockResolvedValueOnce(salvo).mockResolvedValueOnce(atual);
+  const executar = vi
+    .fn(async (_id: string, pedido: ComandoCadastroRelatoPortal) =>
+      pedido.acao === 'salvar' ? { ...atual, texto: pedido.texto } : atual,
+    )
+    .mockRejectedValueOnce(new FalhaApi('conflito_versao', 409));
+  render(
+    <CadastroRelatoPortal
+      escopoSessao="sessao-a"
+      dados={dados}
+      consultar={consultar}
+      executar={executar}
+      acessoPerdido={() => false}
+    />,
+  );
+  const campo = await screen.findByRole<HTMLTextAreaElement>('textbox', { name: 'Seu relato' });
+  fireEvent.change(campo, { target: { value: texto } });
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar rascunho' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Consultar revisão atual' }));
+  await screen.findByText(/Mantivemos seu texto/);
+  expect(campo.value).toBe(texto);
+  expect(executar).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar rascunho' }));
+  await screen.findByText('Rascunho salvo.');
+  expect(executar.mock.calls[1]?.[1]).toMatchObject({ revisao: atual.revisao, texto });
 });

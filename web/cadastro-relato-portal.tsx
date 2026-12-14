@@ -7,6 +7,7 @@ import {
   limiteTextoCadastroPortal,
   textoRelatoPortalSchema,
 } from '../packages/contracts/src/cadastro-relato-portal.js';
+import { FalhaApi } from './api.js';
 import { AreaTexto } from './componentes/ui/area-texto.js';
 import { Botao } from './componentes/ui/botao.js';
 import { mensagemFalhaFamilia } from './tom-familia.js';
@@ -28,6 +29,8 @@ export function CadastroRelatoPortal({ escopoSessao, ...props }: Props) {
   return <EtapasCadastro key={JSON.stringify([escopoSessao, props.dados.id])} {...props} />;
 }
 
+type Gravacao = Extract<ComandoCadastroRelatoPortal, { acao: 'salvar' }>;
+
 function EtapasCadastro({
   dados: { id: pacienteId, nome, nome_preferencia: nomePreferencia },
   consultar,
@@ -38,10 +41,12 @@ function EtapasCadastro({
   const titulo = useRef<HTMLHeadingElement>(null);
   const ciclo = useRef<AbortController>(null);
   const emCurso = useRef(false);
+  const pendente = useRef<Gravacao>(null);
   const [andamento, definirAndamento] = useState<AndamentoCadastroRelatoPortal | null>(null);
   const [texto, definirTexto] = useState('');
   const [erro, definirErro] = useState('');
   const [aviso, definirAviso] = useState('');
+  const [conflito, definirConflito] = useState(false);
   const [ocupado, definirOcupado] = useState(true);
   const [tentativa, definirTentativa] = useState(0);
   const etapa = andamento?.estado;
@@ -74,9 +79,72 @@ function EtapasCadastro({
     return () => pedido.abort();
   }, [tentativa]);
 
+  function tratarFalha(falha: unknown) {
+    if (
+      acessoPerdido(falha) ||
+      (falha instanceof FalhaApi && ['sem_permissao', 'nao_autenticado'].includes(falha.codigo))
+    ) {
+      pendente.current = null;
+      definirAndamento(null);
+      definirTexto('');
+      definirConflito(false);
+    } else if (falha instanceof FalhaApi && falha.codigo === 'conflito_versao') {
+      definirConflito(true);
+      definirErro('O rascunho mudou. Consulte a revisão atual antes de continuar.');
+    } else {
+      definirErro(mensagemFalhaFamilia(falha));
+    }
+  }
+
+  async function atualizarRevisao() {
+    const sinal = ciclo.current?.signal;
+    if (!sinal || sinal.aborted || emCurso.current) return;
+    emCurso.current = true;
+    definirOcupado(true);
+    definirErro('');
+    try {
+      const lido = validarAndamento(await consultar(pacienteId, sinal), pacienteId);
+      if (sinal.aborted) return;
+      const anterior = andamento?.estado === 'rascunho' ? andamento.revisao.id : null;
+      const atual =
+        lido.estado === 'rascunho'
+          ? lido.revisao.id
+          : lido.estado === 'enviado'
+            ? lido.recibo.id
+            : null;
+      if (!anterior || anterior !== atual) {
+        definirTexto(lido.estado === 'rascunho' ? lido.texto : '');
+      } else if (lido.estado === 'rascunho' && andamento?.estado === 'rascunho') {
+        if (texto === andamento.texto) definirTexto(lido.texto);
+        else definirAviso('Mantivemos seu texto aqui. Confira antes de salvar ou enviar.');
+      } else if (
+        lido.estado === 'enviado' &&
+        andamento?.estado === 'rascunho' &&
+        texto === andamento.texto
+      ) {
+        definirTexto('');
+      }
+      pendente.current = null;
+      definirAndamento(lido);
+      definirConflito(false);
+    } catch (falha) {
+      if (!sinal.aborted) tratarFalha(falha);
+    } finally {
+      emCurso.current = false;
+      if (!sinal.aborted) definirOcupado(false);
+    }
+  }
+
   async function agir(acao: 'salvar' | 'enviar') {
     const sinal = ciclo.current?.signal;
-    if (!andamento || andamento.estado === 'enviado' || !sinal || sinal.aborted || emCurso.current)
+    if (
+      !andamento ||
+      andamento.estado === 'enviado' ||
+      conflito ||
+      !sinal ||
+      sinal.aborted ||
+      emCurso.current
+    )
       return;
 
     emCurso.current = true;
@@ -86,20 +154,19 @@ function EtapasCadastro({
     try {
       let rascunho = andamento;
       if (rascunho.estado === 'inicial' || rascunho.texto !== texto) {
-        const salvo = validarAndamento(
-          await executar(
-            pacienteId,
-            {
-              acao: 'salvar',
-              revisao: rascunho.estado === 'rascunho' ? rascunho.revisao : null,
-              texto,
-            },
-            sinal,
-          ),
-          pacienteId,
-        );
+        const revisao = rascunho.estado === 'rascunho' ? rascunho.revisao : null;
+        const anterior = pendente.current;
+        const comando =
+          anterior?.texto === texto &&
+          anterior.revisao?.id === revisao?.id &&
+          anterior.revisao?.versao === revisao?.versao
+            ? anterior
+            : { acao: 'salvar' as const, comando_id: crypto.randomUUID(), revisao, texto };
+        pendente.current = comando;
+        const salvo = validarAndamento(await executar(pacienteId, comando, sinal), pacienteId);
         if (sinal.aborted) return;
         if (salvo.estado !== 'rascunho') throw new Error('Rascunho esperado.');
+        pendente.current = null;
         rascunho = salvo;
         definirAndamento(salvo);
       }
@@ -117,12 +184,7 @@ function EtapasCadastro({
       }
     } catch (falha: unknown) {
       if (sinal.aborted) return;
-      if (acessoPerdido(falha)) {
-        definirAndamento(null);
-        definirTexto('');
-      } else {
-        definirErro(mensagemFalhaFamilia(falha));
-      }
+      tratarFalha(falha);
     } finally {
       emCurso.current = false;
       if (!sinal.aborted) definirOcupado(false);
@@ -144,6 +206,11 @@ function EtapasCadastro({
       {!etapa && ocupado && <output>Abrindo seu cadastro…</output>}
       {erro && <p role="alert">{erro}</p>}
       {aviso && <output>{aviso}</output>}
+      {conflito && (
+        <Botao aria-disabled={ocupado} aoAtivar={() => void atualizarRevisao()}>
+          Consultar revisão atual
+        </Botao>
+      )}
       {!etapa && erro && (
         <Botao
           aoAtivar={() => {
@@ -168,7 +235,12 @@ function EtapasCadastro({
               <dd className="m-0">{nomePreferencia ?? 'Não informado'}</dd>
             </div>
           </dl>
-          <Botao peso="principal" salvando={ocupado} aoAtivar={() => void agir('salvar')}>
+          <Botao
+            peso="principal"
+            salvando={ocupado}
+            aria-disabled={conflito}
+            aoAtivar={() => void agir('salvar')}
+          >
             Conferi os dados e quero continuar
           </Botao>
         </>
@@ -182,6 +254,7 @@ function EtapasCadastro({
             dica="Conte o que você gostaria que a coordenação soubesse neste momento."
             placeholder="Por exemplo, o que tem ajudado no dia a dia e o que ainda precisa de atenção."
             value={texto}
+            autoComplete="off"
             readOnly={ocupado}
             maxLength={limiteTextoCadastroPortal}
             onChange={(evento) => {
@@ -192,18 +265,31 @@ function EtapasCadastro({
           <Botao
             peso="principal"
             salvando={ocupado}
-            aria-disabled={!textoRelatoPortalSchema.safeParse(texto).success}
+            aria-disabled={conflito || !textoRelatoPortalSchema.safeParse(texto).success}
             aoAtivar={() => void agir('enviar')}
           >
             Enviar à coordenação
           </Botao>
-          <Botao aria-disabled={ocupado} aoAtivar={() => void agir('salvar')}>
+          <Botao aria-disabled={ocupado || conflito} aoAtivar={() => void agir('salvar')}>
             Salvar rascunho
           </Botao>
         </>
       )}
 
-      {etapa === 'enviado' && <output>Seu relato foi enviado à coordenação para revisão.</output>}
+      {etapa === 'enviado' && (
+        <>
+          <output>Seu relato foi enviado à coordenação para revisão.</output>
+          {texto && (
+            <AreaTexto
+              id={`${tituloId}-local`}
+              rotulo="Seu texto desta sessão"
+              value={texto}
+              autoComplete="off"
+              readOnly
+            />
+          )}
+        </>
+      )}
     </section>
   );
 }

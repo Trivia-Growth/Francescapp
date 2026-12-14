@@ -1,13 +1,18 @@
 -- Entrada inativa até o registro coordenado da função Edge.
+begin;
+set local lock_timeout = '5s';
+set local createrole_self_grant = '';
+
 create table cadastro.cadastro_relato_portal_rascunho (
   id uuid primary key,
   paciente_id uuid not null references cadastro.paciente(id),
   autor_id uuid not null references public.usuario(id),
+  vinculo_id uuid not null,
   versao integer not null check (versao > 0),
   comando_salvar uuid not null,
   conteudo jsonb,
   recebido_em timestamptz,
-  unique (paciente_id, autor_id),
+  unique (paciente_id, autor_id, vinculo_id),
   check ((conteudo is null) = (recebido_em is not null))
 );
 
@@ -16,6 +21,8 @@ create table cadastro.cadastro_relato_portal_original (
   id uuid primary key,
   paciente_id uuid not null references cadastro.paciente(id),
   autor_id uuid not null references public.usuario(id),
+  vinculo_id uuid not null,
+  rascunho_versao integer not null check (rascunho_versao > 0),
   recebido_em timestamptz not null,
   conteudo jsonb not null
 );
@@ -28,44 +35,47 @@ revoke all on cadastro.cadastro_relato_portal_rascunho, cadastro.cadastro_relato
   from public, anon, authenticated, service_role;
 
 create role ffcmapp_cadastro_relato_portal_owner nologin nosuperuser nocreatedb nocreaterole noinherit nobypassrls;
-grant ffcmapp_cadastro_relato_portal_owner to current_user with inherit false, set true;
+grant ffcmapp_cadastro_relato_portal_owner to current_user with inherit false, set true granted by current_user;
 grant usage, create on schema api to ffcmapp_cadastro_relato_portal_owner;
 grant usage on schema cadastro, auditoria, identidade, auth_privado, bloqueios_auth
   to ffcmapp_cadastro_relato_portal_owner;
 grant execute on function auth_privado.uid(), auth_privado.jwt(), bloqueios_auth.travar(uuid,uuid),
   cadastro.case_manager_atual(uuid) to ffcmapp_cadastro_relato_portal_owner;
 
--- Grants executados pelos donos de origem, inclusive no migrador sem SUPERUSER.
-select set_config('ffcmapp.relato_portal_migrador', current_user, true);
+-- Os papéis de origem concedem EXECUTE e conservam as filiações preexistentes.
 do $$
-declare
-  dono text;
-  temporarios text[] := '{}';
+declare alvo record; migrador text := current_user; tinha_set boolean;
 begin
-  foreach dono in array array['ffcmapp_auth_nativo_owner','ffcmapp_sessao_familiar_owner',
-    'ffcmapp_atestado_verificador_owner'] loop
-    if not pg_has_role(current_user, dono, 'SET') then
-      execute format('grant %I to %I with inherit false, set true', dono, current_user);
-      temporarios := array_append(temporarios, dono);
+  for alvo in select * from (values
+      ('ffcmapp_auth_nativo_owner','api.consultar_sessao_nativa(uuid)'),
+      ('ffcmapp_sessao_familiar_owner','api.consultar_sessao_familiar_nativa(uuid)'),
+      ('ffcmapp_atestado_verificador_owner','identidade.verificar_assinatura_atestado(text,text,jsonb,jsonb,text)')
+    ) as alvos(dono, assinatura) loop
+    tinha_set := pg_has_role(migrador, alvo.dono, 'SET');
+    if not tinha_set then
+      if exists (select 1 from pg_auth_members where roleid = alvo.dono::regrole
+        and member = migrador::regrole and grantor = migrador::regrole) then
+        raise exception 'MEMBERSHIP_CONCEDENTE_EXISTENTE_SEM_SET';
+      end if;
+      execute format('grant %I to %I with inherit false, set true granted by %I', alvo.dono, migrador, migrador);
+    end if;
+    perform set_config('role', alvo.dono, true);
+    execute format('grant execute on function %s to ffcmapp_cadastro_relato_portal_owner', alvo.assinatura);
+    perform set_config('role', migrador, true);
+    if not tinha_set then
+      execute format('revoke %I from %I granted by %I', alvo.dono, migrador, migrador);
+      if exists (select 1 from pg_auth_members where roleid = alvo.dono::regrole
+        and member = migrador::regrole and grantor = migrador::regrole) then
+        raise exception 'FILIAÇÃO_TEMPORÁRIA_RELATO_PORTAL';
+      end if;
     end if;
   end loop;
-  perform set_config('ffcmapp.relato_portal_owners_temporarios', temporarios::text, true);
 end $$;
-set local role ffcmapp_auth_nativo_owner;
-grant execute on function api.consultar_sessao_nativa(uuid) to ffcmapp_cadastro_relato_portal_owner;
-select set_config('role', current_setting('ffcmapp.relato_portal_migrador'), true);
-set local role ffcmapp_sessao_familiar_owner;
-grant execute on function api.consultar_sessao_familiar_nativa(uuid) to ffcmapp_cadastro_relato_portal_owner;
-select set_config('role', current_setting('ffcmapp.relato_portal_migrador'), true);
-set local role ffcmapp_atestado_verificador_owner;
-grant execute on function identidade.verificar_assinatura_atestado(text,text,jsonb,jsonb,text)
-  to ffcmapp_cadastro_relato_portal_owner;
-select set_config('role', current_setting('ffcmapp.relato_portal_migrador'), true);
 
 grant select, insert, update (versao,comando_salvar,conteudo,recebido_em)
   on cadastro.cadastro_relato_portal_rascunho to ffcmapp_cadastro_relato_portal_owner;
 grant select, insert on cadastro.cadastro_relato_portal_original to ffcmapp_cadastro_relato_portal_owner;
-grant select (paciente_id,usuario_id,revogada_em), update (revogada_em) on cadastro.acesso_paciente
+grant select (id,paciente_id,usuario_id,revogada_em), update (revogada_em) on cadastro.acesso_paciente
   to ffcmapp_cadastro_relato_portal_owner;
 grant select (id), update (versao) on cadastro.paciente to ffcmapp_cadastro_relato_portal_owner;
 grant select (chave,valor) on identidade.configuracao_sistema to ffcmapp_cadastro_relato_portal_owner;
@@ -89,13 +99,16 @@ create policy relato_portal_interruptores on identidade.configuracao_sistema for
 create policy relato_portal_rascunho on cadastro.cadastro_relato_portal_rascunho
   to ffcmapp_cadastro_relato_portal_owner
   using (autor_id = (select auth_privado.uid())
-    and exists (select 1 from cadastro.acesso_paciente a where a.paciente_id = cadastro_relato_portal_rascunho.paciente_id))
+    and exists (select 1 from cadastro.acesso_paciente a where a.id = cadastro_relato_portal_rascunho.vinculo_id
+      and a.paciente_id = cadastro_relato_portal_rascunho.paciente_id))
   with check (autor_id = (select auth_privado.uid())
-    and exists (select 1 from cadastro.acesso_paciente a where a.paciente_id = cadastro_relato_portal_rascunho.paciente_id));
+    and exists (select 1 from cadastro.acesso_paciente a where a.id = cadastro_relato_portal_rascunho.vinculo_id
+      and a.paciente_id = cadastro_relato_portal_rascunho.paciente_id));
 create policy relato_portal_original_inserir on cadastro.cadastro_relato_portal_original for insert
   to ffcmapp_cadastro_relato_portal_owner
   with check (autor_id = (select auth_privado.uid())
-    and exists (select 1 from cadastro.acesso_paciente a where a.paciente_id = cadastro_relato_portal_original.paciente_id));
+    and exists (select 1 from cadastro.acesso_paciente a where a.id = cadastro_relato_portal_original.vinculo_id
+      and a.paciente_id = cadastro_relato_portal_original.paciente_id));
 create policy relato_portal_original_ler on cadastro.cadastro_relato_portal_original for select
   to ffcmapp_cadastro_relato_portal_owner
   using (exists (select 1 from cadastro.acesso_paciente a where a.paciente_id = cadastro_relato_portal_original.paciente_id)
@@ -122,6 +135,9 @@ declare
   paciente uuid;
   alvo uuid;
   salvar_id uuid;
+  vinculo uuid;
+  vinculo_esperado uuid;
+  objeto_auditado uuid;
   esperada integer;
   emitido timestamptz;
   expira timestamptz;
@@ -152,9 +168,11 @@ begin
   paciente := (entrada->>'paciente_id')::uuid;
   alvo := (entrada->>'id')::uuid;
   salvar_id := (entrada->>'comando_id')::uuid;
+  vinculo_esperado := (entrada->>'vinculo_id')::uuid;
   esperada := (entrada->>'versao_esperada')::integer;
   conteudo := entrada->'conteudo';
-  if paciente is null or (acao = 'ler_original' and alvo is null)
+  if paciente is null or (acao in ('salvar','enviar') and vinculo_esperado is null)
+    or (acao = 'ler_original' and alvo is null)
     or (acao = 'salvar' and (alvo is null or salvar_id is null or esperada is null or esperada < 0
       or esperada >= 2147483647 or jsonb_typeof(conteudo) is distinct from 'object'))
     or (acao = 'enviar' and (alvo is null or esperada is null or esperada < 1
@@ -186,39 +204,45 @@ begin
       codigo := 'sem_permissao';
       exit autorizar;
     end if;
-    perform 1 from cadastro.acesso_paciente a where a.usuario_id = ator
+    -- Auth → paciente → vínculo, como na revogação e no contato de coordenação.
+    if acao = 'ler_original' then
+      perform 1 from cadastro.paciente p where p.id = paciente for share;
+      if not found then
+        codigo := 'sem_permissao';
+        exit autorizar;
+      end if;
+    end if;
+    select a.id into vinculo from cadastro.acesso_paciente a where a.usuario_id = ator
       and a.paciente_id = paciente and a.revogada_em is null for share;
-    if not found then
+    if not found or (acao in ('salvar','enviar') and vinculo_esperado is distinct from vinculo) then
       codigo := 'sem_permissao';
       exit autorizar;
     end if;
-    if acao = 'ler_original' then
-      perform 1 from cadastro.paciente p where p.id = paciente for share;
-      if not found or not exists (select 1 from cadastro.case_manager_atual(paciente) c
+    if acao = 'ler_original' and not exists (select 1 from cadastro.case_manager_atual(paciente) c
         where c.usuario_id = ator and c.papel = 'titular') then
-        codigo := 'sem_permissao';
-      end if;
+      codigo := 'sem_permissao';
     end if;
   end autorizar;
 
   if codigo is null and acao = 'ler_original' then
     select jsonb_build_object('id',o.id,'paciente_id',o.paciente_id,'autor_id',o.autor_id,
+      'vinculo_id',o.vinculo_id,'rascunho_versao',o.rascunho_versao,
       'recebido_em',o.recebido_em,'origem','portal','versao',1,'conteudo',o.conteudo)
       into resposta from cadastro.cadastro_relato_portal_original o
       where o.id = alvo and o.paciente_id = paciente;
-    if not found then codigo := 'nao_encontrado'; end if;
+    if found then objeto_auditado := alvo; else codigo := 'nao_encontrado'; end if;
   elsif codigo is null then
     -- A restrição única arbitra a primeira criação; FOR UPDATE serializa revisões e envio.
     if acao = 'salvar' and esperada = 0 then
-      insert into cadastro.cadastro_relato_portal_rascunho(id,paciente_id,autor_id,versao,comando_salvar,conteudo)
-        values(alvo,paciente,ator,1,salvar_id,entrada->'conteudo') on conflict (paciente_id,autor_id) do nothing;
+      insert into cadastro.cadastro_relato_portal_rascunho(id,paciente_id,autor_id,vinculo_id,versao,comando_salvar,conteudo)
+        values(alvo,paciente,ator,vinculo,1,salvar_id,entrada->'conteudo') on conflict do nothing;
     end if;
     if acao = 'consultar' then
       select r.* into rascunho from cadastro.cadastro_relato_portal_rascunho r
-        where r.paciente_id = paciente and r.autor_id = ator;
+        where r.paciente_id = paciente and r.autor_id = ator and r.vinculo_id = vinculo;
     else
       select r.* into rascunho from cadastro.cadastro_relato_portal_rascunho r
-        where r.paciente_id = paciente and r.autor_id = ator for update;
+        where r.paciente_id = paciente and r.autor_id = ator and r.vinculo_id = vinculo for update;
     end if;
 
     if acao = 'salvar' then
@@ -243,20 +267,21 @@ begin
         else
           update cadastro.cadastro_relato_portal_rascunho r set recebido_em = clock_timestamp(), conteudo = null
             where r.id = alvo returning r.* into rascunho;
-          insert into cadastro.cadastro_relato_portal_original(id,paciente_id,autor_id,recebido_em,conteudo)
-            values(alvo,paciente,ator,rascunho.recebido_em,entrada->'conteudo');
+          insert into cadastro.cadastro_relato_portal_original(id,paciente_id,autor_id,vinculo_id,rascunho_versao,recebido_em,conteudo)
+            values(alvo,paciente,ator,vinculo,rascunho.versao,rascunho.recebido_em,entrada->'conteudo');
         end if;
       end if;
     end if;
 
     if codigo is null then
+      objeto_auditado := rascunho.id;
       if rascunho.id is null then
-        resposta := jsonb_build_object('estado','inicial','paciente_id',paciente);
+        resposta := jsonb_build_object('estado','inicial','paciente_id',paciente,'vinculo_id',vinculo);
       elsif rascunho.recebido_em is not null then
-        resposta := jsonb_build_object('estado','enviado','paciente_id',paciente,
+        resposta := jsonb_build_object('estado','enviado','paciente_id',paciente,'vinculo_id',vinculo,
           'recibo',jsonb_build_object('id',rascunho.id,'recebido_em',rascunho.recebido_em));
       else
-        resposta := jsonb_build_object('estado','rascunho','paciente_id',paciente,
+        resposta := jsonb_build_object('estado','rascunho','paciente_id',paciente,'vinculo_id',vinculo,
           'revisao',jsonb_build_object('id',rascunho.id,'versao',rascunho.versao),
           'conteudo',rascunho.conteudo);
       end if;
@@ -266,7 +291,7 @@ begin
   if sessao#>>'{usuario,id}' = ator::text then
     insert into auditoria.evento(id,ator_usuario_id,acao,tipo_objeto,objeto_id,paciente_id,resultado,request_id)
       values(gen_random_uuid(),ator,'cadastro_relato_portal.' || acao,'cadastro_relato_portal',
-        case when codigo is null then coalesce(alvo,paciente) end,
+        case when codigo is null then objeto_auditado end,
         case when codigo is null then paciente end,
         case when codigo is null then 'permitido' else 'negado' end,req);
     if not found then raise exception using errcode = 'P0002', message = 'AUDITORIA_NAO_INSERIDA'; end if;
@@ -279,13 +304,27 @@ end $$;
 
 revoke all on function api.cadastro_relato_portal(jsonb) from public, anon, authenticated, service_role;
 grant execute on function api.cadastro_relato_portal(jsonb) to authenticated;
-select set_config('role', current_setting('ffcmapp.relato_portal_migrador'), true);
+reset role;
 revoke create on schema api from ffcmapp_cadastro_relato_portal_owner;
-revoke ffcmapp_cadastro_relato_portal_owner from current_user;
+revoke ffcmapp_cadastro_relato_portal_owner from current_user granted by current_user;
+
 do $$
-declare dono text;
+declare dono regrole := 'ffcmapp_cadastro_relato_portal_owner'::regrole;
 begin
-  foreach dono in array current_setting('ffcmapp.relato_portal_owners_temporarios')::text[] loop
-    execute format('revoke %I from %I', dono, current_user);
-  end loop;
+  if not exists (select 1 from pg_proc where oid = 'api.cadastro_relato_portal(jsonb)'::regprocedure
+      and proowner = dono and prosecdef)
+    or exists (select 1 from pg_roles where oid = dono and (rolbypassrls or rolsuper or rolcanlogin))
+    -- PG16+ mantém ADMIN automático para o criador CREATEROLE. A migração
+    -- não conserva a filiação SET explícita nem uma via de herança.
+    or exists (select 1 from pg_auth_members where roleid = dono and (grantor = current_user::regrole
+      or set_option or inherit_option))
+    or (not (select rolsuper from pg_roles where rolname = current_user)
+      and (pg_has_role(current_user, dono, 'SET') or pg_has_role(current_user, dono, 'USAGE')))
+    or has_schema_privilege(dono,'api','CREATE')
+    or (select count(*) from pg_class where oid in (
+      'cadastro.cadastro_relato_portal_rascunho'::regclass,'cadastro.cadastro_relato_portal_original'::regclass
+    ) and relrowsecurity and relforcerowsecurity) <> 2 then
+    raise exception 'CATALOGO_RELATO_PORTAL_INVALIDO';
+  end if;
 end $$;
+commit;

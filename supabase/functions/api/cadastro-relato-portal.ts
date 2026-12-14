@@ -8,12 +8,14 @@ import { carregarCofreNativo } from '../../../netlify/functions/_shared/cofre-na
 import { anamneseAtiva } from '../../../netlify/functions/_shared/disponibilidade-anamnese.ts';
 import { lerJsonAte8KiB } from '../../../netlify/functions/_shared/ler-json-ate-8-kib.ts';
 import {
+  type AadCadastroRelatoPortal,
   andamentoCadastroRelatoPortalSchema,
   caminhoCadastroRelatoPortal,
   caminhoOriginalRelatoPortal,
   comandoCadastroRelatoPortalHttpSchema,
   originalRelatoPortalSchema,
   textoRelatoPortalSchema,
+  versaoRascunhoCadastroPortalSchema,
 } from '../../../packages/contracts/src/cadastro-relato-portal.ts';
 import { campoCifradoSchema, uuidSchema } from '../../../packages/contracts/src/comum.ts';
 import { type CodigoErro, codigosErro } from '../../../packages/contracts/src/erros.ts';
@@ -23,19 +25,6 @@ import type { FonteDeConfiguracao } from '../_shared/configuracao.ts';
 import { casarCaminho } from '../_shared/edge/caminho-edge.ts';
 import { configurarDependenciasEdge } from '../_shared/edge/dependencias-edge.ts';
 import { cabecalhosErroEdge, respostaDeErroEdge } from '../_shared/edge/erro-edge.ts';
-
-type IdentidadeCifra = Readonly<{
-  paciente_id: string;
-  autor_id: string;
-  registro_id: string;
-  campo: 'conteudo';
-  formato: 1;
-}>;
-export type AadCadastroRelatoPortal = IdentidadeCifra &
-  (
-    | { tabela: 'cadastro.cadastro_relato_portal_rascunho'; versao: number }
-    | { tabela: 'cadastro.cadastro_relato_portal_original'; versao: 1 }
-  );
 
 type CifraCadastroRelatoPortal = {
   cifrar: (valor: string, aad: AadCadastroRelatoPortal) => Promise<CampoCifrado>;
@@ -54,16 +43,33 @@ type EntradaBanco =
       id: string;
       versao_esperada: number;
       comando_id: string;
+      vinculo_id: string;
       conteudo: CampoCifrado;
     }
-  | { acao: 'enviar'; id: string; versao_esperada: number; conteudo?: CampoCifrado };
+  | {
+      acao: 'enviar';
+      id: string;
+      versao_esperada: number;
+      vinculo_id: string;
+      conteudo?: CampoCifrado;
+    };
 
 const [inicial, rascunho, enviado] = andamentoCadastroRelatoPortalSchema.options;
-const rascunhoBanco = rascunho.omit({ texto: true }).extend({ conteudo: campoCifradoSchema });
-const andamentoBanco = z.discriminatedUnion('estado', [inicial, rascunhoBanco, enviado]);
-const originalBanco = originalRelatoPortalSchema
-  .omit({ texto: true })
-  .extend({ conteudo: campoCifradoSchema });
+const vinculoBanco = { vinculo_id: uuidSchema };
+const rascunhoBanco = rascunho.omit({ texto: true }).extend({
+  ...vinculoBanco,
+  conteudo: campoCifradoSchema,
+});
+const andamentoBanco = z.discriminatedUnion('estado', [
+  inicial.extend(vinculoBanco),
+  rascunhoBanco,
+  enviado.extend(vinculoBanco),
+]);
+const originalBanco = originalRelatoPortalSchema.omit({ texto: true }).extend({
+  ...vinculoBanco,
+  rascunho_versao: versaoRascunhoCadastroPortalSchema,
+  conteudo: campoCifradoSchema,
+});
 const recusaBanco = z.object({ erro: z.object({ codigo: z.enum(codigosErro) }).strict() }).strict();
 
 class FalhaCadastroRelatoPortal extends Error {
@@ -85,20 +91,27 @@ export async function executarCadastroRelatoPortal(
     if (recusa.success) throw new FalhaCadastroRelatoPortal(recusa.data.erro.codigo);
     return retorno;
   };
-  const aad = (id: string, autor: string): IdentidadeCifra => ({
+  const aad = (id: string, autor: string, vinculoId: string) => ({
     paciente_id: pacienteId,
     autor_id: autor,
     registro_id: id,
-    campo: 'conteudo',
-    formato: 1,
+    vinculo_id: vinculoId,
+    campo: 'conteudo' as const,
+    formato: 1 as const,
   });
-  const aadRascunho = (id: string, versao: number): AadCadastroRelatoPortal => ({
-    ...aad(id, ator),
+  const aadRascunho = (id: string, versao: number, vinculoId: string): AadCadastroRelatoPortal => ({
+    ...aad(id, ator, vinculoId),
     tabela: 'cadastro.cadastro_relato_portal_rascunho',
     versao,
   });
-  const aadOriginal = (id: string, autor: string): AadCadastroRelatoPortal => ({
-    ...aad(id, autor),
+  const aadOriginal = (
+    id: string,
+    autor: string,
+    vinculoId: string,
+    versaoRascunho: number,
+  ): AadCadastroRelatoPortal => ({
+    ...aad(id, autor, vinculoId),
+    rascunho_versao: versaoRascunho,
     tabela: 'cadastro.cadastro_relato_portal_original',
     versao: 1,
   });
@@ -109,48 +122,57 @@ export async function executarCadastroRelatoPortal(
     return estado;
   };
   const abrirRascunho = async (estado: z.output<typeof rascunhoBanco>) => {
-    const { conteudo, revisao, ...dados } = estado;
+    const { conteudo, revisao, vinculo_id, ...dados } = estado;
     const texto: unknown = JSON.parse(
-      await cifra.decifrar(conteudo, aadRascunho(revisao.id, revisao.versao)),
+      await cifra.decifrar(conteudo, aadRascunho(revisao.id, revisao.versao, vinculo_id)),
     );
     return rascunho.parse({ ...dados, revisao, texto });
   };
   if (pedido.acao === 'ler_original') {
-    const { conteudo, ...original } = originalBanco.parse(await executar(pedido));
+    const { conteudo, vinculo_id, rascunho_versao, ...original } = originalBanco.parse(
+      await executar(pedido),
+    );
     if (original.id !== pedido.id || original.paciente_id !== pacienteId)
       throw new FalhaCadastroRelatoPortal('servico_indisponivel');
     const texto: unknown = JSON.parse(
-      await cifra.decifrar(conteudo, aadOriginal(original.id, original.autor_id)),
+      await cifra.decifrar(
+        conteudo,
+        aadOriginal(original.id, original.autor_id, vinculo_id, rascunho_versao),
+      ),
     );
     return originalRelatoPortalSchema.parse({ ...original, texto });
   }
+  const { vinculo_id, ...atual } = lerAndamento(await executar({ acao: 'consultar' }));
   if (pedido.acao === 'salvar') {
     const id = pedido.revisao?.id ?? crypto.randomUUID();
     const versao = pedido.revisao?.versao ?? 0;
     if (versao >= 2_147_483_647) throw new FalhaCadastroRelatoPortal('conflito_versao');
-    const conteudo = await cifra.cifrar(JSON.stringify(pedido.texto), aadRascunho(id, versao + 1));
-    const salvo = await abrirRascunho(
-      rascunhoBanco.parse(
-        lerAndamento(
-          await executar({
-            acao: 'salvar',
-            id,
-            versao_esperada: versao,
-            comando_id: pedido.comando_id,
-            conteudo,
-          }),
-        ),
+    const conteudo = await cifra.cifrar(
+      JSON.stringify(pedido.texto),
+      aadRascunho(id, versao + 1, vinculo_id),
+    );
+    const confirmado = rascunhoBanco.parse(
+      lerAndamento(
+        await executar({
+          acao: 'salvar',
+          id,
+          versao_esperada: versao,
+          comando_id: pedido.comando_id,
+          vinculo_id,
+          conteudo,
+        }),
       ),
     );
+    if (confirmado.vinculo_id !== vinculo_id) throw new FalhaCadastroRelatoPortal('sem_permissao');
+    const salvo = await abrirRascunho(confirmado);
     if (salvo.revisao.versao !== versao + 1 || (pedido.revisao && salvo.revisao.id !== id))
       throw new FalhaCadastroRelatoPortal('servico_indisponivel');
     if (salvo.texto !== pedido.texto) throw new FalhaCadastroRelatoPortal('conflito_idempotencia');
     return salvo;
   }
 
-  const atual = lerAndamento(await executar({ acao: 'consultar' }));
   if (pedido.acao === 'consultar')
-    return atual.estado === 'rascunho' ? await abrirRascunho(atual) : atual;
+    return atual.estado === 'rascunho' ? await abrirRascunho({ ...atual, vinculo_id }) : atual;
 
   const { id, versao } = pedido.revisao;
   if (
@@ -161,22 +183,23 @@ export async function executarCadastroRelatoPortal(
     throw new FalhaCadastroRelatoPortal('conflito_versao');
   let conteudo: CampoCifrado | undefined;
   if (atual.estado === 'rascunho') {
-    const { texto } = await abrirRascunho(atual);
+    const { texto } = await abrirRascunho({ ...atual, vinculo_id });
     if (!textoRelatoPortalSchema.safeParse(texto).success)
       throw new FalhaCadastroRelatoPortal('entrada_invalida');
-    conteudo = await cifra.cifrar(JSON.stringify(texto), aadOriginal(id, ator));
+    conteudo = await cifra.cifrar(JSON.stringify(texto), aadOriginal(id, ator, vinculo_id, versao));
   }
   // Mesmo quando a consulta vê um recibo, a RPC de envio reconfirma a alçada e a revisão.
-  const recibo = enviado.parse(
-    lerAndamento(
-      await executar({
-        acao: 'enviar',
-        id,
-        versao_esperada: versao,
-        ...(conteudo ? { conteudo } : {}),
-      }),
-    ),
+  const { vinculo_id: vinculoConfirmado, ...confirmado } = lerAndamento(
+    await executar({
+      acao: 'enviar',
+      id,
+      versao_esperada: versao,
+      vinculo_id,
+      ...(conteudo ? { conteudo } : {}),
+    }),
   );
+  if (vinculoConfirmado !== vinculo_id) throw new FalhaCadastroRelatoPortal('sem_permissao');
+  const recibo = enviado.parse(confirmado);
   if (recibo.recibo.id !== id) throw new FalhaCadastroRelatoPortal('servico_indisponivel');
   return recibo;
 }

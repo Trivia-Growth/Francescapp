@@ -31,6 +31,12 @@ Na fase Inicial, o Portal SHALL oferecer a conferência dos dados já disponíve
 - **THEN** servidor e banco SHALL impedir o acesso, inclusive por chamada direta, sem indicar a existência de dados alheios
 - **AND** o Portal descarta o conteúdo temporário quando perde a alçada ou o contexto muda.
 
+#### Scenario: Novo vínculo depois de revogação
+
+- **WHEN** a família recebe um novo vínculo após perder o acesso anterior ao mesmo caso
+- **THEN** a preparação do vínculo novo SHALL começar sem texto do vínculo anterior
+- **AND** nenhum comando do vínculo revogado recupera recibo ou altera registros do vínculo novo, e o original já aceito conserva a referência e a alçada clínica.
+
 #### Scenario: Revisão do original pelo CM
 
 - **WHEN** o CM titular com sessão e vínculo vigentes abre o relato na Anamnese disponível

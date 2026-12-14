@@ -9,6 +9,7 @@
 
 - [x] 2.0 Preparar contrato, módulo e migration inativos, com fixture focal e prova SQL escrita para a próxima janela. Evidência local cobre a versão concorrente, a repetição dos comandos, o escopo de cifra proposto e a forma da referência clínica.
 
+- [x] 2.0.1 Corrigir A1–A8 no recorte próprio do parecer de `ddde1c0f`. Registrar provas focais de recuperação e preparar provas de catálogo, autorização e concorrência para a janela. A9 segue na integração comum.
 - [ ] 2.1 Após definição da janela e atribuição da migration pelo LittleDev, conectar a projeção de Dados, o rascunho cifrado e o envio ao Portal. Provar na rota real a retomada após novo login e a idempotência concorrente e após resposta perdida, inclusive com duas abas e uma versão desatualizada.
 - [ ] 2.2 Conectar a leitura do original no painel da Anamnese em conjunto com a 3B. Provar original, autor, origem e data pelo CM, preservação do original cifrado e negativa para outro profissional, ex-CM e Anamnese indisponível. Preservar contratos e alçadas do link público e do Diário.
 - [ ] 2.3 Rodar em janela a prova de banco e a jornada conectada. Testar outro caso, outra conta vinculada ao mesmo caso com rascunho independente, revogação entre etapas, revogação antes da repetição idempotente, acesso direto e ausência de dados claros em tabela, trilha e respostas indevidas. Conferir teclado, foco, estados e celular. A prova usa exclusivamente contas e textos [TESTE].
