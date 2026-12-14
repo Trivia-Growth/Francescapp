@@ -14,11 +14,11 @@ Fatia 3A e correções dos P2 implementadas sobre `10cc7147` para o PR draft #35
 
 ## Próximo passo
 
-- Tarefa 5. Executar a prova conectada de revogação a partir do aviso retido na Home ou Carteira, com BFF ligado e desligado, na janela separada da coordenação.
+- Tarefa 5. A fixture e o [roteiro da prova conectada](prova-conectada.md) estão preparados. O modo opt-in reaproveita a bancada descartável do cadastro guiado e cobre repasse, destinos e revogação em Carteira com item retido. Executar na janela separada da coordenação.
 
 ## Bloqueadores
 
-- A prova conectada registrada no roteiro da tarefa 5 aguarda janela separada. A ativação do PR fica com a coordenação.
+- A prova conectada aguarda reserva de banco do slot, build e Chromium. Apenas Biome, sintaxe de shell/JavaScript e validação OpenSpec foram verificados nesta preparação. A ativação do PR fica com a coordenação.
 
 ## Decisões vigentes nesta mudança
 
