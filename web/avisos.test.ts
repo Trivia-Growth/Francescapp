@@ -5,7 +5,11 @@ import { readFileSync } from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
 import { TelaAvisos, type ServicoAvisos } from './avisos.js';
 import type { ListaAvisos } from '../packages/contracts/src/aviso.js';
-import { consumirAberturaPeloAviso } from './ficha-paciente.js';
+import {
+  consumirAberturaPeloAviso,
+  esquecerAberturaPeloAviso,
+  marcarAberturaPeloClique,
+} from './ficha-paciente.js';
 import { criarServicoAvisosHttp } from './servico-avisos-http.js';
 
 const paciente = '47000000-0000-4000-8000-000000000001';
@@ -181,6 +185,23 @@ it.each([
   expect(consumirAberturaPeloAviso(paciente)).toBe(false);
   raiz.querySelector<HTMLAnchorElement>('[data-tipo="vinculo_profissional"] a')?.click();
   expect(consumirAberturaPeloAviso(paciente)).toBe(true);
+  expect(consumirAberturaPeloAviso(paciente)).toBe(false);
+});
+
+it('clique com tecla modificadora não deixa a marca de abertura pendente; a troca de sessão a zera', () => {
+  const paciente = '00000000-0000-4000-8000-0000000000aa';
+  const base = { button: 0, ctrlKey: false, metaKey: false, shiftKey: false, altKey: false };
+  for (const evento of [
+    { ...base, ctrlKey: true },
+    { ...base, metaKey: true },
+    { ...base, shiftKey: true },
+    { ...base, button: 1 },
+  ]) {
+    marcarAberturaPeloClique(evento, paciente);
+    expect(consumirAberturaPeloAviso(paciente)).toBe(false);
+  }
+  marcarAberturaPeloClique(base, paciente);
+  esquecerAberturaPeloAviso();
   expect(consumirAberturaPeloAviso(paciente)).toBe(false);
 });
 
