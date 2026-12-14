@@ -59,6 +59,9 @@ create table cadastro.alteracao_contato_familia (
   -- Cópia exata do envelope gravado no contato por esta linha (nulo quando a reversão retira o
   -- contato). Comparar com o vigente diz, sem decifrar, se ele mudou de novo depois.
   envelope_contato jsonb,
+  -- Só na correção: o envelope que o contato tinha antes dela. O Desfazer o restaura byte a byte,
+  -- sem recifrar, e a inclusão anterior continua retirável (revisão do #371, achado 1).
+  envelope_contato_anterior jsonb,
   criado_em timestamptz not null default clock_timestamp(),
   constraint alteracao_contato_familia_comando_uq unique (autor_id, comando_id),
   constraint alteracao_contato_familia_reversao_uq unique (revertida_id),
@@ -66,13 +69,16 @@ create table cadastro.alteracao_contato_familia (
   constraint alteracao_contato_familia_revertida_chk check ((tipo = 'reversao') = (revertida_id is not null)),
   constraint alteracao_contato_familia_valor_chk check ((
     (tipo = 'inclusao' and valor_anterior is null and valor_novo is not null and envelope_contato is not null)
-    or (tipo = 'correcao' and valor_anterior is not null and valor_novo is not null and envelope_contato is not null)
+    or (tipo = 'correcao' and valor_anterior is not null and valor_novo is not null and envelope_contato is not null
+      and envelope_contato_anterior is not null)
     or (tipo = 'reversao' and valor_anterior is not null and (valor_novo is null) = (envelope_contato is null))
   ) is true),
   constraint alteracao_contato_familia_envelopes_chk check ((
     (valor_anterior is null or operacao.envelope_cifrado_valido(valor_anterior))
     and (valor_novo is null or operacao.envelope_cifrado_valido(valor_novo))
     and (envelope_contato is null or operacao.envelope_cifrado_valido(envelope_contato))
+    and (envelope_contato_anterior is null or operacao.envelope_cifrado_valido(envelope_contato_anterior))
+    and ((tipo = 'correcao') = (envelope_contato_anterior is not null))
   ) is true)
 );
 create index alteracao_contato_familia_paciente_idx
@@ -260,7 +266,11 @@ begin
   permitidas := array['request_id', 'paciente_id', 'acao', 'atestado'] || case acao
     when 'incluir' then array['id', 'comando_id', 'contato_id', 'contato_tipo', 'valor', 'valor_novo']
     when 'corrigir' then array['id', 'comando_id', 'contato_id', 'versao_esperada', 'valor', 'valor_novo', 'valor_anterior']
-    when 'desfazer' then array['id', 'comando_id', 'alteracao_id', 'valor', 'valor_novo', 'valor_anterior']
+    -- No Desfazer, o envelope do contato vem do banco (o anterior guardado); a Edge só cifra o
+    -- histórico.
+    when 'desfazer' then array['id', 'comando_id', 'alteracao_id', 'valor_novo', 'valor_anterior']
+    -- O histórico aceita buscar uma alteração pelo ID (o Desfazer não depende da página).
+    when 'historico' then array['alteracao_id']
     else array[]::text[] end;
   paciente := (entrada->>'paciente_id')::uuid;
   alvo_id := (entrada->>'id')::uuid;
@@ -270,13 +280,13 @@ begin
   esperada := (entrada->>'versao_esperada')::integer;
   -- `valor` vai para o contato (AAD do contato); `valor_novo`/`valor_anterior`, para o histórico.
   if entrada - permitidas <> '{}'::jsonb or paciente is null
-    or (gravar and (alvo_id is null or comando is null
-      or not (entrada ? 'valor') or not (entrada ? 'valor_novo')
-      or (entrada->'valor' = 'null'::jsonb) is distinct from (entrada->'valor_novo' = 'null'::jsonb)
-      or (entrada->'valor' <> 'null'::jsonb and not operacao.envelope_cifrado_valido(entrada->'valor'))
+    or (gravar and (alvo_id is null or comando is null or not (entrada ? 'valor_novo')
       or (entrada->'valor_novo' <> 'null'::jsonb and not operacao.envelope_cifrado_valido(entrada->'valor_novo'))))
-    -- A família sempre escreve um valor.
-    or (acao in ('incluir', 'corrigir') and (contato is null or entrada->'valor' = 'null'::jsonb))
+    -- A família sempre escreve um valor, no contato e no histórico.
+    or (acao in ('incluir', 'corrigir') and (contato is null
+      or jsonb_typeof(entrada->'valor') is distinct from 'object'
+      or not operacao.envelope_cifrado_valido(entrada->'valor')
+      or entrada->'valor_novo' = 'null'::jsonb))
     or (acao = 'incluir' and coalesce(entrada->>'contato_tipo', '') not in ('email', 'telefone'))
     or (acao = 'corrigir' and (esperada is null or esperada < 1 or esperada >= 2147483647
       or jsonb_typeof(entrada->'valor_anterior') is distinct from 'object'
@@ -373,7 +383,7 @@ begin
         objeto_auditado := registro.id;
       end if;
     elsif acao = 'corrigir' then
-      select c.id, c.tipo, c.versao into atual from cadastro.contato_paciente c
+      select c.id, c.tipo, c.versao, c.valor_cifrado into atual from cadastro.contato_paciente c
         where c.id = contato and c.paciente_id = paciente and c.familia_usuario_id = ator;
       if atual.id is null then
         codigo := 'nao_encontrado';
@@ -384,9 +394,10 @@ begin
             atualizado_em = clock_timestamp()
           where c.id = contato;
         insert into cadastro.alteracao_contato_familia(id, paciente_id, contato_id, contato_tipo, tipo,
-            autor_id, vinculo_id, comando_id, valor_anterior, valor_novo, envelope_contato)
+            autor_id, vinculo_id, comando_id, valor_anterior, valor_novo, envelope_contato,
+            envelope_contato_anterior)
           values (alvo_id, paciente, contato, atual.tipo, 'correcao', ator, vinculo, comando,
-            entrada->'valor_anterior', entrada->'valor_novo', entrada->'valor')
+            entrada->'valor_anterior', entrada->'valor_novo', entrada->'valor', atual.valor_cifrado)
           returning * into registro;
         objeto_auditado := registro.id;
       end if;
@@ -399,22 +410,23 @@ begin
         codigo := 'nao_encontrado';
       elsif exists (select 1 from cadastro.alteracao_contato_familia r where r.revertida_id = origem.id)
         or atual.id is null or atual.valor_cifrado is distinct from origem.envelope_contato
-        -- Correção volta ao anterior (envelope); inclusão retira o contato (null).
-        or (origem.tipo = 'inclusao') is distinct from (entrada->'valor' = 'null'::jsonb) then
+        -- Correção volta ao anterior (histórico com valor); inclusão retira o contato (sem valor).
+        or (origem.tipo = 'inclusao') is distinct from (entrada->'valor_novo' = 'null'::jsonb) then
         codigo := 'conflito_versao';
       else
         if origem.tipo = 'inclusao' then
           delete from cadastro.contato_paciente c where c.id = origem.contato_id;
         else
-          update cadastro.contato_paciente c set valor_cifrado = entrada->'valor', versao = c.versao + 1,
-              atualizado_em = clock_timestamp()
+          -- O envelope anterior guardado pela correção, sem recifrar: a cadeia de Desfazer segue.
+          update cadastro.contato_paciente c set valor_cifrado = origem.envelope_contato_anterior,
+              versao = c.versao + 1, atualizado_em = clock_timestamp()
             where c.id = origem.contato_id;
         end if;
         insert into cadastro.alteracao_contato_familia(id, paciente_id, contato_id, contato_tipo, tipo,
             autor_id, comando_id, revertida_id, valor_anterior, valor_novo, envelope_contato)
           values (alvo_id, paciente, origem.contato_id, origem.contato_tipo, 'reversao', ator, comando,
             origem.id, entrada->'valor_anterior', nullif(entrada->'valor_novo', 'null'::jsonb),
-            nullif(entrada->'valor', 'null'::jsonb))
+            case when origem.tipo = 'correcao' then origem.envelope_contato_anterior end)
           returning * into registro;
         objeto_auditado := registro.id;
       end if;
@@ -448,6 +460,7 @@ begin
               and c.valor_cifrado is not distinct from x.envelope_contato))
         order by x.criado_em desc, x.id desc)
       from (select * from cadastro.alteracao_contato_familia y where y.paciente_id = paciente
+          and (acao <> 'historico' or revertida is null or y.id = revertida)
         order by y.criado_em desc, y.id desc limit 20) x), '[]'::jsonb));
   end if;
 

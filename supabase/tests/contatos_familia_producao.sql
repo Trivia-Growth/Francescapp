@@ -41,6 +41,17 @@ begin
   reset role;
   return resposta;
 end $$;
+create or replace function pg_temp.ct_avisos_contato(rot text) returns integer language plpgsql as $$
+declare r jsonb;
+begin
+  perform pg_temp.tf_claims(rot);
+  set local role authenticated;
+  r := api.avisos_privado(pg_temp.tf_assinar(jsonb_build_object('request_id', gen_random_uuid(), 'tarefas_disponiveis', true),
+    'api.listar_avisos'));
+  reset role;
+  return (select count(*) from jsonb_array_elements(coalesce(r#>'{dados,itens}', '[]'::jsonb)) item
+    where item->>'tipo' = 'cadastro_familia' and item->>'chave_origem' like 'contato_familia:%');
+end $$;
 create or replace function pg_temp.ct_incluir(rot text, caso uuid, contato uuid, comando uuid, tipo text, marca text)
 returns jsonb language sql as $$
   select pg_temp.ct_pedir(rot, caso, 'incluir', jsonb_build_object('id', gen_random_uuid(), 'comando_id', comando,
@@ -120,6 +131,15 @@ begin
     r := pg_temp.ct_incluir(rot, caso, gen_random_uuid(), gen_random_uuid(), 'email', 'QQ');
     perform pg_temp.ct_afirmar(pg_temp.ct_recusado(r), 'incluir por ' || rot || ': ' || r::text);
   end loop;
+  -- Revisão do #371: também em `corrigir`, com o pedido completo e o contato de M.
+  foreach rot in array array['P','C','A','F','S','M4'] loop
+    r := pg_temp.ct_pedir(rot, caso, 'corrigir', jsonb_build_object('id', gen_random_uuid(), 'comando_id', gen_random_uuid(),
+      'contato_id', k1, 'versao_esperada', 2, 'valor', pg_temp.ct_env('QQ'), 'valor_novo', pg_temp.ct_env('QQ'),
+      'valor_anterior', pg_temp.ct_env('QQ')));
+    perform pg_temp.ct_afirmar(pg_temp.ct_recusado(r), 'corrigir por ' || rot || ': ' || r::text);
+  end loop;
+  perform pg_temp.ct_afirmar(exists (select 1 from cadastro.contato_paciente where id = k1 and versao = 2
+    and valor_cifrado = pg_temp.ct_env('Tk9W')), 'recusas de perfil não alteram o contato');
   r := pg_temp.ct_pedir('M', outro, 'consultar');
   perform pg_temp.ct_afirmar(r#>>'{erro,codigo}' = 'sem_permissao', 'família em outro caso: ' || r::text);
 
@@ -132,6 +152,30 @@ begin
   perform pg_temp.ct_afirmar((select count(*) from jsonb_array_elements(r#>'{dados,itens}') item
       where item->>'tipo' = 'cadastro_familia' and item->>'chave_origem' like 'contato_familia:%') = 2
     and position('Tk9W' in r::text) = 0, 'aviso ao titular: ' || r::text);
+  -- Quem não lidera o caso não recebe; o substituto em exercício recebe (revisão do #371).
+  perform pg_temp.ct_afirmar(pg_temp.ct_avisos_contato('P') = 0, 'profissional sem liderança não recebe aviso');
+  -- A substituição vale só neste subbloco (desfeito no fim): com ela, P passa a gerir o caso.
+  begin
+    with evento as (
+      insert into auditoria.evento(id, ator_usuario_id, acao, tipo_objeto, objeto_id, resultado, request_id)
+        values (gen_random_uuid(), (select id from tf_ator where rotulo = 'A'), 'fixture', 'substituicao_case_manager',
+          caso, 'permitido', gen_random_uuid())
+        returning id
+    )
+    insert into cadastro.substituicao_case_manager(id, paciente_id, versao, responsavel_usuario_id,
+        substituto_usuario_id, inicio, fim, motivo_cifrado, auditoria_id, registrada_por_usuario_id)
+      select gen_random_uuid(), caso, 1, (select id from tf_ator where rotulo = 'C'), (select id from tf_ator where rotulo = 'P'),
+        now() - interval '1 minute', now() + interval '1 hour', pg_temp.tf_env(), id, (select id from tf_ator where rotulo = 'A')
+      from evento;
+    perform pg_temp.ct_afirmar(pg_temp.ct_avisos_contato('P') = 2, 'substituto em exercício recebe o aviso');
+    r := pg_temp.ct_pedir('P', caso, 'historico');
+    perform pg_temp.ct_afirmar(jsonb_array_length(r->'itens') = 2, 'substituto lê o histórico: ' || r::text);
+    raise exception 'CT_FIM_SUBSTITUICAO';
+  exception when raise_exception then
+    if sqlerrm <> 'CT_FIM_SUBSTITUICAO' then raise; end if;
+  end;
+  perform pg_temp.ct_afirmar(pg_temp.ct_avisos_contato('S') = 0 and pg_temp.ct_avisos_contato('F') = 0,
+    'quem não tem vínculo não recebe');
 
   -- Histórico: quem gere o caso lê; os outros não.
   r := pg_temp.ct_pedir('C', caso, 'historico');
@@ -141,23 +185,32 @@ begin
     r := pg_temp.ct_pedir(rot, caso, 'historico');
     perform pg_temp.ct_afirmar(pg_temp.ct_recusado(r), 'histórico por ' || rot || ': ' || r::text);
     r := pg_temp.ct_pedir(rot, caso, 'desfazer', jsonb_build_object('id', gen_random_uuid(), 'comando_id', gen_random_uuid(),
-      'alteracao_id', correcao, 'valor', pg_temp.ct_env('VEVM'), 'valor_novo', pg_temp.ct_env('VEVM'),
-      'valor_anterior', pg_temp.ct_env('Tk9W')));
+      'alteracao_id', correcao, 'valor_novo', pg_temp.ct_env('SElTVDE'), 'valor_anterior', pg_temp.ct_env('SElTVDI')));
     perform pg_temp.ct_afirmar(pg_temp.ct_recusado(r), 'desfazer por ' || rot || ': ' || r::text);
   end loop;
 
-  -- Desfazer: a inclusão superada não; a correção volta; depois a inclusão retira o contato.
+  -- O histórico busca uma alteração pelo ID (o Desfazer não depende da página de 20).
+  r := pg_temp.ct_pedir('C', caso, 'historico', jsonb_build_object('alteracao_id', inclusao));
+  perform pg_temp.ct_afirmar(jsonb_array_length(r->'itens') = 1 and r#>>'{itens,0,id}' = inclusao::text,
+    'histórico por ID: ' || r::text);
+  -- Desfazer: a inclusão superada não; a correção volta ao envelope EXATO de antes, guardado pelo
+  -- banco (os envelopes do histórico que a Edge manda são todos novos, como numa recifragem real);
+  -- depois a inclusão retira o contato (revisão do #371, achado 1).
   r := pg_temp.ct_pedir('C', caso, 'desfazer', jsonb_build_object('id', gen_random_uuid(), 'comando_id', gen_random_uuid(),
-    'alteracao_id', inclusao, 'valor', null, 'valor_novo', null, 'valor_anterior', pg_temp.ct_env('Tk9W')));
+    'alteracao_id', inclusao, 'valor_novo', null, 'valor_anterior', pg_temp.ct_env('SElTVDM')));
   perform pg_temp.ct_afirmar(r#>>'{erro,codigo}' = 'conflito_versao', 'inclusão superada: ' || r::text);
+  -- A Edge não injeta o envelope do contato no Desfazer.
   r := pg_temp.ct_pedir('C', caso, 'desfazer', jsonb_build_object('id', gen_random_uuid(), 'comando_id', gen_random_uuid(),
-    'alteracao_id', correcao, 'valor', pg_temp.ct_env('VEVM'), 'valor_novo', pg_temp.ct_env('VEVM'),
-    'valor_anterior', pg_temp.ct_env('Tk9W')));
+    'alteracao_id', correcao, 'valor', pg_temp.ct_env('QUxIRUlP'), 'valor_novo', pg_temp.ct_env('SElTVDQ'),
+    'valor_anterior', pg_temp.ct_env('SElTVDU')));
+  perform pg_temp.ct_afirmar(r#>>'{erro,codigo}' = 'entrada_invalida', 'envelope do contato vindo da Edge: ' || r::text);
+  r := pg_temp.ct_pedir('C', caso, 'desfazer', jsonb_build_object('id', gen_random_uuid(), 'comando_id', gen_random_uuid(),
+    'alteracao_id', correcao, 'valor_novo', pg_temp.ct_env('SElTVDY'), 'valor_anterior', pg_temp.ct_env('SElTVDc')));
   perform pg_temp.ct_afirmar(r#>>'{itens,0,tipo}' = 'reversao' and exists (select 1 from cadastro.contato_paciente
     where id = k1 and versao = 3 and valor_cifrado = pg_temp.ct_env('VEVM')), 'correção desfeita: ' || r::text);
-  -- Administradora, sem vínculo, retira a inclusão (o contato volta ao envelope da inclusão).
+  -- Administradora, sem vínculo, retira a inclusão: o envelope vigente é o da inclusão.
   r := pg_temp.ct_pedir('A', caso, 'desfazer', jsonb_build_object('id', gen_random_uuid(), 'comando_id', gen_random_uuid(),
-    'alteracao_id', inclusao, 'valor', null, 'valor_novo', null, 'valor_anterior', pg_temp.ct_env('VEVM')));
+    'alteracao_id', inclusao, 'valor_novo', null, 'valor_anterior', pg_temp.ct_env('SElTVDg')));
   perform pg_temp.ct_afirmar(r ? 'itens' and not exists (select 1 from cadastro.contato_paciente where id = k1),
     'inclusão desfeita retira o contato: ' || r::text);
   perform pg_temp.ct_afirmar((select count(*) from cadastro.alteracao_contato_familia where paciente_id = caso) = 4,
@@ -170,13 +223,33 @@ begin
   end loop;
   r := pg_temp.ct_incluir('M2', caso, gen_random_uuid(), gen_random_uuid(), 'email', 'QQ');
   perform pg_temp.ct_afirmar(r#>>'{erro,codigo}' = 'limite_excedido', 'quinto contato: ' || r::text);
+  -- Replay do mesmo comando em outro caso: conflito, nada gravado (revisão do #371).
+  insert into cadastro.acesso_paciente(id, paciente_id, usuario_id, concedido_por_usuario_id, motivo_concessao_cifrado)
+    values (gen_random_uuid(), outro, (select id from tf_ator where rotulo = 'M2'), (select id from tf_ator where rotulo = 'A'),
+      pg_temp.tf_env());
+  r := pg_temp.ct_incluir('M2', outro, gen_random_uuid(), (select comando_id from cadastro.alteracao_contato_familia
+    where autor_id = (select id from tf_ator where rotulo = 'M2') order by criado_em limit 1), 'email', 'QQ');
+  perform pg_temp.ct_afirmar(r#>>'{erro,codigo}' = 'conflito_idempotencia', 'replay em outro caso: ' || r::text);
+  -- Limite de 10 alterações em 24 h por conta (4 feitas; mais 6 no banco), testado em `corrigir`.
+  insert into cadastro.alteracao_contato_familia(id, paciente_id, contato_id, contato_tipo, tipo, autor_id, vinculo_id,
+      comando_id, valor_novo, envelope_contato)
+    select gen_random_uuid(), caso, gen_random_uuid(), 'email', 'inclusao', a.usuario_id, a.id, gen_random_uuid(),
+      pg_temp.ct_env('QQ'), pg_temp.ct_env('QQ')
+    from cadastro.acesso_paciente a join tf_ator t on t.id = a.usuario_id
+    cross join generate_series(1, 6)
+    where t.rotulo = 'M2' and a.paciente_id = caso and a.revogada_em is null;
+  r := pg_temp.ct_pedir('M2', caso, 'corrigir', jsonb_build_object('id', gen_random_uuid(), 'comando_id', gen_random_uuid(),
+    'contato_id', (select c.id from cadastro.contato_paciente c join tf_ator t on t.id = c.familia_usuario_id
+      where t.rotulo = 'M2' limit 1), 'versao_esperada', 1, 'valor', pg_temp.ct_env('QQ'), 'valor_novo', pg_temp.ct_env('QQ'),
+    'valor_anterior', pg_temp.ct_env('QQ')));
+  perform pg_temp.ct_afirmar(r#>>'{erro,codigo}' = 'limite_excedido', 'limite de 10 em 24 h: ' || r::text);
 
   -- Chave desligada depois de usada: a família fecha, a equipe continua vendo e desfazendo.
   update identidade.configuracao_sistema set valor = 'false' where chave = 'ffcm.portal_familia.contatos_familia_ativa';
   r := pg_temp.ct_pedir('M2', caso, 'consultar');
   perform pg_temp.ct_afirmar(r#>>'{erro,codigo}' = 'nao_encontrado', 'família fechada: ' || r::text);
   r := pg_temp.ct_pedir('C', caso, 'historico');
-  perform pg_temp.ct_afirmar(jsonb_array_length(r->'itens') = 8, 'equipe continua com o histórico: ' || r::text);
+  perform pg_temp.ct_afirmar(jsonb_array_length(r->'itens') = 14, 'equipe continua com o histórico: ' || r::text);
 
   -- Vínculo revogado, conta desativada e sessão encerrada: recusa sem dado.
   update identidade.configuracao_sistema set valor = 'true' where chave = 'ffcm.portal_familia.contatos_familia_ativa';

@@ -191,12 +191,16 @@ describe('a família mantém os próprios contatos (2C-2)', () => {
       cifra,
       banco,
     );
+    // A busca vai pelo ID da alteração (não depende da página de 20).
+    expect(banco.mock.calls[0]?.[0]).toEqual({ acao: 'historico', alteracao_id: corr });
     const correcao = banco.mock.calls[1]?.[0];
-    if (correcao?.acao !== 'desfazer' || !correcao.valor)
+    if (correcao?.acao !== 'desfazer' || !correcao.valor_novo)
       throw new Error('[TESTE] Reversão ausente.');
-    await expect(cifra.decifrar(correcao.valor, aadContato(contatoId))).resolves.toBe(
-      '11 1111-1111',
-    );
+    // O contato não é recifrado pela Edge: o banco restaura o envelope anterior que guardou.
+    expect(correcao).not.toHaveProperty('valor');
+    await expect(
+      cifra.decifrar(correcao.valor_novo, aadHistorico(correcao.id, 'valor_novo')),
+    ).resolves.toBe('11 1111-1111');
     await executarContatoFamilia(
       { acao: 'desfazer', alteracao_id: incl, comando_id: comandoId },
       pacienteId,
@@ -205,7 +209,7 @@ describe('a família mantém os próprios contatos (2C-2)', () => {
     );
     const inclusao = banco.mock.calls[3]?.[0];
     if (inclusao?.acao !== 'desfazer') throw new Error('[TESTE] Reversão ausente.');
-    expect(inclusao.valor).toBeNull();
+    expect(inclusao).not.toHaveProperty('valor');
     expect(inclusao.valor_novo).toBeNull();
     await expect(
       cifra.decifrar(inclusao.valor_anterior, aadHistorico(inclusao.id, 'valor_anterior')),

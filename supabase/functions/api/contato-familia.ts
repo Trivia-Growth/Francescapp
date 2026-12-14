@@ -45,7 +45,8 @@ export type PedidoContatoFamilia =
   | ({ acao: 'desfazer' } & z.output<typeof desfazerContatoFamiliaSchema>);
 type Envelope = CampoCifrado | null;
 export type EntradaBancoContatoFamilia =
-  | { acao: 'consultar' | 'historico' }
+  | { acao: 'consultar' }
+  | { acao: 'historico'; alteracao_id?: string }
   | {
       acao: 'incluir';
       id: string;
@@ -70,7 +71,6 @@ export type EntradaBancoContatoFamilia =
       id: string;
       comando_id: string;
       alteracao_id: string;
-      valor: Envelope;
       valor_novo: Envelope;
       valor_anterior: CampoCifrado;
     };
@@ -222,9 +222,12 @@ export async function executarContatoFamilia(
     return abrirEstado(estado);
   }
 
-  // Desfazer: a correção volta ao anterior; a inclusão retira o contato. O valor vigente (o da
-  // família) fica como "anterior" da reversão. O banco confere que o contato não mudou de novo.
-  const { itens } = historicoBanco.parse(await executar({ acao: 'historico' }));
+  // Desfazer: a correção volta ao anterior; a inclusão retira o contato. O banco restaura o
+  // envelope anterior que guardou (sem recifrar) e confere que o contato não mudou de novo; aqui
+  // só se cifram os campos do histórico. O valor da família fica como "anterior" da reversão.
+  const { itens } = historicoBanco.parse(
+    await executar({ acao: 'historico', alteracao_id: pedido.alteracao_id }),
+  );
   const origem = itens.find((item) => item.id === pedido.alteracao_id);
   if (!origem || origem.tipo === 'reversao' || origem.valor_novo === null)
     throw new FalhaContatoFamilia('conflito_versao');
@@ -242,7 +245,6 @@ export async function executarContatoFamilia(
       id,
       comando_id: pedido.comando_id,
       alteracao_id: origem.id,
-      valor: await fechar(restaurado, aadContato(origem.contato_id)),
       valor_novo: await fechar(restaurado, aadHistorico(id, 'valor_novo')),
       valor_anterior: await cifra.cifrar(valorFamilia, aadHistorico(id, 'valor_anterior')),
     }),
