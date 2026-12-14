@@ -1,0 +1,228 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { join } from 'node:path';
+import { chromium, expect } from '@playwright/test';
+import type { iniciarStubIntegracoes } from '../local/stub-integracoes.ts';
+import { criarSessaoFicticia } from './sessao-ficticia.ts';
+import { sessao } from './tipos.ts';
+
+const conectar = '/api/agenda/google/conectar';
+const callback = '/api/agenda/google/callback';
+const provedor = 'https://accounts.google.com';
+const autorizar = '/o/oauth2/v2/auth';
+const cookieOAuth = '__Host-ffcm-agenda-importacao';
+
+export async function provarChromium({
+  origem,
+  ambiente,
+  ajustesD8,
+  stub,
+  evento,
+  outroEvento,
+}: {
+  origem: string;
+  ambiente: { supabaseUrl: string; anon: string; segredoJwt: string };
+  ajustesD8: Readonly<Record<string, string>>;
+  stub: Awaited<ReturnType<typeof iniciarStubIntegracoes>>;
+  evento: { summary: string };
+  outroEvento: { summary: string };
+}) {
+  const temporario = process.env.TMPDIR;
+  assert.ok(temporario && process.env.FFCM_TRAVA_DETIDA_TESTES === '1');
+  assert.match(origem, /^https:\/\/localhost:554\d{2}$/);
+  assert.match(stub.url, /^http:\/\/127\.0\.0\.1:554\d{2}$/);
+  const env = {
+    ...process.env,
+    ...ajustesD8,
+    FFCM_INTEGRACOES_SIMULADAS: '1',
+    // A Edge usa o stub já iniciado pelo runner. O servidor HTTPS só precisa do proxy.
+    FFCM_INTEGRACOES_STUB_URL: '',
+    FFCM_SERVIDOR_LOCAL_TLS: join(temporario, 'agenda-importacao-https'),
+  };
+  const servidor = spawn(
+    process.execPath,
+    ['--experimental-transform-types', '--no-warnings', 'scripts/local/servidor-local.ts'],
+    { env, stdio: ['ignore', 'pipe', 'inherit'] },
+  );
+  const fechou = once(servidor, 'close');
+  let navegador: Awaited<ReturnType<typeof chromium.launch>> | undefined;
+  let prazo: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      new Promise<void>((resolve) => {
+        let saida = '';
+        servidor.stdout.setEncoding('utf8').on('data', (texto: string) => {
+          saida += texto;
+          if (saida.includes(`servidor-local: ${origem} `)) resolve();
+        });
+      }),
+      fechou.then(([codigo]) => {
+        throw new Error(`Servidor HTTPS encerrou com código ${codigo}.`);
+      }),
+      new Promise<never>((_, reject) => {
+        prazo = setTimeout(() => reject(new Error('Servidor HTTPS não ficou pronto.')), 20_000);
+      }),
+    ]);
+    navegador = await chromium.launch({
+      args: ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost'],
+    });
+    const contexto = await navegador.newContext({
+      ignoreHTTPSErrors: true,
+      serviceWorkers: 'block',
+      timezoneId: 'America/Sao_Paulo',
+    });
+    const pagina = await contexto.newPage();
+    pagina.setDefaultTimeout(10_000);
+    await pagina.clock.setFixedTime(new Date('2026-12-11T12:00:00Z'));
+    const fluxoTitular = 'AAAAAAAAAAAAAAAAAAAAAA';
+    const fluxoOutro = 'BBBBBBBBBBBBBBBBBBBBBA';
+    const titular = await criarSessaoFicticia(ambiente, 2, { fluxo: fluxoTitular });
+    const outro = await criarSessaoFicticia(ambiente, 4, { fluxo: fluxoOutro });
+    const cookies = (valores: Map<string, string>) =>
+      [...valores].map(([name, value]) => ({ name, value, url: origem, secure: true }));
+    await contexto.addCookies(cookies(titular.cookies));
+    await contexto.addInitScript(
+      ({ fluxo, id }) => {
+        if (sessionStorage.getItem('sessao-google')) return;
+        sessionStorage.setItem('modo-acesso', 'google');
+        sessionStorage.setItem('fluxo-google', fluxo);
+        sessionStorage.setItem('sessao-google', id);
+      },
+      { fluxo: fluxoTitular, id: sessao(2) },
+    );
+
+    let caso: 'destino' | 'state' | 'cookie' | 'pkce' | 'positivo' = 'destino';
+    let consentimentos = 0;
+    await contexto.route('**/*', async (rota) => {
+      const pedido = rota.request();
+      const url = new URL(pedido.url());
+      if (url.origin === origem) {
+        if (
+          url.pathname !== conectar ||
+          pedido.method() !== 'POST' ||
+          pedido.headers()['x-ffcm-agenda-importacao'] !== '1'
+        )
+          return rota.continue();
+        const real = await rota.fetch({ maxRedirects: 0 });
+        if (!real.ok() || caso === 'destino') return rota.fulfill({ response: real });
+        const destino = new URL((await real.json()).url);
+        assert.equal(destino.origin, stub.url);
+        assert.equal(destino.pathname, `/google-contas${autorizar}`);
+        const canonico = new URL(autorizar, provedor);
+        canonico.search = destino.search;
+        const { 'content-length': _tamanhoAnterior, ...headers } = real.headers();
+        assert.match(
+          headers['set-cookie'] ?? '',
+          /__Host-ffcm-agenda-importacao=.*HttpOnly; Secure; SameSite=Lax/,
+        );
+        return rota.fulfill({ response: real, headers, json: { url: canonico.href } });
+      }
+      if (url.origin !== provedor || url.pathname !== autorizar || !pedido.isNavigationRequest())
+        return rota.abort('blockedbyclient');
+      consentimentos++;
+      const simulado = new URL(`/google-contas${autorizar}`, stub.url);
+      simulado.search = url.search;
+      assert.equal(simulado.searchParams.get('redirect_uri'), `${origem}${callback}`);
+      assert.match(simulado.searchParams.get('state') ?? '', /^importar_[\w-]{43}$/);
+      assert.equal(simulado.searchParams.get('code_challenge_method'), 'S256');
+      if (caso === 'pkce') simulado.searchParams.set('code_challenge', 'A'.repeat(43));
+      const aprovacao = await fetch(simulado, { redirect: 'manual' });
+      assert.equal(aprovacao.status, 302);
+      const volta = new URL(aprovacao.headers.get('location') ?? '');
+      assert.equal(volta.origin, origem);
+      assert.equal(volta.pathname, callback);
+      if (caso === 'state') volta.searchParams.set('state', `importar_${'A'.repeat(43)}`);
+      if (caso === 'cookie') await contexto.clearCookies({ name: cookieOAuth });
+      return rota.fulfill({ status: 302, headers: { location: volta.href } });
+    });
+
+    const abrir = () => pagina.goto(`${origem}/#agenda`);
+    const botao = pagina.getByRole('button', { name: 'Conectar Google Agenda para importar' });
+    const trocas = () =>
+      stub.chamadas.filter(({ caminho }) => caminho === '/google-oauth/token').length;
+    await abrir();
+    await botao.click();
+    await expect(
+      pagina.getByRole('alert').filter({ hasText: 'Não foi possível concluir' }),
+    ).toBeVisible();
+    assert.equal(consentimentos, 0);
+    assert.equal(trocas(), 0);
+
+    for (const negativo of ['state', 'cookie', 'pkce'] as const) {
+      caso = negativo;
+      const retorno = pagina.waitForResponse(
+        (resposta) => new URL(resposta.url()).pathname === callback,
+      );
+      await botao.click();
+      const res = await retorno;
+      if (negativo === 'pkce') {
+        assert.equal(res.status(), 303);
+        assert.match(res.headers().location ?? '', /agenda-importacao=autorizar-novamente/);
+        assert.equal(trocas(), 1);
+      } else {
+        assert.equal(res.status(), 503);
+        assert.equal(trocas(), 0);
+      }
+      await res.finished();
+      await pagina.waitForURL(negativo === 'pkce' ? `${origem}/#agenda` : `${origem}${callback}?*`);
+      await abrir();
+    }
+
+    caso = 'positivo';
+    const retorno = pagina.waitForResponse(
+      (resposta) => new URL(resposta.url()).pathname === callback,
+    );
+    await botao.click();
+    const autorizado = await retorno;
+    assert.equal(autorizado.status(), 303);
+    assert.match(autorizado.headers().location ?? '', /agenda-importacao=conectada/);
+    assert.equal(trocas(), 2);
+    assert.equal(consentimentos, 4);
+    const previa = pagina.getByRole('button', { name: 'Ver eventos do Google Agenda' });
+    await expect(previa).toBeVisible();
+    assert.ok(!(await contexto.cookies(origem)).some(({ name }) => name === cookieOAuth));
+    await previa.click();
+    const listaPrevia = pagina.getByRole('list', { name: 'Prévia de eventos' });
+    await expect(listaPrevia).toContainText(evento.summary);
+    await pagina.getByRole('button', { name: `Importar ${evento.summary}`, exact: true }).click();
+    await expect(
+      pagina.getByRole('button', { name: `Remover ${evento.summary} da Agenda privada` }),
+    ).toBeVisible();
+    await expect(listaPrevia).toContainText(outroEvento.summary);
+    assert.ok(
+      stub.chamadas.some(
+        ({ caminho, metodo }) =>
+          caminho === '/google-apis/calendar/v3/calendars/primary/events' && metodo === 'GET',
+      ),
+    );
+    assert.ok(
+      stub.chamadas
+        .filter(({ caminho }) => caminho.includes('/calendars/'))
+        .every(({ metodo }) => metodo === 'GET'),
+    );
+
+    await contexto.addCookies(cookies(outro.cookies));
+    await pagina.evaluate(
+      ({ fluxo, id }) => {
+        sessionStorage.setItem('fluxo-google', fluxo);
+        sessionStorage.setItem('sessao-google', id);
+      },
+      { fluxo: fluxoOutro, id: sessao(4) },
+    );
+    await pagina.reload();
+    await expect(botao).toBeVisible();
+    await expect(listaPrevia).toHaveCount(0);
+    await expect(pagina.getByText(evento.summary, { exact: true })).toHaveCount(0);
+    await expect(pagina.getByText(outroEvento.summary, { exact: true })).toHaveCount(0);
+    console.log('AGENDA_IMPORTACAO_CHROMIUM_HTTPS_OAUTH_E_TROCA_DE_SESSAO_OK');
+  } finally {
+    clearTimeout(prazo);
+    try {
+      await navegador?.close();
+    } finally {
+      servidor.kill();
+      await fechou;
+    }
+  }
+}

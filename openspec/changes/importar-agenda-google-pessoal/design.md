@@ -21,6 +21,22 @@ Importar eventos escolhidos para uso privado, atualizar somente por confirmaçã
 
 Em pilha descartável, interceptar no contexto do Playwright o POST local de conexão pessoal e encaminhá-lo à Edge real da pilha. Conferir que a resposta contém a URL do dublê na origem de loopback e no caminho `/google-contas/o/oauth2/v2/auth`. Só na resposta da fixture, trocar essa origem e caminho pelo destino canônico `https://accounts.google.com/o/oauth2/v2/auth`, preservando a query e o `Set-Cookie` original. Isso deixa a aplicação exercer sua validação normal de destino. Interceptar a navegação exata ao Google antes da rede e responder com redirecionamento ao callback HTTPS local, com o `state` original e um código fictício vinculado ao nonce e ao desafio PKCE da fixture. Bloquear outras saídas externas do navegador. A Edge usa o dublê de loopback para token, JWKS e Calendar. Usar o mesmo contexto para preservar a sessão, confirmar o retorno à Agenda e a leitura somente do primário. Repetir com uma URL fora da origem ou do caminho permitido e verificar que a aplicação recusa a navegação.
 
+### Roteiros conectados em janelas separadas
+
+Os comandos pressupõem o repasse da Home, Node 22 e um slot descartável autorizado com Supavisor. `3` é um exemplo de slot. O modo `edge` serve o Deno de domínio `agenda-google` e usa `/api/agenda/google/{conectar,callback,importacao}` com assinatura da fixture. Para revalidar o `listar`, o mesmo roteiro chama o wrapper `agenda-importacao-revalidacao.ts` no processo Node, com a borda assinada e o conector Supavisor reais. O cliente de teste libera a primeira conexão depois do commit, muda o estado da fixture e só então deixa a rota prosseguir para a segunda leitura. Testa SET-only, negação sem `SET LOCAL ROLE`, Administradora, outro titular, lista e retirada local com piloto fechado, geração mudada, retirada concorrente e revogação entre as leituras. O `listar` revogado tenta a segunda leitura e ela não faz commit.
+
+```sh
+FFCM_PILHA_SLOT=3 FFCM_PILHA_SUPAVISOR=1 pnpm run pilha rodar plano -- scripts/paridade-edge/agenda-importacao-integrada.sh edge
+```
+
+Devolver a pilha da prova Edge antes de preparar o build web do SHA exato e reservar Chromium. O modo `chromium` usa a agregadora Deno `api`, o servidor HTTPS local com proxy assinado, a Agenda React de `web/dist` e o mesmo dublê de loopback. Além do consentimento aceito, testa URL recusada pelo frontend, callback com state incorreto ou cookie ausente, PKCE rejeitado pelo dublê, importação e descarte da prévia e do item ao carregar outra sessão fictícia no mesmo contexto. A troca de sessão da fixture substitui os cookies do SDK e restaura a página com a segunda sessão, sem repetir autorização Google.
+
+```sh
+pnpm run build:web
+FFCM_PILHA_SLOT=3 FFCM_PILHA_SUPAVISOR=1 scripts/local/com-trava.sh testes \
+  pnpm run pilha rodar plano -- scripts/paridade-edge/agenda-importacao-integrada.sh chromium
+```
+
 ## Risks / Trade-offs
 
 - Vazamento entre titulares por referência ou troca de sessão. Exercitar negativo na Edge, na persistência e em revogação concorrente.

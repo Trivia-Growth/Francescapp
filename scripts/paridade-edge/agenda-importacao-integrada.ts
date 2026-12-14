@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { configurarDependenciasEdge } from '../../supabase/functions/_shared/edge/dependencias-edge.ts';
 import { iniciarStubIntegracoes } from '../local/stub-integracoes.ts';
+import { abrirListaNaFixture } from './agenda-importacao-revalidacao.ts';
 import { assinarCaminhoLocal } from './assinatura-local.ts';
 import { criarSessaoFicticia } from './sessao-ficticia.ts';
 import { pessoa, sessao } from './tipos.ts';
@@ -14,11 +16,14 @@ const supabaseUrl = env('FFCM_SUPABASE_URL');
 const edge = env('FFCM_PROVA_EDGE_BASE');
 const projeto = env('FFCM_PILHA_PROJETO');
 const slot = Number(env('FFCM_PILHA_SLOT'));
+const modo = process.argv[2];
+assert.ok(modo === 'edge' || modo === 'chromium');
 for (const url of [supabaseUrl, edge]) assert.match(url, /^http:\/\/127\.0\.0\.1:554\d{2}$/);
 assert.match(projeto, /^ffcmapp(?:-[a-z0-9]+)*$/);
 const porta = Number(new URL(supabaseUrl).port);
 assert.ok(Number.isInteger(slot) && slot >= 1 && slot <= 4);
 assert.equal(porta, 55421 + (slot - 1) * 20);
+assert.equal(edge, `http://127.0.0.1:${porta + 5}`);
 const origem = `https://localhost:${porta + 6}`;
 const sql = (input: string) =>
   execFileSync(
@@ -56,12 +61,15 @@ const terceiroEvento = {
   id: 'terceiroevento',
   summary: 'Terceiro compromisso fictício',
 };
+const eventoParaRetirar = { ...evento, id: 'retiradaficticia', summary: 'Retirada fictícia' };
+let incluirRetirada = false;
 let quandoLerTerceiro: (() => Promise<void>) | undefined;
 const stub = await iniciarStubIntegracoes({
   porta: porta + 7,
   async lerAgendaImportacao(id) {
     if (id === evento.id) return versao;
     if (id === segundoEvento.id) return segundoEvento;
+    if (id === eventoParaRetirar.id) return eventoParaRetirar;
     if (id === terceiroEvento.id) {
       await quandoLerTerceiro?.();
       return terceiroEvento;
@@ -73,6 +81,7 @@ const stub = await iniciarStubIntegracoes({
         versao,
         segundoEvento,
         terceiroEvento,
+        ...(incluirRetirada ? [eventoParaRetirar] : []),
         {
           ...evento,
           id: 'eventoespelhado',
@@ -87,6 +96,17 @@ const stub = await iniciarStubIntegracoes({
     };
   },
 });
+const ajustesD8 = {
+  FFCM_APP_ORIGIN: origem,
+  SUPABASE_URL: supabaseUrl,
+  FFCM_AGENDA_IMPORTACAO_PILOTO: JSON.stringify({ ativo: true, origem, ref: 'local' }),
+  FFCM_INTEGRACOES_STUB_URL: stub.url,
+  FFCM_INTEGRACOES_REAIS_LOCAL: '0',
+  FFCM_VAULT_DB_HOST: '127.0.0.1',
+  FFCM_VAULT_DB_PORT: String(porta + 4),
+  FFCM_VAULT_DB_USER: 'ffcmapp_vault_login.pooler-dev',
+  FFCM_VAULT_DB_CA: '',
+};
 try {
   sql(
     "select vault.create_secret('cliente-importacao-ficticio.apps.googleusercontent.com','ffcmapp.integracao.google_importacao_client_id','fixture local fictícia');" +
@@ -97,15 +117,7 @@ try {
     [
       'servir',
       'agenda-google',
-      `FFCM_APP_ORIGIN=${origem}`,
-      `SUPABASE_URL=${supabaseUrl}`,
-      `FFCM_AGENDA_IMPORTACAO_PILOTO=${JSON.stringify({ ativo: true, origem, ref: 'local' })}`,
-      `FFCM_INTEGRACOES_STUB_URL=http://127.0.0.1:${porta + 7}`,
-      'FFCM_INTEGRACOES_REAIS_LOCAL=0',
-      'FFCM_VAULT_DB_HOST=127.0.0.1',
-      `FFCM_VAULT_DB_PORT=${porta + 4}`,
-      'FFCM_VAULT_DB_USER=ffcmapp_vault_login.pooler-dev',
-      'FFCM_VAULT_DB_CA=',
+      ...Object.entries(ajustesD8).map(([nome, valor]) => `${nome}=${valor}`),
     ],
     { stdio: 'ignore' },
   );
@@ -115,6 +127,15 @@ try {
     segredoJwt: env('FFCM_PROVA_JWT_SECRET'),
   };
   sql(`update identidade.sessao set encerrada_em = null where session_id = '${sessao(4)}';`);
+  if (modo === 'chromium') {
+    const { provarChromium } = await import('./agenda-importacao-chromium.ts');
+    await provarChromium({ origem, ambiente, ajustesD8, stub, evento, outroEvento: segundoEvento });
+  } else await provarEdge(ambiente);
+} finally {
+  await stub.fechar();
+}
+
+async function provarEdge(ambiente: { supabaseUrl: string; anon: string; segredoJwt: string }) {
   const titular = await criarSessaoFicticia(ambiente, 2);
   const outro = await criarSessaoFicticia(ambiente, 4);
   const admin = await criarSessaoFicticia(ambiente, 1);
@@ -158,7 +179,7 @@ try {
         {},
       )
     ).status,
-    401,
+    403,
   );
   assert.equal(stub.chamadas.length, chamadasAntesAdmin);
   console.log('AGENDA_IMPORTACAO_EDGE_ADMIN_RECUSADO_OK');
@@ -281,14 +302,107 @@ try {
   console.log('AGENDA_IMPORTACAO_EDGE_DESCONECTOU_DURANTE_ACEITE_OK');
 
   await conectarTitular();
+  const fechado = { ...process.env, ...ajustesD8, FFCM_AGENDA_IMPORTACAO_PILOTO: undefined };
+  const listar = { acao: 'listar', ...periodo };
+  const listarNoConector = (depoisDoPrimeiroCommit?: () => Promise<void>) =>
+    abrirListaNaFixture(fechado, cabecalhos(2), listar, depoisDoPrimeiroCommit);
+  assert.equal(
+    sql(`select coalesce(bool_and(set_option and not inherit_option and not admin_option), false) from pg_auth_members
+      where member = 'ffcmapp_vault_login'::regrole
+        and roleid = 'ffcmapp_agenda_importacao_executor'::regrole`),
+    't',
+  );
+  const semPapel = await configurarDependenciasEdge(fechado).pool.connect();
+  try {
+    await assert.rejects(
+      semPapel.query(
+        'select identidade.agenda_importacao_comando($1::uuid,$2::uuid,$3,$4::jsonb)',
+        [pessoa(2), sessao(2), 'listar', JSON.stringify(periodo)],
+      ),
+      { code: '42501' },
+    );
+  } finally {
+    await semPapel.release();
+  }
+  const antesListaLocal = stub.chamadas.length;
+  const leituraAutorizada = await listarNoConector();
+  assert.equal(leituraAutorizada.resposta.status, 200);
+  assert.equal(leituraAutorizada.commits, 2);
+  const privada = await leituraAutorizada.resposta.json();
+  assert.equal(privada.disponivel, false);
+  assert.equal(privada.itens[0].titulo, segundoEvento.summary);
+  const leituraOutro = await abrirListaNaFixture(fechado, cabecalhos(4), listar);
+  assert.deepEqual((await leituraOutro.resposta.json()).itens, []);
+  const leituraAdmin = await abrirListaNaFixture(fechado, cabecalhos(1), listar);
+  assert.equal(leituraAdmin.resposta.status, 403);
+  assert.equal(leituraAdmin.leituras, 0);
+  const mudouGeracao = await listarNoConector(async () => {
+    sql(
+      `update identidade.agenda_importacao_conta set geracao = geracao + 1 where usuario_id = '${pessoa(2)}'`,
+    );
+  });
+  assert.equal(mudouGeracao.commits, 2);
+  assert.deepEqual(await mudouGeracao.resposta.json(), {
+    disponivel: false,
+    conectada: false,
+    itens: [],
+  });
+  assert.equal(
+    (await (await listarNoConector()).resposta.json()).itens[0].titulo,
+    segundoEvento.summary,
+  );
+  assert.equal(stub.chamadas.length, antesListaLocal);
+
+  incluirRetirada = true;
+  const candidatosParaRetirar = await (await operar({ acao: 'previa', ...periodo })).json();
+  const paraRetirar = candidatosParaRetirar.itens.find(
+    (item: { titulo: string }) => item.titulo === eventoParaRetirar.summary,
+  );
+  assert.ok(paraRetirar);
+  assert.equal(
+    (await operar({ acao: 'aceitar', comprovante: paraRetirar.comprovante })).status,
+    200,
+  );
+  const itensComRetirada = (await (await listarNoConector()).resposta.json()).itens;
+  const id = itensComRetirada.find(
+    (item: { titulo: string }) => item.titulo === eventoParaRetirar.summary,
+  )?.id;
+  assert.ok(id);
+  const antesRetiradaLocal = stub.chamadas.length;
+  const retirar = { acao: 'retirar', id };
+  assert.equal((await abrirListaNaFixture(fechado, cabecalhos(4), retirar)).resposta.ok, false);
+  const retiradoDuranteLista = await listarNoConector(async () => {
+    assert.equal((await abrirListaNaFixture(fechado, cabecalhos(2), retirar)).resposta.status, 200);
+  });
+  assert.equal(retiradoDuranteLista.commits, 2);
+  assert.deepEqual(await retiradoDuranteLista.resposta.json(), {
+    disponivel: false,
+    conectada: false,
+    itens: [],
+  });
+  assert.deepEqual(
+    (await (await listarNoConector()).resposta.json()).itens.map(
+      (item: { titulo: string }) => item.titulo,
+    ),
+    [segundoEvento.summary],
+  );
+  assert.equal(stub.chamadas.length, antesRetiradaLocal);
+  console.log('AGENDA_IMPORTACAO_EDGE_SET_ONLY_E_LISTA_LOCAL_REVALIDADA_OK');
+
   const novaPrevia = await (await operar({ acao: 'previa', ...periodo })).json();
   assert.equal(novaPrevia.itens.length, 1);
   const revogado = await duranteAceite(novaPrevia.itens[0].comprovante, async () => {
-    sql(
-      `update identidade.sessao set revogada_em = clock_timestamp(), revogada_por_usuario_id = '${pessoa(1)}',
-      motivo_revogacao_cifrado = '{"formato":1,"key_id":"tf","nonce":"aaaaaaaaaaaaaaaa","ciphertext":"YQ","tag":"aaaaaaaaaaaaaaaaaaaaaa"}'
-      where usuario_id = '${pessoa(2)}';`,
-    );
+    const leituraRevogada = await listarNoConector(async () => {
+      sql(
+        `update identidade.sessao set revogada_em = clock_timestamp(), revogada_por_usuario_id = '${pessoa(1)}',
+        motivo_revogacao_cifrado = '{"formato":1,"key_id":"tf","nonce":"aaaaaaaaaaaaaaaa","ciphertext":"YQ","tag":"aaaaaaaaaaaaaaaaaaaaaa"}'
+        where usuario_id = '${pessoa(2)}';`,
+      );
+    });
+    assert.equal(leituraRevogada.leituras, 2);
+    assert.equal(leituraRevogada.commits, 1);
+    assert.equal(leituraRevogada.resposta.status, 401);
+    assert.ok(!(await leituraRevogada.resposta.text()).includes(segundoEvento.summary));
   });
   assert.equal(revogado.status, 401);
   assert.equal((await operar({ acao: 'listar', ...periodo })).status, 401);
@@ -303,6 +417,4 @@ try {
     stub.chamadas.filter((c) => c.caminho.includes('/calendars/')).every((c) => c.metodo === 'GET'),
   );
   console.log('AGENDA_IMPORTACAO_EDGE_GOOGLE_SIMULADO_OK');
-} finally {
-  await stub.fechar();
 }
