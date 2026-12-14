@@ -2,7 +2,13 @@ import {
   andamentoCadastroRelatoPortalSchema,
   caminhoCadastroRelatoPortal,
   caminhoDisponibilidadeRelatoPortal,
+  caminhoIncorporacaoRelatoPortal,
   caminhoOriginalRelatoPortal,
+  caminhoRelatosPortalCm,
+  incorporacaoRelatoPortalSchema,
+  listaRelatosPortalSchema,
+  pedidoIncorporacaoRelatoPortalSchema,
+  relatoParaIncorporarSchema,
   comandoCadastroRelatoPortalHttpSchema,
   disponibilidadeRelatoPortalSchema,
   originalRelatoPortalSchema,
@@ -658,6 +664,25 @@ const rotas = {
     caminho: caminhoOriginalRelatoPortal,
     entrada: z.object({}).strict(),
     saida: originalRelatoPortalSchema,
+  },
+  // 2B (jornada #59): o CM lista, lê e incorpora relatos do Portal à Anamnese.
+  listarRelatosPortal: {
+    metodo: 'GET',
+    caminho: caminhoRelatosPortalCm,
+    entrada: z.object({}).strict(),
+    saida: listaRelatosPortalSchema,
+  },
+  lerRelatoParaIncorporar: {
+    metodo: 'GET',
+    caminho: caminhoIncorporacaoRelatoPortal,
+    entrada: z.object({}).strict(),
+    saida: relatoParaIncorporarSchema,
+  },
+  incorporarRelatoPortal: {
+    metodo: 'POST',
+    caminho: caminhoIncorporacaoRelatoPortal,
+    entrada: pedidoIncorporacaoRelatoPortalSchema,
+    saida: incorporacaoRelatoPortalSchema,
   },
   consultarRetratoEquipe: {
     metodo: 'GET',
@@ -1964,6 +1989,32 @@ export class ClienteFFCM {
       throw new FalhaApi('servico_indisponivel');
     }
     return relato;
+  }
+
+  listarRelatosPortal(pacienteId: string, sinal?: AbortSignal) {
+    return this.#enviar('listarRelatosPortal', {}, { protegido: true, pacienteId, sinal });
+  }
+
+  async lerRelatoParaIncorporar(pacienteId: string, relatoId: string, sinal?: AbortSignal) {
+    const lido = await this.#enviar(
+      'lerRelatoParaIncorporar',
+      {},
+      { protegido: true, pacienteId, parametros: { relato_id: relatoId }, sinal },
+    );
+    if (
+      lido.relato.paciente_id !== pacienteId.toLowerCase() ||
+      lido.relato.id !== relatoId.toLowerCase()
+    )
+      throw new FalhaApi('servico_indisponivel');
+    return lido;
+  }
+
+  incorporarRelatoPortal(pacienteId: string, relatoId: string, sinal?: AbortSignal) {
+    return this.#enviar(
+      'incorporarRelatoPortal',
+      {},
+      { protegido: true, pacienteId, parametros: { relato_id: relatoId }, sinal },
+    );
   }
 
   consultarRetratoEquipe(pacienteId: string, sinal: AbortSignal) {

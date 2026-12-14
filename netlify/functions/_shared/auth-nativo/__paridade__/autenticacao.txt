@@ -1,4 +1,4 @@
-# 237 padrões, 489 pares método+padrão, 155 chegam ao Auth
+# 239 padrões, 492 pares método+padrão, 158 chegam ao Auth
 ## GET /api/modelos-plano
 valido: 503 servico_indisponivel corpo={erro,request_id}
 cookies=[]
@@ -10136,6 +10136,165 @@ cookies=[]
 etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",config;desc="1",rpc;desc="1"]
   > auth GET /user
   > POST rpc cadastro_relato_portal api {p_transporte} [USUARIO,SESSAO,PARAMETRO]
+renovado: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="2"]
+  > auth POST /token refresh_token
+  > auth GET /user
+origem_outra: 403 sem_permissao corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+## GET /api/anamnese/pacientes/:paciente_id/relatos-portal
+valido: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",config;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc relato_portal_cm api {p_transporte} [USUARIO,SESSAO,PARAMETRO]
+anonimo: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+sem_x_sessao: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+token_recusado: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1"]
+  > auth GET /user
+auth_fora: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1"]
+  > auth GET /user
+sessao_fora: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",config;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc relato_portal_cm api {p_transporte} [USUARIO,SESSAO,PARAMETRO]
+outra_sessao: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",config;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc relato_portal_cm api {p_transporte} [USUARIO,SESSAO,PARAMETRO]
+outro_usuario: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",config;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc relato_portal_cm api {p_transporte} [USUARIO,SESSAO,PARAMETRO]
+inativo: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",config;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc relato_portal_cm api {p_transporte} [USUARIO,SESSAO,PARAMETRO]
+familia: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",config;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc relato_portal_cm api {p_transporte} [USUARIO,SESSAO,PARAMETRO]
+renovado: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="2"]
+  > auth POST /token refresh_token
+  > auth GET /user
+origem_outra: 403 sem_permissao corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+## GET /api/anamnese/pacientes/:paciente_id/relatos-portal/:relato_id/incorporacao
+valido: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",config;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc relato_portal_cm api {p_transporte} [USUARIO,SESSAO,PARAMETRO]
+anonimo: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+sem_x_sessao: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+token_recusado: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1"]
+  > auth GET /user
+auth_fora: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1"]
+  > auth GET /user
+sessao_fora: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",config;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc relato_portal_cm api {p_transporte} [USUARIO,SESSAO,PARAMETRO]
+outra_sessao: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",config;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc relato_portal_cm api {p_transporte} [USUARIO,SESSAO,PARAMETRO]
+outro_usuario: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",config;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc relato_portal_cm api {p_transporte} [USUARIO,SESSAO,PARAMETRO]
+inativo: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",config;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc relato_portal_cm api {p_transporte} [USUARIO,SESSAO,PARAMETRO]
+familia: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",config;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc relato_portal_cm api {p_transporte} [USUARIO,SESSAO,PARAMETRO]
+renovado: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="2"]
+  > auth POST /token refresh_token
+  > auth GET /user
+origem_outra: 403 sem_permissao corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+## POST /api/anamnese/pacientes/:paciente_id/relatos-portal/:relato_id/incorporacao
+valido: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",config;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc relato_portal_cm api {p_transporte} [USUARIO,SESSAO,PARAMETRO]
+anonimo: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+sem_x_sessao: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+token_recusado: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1"]
+  > auth GET /user
+auth_fora: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1"]
+  > auth GET /user
+sessao_fora: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",config;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc relato_portal_cm api {p_transporte} [USUARIO,SESSAO,PARAMETRO]
+outra_sessao: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",config;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc relato_portal_cm api {p_transporte} [USUARIO,SESSAO,PARAMETRO]
+outro_usuario: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",config;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc relato_portal_cm api {p_transporte} [USUARIO,SESSAO,PARAMETRO]
+inativo: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",config;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc relato_portal_cm api {p_transporte} [USUARIO,SESSAO,PARAMETRO]
+familia: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",config;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc relato_portal_cm api {p_transporte} [USUARIO,SESSAO,PARAMETRO]
 renovado: 401 nao_autenticado corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1",auth;desc="2"]

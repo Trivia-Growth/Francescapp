@@ -52,7 +52,10 @@ export async function comporAnamneseNativa(
   };
   try {
     verificarCancelamento();
-    const incorporarPreAnamnese = comando.operacao === 'incorporar_pre_anamnese';
+    // Incorporações internas (pré-anamnese e relato do Portal): só com o executor da rota dona.
+    const incorporarPreAnamnese =
+      comando.operacao === 'incorporar_pre_anamnese' ||
+      comando.operacao === 'incorporar_relato_portal';
     if (incorporarPreAnamnese && executar === executarAnamneseNativa) throw new Error();
     const pedido = new Request(request, { signal: controle.signal });
     const contexto = criarContextoAuthNativo(pedido, dependencias.fonte);

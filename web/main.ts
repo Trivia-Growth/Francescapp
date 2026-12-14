@@ -2850,17 +2850,19 @@ function secoesDaFicha(
           roteiroSugerido: disponibilidade.then(({ roteiro = [] }) => roteiro).catch(() => []),
         });
         if (!(await relatoDisponivel)) return anamnese;
-        const { PainelRelatoPortal } = await import('./painel-pre-anamnese.js');
-        return createElement(
-          Fragment,
-          null,
-          createElement(PainelRelatoPortal, {
-            key: JSON.stringify([assinaturaSessao(atual), paciente.id]),
-            ler: (id, sinal) => api.lerOriginalRelatoPortal(paciente.id, id, sinal),
-            acessoPerdido,
-          }),
+        // 2B: lista os relatos do Portal e os incorpora; a chave descarta tudo na troca de
+        // sessão ou de caso.
+        const { AnamneseComRelatosPortal } = await import('./relatos-portal-cm.js');
+        return createElement(AnamneseComRelatosPortal, {
+          key: JSON.stringify([assinaturaSessao(atual), paciente.id]),
+          servico: {
+            listar: (sinal) => api.listarRelatosPortal(paciente.id, sinal),
+            ler: (id, sinal) => api.lerRelatoParaIncorporar(paciente.id, id, sinal),
+            incorporar: (id, sinal) => api.incorporarRelatoPortal(paciente.id, id, sinal),
+          },
+          acessoPerdido,
           anamnese,
-        );
+        });
       },
     },
     {

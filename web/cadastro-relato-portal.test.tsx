@@ -69,6 +69,8 @@ it('retoma em nova sessão e repete o envio com a mesma revisão após resposta 
   fireEvent.click(screen.getByRole('button', { name: enviar }));
   await screen.findByRole('heading', { name: 'Relato recebido' });
   expect(screen.queryByRole('textbox')).toBeNull();
+  // Comprovante com a data do recebimento (2B): sem identificador, que a família não precisa.
+  expect(screen.getByText('14/12/2026 às 08:00')).toBeTruthy();
 
   const envios = acessar.executar.mock.calls
     .map(([, comando]) => comando)

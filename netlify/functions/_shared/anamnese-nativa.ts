@@ -14,6 +14,7 @@ import {
   type SecaoAnamnese,
 } from '../../../packages/contracts/src/anamnese.ts';
 import { secaoDePreAnamnese } from '../../../packages/contracts/src/pre-anamnese.ts';
+import { secaoRelatoPortal } from '../../../packages/contracts/src/cadastro-relato-portal.ts';
 import {
   campoCifradoSchema,
   dadosAtestadoSchema,
@@ -53,7 +54,7 @@ type Comando =
   | { operacao: 'ler'; paciente_id: string }
   | { operacao: 'historico'; paciente_id: string; antes_versao?: number }
   | {
-      operacao: 'gravar' | 'incorporar_pre_anamnese';
+      operacao: 'gravar' | 'incorporar_pre_anamnese' | 'incorporar_relato_portal';
       paciente_id: string;
       versao_esperada: number;
       secoes: unknown;
@@ -113,6 +114,17 @@ function confirmarOrigens(
         resposta.data === original.data
       )
         return { ...resposta, ...origemRoteiro, origem_pre_anamnese: original.origem_pre_anamnese };
+      // 2B: a referência ao relato do Portal só sobrevive se a entrada continuar intacta.
+      if (
+        editada.id === secaoRelatoPortal &&
+        resposta.estado === 'informado' &&
+        original?.estado === 'informado' &&
+        original.origem_portal &&
+        resposta.valor === original.valor &&
+        resposta.fonte === original.fonte &&
+        resposta.data === original.data
+      )
+        return { ...resposta, ...origemRoteiro, origem_portal: original.origem_portal };
       return { ...resposta, ...origemRoteiro };
     }),
   };
@@ -169,7 +181,10 @@ export async function operarAnamneseNativa(
   try {
     if (request.signal.aborted) return erro('servico_indisponivel');
     const paciente = uuidSchema.safeParse(comando.paciente_id);
-    const gravar = comando.operacao === 'gravar' || comando.operacao === 'incorporar_pre_anamnese';
+    const gravar =
+      comando.operacao === 'gravar' ||
+      comando.operacao === 'incorporar_pre_anamnese' ||
+      comando.operacao === 'incorporar_relato_portal';
     if (
       !paciente.success ||
       (!gravar && comando.operacao !== 'ler' && comando.operacao !== 'historico')

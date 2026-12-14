@@ -25,6 +25,15 @@ type Props = {
   acessoPerdido: (erro: unknown) => boolean;
 };
 
+const recebimento = new Intl.DateTimeFormat('pt-BR', {
+  timeZone: 'America/Sao_Paulo',
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
 export function CadastroRelatoPortal({ escopoSessao, ...props }: Props) {
   return <EtapasCadastro key={JSON.stringify([escopoSessao, props.dados.id])} {...props} />;
 }
@@ -279,6 +288,15 @@ function EtapasCadastro({
       {etapa === 'enviado' && (
         <>
           <output>Seu relato foi enviado à coordenação para revisão.</output>
+          {andamento?.estado === 'enviado' && (
+            <p className="m-0 text-meta text-sistema-texto-secundario">
+              Recebido em{' '}
+              <time dateTime={andamento.recibo.recebido_em}>
+                {recebimento.format(new Date(andamento.recibo.recebido_em)).replace(', ', ' às ')}
+              </time>
+              .
+            </p>
+          )}
           {texto && (
             <AreaTexto
               id={`${tituloId}-local`}
