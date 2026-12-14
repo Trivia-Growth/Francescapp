@@ -68,6 +68,18 @@ As fronteiras já existem no Portal e na pré-anamnese. Os controles específico
 | A8 | A auditoria usa o ID persistido sempre que existir e deixa o objeto vazio em consulta inicial. Os RPCs de preparação e mutação correlacionam seus eventos pelo mesmo `request_id`. Uma divergência de texto detectada pela Edge representa recusa HTTP após uma leitura idempotente permitida no banco, registrada como tal. Identificadores de caso/objeto permanecem ausentes na negativa, conforme o recorte de sigilo vigente. |
 | A9 e A10 | A9 aguarda revisão e composição comum da cifra. A assinatura de A10 continua atrelada à ação, entrada, sessão e prazo de 30 segundos. A transação reautoriza antes de devolver recibos e preserva a idempotência sem uso único do atestado interno. |
 
-Antes da integração, rodar o runner SQL em janela com as três marcas `CATALOGO_OK`, `AUTORIZACAO_OK` e `CONCORRENCIA_OK`. Para a guarda negativa da migration, em um clone descartável separado pré-criar uma filiação via concedente migrador com SET falso e conferir que a aplicação para no erro previsto e que os objetos da 2A e concessões temporárias não sobreviveram. Fazer a contraprova com o migrador sem superusuário.
+### Reconferência e janela SQL
+
+- R1/R2. Os dois clientes `dblink` usam TCP em `localhost`, como o `psql` do runner. A preparação cria uma sentinela exclusiva da 2A no banco restaurado sem contas nem casos, via conexão loopback. Aplicação, fixture sequencial, concorrência e negativo exigem essa sentinela. A concorrência confirma dados [TESTE] para que as duas conexões os vejam. O contêiner local é removido pelo runner mesmo se o ensaio falhar.
+- R3. A família tem outro vínculo ativo, com ID menor, para a função de sessão passar pelo vínculo auxiliar. A corrida de envio observa a espera no vínculo do caso do pedido e exige exatamente `sem_permissao`. A revogação do CM detecta ordem de travas invertida. A troca de CM confere a titularidade após esperar pelo caso.
+- R4/R5. A prova de catálogo confere o ACL efetivo de saída, inclusive grants por coluna e EXECUTE público. A migration do produto foi preservada. A fase negativa restaura outro banco, sem passar pela aplicação positiva. Induz uma concessão do próprio migrador sem SET, exige a falha específica no `psql -f` com `ON_ERROR_STOP`, e compara objetos, filiações e ACLs após a conexão falhar. Eventual mudança da pós-condição de ACL só depois da prova e da coordenação.
+
+Após confirmação da Home LittleDev, rodar da worktree da 2A:
+
+```sh
+FFCM_TRAVA_ESPERA=20 scripts/local/com-trava.sh banco scripts/testar-cadastro-relato-portal-producao-local.sh
+```
+
+Reservar cinco minutos como estimativa ainda sem medição. O comando ocupa só a trava `ffcm-banco` e sobe um PostgreSQL 17.12 descartável por vez, em dois contêineres seriais sem rede, com a imagem já presente localmente e referência sem dados. Não usa slots de pilha ou Chromium. A etapa positiva exige as marcas `CATALOGO_OK`, `AUTORIZACAO_OK` e `CONCORRENCIA_OK`. A negativa exige `ROLLBACK_OK`. Os modos `positivo` e `rollback` repetem uma rodada isolada sob a mesma trava caso necessário.
 
 Na prova HTTP, confrontar respostas para caso ausente e alheio, chave de gravação repetida com texto diferente, resposta perdida do envio, revogação no replay, cabeçalhos privados em sucessos/recusas e entradas inválidas (Origin, sessão, JSON, limite e query). Conferir o cache de navegação e troca de conta pelo fluxo da casca. Na cifra real do A9, trocar envelope entre domínios, contas, casos, vínculos, IDs e revisões. Conferir limites de 1.000 unidades UTF-16 e ida e volta com emoji, surrogates escapados e quebras de linha. Usar apenas dados fictícios e verificar trilha e logs sem marcador do conteúdo de teste.

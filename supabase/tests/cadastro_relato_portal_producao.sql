@@ -1,6 +1,7 @@
 -- [TESTE] Somente sobre a referência de produção em banco descartável.
 \set ON_ERROR_STOP on
 \c - supabase_admin
+select cadastro_relato_portal_bancada.exigir_clone();
 begin;
 \ir tela_ficha_fixture.sql
 

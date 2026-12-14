@@ -1,18 +1,25 @@
 -- [TESTE] Exclusivo ao contêiner descartável do runner da 2A.
 \set ON_ERROR_STOP on
 \c - supabase_admin
+select cadastro_relato_portal_bancada.exigir_clone();
 create extension if not exists dblink;
 begin;
 \ir tela_ficha_fixture.sql
 insert into identidade.configuracao_sistema(id,chave,valor,tipo,rotulo,exposicao)
   values(gen_random_uuid(),'ffcm.anamnese.ativa','true','booleano','[TESTE] Anamnese','servidor')
   on conflict (chave) do update set valor='true';
+
+-- A sessão familiar trava primeiro este vínculo em outro caso. Assim, a corrida
+-- de envio fica bloqueada no vínculo específico do pedido, dentro da RPC.
+insert into cadastro.acesso_paciente(id,paciente_id,usuario_id,concedido_por_usuario_id,motivo_concessao_cifrado)
+select '00000000-0000-4000-8000-000000000001','7f300000-0000-4000-8000-000000000002',
+  id,(select id from tf_ator where rotulo='A'),pg_temp.tf_env() from tf_ator where rotulo='M';
 commit;
 
-select dblink_connect('crp_a',format('host=%L port=%L dbname=%L user=%L',
-  current_setting('unix_socket_directories'),current_setting('port'),current_database(),current_user));
-select dblink_connect('crp_b',format('host=%L port=%L dbname=%L user=%L',
-  current_setting('unix_socket_directories'),current_setting('port'),current_database(),current_user));
+select dblink_connect('crp_a',format('host=localhost port=%L dbname=%L user=%L',
+  current_setting('port'),current_database(),current_user));
+select dblink_connect('crp_b',format('host=localhost port=%L dbname=%L user=%L',
+  current_setting('port'),current_database(),current_user));
 
 create function pg_temp.crp_comando(conexao text, perfil text, caso uuid, acao text, dados jsonb)
 returns text language plpgsql as $$
@@ -101,7 +108,7 @@ begin
       -- Rascunho não enviado de outro vínculo. O relato de antes fica intocado.
       perform dblink_exec('crp_a',format('update cadastro.acesso_paciente set revogada_em=clock_timestamp(),
         revogado_por_usuario_id=%L,motivo_revogacao_cifrado=motivo_concessao_cifrado where id=%L',admin,vinculo));
-      vinculo := gen_random_uuid();
+      vinculo := '7f400000-0000-4000-8000-000000000001';
       relato := gen_random_uuid();
       perform dblink_exec('crp_a',format('insert into cadastro.acesso_paciente
         (id,paciente_id,usuario_id,concedido_por_usuario_id,motivo_concessao_cifrado)
@@ -119,7 +126,8 @@ begin
     perform dblink_exec('crp_a','set local lock_timeout = ''2s''');
 
     -- Produz a trava do caso da revogação. A leitura do CM deve esperar aqui sem
-    -- tomar o vínculo. Executar a revogação abaixo detecta a ordem invertida.
+    -- tomar o vínculo. Revogar o CM detecta a ordem invertida; trocar o CM
+    -- confirma a alçada atualizada depois de esperar pelo caso.
     perform * from dblink('crp_a',format('select id from cadastro.paciente where id=%L for update',caso)) as t(id uuid);
     if corrida = 'revogar_familia' then
       perform dblink_exec('crp_a',format('update cadastro.acesso_paciente set revogada_em=clock_timestamp(),
@@ -145,7 +153,9 @@ begin
     select r into segundo from dblink_get_result('crp_b') as t(r jsonb);
     perform * from dblink_get_result('crp_b') as t(r jsonb);
     perform dblink_exec('crp_b','commit');
-    if not (segundo ? 'erro') or segundo ? 'conteudo' then raise exception 'CADASTRO_RELATO_PORTAL_ALCADA_%',corrida; end if;
+    if segundo is distinct from '{"erro":{"codigo":"sem_permissao"}}'::jsonb then
+      raise exception 'CADASTRO_RELATO_PORTAL_ALCADA_%',corrida;
+    end if;
     if corrida = 'revogar_cm' then
       perform dblink_exec('crp_a',format('insert into cadastro.acesso_paciente
         (id,paciente_id,usuario_id,concedido_por_usuario_id,motivo_concessao_cifrado)
