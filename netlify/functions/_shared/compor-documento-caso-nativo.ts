@@ -94,6 +94,7 @@ export async function comporDocumentoCasoNativo(
       return {
         estado: 'autorizado' as const,
         identidade: { usuario_id: sessao.usuario.id, session_id: sessao.session_id },
+        perfil: sessao.usuario.perfil,
       };
     });
     const inicial = await noPrazo(autorizar);
@@ -107,20 +108,26 @@ export async function comporDocumentoCasoNativo(
         controle.signal,
       ),
     );
+    // Família (dedicada ou gerenciada): a relação que ela recebe não leva identificador do
+    // Drive, autor nem estado de compartilhamento (`projetarParaFamilia`), então a lista dela
+    // não carrega a credencial nem consulta o Google. O arquivo continua saindo por `/arquivo`.
+    const familia = inicial.perfil === 'familia';
     // A pasta raiz e a credencial só são buscadas quando há arquivo a enviar: uma consulta de
     // relação de anexos não precisa alcançar o cofre nem o Google.
     let drive: Parameters<typeof operarDocumentoCasoNativo>[2]['drive'];
-    try {
-      const configuracao = await noPrazo(() => carregarConfiguracaoServidor(dependencias.pool));
-      const raiz = configuracao.get('ffcm.documentos.drive_pasta_raiz')?.valor;
-      if (typeof raiz !== 'string' || raiz.trim().length === 0) throw new Error();
-      const segredo = await noPrazo(() =>
-        lerSegredoIntegracao(dependencias.pool, REFERENCIA_DRIVE),
-      );
-      drive = { porta: criarPortaDrive(segredo, controle.signal), pastaRaiz: raiz.trim() };
-    } catch {
-      // Relação cifrada continua consultável sem Google; conferência mostra pendência.
-      // Envio exige porta configurada e falha fechado em operarDocumentoCasoNativo.
+    if (!(familia && comando.operacao === 'ler')) {
+      try {
+        const configuracao = await noPrazo(() => carregarConfiguracaoServidor(dependencias.pool));
+        const raiz = configuracao.get('ffcm.documentos.drive_pasta_raiz')?.valor;
+        if (typeof raiz !== 'string' || raiz.trim().length === 0) throw new Error();
+        const segredo = await noPrazo(() =>
+          lerSegredoIntegracao(dependencias.pool, REFERENCIA_DRIVE),
+        );
+        drive = { porta: criarPortaDrive(segredo, controle.signal), pastaRaiz: raiz.trim() };
+      } catch {
+        // Relação cifrada continua consultável sem Google; conferência mostra pendência.
+        // Envio exige porta configurada e falha fechado em operarDocumentoCasoNativo.
+      }
     }
     const portas: Parameters<typeof operarDocumentoCasoNativo>[2] = {
       autorizar: async () => inicial,
@@ -160,11 +167,12 @@ export async function comporDocumentoCasoNativo(
         return executarDocumentoCasoNativo(contexto.cliente, transporte);
       },
     };
-    return await noPrazo<Resultado>(() =>
+    const resultado = await noPrazo<Resultado>(() =>
       comando.operacao === 'entregar'
         ? entregarDocumentoCaso(pedido, comando, portas)
         : operarDocumentoCasoNativo(pedido, comando, portas),
     );
+    return familia ? projetarParaFamilia(resultado) : resultado;
   } catch {
     return {
       ok: false,
@@ -175,4 +183,21 @@ export async function comporDocumentoCasoNativo(
     clearTimeout(temporizador);
     request.signal.removeEventListener('abort', cancelar);
   }
+}
+
+/** O `drive_file_id` é uma capacidade (abre o arquivo direto no Drive, fora desta
+ * autorização) e não vai para a família, nem o autor interno nem o estado de compartilhamento,
+ * que é pendência da equipe. A tela da família não usa nenhum dos três; o download é por
+ * `/arquivo`, com o identificador interno do documento. Projeção no servidor, não na tela. */
+export function projetarParaFamilia(resultado: Resultado): Resultado {
+  if (!resultado.ok || !('documentos' in resultado.dados)) return resultado;
+  return {
+    ...resultado,
+    dados: {
+      documentos: resultado.dados.documentos.map(
+        ({ drive_file_id: _d, criado_por_usuario_id: _c, compartilhamento: _s, ...visivel }) =>
+          visivel,
+      ),
+    },
+  };
 }

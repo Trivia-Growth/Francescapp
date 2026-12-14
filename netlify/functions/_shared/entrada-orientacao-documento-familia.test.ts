@@ -1,5 +1,6 @@
 import type { Pool } from 'pg';
 import { afterEach, expect, it, vi } from 'vitest';
+import { criarCifraAutenticada } from '../../../supabase/functions/_shared/cifra-autenticada.ts';
 import { comporDocumentoCasoNativo } from './compor-documento-caso-nativo.ts';
 import { comporOrientacaoNativa } from './compor-orientacao-nativa.ts';
 import { criarEntradaDocumentoCasoNativa } from './entrada-documento-caso-nativa.ts';
@@ -21,7 +22,27 @@ const fonte = {
   FFCM_SUPABASE_ANON_KEY: 'chave-publica',
   FFCM_APP_ORIGIN: origem,
 };
+/** SQL que o cofre e a configuração recebem, para afirmar que a lista da família não alcança
+ * a credencial do Drive. */
+const consultasBanco: string[] = [];
 const query = async (sql: string, args?: string[]) => {
+  consultasBanco.push(sql);
+  if (sql.includes('ler_configuracao_sistema_publica'))
+    return {
+      rows: [
+        {
+          configuracao: {
+            'ffcm.documentos.drive_pasta_raiz': {
+              valor: 'pasta-ficticia',
+              tipo: 'texto',
+              versao: 1,
+            },
+          },
+        },
+      ],
+    };
+  if (sql.includes('ler_segredo_integracao_vault'))
+    return { rows: [{ segredo: '{"credencial":"ficticia"}' }] };
   if (sql.includes('ler_chave_cifra_vault'))
     return {
       rows: [
@@ -51,6 +72,41 @@ const dependencias = {
   keyIdAtestado: 'v1',
 };
 
+// Mesma chave que o cofre simulado entrega (`ler_chave_cifra_vault` → 32 bytes 0x01).
+const cifra = criarCifraAutenticada({
+  keyIdAtiva: 'v1',
+  chavesDeCifra: { v1: new Uint8Array(32).fill(1) },
+  chaveHmac: new Uint8Array(32).fill(2),
+});
+const registroId = '55555555-5555-4555-8555-555555555555';
+const autorId = '66666666-6666-4666-8666-666666666666';
+async function documentoCompartilhado() {
+  return {
+    documento_id: documentoId,
+    registro_id: registroId,
+    paciente_id: pacienteId,
+    versao: 1,
+    categoria: 'Exame [TESTE]',
+    origem: null,
+    data_documento: null,
+    audiencia: 'equipe_e_familia',
+    estado: 'disponivel',
+    criado_por_usuario_id: autorId,
+    criado_em: new Date().toISOString(),
+    conteudo: await cifra.cifrar(
+      JSON.stringify({ nome_visivel: 'Anexo [TESTE].pdf', drive_file_id: 'arquivo-ficticio' }),
+      {
+        tabela: 'cadastro.documento_caso_versao',
+        paciente_id: pacienteId,
+        registro_id: registroId,
+        versao: 1,
+        campo: 'conteudo',
+        formato: 1,
+      },
+    ),
+  };
+}
+
 /** `dedicada`: a sessão só se resolve com `p_aceitar_familiar`. `sessaoVigente: false`: o banco
  * não resolve a sessão (encerrada, revogada, sem vínculo). `recusa`: a RPC devolve
  * `{ok:false, sem_permissao}` (outro caso, documento interno). */
@@ -60,6 +116,7 @@ function prepararRede(
     perfil?: 'familia' | 'profissional';
     sessaoVigente?: boolean;
     recusa?: boolean;
+    comDocumento?: boolean;
   } = {},
 ) {
   const {
@@ -67,7 +124,9 @@ function prepararRede(
     perfil = 'profissional',
     sessaoVigente = true,
     recusa = false,
+    comDocumento = false,
   } = opcoes;
+  consultasBanco.length = 0;
   const usuario = { id: usuarioId, aud: 'authenticated' };
   const exp = Math.floor(Date.now() / 1000) + 3600;
   const token = `${Buffer.from('{"alg":"HS256"}').toString('base64url')}.${Buffer.from(JSON.stringify({ sub: usuario.id, exp })).toString('base64url')}.ZmFrZQ`;
@@ -107,7 +166,12 @@ function prepararRede(
       return Response.json(
         caminho.endsWith('orientacao_privada')
           ? { ok: true, dados: [], request_id: e.request_id }
-          : { ok: true, repeticao: false, dados: { documentos: [] }, request_id: e.request_id },
+          : {
+              ok: true,
+              repeticao: false,
+              dados: { documentos: comDocumento ? [await documentoCompartilhado()] : [] },
+              request_id: e.request_id,
+            },
       );
     }
     throw new Error('Rota inesperada');
@@ -274,4 +338,45 @@ it.each([
   const resposta = await entrada().atender(ler(caminho, cookie));
   expect(resposta.status).toBe(200);
   expect(consultas()).toHaveLength(1);
+});
+
+it.each([
+  ['dedicada', true],
+  ['gerenciada', false],
+] as const)(
+  'família (%s) recebe a relação sem identificador do Drive, autor nem compartilhamento',
+  async (_tipo, dedicada) => {
+    const { cookie } = prepararRede({ dedicada, perfil: 'familia', comDocumento: true });
+    const resposta = await documentos().atender(ler('documentos', cookie));
+    expect(resposta.status).toBe(200);
+    const { dados } = await resposta.json();
+    expect(dados.documentos).toHaveLength(1);
+    const [documento] = dados.documentos;
+    expect(documento).toMatchObject({
+      documento_id: documentoId,
+      nome_visivel: 'Anexo [TESTE].pdf',
+      audiencia: 'equipe_e_familia',
+    });
+    expect(documento).not.toHaveProperty('drive_file_id');
+    expect(documento).not.toHaveProperty('criado_por_usuario_id');
+    expect(documento).not.toHaveProperty('compartilhamento');
+    // Nem a configuração do Drive nem a credencial: a lista da família não alcança o Google.
+    expect(consultasBanco.some((sql) => sql.includes('ler_segredo_integracao_vault'))).toBe(false);
+    expect(consultasBanco.some((sql) => sql.includes('ler_configuracao_sistema_publica'))).toBe(
+      false,
+    );
+  },
+);
+
+it('a equipe continua recebendo identificador do Drive, autor e compartilhamento', async () => {
+  const { cookie } = prepararRede({ perfil: 'profissional', comDocumento: true });
+  const resposta = await documentos().atender(ler('documentos', cookie));
+  expect(resposta.status).toBe(200);
+  const [documento] = (await resposta.json()).dados.documentos;
+  expect(documento).toMatchObject({
+    drive_file_id: 'arquivo-ficticio',
+    criado_por_usuario_id: autorId,
+    compartilhamento: expect.any(String),
+  });
+  expect(consultasBanco.some((sql) => sql.includes('ler_segredo_integracao_vault'))).toBe(true);
 });
