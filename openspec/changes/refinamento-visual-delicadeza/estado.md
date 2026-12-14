@@ -1,10 +1,10 @@
 # Estado — refinamento-visual-delicadeza
 
-**Atualizado em** 14/12/2026 · **Branch** `codex/refinamento-visual-componentes` · **Por** Codex
+**Atualizado em** 14/12/2026 · **Branch** `codex/refinamento-visual-casca` · **Por** Codex
 
 ## Onde está
 
-As fatias 0 e 1 entraram na main pelos PRs #350 (`8c469b75`) e #354 (`b472af09`). A fatia 2 está no draft #357, com base em `8511a4c2`. O delta de revisão segue os achados de `1fa7b87a` e as decisões da coordenação.
+As fatias 0 e 1 entraram na main pelos PRs #350 (`8c469b75`) e #354 (`b472af09`). A fatia 2 entrou pelo #357 em `2ff272de`. A fatia 3 parte desse commit e abrange as folhas de casca e Administração.
 
 ## Última tarefa concluída
 
@@ -17,11 +17,11 @@ As fatias 0 e 1 entraram na main pelos PRs #350 (`8c469b75`) e #354 (`b472af09`)
 - O primeiro selo em `aa677351` teve seis falhas de Playwright. As focais seguintes passaram em 15 cenários após adequar as medidas do acesso e selo, alinhar o calendário do campo de data e corrigir o início do texto da passagem em EstadoErro. As provas da Linha do tempo e do Meu turno conservam as expectativas.
 - Em `5c512f96`, selo e ativação local passaram. A reconferência mediu o ícone de Calendário encolhido e a altura fixa em navegadores sem `field-sizing`. A rodada de reprodução confirmou 4 px de largura a 1440, 10 px a 390 e 120 px fixos nas áreas de texto, inclusive Turnos do dia.
 - As sete focais da reconferência passaram após G1/G2. A bancada mede o SVG em 16 × 16 px a 1440 e 390 com mouse e a 390 e 1024 com toque. Área de texto e Turnos do dia crescem a partir de 84 px também com suporte nativo desativado na prova; foco e leitura das sete linhas foram conferidos.
-- O primeiro roteiro conectado abriu Equipe como Administradora e parou na lista. A fixture `plano` trazia e-mails de preenchimento sem cifra válida, com o mesmo erro de carregamento visível no álbum conectado da fatia 1. A próxima rodada usa a carga de Equipe cifrada pelo utilitário do repositório.
+- No HEAD `22e6a9f5` do #357, selo e ativação passaram com 360 provas Playwright, e os dois jobs da CI `49229440802` ficaram verdes. Equipe abriu para a Administradora e recusou acesso direto ao Case Manager nas duas larguras após preparar a fixture cifrada. O álbum final está no subdiretório `reconferencia` das evidências da fatia 2.
 
 ## Próximo passo
 
-- Refazer a comparação após G1/G2 e a prova conectada de Equipe. Executar os gates do HEAD corrigido, conferir a CI e enviar para reconferência.
+- Medir a linha de base de `2ff272de` e executar a tarefa 1.4 nas duas folhas autorizadas.
 
 ## Bloqueadores
 
@@ -40,4 +40,4 @@ As fatias 0 e 1 entraram na main pelos PRs #350 (`8c469b75`) e #354 (`b472af09`)
 
 ## Pendente de confirmação do solicitante
 
-- Revisão independente da fatia 2 antes da ativação.
+- Revisão independente da fatia 3 antes da ativação.

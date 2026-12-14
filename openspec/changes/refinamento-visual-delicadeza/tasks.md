@@ -4,4 +4,6 @@
 - [x] 1.2 Fatia 1 (VIS-017, escala e foco). Atualizar escala global, raios, sombras e foco do título, com contrato visual, acessibilidade, lista de propriedades e álbum comparativo.
 - [x] 1.3 Fatia 2 (VIS-017, componentes base). Aplicar o refinamento aos componentes de `web/componentes/ui/` listados no plano e às dicas do tema. Criar caixa de marcar e chave, incluir provas de ponteiro e teclado e medir o antes e depois a 1440 e 390 px.
 
+- [ ] 1.4 Fatia 3 (VIS-017, casca). Refinar menu global, índice de Administração, barra superior, migalhas e cabeçalho em CSS. Limpar regras de foco do título na casca, medir os selos de Equipe e publicar a comparação a 1440 e 390 px, com navegação recolhida e menu móvel.
+
 A ativação da fatia segue a revisão independente e os gates do repositório.
