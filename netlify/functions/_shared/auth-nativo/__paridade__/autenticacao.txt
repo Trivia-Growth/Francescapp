@@ -1,4 +1,4 @@
-# 241 padrões, 496 pares método+padrão, 160 chegam ao Auth
+# 243 padrões, 500 pares método+padrão, 162 chegam ao Auth
 ## GET /api/modelos-plano
 valido: 503 servico_indisponivel corpo={erro,request_id}
 cookies=[]
@@ -10235,6 +10235,186 @@ origem_outra: 403 sem_permissao corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
 ## POST /api/pacientes/:paciente_id/alteracoes-familia
+valido: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+anonimo: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+sem_x_sessao: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+token_recusado: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+auth_fora: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+sessao_fora: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+outra_sessao: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+outro_usuario: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+inativo: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+familia: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+renovado: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+origem_outra: 403 sem_permissao corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+## GET /api/familiar/pacientes/:paciente_id/contatos-familia
+valido: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc contato_familia api {p_transporte} [USUARIO,SESSAO,PARAMETRO]
+anonimo: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+sem_x_sessao: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+token_recusado: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1"]
+  > auth GET /user
+auth_fora: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1"]
+  > auth GET /user
+sessao_fora: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc contato_familia api {p_transporte} [USUARIO,SESSAO,PARAMETRO]
+outra_sessao: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc contato_familia api {p_transporte} [USUARIO,SESSAO,PARAMETRO]
+outro_usuario: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc contato_familia api {p_transporte} [USUARIO,SESSAO,PARAMETRO]
+inativo: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc contato_familia api {p_transporte} [USUARIO,SESSAO,PARAMETRO]
+familia: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc contato_familia api {p_transporte} [USUARIO,SESSAO,PARAMETRO]
+renovado: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="2"]
+  > auth POST /token refresh_token
+  > auth GET /user
+origem_outra: 403 sem_permissao corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+## POST /api/familiar/pacientes/:paciente_id/contatos-familia
+valido: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+anonimo: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+sem_x_sessao: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+token_recusado: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+auth_fora: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+sessao_fora: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+outra_sessao: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+outro_usuario: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+inativo: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+familia: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+renovado: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+origem_outra: 403 sem_permissao corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+## GET /api/pacientes/:paciente_id/contatos-familia/alteracoes
+valido: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc contato_familia api {p_transporte} [USUARIO,SESSAO,PARAMETRO]
+anonimo: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+sem_x_sessao: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+token_recusado: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1"]
+  > auth GET /user
+auth_fora: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1"]
+  > auth GET /user
+sessao_fora: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc contato_familia api {p_transporte} [USUARIO,SESSAO,PARAMETRO]
+outra_sessao: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc contato_familia api {p_transporte} [USUARIO,SESSAO,PARAMETRO]
+outro_usuario: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc contato_familia api {p_transporte} [USUARIO,SESSAO,PARAMETRO]
+inativo: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc contato_familia api {p_transporte} [USUARIO,SESSAO,PARAMETRO]
+familia: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc contato_familia api {p_transporte} [USUARIO,SESSAO,PARAMETRO]
+renovado: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="2"]
+  > auth POST /token refresh_token
+  > auth GET /user
+origem_outra: 403 sem_permissao corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+## POST /api/pacientes/:paciente_id/contatos-familia/alteracoes
 valido: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]

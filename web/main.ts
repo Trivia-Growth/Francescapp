@@ -2304,24 +2304,38 @@ function secoesDaFicha(
             { TelaDadosFamiliar, SecaoCadastroRelatoFamiliar },
             relatoDisponivel,
             { EdicaoNomePreferencia },
+            { EdicaoContatosFamilia },
           ] = await Promise.all([
             import('./portal-familia.js'),
             import('./secao-dados-familiar.js'),
             api.disponibilidadeRelatoPortal(AbortSignal.timeout(5000)),
             import('./cadastro-familia.js'),
+            import('./contatos-familia.js'),
           ]);
+          const escopoEdicao = JSON.stringify([assinaturaSessao(atual), paciente.id]);
           return createElement(PortalComAudiencia, {
             Tela: PortalFamilia,
             pacienteId: paciente.id,
             pontos,
             acesso: portal,
-            // 2C-1: a chave remonta o cartão na troca de sessão ou de caso (nada de texto antigo).
-            edicaoCadastro: createElement(EdicaoNomePreferencia, {
-              key: JSON.stringify([assinaturaSessao(atual), paciente.id]),
-              pacienteId: paciente.id,
-              servico: api,
-              aoPerderAcesso: portal.aoPerderAcesso,
-            }),
+            // 2C-1 e 2C-2: a chave remonta os cartões na troca de sessão ou de caso (nada de texto
+            // antigo). Cada cartão some sozinho com a sua função desligada.
+            edicaoCadastro: createElement(
+              Fragment,
+              null,
+              createElement(EdicaoNomePreferencia, {
+                key: `nome-${escopoEdicao}`,
+                pacienteId: paciente.id,
+                servico: api,
+                aoPerderAcesso: portal.aoPerderAcesso,
+              }),
+              createElement(EdicaoContatosFamilia, {
+                key: `contatos-${escopoEdicao}`,
+                pacienteId: paciente.id,
+                servico: api,
+                aoPerderAcesso: portal.aoPerderAcesso,
+              }),
+            ),
             cadastroRelato: relatoDisponivel
               ? createElement(SecaoCadastroRelatoFamiliar, {
                   dados: paciente,
@@ -3096,9 +3110,14 @@ function secoesDaFicha(
       id: 'gestao-caso',
       rotulo: 'Gestão do caso',
       compor: async (pendente) => {
-        const [{ PainelComplexidadeCaso }, { PainelAlteracoesFamilia }] = await Promise.all([
+        const [
+          { PainelComplexidadeCaso },
+          { PainelAlteracoesFamilia },
+          { PainelAlteracoesContatosFamilia },
+        ] = await Promise.all([
           import('./complexidade-caso.js'),
           import('./cadastro-familia.js'),
+          import('./contatos-familia.js'),
         ]);
         // 2C-1: o histórico do que a família mudou, com "Desfazer". Some para quem não gere o caso.
         return createElement(
@@ -3111,6 +3130,13 @@ function secoesDaFicha(
           }),
           createElement(PainelAlteracoesFamilia, {
             key: JSON.stringify([assinaturaSessao(atual), paciente.id]),
+            pacienteId: paciente.id,
+            servico: api,
+            acessoPerdido,
+          }),
+          // 2C-2: os contatos que a família mudou, com "Desfazer".
+          createElement(PainelAlteracoesContatosFamilia, {
+            key: `contatos-${JSON.stringify([assinaturaSessao(atual), paciente.id])}`,
             pacienteId: paciente.id,
             servico: api,
             acessoPerdido,

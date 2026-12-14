@@ -37,3 +37,24 @@ Na fase Inicial, o Portal SHALL permitir à conta familiar vinculada corrigir o 
 
 - **WHEN** a entrada da Edge ou a chave `ffcm.portal_familia.edicao_cadastro_ativa` está desligada
 - **THEN** as rotas respondem 404 antes de autenticação, banco ou cofre (entrada) ou o banco responde como indisponível sem gravar (chave), e nenhuma interface da edição aparece no Portal nem em "Gestão do caso".
+
+### Requirement: Contatos da própria conta mantidos pela família para FR-001
+
+Na fase Inicial, o Portal SHALL permitir à conta familiar vinculada acrescentar e corrigir os próprios contatos (telefone e e-mail) para a equipe, com histórico, aviso e reversão por quem gere o caso.
+
+#### Scenario: Acrescentar e corrigir os próprios contatos
+
+- **WHEN** uma conta familiar ativa, com vínculo vigente, acrescenta ou corrige um contato próprio e confirma
+- **THEN** o contato é gravado com a conta como dona, o histórico guarda o anterior e o novo cifrados, e o CM titular recebe um aviso sem conteúdo
+- **AND** a família não vê nem altera os contatos da equipe ou de outras contas, e não remove contatos.
+
+#### Scenario: A equipe desfaz uma alteração de contato
+
+- **WHEN** quem gere o caso desfaz uma alteração cujo contato não mudou de novo
+- **THEN** a correção volta ao valor anterior e a inclusão retira o contato, com nova linha de histórico
+- **AND** perfis sem a gestão do caso e a família são recusados.
+
+#### Scenario: Função desligada
+
+- **WHEN** a chave `ffcm.portal_familia.contatos_familia_ativa` está desligada
+- **THEN** a família não alcança os contatos pelo Portal, e a equipe continua vendo o histórico e desfazendo.

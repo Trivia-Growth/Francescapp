@@ -86,6 +86,10 @@ export async function instalarPortal(contexto, origem, opcoes = {}) {
     registros: opcoes.registros ?? [],
     pedidos: [],
     controles: new Map(),
+    // 2C-2: sem a opção, a rota responde 404 (função desligada) e o cartão não aparece.
+    contatosFamilia: opcoes.contatosFamilia,
+    contatosFalha: undefined,
+    contatosPosts: [],
   };
   await contexto.addInitScript(
     ({ modo, sessao, fluxo }) => {
@@ -248,6 +252,39 @@ export async function instalarPortal(contexto, origem, opcoes = {}) {
         estado.registros.splice(0, estado.registros.length, registro);
         resposta = sucesso(registro);
       } else resposta = estado.diarioNegado ? erro('sem_permissao') : sucesso(estado.registros);
+    } else if (
+      pathname === `${vinculos}/${selecionada.id}/contatos-familia` &&
+      estado.contatosFamilia
+    ) {
+      if (metodo === 'POST') {
+        const comando = requisicao.postDataJSON();
+        estado.contatosPosts.push(comando);
+        const falha = estado.contatosFalha;
+        estado.contatosFalha = undefined;
+        const lista = estado.contatosFamilia;
+        const alvo = lista.find(({ id }) => id === comando.contato_id);
+        const ultima = (tipo) => ({ tipo, em: '2026-12-14T15:00:00Z' });
+        if (falha) resposta = erro(falha);
+        else if (comando.acao === 'corrigir' && (!alvo || alvo.versao !== comando.versao_esperada))
+          resposta = erro('conflito_versao');
+        else {
+          if (alvo)
+            Object.assign(alvo, {
+              valor: comando.contato.valor,
+              versao: alvo.versao + 1,
+              ultima_alteracao: ultima('correcao'),
+            });
+          else
+            lista.push({
+              id: id(81, lista.length + 1),
+              tipo: comando.contato.tipo,
+              valor: comando.contato.valor,
+              versao: 1,
+              ultima_alteracao: ultima('inclusao'),
+            });
+          resposta = sucesso({ paciente_id: selecionada.id, contatos: lista });
+        }
+      } else resposta = sucesso({ paciente_id: selecionada.id, contatos: estado.contatosFamilia });
     } else resposta = erro('nao_encontrado');
 
     await (estado.controles.get(`${metodo}:${pathname}`) ?? estado.controles.get(pathname))

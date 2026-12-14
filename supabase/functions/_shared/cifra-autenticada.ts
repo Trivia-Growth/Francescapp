@@ -89,7 +89,10 @@ function keyIdValido(keyId: unknown): keyId is string {
 function aadCanonico(aad: AadCifra): Uint8Array {
   // 2C-1: o antes e o depois de cada alteração da família, ligados ao caso e à linha. `campo`
   // entra na ligação: o envelope do valor anterior não abre como valor novo.
-  if (aad?.tabela === 'cadastro.alteracao_cadastro_familia') {
+  if (
+    aad?.tabela === 'cadastro.alteracao_cadastro_familia' ||
+    aad?.tabela === 'cadastro.alteracao_contato_familia'
+  ) {
     const dados = aadAlteracaoCadastroFamiliaSchema.safeParse(aad);
     if (!dados.success) throw new ErroCifraAutenticada();
     return codificador.encode(
