@@ -9,6 +9,8 @@
 -- Fase 3: retificação com a MESMA audiência segue aceita (equipe e família, FR-012).
 -- Fase 4: rascunho continua livre: publicar um rascunho em outra audiência é aceito.
 -- Fase 5: leituras — família vê só o compartilhado na versão vigente; equipe vê tudo.
+-- Fase 5b: retificação de uma retificação (v3 sobre v2): trocar a audiência é recusado; manter
+--   é aceito, e a família vê a v3.
 -- Fase 6: dado legado (v2 restrita gravada antes da migration) ainda expõe a v1 à família:
 --   registrado, não corrigido aqui (proposta separada).
 \c - supabase_admin
@@ -83,6 +85,20 @@ begin
   raise exception 'DR_5_EQUIPE %',r;
  end if;
  raise notice 'DR_FASE_5_LEITURAS_OK';
+
+ -- Fase 5b: retificação de uma retificação (v3 sobre a v2) segue a mesma regra.
+ r:=public.dr_gravar(p,sp,caso,compartilhado,2,'evolucao_profissional','retificado','equipe');
+ if r->>'excecao' is distinct from '22023' or public.dr_versoes(compartilhado)<>2 then
+  raise exception 'DR_5B_RESTRICAO_SOBRE_V2 %',r;
+ end if;
+ r:=public.dr_gravar(p,sp,caso,compartilhado,2,'evolucao_profissional','retificado','equipe_e_familia');
+ if r->>'ok' is distinct from 'true' or (r#>>'{dados,versao}')::integer<>3 then
+  raise exception 'DR_5B_MESMA_AUDIENCIA_V3 %',r;
+ end if;
+ if public.dr_versao_lida(public.dr_ler(f,sf,caso),compartilhado) is distinct from 3 then
+  raise exception 'DR_5B_FAMILIA_V3';
+ end if;
+ raise notice 'DR_FASE_5B_RETIFICACAO_DE_RETIFICACAO_OK';
 
  -- Fase 6: v2 restrita gravada antes desta migration (inserção direta, como dado legado).
  r:=public.dr_gravar(p,sp,caso,legado,0,'evolucao_profissional','publicado','equipe_e_familia');

@@ -345,11 +345,11 @@ const b = await entrarFamilia(familiaB);
   // família passa a ver a versão nova.
   const versoesCompartilhado = () =>
     contar(`cadastro.diario_registro_versao where diario_registro_id='${criados.compartilhado}'`);
-  const retificar = (audiencia) =>
+  const retificar = (audiencia, versaoEsperada = 1) =>
     gravar(cm, {
       ...evolucao(audiencia, 'retificado'),
       diario_registro_id: criados.compartilhado,
-      versao_esperada: 1,
+      versao_esperada: versaoEsperada,
       justificativa: 'Correção da equipe [TESTE]',
     });
   const v0 = versoesCompartilhado();
@@ -360,14 +360,21 @@ const b = await entrarFamilia(familiaB);
   const mantem = await retificar('equipe_e_familia');
   assert.equal(mantem.status, 200, `retificação na mesma audiência: ${mantem.status}`);
   assert.equal(mantem.json.dados.versao, 2);
+  // Retificação de uma retificação (v3 sobre a v2): mesma regra.
+  const restringeV2 = await retificar('equipe', 2);
+  assert.equal(restringeV2.status, 422, `restringir sobre a v2: ${restringeV2.status}`);
+  assert.equal(versoesCompartilhado(), v0 + 1);
+  const mantemV2 = await retificar('equipe_e_familia', 2);
+  assert.equal(mantemV2.status, 200, `manter sobre a v2: ${mantemV2.status}`);
+  assert.equal(mantemV2.json.dados.versao, 3);
   const lidoFamilia = await ler(a);
   assert.equal(lidoFamilia.status, 200);
   assert.equal(
     lidoFamilia.json.dados.find((i) => i.diario_registro_id === criados.compartilhado)?.versao,
-    2,
+    3,
   );
   ok(
-    'CM retifica o compartilhado: restringir a audiência 422 entrada_invalida, nada gravado; mesma audiência 200 (v2), e a família vê a v2',
+    'CM retifica o compartilhado: restringir 422 entrada_invalida, nada gravado; mesma audiência 200 (v2); sobre a v2, restringir 422 e manter 200 (v3); a família vê a v3',
   );
   const semVinculo = await ler(cm, P2);
   assert.equal(semVinculo.status, 403);

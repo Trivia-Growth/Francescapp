@@ -23,7 +23,7 @@ saida=$(PAPEL_ENSAIO=postgres bash scripts/ensaiar-esquema-producao-local.sh ens
 printf '%s\n' "$saida"
 [ "$rc" = 0 ] || exit "$rc"
 for marca in DR_CONTRAPROVA_DEFEITO_OK DR_ANTES_OK DR_FASE_1_RESTRINGIR_RECUSADO_OK DR_FASE_2_AMPLIAR_RECUSADO_OK \
-  DR_FASE_3_MESMA_AUDIENCIA_OK DR_FASE_4_RASCUNHO_LIVRE_OK DR_FASE_5_LEITURAS_OK DR_REVERSAO_OK; do
+  DR_FASE_3_MESMA_AUDIENCIA_OK DR_FASE_4_RASCUNHO_LIVRE_OK DR_FASE_5_LEITURAS_OK DR_FASE_5B_RETIFICACAO_DE_RETIFICACAO_OK DR_REVERSAO_OK; do
   printf '%s\n' "$saida" | grep -q "$marca" || { echo "MARCA_AUSENTE: $marca"; exit 1; }
 done
 [ "$(printf '%s\n' "$saida" | grep -c DR_CONTRAPROVA_DEFEITO_OK)" = 2 ] || { echo "CONTRAPROVA_APOS_REVERTER_AUSENTE"; exit 1; }
