@@ -17,16 +17,27 @@
 -- da equipe (`operacao.editar_paciente_privado`, `ffcm.cadastro.edicao_ativa` e a barreira de
 -- reserva) não muda.
 --
--- Reversão pós-aplicação (manual, nesta ordem; os eventos de auditoria ficam, append-only):
---   1. restaurar `operacao.avisos_privada` e `cadastro.avisos_pessoa(uuid,boolean)` trocando de
---      volta os trechos marcados com `cadastro_familia` (ver supabase/drafts/
---      20261219980000_cadastro_familia_edicao_rollback.sql) e a constraint de `aviso_leitura`;
---   2. revogar EXECUTE e remover api.cadastro_familia(jsonb);
---   3. remover as políticas cadastro_familia_* das tabelas compartilhadas;
---   4. remover cadastro.alteracao_cadastro_familia (só com decisão de guarda) e a chave;
---   5. revogar os grants e remover o papel ffcmapp_cadastro_familia_owner.
+-- Operação: NUNCA desligar `ffcm.portal_familia.edicao_cadastro_ativa` depois de ativar. A chave
+-- fecha também o histórico e o "Desfazer" da equipe; para parar a família, desligue a entrada da
+-- Edge (`FFCM_CADASTRO_FAMILIA_ATIVADO`), que só fecha as rotas.
+--
+-- Reversão completa e ensaiada: supabase/drafts/20261219980000_cadastro_familia_edicao_rollback.sql
+-- (a prova `cadastro_familia_reversao_producao.sql` aplica, reverte e reaplica duas vezes). Ela
+-- recusa rodar se houver histórico gravado, salvo descarte explícito; preserva os valores atuais
+-- do cadastro e os eventos de auditoria; remove tudo o que esta migration criou.
 begin;
 set local lock_timeout = '5s';
+-- Reaplicar sobre uma aplicação existente aborta sem mudar nada: reverta antes.
+do $$
+begin
+  if to_regclass('cadastro.alteracao_cadastro_familia') is not null
+    or to_regprocedure('api.cadastro_familia(jsonb)') is not null
+    or exists (select 1 from pg_roles where rolname = 'ffcmapp_cadastro_familia_owner')
+    or exists (select 1 from identidade.configuracao_sistema
+      where chave = 'ffcm.portal_familia.edicao_cadastro_ativa') then
+    raise exception 'CADASTRO_FAMILIA_JA_APLICADA: reverta antes com supabase/drafts/20261219980000_cadastro_familia_edicao_rollback.sql';
+  end if;
+end $$;
 -- Sem SET ou INHERIT automáticos ao criar o papel dono (mesma regra da 2A, A1/A2).
 set local createrole_self_grant = '';
 
@@ -446,8 +457,10 @@ begin
       and c.conname = 'aviso_leitura_tipo_check' and c.contype = 'c';
   if position(quote_literal('cadastro_familia') in expressao) = 0 then
     alter table cadastro.aviso_leitura drop constraint aviso_leitura_tipo_check;
+    -- `not valid` + `validate`: a varredura não segura a tabela em modo exclusivo.
     execute format('alter table cadastro.aviso_leitura add constraint aviso_leitura_tipo_check
-      check ((%s) or tipo = %L)', expressao, 'cadastro_familia');
+      check ((%s) or tipo = %L) not valid', expressao, 'cadastro_familia');
+    alter table cadastro.aviso_leitura validate constraint aviso_leitura_tipo_check;
     execute format('comment on constraint aviso_leitura_tipo_check on cadastro.aviso_leitura is %L',
       jsonb_build_object('expressao_anterior', expressao, 'comentario_anterior', comentario,
         'validado_anterior', validado)::text);

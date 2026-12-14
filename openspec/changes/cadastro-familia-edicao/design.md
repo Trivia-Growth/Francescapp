@@ -25,6 +25,14 @@ Desenho aprovado pelo dono em 14/12/2026 (relatório `francescapp-2b-2c/desenho.
 7. **Interface** (princípios do dono): Portal com um passo por vez, exemplo esmaecido "Ex.: Juca", dica de que a equipe será avisada, conferência antes/depois e recibo em `role=status`; conflito devolve o texto ao campo. Equipe: lista "Alterações feitas pela família" em "Gestão do caso", com "Desfazer" e confirmação.
 8. **Proxy**: dois rewrites exatos gerados da tabela, com as variáveis de assinatura dos prefixos já existentes (44, igual à main).
 
+## Revisão independente do #368 (14/12/2026)
+
+- **CM substituto pode desfazer** (decisão da coordenação): ele age como CM do caso. `cadastro.gere_caso` já aceita qualquer CM atual com vínculo; o aviso vai para a liderança do caso (titular ou quem o substitui).
+- **Operação: nunca desligar a chave depois de ativar.** `ffcm.portal_familia.edicao_cadastro_ativa` fecha também o histórico e o "Desfazer" da equipe. Para parar a família, desligar a entrada da Edge `FFCM_CADASTRO_FAMILIA_ATIVADO`. Ordem de publicação: migration, Edge, site; ligar a chave e depois a entrada, só com autorização do dono.
+- **Texto do nome de preferência:** mesma regra do nome da equipe (#355), recusando `\p{Cc}`, `\p{Cf}` (inclusive bidi e largura zero) e separadores de linha e parágrafo (U+2028/U+2029); só espaços são normalizados. Vale na Edge e na tela.
+- **Reversão completa e ensaiada:** `supabase/drafts/20261219980000_cadastro_familia_edicao_rollback.sql` preserva os valores atuais do cadastro e os eventos de auditoria e remove tudo o que a migration criou; recusa se houver histórico, salvo descarte explícito (`ffcmapp.cadastro_familia_descartar_historico = 'sim'`). A prova `cadastro_familia_reversao_producao.sql` reverte e reaplica duas vezes na mesma sessão e prova o bloqueio. A migration aborta sem mudar nada se já estiver aplicada.
+- **Constraint de `aviso_leitura`** recriada com `not valid` + `validate`.
+
 ## Risks / Trade-offs
 
 | Risco | Mitigação |

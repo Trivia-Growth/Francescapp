@@ -43,6 +43,18 @@ insert into identidade.acesso_gerenciado(operacao_id,usuario_id,nome_cifrado,ema
     '7f000000-0000-4000-8000-00000000000a','fixture-cf-m3',repeat('a',43)
   from tf_ator where rotulo='M3';
 
+-- M4: família com sessão dedicada vinculada só ao caso 2 (outro caso).
+insert into tf_ator values
+ ('M4','7f000000-0000-4000-8000-0000000000e5','7f100000-0000-4000-8000-0000000000e5','familia');
+insert into auth.users(id,email,email_confirmed_at,aud,role)
+  select id,id::text||'@example.test',clock_timestamp(),'authenticated','authenticated' from tf_ator where rotulo='M4';
+insert into auth.sessions(id,user_id) select sid,id from tf_ator where rotulo='M4';
+insert into public.usuario(id,perfil) select id,perfil from tf_ator where rotulo='M4';
+insert into identidade.sessao(session_id,usuario_id,metodo) select sid,id,'familia' from tf_ator where rotulo='M4';
+insert into cadastro.acesso_paciente(id,paciente_id,usuario_id,concedido_por_usuario_id,motivo_concessao_cifrado)
+  select gen_random_uuid(),'7f300000-0000-4000-8000-000000000002',id,
+    '7f000000-0000-4000-8000-00000000000a',pg_temp.tf_env() from tf_ator where rotulo='M4';
+
 create function pg_temp.cf_afirmar(condicao boolean, mensagem text) returns void language plpgsql as $$
 begin
   if condicao is distinct from true then raise exception 'CADASTRO_FAMILIA: %', mensagem; end if;
@@ -172,6 +184,15 @@ begin
   end loop;
   r := pg_temp.cf_pedir('M', outro, 'consultar');
   perform pg_temp.cf_afirmar(r#>>'{erro,codigo}' = 'sem_permissao', 'família em outro caso: ' || r::text);
+  -- Revisão do #368: ninguém além da família vinculada a ESTE caso altera, nem com pedido completo.
+  foreach rot in array array['P','C','A','F','S','M4'] loop
+    r := pg_temp.cf_pedir(rot, caso, 'alterar', jsonb_build_object('id',gen_random_uuid(),'comando_id',gen_random_uuid(),
+      'campo','nome_preferencia','versao_esperada',2,'valor',pg_temp.cf_env('QQ'),'valor_novo',pg_temp.cf_env('QQ'),
+      'valor_anterior',pg_temp.cf_env('QQ')));
+    perform pg_temp.cf_afirmar(pg_temp.cf_recusado(r), 'alterar por ' || rot || ': ' || r::text);
+  end loop;
+  perform pg_temp.cf_afirmar((select versao from cadastro.paciente where id=caso) = 2
+    and (select count(*) from cadastro.alteracao_cadastro_familia where paciente_id=caso) = 1, 'recusas de perfil não gravam');
   -- Portal desligado também fecha a família.
   update identidade.configuracao_sistema set valor='false' where chave='ffcm.portal_familia.ativo';
   r := pg_temp.cf_pedir('M', caso, 'consultar');
@@ -220,7 +241,7 @@ begin
   end loop;
 
   -- Desfazer: negativos, conflito do item superado, positivo, replay e segunda tentativa.
-  foreach rot in array array['P','S','F'] loop
+  foreach rot in array array['P','S','F','M','M3'] loop
     r := pg_temp.cf_pedir(rot, caso, 'desfazer', jsonb_build_object('id',gen_random_uuid(),'comando_id',gen_random_uuid(),
       'alteracao_id',a3,'valor',pg_temp.cf_env('QU5U'),'valor_novo',pg_temp.cf_env('QU5U'),'valor_anterior',pg_temp.cf_env('R0VS')));
     perform pg_temp.cf_afirmar(pg_temp.cf_recusado(r), 'desfazer por ' || rot || ': ' || r::text);
@@ -274,6 +295,19 @@ begin
     'campo','nome_preferencia','versao_esperada',5,'valor',pg_temp.cf_env('QQ'),'valor_novo',pg_temp.cf_env('QQ'),
     'valor_anterior',null));
   perform pg_temp.cf_afirmar(r#>>'{erro,codigo}' = 'limite_excedido', 'limite diário: ' || r::text);
+
+  -- Conta desativada e sessão encerrada: recusa sem dado (revisão do #368).
+  update public.usuario set ativo = false where id = (select id from tf_ator where rotulo = 'M3');
+  r := pg_temp.cf_pedir('M3', caso, 'consultar');
+  perform pg_temp.cf_afirmar(pg_temp.cf_recusado(r) and not (r ? 'nome_preferencia'), 'conta desativada: ' || r::text);
+  update identidade.sessao set encerrada_em = clock_timestamp() where session_id = (select sid from tf_ator where rotulo = 'M');
+  r := pg_temp.cf_pedir('M', caso, 'consultar');
+  perform pg_temp.cf_afirmar(pg_temp.cf_recusado(r) and not (r ? 'nome_preferencia'), 'sessão encerrada: ' || r::text);
+  -- Equipe com a chave desligada: histórico e Desfazer também fecham (por isso, nunca desligar
+  -- depois de ativar; para parar a família, desliga-se a entrada da Edge).
+  update identidade.configuracao_sistema set valor = 'false' where chave = 'ffcm.portal_familia.edicao_cadastro_ativa';
+  r := pg_temp.cf_pedir('C', caso, 'historico');
+  perform pg_temp.cf_afirmar(r#>>'{erro,codigo}' = 'nao_encontrado', 'chave desligada fecha a equipe: ' || r::text);
 
   -- Auditoria: um evento por pedido, sem conteúdo; a alteração aparece pelo ID.
   perform pg_temp.cf_afirmar(exists (select 1 from auditoria.evento where acao='cadastro_familia.alterar'

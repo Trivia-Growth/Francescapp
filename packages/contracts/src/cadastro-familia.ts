@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { nomePreferenciaSchema } from './cadastro.ts';
 import { formatoCifraSchema, uuidSchema } from './comum.ts';
 
 /** Jornada #59, 2C-1: a família corrige o nome de preferência (decisão do dono de 14/12/2026).
@@ -32,11 +31,21 @@ export const cadastroFamiliaSchema = z
   })
   .strict();
 
+/** Nome de preferência escrito pela família (revisão do #368, 14/12/2026): mesma regra do nome da
+ * equipe (#355). Caractere de controle, de formatação (inclusive direção bidi e largura zero) e
+ * separador de linha ou parágrafo (U+2028/U+2029) é recusado; só os espaços são normalizados. */
+export const nomePreferenciaFamiliaSchema = z
+  .string()
+  .max(400)
+  .regex(/^[^\p{Cc}\p{Cf}\p{Zl}\p{Zp}]*$/u)
+  .transform((valor) => valor.replace(/\p{Zs}+/gu, ' ').trim())
+  .pipe(z.string().min(1).max(200));
+
 /** Pedido da família. `comando_id` nasce na tela e se repete nos retries do mesmo pedido. */
 export const alterarCadastroFamiliaSchema = z
   .object({
     campo: campoCadastroFamiliaSchema,
-    valor: nomePreferenciaSchema,
+    valor: nomePreferenciaFamiliaSchema,
     versao_esperada: versaoPacienteSchema,
     comando_id: uuidSchema,
   })

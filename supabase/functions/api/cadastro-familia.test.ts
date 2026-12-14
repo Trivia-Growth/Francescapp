@@ -4,6 +4,7 @@ import * as cofreNativo from '../../../netlify/functions/_shared/cofre-nativo.ts
 import {
   caminhoAlteracoesCadastroFamilia,
   caminhoCadastroFamilia,
+  nomePreferenciaFamiliaSchema,
 } from '../../../packages/contracts/src/cadastro-familia.ts';
 import { type CodigoErro, mensagensErro } from '../../../packages/contracts/src/erros.ts';
 import { criarCifraAutenticada } from '../_shared/cifra-autenticada.ts';
@@ -261,6 +262,15 @@ describe('a equipe desfaz a alteração da família (2C-1)', () => {
   });
 });
 
+describe('regra do nome de preferência da família', () => {
+  it('normaliza só os espaços e recusa o que confunde a exibição', () => {
+    expect(nomePreferenciaFamiliaSchema.parse('  [TESTE]   Ju\u00A0ca  ')).toBe('[TESTE] Ju ca');
+    expect(nomePreferenciaFamiliaSchema.safeParse('Ju\u202Eca').success).toBe(false);
+    expect(nomePreferenciaFamiliaSchema.safeParse('   ').success).toBe(false);
+    expect(nomePreferenciaFamiliaSchema.safeParse('a'.repeat(201)).success).toBe(false);
+  });
+});
+
 describe('guardas HTTP do cadastro da família', () => {
   const origem = 'https://example.test';
   const familiar = caminhoCadastroFamilia.replace(':paciente_id', pacienteId);
@@ -391,6 +401,18 @@ describe('guardas HTTP do cadastro da família', () => {
       },
     ],
     ['sem comando', { campo: 'nome_preferencia', valor: '[TESTE] X', versao_esperada: 1 }],
+    ...['\u202E', '\u200B', '\n', '\t', '\u2028', '\u2029', '\u0000'].map(
+      (marca) =>
+        [
+          `caractere ${JSON.stringify(marca)}`,
+          {
+            campo: 'nome_preferencia',
+            valor: `[TESTE] Ju${marca}ca`,
+            versao_esperada: 1,
+            comando_id: comandoId,
+          },
+        ] as const,
+    ),
   ])('recusa corpo da família com %s antes de autenticar', (_nome, entrada) =>
     provarRecusa({ body: JSON.stringify(entrada), status: 422, codigo: 'entrada_invalida' }),
   );

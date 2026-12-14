@@ -15,6 +15,20 @@
 
 **CI de `71b67319` e ensaio local.** `verificar-banco` parou na parte dos avisos: o alias `i` de `jsonb_array_elements` colidia com a variável de laço `i` (defeito da prova; variável renomeada). `verificar-ativacao`: Vitest 219/219; a prova de celular `portal-familia.pw.ts` lista as leituras da família e passou a incluir `GET …/cadastro` (o dublê responde 404, edição desligada). Ensaio local sobre o esquema de produção (`scripts/local/base-producao.sh` com as 90 migrations acima da referência e só esta suíte), 14/12: a prova chegou ao vínculo revogado, onde a sessão familiar dedicada sem vínculo vigente responde `nao_autenticado` (a prova passou a aceitar as duas recusas e a conferir que nada é devolvido); na segunda rodada, saída 0 e `CADASTRO_FAMILIA_OK`.
 
+**Merge com a main de `d5e3db0a` e revisão independente do #368 (14/12).** Conflitos com a 2A resolvidos preservando os dois lados; TOML gerado de novo (44 variáveis), retrato de paridade com as quatro entradas da 2C-1. Ressalvas aplicadas:
+1. reversão completa e ensaiada;
+2. migration com guarda que aborta sem mudar nada;
+3. regra de texto do #355 mais U+2028/U+2029;
+4. CM substituto desfaz (registrado);
+5. nunca desligar a chave depois de ativar (OpenSpec, migration e PR);
+6. testes novos: alterar por P, C, A, F, S e por família de outro caso; desfazer pela família; conta desativada; sessão encerrada; chave desligada fecha a equipe;
+7. constraint com `not valid` + `validate`.
+
+**Evidência local:**
+- Ensaio sobre o esquema de produção com as 2 suítes da 2C-1 (e a da 3A como regressão): reversão duas vezes na mesma sessão, guardas `CADASTRO_FAMILIA_JA_APLICADA` e `CADASTRO_FAMILIA_HISTORICO_PRESENTE` disparando sem mudar nada.
+- `CADASTRO_FAMILIA_REVERSAO_OK` e `AVISO_VINCULO_PROFISSIONAL_OK`.
+- Vitest focal: 109/109 depois do merge, mais 33/33 da regra de texto.
+
 ## Próximo passo
 
 - 1.6: CI remota no PR; revisão independente em Opus.

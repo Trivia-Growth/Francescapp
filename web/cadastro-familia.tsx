@@ -6,9 +6,10 @@
  * alçada, versão e idempotência; a tela só guarda o pedido pendente em memória (nunca em Web
  * Storage, URL ou cache). Um 404 significa "edição desligada": nada aparece. */
 import { useEffect, useRef, useState } from 'react';
-import type {
-  AlteracaoCadastroFamilia,
-  CadastroFamilia,
+import {
+  type AlteracaoCadastroFamilia,
+  type CadastroFamilia,
+  nomePreferenciaFamiliaSchema,
 } from '../packages/contracts/src/cadastro-familia.js';
 import { type ClienteFFCM, exigeNovoAcesso, FalhaApi } from './api.js';
 import { Botao } from './componentes/ui/botao.js';
@@ -30,6 +31,7 @@ const formatoInstante = new Intl.DateTimeFormat('pt-BR', {
   minute: '2-digit',
 });
 
+const regraNome = 'Use até 200 caracteres, sem quebras de linha ou símbolos invisíveis.';
 const codigo = (erro: unknown) => (erro instanceof FalhaApi ? erro.codigo : '');
 const indisponivel = (erro: unknown) => erro instanceof FalhaApi && erro.status === 404;
 
@@ -124,7 +126,9 @@ export function EdicaoNomePreferencia({
   if (!dados) return null;
 
   const atual = dados.nome_preferencia;
-  const novo = rascunho.trim();
+  // Mesma regra do servidor: sem caracteres invisíveis ou quebras; espaços normalizados.
+  const validado = nomePreferenciaFamiliaSchema.safeParse(rascunho);
+  const novo = validado.success ? validado.data : rascunho.trim();
   const gravar = async () => {
     if (
       !pendente.current ||
@@ -178,7 +182,7 @@ export function EdicaoNomePreferencia({
         return definirFase('ver');
       }
       if (codigo(erro) === 'entrada_invalida') {
-        definirErroCampo('Use de 1 a 200 caracteres.');
+        definirErroCampo(regraNome);
         definirMensagem('');
         return definirFase('editar');
       }
@@ -226,7 +230,7 @@ export function EdicaoNomePreferencia({
           className="grid gap-sistema-3"
           onSubmit={(evento) => {
             evento.preventDefault();
-            if (!novo || novo.length > 200) return definirErroCampo('Use de 1 a 200 caracteres.');
+            if (!validado.success) return definirErroCampo(regraNome);
             if (novo === atual) return definirErroCampo('O nome é igual ao atual.');
             definirErroCampo('');
             definirMensagem('');
