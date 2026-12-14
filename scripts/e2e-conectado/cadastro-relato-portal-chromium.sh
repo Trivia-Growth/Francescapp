@@ -8,9 +8,10 @@ manifesto=test-results/59-2a-web-dist.sha256
 case "${FFCM_PILHA_SLOT:-}" in 2|3|4) ;; *) echo 'Chromium 2A: informe o slot reservado (2–4).' >&2; exit 64 ;; esac
 
 if [ "${1:-}" != --dentro-do-slot ]; then
-  git diff --quiet daebb28ac248f57e13fe1953704ce900385a2128 HEAD -- web/ netlify/ netlify.toml \
+  git diff --quiet 2581a837677461c45366cc26e27ec068d4c6b0cc HEAD -- web/ netlify/ netlify.toml \
     packages/ package.json pnpm-lock.yaml supabase/functions/ supabase/migrations/ \
     scripts/testar-cadastro-relato-portal-http-local.sh scripts/prova-cadastro-relato-portal-http.mjs \
+    scripts/prova-cadastro-relato-portal-auth.mjs scripts/prova-cadastro-relato-portal-auth.test.mjs \
     supabase/tests/cadastro_relato_portal_http_fixture.sql
   [ -z "$(git status --porcelain=v1)" ] || exit 77
   [ -f web/dist/index.html ] && [ -f "$manifesto" ] || {

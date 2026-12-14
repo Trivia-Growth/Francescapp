@@ -16,6 +16,7 @@ import {
 } from '../packages/contracts/src/comum.ts';
 import { codigosErro } from '../packages/contracts/src/erros.ts';
 import { jws } from './paridade-edge/sessao-ficticia.ts';
+import { conferirAdmissaoAuth } from './prova-cadastro-relato-portal-auth.mjs';
 
 const {
   FFCM_APP_ORIGIN: origem,
@@ -67,7 +68,7 @@ const sql = (input) =>
     { input, encoding: 'utf8', stdio: ['pipe', 'pipe', 'ignore'] },
   ).trim();
 
-async function conta(ator, sessaoAtual = ator, metodo = 'oauth') {
+async function conta(rotulo, ator, sessaoAtual = ator, metodo = 'oauth') {
   const agora = Math.floor(Date.now() / 1_000);
   const token = jws(
     {
@@ -87,31 +88,24 @@ async function conta(ator, sessaoAtual = ator, metodo = 'oauth') {
   // O helper de paridade admite cookie cru após recusa do Auth, útil para suas negativas.
   // Nesta prova toda credencial da matriz precisa ser aceita pelo Auth antes de usá-la.
   const cookies = new Map();
-  const cliente = createServerClient(supabase, anon, {
-    auth: { autoRefreshToken: false, detectSessionInUrl: false },
-    cookies: {
-      getAll: () => [],
-      setAll: (gravados) => {
-        for (const { name, value } of gravados) cookies.set(name, value);
-      },
+  await conferirAdmissaoAuth({
+    ator: rotulo,
+    fase,
+    usuarioEsperado: usuario(ator),
+    cookies,
+    admitir: () => {
+      const cliente = createServerClient(supabase, anon, {
+        auth: { autoRefreshToken: false, detectSessionInUrl: false },
+        cookies: {
+          getAll: () => [],
+          setAll: (gravados) => {
+            for (const { name, value } of gravados) cookies.set(name, value);
+          },
+        },
+      });
+      return cliente.auth.setSession({ access_token: token, refresh_token: 'x' });
     },
   });
-  const { data, error } = await cliente.auth.setSession({
-    access_token: token,
-    refresh_token: 'x',
-  });
-  const codigosAuth = [
-    'bad_jwt',
-    'no_authorization',
-    'session_not_found',
-    'user_not_found',
-    'validation_failed',
-  ];
-  const codigoAuth = codigosAuth.includes(error?.code) ? error.code : 'outro';
-  assert.ok(
-    !error && data.user?.id === usuario(ator) && cookies.size > 0,
-    `[TESTE] AUTH_DA_FIXTURE_RECUSOU status=${error?.status ?? 0} codigo=${codigoAuth}`,
-  );
   return {
     Cookie: [...cookies].map(([nome, valor]) => `${nome}=${valor}`).join('; '),
     'X-Sessao': sessao(sessaoAtual),
@@ -239,10 +233,10 @@ if (fase === 'desligada') {
   process.exit(0);
 }
 
-const primeiraFamilia = await conta('e1', 'e1', 'password');
-const segundaFamilia = await conta('e2', 'e2', 'password');
-const cm = await conta('0c');
-const profissional = await conta('0b');
+const primeiraFamilia = await conta('familia_a', 'e1', 'e1', 'password');
+const segundaFamilia = await conta('familia_b', 'e2', 'e2', 'password');
+const cm = await conta('cm_titular', '0c');
+const profissional = await conta('profissional_vinculado', '0b');
 const rascunho = '[TESTE] Rascunho da primeira família.';
 const textoFinal = '[TESTE] Original.\r\n🙂  Espaços finais. ';
 const salvar = (texto, revisao = null) => ({
@@ -366,7 +360,7 @@ sql(
   `update identidade.sessao set encerrada_em=clock_timestamp() where session_id='${sessao('e1')}';`,
 );
 await negar('sessão encerrada', consultar(primeiraFamilia), 401, 'nao_autenticado');
-const novaSessao = await conta('e1', 'e3', 'password');
+const novaSessao = await conta('familia_a_nova_sessao', 'e1', 'e3', 'password');
 const retomado = await dados('nova sessão retoma', consultar(novaSessao));
 assert.ok(
   retomado.estado === 'rascunho' &&

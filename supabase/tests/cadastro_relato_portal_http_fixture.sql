@@ -25,6 +25,15 @@ update auth.users u set instance_id='00000000-0000-0000-0000-000000000000',
   email_change_token_current='', phone_change='', phone_change_token='', reauthentication_token=''
   from tf_ator t where u.id=t.id;
 
+-- O GoTrue lê as datas da identidade Google ao admitir a equipe fictícia.
+update auth.identities i
+  set created_at=coalesce(i.created_at, now()),
+      updated_at=coalesce(i.updated_at, now()),
+      last_sign_in_at=coalesce(i.last_sign_in_at, now())
+  from tf_ator t
+  where i.user_id=t.id and i.provider='google'
+    and (i.created_at is null or i.updated_at is null or i.last_sign_in_at is null);
+
 insert into auth.sessions(id,user_id,aal,created_at,updated_at)
  select sid,id,'aal1',now(),now() from tf_ator where rotulo='M2';
 update auth.sessions s set created_at=coalesce(s.created_at,now()),
