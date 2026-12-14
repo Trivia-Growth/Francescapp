@@ -15,8 +15,8 @@ Regime de urgência: sem bancada local; a CI remota (`verificar-banco` → `veri
 
 ## O que muda
 
-- `20261219700000_auditoria_acesso_administrativo.sql`: coluna `auditoria.evento.acesso_administrativo`, calculada por um gatilho BEFORE INSERT próprio, com dono dedicado sem login nem BYPASSRLS. O valor é verdadeiro quando o ator é Administradora ativa sem vínculo vigente com o caso do evento. O gatilho sempre sobrescreve o valor informado, então o marcador não pode ser forjado. A coluna não carrega conteúdo clínico, e a trilha continua imutável.
-- `20261219700100_administrador_edita_sem_vinculo.sql`:
+- `20261219960000_auditoria_acesso_administrativo.sql`: coluna `auditoria.evento.acesso_administrativo`, calculada por um gatilho BEFORE INSERT próprio, com dono dedicado sem login nem BYPASSRLS. O valor é verdadeiro quando o ator é Administradora ativa sem vínculo vigente com o caso do evento. O gatilho sempre sobrescreve o valor informado, então o marcador não pode ser forjado. A coluna não carrega conteúdo clínico, e a trilha continua imutável.
+- `20261219960100_administrador_edita_sem_vinculo.sql`:
   - ponto único novo `cadastro.alcance_edicao_caso(usuario, paciente)`: `vinculo` (vínculo travado FOR SHARE, como antes), `administrativo` (Administradora ativa sem vínculo) ou NULL;
   - nos atos do CM, a regra "CM atual + vínculo" passa a usar o ponto único existente `cadastro.gere_caso`;
   - remendos por âncora única em Anamnese (gravar, histórico), tarefas (gravação e barreira), contato de coordenação, revisão do plano, progresso, relatório mensal (RPC e guarda da tabela), modelos de plano e pré-anamnese;
@@ -24,7 +24,7 @@ Regime de urgência: sem bancada local; a CI remota (`verificar-banco` → `veri
 - Nenhum vínculo implícito: nada é inserido em `cadastro.acesso_paciente`. A barreira de concessão (`ffcm.acesso_paciente.barreira_ativa`) não é tocada.
 - Front (`web/main.ts`): a seção Tarefas deixa de ser só leitura para a Administradora, e ela passa a ver a conversão em tarefa no Diário e o painel de pré-anamnese. A Anamnese já seguia o `pode_editar` do servidor.
 - Provas: suíte nova `supabase/tests/administrador_sem_vinculo_producao.sql`. As suítes `leitura_administrativa_ficha`, `tela_ficha`, `leituras_lembretes_sem_trava`, `pre_anamnese` e `tarefa_atribuicao` (`*_producao`) foram ajustadas só onde a decisão mudou; as negativas de profissional, família e financeiro ficaram intactas.
-- Reversão: `supabase/drafts/20261219700000_…_rollback.sql` (mantém a coluna) e `supabase/drafts/20261219700100_…_rollback.sql`.
+- Reversão: `supabase/drafts/20261219960000_…_rollback.sql` (mantém a coluna) e `supabase/drafts/20261219960100_…_rollback.sql`.
 
 ## Fora do escopo
 

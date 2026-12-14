@@ -2,7 +2,7 @@
 --
 -- "O administrador pode ver e editar todos os casos e todas as funções", com auditoria. A leitura
 -- da Administradora sem vínculo já gera evento desde a D5 (20261207900000), e as escritas abertas
--- em 20261219700100 também gravam evento. Falta distinguir, na própria linha, o acesso feito sem
+-- em 20261219960100 também gravam evento. Falta distinguir, na própria linha, o acesso feito sem
 -- vínculo. Hoje isso só se deduz cruzando o perfil do ator com o vínculo daquele instante, e o
 -- vínculo pode mudar depois.
 --
@@ -20,7 +20,7 @@
 --
 -- Dono dedicado, sem login, sem BYPASSRLS, com leitura de colunas mínimas e policies próprias.
 -- O dono do resolvedor de caso (`ffcmapp_marcar_caso_owner`) não ganha nada.
--- Reversão em supabase/drafts/20261219700000_auditoria_acesso_administrativo_rollback.sql
+-- Reversão em supabase/drafts/20261219960000_auditoria_acesso_administrativo_rollback.sql
 -- (remove gatilho, função e papel; MANTÉM a coluna para não apagar trilha).
 begin;
 set local lock_timeout = '5s';
@@ -30,7 +30,7 @@ comment on column auditoria.evento.acesso_administrativo is
   'Verdadeiro quando o ator era administrador ativo sem vínculo vigente com o caso do evento '
   '(paciente_id) no instante da inserção. Calculado pelo gatilho evento_marcar_caso_administrativo, '
   'que sobrescreve qualquer valor informado. Falso em evento sem caso e em evento anterior a '
-  '20261219700000.';
+  '20261219960000.';
 
 create role ffcmapp_marcar_acesso_adm_owner nologin nosuperuser nocreatedb nocreaterole noinherit nobypassrls;
 grant ffcmapp_marcar_acesso_adm_owner to current_user with inherit false, set true;

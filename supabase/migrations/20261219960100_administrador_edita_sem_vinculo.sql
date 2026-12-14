@@ -24,11 +24,11 @@
 -- barreira de concessão de acesso (`ffcm.acesso_paciente.barreira_ativa`) fica intocada; os gates do
 -- profissional ficam com o mesmo efeito; família, financeiro, turno e plano de crise não mudam. A
 -- auditoria de cada ato continua no evento já existente, agora marcado como acesso administrativo
--- pelo gatilho de 20261219700000.
+-- pelo gatilho de 20261219960000.
 --
 -- Método: remendo por âncora única sobre o corpo vigente (o mesmo de 20261215200000). Confere a
 -- âncora, preserva owner, ACL, proconfig e SECURITY DEFINER e falha se o corpo divergir.
--- Reversão em supabase/drafts/20261219700100_administrador_edita_sem_vinculo_rollback.sql.
+-- Reversão em supabase/drafts/20261219960100_administrador_edita_sem_vinculo_rollback.sql.
 begin;
 set local lock_timeout = '5s';
 select set_config('ffcmapp.admin_edita_migrador', current_user, true);

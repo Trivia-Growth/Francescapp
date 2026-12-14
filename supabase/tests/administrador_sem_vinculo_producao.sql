@@ -1,4 +1,4 @@
--- Administradora edita sem vínculo, com auditoria (20261219700000 e 20261219700100) sobre o
+-- Administradora edita sem vínculo, com auditoria (20261219960000 e 20261219960100) sobre o
 -- ESQUEMA DE PRODUÇÃO restaurado, depois de todas as migrations novas
 -- (scripts/local/base-producao.sh; na CI, `verificar-banco`). Tudo numa transação desfeita.
 --

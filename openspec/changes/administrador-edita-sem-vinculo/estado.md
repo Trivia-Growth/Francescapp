@@ -4,7 +4,7 @@
 
 ## Onde está
 
-Migrations, front e provas escritos; PR aberto fora de rascunho, aguardando a CI remota.
+PR #366 fora de rascunho. Migrations renumeradas para 20261219960000/960100 (main recebeu 900000 e 950000). Na CI, migrations e a suíte nova já passaram; corrigidos dois achados (nome das travas restritivas de tarefa do #300; marca pode_editar=false na tela agregada da ficha).
 
 ## Última tarefa concluída
 

@@ -1,7 +1,7 @@
--- Rollback de 20261219700000_auditoria_acesso_administrativo.sql. Rascunho: não é migration, não
+-- Rollback de 20261219960000_auditoria_acesso_administrativo.sql. Rascunho: não é migration, não
 -- roda sozinho e só deve ser aplicado com autorização explícita do solicitante (termina em
 -- `rollback`; trocar por `commit` só com essa autorização). Aplicar DEPOIS do rollback de
--- 20261219700100. Remove o gatilho, a função e o papel dedicado. MANTÉM a coluna
+-- 20261219960100. Remove o gatilho, a função e o papel dedicado. MANTÉM a coluna
 -- `auditoria.evento.acesso_administrativo` e os valores já gravados: apagar a coluna apagaria trilha.
 begin;
 set local lock_timeout = '5s';

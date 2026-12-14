@@ -1,4 +1,4 @@
--- Rollback de 20261219700100_administrador_edita_sem_vinculo.sql. Rascunho: não é migration, não
+-- Rollback de 20261219960100_administrador_edita_sem_vinculo.sql. Rascunho: não é migration, não
 -- roda sozinho e só deve ser aplicado com autorização explícita do solicitante (termina em
 -- `rollback`; trocar por `commit` só com essa autorização). Devolve cada gate ao corpo anterior
 -- (âncoras invertidas, na ordem inversa), devolve as policies restritivas de tarefa só ao
