@@ -1,11 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
+import * as autenticacao from '../../../netlify/functions/_shared/auth-nativo/autenticacao-pedido.ts';
 import * as cofreNativo from '../../../netlify/functions/_shared/cofre-nativo.ts';
 import {
   type AadCadastroRelatoPortal,
   aadCadastroRelatoPortalSchema,
+  caminhoCadastroRelatoPortal,
+  caminhoOriginalRelatoPortal,
   comandoCadastroRelatoPortalHttpSchema,
 } from '../../../packages/contracts/src/cadastro-relato-portal.ts';
+import { type CodigoErro, mensagensErro } from '../../../packages/contracts/src/erros.ts';
 import { criarCifraAutenticada } from '../_shared/cifra-autenticada.ts';
+import * as dependenciasEdge from '../_shared/edge/dependencias-edge.ts';
 import {
   criarRotaCadastroRelatoPortal,
   executarCadastroRelatoPortal,
@@ -53,21 +58,162 @@ const autorizar = {
   formato: 1,
 };
 
-describe('cadastro e relato no Portal', () => {
-  it('mantém a entrada desligada antes de autenticar ou abrir o cofre', async () => {
-    const carregar = vi.spyOn(cofreNativo, 'carregarCofreNativo');
-    try {
-      const rota = criarRotaCadastroRelatoPortal({});
-      const resposta = await rota(
-        new Request(`https://example.test/api/familiar/pacientes/${pacienteId}/cadastro-relato`),
+describe('guardas HTTP do cadastro e relato no Portal', () => {
+  const origem = 'https://example.test';
+  const familiar = caminhoCadastroRelatoPortal.replace(':paciente_id', pacienteId);
+  const clinico = caminhoOriginalRelatoPortal
+    .replace(':paciente_id', pacienteId)
+    .replace(':relato_id', registro);
+  const fonte = {
+    FFCM_APP_ORIGIN: origem,
+    FFCM_SUPABASE_URL: 'https://supabase.example.test',
+    FFCM_SUPABASE_ANON_KEY: 'chave-ficticia',
+  };
+  const corpo = JSON.stringify({
+    acao: 'salvar',
+    revisao: null,
+    comando_id: comandoId,
+    texto: `${texto} 🙂`,
+  });
+  const cabecalhos = { 'X-Sessao': registro, Origin: origem, 'Content-Type': 'application/json' };
+
+  async function provarRecusa({
+    caminho = familiar,
+    metodo = 'GET',
+    headers = cabecalhos,
+    body,
+    status,
+    codigo,
+    ligada = true,
+    sessaoDoToken,
+  }: {
+    caminho?: string;
+    metodo?: string;
+    headers?: HeadersInit;
+    body?: BodyInit;
+    status: number;
+    codigo: CodigoErro;
+    ligada?: boolean;
+    sessaoDoToken?: string;
+  }) {
+    const verificar = vi
+      .spyOn(autenticacao, 'verificarTokenAcesso')
+      .mockResolvedValue(
+        sessaoDoToken
+          ? { estado: 'autenticado', usuarioId: ator, sessionId: sessaoDoToken }
+          : { estado: 'nao_autenticado' },
       );
-      expect(resposta.status).toBe(404);
-      expect(carregar).not.toHaveBeenCalled();
+    const dependencias = vi
+      .spyOn(dependenciasEdge, 'configurarDependenciasEdge')
+      .mockImplementation(() => {
+        throw new Error('[TESTE] Banco não deveria ser alcançado.');
+      });
+    const cofre = vi
+      .spyOn(cofreNativo, 'carregarCofreNativo')
+      .mockRejectedValue(new Error('[TESTE] Cofre não deveria ser alcançado.'));
+    const fetch = vi.fn().mockRejectedValue(new Error('[TESTE] I/O inesperado.'));
+    vi.stubGlobal('fetch', fetch);
+    try {
+      const rota = criarRotaCadastroRelatoPortal(
+        ligada ? { ...fonte, FFCM_CADASTRO_RELATO_PORTAL_ATIVADO: 'true' } : fonte,
+      );
+      const resposta = await rota(
+        new Request(`${origem}${caminho}`, { method: metodo, headers, body }),
+      );
+      expect(resposta.status).toBe(status);
+      expect(resposta.headers.get('cache-control')).toBe('private, no-store');
+      expect(resposta.headers.get('referrer-policy')).toBe('no-referrer');
+      expect(resposta.headers.get('x-content-type-options')).toBe('nosniff');
+      expect(resposta.headers.has('set-cookie')).toBe(false);
+      expect(await resposta.json()).toEqual({
+        erro: { codigo, mensagem: mensagensErro[codigo] },
+        request_id: expect.any(String),
+      });
+      expect(verificar).toHaveBeenCalledTimes(sessaoDoToken ? 1 : 0);
+      expect(dependencias).not.toHaveBeenCalled();
+      expect(cofre).not.toHaveBeenCalled();
+      expect(fetch).not.toHaveBeenCalled();
     } finally {
-      carregar.mockRestore();
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
     }
+  }
+
+  it.each([familiar, clinico])('desliga %s antes de autenticar', (caminho) =>
+    provarRecusa({ caminho, ligada: false, status: 404, codigo: 'nao_encontrado' }),
+  );
+
+  it.each(['HEAD', 'PUT', 'OPTIONS'])('recusa %s na rota familiar', (metodo) =>
+    provarRecusa({ metodo, status: 404, codigo: 'nao_encontrado' }),
+  );
+
+  it('recusa POST na leitura do original', () =>
+    provarRecusa({ caminho: clinico, metodo: 'POST', status: 404, codigo: 'nao_encontrado' }));
+
+  it.each([undefined, 'https://outra-origem.example.test'])(
+    'recusa POST com Origin %s',
+    (origemPedido) => {
+      const headers = new Headers(cabecalhos);
+      if (origemPedido) headers.set('origin', origemPedido);
+      else headers.delete('origin');
+      return provarRecusa({
+        metodo: 'POST',
+        body: corpo,
+        headers,
+        status: 403,
+        codigo: 'sem_permissao',
+      });
+    },
+  );
+
+  it.each([undefined, 'sessao-invalida'])('recusa x-sessao ausente ou inválido (%s)', (sessao) =>
+    provarRecusa({
+      headers: sessao ? { 'x-sessao': sessao } : {},
+      status: 401,
+      codigo: 'nao_autenticado',
+    }),
+  );
+
+  it('recusa x-sessao divergente da sessão autenticada antes do banco e cofre', () =>
+    provarRecusa({ sessaoDoToken: vinculo, status: 401, codigo: 'nao_autenticado' }));
+
+  it.each([undefined, 'text/plain'])('recusa POST com content-type %s', (tipo) => {
+    const headers = new Headers(cabecalhos);
+    if (tipo) headers.set('content-type', tipo);
+    else headers.delete('content-type');
+    return provarRecusa({
+      metodo: 'POST',
+      body: new TextEncoder().encode(corpo),
+      headers,
+      status: 422,
+      codigo: 'entrada_invalida',
+    });
   });
 
+  it.each([`${familiar}?ignorar=1`, `${clinico}#fragmento`])(
+    'recusa query ou fragmento em %s',
+    (caminho) => provarRecusa({ caminho, status: 422, codigo: 'entrada_invalida' }),
+  );
+
+  it('aceita 8.192 bytes e recusa 8.193 bytes antes de autenticar', async () => {
+    const bytes = new TextEncoder().encode(corpo).byteLength;
+    await provarRecusa({
+      metodo: 'POST',
+      body: corpo + ' '.repeat(8_192 - bytes),
+      sessaoDoToken: vinculo,
+      status: 401,
+      codigo: 'nao_autenticado',
+    });
+    await provarRecusa({
+      metodo: 'POST',
+      body: corpo + ' '.repeat(8_193 - bytes),
+      status: 422,
+      codigo: 'entrada_invalida',
+    });
+  });
+});
+
+describe('cadastro e relato no Portal', () => {
   it('reconhece confirmação da primeira gravação mesmo quando a resposta anterior se perdeu', async () => {
     const cofre = cifra();
     // A RPC devolve o envelope persistido para o mesmo comando, com o ID gerado na tentativa anterior.

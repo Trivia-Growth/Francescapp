@@ -54,6 +54,46 @@ it('só consulta o relato familiar quando a seção é aberta e respeita 404 da 
   expect(screen.queryByRole('button', { name: 'Conferi os dados e quero continuar' })).toBeNull();
 });
 
+it.each([
+  [401, 'nao_autenticado'],
+  [403, 'sem_permissao'],
+] as const)('descarta o rascunho e notifica o Portal após %s', async (status, codigo) => {
+  const falha = new FalhaApi(codigo, status);
+  const rascunho = {
+    estado: 'rascunho',
+    paciente_id: caso,
+    revisao: { id: relato, versao: 1 },
+    texto: '[TESTE] Rascunho da sessão anterior.',
+  } as const;
+  const consultarCadastroRelatoPortal = vi
+    .fn()
+    .mockResolvedValueOnce(rascunho)
+    .mockResolvedValue(inicial);
+  const operarCadastroRelatoPortal = vi.fn().mockRejectedValue(falha);
+  const aoPerderAcesso = vi.fn();
+  const tela = render(
+    <SecaoCadastroRelatoFamiliar
+      dados={dados}
+      escopoSessao={sessao}
+      aoPerderAcesso={aoPerderAcesso}
+      servico={{ consultarCadastroRelatoPortal, operarCadastroRelatoPortal }}
+    />,
+  );
+  const detalhes = tela.container.querySelector('details');
+  if (!detalhes) throw new Error('Seção ausente');
+  detalhes.open = true;
+  const campo = await screen.findByRole('textbox', { name: 'Seu relato' });
+  expect((campo as HTMLTextAreaElement).value).toBe(rascunho.texto);
+  const edicao = '[TESTE] Texto ainda não salvo.';
+  fireEvent.change(campo, { target: { value: edicao } });
+  fireEvent.click(screen.getByRole('button', { name: 'Salvar rascunho' }));
+  await vi.waitFor(() => expect(screen.queryByRole('textbox', { name: 'Seu relato' })).toBeNull());
+  expect(aoPerderAcesso).toHaveBeenCalledExactlyOnceWith(falha);
+  expect(operarCadastroRelatoPortal).toHaveBeenCalledOnce();
+  expect(screen.queryByDisplayValue(edicao)).toBeNull();
+  expect(screen.queryByDisplayValue(rascunho.texto)).toBeNull();
+});
+
 it('abre o original só pelo ID informado, apresenta a origem e limpa o resultado ao fechar', async () => {
   const ler = vi.fn(async () => original);
   const tela = render(<PainelRelatoPortal ler={ler} acessoPerdido={() => false} />);
@@ -98,6 +138,43 @@ it('cancela a leitura clínica ao trocar de caso e descarta a resposta antiga', 
   await act(async () => responder(original));
   expect(screen.queryByText(original.texto)).toBeNull();
 });
+
+it.each([
+  [403, 'sem_permissao'],
+  [404, 'nao_encontrado'],
+] as const)(
+  'mostra a mesma recusa clínica com %s e preserva a Anamnese',
+  async (status, codigo) => {
+    const acessoPerdido = vi.fn(() => true);
+    const ler = vi
+      .fn()
+      .mockResolvedValueOnce(original)
+      .mockRejectedValue(new FalhaApi(codigo, status));
+    const tela = render(
+      <>
+        <PainelRelatoPortal ler={ler} acessoPerdido={acessoPerdido} />
+        <section aria-label="Anamnese" />
+      </>,
+    );
+    const anamnese = screen.getByRole('region', { name: 'Anamnese' });
+    const detalhes = tela.container.querySelector('details');
+    if (!detalhes) throw new Error('Painel ausente');
+    detalhes.open = true;
+    fireEvent.change(screen.getByLabelText('Referência do relato'), { target: { value: relato } });
+    const abrir = screen.getByRole('button', { name: 'Abrir original' });
+    fireEvent.click(abrir);
+    await screen.findByText(original.texto);
+    fireEvent.click(abrir);
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Não foi possível abrir o relato com esta referência.',
+    );
+    expect(screen.queryByText(original.texto)).toBeNull();
+    expect(screen.queryByText(autor)).toBeNull();
+    expect(acessoPerdido).not.toHaveBeenCalled();
+    expect(detalhes.open).toBe(true);
+    expect(screen.getByRole('region', { name: 'Anamnese' })).toBe(anamnese);
+  },
+);
 
 it('envia a chave da tela pela mesma origem com x-sessao, sem query ou cache', async () => {
   sessionStorage.setItem('modo-acesso', 'familiar');
