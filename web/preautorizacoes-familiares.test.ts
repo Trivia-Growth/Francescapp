@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { createElement, type ComponentProps } from 'react';
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -63,10 +63,19 @@ function servicoFalso(parcial: Partial<ServicoPreautorizacoes> = {}): ServicoPre
   };
 }
 
-function campoMotivo(raiz: HTMLElement): HTMLInputElement {
-  const campo = raiz.querySelector<HTMLInputElement>('input[type="text"]');
-  if (!campo) throw new Error('Campo de motivo ausente');
-  return campo;
+async function abrirEncerramento(raiz: HTMLElement) {
+  document.body.append(raiz);
+  const abrir = await screen.findByRole('button', { name: 'Encerrar acesso…' });
+  abrir.focus();
+  fireEvent.click(abrir);
+  return screen.findByRole('dialog', { name: 'Encerrar o acesso da família?' });
+}
+
+function preencherMotivo(dialogo: HTMLElement, motivo: string) {
+  const campo = dialogo.querySelector<HTMLInputElement>('input[type="text"]');
+  if (!campo?.form) throw new Error('Campo de motivo ausente');
+  fireEvent.change(campo, { target: { value: motivo } });
+  fireEvent.submit(campo.form);
 }
 
 describe('acesso da família: concessão de acesso a dado clínico', () => {
@@ -85,19 +94,29 @@ describe('acesso da família: concessão de acesso a dado clínico', () => {
     expect(raiz.textContent).toContain('E-mail confirmado');
     expect(raiz.textContent).toContain('Autorizado em');
 
-    campoMotivo(raiz).value = 'Acompanhamento encerrado (dado fictício).';
-    raiz
-      .querySelector('form')
-      ?.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+    const primeiro = await abrirEncerramento(raiz);
+    expect(cancelar).not.toHaveBeenCalled();
+    fireEvent.keyDown(primeiro, { key: 'Escape' });
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(cancelar).not.toHaveBeenCalled();
+    const dialogo = await abrirEncerramento(raiz);
+    preencherMotivo(dialogo, 'Acompanhamento encerrado (dado fictício).');
 
-    await vi.waitFor(() => expect(raiz.textContent).toContain('Acesso encerrado.'));
+    await vi.waitFor(() =>
+      expect(raiz.querySelector('[aria-live="polite"]')?.textContent).toBe('Acesso encerrado.'),
+    );
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole('heading', { name: 'Acesso da família' }),
+      ),
+    );
     expect(cancelar).toHaveBeenCalledWith({
       convite_id: convite,
       acesso_id: acesso,
       motivo: 'Acompanhamento encerrado (dado fictício).',
     });
     // Depois de encerrar, a linha deixa de oferecer o encerramento: o acesso já está fechado.
-    expect(raiz.querySelector('form')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Encerrar acesso…' })).toBeNull();
     expect(raiz.textContent).toContain('acesso encerrado em');
     expect(acessoPerdido).not.toHaveBeenCalled();
   });
@@ -147,10 +166,8 @@ describe('acesso da família: concessão de acesso a dado clínico', () => {
     );
 
     await vi.waitFor(() => expect(raiz.querySelectorAll('li')).toHaveLength(1));
-    campoMotivo(raiz).value = 'Motivo fictício.';
-    raiz
-      .querySelector('form')
-      ?.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+    const dialogo = await abrirEncerramento(raiz);
+    preencherMotivo(dialogo, 'Motivo fictício.');
 
     await vi.waitFor(() => expect(acessoPerdido).toHaveBeenCalledWith(recusa));
     expect(raiz.textContent).not.toContain('Acesso encerrado.');
@@ -223,13 +240,11 @@ describe('acesso da família: concessão de acesso a dado clínico', () => {
     montarPreautorizacoesFamiliares(raiz, caso, servicoFalso({ cancelar }), vi.fn());
 
     await vi.waitFor(() => expect(raiz.querySelectorAll('li')).toHaveLength(1));
-    campoMotivo(raiz).value = '   ';
-    raiz
-      .querySelector('form')
-      ?.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+    const dialogo = await abrirEncerramento(raiz);
+    preencherMotivo(dialogo, '   ');
 
     await vi.waitFor(() =>
-      expect(raiz.textContent).toContain('Informe o motivo para encerrar o acesso.'),
+      expect(dialogo.textContent).toContain('Informe o motivo para encerrar o acesso.'),
     );
     expect(cancelar).not.toHaveBeenCalled();
   });

@@ -103,20 +103,28 @@ describe('Acesso da família', () => {
     montar({ revogar, listar });
     const abrir = await screen.findByRole('button', { name: 'Encerrar acesso de Helena Fictícia' });
     expect(screen.queryByLabelText('Motivo do encerramento')).toBeNull();
+    abrir.focus();
     fireEvent.click(abrir);
-    fireEvent.click(screen.getByRole('button', { name: 'Manter acesso' }));
+    const dialogo = await screen.findByRole('dialog', {
+      name: 'Encerrar o acesso de Helena Fictícia?',
+    });
+    fireEvent.keyDown(dialogo, { key: 'Escape' });
     expect(revogar).not.toHaveBeenCalled();
-    expect(document.activeElement).toBe(
-      screen.getByRole('button', { name: 'Encerrar acesso de Helena Fictícia' }),
-    );
+    await waitFor(() => expect(document.activeElement).toBe(abrir));
     fireEvent.click(screen.getByRole('button', { name: 'Encerrar acesso de Helena Fictícia' }));
     const campo = screen.getByLabelText('Motivo do encerramento');
-    expect(document.activeElement).toBe(campo);
+    await waitFor(() => expect(document.activeElement).toBe(campo));
     fireEvent.change(campo, { target: { value: 'Pedido da família' } });
     await act(async () => {
       screen.getByRole('button', { name: 'Encerrar acesso' }).closest('form')?.requestSubmit();
     });
-    await screen.findByText('Acesso encerrado. A família deixou de ver o caso.');
+    const status = await screen.findByText('Acesso encerrado. A família deixou de ver o caso.');
+    expect(status.getAttribute('aria-live')).toBe('polite');
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole('heading', { name: 'Acesso da família' }),
+      ),
+    );
     expect(revogar).toHaveBeenCalledWith({
       paciente_id: caso,
       acesso_id: vinculo.acesso_id,
