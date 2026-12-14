@@ -1,17 +1,10 @@
+import { CircleAlert, Info } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { juntar } from './juntar.js';
 
 export type TomAviso = 'informacao' | 'atencao' | 'erro';
 
-/** Aviso e erro: régua à esquerda e fundo lavado, nunca uma caixa colorida
- *  (`ui.css:` bloco `.ui-aviso`).
- *
- *  O tom muda a régua e o fundo, não a cor do texto — texto é sempre carvão, exceto o
- *  erro, que tem cor própria e contraste conferido. Cor nunca é o único sinal: o título
- *  diz o que houve em palavras, e `role="alert"` anuncia para quem ouve.
- *
- *  Erro sem recuperação é beco sem saída. Por isso `acao` existe e a tela que não a passa
- *  está declarando que não há o que tentar. */
+/** Faixa de estado com texto e ação de recuperação definida pelo chamador. */
 export function EstadoErro({
   tom = 'erro',
   titulo,
@@ -26,22 +19,35 @@ export function EstadoErro({
   acao?: ReactNode;
 }) {
   const porTom: Record<TomAviso, string> = {
-    informacao: 'border-l-marca bg-superficie-2 text-texto',
-    atencao: 'border-l-aviso-filete bg-aviso-superficie text-aviso-texto',
-    erro: 'border-l-erro bg-erro-superficie text-erro',
+    informacao: 'border-borda bg-superficie-2 text-texto',
+    atencao: 'border-borda bg-aviso-superficie text-aviso-texto',
+    erro: 'border-[color:color-mix(in_srgb,var(--error)_25%,var(--error-superficie))] bg-erro-superficie text-erro',
   };
+  const Icone = tom === 'erro' ? CircleAlert : Info;
   return (
     <div
       role={tom === 'erro' ? 'alert' : 'status'}
       aria-live={tom === 'erro' ? 'assertive' : 'polite'}
       data-tom={tom}
       className={juntar(
-        'grid justify-items-start gap-1 rounded-r-campo border-l-[3px] px-4 py-3 text-(length:--texto-2)',
+        'flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-campo border px-3 py-2 text-sm',
         porTom[tom],
       )}
     >
-      <p className="m-0 text-(length:--texto-2) font-semibold">{titulo}</p>
-      {texto === undefined ? null : <p className="m-0 max-w-[68ch]">{texto}</p>}
+      <div className="flex min-w-[min(100%,16rem)] flex-1 items-start gap-2">
+        <Icone aria-hidden="true" className="mt-0.5 size-4 shrink-0" strokeWidth={1.5} />
+        <div className="min-w-0">
+          <p className={juntar('m-0 inline', tom === 'erro' ? 'font-semibold' : 'font-medium')}>
+            {titulo}
+          </p>
+          {texto === undefined ? null : (
+            <>
+              {' '}
+              <p className="m-0 inline">{texto}</p>
+            </>
+          )}
+        </div>
+      </div>
       {acao}
     </div>
   );

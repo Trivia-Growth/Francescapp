@@ -17,34 +17,38 @@
 }
 
 .administracao-caminho {
-  display: flex;
+  display: none;
   flex-wrap: wrap;
-  gap: 4px 8px;
+  gap: var(--spacing-sistema-1) var(--spacing-sistema-2);
   margin: 0;
   color: var(--color-sistema-texto-secundario);
-  font: 500 0.8125rem / 1.4 var(--font-body);
-  letter-spacing: 0.01em;
-}
-
-.administracao-caminho {
-  display: none;
+  font: 400 var(--text-meta) / var(--text-meta--line-height) var(--font-body);
 }
 
 .administracao-caminho-parte + .administracao-caminho-parte::before {
-  content: "/";
-  margin-inline-end: 8px;
-  color: var(--color-francescato-ouro);
+  content: "›";
+  content: "›" / "";
+  margin-inline-end: var(--spacing-sistema-2);
+  color: var(--color-francescato-dourado);
 }
 
-/* Título da área: a primeira moldura do painel vira o título da página (30–36 px). */
+/* O primeiro cabeçalho identifica a página nas áreas com moldura de tela. */
 #administracao-conteudo > section:first-child > header h2,
 .administracao-cabecalho h2 {
   color: var(--color-francescato-oliva);
   font-family: var(--font-display);
-  font-size: clamp(1.875rem, 2.5vw, 2.25rem);
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  line-height: 1.08;
+  font-size: var(--text-pagina);
+  font-weight: var(--text-pagina--font-weight);
+  letter-spacing: var(--text-pagina--letter-spacing);
+  line-height: var(--text-pagina--line-height);
+}
+
+@media (min-width: 64rem) {
+  #administracao-conteudo > section:first-child > header h2,
+  .administracao-cabecalho h2 {
+    font-size: var(--text-pagina-desktop);
+    line-height: var(--text-pagina-desktop--line-height);
+  }
 }
 
 /* --- Cabeçalho e coleções (Equipe, Auditoria, Financeiro) -------------------------- */
@@ -56,35 +60,26 @@
 .administracao-cabecalho {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 12px 24px;
+  gap: var(--spacing-sistema-3) var(--spacing-sistema-5);
 }
 
 .administracao-cabecalho > div {
   display: grid;
   gap: 8px;
   min-width: 0;
-  max-width: 72ch;
 }
 
 .administracao-cabecalho h2 {
   margin: 0;
 }
 
-.administracao-cabecalho h2::after {
-  content: "";
-  display: block;
-  width: 48px;
-  height: 2px;
-  margin-top: 12px;
-  background: var(--color-francescato-ouro);
-}
-
 .administracao-cabecalho p {
+  max-inline-size: 62ch;
   margin: 0;
   color: var(--color-sistema-texto-secundario);
-  font-size: 0.9375rem;
+  font-size: var(--text-corpo);
   line-height: 1.5;
 }
 
@@ -121,8 +116,9 @@
 
 .administracao-registros-tabela thead th {
   color: var(--color-sistema-texto-secundario);
-  font-size: 0.8125rem;
-  font-weight: 600;
+  font-size: var(--text-cabecalho-tabela);
+  line-height: var(--text-cabecalho-tabela--line-height);
+  font-weight: var(--text-cabecalho-tabela--font-weight);
   letter-spacing: 0.02em;
 }
 
@@ -147,6 +143,10 @@
   max-width: 100%;
 }
 
+.administracao-registros .administracao-registros-tabela .administracao-pessoa {
+  gap: var(--spacing-sistema-2);
+}
+
 .administracao-avatar::before {
   content: attr(data-iniciais);
 }
@@ -154,7 +154,7 @@
 .administracao-pessoa-email {
   min-width: 0;
   color: var(--color-francescato-tinta);
-  font-weight: 600;
+  font-weight: var(--text-item--font-weight);
   overflow-wrap: anywhere;
 }
 
@@ -162,11 +162,7 @@
   font-size: 1rem;
 }
 
-/* Tons suaves por situação, sem saturação (R4): ativo oliva, pendente âmbar, revogado
-   rosado, desativada só contorno. O texto sempre nomeia a situação. */
-.administracao-colecao [data-situacao] {
-  font-size: 0.8125rem;
-  font-weight: 600;
+.administracao-registros [data-situacao] {
   white-space: nowrap;
 }
 
@@ -181,21 +177,17 @@
   white-space: normal;
 }
 
-.administracao-colecao :is([data-situacao="conflito"], [data-situacao="falha_confirmada"]) {
-  white-space: normal;
+.administracao-colecao[data-tela="acessos"]
+  :is([data-situacao="conflito"], [data-situacao="falha_confirmada"]) {
+  background: var(--color-sistema-fundo-erro);
+  color: var(--color-sistema-erro);
 }
 
-.administracao-colecao :is([data-situacao="revogada"], [data-situacao="revogado"]),
-.administracao-colecao :is([data-situacao="conflito"], [data-situacao="falha_confirmada"]) {
-  background: #f3e3dc;
-  color: #7a3b2a;
-}
-
-.administracao-colecao [data-situacao="ativa"] {
-  background: transparent;
-  padding-inline: 0;
-  color: var(--color-francescato-tinta);
-  font-weight: 500;
+.administracao-registros [data-situacao="revogada"],
+.administracao-colecao[data-tela="acessos"] [data-situacao="revogado"] {
+  border-color: var(--color-sistema-divisor);
+  background: var(--color-sistema-superficie);
+  color: var(--color-sistema-texto-secundario);
 }
 
 /* --- Índice ----------------------------------------------------------------------- */
@@ -213,8 +205,9 @@
   margin: 0 0 6px;
   padding-inline: 12px;
   color: var(--color-francescato-dourado);
-  font: 600 0.75rem / 1.3 var(--font-body);
-  letter-spacing: 0.08em;
+  font: var(--text-sobre--font-weight) var(--text-sobre) / var(--text-sobre--line-height)
+    var(--font-body);
+  letter-spacing: var(--text-sobre--letter-spacing);
   text-transform: uppercase;
 }
 
@@ -230,12 +223,22 @@
   display: flex;
   align-items: center;
   min-height: var(--spacing-alvo-toque);
-  padding: var(--spacing-sistema-2) var(--spacing-sistema-3);
+  padding-block: var(--spacing-sistema-1);
+  padding-inline: calc(var(--spacing-sistema-3) - var(--espessura-filete-menu))
+    var(--spacing-sistema-3);
+  border-inline-start: var(--espessura-filete-menu) solid transparent;
   border-radius: var(--radius-control);
-  color: var(--color-francescato-tinta);
-  font: 500 var(--text-controle) / var(--text-controle--line-height) var(--font-body);
+  color: var(--tinta-2);
+  font: 400 var(--text-controle) / var(--text-controle--line-height) var(--font-body);
   text-decoration: none;
-  transition: background-color 160ms ease, color 160ms ease;
+  transition: background-color var(--movimento-controle) ease, color var(--movimento-controle) ease;
+}
+
+@variant ponteiro-fino-amplo {
+  .administracao-indice[data-modo="amplo"] .administracao-indice-link {
+    min-height: var(--altura-item-indice-amplo);
+    padding-inline-end: var(--spacing-sistema-1);
+  }
 }
 
 .administracao-indice-link:hover {
@@ -247,17 +250,20 @@
   background: var(--color-francescato-areia-pressionada);
 }
 
-.administracao-indice-link[aria-current="page"] {
-  background: var(--color-francescato-areia);
-  box-shadow: inset 3px 0 var(--color-francescato-ouro);
+.administracao-indice-link:is([aria-current="page"], [aria-current="location"]) {
+  border-inline-start-color: var(--color-francescato-dourado);
   color: var(--color-francescato-oliva);
-  font-weight: 700;
+  font-weight: 500;
 }
 
-.administracao-indice-link[aria-current="location"] {
-  box-shadow: inset 3px 0 var(--color-francescato-ouro);
-  color: var(--color-francescato-oliva);
-  font-weight: 600;
+.administracao-indice-link[aria-current="page"]:not(:active) {
+  background: var(--soft);
+}
+
+@media (forced-colors: active) {
+  .administracao-indice-link[aria-current] {
+    border-inline-start-color: Highlight;
+  }
 }
 
 .administracao-indice :is(a, summary):focus-visible {
@@ -277,8 +283,8 @@
   align-items: center;
   gap: 4px 8px;
   flex-wrap: wrap;
-  min-height: 44px;
-  padding: 10px 44px 10px 16px;
+  min-height: var(--spacing-alvo-toque);
+  padding: 10px var(--spacing-alvo-toque) 10px 16px;
   position: relative;
   border-radius: 12px;
   cursor: pointer;
@@ -297,8 +303,8 @@
   inset-block-start: 50%;
   width: 8px;
   height: 8px;
-  border-right: 1.5px solid var(--color-francescato-oliva);
-  border-bottom: 1.5px solid var(--color-francescato-oliva);
+  border-right: var(--traco-icone-menu) solid var(--color-francescato-oliva);
+  border-bottom: var(--traco-icone-menu) solid var(--color-francescato-oliva);
   transform: translateY(-70%) rotate(45deg);
   transition: transform 160ms ease;
 }
@@ -312,13 +318,14 @@
 }
 
 .administracao-indice-botao-grupo::after {
-  content: " /";
-  color: var(--color-francescato-ouro);
+  content: " ›";
+  content: " ›" / "";
+  color: var(--color-francescato-dourado);
 }
 
 .administracao-indice-botao-area {
   color: var(--color-francescato-oliva);
-  font-weight: 700;
+  font-weight: 500;
 }
 
 .administracao-indice-painel {
@@ -333,7 +340,7 @@
    nunca alcança LARGURA_INDICE_AMPLO, então a grade ampla não pode valer ali. */
 @media (min-width: 920px) {
   .administracao-grade:has(> .administracao-indice[data-modo="amplo"]:not([hidden])) {
-    grid-template-columns: 224px minmax(0, 1fr);
+    grid-template-columns: 232px minmax(0, 1fr);
     gap: var(--spacing-sistema-5);
     align-items: start;
   }
@@ -361,6 +368,11 @@
   .administracao-grade:has(> .administracao-indice[data-modo="amplo"])
     .administracao-caminho:not(:empty) {
     display: flex;
+  }
+
+  .administracao-grade:has(#administracao-conteudo .administracao-registros)
+    .administracao-caminho {
+    display: none;
   }
 }
 

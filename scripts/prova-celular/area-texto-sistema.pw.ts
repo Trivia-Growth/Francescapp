@@ -186,10 +186,10 @@ for (const { tela, secao, campo } of telas) {
     info.annotations.push({ type: 'medida', description: JSON.stringify({ medida, foco }) });
 
     expect(medida.raio).toBe('8px');
-    expect(medida.alturaMinima).toBe('120px');
-    expect(Number.parseFloat(medida.altura)).toBeGreaterThanOrEqual(120);
+    expect(medida.alturaMinima).toBe('84px');
+    expect(Number.parseFloat(medida.altura)).toBeGreaterThanOrEqual(84);
     expect(medida.fonte).toBe('16px/24px');
-    expect(medida.recuo).toBe('10px 16px 10px 16px');
+    expect(medida.recuo).toBe('6px 16px 6px 16px');
     expect(medida.fundo).toBe('rgb(253, 251, 247)');
     expect(medida.redimensionar).toBe('vertical');
 

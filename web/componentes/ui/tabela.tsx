@@ -17,7 +17,7 @@ type PropsRegistros<T> = {
   className?: string;
 };
 
-const celulaTabela = 'px-sistema-4 py-sistema-3 text-left align-middle wrap-anywhere text-controle';
+const celulaTabela = 'px-sistema-3 py-2 text-sm font-normal text-left align-middle wrap-anywhere';
 
 export function Tabela<T>({ itens, colunas, chave, rotulo, className }: PropsRegistros<T>) {
   return (
@@ -29,7 +29,11 @@ export function Tabela<T>({ itens, colunas, chave, rotulo, className }: PropsReg
             <th
               key={titulo}
               scope="col"
-              className={juntar(celulaTabela, 'py-2.5 font-normal text-texto-suave', largura)}
+              className={juntar(
+                celulaTabela,
+                'text-(length:--text-cabecalho-tabela) leading-(--text-cabecalho-tabela--line-height) font-medium text-texto-suave',
+                largura,
+              )}
             >
               {titulo}
             </th>
@@ -61,7 +65,7 @@ function LinhaTabela<T>({ item, colunas }: { item: T; colunas: readonly ColunaTa
     <tr className="h-14 border-b border-borda last:border-b-0">
       {colunas.map(({ titulo, celula }, indice) =>
         indice === 0 ? (
-          <th key={titulo} scope="row" className={juntar(celulaTabela, 'font-semibold')}>
+          <th key={titulo} scope="row" className={juntar(celulaTabela, 'text-item font-medium')}>
             {celula(item)}
           </th>
         ) : (
@@ -82,7 +86,7 @@ export function ListaRotulada<T>({ itens, colunas, chave, rotulo, className }: P
           key={chave(item)}
           className="min-w-0 border-b border-borda py-sistema-3 last:border-b-0"
         >
-          <BarreiraDaLinha fallback={<p className="m-0 text-controle">{mensagemFalhaLinha}</p>}>
+          <BarreiraDaLinha fallback={<p className="m-0 text-sm">{mensagemFalhaLinha}</p>}>
             <RegistroRotulado item={item} colunas={colunas} />
           </BarreiraDaLinha>
         </li>
@@ -93,16 +97,14 @@ export function ListaRotulada<T>({ itens, colunas, chave, rotulo, className }: P
 
 function RegistroRotulado<T>({ item, colunas }: { item: T; colunas: readonly ColunaTabela<T>[] }) {
   return (
-    <dl className="m-0 grid gap-sistema-2 wrap-anywhere text-controle">
+    <dl className="m-0 grid gap-sistema-2 wrap-anywhere text-sm">
       {colunas.map(({ titulo, celula }, indice) => (
         <div
           key={titulo}
           className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,2fr)] items-baseline gap-sistema-2 first:block"
         >
           <dt className={indice === 0 ? 'sr-only' : 'text-texto-suave'}>{titulo}</dt>
-          <dd className={juntar('m-0 min-w-0', indice === 0 ? 'text-lg font-semibold' : '')}>
-            {celula(item)}
-          </dd>
+          <dd className={juntar('m-0 min-w-0', indice === 0 ? 'text-item' : '')}>{celula(item)}</dd>
         </div>
       ))}
     </dl>

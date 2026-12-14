@@ -1,32 +1,48 @@
 # Estado — refinamento-visual-delicadeza
 
-**Atualizado em** 13/12/2026 · **Branch** `codex/refinamento-visual-tokens` · **Por** Codex
+**Atualizado em** 14/12/2026 · **Branch** `codex/refinamento-visual-casca` · **Por** Codex
 
 ## Onde está
 
-A fatia 0 entrou na main pelo #350 (`8c469b75`). O #354 contém a fatia 1. A revisão independente conferiu as correções de toque a 1024 px, hierarquia das abas, entrelinha proporcional e largura do título. A reconferência aprovou o código em `86ce2992`, com as provas do HEAD final ainda pendentes.
+As fatias 0 e 1 entraram na main pelos PRs #350 (`8c469b75`) e #354 (`b472af09`). A fatia 2 entrou pelo #357 em `2ff272de`. A fatia 3 parte desse commit e está em revisão no draft #358, com mudanças de produto nas folhas de casca e Administração.
 
 ## Última tarefa concluída
 
 - 1.1. Playwright aprovou a régua revisada em 49 cenas a 1440 px e 49 a 390 px. Os 328 PNGs da linha de base `5311347d` foram validados por largura, integridade e SHA-256.
 - `verificar:pr` gravou o selo em `1c43c6ee` e `verificar:ativacao` terminou com 342 provas Playwright aprovadas e 14 pulos condicionais da suíte. O run `49144325243` ficou verde em `15d9fdd1`. A Administradora fictícia abre Equipe e o Case Manager fictício recebe recusa ao abrir a mesma rota na pilha local.
 - Álbum comparativo e lista computada em `/home/lucas/.orca/bots/devinho/reports/francescapp-revisao-visual-2026-12/execucao/etapa-1`. A régua aguarda as regiões visíveis e tolera dois blocos da Visão do caso que dependem da fonte agregada. Cerca de 54 cenas com dublês medem vazio ou erro. O atlas conectado registra o conteúdo.
+- 1.2. O selo do #354 em `73951894` passou com 719 testes Vitest e 343 Playwright. O contrato visual teve 32 aprovações. Toque a 1024 px, foco em Casos e Linha do tempo a 320 px passaram nas focais e no run `49149209660`, que ficou verde antes do merge.
+- 1.3. A rodada pós-revisão passou em 117 testes Vitest e 30 Playwright. As provas de conforto e ficha de plantão mantiveram suas asserções. A bancada confirmou mouse a 1440 e 390 px e toque a 390 e 1024 px.
+- A régua revisada validou 98 pares de PNGs a 1440 e 390 px e 12 identificações de linha em peso 500 na Auditoria. O álbum e o delta por achado estão em `/home/lucas/.orca/bots/devinho/reports/francescapp-revisao-visual-2026-12/execucao/etapa-2/revisao`.
+- O primeiro selo em `aa677351` teve seis falhas de Playwright. As focais seguintes passaram em 15 cenários após adequar as medidas do acesso e selo, alinhar o calendário do campo de data e corrigir o início do texto da passagem em EstadoErro. As provas da Linha do tempo e do Meu turno conservam as expectativas.
+- Em `5c512f96`, selo e ativação local passaram. A reconferência mediu o ícone de Calendário encolhido e a altura fixa em navegadores sem `field-sizing`. A rodada de reprodução confirmou 4 px de largura a 1440, 10 px a 390 e 120 px fixos nas áreas de texto, inclusive Turnos do dia.
+- As sete focais da reconferência passaram após G1/G2. A bancada mede o SVG em 16 × 16 px a 1440 e 390 com mouse e a 390 e 1024 com toque. Área de texto e Turnos do dia crescem a partir de 84 px também com suporte nativo desativado na prova; foco e leitura das sete linhas foram conferidos.
+- No HEAD `22e6a9f5` do #357, selo e ativação passaram com 360 provas Playwright, e os dois jobs da CI `49229440802` ficaram verdes. Equipe abriu para a Administradora e recusou acesso direto ao Case Manager nas duas larguras após preparar a fixture cifrada. O álbum final está no subdiretório `reconferencia` das evidências da fatia 2.
+
+- 1.4. A régua final passou em 98 cenas, com 49 por largura e oito pares adicionais de menu. Confirmados em Chromium o trilho recolhido, a gaveta móvel, o índice compacto, o foco do título sem contorno e os controles com foco. Desktop com mouse mediu 40 px no menu e 34 px no índice. Toque a 390 e 1024 px e mouse a 390 px mantiveram o mínimo de 44 px.
+- Selos de Equipe em 12 px/500 nos quatro tons, com Conta ativa no desenho base. A V2 preservou o e-mail inteiro a 1440 px após ajustar o recuo entre avatar e texto para acomodar o índice de 232 px. Duas recusas de acesso direto passaram com dublês. `verificar:rapido` validou lint e typecheck. Evidência em `/home/lucas/.orca/bots/devinho/reports/francescapp-revisao-visual-2026-12/execucao/etapa-3`.
+
+- A revisão independente pediu cobertura automática da navegação e ajustes H2–H7. O delta usa a mesma variante de ponteiro para as alturas compactas, mantém 12 px na barra móvel com peso 500 para o destino atual e usa a presença da coleção de Equipe para ocultar a migalha. A reconferência mantém cabeçalhos de tabela em 12/16 px e peso 500 (§3.8 do plano), com contorno neutro para acesso revogado tanto em Equipe como em Acessos. O traço da seta do seletor compacto usa uma unidade válida para a borda e a prova verifica os estados aberto e fechado.
 
 ## Próximo passo
 
-- No HEAD final do #354, confirmar contrato visual, toque a 1024 px, foco em Casos, Linha do tempo a 320 px e selo de `verificar:pr`. Ativar o PR, conferir a CI e informar a coordenação.
+- Rodar as focais da revisão e a nova régua contra a linha de base da fatia 3. Obter a reconferência do HEAD do #358 e rodar selo e ativação antes da CI.
 
 ## Bloqueadores
 
-- A rodada de `verificar:pr` em `86ce2992` falhou na Linha do tempo a 320 px. O mesmo cenário passou na ativação local desse HEAD, que terminou com 343 provas aprovadas e 14 pulos condicionais.
-- Três provas de infraestrutura foram puladas na VM e registradas nos PRs. A coordenação autorizou seguir. No #350, a CI passou nas 12 suítes de banco que selecionou e deixou as três provas fora da seleção.
+- Nas fatias anteriores, conexão Supavisor, pooler e regras de atendimento ficaram fora da execução da VM e da seleção da CI. A evidência está nos PRs #350 e #354.
+- A estrutura de menus e os links das migalhas ficam com a frente de navegação. A limpeza de foco em `ecomapa-rede.css` fica na fatia da tela.
+- A confirmação para Encerrar acesso em `web/preautorizacoes-familiares.tsx:126` e `web/acesso-familia.tsx:163` fica nas fatias de tela.
+- As áreas de texto nativas de `web/demonstracao.ts` mantêm as classes visuais. Ligar o fallback na demonstração e adotar a marca de opcional nos formulários ficam para as próximas fatias.
 
 ## Decisões vigentes nesta mudança
 
 - Escala, pesos e foco conforme `design.md`, aprovados em 13/12/2026.
-- Utilitárias de peso alto usam 600. Nas abas, o filete indica seleção. A mudança dos pesos das abas para 400 e 500 fica na fatia 2.
+- Utilitárias de peso alto usam 600 enquanto os componentes adotam a escala. Na fatia 2, as abas base passam a 400 e 500 e conservam o filete de seleção.
+- A caixa de marcar e a chave nascem como componentes base. A adoção em permissões e a gravação automática ficam na fatia 4.
+- Controles padrão conservam 44 px em tela estreita ou com ponteiro grosseiro. Somente tela a partir de 64 rem com ponteiro fino usa as medidas compactas. A digitação mantém 16 px nos recortes protegidos.
 - Borda de campo `#928674` mede 3,01:1 sobre `#ebeddf` e 3,45:1 sobre a superfície branca do campo. O contrato registra a exceção de 2,90:1 no exterior sobre `--panel`.
 
 ## Pendente de confirmação do solicitante
 
-- Aprovação do #354 no HEAD final após a CI.
+- Reconferência do delta H1–H7 antes da ativação.

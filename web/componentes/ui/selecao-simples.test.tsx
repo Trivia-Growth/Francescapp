@@ -51,11 +51,12 @@ it('usa as medidas do campo e o alvo de toque do controle padrão', () => {
   montar();
   const controle = screen.getByLabelText('Perfil');
   const classes = Array.from(controle.classList);
-  expect(classes).toContain('min-h-controle-md');
-  expect(classes).toContain('rounded-campo');
-  expect(classes).toContain('border-borda-forte');
+  expect(classes).toContain('ponteiro-fino-amplo:min-h-(--controle-fino)');
+  expect(classes).toContain('min-h-alvo-toque');
+  expect(classes).toContain('rounded-sistema-controle');
+  expect(classes).toContain('border-sistema-contorno');
   expect(classes).toContain('text-corpo');
-  expect(classes).toContain('text-texto');
+  expect(classes).toContain('text-sistema-texto');
   expect(controle.className).not.toMatch(/#[0-9a-f]{3,8}\b|rgb\(|hsl\(/i);
 });
 
@@ -91,7 +92,7 @@ it('desabilitado não muda de valor e recua por token', async () => {
   await usuario.click(controle);
   expect(controle.value).toBe('');
   expect(controle.disabled).toBe(true);
-  expect(controle.className).toContain('disabled:bg-superficie-3');
+  expect(controle.className).toContain('disabled:bg-sistema-fundo-desabilitado');
 });
 
 it('não anula o foco visível global', async () => {
