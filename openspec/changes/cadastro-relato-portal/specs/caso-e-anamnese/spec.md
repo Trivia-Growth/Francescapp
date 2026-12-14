@@ -11,6 +11,13 @@ Na fase Inicial, o Portal SHALL oferecer a conferência dos dados já disponíve
 - **AND** o servidor guarda a passagem pela conferência e o texto salvo em rascunho próprio da conta e caso, disponível em nova sessão autorizada da mesma conta
 - **AND** o cadastro oficial mantém sua fonte de edição.
 
+
+#### Scenario: Retomar após perda da resposta ao salvar
+
+- **WHEN** a conta perdeu a resposta de uma gravação e repete a mesma chave de comando, revisão esperada e texto
+- **THEN** servidor e banco SHALL verificar novamente a alçada e recuperar a confirmação, se ainda corresponder à revisão gravada
+- **AND** corpo diferente para a mesma confirmação é recusado, e uma revisão concorrente mais recente exige consulta antes de nova edição.
+
 #### Scenario: Enviar e recuperar o comprovante
 
 - **WHEN** a conta envia explicitamente uma revisão salva e válida do próprio rascunho

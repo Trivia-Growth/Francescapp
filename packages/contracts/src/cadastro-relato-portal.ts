@@ -41,3 +41,25 @@ export const andamentoCadastroRelatoPortalSchema = z.discriminatedUnion('estado'
 
 export type ComandoCadastroRelatoPortal = z.output<typeof comandoCadastroRelatoPortalSchema>;
 export type AndamentoCadastroRelatoPortal = z.output<typeof andamentoCadastroRelatoPortalSchema>;
+
+export const caminhoCadastroRelatoPortal = '/api/familiar/pacientes/:paciente_id/cadastro-relato';
+export const caminhoOriginalRelatoPortal =
+  '/api/anamnese/pacientes/:paciente_id/relatos-portal/:relato_id';
+
+export const comandoCadastroRelatoPortalHttpSchema = z.discriminatedUnion('acao', [
+  comandoCadastroRelatoPortalSchema.options[0].extend({ comando_id: uuidSchema }),
+  comandoCadastroRelatoPortalSchema.options[1],
+]);
+
+export const referenciaRelatoPortalSchema = z
+  .object({ origem: z.literal('portal'), id: uuidSchema, versao: z.literal(1) })
+  .strict();
+
+export const originalRelatoPortalSchema = referenciaRelatoPortalSchema
+  .extend({
+    paciente_id: uuidSchema,
+    autor_id: uuidSchema,
+    recebido_em: z.iso.datetime({ offset: true }),
+    texto: textoRelatoPortalSchema,
+  })
+  .strict();
