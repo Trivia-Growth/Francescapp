@@ -23,6 +23,7 @@
  */
 import { Command } from 'cmdk';
 import { type ReactNode, useId, useState } from 'react';
+import { classesCampo } from './campo.js';
 import { juntar } from './juntar';
 import { ConteudoPopover, GatilhoPopover, Popover } from './popover';
 
@@ -62,19 +63,12 @@ export function normalizar(texto: string): string {
     .toLocaleLowerCase('pt-BR');
 }
 
-const GATILHO = juntar(
-  'flex min-h-[48px] w-full min-w-0 items-center justify-between gap-3',
-  'rounded-campo border border-borda-forte bg-superficie px-3 py-[10px]',
-  'text-left text-2 text-texto',
-  'aria-[invalid=true]:border-erro disabled:cursor-not-allowed disabled:opacity-60',
-);
-
 const OPCAO = juntar(
   'flex min-h-[44px] cursor-pointer items-center gap-3 rounded-campo px-3 py-2',
   'text-2 text-texto',
   'data-[selected=true]:bg-superficie-2',
   // cmdk escreve `aria-selected` para a opção SOB O CURSOR; a escolhida é outra coisa.
-  'data-[escolhida=true]:font-semibold',
+  'data-[escolhida=true]:font-medium',
   'data-[disabled=true]:cursor-not-allowed data-[disabled=true]:opacity-60',
 );
 
@@ -99,7 +93,10 @@ export function SelecaoBusca({
 
   return (
     <div className={juntar('min-w-0', classe)} data-selecao-busca="">
-      <span id={`${marca}-rotulo`} className="mb-1 block text-1 text-texto-suave">
+      <span
+        id={`${marca}-rotulo`}
+        className="mb-1.5 block text-(length:--text-rotulo) leading-(--text-rotulo--line-height) font-medium text-(color:--tinta-2)"
+      >
         {rotulo}
       </span>
       <Popover open={aberta} onOpenChange={definirAberta}>
@@ -113,7 +110,7 @@ export function SelecaoBusca({
           {...(invalida ? { 'aria-invalid': true } : {})}
           {...(obrigatoria ? { 'aria-required': true } : {})}
           disabled={desligada}
-          className={GATILHO}
+          className={classesCampo(invalida, 'flex items-center justify-between gap-3 text-left')}
         >
           <span
             className="truncate data-[vazio=sim]:text-texto-suave"
@@ -139,7 +136,7 @@ export function SelecaoBusca({
             <Command.Input
               aria-label={`Buscar ${rotulo}`}
               placeholder={textoBusca}
-              className="w-full min-w-0 border-0 border-b border-borda bg-superficie px-3 py-2 text-corpo text-texto"
+              className={classesCampo(false, 'rounded-none border-0 border-b px-3')}
             />
             <Command.List className="max-h-[15rem] overflow-y-auto overscroll-contain p-1">
               <Command.Empty className="px-3 py-2 text-1 text-texto-suave">

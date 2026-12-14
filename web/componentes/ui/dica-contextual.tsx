@@ -1,3 +1,4 @@
+import { Info } from 'lucide-react';
 import { useId } from 'react';
 import { type DicaDeUso, dicasDeUso } from '../../dicas-de-uso.js';
 import { ConteudoPopover, GatilhoPopover, Popover } from './popover.js';
@@ -30,7 +31,7 @@ export function DicaContextual({
     <Popover>
       <GatilhoPopover asChild>
         <button type="button" className="dica-contextual" aria-label={`Ajuda sobre ${rotulo}`}>
-          <span aria-hidden="true">?</span>
+          <Info aria-hidden="true" size={16} strokeWidth={1.5} />
         </button>
       </GatilhoPopover>
       <ConteudoPopover

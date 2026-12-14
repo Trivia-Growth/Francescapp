@@ -13,39 +13,25 @@ import { juntar } from './juntar.js';
  *  2. o nó de erro está sempre montado e some por `:empty`, para o texto aparecer sem
  *     empurrar a linha seguinte (`ui.css:166-173`);
  *  3. `aria-invalid` é acoplado ao texto do erro — nunca borda vermelha sem frase
- *     (`basicos.ts:109-113`).
- *
- *  O tamanho de fonte do controle é `--texto-2` (16px) por obrigação: menos que isso faz
- *  o iOS dar zoom ao focar (`web/styles.css:476`). */
+ *     (`basicos.ts:109-113`). */
 
-/** Medidas do controle, compartilhadas por campo, área de texto e seleção simples. */
-export const classeControle = juntar(
-  'block w-full min-h-controle-md px-3 py-[10px]',
-  'rounded-campo border border-borda-forte',
-  'bg-superficie text-texto caret-primaria',
-  'font-sans text-corpo font-normal leading-[1.4]',
-  'disabled:bg-superficie-3 disabled:text-texto-suave',
-  'aria-invalid:border-erro',
-);
-
-/* Sistema §3: campo e área de texto dividem borda, fundo, texto 16/24, recuo de 16 px, foco e
-   erro. Muda só a forma: o campo de uma linha é pílula; a área de texto tem raio 10 px,
-   começa em 120 px e cresce na vertical. */
+/** Campo, área de texto e seleção compartilham borda, texto e foco. */
 const estiloCampo = cva(
   [
-    'block w-full min-w-0 border px-sistema-4 py-2.5',
+    'block w-full min-w-0 rounded-sistema-controle border px-sistema-4 py-1.5',
     'bg-sistema-superficie text-sistema-texto caret-sistema-acao',
-    'font-sans text-corpo placeholder:text-sistema-texto-secundario',
+    'font-sans text-corpo placeholder:text-sistema-exemplo-campo! placeholder:italic',
     'disabled:bg-sistema-fundo-desabilitado disabled:text-sistema-desabilitado',
-    'focus-visible:outline-sistema-foco focus-visible:[outline-width:var(--espessura-foco)] focus-visible:[outline-offset:var(--recuo-foco)]',
-    'aria-invalid:border-sistema-erro',
+    'disabled:placeholder:text-sistema-texto-secundario!',
+    'focus-visible:border-sistema-foco focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-sistema-foco',
+    'aria-invalid:border-sistema-erro aria-invalid:focus-visible:border-sistema-erro',
   ],
   {
     variants: {
       invalido: { true: 'border-sistema-erro', false: 'border-sistema-contorno' },
       forma: {
-        linha: 'min-h-alvo-toque rounded-pilula',
-        area: 'min-h-30 rounded-sistema-controle resize-y',
+        linha: 'min-h-(--controle-fino) pointer-coarse:min-h-alvo-toque',
+        area: 'min-h-[84px] field-sizing-content resize-y',
       },
     },
     defaultVariants: { forma: 'linha' },
@@ -62,7 +48,7 @@ export function classesCampo(invalido = false, className?: string): string {
   return juntar(estiloCampo({ invalido }), className);
 }
 
-/** Estilo da área de texto: a moldura do campo com raio 10 px e altura inicial de 120 px. */
+/** A área começa com 84 px e cresce na vertical. */
 export function classesAreaTexto(invalido = false, className?: string): string {
   return juntar(estiloCampo({ invalido, forma: 'area' }), className);
 }
@@ -73,7 +59,7 @@ export type PropsEnvelope = {
   rotulo: string;
   idRotulo?: string;
   idControle?: string;
-  /** Texto curto à direita do rótulo: "obrigatório", "opcional", a unidade. */
+  /** Informação curta do rótulo: obrigatoriedade, opção ou unidade. */
   marcaRotulo?: string;
   /** A linha que explica o campo, abaixo dele. */
   dica?: string;
@@ -102,19 +88,24 @@ export function EnvelopeCampo({
     <label
       id={idRotulo}
       htmlFor={idControle}
-      className={juntar(
-        'flex flex-wrap items-baseline gap-x-sistema-3 gap-y-sistema-1 m-0 mb-sistema-1 text-controle',
-        dicaContextual ? 'mb-0' : 'justify-between',
-      )}
+      className="m-0 flex flex-wrap items-baseline justify-start gap-x-1.5 gap-y-1 text-(length:--text-rotulo) leading-(--text-rotulo--line-height) font-medium"
     >
       <span>{rotulo}</span>
       {marcaRotulo ? (
-        <span className="text-sistema-texto-secundario text-meta">{marcaRotulo}</span>
+        <span
+          className={juntar(
+            'text-sistema-texto-secundario text-meta',
+            marcaRotulo === 'obrigatório' && 'sr-only',
+          )}
+        >
+          {marcaRotulo === 'opcional' ? <span aria-hidden="true">· </span> : null}
+          {marcaRotulo}
+        </span>
       ) : null}
     </label>
   );
   return (
-    <div className={juntar('grid min-w-0 gap-sistema-1 mb-4', className)}>
+    <div className={juntar('grid min-w-0 gap-1.5 mb-4', className)}>
       {dicaContextual ? (
         <div className="flex min-w-0 flex-wrap items-center gap-x-sistema-1">
           {rotuloDoCampo}

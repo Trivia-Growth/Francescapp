@@ -3,6 +3,7 @@ import type { ComponentPropsWithRef, MouseEvent, ReactNode } from 'react';
 import { juntar } from './juntar.js';
 
 export type PesoBotao = 'principal' | 'secundario' | 'discreto' | 'perigo';
+type TamanhoBotao = 'padrao' | 'linha';
 
 /* `ComponentPropsWithRef` e não `ButtonHTMLAttributes`, pelo mesmo motivo do `Campo`: o
    segundo não inclui `ref`, e sem referência um botão não pode receber foco inicial por
@@ -11,6 +12,10 @@ export type PesoBotao = 'principal' | 'secundario' | 'discreto' | 'perigo';
 export type PropsBotao = Omit<ComponentPropsWithRef<'button'>, 'type'> & {
   /** Peso da ação na página. Padrão `secundario`, como em `basicos.ts:25`. */
   peso?: PesoBotao;
+  /** Medida compacta para ações dentro de uma linha de lista. */
+  tamanho?: TamanhoBotao;
+  /** Preenche o botão de perigo no diálogo que confirma a ação. */
+  confirmacao?: boolean;
   /** `type` do botão. Padrão `button`: submeter é decisão explícita. */
   tipo?: 'button' | 'submit';
   /** Ocupa a largura inteira do contêiner. */
@@ -28,10 +33,10 @@ export type PropsBotao = Omit<ComponentPropsWithRef<'button'>, 'type'> & {
 
 const estiloBotao = cva(
   [
-    'inline-flex min-h-alvo-toque items-center justify-center gap-sistema-2',
-    'rounded-pilula border border-transparent px-sistema-4 py-2.5',
+    'inline-flex items-center justify-center gap-sistema-2 pointer-coarse:min-h-alvo-toque pointer-coarse:min-w-alvo-toque',
+    'rounded-sistema-controle border border-transparent',
     'font-sans text-controle text-center no-underline',
-    'cursor-pointer transition-colors ease-out [transition-duration:var(--movimento-controle)]',
+    'cursor-pointer transition-colors ease-out [transition-duration:var(--movimento-controle)] motion-reduce:transition-none',
     'focus-visible:outline-sistema-foco focus-visible:[outline-width:var(--espessura-foco)] focus-visible:[outline-offset:var(--recuo-foco)]',
     'disabled:cursor-not-allowed disabled:opacity-100 disabled:bg-sistema-fundo-desabilitado disabled:text-sistema-desabilitado',
     'aria-disabled:cursor-not-allowed aria-disabled:opacity-100 aria-disabled:bg-sistema-fundo-desabilitado aria-disabled:text-sistema-desabilitado',
@@ -45,42 +50,65 @@ const estiloBotao = cva(
           '[&:active:not(:disabled):not([aria-disabled=true])]:bg-sistema-acao-pressionada',
         ],
         secundario: [
-          'border-sistema-contorno bg-sistema-superficie text-sistema-acao',
-          '[&:hover:not(:active):not(:disabled):not([aria-disabled=true])]:bg-sistema-hoje',
+          'border-sistema-contorno-secundario bg-sistema-superficie text-sistema-acao',
+          '[&:hover:not(:active):not(:disabled):not([aria-disabled=true])]:bg-sistema-hoje [&:hover:not(:disabled):not([aria-disabled=true])]:underline',
           '[&:active:not(:disabled):not([aria-disabled=true])]:bg-sistema-fundo-desabilitado',
         ],
         discreto: [
-          'bg-transparent text-sistema-acao underline underline-offset-[0.2em]',
-          '[&:hover:not(:active):not(:disabled):not([aria-disabled=true])]:bg-sistema-hoje',
+          'bg-transparent text-sistema-acao-discreta underline-offset-[0.2em]',
+          '[&:hover:not(:disabled):not([aria-disabled=true])]:underline',
           '[&:active:not(:disabled):not([aria-disabled=true])]:bg-sistema-fundo-desabilitado',
         ],
         perigo: [
-          'bg-sistema-erro text-sistema-superficie',
+          'border-[color:color-mix(in_srgb,var(--error)_25%,var(--error-superficie))] bg-sistema-superficie text-sistema-erro',
+          '[&:hover:not(:active):not(:disabled):not([aria-disabled=true])]:bg-sistema-fundo-erro',
+          '[&:active:not(:disabled):not([aria-disabled=true])]:bg-sistema-fundo-erro',
+        ],
+      } satisfies Record<PesoBotao, string[]>,
+      tamanho: {
+        padrao: 'min-h-(--controle-fino) px-sistema-4 py-2',
+        linha:
+          'min-h-[32px] px-sistema-3 py-1 text-(length:--text-meta) leading-(--text-meta--line-height) font-medium',
+      },
+      confirmacao: { true: '' },
+      largo: { true: 'w-full' },
+    },
+    compoundVariants: [
+      {
+        peso: 'perigo',
+        confirmacao: true,
+        class: [
+          'border-transparent bg-sistema-erro text-sistema-superficie',
           '[&:hover:not(:active):not(:disabled):not([aria-disabled=true])]:bg-sistema-perigo-hover',
           '[&:active:not(:disabled):not([aria-disabled=true])]:bg-sistema-perigo-pressionada',
         ],
-      } satisfies Record<PesoBotao, string[]>,
-      largo: { true: 'w-full' },
-    },
-    defaultVariants: { peso: 'secundario' },
+      },
+    ],
+    defaultVariants: { peso: 'secundario', tamanho: 'padrao' },
   },
 );
 
 /** Aparência do botão para os controles e links que pertencem ao HTML da página. */
 export function classesBotao({
   peso,
+  tamanho,
+  confirmacao,
   largo,
   className,
 }: {
   peso?: PesoBotao;
+  tamanho?: TamanhoBotao;
+  confirmacao?: boolean;
   largo?: boolean;
   className?: string;
 }): string {
-  return juntar(estiloBotao({ peso, largo }), className);
+  return juntar(estiloBotao({ peso, tamanho, confirmacao, largo }), className);
 }
 
 export function Botao({
   peso = 'secundario',
+  tamanho,
+  confirmacao,
   tipo = 'button',
   largo,
   salvando,
@@ -102,7 +130,7 @@ export function Botao({
       data-acao={marca}
       aria-label={salvando ? 'Salvando…' : (ariaLabel ?? rotuloLeitura)}
       aria-disabled={salvando || ariaDisabled}
-      className={classesBotao({ peso, largo, className })}
+      className={classesBotao({ peso, tamanho, confirmacao, largo, className })}
       onClick={(evento) => {
         // Focável e anunciável, mas inerte: sem isto a ação dispara mesmo desabilitada.
         if (evento.currentTarget.getAttribute('aria-disabled') === 'true') {

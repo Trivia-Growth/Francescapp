@@ -204,6 +204,11 @@ seleção, foco e interação. O contrato automatizado cobre pares declarados, m
 presença de regras de foco e movimento reduzido. A comparação no navegador e o registro de
 validação da fatia são acompanhados no OpenSpec. [Contrato visual](web/contrato-visual.test.ts) · [Estado da fatia](openspec/changes/redesign-experiencia-francescato/estado.md)
 
+O contorno decorativo do botão secundário usa `--color-sistema-contorno-secundario`
+(`#cfc6b6`). É uma exceção de contraste de contorno inferior a 3:1 aprovada para esta
+variante. O texto identifica a ação e tem contraste de pelo menos 4,5:1 no papel e nas
+superfícies de interação. Hover muda fundo e sublinha o texto. O foco tem anel visível.
+
 ## Tipografia
 
 Cormorant Garamond, com Georgia de reserva, é usada na saudação e em títulos editoriais.
