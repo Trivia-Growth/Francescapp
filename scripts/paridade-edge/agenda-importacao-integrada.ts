@@ -65,7 +65,7 @@ const eventoParaRetirar = { ...evento, id: 'retiradaficticia', summary: 'Retirad
 let incluirRetirada = false;
 let quandoLerTerceiro: (() => Promise<void>) | undefined;
 const stub = await iniciarStubIntegracoes({
-  porta: porta + 7,
+  porta: porta + (modo === 'chromium' ? 10 : 7),
   async lerAgendaImportacao(id) {
     if (id === evento.id) return versao;
     if (id === segundoEvento.id) return segundoEvento;
@@ -130,7 +130,31 @@ try {
   sql(`update identidade.sessao set encerrada_em = null where session_id = '${sessao(4)}';`);
   if (modo === 'chromium') {
     const { provarChromium } = await import('./agenda-importacao-chromium.ts');
-    await provarChromium({ origem, ambiente, ajustesD8, stub, evento, outroEvento: segundoEvento });
+    const { observarProvedorPkce } = await import('./agenda-importacao-pkce-chromium.ts');
+    const provedor = await observarProvedorPkce(stub.url, porta + 7);
+    try {
+      await provarChromium({
+        origem,
+        ambiente,
+        ajustesD8: { ...ajustesD8, FFCM_INTEGRACOES_STUB_URL: provedor.url },
+        stub,
+        provedor,
+        evento,
+        outroEvento: segundoEvento,
+        lerPersistencia: () => {
+          // Só indicadores da pessoa fictícia. Nunca seleciona o valor de uma credencial.
+          const [vinculo, token] = sql(`select
+            exists(select 1 from identidade.agenda_importacao_conta where usuario_id='${pessoa(2)}'),
+            exists(select 1 from vault.secrets where name='ffcmapp.agenda_importacao.refresh.${pessoa(2)}')`).split(
+            '|',
+          );
+          assert.ok((vinculo === 't' || vinculo === 'f') && (token === 't' || token === 'f'));
+          return { vinculo: vinculo === 't', token: token === 't' };
+        },
+      });
+    } finally {
+      await provedor.fechar();
+    }
   } else await provarEdge(ambiente);
 } finally {
   await stub.fechar();

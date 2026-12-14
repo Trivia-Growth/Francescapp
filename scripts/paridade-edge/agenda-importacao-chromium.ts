@@ -8,6 +8,10 @@ import {
   conferirDestinosChromium,
   servirDestinosChromium,
 } from './agenda-importacao-edge-chromium.ts';
+import {
+  type observarProvedorPkce,
+  retornoEsperadoDaAgenda,
+} from './agenda-importacao-pkce-chromium.ts';
 import { criarSessaoFicticia } from './sessao-ficticia.ts';
 import { sessao } from './tipos.ts';
 
@@ -23,20 +27,24 @@ export async function provarChromium({
   ambiente,
   ajustesD8,
   stub,
+  provedor: simulador,
   evento,
   outroEvento,
+  lerPersistencia,
 }: {
   origem: string;
   ambiente: { supabaseUrl: string; anon: string; segredoJwt: string };
   ajustesD8: Readonly<Record<string, string>>;
   stub: Awaited<ReturnType<typeof iniciarStubIntegracoes>>;
+  provedor: Awaited<ReturnType<typeof observarProvedorPkce>>;
   evento: { summary: string };
   outroEvento: { summary: string };
+  lerPersistencia: () => { vinculo: boolean; token: boolean };
 }) {
   const temporario = process.env.TMPDIR;
   assert.ok(temporario && process.env.FFCM_TRAVA_DETIDA_TESTES === '1');
   assert.match(origem, /^https:\/\/localhost:554\d{2}$/);
-  assert.match(stub.url, /^http:\/\/127\.0\.0\.1:554\d{2}$/);
+  assert.match(simulador.url, /^http:\/\/127\.0\.0\.1:554\d{2}$/);
   const destinos = await servirDestinosChromium(ambiente.supabaseUrl, ajustesD8);
   const env = {
     ...process.env,
@@ -130,7 +138,7 @@ export async function provarChromium({
         const real = await rota.fetch({ maxRedirects: 0 });
         if (!real.ok() || caso === 'destino') return rota.fulfill({ response: real });
         const destino = new URL((await real.json()).url);
-        assert.equal(destino.origin, stub.url);
+        assert.equal(destino.origin, simulador.url);
         assert.equal(destino.pathname, `/google-contas${autorizar}`);
         const canonico = new URL(autorizar, provedor);
         canonico.search = destino.search;
@@ -144,17 +152,28 @@ export async function provarChromium({
       if (url.origin !== provedor || url.pathname !== autorizar || !pedido.isNavigationRequest())
         return rota.abort('blockedbyclient');
       consentimentos++;
-      const simulado = new URL(`/google-contas${autorizar}`, stub.url);
+      const simulado = new URL(`/google-contas${autorizar}`, simulador.url);
       simulado.search = url.search;
       assert.equal(simulado.searchParams.get('redirect_uri'), `${origem}${callback}`);
       assert.match(simulado.searchParams.get('state') ?? '', /^importar_[\w-]{43}$/);
       assert.equal(simulado.searchParams.get('code_challenge_method'), 'S256');
-      if (caso === 'pkce') simulado.searchParams.set('code_challenge', 'A'.repeat(43));
+      const desafioOriginal = simulado.searchParams.get('code_challenge') ?? '';
+      const desafioDoStub = 'A'.repeat(43);
+      if (caso === 'pkce') {
+        assert.match(desafioOriginal, /^[\w-]{43}$/);
+        assert.notEqual(desafioOriginal, desafioDoStub);
+        simulado.searchParams.set('code_challenge', desafioDoStub);
+      }
       const aprovacao = await fetch(simulado, { redirect: 'manual' });
       assert.equal(aprovacao.status, 302);
       const volta = new URL(aprovacao.headers.get('location') ?? '');
       assert.equal(volta.origin, origem);
       assert.equal(volta.pathname, callback);
+      if (caso === 'pkce') {
+        const codigo = volta.searchParams.get('code');
+        assert.ok(codigo);
+        simulador.registrar({ codigo, desafioOriginal, desafioDoStub });
+      }
       if (caso === 'state') volta.searchParams.set('state', `importar_${'A'.repeat(43)}`);
       if (caso === 'cookie') await contexto.clearCookies({ name: cookieOAuth });
       return rota.fulfill({ status: 302, headers: { location: volta.href } });
@@ -191,6 +210,7 @@ export async function provarChromium({
       ).toBeVisible();
       assert.equal(consentimentos, 0);
       assert.equal(trocas(), 0);
+      assert.deepEqual(lerPersistencia(), { vinculo: false, token: false });
 
       for (const negativo of ['state', 'cookie', 'pkce'] as const) {
         caso = negativo;
@@ -201,18 +221,53 @@ export async function provarChromium({
         await botao.click();
         const res = await retorno;
         if (negativo === 'pkce') {
+          etapa = 'pkce-callback';
           assert.equal(res.status(), 303);
-          assert.match(res.headers().location ?? '', /agenda-importacao=autorizar-novamente/);
+          const destino = new URL(res.headers().location ?? '', origem);
+          assert.ok(retornoEsperadoDaAgenda(destino, origem, 'autorizar-novamente'));
           assert.equal(trocas(), 1);
+          const recusa = simulador.resultado();
+          assert.deepEqual(recusa, {
+            status: 400,
+            correspondeAoDesafioOriginal: true,
+            divergeDoDesafioDoStub: true,
+            invalidGrant: true,
+            emitiuToken: false,
+          });
+          console.log(
+            'AGENDA_IMPORTACAO_CHROMIUM_PKCE_CALLBACK',
+            JSON.stringify({
+              status: res.status(),
+              caminho: destino.pathname,
+              estado: 'autorizar-novamente',
+              provedor: recusa,
+            }),
+          );
+          etapa = 'pkce-retorno-ui';
+          const privados = pagina.getByRole('region', { name: 'Compromissos privados' });
+          await expect(privados.getByRole('status')).toHaveText(
+            'A autorização da importação não foi concluída. Conecte novamente.',
+          );
+          await expect(botao).toBeVisible();
+          await expect(
+            privados.getByRole('button', { name: 'Ver eventos do Google Agenda' }),
+          ).toHaveCount(0);
+          const paginaDeRetorno = new URL(pagina.url());
+          assert.ok(retornoEsperadoDaAgenda(paginaDeRetorno, origem, null));
+          assert.ok(!(await contexto.cookies(origem)).some(({ name }) => name === cookieOAuth));
+          const persistencia = lerPersistencia();
+          assert.deepEqual(persistencia, { vinculo: false, token: false });
+          console.log(
+            'AGENDA_IMPORTACAO_CHROMIUM_PKCE_RECUSADO',
+            JSON.stringify({ retornoLimpo: paginaDeRetorno.search === '', persistencia }),
+          );
         } else {
           assert.equal(res.status(), 503);
           assert.equal(trocas(), 0);
+          await res.finished();
+          await pagina.waitForURL(`${origem}${callback}?*`);
+          await abrir();
         }
-        await res.finished();
-        await pagina.waitForURL(
-          negativo === 'pkce' ? `${origem}/#agenda` : `${origem}${callback}?*`,
-        );
-        await abrir();
       }
 
       caso = 'positivo';
@@ -223,7 +278,13 @@ export async function provarChromium({
       await botao.click();
       const autorizado = await retorno;
       assert.equal(autorizado.status(), 303);
-      assert.match(autorizado.headers().location ?? '', /agenda-importacao=conectada/);
+      assert.ok(
+        retornoEsperadoDaAgenda(
+          new URL(autorizado.headers().location ?? '', origem),
+          origem,
+          'conectada',
+        ),
+      );
       assert.equal(trocas(), 2);
       assert.equal(consentimentos, 4);
       etapa = 'importacao';

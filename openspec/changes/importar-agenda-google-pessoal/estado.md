@@ -20,6 +20,8 @@ A prova Edge em `4f964d45` passou com seis marcadores, incluindo SET-only e reva
 
 Em `b7dab03f`, Chromium obteve 200 na sessão e 404 no `listar`, antes do consentimento. O modo Chromium passa a servir `api` e `agenda-google` em loopback pela inicialização de paridade, usando o proxy HTTPS do repo e mantendo o caminho e a assinatura de cada destino. Um preflight confere os destinos declarados e os dois status HTTP antes da navegação. O modo Edge e a tabela de roteamento permanecem iguais.
 
+Em `91395e45`, o preflight, a sessão e a lista retornaram 200. Os negativos de destino, state e cookie passaram, e a prova expirou na etapa PKCE após o callback 303. A contraprova inerte confirmou que a URL emitida contém o estado `autorizar-novamente` antes de a UI limpar a query. A fixture passa a verificar esse redirecionamento e a mensagem da Agenda, com evidência separada de `invalid_grant` por PKCE e ausência de token e vínculo. O consentimento positivo e a troca de titular ficam para nova execução conectada.
+
 ## Evidências registradas durante o desenvolvimento do #335
 
 Base `fface68b7017`, worktree exclusiva `/home/lucas/worktrees/importacao-agenda-pessoal` na VM e PR [#335](https://github.com/Trivia-Growth/Francescapp/pull/335) em draft. Item 42 e1737/e1798/e1806 fecha titular exclusivo, calendário pessoal primário e ausência de caso. Escopo OAuth de leitura dos eventos de calendários próprios, com consulta fixa ao primário e cadastro futuro de cliente OAuth próprio.
