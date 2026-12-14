@@ -16,6 +16,7 @@ import {
   trocarTitular,
   usuario,
 } from './cadastro-relato-portal-fixture.mjs';
+import { reterResposta } from './cadastro-relato-portal-resposta-retida.mjs';
 
 const fase = process.argv[2];
 const evidencias = process.env.FFCM_2A_EVIDENCIA;
@@ -39,7 +40,10 @@ async function provar(etapa, executar) {
       .split('\n')
       .slice(1)
       .map(
-        (quadro) => quadro.match(/cadastro-relato-portal-(?:chromium|fixture)\.mjs:\d+:\d+/)?.[0],
+        (quadro) =>
+          quadro.match(
+            /cadastro-relato-portal-(?:chromium|fixture|resposta-retida)\.mjs:\d+:\d+/,
+          )?.[0],
       )
       .find(Boolean);
     marcar(etapa, 'FALHOU', linha);
@@ -143,55 +147,8 @@ async function abrirOriginal(pagina, id, status = 200) {
   }
 }
 
-async function reterResposta(pagina, rotaHttp, assercao, enquantoRetida) {
-  const url = `${origem}${rotaHttp}`;
-  const capturada = Promise.withResolvers();
-  void capturada.promise.catch(() => {});
-  const liberar = Promise.withResolvers();
-  const terminada = Promise.withResolvers();
-  const interceptar = async (rota) => {
-    let resposta;
-    try {
-      resposta = await rota.fetch({ maxRedirects: 0, timeout: 12_000 });
-      assert.equal(resposta.status(), 200);
-      if (assercao) assercao(await resposta.json());
-      capturada.resolve();
-      await liberar.promise;
-      try {
-        await rota.fulfill({ response: resposta });
-        terminada.resolve('LIBERADA');
-      } catch {
-        // Em uma navegação que cancelou o pedido original, Chromium rejeita o fulfill.
-        await expect.poll(() => rota.request().failure()).not.toBeNull();
-        terminada.resolve('CANCELADA');
-      }
-    } catch {
-      capturada.reject(new Error('[TESTE] Não foi possível reter a resposta real.'));
-      terminada.resolve('FALHOU');
-    } finally {
-      await resposta?.dispose();
-    }
-  };
-  await pagina.route(url, interceptar, { times: 1 });
-  let prazo;
-  const esperarCaptura = () =>
-    Promise.race([
-      capturada.promise,
-      new Promise((_, rejeitar) => {
-        prazo = setTimeout(() => rejeitar(new Error('[TESTE] Resposta a reter ausente.')), 15_000);
-      }),
-    ]);
-  try {
-    await enquantoRetida(esperarCaptura);
-  } finally {
-    clearTimeout(prazo);
-    liberar.resolve();
-    await pagina.unroute(url, interceptar);
-  }
-  const resultado = await terminada.promise;
-  assert.ok(resultado === 'LIBERADA' || resultado === 'CANCELADA');
-  return resultado;
-}
+const marcarRetencao = (contexto) => (etapa, resultado) =>
+  marcar(`RETENCAO_${contexto}_${etapa}`, resultado);
 
 async function perderConfirmacao(pagina, url, botao) {
   const confirmou = Promise.withResolvers();
@@ -331,16 +288,20 @@ try {
     const cxFamilia = await contexto(navegador, 1440, familiaA);
     const pagina = await cxFamilia.newPage();
     await provar('I3_FEED_E_CONFERENCIA_1440', async () => {
-      await reterResposta(
+      const resposta = await reterResposta(
         pagina,
-        `/api/familiar/pacientes/${primeiro.id}/portal`,
-        undefined,
-        async (esperar) => {
-          await navegar(pagina, primeiro);
-          await esperar();
-          await expect(familiar(pagina)).toHaveCount(0);
+        `${origem}/api/familiar/pacientes/${primeiro.id}/portal`,
+        {
+          registrar: marcarRetencao('FEED'),
+          enquantoRetida: async (esperar) => {
+            await navegar(pagina, primeiro);
+            await esperar();
+            await expect(familiar(pagina)).toHaveCount(0);
+          },
         },
       );
+      assert.equal(resposta, 'LIBERADA');
+      await expect(familiar(pagina)).toBeVisible();
       await familiar(pagina).press('Enter');
       await expect(pagina.getByRole('heading', { name: 'Confira os dados' })).toBeVisible();
       await expect(clinica(pagina)).toHaveCount(0);
@@ -363,18 +324,18 @@ try {
     await provar('I5_TROCA_DE_CASO_RESPOSTA_TARDIA', async () => {
       await familiar(pagina).click();
       await expect(campo(pagina)).toHaveCount(0);
-      const resposta = await reterResposta(
-        pagina,
-        caminho(primeiro),
-        ({ dados }) => assert.ok(dados?.texto === salvoA),
-        async (esperar) => {
+      const resposta = await reterResposta(pagina, `${origem}${caminho(primeiro)}`, {
+        registrar: marcarRetencao('CASO'),
+        aceitarCancelamento: true,
+        assercao: ({ dados }) => assert.ok(dados?.texto === salvoA),
+        enquantoRetida: async (esperar) => {
           await familiar(pagina).click();
           await esperar();
           await navegar(pagina, segundo);
           await familiar(pagina).click();
           await expect(conferir(pagina)).toBeVisible();
         },
-      );
+      });
       await expect(conferir(pagina)).toBeVisible();
       await expect(campo(pagina)).toHaveCount(0);
       marcar('RESPOSTA_DO_CASO_ANTERIOR', resposta);
@@ -384,11 +345,11 @@ try {
     });
 
     await provar('I5_TROCA_DE_CONTA_NO_MESMO_CASO', async () => {
-      const resposta = await reterResposta(
-        pagina,
-        caminho(primeiro),
-        ({ dados }) => assert.ok(dados?.texto === salvoA),
-        async (esperar) => {
+      const resposta = await reterResposta(pagina, `${origem}${caminho(primeiro)}`, {
+        registrar: marcarRetencao('CONTA'),
+        aceitarCancelamento: true,
+        assercao: ({ dados }) => assert.ok(dados?.texto === salvoA),
+        enquantoRetida: async (esperar) => {
           await familiar(pagina).click();
           await esperar();
           await trocarSessao(cxFamilia, pagina, familiaB);
@@ -402,7 +363,7 @@ try {
           );
           await expect(campo(pagina)).toHaveValue(salvoB);
         },
-      );
+      });
       marcar('RESPOSTA_DA_CONTA_ANTERIOR', resposta);
       await expect(campo(pagina)).toHaveValue(salvoB);
       await trocarSessao(cxFamilia, pagina, familiaNova);
