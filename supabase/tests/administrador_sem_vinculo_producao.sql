@@ -333,4 +333,211 @@ begin
  end if;
  raise notice 'ADMINISTRADOR_SEM_VINCULO_EDICAO_E_AUDITORIA_OK';
 end $$;
+
+-- Acompanhamento da revisão do #366 (14/12/2026): conversão Diário→tarefa pela Administradora
+-- (oferecida na tela), Administradora INATIVA barrada nos caminhos novos e negativos explícitos
+-- de D3 (aprovar plano de crise: habilitação + CM atual) e D4 (turno, escala e catálogo em leitura).
+insert into identidade.configuracao_sistema(id,chave,valor,tipo,rotulo,exposicao)
+ select gen_random_uuid(),c,'true','booleano','Prova administrador sem vínculo','servidor'
+ from unnest(array['ffcm.diario.conversao_tarefa_ativa','ffcm.tarefas.ativas','ffcm.tarefas.escrita_ativa',
+  'ffcm.tarefas.barreira_ativa','ffcm.turno.ativo']) c
+ on conflict (chave) do update set valor='true';
+insert into identidade.configuracao_sistema(id,chave,valor,tipo,rotulo,exposicao)
+ values (gen_random_uuid(),'ffcm.diario.areas_sintese','["Psicologia"]','lista','Prova administrador sem vínculo','servidor')
+ on conflict (chave) do update set valor=excluded.valor;
+insert into cadastro.turno_catalogo_medida(tipo,classe,unidade)
+ values ('temperatura','afericao','°C') on conflict (tipo) do nothing;
+
+-- Libera a barreira de tarefa do ator (reserva anterior confirmada ou resultado pendente), como
+-- o fixture local da conversão. Devolve a época vigente.
+create function pg_temp.as_barreira_livre(rot text) returns bigint language plpgsql as $$
+declare r jsonb; comando uuid;
+begin
+ r := pg_temp.as_transporte(rot, 'tarefa_barreira_composicao', 'api.consultar_barreira_tarefa_cuidado',
+  '{"operacao":"api.consultar_barreira_tarefa_cuidado"}', false);
+ if r->>'ok' is distinct from 'true' then raise exception 'BARREIRA_CONSULTA: %', r; end if;
+ if coalesce(r#>'{dados,resultado_pendente}','null'::jsonb) <> 'null'::jsonb then
+  r := pg_temp.as_transporte(rot, 'tarefa_barreira_composicao', 'api.reconhecer_barreira_tarefa_cuidado',
+   jsonb_build_object('operacao','api.reconhecer_barreira_tarefa_cuidado','comando_id',r#>>'{dados,resultado_pendente,recibo_id}'), false);
+ elsif coalesce(r#>'{dados,reserva}','null'::jsonb) <> 'null'::jsonb then
+  comando := gen_random_uuid();
+  r := pg_temp.as_transporte(rot, 'tarefa_barreira_composicao', 'api.encerrar_tarefa_cuidado',
+   jsonb_build_object('operacao','api.encerrar_tarefa_cuidado','epoca',r#>'{dados,epoca}','reserva_id',r#>>'{dados,reserva,id}','comando_id',comando), false);
+  r := pg_temp.as_transporte(rot, 'tarefa_barreira_composicao', 'api.reconhecer_barreira_tarefa_cuidado',
+   jsonb_build_object('operacao','api.reconhecer_barreira_tarefa_cuidado','comando_id',comando), false);
+ end if;
+ r := pg_temp.as_transporte(rot, 'tarefa_barreira_composicao', 'api.consultar_barreira_tarefa_cuidado',
+  '{"operacao":"api.consultar_barreira_tarefa_cuidado"}', false);
+ if r->>'ok' is distinct from 'true' or coalesce(r#>'{dados,reserva}','null'::jsonb) <> 'null'::jsonb
+   or coalesce(r#>'{dados,resultado_pendente}','null'::jsonb) <> 'null'::jsonb then
+  raise exception 'BARREIRA_NAO_LIBERADA: %', r;
+ end if;
+ return (r#>>'{dados,epoca}')::bigint;
+end $$;
+
+-- Transporte completo da conversão (autorização, tarefa e evolução filhas), assinado pelo ator
+-- das claims atuais, no mesmo pedido.
+create function pg_temp.as_conversao(rot text, caso uuid, origem uuid, tarefa uuid, evolucao uuid,
+  reserva uuid, epoca bigint) returns jsonb language plpgsql as $$
+declare req uuid := gen_random_uuid(); chave text := 'as-conv-'||gen_random_uuid(); rt uuid := gen_random_uuid();
+ rd uuid := gen_random_uuid(); t jsonb; d jsonb; e jsonb; r jsonb;
+begin
+ perform pg_temp.tf_claims(rot);
+ t := jsonb_build_object('request_id',req,'paciente_id',caso,'tarefa_id',tarefa,'registro_id',rt,'versao_esperada',0,
+  'reserva_id',reserva,'geracao_reserva',epoca,'chave_idempotencia',chave,'digest_idempotencia',repeat('a',43),
+  'conteudo',pg_temp.tf_env(),'aad',jsonb_build_object('tabela','cadastro.tarefa_cuidado_versao','paciente_id',caso,
+   'tarefa_id',tarefa,'registro_id',rt,'versao',1,'campo','conteudo','formato',1));
+ d := jsonb_build_object('request_id',req,'paciente_id',caso,'diario_registro_id',evolucao,'registro_id',rd,
+  'versao_esperada',0,'tipo','evolucao_profissional','estado','publicado','audiencia','equipe','atencao',true,
+  'retorno_solicitado',false,'origem_conteudo','texto','tarefa_id',tarefa,'chave_idempotencia',chave,
+  'digest_idempotencia',repeat('b',43),'conteudo',pg_temp.tf_env(),
+  'aad',jsonb_build_object('tabela','cadastro.diario_registro_versao','paciente_id',caso::text,
+   'diario_registro_id',evolucao::text,'registro_id',rd::text,'versao',1,'campo','conteudo','formato',1),
+  'aconteceu_em','2026-12-14','area','Psicologia');
+ e := jsonb_build_object('request_id',req,'paciente_id',caso,'origem_id',origem,
+  'autorizacao_tarefa',pg_temp.tf_assinar(jsonb_build_object('request_id',req,'paciente_id',caso,'autorizacao_somente',true),'api.ler_tarefas_cuidado'),
+  'origem_versao',1,'chave_idempotencia',chave,'digest_idempotencia',repeat('c',43),
+  'tarefa',pg_temp.tf_assinar(t,'api.gravar_tarefa_cuidado'),'diario',pg_temp.tf_assinar(d,'api.gravar_diario'));
+ begin
+  -- O executor da rota não é o papel `authenticated` (wrapper sem EXECUTE para a aplicação).
+  r := api.conversao_diario_tarefa_privada(pg_temp.tf_assinar(e,'api.converter_diario_tarefa'));
+ exception when others then
+  r := jsonb_build_object('excecao', sqlstate, 'mensagem', sqlerrm);
+ end;
+ return r || jsonb_build_object('_req', req);
+end $$;
+
+do $$
+declare
+ a constant uuid := '7f000000-0000-4000-8000-00000000000a';
+ c constant uuid := '7f000000-0000-4000-8000-00000000000c';
+ caso1 constant uuid := '7f300000-0000-4000-8000-000000000001';
+ caso2 constant uuid := '7f300000-0000-4000-8000-000000000002';
+ mes date := date_trunc('month', statement_timestamp() at time zone 'America/Sao_Paulo')::date;
+ origem uuid := gen_random_uuid(); tarefa uuid; evolucao uuid; reserva uuid; epoca bigint;
+ r jsonb; x jsonb; rot text; codigo text; n integer;
+ pendencia uuid := gen_random_uuid(); pendencia_versao uuid := gen_random_uuid();
+begin
+ -- 10. Conversão Diário→tarefa pela Administradora sem vínculo ------------------------------
+ perform set_config('session_replication_role', 'replica', true);
+ insert into cadastro.diario_registro(id,paciente_id,tipo,autor_usuario_id) values (origem,caso1,'evolucao_profissional',c);
+ insert into cadastro.diario_registro_versao(id,diario_registro_id,versao,estado,audiencia,conteudo_cifrado,criado_por_usuario_id,aconteceu_em,area)
+  values (gen_random_uuid(),origem,1,'publicado','equipe',pg_temp.tf_env(),c,'2026-12-13','Psicologia');
+ perform set_config('session_replication_role', 'origin', true);
+ -- Profissional sem vínculo é recusado já na autorização filha.
+ r := pg_temp.as_conversao('S', caso1, origem, gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), 1);
+ if pg_temp.as_codigo(r) is distinct from 'sem_permissao' then raise exception 'CONVERSAO_SEM_VINCULO: %', r; end if;
+ epoca := pg_temp.as_barreira_livre('A');
+ tarefa := gen_random_uuid(); evolucao := gen_random_uuid(); reserva := gen_random_uuid();
+ r := pg_temp.as_transporte('A', 'tarefa_barreira_composicao', 'api.reservar_tarefa_cuidado',
+  jsonb_build_object('operacao','api.reservar_tarefa_cuidado','epoca',epoca,'reserva_id',reserva,
+   'paciente_id',caso1,'tarefa_id',tarefa,'versao_esperada',0), false);
+ if r#>>'{dados,estado}' is distinct from 'aberta' then raise exception 'CONVERSAO_ADMIN_RESERVA: %', r; end if;
+ r := pg_temp.as_conversao('A', caso1, origem, tarefa, evolucao, reserva, epoca);
+ if r->>'ok' is distinct from 'true' or r#>>'{dados,tarefa_id}' is distinct from tarefa::text
+   or r#>>'{dados,evolucao_id}' is distinct from evolucao::text then
+  raise exception 'CONVERSAO_ADMIN: %', r;
+ end if;
+ if not exists (select 1 from cadastro.tarefa_cuidado_versao v where v.tarefa_id = tarefa and v.criado_por_usuario_id = a)
+   or not exists (select 1 from operacao.conversao_diario_tarefa k where k.tarefa_id = tarefa and k.ator_usuario_id = a) then
+  raise exception 'CONVERSAO_ADMIN_SEM_REGISTROS';
+ end if;
+ if not exists (select 1 from auditoria.evento ev where ev.request_id = (r->>'_req')::uuid
+   and ev.acao = 'api.converter_diario_tarefa' and ev.resultado = 'permitido' and ev.acesso_administrativo) then
+  raise exception 'CONVERSAO_ADMIN_MARCA';
+ end if;
+
+ -- 11. Administradora INATIVA barrada nos caminhos novos ---------------------------------------
+ update public.usuario set ativo = false where id = a;
+ r := pg_temp.as_transporte('A', 'anamnese_privada', 'api.gravar_anamnese',
+  jsonb_build_object('paciente_id', caso2, 'registro_id', gen_random_uuid(), 'versao_esperada', 1,
+   'chave_idempotencia', gen_random_uuid()::text, 'digest_idempotencia', repeat('d', 43), 'conteudo', pg_temp.tf_env()));
+ codigo := pg_temp.as_codigo(r);
+ if codigo is null or codigo not in ('sem_permissao','nao_autenticado') then raise exception 'INATIVA_ANAMNESE: %', r; end if;
+ r := pg_temp.as_transporte('A', 'tarefa_barreira_composicao', 'api.reservar_tarefa_cuidado',
+  jsonb_build_object('operacao','api.reservar_tarefa_cuidado','epoca',epoca,'reserva_id',gen_random_uuid(),
+   'paciente_id',caso1,'tarefa_id',gen_random_uuid(),'versao_esperada',0), false);
+ codigo := pg_temp.as_codigo(r);
+ if codigo is null or codigo not in ('sem_permissao','nao_autenticado') then raise exception 'INATIVA_TAREFA: %', r; end if;
+ r := pg_temp.as_conversao('A', caso1, origem, gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), epoca);
+ codigo := pg_temp.as_codigo(r);
+ if codigo is null or codigo not in ('sem_permissao','nao_autenticado') then raise exception 'INATIVA_CONVERSAO: %', r; end if;
+ foreach rot in array array['revisao','relatorio','modelo','progresso_le'] loop
+  x := case rot
+   when 'revisao' then pg_temp.as_sessao('A', 'revisao_plano', 'registrar',
+     jsonb_build_object('paciente_id', caso2, 'versao', 0), 'api.revisao_plano.registrar')
+   when 'relatorio' then pg_temp.as_sessao('A', 'relatorio_mensal_familia', 'pacote',
+     jsonb_build_object('paciente_id', caso1, 'competencia', mes))
+   when 'modelo' then pg_temp.as_sessao('A', 'modelos_plano', 'rascunho',
+     jsonb_build_object('id', gen_random_uuid(), 'versao', 1, 'paciente_id', caso1))
+   else pg_temp.as_sessao('A', 'progresso_objetivos', 'consultar', jsonb_build_object('paciente_id', caso1)) end;
+  codigo := pg_temp.as_codigo(x->'r');
+  if codigo is null or codigo not in ('sem_permissao','nao_autenticado') then raise exception 'INATIVA_%: %', rot, x; end if;
+ end loop;
+ r := pg_temp.as_transporte('A', 'pre_anamnese_cm', 'pre_anamnese.listar', jsonb_build_object('acao', 'listar', 'paciente_id', caso1));
+ codigo := pg_temp.as_codigo(r);
+ if codigo is null or codigo not in ('sem_permissao','nao_autenticado') then raise exception 'INATIVA_PRE_ANAMNESE: %', r; end if;
+ perform pg_temp.tf_claims('A');
+ x := pg_temp.tf_assinar(jsonb_build_object('paciente_id', caso1, 'tipo', 'evolucao_profissional', 'estado', 'publicado',
+  'audiencia', 'equipe', 'versao_esperada', 0, 'area', 'Coordenação do caso', 'atencao', false,
+  'retorno_solicitado', false, 'request_id', gen_random_uuid()), 'api.gravar_diario');
+ begin
+  set local role authenticated;
+  r := api.registrar_contato_coordenacao(x, null);
+  reset role;
+ exception when others then
+  reset role;
+  r := jsonb_build_object('excecao', sqlstate, 'mensagem', sqlerrm);
+ end;
+ codigo := pg_temp.as_codigo(r);
+ if codigo is null or codigo not in ('sem_permissao','nao_autenticado') then raise exception 'INATIVA_CONTATO: %', r; end if;
+ if cadastro.alcance_edicao_caso(a, caso1) is not null or cadastro.gere_caso(a, caso1) then
+  raise exception 'INATIVA_PONTO_UNICO';
+ end if;
+ update public.usuario set ativo = true where id = a;
+
+ -- 12. D3 mantida: aprovar o plano de crise exige habilitação E ser o CM atual -------------------
+ foreach rot in array array['sem_habilitacao','habilitada'] loop
+  if rot = 'habilitada' then
+   perform set_config('session_replication_role', 'replica', true);
+   update identidade.concessao_equipe set habilitado_plano_crise = true where usuario_id = a;
+   perform set_config('session_replication_role', 'origin', true);
+  end if;
+  r := pg_temp.as_transporte('A', 'plano_crise_operacao_privada', 'api.aprovar_plano_crise',
+   jsonb_build_object('paciente_id', caso1, 'registro_id', gen_random_uuid(), 'versao', 1,
+    'chave_idempotencia', 'as-crise-'||gen_random_uuid(), 'digest_idempotencia', repeat('e', 43)));
+  if pg_temp.as_codigo(r) is distinct from 'sem_permissao' then raise exception 'D3_PLANO_CRISE_%: %', rot, r; end if;
+  if not exists (select 1 from auditoria.evento ev where ev.request_id = (r->>'_req')::uuid
+    and ev.acao = 'api.aprovar_plano_crise' and ev.resultado = 'negado' and ev.ator_usuario_id = a) then
+   raise exception 'D3_RECUSA_SEM_AUDITORIA_%', rot;
+  end if;
+ end loop;
+
+ -- 13. D4 mantida: escala, catálogo e ficha de plantão seguem só em leitura ----------------------
+ foreach rot in array array['escala','catalogo','pendencia'] loop
+  foreach n in array array[1,2] loop
+   r := case rot
+    when 'escala' then pg_temp.as_transporte('A', 'turno_grupo3_privado', 'api.criar_escala_turno',
+      jsonb_build_object('paciente_id', case when n = 1 then caso1 else caso2 end, 'escala_id', gen_random_uuid(),
+       'profissional_previsto_usuario_id', c, 'inicio_previsto', '2026-12-20T09:00:00-03',
+       'fim_previsto', '2026-12-20T13:00:00-03', 'chave_idempotencia', 'as-escala-'||n, 'digest_idempotencia', repeat('a', 43)))
+    when 'catalogo' then pg_temp.as_transporte('A', 'turno_execucao', 'api.configurar_catalogo_turno',
+      jsonb_build_object('paciente_id', case when n = 1 then caso1 else caso2 end, 'tipo', 'temperatura', 'ativo', false))
+    else pg_temp.as_transporte('A', 'ficha_plantao_privado', 'api.resolver_pendencia_plantao',
+      jsonb_build_object('paciente_id', case when n = 1 then caso1 else caso2 end,
+       'registro_id', pendencia, 'id', pendencia_versao, 'versao_esperada', 1,
+       'chave_idempotencia', 'as-pendencia-'||n, 'digest_idempotencia', repeat('a', 43),
+       'motivo', pg_temp.tf_env(), 'aad', jsonb_build_object('tabela', 'cadastro.turno_plantao_pendencia_versao',
+        'registro_id', pendencia_versao, 'campo', 'motivo', 'formato', 1))) end;
+   if pg_temp.as_codigo(r) is distinct from 'sem_permissao' then raise exception 'D4_%_%: %', rot, n, r; end if;
+  end loop;
+ end loop;
+ if not (select m.ativo from cadastro.turno_catalogo_medida m where m.tipo = 'temperatura') then
+  raise exception 'D4_CATALOGO_ALTERADO';
+ end if;
+ if exists (select 1 from cadastro.acesso_paciente ap where ap.usuario_id = a) then
+  raise exception 'VINCULO_IMPLICITO_DA_ADMINISTRADORA_ACOMPANHAMENTO';
+ end if;
+ raise notice 'ADMINISTRADOR_SEM_VINCULO_ACOMPANHAMENTO_OK';
+end $$;
 rollback;
