@@ -1,6 +1,6 @@
 import type { DicaDeUso } from '../../dicas-de-uso.js';
 import type { ComponentPropsWithRef } from 'react';
-import { EnvelopeCampo, classeControle, descritores } from './campo.js';
+import { EnvelopeCampo, classesCampo, descritores } from './campo.js';
 import { juntar } from './juntar.js';
 
 /** O `<select>` nativo vestido com as medidas do campo (§2 e §4 de `componentes.md`).
@@ -53,9 +53,10 @@ export function SelecaoSimples({
     >
       <select
         id={id}
+        aria-required={marcaRotulo === 'obrigatório' || undefined}
         aria-describedby={descritores(id, dica)}
         aria-invalid={erro ? true : undefined}
-        className={juntar(classeControle, 'cursor-pointer', className)}
+        className={classesCampo(Boolean(erro), juntar('cursor-pointer', className))}
         {...resto}
       >
         {children}

@@ -1,3 +1,4 @@
+import { ChevronRight } from 'lucide-react';
 import { type ReactNode, useId } from 'react';
 import { BarreiraDaLinha, mensagemFalhaLinha } from './barreira-da-linha.js';
 import { juntar } from './juntar.js';
@@ -72,8 +73,8 @@ export function Lista<T>({
         aria-hidden="true"
         hidden={itens.length === 0}
         className={juntar(
-          'flex items-center gap-4 border-b border-borda bg-superficie-2 px-4 py-2 text-(length:--texto-1) font-semibold text-texto-suave',
-          aoAbrir === undefined ? '' : 'max-sm:hidden',
+          'flex items-center gap-4 border-b border-borda px-4 py-2 text-(length:--text-cabecalho-tabela) leading-(--text-cabecalho-tabela--line-height) font-medium text-texto-suave',
+          aoAbrir === undefined ? '' : 'pr-10 max-sm:hidden',
         )}
       >
         {colunas.map((coluna, indice) => (
@@ -136,7 +137,7 @@ function Linha<T>({
         // outras colunas continuam cortando — é o que impede a linha de quebrar (VIS-016).
         coluna.semTruncamento === true ? 'whitespace-normal break-words' : 'truncate',
         aoAbrir === undefined ? '' : 'max-sm:w-full max-sm:whitespace-normal max-sm:wrap-anywhere',
-        indice === 0 ? 'font-semibold' : 'text-texto-suave',
+        indice === 0 ? 'text-item' : 'text-texto-suave',
         coluna.secundaria === true ? 'hidden sm:block' : '',
       )}
     >
@@ -146,9 +147,9 @@ function Linha<T>({
 
   const classe = juntar(
     'flex w-full items-center gap-4 px-4 py-2',
-    'min-h-[56px] max-sm:min-h-[64px] max-sm:items-start max-sm:py-3',
-    aoAbrir === undefined ? '' : 'max-sm:flex-col max-sm:gap-2',
-    'text-left font-sans text-(length:--texto-2) leading-[1.4] text-texto',
+    'min-h-14 max-sm:items-start max-sm:py-3',
+    aoAbrir === undefined ? '' : 'relative pr-10 max-sm:flex-col max-sm:gap-2',
+    'text-left font-sans text-sm font-normal text-texto',
   );
 
   if (aoAbrir === undefined) return <div className={classe}>{celulas}</div>;
@@ -167,6 +168,11 @@ function Linha<T>({
         )}
       >
         {celulas}
+        <ChevronRight
+          aria-hidden="true"
+          className="absolute right-4 top-1/2 size-4 -translate-y-1/2 text-texto-suave"
+          strokeWidth={1.5}
+        />
       </button>
       {descricao ? (
         <span id={idDescricao} hidden>
