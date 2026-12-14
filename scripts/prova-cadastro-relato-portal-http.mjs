@@ -2,15 +2,20 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { setTimeout as esperar } from 'node:timers/promises';
+import { createServerClient } from '@supabase/ssr';
 import {
   andamentoCadastroRelatoPortalSchema,
   caminhoCadastroRelatoPortal,
   caminhoOriginalRelatoPortal,
   originalRelatoPortalSchema,
 } from '../packages/contracts/src/cadastro-relato-portal.ts';
-import { uuidSchema } from '../packages/contracts/src/comum.ts';
-import { mensagensErro } from '../packages/contracts/src/erros.ts';
-import { cookiesDaSessao, jws } from './paridade-edge/sessao-ficticia.ts';
+import {
+  erroRespostaSchema,
+  sucessoRespostaSchema,
+  uuidSchema,
+} from '../packages/contracts/src/comum.ts';
+import { codigosErro } from '../packages/contracts/src/erros.ts';
+import { jws } from './paridade-edge/sessao-ficticia.ts';
 
 const {
   FFCM_APP_ORIGIN: origem,
@@ -79,7 +84,34 @@ async function conta(ator, sessaoAtual = ator, metodo = 'oauth') {
     },
     segredo,
   );
-  const cookies = await cookiesDaSessao(supabase, anon, token);
+  // O helper de paridade admite cookie cru após recusa do Auth, útil para suas negativas.
+  // Nesta prova toda credencial da matriz precisa ser aceita pelo Auth antes de usá-la.
+  const cookies = new Map();
+  const cliente = createServerClient(supabase, anon, {
+    auth: { autoRefreshToken: false, detectSessionInUrl: false },
+    cookies: {
+      getAll: () => [],
+      setAll: (gravados) => {
+        for (const { name, value } of gravados) cookies.set(name, value);
+      },
+    },
+  });
+  const { data, error } = await cliente.auth.setSession({
+    access_token: token,
+    refresh_token: 'x',
+  });
+  const codigosAuth = [
+    'bad_jwt',
+    'no_authorization',
+    'session_not_found',
+    'user_not_found',
+    'validation_failed',
+  ];
+  const codigoAuth = codigosAuth.includes(error?.code) ? error.code : 'outro';
+  assert.ok(
+    !error && data.user?.id === usuario(ator) && cookies.size > 0,
+    `[TESTE] AUTH_DA_FIXTURE_RECUSOU status=${error?.status ?? 0} codigo=${codigoAuth}`,
+  );
   return {
     Cookie: [...cookies].map(([nome, valor]) => `${nome}=${valor}`).join('; '),
     'X-Sessao': sessao(sessaoAtual),
@@ -107,41 +139,84 @@ function pedir(
 }
 
 function privados(resposta) {
-  assert.equal(resposta.headers.get('cache-control'), 'private, no-store');
-  assert.equal(resposta.headers.get('x-content-type-options'), 'nosniff');
-  assert.equal(resposta.headers.get('referrer-policy'), 'no-referrer');
+  assert.ok(
+    resposta.headers.get('cache-control') === 'private, no-store',
+    'Cache-Control divergente.',
+  );
+  assert.ok(
+    resposta.headers.get('x-content-type-options') === 'nosniff',
+    'X-Content-Type-Options divergente.',
+  );
+  assert.ok(
+    resposta.headers.get('referrer-policy') === 'no-referrer',
+    'Referrer-Policy divergente.',
+  );
   assert.equal(resposta.headers.has('set-cookie'), false);
 }
 
-async function negar(rotulo, pedido, status, codigo, semCorpo = false) {
-  const resposta = await pedido;
-  assert.equal(resposta.status, status, rotulo);
-  privados(resposta);
-  if (semCorpo) {
-    assert.equal(await resposta.text(), '', rotulo);
-    return;
-  }
-  const json = await resposta.json();
-  assert.deepEqual(Object.keys(json).sort(), ['erro', 'request_id'], rotulo);
-  assert.deepEqual(Object.keys(json.erro).sort(), ['codigo', 'mensagem'], rotulo);
-  assert.equal(json.erro.codigo, codigo, rotulo);
-  assert.ok(
-    json.erro.mensagem === mensagensErro[codigo],
-    `${rotulo}: mensagem pública divergente.`,
-  );
-  uuidSchema.parse(json.request_id);
-  return json.erro;
+function etapas(resposta) {
+  return (resposta.headers.get('server-timing') ?? '')
+    .split(',')
+    .map(
+      (metrica) =>
+        /^(borda|auth|sessao|cofre|config|rpc|total);dur=\d+(?:\.\d+)?(?:;desc="[1-9]\d*")?$/.exec(
+          metrica.trim(),
+        )?.[1] ?? 'ausente_ou_invalida',
+    );
 }
 
-async function dados(rotulo, pedido, schema = andamentoCadastroRelatoPortalSchema) {
+function registrarFronteira(resposta, rotulo, codigo, esperadas) {
+  const medidas = etapas(resposta);
+  console.log(
+    `[TESTE] ${rotulo} status=${resposta.status} codigo=${codigo} etapas=${medidas.join(',')}`,
+  );
+  assert.deepEqual(medidas, esperadas, `${rotulo}: fronteira diferente da esperada.`);
+}
+
+async function negar(rotulo, pedido, status, codigo, { semCorpo = false, fronteira } = {}) {
   const resposta = await pedido;
-  assert.equal(resposta.status, 200, rotulo);
   privados(resposta);
-  const json = await resposta.json();
-  const validado = schema.safeParse(json.dados);
+  if (semCorpo) {
+    assert.equal(resposta.status, status, rotulo);
+    assert.ok((await resposta.text()) === '', rotulo);
+    return;
+  }
+  const json = await resposta.json().catch(() => null);
+  const recebido = codigosErro.includes(json?.erro?.codigo)
+    ? json.erro.codigo
+    : 'envelope_invalido';
+  if (fronteira) registrarFronteira(resposta, rotulo, recebido, fronteira);
+  assert.equal(resposta.status, status, `${rotulo}: codigo=${recebido}`);
+  const parsed = erroRespostaSchema.safeParse(json);
+  assert.ok(
+    parsed.success && !Object.hasOwn(parsed.data.erro, 'campos'),
+    `${rotulo}: envelope público inválido.`,
+  );
+  assert.equal(parsed.data.erro.codigo, codigo, rotulo);
+  return parsed.data.erro;
+}
+
+async function dados(
+  rotulo,
+  pedido,
+  schema = andamentoCadastroRelatoPortalSchema,
+  fronteira = null,
+) {
+  const resposta = await pedido;
+  privados(resposta);
+  const json = await resposta.json().catch(() => null);
+  if (fronteira) {
+    const codigo = codigosErro.includes(json?.erro?.codigo)
+      ? json.erro.codigo
+      : resposta.ok
+        ? 'ok'
+        : 'envelope_invalido';
+    registrarFronteira(resposta, rotulo, codigo, fronteira);
+  }
+  assert.equal(resposta.status, 200, rotulo);
+  const validado = sucessoRespostaSchema(schema).safeParse(json);
   assert.ok(validado.success, `${rotulo}: DTO inválido.`);
-  uuidSchema.parse(json.request_id);
-  return validado.data;
+  return validado.data.dados;
 }
 
 async function perderResposta(pedido, rotulo) {
@@ -188,7 +263,9 @@ const postar = (sessao, comando, opcoes = {}) =>
 const ler = (sessao, id, paciente) => pedir(original(id, paciente), { sessao });
 
 for (const metodo of ['HEAD', 'PUT', 'OPTIONS']) {
-  await negar(metodo, pedir(familia(), { metodo }), 404, 'nao_encontrado', metodo === 'HEAD');
+  await negar(metodo, pedir(familia(), { metodo }), 404, 'nao_encontrado', {
+    semCorpo: metodo === 'HEAD',
+  });
 }
 await negar(
   'POST clínico',
@@ -214,14 +291,28 @@ await negar(
   pedir(familia(), { sessao: { Cookie: primeiraFamilia.Cookie } }),
   401,
   'nao_autenticado',
+  { fronteira: ['borda', 'total'] },
 );
+const fronteiraRpc = ['borda', 'auth', 'cofre', 'rpc', 'total'];
+const estadoInicial = async (rotulo) => {
+  const estado = await dados(
+    rotulo,
+    consultar(primeiraFamilia),
+    andamentoCadastroRelatoPortalSchema,
+    fronteiraRpc,
+  );
+  assert.ok(estado.estado === 'inicial' && estado.paciente_id === caso, rotulo);
+};
+await estadoInicial('HTTP_SESSAO_VALIDA_ANTES');
 // O isolate HS256 usa getUser; a RPC compara a sessão do atestado com a claim assinada.
 await negar(
-  'x-sessao diferente da claim',
+  'HTTP_X_SESSAO_DIVERGENTE_RPC',
   pedir(familia(), { sessao: primeiraFamilia, ajustar: (h) => h.set('X-Sessao', sessao('e2')) }),
   403,
   'sem_permissao',
+  { fronteira: fronteiraRpc },
 );
+await estadoInicial('HTTP_SESSAO_VALIDA_DEPOIS');
 await negar(
   'content-type',
   postar(primeiraFamilia, primeiro, { ajustar: (h) => h.set('Content-Type', 'text/plain') }),
@@ -243,7 +334,6 @@ await negar(
   'nao_encontrado',
 );
 await negar('outro caso', consultar(primeiraFamilia, familia(outroCaso)), 403, 'sem_permissao');
-assert.equal((await dados('estado inicial', consultar(primeiraFamilia))).estado, 'inicial');
 console.log('[TESTE] HTTP_GUARDAS_E_REWRITE_OK');
 
 await perderResposta(
