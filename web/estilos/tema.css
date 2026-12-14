@@ -25,6 +25,8 @@
 @source not "../demonstracao.ts";
 @source not "../documentos-locais.tsx";
 
+@custom-variant ponteiro-fino-amplo (@media (min-width: 64rem) and (pointer: fine));
+
 /* Papéis do Sistema e aliases Francescato para as utilitárias existentes. */
 @theme static {
   --color-francescato-marfim: var(--wash);
@@ -57,6 +59,11 @@
   --color-sistema-marca: var(--brand-olive);
   --color-sistema-divisor: var(--line);
   --color-sistema-contorno: var(--field-line);
+  --color-sistema-contorno-secundario: #cfc6b6;
+  --color-sistema-acao-discreta: #6b5a2e;
+  --color-sistema-exemplo-campo: #77746a;
+  --color-sistema-interruptor-ativo: #5f6c3a;
+  --color-sistema-contorno-perigo: #b8776a;
   --color-sistema-foco: var(--foco);
   --color-sistema-sucesso: var(--color-sistema-acao);
   --color-sistema-fundo-sucesso: var(--color-sistema-hoje);
@@ -82,6 +89,11 @@
 
   --espessura-borda: 1px;
   --espessura-filete: 3px;
+  --espessura-filete-menu: 2px;
+  --altura-item-menu-lateral: 40px;
+  --altura-item-indice-amplo: 34px;
+  --tamanho-icone-menu: 18px;
+  --traco-icone-menu: 1.5px;
   --espessura-barra-ativa: 4px;
   --espessura-foco: 2px;
   --recuo-foco: 2px;
@@ -153,6 +165,7 @@
   --text-cabecalho-tabela: 0.75rem;
   --text-cabecalho-tabela--line-height: 1rem;
   --text-cabecalho-tabela--font-weight: 500;
+  --text-navegacao-movel: 0.75rem;
   --text-selo: 0.75rem;
   --text-selo--line-height: 1.125rem;
   --text-selo--font-weight: 500;
@@ -274,8 +287,8 @@
   input.rounded-pilula {
     border-radius: var(--radius-field);
   }
-  @media (pointer: coarse) {
-    /* O tamanho mínimo vale também para campos desenhados pelas folhas de tela. */
+  @media (pointer: coarse), (width < 64rem) {
+    /* Vale também para campos desenhados pelas folhas de tela. */
     :is(input, textarea, select):not([type="checkbox"], [type="radio"]) {
       font-size: 1rem !important;
     }
@@ -288,31 +301,26 @@
   place-items: center;
   min-inline-size: 44px;
   min-block-size: 44px;
-  margin: 0;
+  /* A caixa acionável mantém 44px. Só o ícone de 16px dita a altura da linha. */
+  margin: -14px 0;
   padding: 0;
   border: 0;
   border-radius: var(--radius-pilula);
   background: transparent;
-  color: inherit;
+  color: var(--color-sistema-texto-secundario);
   cursor: pointer;
   vertical-align: middle;
-}
-
-.dica-contextual span {
-  display: grid;
-  place-items: center;
-  inline-size: 1.25rem;
-  block-size: 1.25rem;
-  border: 1px solid currentColor;
-  border-radius: 50%;
-  font-size: .875rem;
-  font-weight: 600;
-  line-height: 1;
 }
 
 .dica-contextual:hover,
 .dica-contextual[data-state="open"] {
   color: var(--color-sistema-texto);
+}
+
+@media (pointer: coarse), (width < 64rem) {
+  .dica-contextual {
+    margin-block: 0;
+  }
 }
 
 .dica-contextual:focus-visible {
@@ -321,11 +329,12 @@
 }
 
 .dica-contextual-painel {
-  width: min(18rem, var(--radix-popover-content-available-width));
+  width: min(17.5rem, var(--radix-popover-content-available-width));
   max-height: var(--radix-popover-content-available-height);
   padding: .75rem 1rem;
-  font-size: 1rem;
-  line-height: 1.4;
+  border-radius: var(--radius-field);
+  font-size: .875rem;
+  line-height: 1.5;
 }
 
 .dica-contextual-painel p {

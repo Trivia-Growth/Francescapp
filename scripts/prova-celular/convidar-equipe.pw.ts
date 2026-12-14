@@ -39,12 +39,15 @@ test.afterAll(async () => {
 const PAGINA = '/scripts/prova-celular/convidar-equipe.html';
 
 /** Falha se a folha de estilo não carregou: sem ela a captura e o axe de contraste mentem.
- *  O botão do Sistema usa raio de 9px e alvo de 44px; o principal usa o oliva de ação. */
+ *  O botão do Sistema usa raio de 8 px e preserva o alvo de toque; o principal usa o oliva de ação. */
 async function folhaCarregou(page: Page, botao: string, principal = true) {
   const alvo = page.getByRole('button', { name: botao });
   if (principal) await expect(alvo).toHaveCSS('background-color', 'rgb(37, 45, 28)');
   await expect(alvo).toHaveCSS('border-top-left-radius', '8px');
-  expect(await alvo.evaluate((no) => no.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+  const toque = await page.evaluate(() => matchMedia('(pointer: coarse)').matches);
+  expect(await alvo.evaluate((no) => no.getBoundingClientRect().height)).toBeGreaterThanOrEqual(
+    toque ? 44 : 38,
+  );
 }
 
 const VIEWPORTS = [
@@ -62,7 +65,10 @@ test.beforeEach(async ({ context }) => {
 
 for (const viewport of VIEWPORTS) {
   test.describe(`convidar alguém (${viewport.nome})`, () => {
-    test.use({ viewport: { width: viewport.width, height: viewport.height } });
+    test.use({
+      viewport: { width: viewport.width, height: viewport.height },
+      hasTouch: viewport.width === 390,
+    });
 
     test('envio inválido foca o primeiro campo e o erro é anunciado uma vez', async ({ page }) => {
       await page.goto(`${origem}${PAGINA}`);
@@ -86,6 +92,14 @@ for (const viewport of VIEWPORTS) {
       // M1b: o Nome é o primeiro campo; o foco vai a ele e o e-mail também fica marcado.
       const nome = page.getByRole('textbox', { name: /^Nome/ });
       await expect(nome).toBeFocused();
+      if (viewport.width === 390) {
+        expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
+        await expect(nome).toHaveCSS('font-size', '16px');
+        expect((await nome.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+        await page.keyboard.press('Tab');
+        await nome.focus();
+        await expect(nome).toHaveCSS('outline-style', 'solid');
+      }
       await expect(nome).toHaveAttribute('aria-invalid', 'true');
       await expect(nome).toHaveAccessibleDescription(/nome da pessoa/);
       await expect(nome).toHaveAttribute('placeholder', /\S/);

@@ -8,6 +8,7 @@ import {
 import { comporPlanoCuidadoNativo } from './compor-plano-cuidado-nativo.ts';
 import { comporBarreiraPlanoNativa } from './compor-barreira-plano-nativa.ts';
 import { registrarFalhaDeResposta } from './falha-operacional.ts';
+import { atenderPrimeiroCompartilhamentoPlano } from './rota-primeiro-compartilhamento-plano.ts';
 
 type Dependencias = Parameters<typeof comporPlanoCuidadoNativo>[2];
 const headers = {
@@ -29,6 +30,14 @@ export function criarEntradaPlanoNativa(
         });
       const url = new URL(request.url);
       if (url.hash) return erro('entrada_invalida');
+      const primeiroCompartilhamento =
+        /^\/api\/pacientes\/([^/]+)\/plano\/primeiro-compartilhamento$/.exec(url.pathname);
+      if (primeiroCompartilhamento)
+        return atenderPrimeiroCompartilhamentoPlano(
+          request,
+          primeiroCompartilhamento[1] as string,
+          dependencias.fonte,
+        );
       const item = /^\/api\/pacientes\/([^/]+)\/plano(?:\/([^/]+)(\/historico)?)?$/.exec(
         url.pathname,
       );
@@ -166,7 +175,11 @@ export function criarEntradaPlanoNativa(
           comando = { operacao: 'gravar', paciente_id, versao_esperada: 0, ...dados };
         } else {
           const dados = planoHttp.revisar.entrada.parse(validada.data);
-          comando = { operacao: 'gravar', paciente_id, objetivo_id: item[2] as string, ...dados };
+          const objetivo_id = item[2] as string;
+          comando =
+            'registro_aprovado_id' in dados
+              ? { operacao: 'compartilhar', paciente_id, objetivo_id, ...dados }
+              : { operacao: 'gravar', paciente_id, objetivo_id, ...dados };
         }
         const resultado = await composicoes.plano(pedido, comando, dependencias);
         if (!resultado.ok) return erro(resultado.erro.codigo, resultado.request_id);

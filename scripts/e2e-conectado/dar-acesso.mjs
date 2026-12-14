@@ -307,6 +307,12 @@ async function assistenteAdmin(largura = 1440) {
 }
 const continuar = (pagina) => pagina.getByRole('button', { name: 'Continuar' }).click();
 
+async function confirmarAcesso(pagina, escopo = pagina) {
+  await escopo.getByRole('button', { name: 'Continuar para confirmar', exact: true }).click();
+  const confirmacao = pagina.getByRole('dialog', { name: /^Dar acesso a .+\?$/ });
+  await confirmacao.getByRole('button', { name: 'Confirmar acesso' }).click();
+}
+
 async function passo1(pagina, pessoaNova) {
   await pagina.getByRole('textbox', { name: /^Nome/ }).fill(pessoaNova.nome);
   await pagina.getByRole('textbox', { name: /^E-mail/ }).fill(pessoaNova.email);
@@ -334,7 +340,11 @@ try {
       continue;
     }
     await passo1(pagina, ana);
-    await expect(pagina.locator('[aria-current="step"]')).toContainText('O que vai fazer');
+    // Escopo na lista do assistente: o diálogo estático "Novo caso" (web/index.html) também tem
+    // um passo com aria-current="step" no DOM.
+    await expect(
+      pagina.getByRole('list', { name: 'Passos', exact: true }).locator('[aria-current="step"]'),
+    ).toContainText('O que vai fazer');
     await pagina.getByRole('radio', { name: /Profissional/ }).check();
     await capturar(pagina, `a-passo2-${largura}`);
     await continuar(pagina);
@@ -356,7 +366,7 @@ try {
       .getByRole('textbox', { name: /Por que esta pessoa precisa de acesso/ })
       .fill('Plantões da Marina (fictício)');
     await capturar(pagina, `a-passo4-${largura}`);
-    await pagina.getByRole('button', { name: 'Dar acesso' }).click();
+    await confirmarAcesso(pagina);
     await expect(pagina.getByRole('heading', { name: 'Acesso dado' })).toBeVisible({
       timeout: 30_000,
     });
@@ -398,7 +408,7 @@ try {
     await pagina
       .getByRole('textbox', { name: /Por que esta pessoa precisa de acesso/ })
       .fill('Filha da Marina (fictício)');
-    await pagina.getByRole('button', { name: 'Dar acesso' }).click();
+    await confirmarAcesso(pagina);
     await expect(pagina.getByRole('heading', { name: 'Acesso dado' })).toBeVisible({
       timeout: 30_000,
     });
@@ -423,7 +433,7 @@ try {
     await pagina
       .getByRole('textbox', { name: /Por que esta pessoa precisa de acesso/ })
       .fill('Filha da Marina (fictício)');
-    await pagina.getByRole('button', { name: 'Dar acesso' }).click();
+    await confirmarAcesso(pagina);
     await expect(pagina.getByRole('heading', { name: 'Acesso dado' })).toBeVisible({
       timeout: 30_000,
     });
@@ -451,7 +461,7 @@ try {
     await pagina
       .getByRole('textbox', { name: /Por que esta pessoa precisa de acesso/ })
       .fill('Equipe de fim de semana (fictício)');
-    await pagina.getByRole('button', { name: 'Dar acesso' }).click();
+    await confirmarAcesso(pagina);
     await expect(pagina.getByRole('heading', { name: 'Acesso dado' })).toBeVisible({
       timeout: 30_000,
     });
@@ -485,7 +495,7 @@ try {
     await pagina
       .getByRole('textbox', { name: /Por que esta pessoa precisa de acesso/ })
       .fill('Fechamento do mês (fictício)');
-    await pagina.getByRole('button', { name: 'Dar acesso' }).click();
+    await confirmarAcesso(pagina);
     await expect(pagina.getByRole('heading', { name: 'Acesso dado' })).toBeVisible({
       timeout: 30_000,
     });
@@ -541,7 +551,7 @@ try {
     await dialogo
       .getByRole('textbox', { name: /Por que esta pessoa precisa de acesso/ })
       .fill('Cobrir as férias (fictício)');
-    await dialogo.getByRole('button', { name: 'Dar acesso' }).click();
+    await confirmarAcesso(pagina, dialogo);
     await expect(dialogo.getByRole('heading', { name: 'Acesso dado' })).toBeVisible({
       timeout: 30_000,
     });
@@ -556,7 +566,7 @@ try {
     await dialogo
       .getByRole('textbox', { name: /Por que esta pessoa precisa de acesso/ })
       .fill('Avó também acompanha (fictício)');
-    await dialogo.getByRole('button', { name: 'Dar acesso' }).click();
+    await confirmarAcesso(pagina, dialogo);
     await expect(dialogo.getByRole('heading', { name: 'Acesso dado' })).toBeVisible({
       timeout: 30_000,
     });

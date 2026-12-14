@@ -11,6 +11,7 @@ import {
   lerMembroAcolhimento,
 } from './configuracao-equipe-acolhimento.tsx';
 import { Fragment, useEffect, useRef, useState } from 'react';
+import { useAreaTextoCrescente } from './componentes/ui/area-texto-crescente.js';
 import { classesAreaTexto, classesCampo } from './componentes/ui/campo.js';
 import {
   tipoConfiguracaoSchema,
@@ -439,6 +440,7 @@ function Ajuste({
   const [revisaoCampo, definirRevisaoCampo] = useState(0);
   const [ligado, definirLigado] = useState(item.valor === true);
   const restaurarFoco = useRef(false);
+  const areaDeTexto = useAreaTextoCrescente();
   // Nova versão aplicada a este ajuste (salvo ou valor atual pedido): o controle remonta com
   // o valor do servidor e o foco volta a ele se tinha saído com a remontagem.
   // biome-ignore lint/correctness/useExhaustiveDependencies: reage só à troca de versão.
@@ -655,6 +657,7 @@ function Ajuste({
   ) : (
     <textarea
       {...comuns}
+      ref={areaDeTexto}
       rows={4}
       placeholder="Uma opção por linha"
       className={classesAreaTexto(Boolean(erroCampo))}

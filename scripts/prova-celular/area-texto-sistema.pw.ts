@@ -172,6 +172,7 @@ for (const { tela, secao, campo } of telas) {
       // Criar exige conferir a criação pendente; a revisão abre o mesmo formulário direto.
       await painel.getByRole('button', { name: 'Revisar objetivo' }).click();
     }
+    if (tela === 'anamnese') await painel.locator('form details summary').first().click();
     const area = painel.locator('textarea:visible').first();
     await expect(area).toBeVisible();
     await capturar(page, `${tela}-390`, area);
@@ -185,10 +186,10 @@ for (const { tela, secao, campo } of telas) {
     info.annotations.push({ type: 'medida', description: JSON.stringify({ medida, foco }) });
 
     expect(medida.raio).toBe('8px');
-    expect(medida.alturaMinima).toBe('120px');
-    expect(Number.parseFloat(medida.altura)).toBeGreaterThanOrEqual(120);
+    expect(medida.alturaMinima).toBe('84px');
+    expect(Number.parseFloat(medida.altura)).toBeGreaterThanOrEqual(84);
     expect(medida.fonte).toBe('16px/24px');
-    expect(medida.recuo).toBe('10px 16px 10px 16px');
+    expect(medida.recuo).toBe('6px 16px 6px 16px');
     expect(medida.fundo).toBe('rgb(253, 251, 247)');
     expect(medida.redimensionar).toBe('vertical');
 

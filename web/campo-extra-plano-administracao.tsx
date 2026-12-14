@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ResponsavelOpcao } from './acompanhamento-caso.js';
 import { leituraPorSessao } from './consultas.js';
 import type { CampoExtraCatalogo } from '../packages/contracts/src/plano-cuidado.ts';
@@ -8,11 +8,12 @@ import { Aba, Abas, FaixaAbas, PainelAba } from './componentes/ui/abas.js';
 import { AreaTexto } from './componentes/ui/area-texto.js';
 import { Botao } from './componentes/ui/botao.js';
 import { Campo } from './componentes/ui/campo.js';
+import { confirmar } from './confirmacao.js';
 import { EstadoVazio } from './componentes/ui/estado-vazio.js';
+import { Interruptor } from './componentes/ui/interruptor.js';
 import { MarcaEstado } from './componentes/ui/marca-estado.js';
 import { SelecaoAprimorada } from './componentes/ui/selecao-aprimorada.js';
 import { Superficie } from './componentes/ui/superficie.js';
-import { CaixaDeMarcacao } from './telas/caixa-de-marcacao.js';
 import { Formulario, marcado, valorDe } from './telas/formulario.js';
 import { MolduraTela } from './telas/moldura-tela.js';
 import { Recuperacao, useCatalogoAdministrado } from './telas/catalogo-administrado.js';
@@ -39,6 +40,15 @@ function identificarAprovador(pessoa: ResponsavelOpcao): string {
   if (!principal) return pessoa.rotulo;
   return pessoa.perfil ? `${principal} · ${ROTULOS_PERFIL[pessoa.perfil]}` : principal;
 }
+
+const CATALOGO_ATUALIZADO = 'Catálogo e aprovadores atualizados.';
+const CATALOGO_SALVANDO = 'Salvando alteração…';
+const TIPOS_CAMPO: Record<CampoExtraCatalogo['tipo'], string> = {
+  texto: 'Texto',
+  numero: 'Número',
+  data: 'Data',
+  lista: 'Lista de opções',
+};
 
 const VAZIO: DadosPlano = { campos: [], aprovadores: [], equipe: [] };
 
@@ -79,6 +89,14 @@ export function TelaAdministracaoPlano({
     );
     return { ...cache, leitura: { ...cache.leitura, revalidar: true } };
   });
+  const confirmacao = useRef<AbortController | null>(null);
+  const [ultimaIndicacao, definirUltimaIndicacao] = useState<{
+    id: string;
+    ativo: boolean;
+    versao: number;
+  } | null>(null);
+  useEffect(() => () => confirmacao.current?.abort(), []);
+
   const catalogo = useCatalogoAdministrado<DadosPlano, EnvioPlano>(
     {
       consultar: emCache.consultar,
@@ -97,8 +115,8 @@ export function TelaAdministracaoPlano({
     acessoPerdido,
     {
       carregando: 'Carregando catálogo e aprovadores…',
-      atualizado: 'Catálogo e aprovadores atualizados.',
-      salvando: 'Salvando alteração…',
+      atualizado: CATALOGO_ATUALIZADO,
+      salvando: CATALOGO_SALVANDO,
     },
     (envio, dados) =>
       envio.tipo === 'campo'
@@ -114,15 +132,43 @@ export function TelaAdministracaoPlano({
         : dados.aprovadores.some(
             (item) =>
               item.usuario_id === envio.entrada.usuario_id_aprovador &&
-              item.versao === envio.entrada.versao_esperada + 1 &&
+              item.versao > envio.entrada.versao_esperada &&
               item.ativo === envio.entrada.ativo,
           ),
     VAZIO,
     emCache.leitura,
   );
-  if (catalogo.perdido) return null;
-
   const { campos, aprovadores, equipe } = catalogo.dados;
+  const salvo =
+    ultimaIndicacao !== null &&
+    aprovadores.some(
+      (item) =>
+        item.usuario_id === ultimaIndicacao.id &&
+        item.ativo === ultimaIndicacao.ativo &&
+        item.versao > ultimaIndicacao.versao,
+    );
+  useEffect(() => {
+    if (!salvo) return;
+    const tempo = setTimeout(() => definirUltimaIndicacao(null), 4_000);
+    return () => clearTimeout(tempo);
+  }, [salvo]);
+
+  const tentativa = catalogo.tentativa;
+  const tentativaAprovador = tentativa?.entrada.tipo === 'aprovador' ? tentativa : null;
+  const mensagemIndicacao =
+    catalogo.status === CATALOGO_SALVANDO && tentativaAprovador
+      ? 'Salvando…'
+      : salvo
+        ? 'Salvo'
+        : tentativaAprovador
+          ? catalogo.ocupado
+            ? 'Conferindo…'
+            : tentativaAprovador.consultada
+              ? 'Não foi salvo. Tente de novo.'
+              : 'Não foi possível confirmar.'
+          : '';
+
+  if (catalogo.perdido) return null;
 
   const enviarCampo = (entrada: unknown) => {
     if (catalogo.bloqueado || !servico.gravarCampoExtra) return;
@@ -134,8 +180,8 @@ export function TelaAdministracaoPlano({
     catalogo.enviar({ tipo: 'campo', entrada: dados.data });
   };
 
-  const enviarAprovador = (id: string, ativo: boolean, versao: number) => {
-    if (catalogo.bloqueado || !servico.gravarAprovador) return;
+  const enviarAprovador = async (id: string, ativo: boolean, versao: number) => {
+    if (catalogo.bloqueado || confirmacao.current || !servico.gravarAprovador) return;
     const entrada = contratosRotas.gravarAprovadorPlano.entrada.safeParse({
       usuario_id_aprovador: id,
       ativo,
@@ -145,28 +191,73 @@ export function TelaAdministracaoPlano({
       catalogo.avisar('Informe um identificador de colaborador válido.');
       return;
     }
-    catalogo.enviar({ tipo: 'aprovador', entrada: entrada.data });
+    if (aprovadores.some((pessoa) => pessoa.usuario_id === id && pessoa.ativo === ativo)) {
+      catalogo.avisar('A pessoa já tem essa situação.');
+      return;
+    }
+    const pessoa = equipe.find((item) => item.usuario_id === id);
+    const nome = pessoa?.nome ?? pessoa?.email ?? pessoa?.rotulo ?? 'esta pessoa';
+    const controlador = new AbortController();
+    confirmacao.current = controlador;
+    try {
+      const confirmado = await confirmar(
+        {
+          titulo: ativo
+            ? `Permitir que ${nome} aprove objetivos do plano de cuidado?`
+            : `Retirar de ${nome} a permissão para aprovar objetivos?`,
+          detalhe: 'A aprovação registra a conferência dos objetivos do plano de cuidado.',
+          acao: ativo ? 'Permitir aprovação' : 'Retirar permissão',
+          cancelar: 'Cancelar',
+        },
+        controlador.signal,
+      );
+      if (!confirmado || controlador.signal.aborted) return;
+      definirUltimaIndicacao({ id, ativo, versao });
+      catalogo.enviar({ tipo: 'aprovador', entrada: entrada.data });
+    } finally {
+      confirmacao.current = null;
+    }
   };
 
   return (
     <MolduraTela
       titulo="Campos do plano de cuidado"
-      explicacao="Campos globais opcionais para todos os objetivos. Aprovação registra um carimbo e não impede o cuidado."
-      acao={<Botao aoAtivar={catalogo.atualizar}>Atualizar</Botao>}
-      status={catalogo.status}
+      explicacao="Campos adicionais que aparecem nos objetivos do plano de cuidado."
+      acao={
+        !catalogo.ocupado && (catalogo.tentativa || catalogo.geracao === 0) ? (
+          <Botao peso="discreto" aoAtivar={catalogo.atualizar}>
+            Atualizar
+          </Botao>
+        ) : undefined
+      }
+      status={catalogo.status === CATALOGO_ATUALIZADO || tentativaAprovador ? '' : catalogo.status}
       ocupado={catalogo.ocupado}
       antes={
-        <Recuperacao
-          alvo={
-            catalogo.tentativa === null
-              ? null
-              : catalogo.tentativa.entrada.tipo === 'campo'
-                ? `Campo: ${catalogo.tentativa.entrada.entrada.nome}`
-                : 'Indicação de aprovador'
-          }
-          podeRepetir={!catalogo.ocupado && catalogo.tentativa?.consultada === true}
-          aoRepetir={catalogo.repetir}
-        />
+        tentativaAprovador ? (
+          !catalogo.ocupado && (
+            <div className="grid justify-items-start gap-2">
+              {tentativaAprovador.consultada ? (
+                <Botao peso="discreto" aoAtivar={catalogo.repetir}>
+                  Repetir exatamente o envio conferido
+                </Botao>
+              ) : (
+                <p className="m-0 text-meta text-texto-suave">
+                  Use Atualizar para conferir a situação.
+                </p>
+              )}
+            </div>
+          )
+        ) : (
+          <Recuperacao
+            alvo={
+              tentativa?.entrada.tipo === 'campo' && catalogo.status !== CATALOGO_SALVANDO
+                ? `Campo: ${tentativa.entrada.entrada.nome}`
+                : null
+            }
+            podeRepetir={!catalogo.ocupado && tentativa?.consultada === true}
+            aoRepetir={catalogo.repetir}
+          />
+        )
       }
     >
       {/* Nada de conteúdo antes da primeira leitura concluída: a região fica
@@ -182,7 +273,7 @@ export function TelaAdministracaoPlano({
               </Aba>
             </FaixaAbas>
             <PainelAba value="campos" className="grid gap-4">
-              <Superficie titulo="Novo campo adicional" key={`novo-${String(catalogo.geracao)}`}>
+              <Superficie key={`novo-${String(catalogo.geracao)}`}>
                 <FormularioCampo bloqueado={catalogo.bloqueado} aoEnviar={enviarCampo} />
               </Superficie>
               {campos.length === 0 ? (
@@ -191,17 +282,30 @@ export function TelaAdministracaoPlano({
                   texto="Crie um campo opcional acima."
                 />
               ) : (
-                <ul className="m-0 grid list-none gap-2 p-0">
+                <ul
+                  aria-label="Campos adicionais"
+                  className="m-0 list-none rounded-cartao border border-borda bg-superficie p-0"
+                >
                   {campos.map((campo) => (
-                    <li key={`${campo.campo_id}-${String(campo.versao)}`}>
-                      <details className="rounded-cartao border border-borda bg-superficie px-5 py-4">
-                        <summary className="flex min-h-controle-md cursor-pointer flex-wrap items-center gap-2 py-2 font-semibold">
-                          <span>{campo.nome}</span>
-                          <MarcaEstado tom={campo.ativo ? 'padrao' : 'contorno'}>
-                            {campo.ativo ? 'ativo' : 'desativado'}
+                    <li
+                      key={`${campo.campo_id}-${String(campo.versao)}`}
+                      className="border-t border-borda first:border-t-0"
+                    >
+                      <details className="px-sistema-4">
+                        <summary className="grid min-h-[52px] cursor-pointer items-center gap-x-sistema-3 gap-y-1 rounded-campo py-sistema-2 sm:grid-cols-[minmax(0,1fr)_8rem_7rem_auto]">
+                          <span className="wrap-anywhere text-item font-medium">{campo.nome}</span>
+                          <span className="text-meta text-texto-suave">
+                            {TIPOS_CAMPO[campo.tipo]}
+                          </span>
+                          <MarcaEstado
+                            tom={campo.ativo ? 'padrao' : 'contorno'}
+                            className="justify-self-start"
+                          >
+                            {campo.ativo ? 'Ativo' : 'Desativado'}
                           </MarcaEstado>
+                          <span className="text-meta text-texto-suave">Editar</span>
                         </summary>
-                        <div className="pt-4">
+                        <div className="pb-sistema-4 pt-sistema-2">
                           <FormularioCampo
                             campo={campo}
                             bloqueado={catalogo.bloqueado}
@@ -215,22 +319,32 @@ export function TelaAdministracaoPlano({
               )}
             </PainelAba>
             <PainelAba value="aprovadores" className="grid gap-4">
+              <output
+                className={
+                  ultimaIndicacao?.versao === 0 && mensagemIndicacao
+                    ? 'text-meta text-texto-suave'
+                    : 'sr-only'
+                }
+                aria-live="polite"
+              >
+                {ultimaIndicacao?.versao === 0 ? mensagemIndicacao : ''}
+              </output>
               <Superficie
                 titulo="Indicar aprovador"
                 descricao="Administradores podem aprovar por padrão. Selecione um colaborador para indicar ou reativar um aprovador extra."
                 key={`aprovador-${String(catalogo.geracao)}`}
               >
                 <Formulario
-                  className="grid max-w-[54ch]"
+                  className="m-0 grid max-w-none border-0 bg-transparent p-0"
                   aoEnviar={(formulario) => {
                     const escolhido = valorDe(formulario, 'colaborador').trim();
                     const existente = aprovadores.find((item) => item.usuario_id === escolhido);
-                    enviarAprovador(escolhido, true, existente?.versao ?? 0);
+                    void enviarAprovador(escolhido, true, existente?.versao ?? 0);
                   }}
                 >
                   <fieldset
                     disabled={catalogo.bloqueado}
-                    className="m-0 grid justify-items-start gap-2 border-0 p-0"
+                    className="m-0 grid items-end gap-3 border-0 p-0 sm:grid-cols-[minmax(0,1fr)_auto]"
                   >
                     <legend className="sr-only">Indicar aprovador</legend>
                     <SelecaoAprimorada
@@ -259,49 +373,70 @@ export function TelaAdministracaoPlano({
               {aprovadores.length === 0 ? (
                 <EstadoVazio titulo="Nenhum aprovador extra indicado." />
               ) : (
-                <ul className="m-0 grid list-none gap-2 p-0">
+                <ul
+                  aria-label="Aprovadores"
+                  className="m-0 list-none rounded-cartao border border-borda bg-superficie p-0"
+                >
                   {aprovadores.map((aprovador) => {
                     const pessoa = equipe.find(
                       ({ usuario_id }) => usuario_id === aprovador.usuario_id,
                     );
+                    const nome =
+                      pessoa?.nome ??
+                      pessoa?.email ??
+                      pessoa?.rotulo ??
+                      'Identificação indisponível';
+                    const envio = tentativa?.entrada;
+                    const salvando =
+                      catalogo.status === CATALOGO_SALVANDO &&
+                      envio?.tipo === 'aprovador' &&
+                      envio.entrada.usuario_id_aprovador === aprovador.usuario_id;
+                    const ativo = salvando ? envio.entrada.ativo : aprovador.ativo;
+                    const mensagem =
+                      ultimaIndicacao?.id === aprovador.usuario_id && ultimaIndicacao.versao > 0
+                        ? mensagemIndicacao
+                        : '';
                     return (
                       <li
                         key={aprovador.usuario_id}
-                        className="flex flex-wrap items-center gap-3 rounded-cartao border border-borda bg-superficie px-5 py-4"
+                        className="grid min-w-0 items-center gap-x-6 gap-y-2 border-t border-borda px-sistema-4 py-sistema-3 first:border-t-0 sm:grid-cols-[minmax(0,1fr)_minmax(13rem,auto)] lateral:grid-cols-[minmax(0,1fr)_18rem]"
                       >
                         {pessoa?.nome ? (
                           // Nome em cima; e-mail e perfil embaixo, secundários.
                           <span className="min-w-0 flex-1 wrap-anywhere">
-                            <span className="block text-(length:--texto-2) font-medium">
-                              {pessoa.nome}
-                            </span>
-                            <span className="block text-(length:--texto-1) font-normal text-texto-suave">
+                            <span className="block text-item font-medium">{pessoa.nome}</span>
+                            <span className="block text-meta font-normal text-texto-suave">
                               {[pessoa.email, pessoa.perfil ? ROTULOS_PERFIL[pessoa.perfil] : null]
                                 .filter(Boolean)
                                 .join(' · ')}
                             </span>
                           </span>
                         ) : (
-                          <span className="min-w-0 flex-1 wrap-anywhere text-(length:--texto-1) font-normal text-texto-suave">
+                          <span className="min-w-0 flex-1 wrap-anywhere text-meta font-normal text-texto-suave">
                             {pessoa ? identificarAprovador(pessoa) : 'Identificação indisponível'}
                           </span>
                         )}
-                        <MarcaEstado tom={aprovador.ativo ? 'padrao' : 'contorno'}>
-                          {aprovador.ativo ? 'ativo' : 'desativado'}
-                        </MarcaEstado>
-                        <Botao
-                          peso="discreto"
-                          disabled={catalogo.bloqueado}
-                          aoAtivar={() =>
-                            enviarAprovador(
-                              aprovador.usuario_id,
-                              !aprovador.ativo,
-                              aprovador.versao,
-                            )
-                          }
-                        >
-                          {aprovador.ativo ? 'Remover indicação' : 'Reativar indicação'}
-                        </Botao>
+                        <div className="grid min-w-0 gap-1">
+                          <Interruptor
+                            rotulo="Pode aprovar objetivos"
+                            aria-label={`Pode aprovar objetivos · ${nome}`}
+                            aria-disabled={catalogo.bloqueado || undefined}
+                            checked={ativo}
+                            onChange={(evento) =>
+                              void enviarAprovador(
+                                aprovador.usuario_id,
+                                evento.currentTarget.checked,
+                                aprovador.versao,
+                              )
+                            }
+                          />
+                          <output
+                            className={mensagem ? 'block text-meta text-texto-suave' : 'sr-only'}
+                            aria-live="polite"
+                          >
+                            {mensagem}
+                          </output>
+                        </div>
                       </li>
                     );
                   })}
@@ -329,7 +464,7 @@ function FormularioCampo({
   const eLista = tipo === 'lista';
   return (
     <Formulario
-      className="grid max-w-[54ch]"
+      className="m-0 grid max-w-none border-0 bg-transparent p-0"
       aoEnviar={(formulario) =>
         aoEnviar({
           campo_id: campo?.campo_id ?? crypto.randomUUID(),
@@ -342,57 +477,67 @@ function FormularioCampo({
                   .map((opcao) => opcao.trim())
                   .filter(Boolean)
               : null,
-          ativo: marcado(formulario, 'ativo'),
+          ativo: campo ? marcado(formulario, 'ativo') : true,
           versao_esperada: campo?.versao ?? 0,
         })
       }
     >
-      <fieldset disabled={bloqueado} className="m-0 grid justify-items-start gap-2 border-0 p-0">
+      <fieldset
+        disabled={bloqueado}
+        className="m-0 grid min-w-0 items-end gap-sistema-3 border-0 p-0 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto]"
+      >
         <legend className="sr-only">
           {campo ? `Editar ${campo.nome}` : 'Novo campo adicional'}
         </legend>
-        <div className="grid w-full gap-x-5 sm:grid-cols-2">
-          <Campo
-            id={`${identificador}-nome`}
-            name="nome"
-            rotulo="Nome"
-            defaultValue={campo?.nome ?? ''}
-            required
-            maxLength={120}
-          />
-          <SelecaoAprimorada
-            id={`${identificador}-tipo`}
-            name="tipo"
-            rotulo="Tipo"
-            defaultValue={campo?.tipo ?? 'texto'}
-            onChange={(evento) => definirTipo(evento.target.value)}
-          >
-            <option value="texto">Texto</option>
-            <option value="numero">Número</option>
-            <option value="data">Data</option>
-            <option value="lista">Lista de opções</option>
-          </SelecaoAprimorada>
-          {/* Fica montado e escondido: o controle continua existindo quando o tipo volta
-              a ser lista, e a opção já escrita não se perde na ida e volta. */}
-          <div hidden={!eLista} className="sm:col-span-2">
-            <AreaTexto
-              id={`${identificador}-opcoes`}
-              name="opcoes"
-              rotulo="Opções (uma por linha, de 1 a 20)"
-              defaultValue={campo?.opcoes?.join('\n') ?? ''}
-              required={eLista}
-            />
-          </div>
-        </div>
-        <CaixaDeMarcacao
-          className="min-h-0"
-          id={`${identificador}-ativo`}
-          name="ativo"
-          rotulo="Campo ativo"
-          defaultChecked={campo?.ativo ?? true}
+        <Campo
+          id={`${identificador}-nome`}
+          name="nome"
+          rotulo="Nome"
+          defaultValue={campo?.nome ?? ''}
+          placeholder="Ex.: Sessões contratadas no mês"
+          classeEnvelope="mb-0"
+          required
+          maxLength={120}
         />
-        <Botao peso="principal" tipo="submit" className="mt-2 min-w-44">
-          {campo ? 'Salvar campo' : 'Criar campo'}
+        <SelecaoAprimorada
+          id={`${identificador}-tipo`}
+          name="tipo"
+          rotulo="Tipo"
+          classeEnvelope="mb-0"
+          defaultValue={campo?.tipo ?? 'texto'}
+          onChange={(evento) => definirTipo(evento.target.value)}
+        >
+          <option value="texto">Texto</option>
+          <option value="numero">Número</option>
+          <option value="data">Data</option>
+          <option value="lista">Lista de opções</option>
+        </SelecaoAprimorada>
+        {/* Fica montado e escondido: o controle continua existindo quando o tipo volta
+              a ser lista, e a opção já escrita não se perde na ida e volta. */}
+        <div hidden={!eLista} className="sm:col-span-full">
+          <AreaTexto
+            id={`${identificador}-opcoes`}
+            name="opcoes"
+            rotulo="Opções (uma por linha, de 1 a 20)"
+            defaultValue={campo?.opcoes?.join('\n') ?? ''}
+            placeholder="Ex.: Presencial"
+            required={eLista}
+          />
+        </div>
+        {campo ? (
+          <Interruptor
+            id={`${identificador}-ativo`}
+            name="ativo"
+            rotulo="Campo ativo"
+            defaultChecked={campo.ativo}
+          />
+        ) : null}
+        <Botao
+          peso={campo ? 'secundario' : 'principal'}
+          tipo="submit"
+          className={campo ? 'justify-self-start' : 'sm:col-start-3 sm:row-start-1'}
+        >
+          {campo ? 'Salvar campo' : 'Adicionar campo'}
         </Botao>
       </fieldset>
     </Formulario>
