@@ -36,7 +36,7 @@ begin
   end if;
   if acao in ('salvar','enviar') and not (extra ? 'vinculo_id') then
     select a.id into vinculo from cadastro.acesso_paciente a
-      join tf_ator t on t.id=a.usuario_id where t.rotulo=perfil and a.paciente_id=caso and a.revogada_em is null;
+      join tf_ator t on t.id=a.usuario_id where t.rotulo=crp_pedir.perfil and a.paciente_id=caso and a.revogada_em is null;
     extra := extra || jsonb_build_object('vinculo_id',coalesce(vinculo, '00000000-0000-4000-8000-000000000000'::uuid));
   end if;
   transporte := pg_temp.tf_assinar(jsonb_build_object(
