@@ -17,6 +17,14 @@
 begin;
 set local lock_timeout = '5s';
 
+-- A 2C-2 (contatos) usa o tipo de aviso desta fatia: reverta-a antes, na ordem inversa.
+do $$
+begin
+  if to_regprocedure('api.contato_familia(jsonb)') is not null then
+    raise exception 'CADASTRO_FAMILIA_DEPENDENTE: reverta antes a 2C-2 com supabase/drafts/20261220100000_contatos_familia_rollback.sql';
+  end if;
+end $$;
+
 do $$
 begin
   if to_regclass('cadastro.alteracao_cadastro_familia') is not null

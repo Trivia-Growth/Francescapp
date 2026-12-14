@@ -13,6 +13,21 @@ insert into cadastro.aviso_leitura(usuario_id, tipo, chave_origem, paciente_id)
   values (gen_random_uuid(), 'cadastro_familia', 'cadastro_familia:' || gen_random_uuid(), gen_random_uuid());
 commit;
 \c - postgres
+-- Com a 2C-2 aplicada, a reversão da 2C-1 recusa (dependência) e a prova a reverte antes, na
+-- ordem inversa da aplicação; no fim, reaplica a 2C-2.
+select to_regprocedure('api.contato_familia(jsonb)') is not null as tem_contatos_familia \gset
+\if :tem_contatos_familia
+\set ON_ERROR_STOP off
+\ir ../drafts/20261219980000_cadastro_familia_edicao_rollback.sql
+\set ON_ERROR_STOP on
+do $$
+begin
+  if to_regprocedure('api.cadastro_familia(jsonb)') is null then
+    raise exception 'CADASTRO_FAMILIA_REVERSAO: a dependência da 2C-2 não segurou a reversão';
+  end if;
+end $$;
+\ir ../drafts/20261220100000_contatos_familia_rollback.sql
+\endif
 
 create or replace function pg_temp.cf_reversao_conferir(aplicada boolean) returns void language plpgsql as $$
 declare
@@ -100,5 +115,10 @@ set local session_replication_role = origin;
 rollback;
 \set ON_ERROR_STOP on
 select pg_temp.cf_reversao_conferir_presente();
+
+\c - postgres
+\if :tem_contatos_familia
+\ir ../migrations/20261220100000_contatos_familia.sql
+\endif
 
 do $$ begin raise notice 'CADASTRO_FAMILIA_REVERSAO_OK'; end $$;
