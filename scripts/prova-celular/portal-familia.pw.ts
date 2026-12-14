@@ -91,6 +91,8 @@ test('feed e Plano independentes, cursor opaco e marca explícita com corte e id
           planoGabriel,
           `${vinculos}/${gabriel.id}/acompanhamento`,
           secaoDe(gabriel.id, 'ultimo-turno-compartilhado'),
+          // 2C-1: o cartão do nome de preferência lê a projeção editável do próprio caso (404 aqui).
+          `${vinculos}/${gabriel.id}/cadastro`,
           // Sondagem da 2A antes de montar o cadastro e relato (C3).
           '/api/familiar/cadastro-relato/disponibilidade',
         ].sort(),

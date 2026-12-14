@@ -99,6 +99,8 @@ type Props = {
   pacienteId: string;
   acesso: AcessoPortalFamilia;
   legado: ReactNode;
+  /** 2C-1: cartão do nome de preferência. Some sozinho com a edição desligada (404). */
+  edicaoCadastro?: ReactNode;
   cadastroRelato?: ReactNode;
   secoes: readonly string[];
   pontos: PontosPortalFamiliar | undefined;
@@ -156,6 +158,7 @@ export function PortalFamilia({
   pacienteId,
   acesso,
   legado,
+  edicaoCadastro,
   cadastroRelato,
   secoes,
   pontos,
@@ -484,6 +487,7 @@ export function PortalFamilia({
         ? createPortal(<FotoPublicada base64={identidade.foto} />, pontos.foto)
         : null}
       {!escopoIncerto ? (pontos ? createPortal(avisos, pontos.avisos) : avisos) : null}
+      {!escopoIncerto && lido ? edicaoCadastro : null}
       {!escopoIncerto && lido ? cadastroRelato : null}
       {!escopoIncerto && (exibirAgenda || exibirTurno) ? (
         <div className="portal-familia-destaques">

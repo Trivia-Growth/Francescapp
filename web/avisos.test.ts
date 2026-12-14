@@ -184,11 +184,29 @@ it.each([
   expect(consumirAberturaPeloAviso(paciente)).toBe(false);
 });
 
-it('o leitor v2 consulta e marca avisos com o servidor legado', async () => {
+it('o aviso do cadastro alterado pela família leva à Gestão do caso', async () => {
+  const { raiz, abrirAvisos } = montar({
+    listar: async () => ({
+      itens: [aviso({ tipo: 'cadastro_familia', chave_origem: 'cadastro_familia:ficticio' })],
+      nao_lidos: 1,
+    }),
+  });
+  abrirAvisos();
+  await vi.waitFor(() => {
+    const item = raiz.querySelector('[data-tipo="cadastro_familia"]');
+    expect(item?.textContent).toContain('A família atualizou um dado do cadastro');
+    expect(item?.querySelector('a')?.getAttribute('href')).toBe(
+      `#paciente/${paciente}/gestao-caso`,
+    );
+  });
+});
+
+it('o leitor v3 consulta e marca avisos com o servidor legado', async () => {
   const sessao = '20000000-0000-4000-8000-000000000002';
   const antigo = aviso();
   const fetchLegado = vi.fn(async (url: URL, init: RequestInit) => {
-    expect(new Headers(init.headers).get('x-avisos-versao')).toBe('2');
+    // Versão 3 (2C-1): também entende o aviso de alteração do cadastro pela família.
+    expect(new Headers(init.headers).get('x-avisos-versao')).toBe('3');
     const leitura = url.pathname === '/api/avisos/leitura';
     if (leitura) expect(new Headers(init.headers).get('x-chave-idempotencia')).toBeTruthy();
     return Response.json({

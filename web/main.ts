@@ -2302,16 +2302,25 @@ function secoesDaFicha(
             { PortalFamilia },
             { TelaDadosFamiliar, SecaoCadastroRelatoFamiliar },
             relatoDisponivel,
+            { EdicaoNomePreferencia },
           ] = await Promise.all([
             import('./portal-familia.js'),
             import('./secao-dados-familiar.js'),
             api.disponibilidadeRelatoPortal(AbortSignal.timeout(5000)),
+            import('./cadastro-familia.js'),
           ]);
           return createElement(PortalComAudiencia, {
             Tela: PortalFamilia,
             pacienteId: paciente.id,
             pontos,
             acesso: portal,
+            // 2C-1: a chave remonta o cartão na troca de sessão ou de caso (nada de texto antigo).
+            edicaoCadastro: createElement(EdicaoNomePreferencia, {
+              key: JSON.stringify([assinaturaSessao(atual), paciente.id]),
+              pacienteId: paciente.id,
+              servico: api,
+              aoPerderAcesso: portal.aoPerderAcesso,
+            }),
             cadastroRelato: relatoDisponivel
               ? createElement(SecaoCadastroRelatoFamiliar, {
                   dados: paciente,
@@ -3082,12 +3091,28 @@ function secoesDaFicha(
     secoes.push({
       id: 'gestao-caso',
       rotulo: 'Gestão do caso',
-      compor: async (pendente) =>
-        createElement((await import('./complexidade-caso.js')).PainelComplexidadeCaso, {
-          api,
-          pacienteId: paciente.id,
-          alteracaoPendente: pendente,
-        }),
+      compor: async (pendente) => {
+        const [{ PainelComplexidadeCaso }, { PainelAlteracoesFamilia }] = await Promise.all([
+          import('./complexidade-caso.js'),
+          import('./cadastro-familia.js'),
+        ]);
+        // 2C-1: o histórico do que a família mudou, com "Desfazer". Some para quem não gere o caso.
+        return createElement(
+          Fragment,
+          null,
+          createElement(PainelComplexidadeCaso, {
+            api,
+            pacienteId: paciente.id,
+            alteracaoPendente: pendente,
+          }),
+          createElement(PainelAlteracoesFamilia, {
+            key: JSON.stringify([assinaturaSessao(atual), paciente.id]),
+            pacienteId: paciente.id,
+            servico: api,
+            acessoPerdido,
+          }),
+        );
+      },
     });
   if (administraCadastro || podeGerir)
     secoes.push({

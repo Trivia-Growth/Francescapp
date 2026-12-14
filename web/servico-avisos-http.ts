@@ -1,7 +1,7 @@
 import {
   avisoHttp,
   cabecalhoVersaoAvisos,
-  versaoAvisosComVinculo,
+  versaoAvisosComCadastroFamilia,
 } from '../packages/contracts/src/aviso-http.ts';
 import type { ListaAvisos, MarcarAvisoLido } from '../packages/contracts/src/aviso.ts';
 import {
@@ -37,7 +37,7 @@ export function criarServicoAvisosHttp(identidadeAtual: () => Identidade | null)
       throw new FalhaApi('nao_autenticado', 401);
     const caminho = rota.caminho;
     const headers = new Headers({ Accept: 'application/json', 'x-sessao': atual.session_id });
-    headers.set(cabecalhoVersaoAvisos, versaoAvisosComVinculo);
+    headers.set(cabecalhoVersaoAvisos, versaoAvisosComCadastroFamilia);
     let modo: string | null;
     let fluxo: string | null;
     try {
