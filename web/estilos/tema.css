@@ -25,6 +25,8 @@
 @source not "../demonstracao.ts";
 @source not "../documentos-locais.tsx";
 
+@custom-variant ponteiro-fino-amplo (@media (min-width: 64rem) and (pointer: fine));
+
 /* Papéis do Sistema e aliases Francescato para as utilitárias existentes. */
 @theme static {
   --color-francescato-marfim: var(--wash);
@@ -61,6 +63,7 @@
   --color-sistema-acao-discreta: #6b5a2e;
   --color-sistema-exemplo-campo: #77746a;
   --color-sistema-interruptor-ativo: #5f6c3a;
+  --color-sistema-contorno-perigo: #b8776a;
   --color-sistema-foco: var(--foco);
   --color-sistema-sucesso: var(--color-sistema-acao);
   --color-sistema-fundo-sucesso: var(--color-sistema-hoje);
@@ -278,8 +281,8 @@
   input.rounded-pilula {
     border-radius: var(--radius-field);
   }
-  @media (pointer: coarse) {
-    /* O tamanho mínimo vale também para campos desenhados pelas folhas de tela. */
+  @media (pointer: coarse), (width < 64rem) {
+    /* Vale também para campos desenhados pelas folhas de tela. */
     :is(input, textarea, select):not([type="checkbox"], [type="radio"]) {
       font-size: 1rem !important;
     }
@@ -306,6 +309,12 @@
 .dica-contextual:hover,
 .dica-contextual[data-state="open"] {
   color: var(--color-sistema-texto);
+}
+
+@media (pointer: coarse), (width < 64rem) {
+  .dica-contextual {
+    margin-block: 0;
+  }
 }
 
 .dica-contextual:focus-visible {

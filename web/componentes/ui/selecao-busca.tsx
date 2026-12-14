@@ -136,7 +136,10 @@ export function SelecaoBusca({
             <Command.Input
               aria-label={`Buscar ${rotulo}`}
               placeholder={textoBusca}
-              className={classesCampo(false, 'rounded-none border-0 border-b px-3')}
+              className={classesCampo(
+                false,
+                'rounded-none! border-x-0 border-t-0 border-b px-3 focus-visible:outline-offset-[-3px]',
+              )}
             />
             <Command.List className="max-h-[15rem] overflow-y-auto overscroll-contain p-1">
               <Command.Empty className="px-3 py-2 text-1 text-texto-suave">

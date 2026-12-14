@@ -65,7 +65,7 @@ function LinhaTabela<T>({ item, colunas }: { item: T; colunas: readonly ColunaTa
     <tr className="h-14 border-b border-borda last:border-b-0">
       {colunas.map(({ titulo, celula }, indice) =>
         indice === 0 ? (
-          <th key={titulo} scope="row" className={juntar(celulaTabela, 'text-item')}>
+          <th key={titulo} scope="row" className={juntar(celulaTabela, 'text-item font-medium')}>
             {celula(item)}
           </th>
         ) : (

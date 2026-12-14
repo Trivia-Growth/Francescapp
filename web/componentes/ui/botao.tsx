@@ -1,4 +1,5 @@
 import { cva } from 'class-variance-authority';
+import { TriangleAlert } from 'lucide-react';
 import type { ComponentPropsWithRef, MouseEvent, ReactNode } from 'react';
 import { juntar } from './juntar.js';
 
@@ -33,7 +34,7 @@ export type PropsBotao = Omit<ComponentPropsWithRef<'button'>, 'type'> & {
 
 const estiloBotao = cva(
   [
-    'inline-flex items-center justify-center gap-sistema-2 pointer-coarse:min-h-alvo-toque pointer-coarse:min-w-alvo-toque',
+    'inline-flex min-h-alvo-toque min-w-alvo-toque items-center justify-center gap-sistema-2',
     'rounded-sistema-controle border border-transparent',
     'font-sans text-controle text-center no-underline',
     'cursor-pointer transition-colors ease-out [transition-duration:var(--movimento-controle)] motion-reduce:transition-none',
@@ -60,15 +61,15 @@ const estiloBotao = cva(
           '[&:active:not(:disabled):not([aria-disabled=true])]:bg-sistema-fundo-desabilitado',
         ],
         perigo: [
-          'border-[color:color-mix(in_srgb,var(--error)_25%,var(--error-superficie))] bg-sistema-superficie text-sistema-erro',
+          'border-sistema-contorno-perigo bg-sistema-superficie text-sistema-erro',
           '[&:hover:not(:active):not(:disabled):not([aria-disabled=true])]:bg-sistema-fundo-erro',
           '[&:active:not(:disabled):not([aria-disabled=true])]:bg-sistema-fundo-erro',
         ],
       } satisfies Record<PesoBotao, string[]>,
       tamanho: {
-        padrao: 'min-h-(--controle-fino) px-sistema-4 py-2',
+        padrao: 'ponteiro-fino-amplo:min-h-(--controle-fino) px-sistema-4 py-2',
         linha:
-          'min-h-[32px] px-sistema-3 py-1 text-(length:--text-meta) leading-(--text-meta--line-height) font-medium',
+          'ponteiro-fino-amplo:min-h-[32px] px-sistema-3 py-1 text-(length:--text-meta) leading-(--text-meta--line-height) font-medium',
       },
       confirmacao: { true: '' },
       largo: { true: 'w-full' },
@@ -141,6 +142,9 @@ export function Botao({
       }}
       {...resto}
     >
+      {peso === 'perigo' && !confirmacao ? (
+        <TriangleAlert aria-hidden="true" size={16} strokeWidth={1.5} />
+      ) : null}
       {salvando === undefined ? (
         children
       ) : (

@@ -69,7 +69,9 @@ it('nenhuma variante escreve cor literal', () => {
 
 it('adota o alvo de toque pelo tipo de ponteiro', () => {
   render(<Botao>Salvar</Botao>);
-  expect(screen.getByRole('button').className).toContain('pointer-coarse:min-h-alvo-toque');
+  const classes = screen.getByRole('button').className;
+  expect(classes).toContain('min-h-alvo-toque');
+  expect(classes).toContain('ponteiro-fino-amplo:min-h-(--controle-fino)');
 });
 
 it('largo ocupa a linha inteira; sem ele, não', () => {

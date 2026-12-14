@@ -40,16 +40,18 @@ createRoot(raiz).render(
             <Botao>Atualizar</Botao>
             <Botao peso="discreto">Descartar</Botao>
             <Botao tamanho="linha">Editar</Botao>
+            <Botao peso="perigo">Encerrar acesso</Botao>
           </div>
         </PainelAba>
         <PainelAba value="acesso">Visibilidade da equipe</PainelAba>
       </Abas>
       <div className="mt-4 grid gap-2">
         <CaixaMarcar rotulo="Fotos nos registros" />
+        <CaixaMarcar rotulo="Campo ativo" defaultChecked disabled />
         <CaixaMarcar tipo="radio" name="local" rotulo="Em casa" defaultChecked />
         <CaixaMarcar tipo="radio" name="local" rotulo="Em instituição" />
         <Interruptor rotulo="Ver o financeiro" />
-        <Interruptor rotulo="Aprovar plano de crise" disabled />
+        <Interruptor rotulo="Aprovar plano de crise" disabled defaultChecked />
       </div>
       <div className="mt-4 flex flex-wrap gap-2">
         <MarcaEstado>Ativa</MarcaEstado>

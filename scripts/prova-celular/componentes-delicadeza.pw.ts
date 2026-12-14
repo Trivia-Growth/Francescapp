@@ -13,10 +13,11 @@ function medidas(no: Locator) {
 
 for (const { largura, toque } of [
   { largura: 1440, toque: false },
+  { largura: 390, toque: false },
   { largura: 390, toque: true },
   { largura: 1024, toque: true },
 ]) {
-  test.describe(`componentes a ${largura} px`, () => {
+  test.describe(`componentes a ${largura} px com ${toque ? 'toque' : 'mouse'}`, () => {
     test.use({
       viewport: { width: largura, height: 900 },
       hasTouch: toque,
@@ -35,25 +36,28 @@ for (const { largura, toque } of [
       const texto = page.getByRole('textbox', { name: 'Turnos do dia' });
 
       const caixa = page.getByRole('checkbox', { name: 'Fotos nos registros' });
+      const caixaDesligada = page.getByRole('checkbox', { name: 'Campo ativo' });
       const chave = page.getByRole('switch', { name: 'Ver o financeiro' });
+      const chaveDesligada = page.getByRole('switch', { name: 'Aprovar plano de crise' });
       const quadroCaixa = caixa.locator('xpath=..').locator('span[aria-hidden=true]');
       const trilho = chave.locator('xpath=..').locator('span[aria-hidden=true]');
+      const alvoAmplo = toque || largura < 1024;
 
       await expect(entrada).toBeVisible();
       for (const controle of [entrada, tipo, salvar]) {
         const { altura, largura } = await medidas(controle);
-        expect(altura).toBe(toque ? 44 : 38);
-        if (toque) expect(largura).toBeGreaterThanOrEqual(44);
+        expect(altura).toBe(alvoAmplo ? 44 : 38);
+        if (alvoAmplo) expect(largura).toBeGreaterThanOrEqual(44);
       }
-      expect((await medidas(editar)).altura).toBe(toque ? 44 : 32);
-      expect((await medidas(aba)).altura).toBe(toque ? 44 : 40);
+      expect((await medidas(editar)).altura).toBe(alvoAmplo ? 44 : 32);
+      expect((await medidas(aba)).altura).toBe(alvoAmplo ? 44 : 40);
       await expect(outraAba).toHaveCSS('font-weight', '400');
       await expect(aba).toHaveCSS('font-weight', '500');
       await expect(aba).toHaveCSS('border-bottom-width', '2px');
 
       expect(await medidas(quadroCaixa)).toEqual({ altura: 18, largura: 18 });
       expect(await medidas(trilho)).toEqual({ altura: 20, largura: 34 });
-      if (toque) {
+      if (alvoAmplo) {
         for (const rotulo of [caixa.locator('xpath=..'), chave.locator('xpath=..')]) {
           const alvo = await medidas(rotulo);
           expect(alvo.altura).toBeGreaterThanOrEqual(44);
@@ -66,17 +70,23 @@ for (const { largura, toque } of [
       await expect(marca).toHaveCSS('font-weight', '500');
       expect((await medidas(marca)).altura).toBe(22);
       expect(await marca.evaluate((no) => getComputedStyle(no, '::before').width)).toBe('6px');
+      for (const texto of ['Ativa', 'Aguardando', 'Atenção', 'Encerrada']) {
+        const selo = page.getByText(texto, { exact: true });
+        expect(await selo.evaluate((no) => getComputedStyle(no, '::before').backgroundColor)).toBe(
+          await selo.evaluate((no) => getComputedStyle(no).color),
+        );
+      }
       expect(await entrada.evaluate((no) => getComputedStyle(no, '::placeholder').fontStyle)).toBe(
         'italic',
       );
       expect(await entrada.evaluate((no) => getComputedStyle(no, '::placeholder').color)).toBe(
         'rgb(119, 116, 106)',
       );
-      await expect(entrada).toHaveCSS('font-size', toque ? '16px' : '15px');
-      await expect(texto).toHaveCSS('font-size', toque ? '16px' : '15px');
+      await expect(entrada).toHaveCSS('font-size', alvoAmplo ? '16px' : '15px');
+      await expect(texto).toHaveCSS('font-size', alvoAmplo ? '16px' : '15px');
       await expect(texto).toHaveCSS('min-height', '84px');
 
-      if (process.env.CAPTURAS_COMPONENTES)
+      if (process.env.CAPTURAS_COMPONENTES && (largura !== 390 || toque))
         await page.screenshot({
           path: join(process.env.CAPTURAS_COMPONENTES, `componentes-${largura}.png`),
           fullPage: true,
@@ -107,7 +117,17 @@ for (const { largura, toque } of [
       await page.keyboard.press('Space');
       await expect(chave).toBeChecked();
       expect(await posicao()).not.toBe(posicaoDesligada);
-      await expect(page.getByRole('switch', { name: 'Aprovar plano de crise' })).toBeDisabled();
+      for (const controle of [caixaDesligada, chaveDesligada]) {
+        await expect(controle).toBeDisabled();
+        await expect(controle).toBeChecked();
+        await expect(controle.locator('xpath=..').locator('span[aria-hidden=true]')).toHaveCSS(
+          'opacity',
+          '0.6',
+        );
+      }
+      await expect(
+        page.getByRole('button', { name: 'Encerrar acesso' }).locator('svg[aria-hidden=true]'),
+      ).toBeVisible();
 
       if (toque) {
         await page.getByText('Ver o financeiro', { exact: true }).tap();
@@ -117,3 +137,27 @@ for (const { largura, toque } of [
     });
   });
 }
+
+test('fallback sem field-sizing mantém quatro linhas legíveis e permite expansão manual', async ({
+  page,
+}) => {
+  let regrasSimuladas = 0;
+  await page.route('**/web/estilos/tema.css*', async (rota) => {
+    const resposta = await rota.fetch();
+    const css = (await resposta.text()).replace(/@supports\s*\(field-sizing:\s*content\)/g, () => {
+      regrasSimuladas++;
+      return '@supports (ffcm-capacidade-ficticia: content)';
+    });
+    await rota.fulfill({ response: resposta, body: css });
+  });
+  await page.goto(url);
+  const texto = page.getByRole('textbox', { name: 'Turnos do dia' });
+  await expect(texto).toBeVisible();
+  expect(regrasSimuladas).toBeGreaterThan(0);
+  await expect(texto).toHaveCSS('field-sizing', 'fixed');
+  await expect(texto).toHaveCSS('min-height', '120px');
+  await expect(texto).toHaveCSS('resize', 'vertical');
+  await expect(texto).toHaveAttribute('rows', '4');
+  await texto.fill('Manhã\nTarde\nNoite\nPlantão');
+  expect(await texto.evaluate((no) => no.scrollHeight <= no.clientHeight)).toBe(true);
+});

@@ -13,7 +13,7 @@ export function Interruptor({ rotulo, className, ...props }: PropsInterruptor) {
   return (
     <label
       className={juntar(
-        'm-0 flex min-h-[32px] items-center justify-between gap-2.5 cursor-pointer pointer-coarse:min-h-alvo-toque pointer-coarse:min-w-alvo-toque',
+        'm-0 flex min-h-alvo-toque min-w-alvo-toque items-center justify-between gap-2.5 cursor-pointer ponteiro-fino-amplo:min-h-[32px]',
         'text-corpo text-sistema-texto has-disabled:cursor-not-allowed has-disabled:text-sistema-texto-secundario',
         className,
       )}
@@ -32,7 +32,7 @@ export function Interruptor({ rotulo, className, ...props }: PropsInterruptor) {
           'relative block h-[20px] w-[34px] shrink-0 rounded-full border border-sistema-texto-secundario bg-areia-superficie',
           'before:absolute before:top-px before:left-px before:size-4 before:rounded-full before:border before:border-sistema-texto-secundario before:bg-sistema-superficie',
           'peer-checked:border-sistema-interruptor-ativo peer-checked:bg-sistema-interruptor-ativo peer-checked:before:translate-x-3.5 peer-checked:before:border-transparent',
-          'peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-sistema-foco forced-colors:hidden',
+          'peer-disabled:opacity-60 peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-sistema-foco forced-colors:hidden',
         )}
       />
     </label>

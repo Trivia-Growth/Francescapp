@@ -25,8 +25,8 @@ Na fase Inicial, a interface SHALL oferecer os oito papéis tipográficos docume
 #### Scenario: Componentes se adequam ao ponteiro
 
 - **WHEN** a pessoa interage com um controle base de uma linha
-- **THEN** botões e campos padrão apresentam mínimo de 38 px com mouse e 44 px no toque
-- **AND** as abas apresentam mínimo de 40 px com mouse e de 44 px no toque, com traço e peso distinguindo a aba escolhida
+- **THEN** botões e campos padrão apresentam mínimo de 38 px a partir de 64 rem com ponteiro fino e de 44 px em tela estreita ou com ponteiro grosseiro
+- **AND** as abas apresentam mínimo de 40 px em tela ampla com ponteiro fino e 44 px nas demais, com traço e peso distinguindo a aba escolhida
 - **AND** o foco de teclado é visível e caixas, chaves e rótulos de acionamento preservam a semântica e o alvo no toque
 
 #### Scenario: Estado visual é compreensível sem cor

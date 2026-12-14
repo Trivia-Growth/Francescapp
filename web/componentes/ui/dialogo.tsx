@@ -133,11 +133,7 @@ export function Dialogo({
           key={acao.marca ?? acao.rotulo}
           ref={posicao === indiceFoco ? focoInicial : undefined}
           className={juntar('min-w-0 max-w-full', classes.acao)}
-          peso={
-            decisaoComHierarquia && (acao.peso === undefined || acao.peso === 'secundario')
-              ? 'discreto'
-              : (acao.peso ?? 'secundario')
-          }
+          peso={acao.peso ?? (decisaoComHierarquia ? 'discreto' : 'secundario')}
           confirmacao={medida === 'decisao'}
           {...(acao.marca ? { marca: acao.marca } : {})}
           disabled={acao.desligada}

@@ -53,6 +53,7 @@ export function SelecaoSimples({
     >
       <select
         id={id}
+        aria-required={marcaRotulo === 'obrigatório' || undefined}
         aria-describedby={descritores(id, dica)}
         aria-invalid={erro ? true : undefined}
         className={classesCampo(Boolean(erro), juntar('cursor-pointer', className))}

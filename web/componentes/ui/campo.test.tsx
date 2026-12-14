@@ -14,6 +14,7 @@ it('o rótulo é do campo e a marca entra no nome anunciado, como hoje', () => {
   expect(controle.tagName).toBe('INPUT');
   expect(controle.id).toBe('nome');
   expect(screen.getByLabelText(/obrigatório/)).toBe(controle);
+  expect(controle.getAttribute('aria-required')).toBe('true');
 });
 
 it('o tipo padrão é text e o informado chega ao controle', () => {

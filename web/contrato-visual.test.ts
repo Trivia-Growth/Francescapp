@@ -194,6 +194,7 @@ it('expõe as cores do Sistema no @theme estático', () => {
     'acao-discreta',
     'exemplo-campo',
     'interruptor-ativo',
+    'contorno-perigo',
     'foco',
     'sucesso',
     'fundo-sucesso',
@@ -231,6 +232,9 @@ it.each([
   ['interruptor-ativo', 'fundo', 3],
   ['interruptor-ativo', 'hoje', 3],
   ['superficie', 'interruptor-ativo', 3],
+  ['erro', 'superficie', 4.5],
+  ['contorno-perigo', 'superficie', 3],
+  ['contorno-perigo', 'fundo-erro', 3],
   ['texto-secundario', 'superficie', 3],
   ['texto-secundario', 'hoje', 3],
 ] as const)(

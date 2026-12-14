@@ -20,7 +20,7 @@ it('a altura é prop, não ajuste por tela', () => {
       <AreaTexto id="longo" rotulo="Anamnese" linhas={12} />
     </>,
   );
-  expect(screen.getByLabelText('Observação').getAttribute('rows')).toBe('2');
+  expect(screen.getByLabelText('Observação').getAttribute('rows')).toBe('4');
   expect(screen.getByLabelText('Anamnese').getAttribute('rows')).toBe('12');
 });
 

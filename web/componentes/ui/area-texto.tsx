@@ -43,12 +43,15 @@ export function AreaTexto({
     >
       <textarea
         id={id}
-        rows={linhas ?? 2}
+        rows={linhas ?? 4}
+        aria-required={marcaRotulo === 'obrigatório' || undefined}
         aria-describedby={descritores(id, dica)}
         aria-invalid={erro ? true : undefined}
         className={classesAreaTexto(
           Boolean(erro),
-          linhas === undefined ? className : juntar('field-sizing-fixed', className),
+          linhas === undefined
+            ? className
+            : juntar('supports-[field-sizing:content]:field-sizing-fixed', className),
         )}
         {...resto}
       />

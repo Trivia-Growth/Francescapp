@@ -13,7 +13,7 @@ export function CaixaMarcar({ tipo = 'checkbox', rotulo, className, ...props }: 
   return (
     <label
       className={juntar(
-        'm-0 flex min-h-[32px] items-center justify-start gap-2.5 cursor-pointer pointer-coarse:min-h-alvo-toque pointer-coarse:min-w-alvo-toque',
+        'm-0 flex min-h-alvo-toque min-w-alvo-toque items-center justify-start gap-2.5 cursor-pointer ponteiro-fino-amplo:min-h-[32px]',
         'text-corpo text-sistema-texto has-disabled:cursor-not-allowed has-disabled:text-sistema-texto-secundario',
         className,
       )}
@@ -27,7 +27,7 @@ export function CaixaMarcar({ tipo = 'checkbox', rotulo, className, ...props }: 
         aria-hidden="true"
         className={juntar(
           'grid size-[18px] shrink-0 place-items-center border-[1.5px] border-sistema-contorno bg-sistema-superficie',
-          'peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-sistema-foco forced-colors:hidden',
+          'peer-disabled:opacity-60 peer-focus-visible:outline-3 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-sistema-foco forced-colors:hidden',
           tipo === 'radio'
             ? 'rounded-full peer-checked:border-sistema-acao peer-checked:before:size-2 peer-checked:before:rounded-full peer-checked:before:bg-sistema-acao'
             : 'rounded-[5px] text-transparent peer-checked:border-sistema-acao peer-checked:bg-sistema-acao peer-checked:text-sistema-superficie',

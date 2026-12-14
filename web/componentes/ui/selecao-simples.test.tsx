@@ -51,8 +51,8 @@ it('usa as medidas do campo e o alvo de toque do controle padrão', () => {
   montar();
   const controle = screen.getByLabelText('Perfil');
   const classes = Array.from(controle.classList);
-  expect(classes).toContain('min-h-(--controle-fino)');
-  expect(classes).toContain('pointer-coarse:min-h-alvo-toque');
+  expect(classes).toContain('ponteiro-fino-amplo:min-h-(--controle-fino)');
+  expect(classes).toContain('min-h-alvo-toque');
   expect(classes).toContain('rounded-sistema-controle');
   expect(classes).toContain('border-sistema-contorno');
   expect(classes).toContain('text-corpo');

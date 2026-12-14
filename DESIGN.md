@@ -255,29 +255,32 @@ com sombras próprias. [Primitiva](web/componentes/ui/superficie.tsx) · [Home e
 
 ### Botão
 
-Use uma ação principal por região. O botão compartilhado usa altura mínima de 44 px,
-raio de 8 px, recuo horizontal de
-16 px, intervalo de 8 px entre ícone e rótulo e texto de 14 px com peso 500. O principal
+Use uma ação principal por região. Em tela estreita ou com ponteiro grosseiro o botão
+tem alvo mínimo de 44 px. A partir de 64 rem com ponteiro fino, a altura é de 38 px,
+ou 32 px para a variante de linha. O botão tem raio de 8 px, recuo horizontal de 16 px
+na medida padrão, intervalo de 8 px entre ícone e rótulo e texto de 14 px com peso 500. O principal
 é oliva com texto marfim, o secundário usa papel e contorno e o discreto usa fundo
-transparente com texto de ação. Use o peso perigo em ação explicitamente destrutiva.
+transparente com texto de ação. Uma ação destrutiva usa contorno e ícone de atenção.
+Nas confirmações ela pode usar o fundo tijolo.
 ‘Salvando…’ conserva a largura e o foco. `aria-disabled` sinaliza e bloqueia o acionamento.
 
 ### Campo, área de texto e seleção
 
-A moldura reúne rótulo persistente, marca de obrigatoriedade quando aplicável, dica e erro.
-Campo de linha única usa altura mínima de 44 px e raio de 8 px. A área de texto compartilha
-o raio, com mínimo de 120 px e expansão vertical. A marca no rótulo compõe o nome acessível.
+A moldura reúne rótulo persistente, marca visível de opção quando aplicável, dica e erro.
+Obrigatoriedade continua disponível no nome ou estado acessível do campo.
+Campo de linha única usa raio de 8 px e mínimo de 44 px em tela estreita ou com
+ponteiro grosseiro, e 38 px em tela ampla com ponteiro fino. A área de texto compartilha
+o raio, começa em 84 px e cresce com o conteúdo quando o navegador suporta o recurso.
+O fallback preserva quatro linhas, mínimo de 120 px e ajuste vertical manual.
 A dica e o erro são associados ao controle, e a borda de erro acompanha a mensagem.
-No toque, o campo, a seleção nativa e a busca da seleção usam o mesmo token de corpo com tamanho de 16 px.
-
-A regra de utilitárias em `tema.css` resolve o raio de `rounded-pilula` nos botões, links
-e campos de linha única. A pílula de 999 px continua disponível para marcas de estado.
+Os campos de digitação mantêm 16 px em tela estreita ou com ponteiro grosseiro.
 
 ### Diálogo
 
 O diálogo é centralizado com raio de 16 px e teto de altura em
 `min(640px, calc(100dvh - 64px))`. Cabeçalho e rodapé permanecem acessíveis com rolagem
-no corpo e um sinal visual de continuidade. Abaixo de 768 px, o diálogo vira folha inferior
+no corpo e um sinal visual de continuidade. Em computador, o título tem 22 px e peso 500 e
+as ações do rodapé ficam lado a lado quando cabem. Abaixo de 768 px, o diálogo vira folha inferior
 com rodapé invertido, botões largos e `env(safe-area-inset-bottom)`. O clique fora conserva
 o diálogo. O fechamento respeita a guarda de rascunho.
 
@@ -289,14 +292,25 @@ e os demais continuam legíveis.
 
 ### Abas
 
-A seleção usa traço de 3 px em oliva institucional. A escala de abas usa peso 400 em
+A seleção usa traço de 2 px em oliva institucional. As abas têm 44 px em tela estreita ou
+ponteiro grosseiro, e 40 px em tela ampla com ponteiro fino. A escala de abas usa peso 400 em
 repouso e 500 na seleção, conforme a adoção pelos componentes. Use setas, Home e End para
 navegar. Só a aba ativa entra na tabulação. A troca de aba preserva a página montada.
 
+### Caixa de marcar, chave e selos
+
+A caixa e o rádio têm 18 px. A chave tem trilho de 34 × 20 px e botão de 16 px. A linha
+do rótulo é acionável. O teclado usa Espaço para alternar a caixa e a chave e mantém o
+anel visível. O estado desabilitado distingue o controle sem apagar a marca ou a posição.
+
+O selo tem 12 px em peso 500, altura mínima de 22 px e ponto de 6 px com a cor do texto.
+O estado fica escrito no selo. Os quatro tons são ativo, aguardando, atenção e neutro.
+
 ### Estados e movimento
 
-A carga preserva a moldura e indica a região. O vazio fica dentro do painel, com frase e
-próximo passo. O erro indica causa e recuperação. Apresente zero quando a fonte confirmar
+A carga preserva a moldura e indica a região. O vazio fica dentro do painel, centralizado
+e sem moldura, com uma frase e próximo passo. O erro usa faixa compacta com ícone, causa e
+recuperação. Apresente zero quando a fonte confirmar
 esse valor e identifique explicitamente a indisponibilidade.
 
 Os tokens de movimento são 160 ms para controle, 180 ms para troca e 240 ms para contexto.

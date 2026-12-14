@@ -32,7 +32,7 @@ export const CLASSES_FAIXA = juntar(
 
 export const CLASSES_ABA = juntar(
   'inline-flex flex-none items-center whitespace-nowrap',
-  'min-h-10 min-w-11 px-0 py-2 pointer-coarse:min-h-alvo-toque',
+  'min-h-alvo-toque min-w-11 px-0 py-2 ponteiro-fino-amplo:min-h-10',
   'cursor-pointer rounded-none border-0 border-b-2 border-transparent bg-transparent',
   'font-sans text-(length:--text-controle) leading-(--text-controle--line-height) font-normal text-left text-texto-suave',
   'transition-colors duration-(--mov-estado) ease-entrada motion-reduce:transition-none',

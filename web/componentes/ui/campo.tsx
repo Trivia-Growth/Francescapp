@@ -23,15 +23,15 @@ const estiloCampo = cva(
     'font-sans text-corpo placeholder:text-sistema-exemplo-campo! placeholder:italic',
     'disabled:bg-sistema-fundo-desabilitado disabled:text-sistema-desabilitado',
     'disabled:placeholder:text-sistema-texto-secundario!',
-    'focus-visible:border-sistema-foco focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-sistema-foco',
-    'aria-invalid:border-sistema-erro aria-invalid:focus-visible:border-sistema-erro',
+    'focus-visible:outline-3 focus-visible:outline-offset-(--recuo-foco) focus-visible:outline-sistema-foco',
+    'aria-invalid:border-sistema-erro',
   ],
   {
     variants: {
       invalido: { true: 'border-sistema-erro', false: 'border-sistema-contorno' },
       forma: {
-        linha: 'min-h-(--controle-fino) pointer-coarse:min-h-alvo-toque',
-        area: 'min-h-[84px] field-sizing-content resize-y',
+        linha: 'min-h-alvo-toque ponteiro-fino-amplo:min-h-(--controle-fino)',
+        area: 'min-h-[120px] supports-[field-sizing:content]:min-h-[84px] supports-[field-sizing:content]:field-sizing-content resize-y',
       },
     },
     defaultVariants: { forma: 'linha' },
@@ -48,7 +48,7 @@ export function classesCampo(invalido = false, className?: string): string {
   return juntar(estiloCampo({ invalido }), className);
 }
 
-/** A área começa com 84 px e cresce na vertical. */
+/** A área cresce com o texto quando suportado e mantém espaço para quatro linhas no fallback. */
 export function classesAreaTexto(invalido = false, className?: string): string {
   return juntar(estiloCampo({ invalido, forma: 'area' }), className);
 }
@@ -173,6 +173,7 @@ export function Campo({
       <input
         id={id}
         type={tipo}
+        aria-required={marcaRotulo === 'obrigatório' || undefined}
         aria-describedby={descritores(id, dica)}
         aria-invalid={erro ? true : undefined}
         className={classesCampo(Boolean(erro), className)}
