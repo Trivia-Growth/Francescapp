@@ -237,6 +237,7 @@ it('anuncia a confirmação da releitura no mesmo elemento quando a resposta da 
   const listar = vi
     .fn<() => Promise<ReturnType<typeof pessoa>[]>>()
     .mockResolvedValueOnce([pessoa()])
+    .mockRejectedValueOnce(new FalhaApi('falha_conexao', 0))
     .mockReturnValueOnce(releitura.promise);
   const gravar = vi.fn(async () => {
     throw new FalhaApi('falha_conexao', 0);
@@ -251,6 +252,9 @@ it('anuncia a confirmação da releitura no mesmo elemento quando a resposta da 
 
     fireEvent.click(chave);
     fireEvent.click(await screen.findByRole('button', { name: 'Permitir aprovação' }));
+    await screen.findByText('Não foi possível confirmar.');
+    expect(screen.queryByText('Conferindo…')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Conferir situação' }));
     await screen.findByText('Conferindo…');
     expect(chave.checked).toBe(false);
     expect(regiao?.textContent).toBe('Conferindo…');

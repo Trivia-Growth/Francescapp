@@ -27,7 +27,8 @@ As fatias 0 e 1 entraram na main pelos PRs #350 (`8c469b75`) e #354 (`b472af09`)
 ## Próximo passo
 
 - A revisão Opus da 4A em `e7578124` aprovou regras e idempotência e pediu cinco ajustes de interface. A resposta da revisão mantém a região viva, concilia resultado incerto com a leitura existente, corrige a ajuda para marcas sem efeito, deixa uma confirmação do pedido atual e recupera o foco ao encerrar acesso familiar.
-- Refazer as focais e a régua no delta da revisão. Depois, selo, prova conectada de Dar acesso, ativação e CI.
+- Em `91c42c25`, as seis focais Playwright e as 98 cenas da régua passaram. A conferência aprovou o código e encontrou a prova indireta de Crise ainda ligada ao formulário antigo. O delta adapta o teste, distingue a releitura em curso da espera e alinha a coluna de chaves a 1440 px.
+- Refazer as focais, a régua e o selo após a reconferência. Depois, prova conectada de Dar acesso, ativação e CI.
 
 ## Bloqueadores
 
@@ -46,4 +47,4 @@ As fatias 0 e 1 entraram na main pelos PRs #350 (`8c469b75`) e #354 (`b472af09`)
 
 ## Pendente de confirmação do solicitante
 
-- Conferência do delta dos cinco achados da revisão Opus antes da ativação da fatia 4A.
+- Conferência do delta final da fatia 4A, limitada à prova de Crise, à mensagem de espera e ao alinhamento das chaves.

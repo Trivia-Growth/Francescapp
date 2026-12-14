@@ -140,8 +140,10 @@ export function PermissaoAdministrativa({
     corMensagem = 'text-sistema-acao';
   } else if (salvando) {
     mensagem = 'Salvando…';
-  } else if (retorno?.fase === 'conferindo' || retorno?.fase === 'incerto') {
+  } else if (retorno?.fase === 'conferindo') {
     mensagem = 'Conferindo…';
+  } else if (retorno?.fase === 'incerto') {
+    mensagem = 'Não foi possível confirmar.';
   } else if (retorno?.fase === 'nao-salvo') {
     mensagem = 'Não foi salvo. Tente de novo.';
     corMensagem = 'text-sistema-erro';

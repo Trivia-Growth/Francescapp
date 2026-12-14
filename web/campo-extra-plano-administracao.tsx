@@ -161,9 +161,11 @@ export function TelaAdministracaoPlano({
       : salvo
         ? 'Salvo'
         : tentativaAprovador
-          ? !catalogo.ocupado && tentativaAprovador.consultada
-            ? 'Não foi salvo. Tente de novo.'
-            : 'Conferindo…'
+          ? catalogo.ocupado
+            ? 'Conferindo…'
+            : tentativaAprovador.consultada
+              ? 'Não foi salvo. Tente de novo.'
+              : 'Não foi possível confirmar.'
           : '';
 
   if (catalogo.perdido) return null;
@@ -397,7 +399,7 @@ export function TelaAdministracaoPlano({
                     return (
                       <li
                         key={aprovador.usuario_id}
-                        className="grid min-w-0 items-center gap-x-6 gap-y-2 border-t border-borda px-sistema-4 py-sistema-3 first:border-t-0 sm:grid-cols-[minmax(0,1fr)_minmax(13rem,auto)]"
+                        className="grid min-w-0 items-center gap-x-6 gap-y-2 border-t border-borda px-sistema-4 py-sistema-3 first:border-t-0 sm:grid-cols-[minmax(0,1fr)_minmax(13rem,auto)] lateral:grid-cols-[minmax(0,1fr)_18rem]"
                       >
                         {pessoa?.nome ? (
                           // Nome em cima; e-mail e perfil embaixo, secundários.

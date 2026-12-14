@@ -1,5 +1,6 @@
+import { writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import { createServer, type ViteDevServer } from 'vite';
 import { envelope, id } from '../../web/fixtures/comum.js';
 import { aprovadoresPlano } from '../../web/fixtures/administracao.js';
@@ -29,6 +30,21 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   await servidor?.close();
 });
+
+async function conferirColunaDeChaves(chaves: Locator, nome: string) {
+  const medidas = await chaves.evaluateAll((controles) =>
+    controles.map((controle) => ({
+      rotulo: controle.closest('label')?.getBoundingClientRect().left,
+      chave: controle.nextElementSibling?.getBoundingClientRect().right,
+    })),
+  );
+  expect(medidas.length).toBeGreaterThan(1);
+  expect(medidas[0]?.rotulo).toBeGreaterThan(0);
+  expect(medidas[0]?.chave).toBeGreaterThan(0);
+  for (const medida of medidas) expect(medida).toEqual(medidas[0]);
+  if (capturas)
+    await writeFile(join(capturas, `coluna-${nome}-1440.json`), JSON.stringify(medidas, null, 2));
+}
 
 async function preparar(page: Page) {
   await page.addInitScript((sid) => {
@@ -94,6 +110,7 @@ for (const [largura, toque] of [
       await expect(aviso).toHaveAttribute('aria-live', 'polite');
       await expect(aviso).not.toHaveCSS('display', 'none');
       await expect(aviso).toBeEmpty();
+      if (!toque) await conferirColunaDeChaves(page.getByRole('switch'), 'financeiro');
       if (toque)
         expect((await chave.locator('xpath=..').boundingBox())?.height).toBeGreaterThanOrEqual(44);
       if (capturas)
@@ -146,6 +163,7 @@ for (const [largura, toque] of [
       await conferirAxe(page, `Permissão de financeiro · ${largura} px`);
       await page.goto(`${origem}/#administracao/plano-de-crise`);
       await expect(page.getByRole('switch').first()).toBeVisible({ timeout: 10_000 });
+      if (!toque) await conferirColunaDeChaves(page.getByRole('switch'), 'crise');
       if (capturas)
         await page.screenshot({
           path: join(capturas, `quem-aprova-crise-${largura}.png`),
@@ -159,9 +177,12 @@ for (const [largura, toque] of [
       if (!alvo) throw new Error('Aprovador fictício ausente.');
       let aprovador = alvo;
       const pedidos: unknown[] = [];
+      const liberarConsulta = Promise.withResolvers<void>();
       await page.route(`${origem}/api/admin/aprovador-plano`, async (rota) => {
-        if (rota.request().method() === 'GET')
+        if (rota.request().method() === 'GET') {
+          if (toque && pedidos.length > 0) await liberarConsulta.promise;
           return rota.fulfill({ json: envelope([aprovador, ...aprovadoresPlano.slice(1)]) });
+        }
         pedidos.push(rota.request().postDataJSON());
         aprovador = { ...aprovador, ativo: false, versao: aprovador.versao + 1 };
         if (toque) return rota.abort('failed');
@@ -179,8 +200,10 @@ for (const [largura, toque] of [
         });
 
       await page.getByRole('tab', { name: /Aprovadores/ }).click();
-      const chave = page.getByRole('list', { name: 'Aprovadores' }).getByRole('switch').first();
+      const chaves = page.getByRole('list', { name: 'Aprovadores' }).getByRole('switch');
+      const chave = chaves.first();
       await expect(chave).toBeChecked();
+      if (!toque) await conferirColunaDeChaves(chaves, 'aprovadores');
       const aviso = chave.locator('xpath=../..').getByRole('status');
       await expect(aviso).toHaveAttribute('aria-live', 'polite');
       await expect(aviso).not.toHaveCSS('display', 'none');
@@ -198,9 +221,14 @@ for (const [largura, toque] of [
       expect(pedidos).toHaveLength(0);
       await dialogo.getByRole('button', { name: 'Retirar permissão' }).press('Enter');
       if (toque) {
-        await expect(aviso).toHaveText('Conferindo…');
+        await expect(aviso).toHaveText('Não foi possível confirmar.');
         await expect(chave).toBeChecked();
-        await page.getByRole('button', { name: 'Atualizar', exact: true }).click();
+        try {
+          await page.getByRole('button', { name: 'Atualizar', exact: true }).click();
+          await expect(aviso).toHaveText('Conferindo…');
+        } finally {
+          liberarConsulta.resolve();
+        }
       }
       await expect(chave).not.toBeChecked();
       await expect(aviso).toHaveText('Salvo');

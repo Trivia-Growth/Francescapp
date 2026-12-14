@@ -56,8 +56,8 @@ Na fase Inicial, as telas administrativas SHALL apresentar o nome cadastrado aci
 #### Scenario: Resultado incerto ou alteração recusada
 
 - **WHEN** uma gravação confirmada falha ou tem resposta incerta
-- **THEN** a chave volta ao último valor confirmado e a interface anuncia o motivo da recusa ou “Conferindo…” para resultado incerto
-- **AND** quando a leitura do servidor confirma o valor desejado a região viva anuncia “Salvo”; quando confirma o anterior anuncia “Não foi salvo. Tente de novo.”
+- **THEN** a chave volta ao último valor confirmado e a interface anuncia o motivo da recusa ou, se o resultado é incerto, “Conferindo…” enquanto relê e “Não foi possível confirmar.” enquanto aguarda uma nova consulta
+- **AND** quando a leitura do servidor confirma o valor desejado a região viva anuncia “Salvo” e, quando confirma o anterior, anuncia “Não foi salvo. Tente de novo.”
 - **AND** uma falha de rede conserva a escolha para repetição explícita com a mesma chave e versão da operação
 - **AND** um envio concorrente é bloqueado e confirmações novas, mudanças opostas e pessoas diferentes usam chaves distintas
 

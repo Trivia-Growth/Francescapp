@@ -129,7 +129,7 @@ function LinhaConcessao({
   // Continua possível revogar a marca existente mesmo para uma conta sem acesso ativo.
   const podeMarcar = item.estado === 'vinculada' && item.perfil === 'profissional';
   return (
-    <li className="grid min-w-0 items-start gap-x-6 gap-y-2 border-t border-borda px-sistema-4 py-sistema-3 first:border-t-0 sm:grid-cols-[minmax(0,1fr)_minmax(13rem,auto)]">
+    <li className="grid min-w-0 items-start gap-x-6 gap-y-2 border-t border-borda px-sistema-4 py-sistema-3 first:border-t-0 sm:grid-cols-[minmax(0,1fr)_minmax(13rem,auto)] lateral:grid-cols-[minmax(0,1fr)_18rem]">
       <div className="min-w-0">
         {item.nome ? <p className="m-0 wrap-anywhere text-item font-medium">{item.nome}</p> : null}
         <p className="m-0 wrap-anywhere text-meta text-texto-suave">{item.email}</p>
