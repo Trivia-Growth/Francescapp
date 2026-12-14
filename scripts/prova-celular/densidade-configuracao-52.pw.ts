@@ -5,6 +5,7 @@ import { configuracaoSistema } from '../../web/fixtures/administracao.js';
 import { envelope } from '../../web/fixtures/comum.js';
 import { responder } from '../../web/fixtures/despachante.js';
 import { pacientes, sessaoAdministrador } from '../../web/fixtures/sessao.js';
+import { simularSemFieldSizing } from './area-texto-sem-field-sizing.js';
 
 const capturas = process.env.CAPTURAS_DENSIDADE_52;
 const caso = pacientes.itens[0];
@@ -153,21 +154,28 @@ async function limitesDeFoco(alvo: Locator) {
   });
 }
 
+const testeDeToque = test.extend({ hasTouch: true });
+
 for (const largura of [390, 1440]) {
-  test(`casca, Configuração e continuidade da Ficha em ${largura} px`, async ({ page }) => {
+  const toque = largura === 390;
+  const provar = toque ? testeDeToque : test;
+  provar(`casca, Configuração e continuidade da Ficha em ${largura} px`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: largura === 390 ? 844 : 900 });
     await page.goto('/web/index.html#administracao/configuracao');
     const linha = page.locator('.configuracao-ajuste').filter({ hasText: roteiro });
     const campo = linha.getByRole('textbox', { name: roteiro });
     await expect(campo).toBeVisible();
-    await expect.poll(async () => (await medir(campo)).height).toBeGreaterThanOrEqual(120);
-    await expect(campo).toHaveCSS('font-size', '14px');
+    await expect.poll(async () => (await medir(campo)).height).toBeGreaterThanOrEqual(84);
+    expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(toque);
+    await expect(campo).toHaveCSS('font-size', toque ? '16px' : '14px');
     await expect(campo).toHaveCSS('font-weight', '400');
     await expect(campo).toHaveCSS('resize', 'vertical');
     await page.evaluate(() => document.fonts.ready);
     await caber(page);
     const botao = linha.getByRole('button', { name: 'Salvar', exact: true });
-    await expect.poll(async () => (await medir(botao)).height).toBeGreaterThanOrEqual(44);
+    await expect
+      .poll(async () => (await medir(botao)).height)
+      .toBeGreaterThanOrEqual(toque ? 44 : 38);
     const marca = page.locator('.casca-assinatura:visible').first();
     await expect(marca).toBeVisible();
     await expect
@@ -209,17 +217,19 @@ for (const largura of [390, 1440]) {
       );
       await page.screenshot({ path: join(capturas, `configuracao-${largura}.png`) });
       await campo.evaluate((elemento) => elemento.scrollIntoView({ block: 'center' }));
-      await page.screenshot({ path: join(capturas, `roteiro-14-${largura}.png`) });
-      // A/B no mesmo campo e com o mesmo conteúdo, usando o token anterior como referência.
-      await campo.evaluate((elemento: HTMLElement) => {
-        elemento.style.fontSize = 'var(--text-corpo)';
-      });
-      await expect(campo).toHaveCSS('font-size', '16px');
-      await page.screenshot({ path: join(capturas, `roteiro-16-${largura}.png`) });
-      await campo.evaluate((elemento: HTMLElement) => {
-        elemento.style.removeProperty('font-size');
-        window.scrollTo(0, 0);
-      });
+      await page.screenshot({ path: join(capturas, `roteiro-${toque ? 16 : 14}-${largura}.png`) });
+      if (!toque) {
+        // A/B do campo com mouse. Em toque, 16 px é a medida mínima.
+        await campo.evaluate((elemento: HTMLElement) => {
+          elemento.style.fontSize = '1rem';
+        });
+        await expect(campo).toHaveCSS('font-size', '16px');
+        await page.screenshot({ path: join(capturas, `roteiro-16-${largura}.png`) });
+        await campo.evaluate((elemento: HTMLElement) => {
+          elemento.style.removeProperty('font-size');
+          window.scrollTo(0, 0);
+        });
+      }
     }
 
     await page.goto('/web/index.html#carteira');
@@ -251,6 +261,9 @@ for (const largura of [390, 1440]) {
 
     await page.goto('/web/index.html#administracao/configuracao');
     await expect(campo).toBeVisible();
+    await campo.focus();
+    await expect(campo).toBeFocused();
+    await expect(campo).toHaveCSS('outline-style', 'solid');
     await page.keyboard.press('Tab');
     await campo.press('Tab');
     await botao.focus();
@@ -343,7 +356,7 @@ test.describe('roteiro em tela de toque', () => {
     expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
     await expect(campo).toHaveCSS('font-size', '16px');
     await expect(campo).toHaveCSS('font-weight', '400');
-    await expect.poll(async () => (await medir(campo)).height).toBeGreaterThanOrEqual(120);
+    await expect.poll(async () => (await medir(campo)).height).toBeGreaterThanOrEqual(84);
     const linhaLonga = `Identificação e contexto :: ${'Descrição fictícia com detalhes de rotina e rede de apoio. '.repeat(9)}`;
     await campo.fill(linhaLonga);
     await expect(campo).toHaveValue(linhaLonga);
@@ -351,5 +364,53 @@ test.describe('roteiro em tela de toque', () => {
       true,
     );
     await caber(page);
+  });
+
+  test('Turnos do dia a 390 px exibe o exemplo e cresce com cada linha digitada', async ({
+    page,
+  }) => {
+    await page.goto('/web/index.html#administracao/configuracao');
+    const campo = page.getByRole('textbox', { name: 'Turnos do dia' });
+    await expect(campo).toHaveCSS('font-size', '16px');
+    await expect(campo).toHaveCSS('min-height', '84px');
+    const linha = campo.locator('xpath=ancestor::form');
+    await campo.fill('');
+    await expect(campo).toHaveAttribute('placeholder', 'Uma opção por linha');
+    expect(await campo.evaluate((no) => getComputedStyle(no, '::placeholder').fontStyle)).toBe(
+      'italic',
+    );
+    if (capturas) await linha.screenshot({ path: join(capturas, 'turnos-exemplo-390.png') });
+    await campo.fill('Manhã\nTarde\nNoite\nEquipe de apoio\nPlantão');
+    await expect(campo).toHaveValue('Manhã\nTarde\nNoite\nEquipe de apoio\nPlantão');
+    expect((await medir(campo)).height).toBeGreaterThan(84);
+    expect(await campo.evaluate((no) => no.scrollHeight)).toBeLessThanOrEqual(
+      await campo.evaluate((no) => no.clientHeight),
+    );
+    if (capturas) await linha.screenshot({ path: join(capturas, 'turnos-digitado-390.png') });
+  });
+
+  test('Turnos do dia a 390 px cresce também sem field-sizing', async ({ page }) => {
+    await simularSemFieldSizing(page);
+    await page.goto('/web/index.html#administracao/configuracao');
+    const campo = page.getByRole('textbox', { name: 'Turnos do dia' });
+    await expect(campo).toHaveCSS('field-sizing', 'fixed');
+    await expect(campo).toHaveCSS('font-size', '16px');
+    await campo.fill('');
+    const alturaVazia = (await medir(campo)).height;
+    const linhas = 'Manhã\nTarde\nNoite\nEquipe de apoio\nPlantão\nRetaguarda\nRevisão';
+    await campo.fill(linhas);
+    await expect(campo).toHaveValue(linhas);
+    expect((await medir(campo)).height).toBeGreaterThan(alturaVazia);
+    expect(await campo.evaluate((no) => no.scrollHeight <= no.clientHeight)).toBe(true);
+    if (capturas) {
+      await campo.locator('xpath=ancestor::form').screenshot({
+        path: join(capturas, 'turnos-digitado-sem-field-sizing-390.png'),
+      });
+    }
+    await campo.fill('');
+    expect((await medir(campo)).height).toBe(84);
+    expect(alturaVazia).toBe(84);
+    await expect(campo).toBeFocused();
+    await expect(campo).toHaveCSS('outline-style', 'solid');
   });
 });

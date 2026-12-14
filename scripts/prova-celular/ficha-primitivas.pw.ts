@@ -242,16 +242,36 @@ async function conferirLarguraDaMarca(marca: Locator) {
     await document.fonts.ready;
     const texto = document.createRange();
     texto.selectNodeContents(no);
-    const { paddingInlineStart, paddingInlineEnd } = getComputedStyle(no);
+    const {
+      paddingInlineStart,
+      paddingInlineEnd,
+      borderInlineStartWidth,
+      borderInlineEndWidth,
+      columnGap,
+    } = getComputedStyle(no);
+    const ponto = getComputedStyle(no, '::before');
+    const caixa = no.getBoundingClientRect();
+    const celula = no.parentElement?.getBoundingClientRect();
     return {
-      marca: no.getBoundingClientRect().width,
+      marca: caixa.width,
       interna:
         texto.getBoundingClientRect().width +
         Number.parseFloat(paddingInlineStart) +
-        Number.parseFloat(paddingInlineEnd),
+        Number.parseFloat(paddingInlineEnd) +
+        Number.parseFloat(borderInlineStartWidth) +
+        Number.parseFloat(borderInlineEndWidth) +
+        Number.parseFloat(columnGap) +
+        Number.parseFloat(ponto.width),
+      linhas: new Set([...texto.getClientRects()].map(({ top }) => top)).size,
+      cabeNaCelula: !!celula && caixa.left >= celula.left && caixa.right <= celula.right,
     };
   });
-  expect(medidas.marca, 'marca ajustada ao texto e ao recuo').toBeCloseTo(medidas.interna, 0);
+  expect(medidas.marca, 'marca ajustada ao texto, ponto, intervalo e bordas').toBeCloseTo(
+    medidas.interna,
+    0,
+  );
+  expect(medidas.linhas, 'o texto do selo cabe em uma linha').toBe(1);
+  expect(medidas.cabeNaCelula, 'o selo inteiro cabe na célula').toBe(true);
 }
 
 for (const largura of [320, 1440]) {
