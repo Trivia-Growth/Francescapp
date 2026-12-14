@@ -33,3 +33,11 @@ Na fase Inicial, a interface SHALL oferecer os oito papéis tipográficos docume
 
 - **WHEN** um componente base mostra situação, erro, vazio ou opção desmarcada
 - **THEN** texto, forma e nome acessível identificam o estado, com contraste e preferência por movimento reduzido preservados
+
+
+#### Scenario: Casca e índice administrativo preservam a identificação e os alvos
+
+- **WHEN** a pessoa usa o menu global ou o índice de Administração
+- **THEN** os itens apresentam no mínimo 44 px em tela estreita ou com ponteiro grosseiro
+- **AND** em tela a partir de 64 rem com ponteiro fino, o menu global e o índice amplo usam respectivamente 40 e 34 px
+- **AND** peso, filete e fundo distinguem o destino ativo, e o foco de teclado permanece visível
