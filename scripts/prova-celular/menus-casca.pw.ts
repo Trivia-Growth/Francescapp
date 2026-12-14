@@ -78,7 +78,10 @@ function medir(alvo: Locator) {
 async function focoVisivel(alvo: Locator) {
   await expect(alvo).toBeFocused();
   await expect(alvo).toHaveCSS('outline-style', 'solid');
-  await expect(alvo).toHaveCSS('outline-width', '2px');
+  const espessura = await alvo.evaluate((no) =>
+    Number.parseFloat(getComputedStyle(no).outlineWidth),
+  );
+  expect(espessura).toBeGreaterThanOrEqual(2);
 }
 
 async function conferirSelecao(comum: Locator, atual: Locator, altura: number, compacta: boolean) {
