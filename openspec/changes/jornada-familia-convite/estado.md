@@ -2,6 +2,16 @@
 
 **Atualizado em:** 13/12/2026. **Item:** LittleDev #59, primeira fatia. **Base:** `5311347d9ef51fa2e9e3f728a0a60b0df00893bf`. **Branch:** `codex/jornada-familia-convite-59`, worktree exclusiva `/home/lucas/worktrees/jornada-familia-convite-59` no host `lucas-trivia-dev`.
 
+## Retomada após a verificação integral do draft #348
+
+O draft `0043ee1b` sobre `10cc7147` passou na prova conectada GoTrue/Mailpit/Chromium em 390 e 1440 px, incluindo entrada após reenvio na mesma conta, GET 200 do caso correto e vínculo único. A releitura desse delta foi aprovada. Em uma rodada separada no mesmo SHA, `verificar:pr` saiu 1 sem selo com 2.644 testes Vitest aprovados, oito falhas e 29 pulos. Playwright passou 343 cenários, com 14 pulos auxiliares de captura/revisão visual. O typecheck Deno, o banco afetado (1/1) e o ensaio de 120 arquivos sobre a referência restaurada passaram.
+
+Os dois arquivos Vitest afetados reproduziram as oito falhas. Os dublês esperavam um objeto `URL` e registravam `pathname` indefinido ao receber o caminho relativo da sondagem do convite. O ajuste local resolve ambos os formatos e responde à sondagem com o 503 do gate fechado. O reteste passou 24/24, preservando as asserções de cadastro e a revogação da sessão. `verificar:rapido` e a validação estrita do OpenSpec passaram.
+
+O log integral também traz um TAP de `scripts/executar-servico-teste.test.mjs` que parou antes de criar o cluster, com `initdb: undefined` e status nulo. A leitura do teste confirmou que ele prevê os binários do wrapper `scripts/local/pg.sh`. Esse subteste fica pendente de execução em janela própria sob `ffcm-banco`.
+
+O delta fica local para releitura. A verificação integral e o selo ficam pendentes de novo repasse após o alinhamento com a main. Os logs da rodada integral, da prova conectada e dos focais estão em `test-results/item-59/`.
+
 ## Checkpoint e evidência
 
 1.1. As duas provas existentes passaram sob `ffcm-banco`, com imagem PostgreSQL de produção sem rede e clusters descartáveis. `scripts/testar-convite-familiar-local.sh` cobre pré-autorização, ativação sem provisionamento, reenvio e recusa. `scripts/testar-jornada-familiar-local.sh` cobre admissão, vínculo, carteira, caso alheio, sessão inválida, revogação e grants. O log local está em `test-results/item-59/recorte-reaproveitavel-sql.log`. Auth, Vault e atestado usam fixtures nessas provas. A saída zero ainda não demonstra conexão HTTP, caixa local ou recebimento externo.
