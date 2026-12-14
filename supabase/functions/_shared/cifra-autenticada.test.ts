@@ -424,6 +424,54 @@ describe('AAD do cadastro e relato no Portal', () => {
     ).rejects.toThrow();
   });
 
+  it('abre os dois vetores fixos do Portal com UUIDs em qualquer caixa', async () => {
+    const cifra = criarCifraParaTeste();
+    // Vetores gerados após fixar a canonicalização dos UUIDs em minúsculas.
+    const ids = {
+      paciente_id: 'a0000000-0000-4000-8000-000000000001',
+      autor_id: 'b0000000-0000-4000-8000-000000000002',
+      vinculo_id: 'c0000000-0000-4000-8000-000000000003',
+      registro_id: 'd0000000-0000-4000-8000-000000000004',
+    };
+    const maiusculos = {
+      paciente_id: ids.paciente_id.toUpperCase(),
+      autor_id: ids.autor_id.toUpperCase(),
+      vinculo_id: ids.vinculo_id.toUpperCase(),
+      registro_id: ids.registro_id.toUpperCase(),
+    };
+    const vetores = [
+      {
+        aad: { ...rascunho, ...ids, versao: 2 },
+        envelope: {
+          formato: 1,
+          key_id: 'pii-v2',
+          nonce: 'ccMh_9z7Tzkrd0Sb',
+          ciphertext: 'A8ti72u_qn37lo0JDzFzYst5MbjVbqA',
+          tag: 'bgDINbEXj7qIbWqCXLKheQ',
+        },
+        texto: '[TESTE] Vetor rascunho.',
+      },
+      {
+        aad: { ...original, ...ids, rascunho_versao: 2 },
+        envelope: {
+          formato: 1,
+          key_id: 'pii-v2',
+          nonce: 'RLtCA_60RyV-HvXN',
+          ciphertext: 'FVITBRFJQ6kcSwJjlb_JvBHrmLUdD3k',
+          tag: 'FxzvgfKE455aW3ThQsMZ_Q',
+        },
+        texto: '[TESTE] Vetor original.',
+      },
+    ] as const;
+    for (const vetor of vetores) {
+      await expect(cifra.decifrar(vetor.envelope, vetor.aad)).resolves.toBe(vetor.texto);
+      const caixaAlta = { ...vetor.aad, ...maiusculos };
+      await expect(cifra.decifrar(vetor.envelope, caixaAlta)).resolves.toBe(vetor.texto);
+      const recente = await cifra.cifrar(vetor.texto, caixaAlta);
+      await expect(cifra.decifrar(recente, vetor.aad)).resolves.toBe(vetor.texto);
+    }
+  });
+
   it('ordena as chaves e valida estritamente o contrato comum e a entrada da cifra', async () => {
     const cifra = cifraLocal();
     for (const metadados of [rascunho, original]) {

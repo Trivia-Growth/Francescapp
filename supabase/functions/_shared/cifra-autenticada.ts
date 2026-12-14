@@ -533,10 +533,10 @@ function aadCanonico(aad: AadCifra): Uint8Array {
     return codificador.encode(
       JSON.stringify({
         tabela: dados.tabela,
-        paciente_id: dados.paciente_id,
-        autor_id: dados.autor_id,
-        vinculo_id: dados.vinculo_id,
-        registro_id: dados.registro_id,
+        paciente_id: dados.paciente_id.toLowerCase(),
+        autor_id: dados.autor_id.toLowerCase(),
+        vinculo_id: dados.vinculo_id.toLowerCase(),
+        registro_id: dados.registro_id.toLowerCase(),
         versao: dados.versao,
         ...(dados.tabela === 'cadastro.cadastro_relato_portal_original'
           ? { rascunho_versao: dados.rascunho_versao }

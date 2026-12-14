@@ -8,4 +8,6 @@
 
 **Evidências locais.** Vitest focal sob semáforo em Node 22.23.5, 30/30 nos dois arquivos. AES-GCM local com chave fictícia efêmera provou separação por domínio e campo, validação estrita e ida e volta do texto de 1.000 unidades UTF-16 até o original. Os vetores antigos de e-mail, motivo, nome da concessão (#355) e pré-anamnese por link abriram com os AAD existentes. Typecheck focal sob semáforo, Biome, OpenSpec estrito e `git diff --check` passaram. A migration continua idêntica à de `033e838e`.
 
-**Próximo passo.** Revisão independente em Opus do recorte A9 antes de registrar rotas e integrar Portal e painel. Ainda faltam a prova conectada da cifra com o cofre da bancada, HTTP, política de retenção de produção e revisão da integração. A flag continua inativa.
+**N1/N2 do parecer A9.** Apenas os dois domínios do Portal normalizam os quatro UUIDs para minúsculas antes da serialização. Fixados dois vetores com a chave fictícia da fixture, gerados após essa decisão. Vitest focal em Node 22.23.5 sob semáforo passou 31/31, com os seis vetores fixos (quatro legados e dois novos), cifra/abertura cruzando caixa, campos e UTF-16. Biome dos dois arquivos alterados passou.
+
+**Próximo passo.** Compor roteamento local, Portal e leitura clínica por referência com a entrada inativa. Ainda faltam a prova conectada da cifra com o cofre da bancada, HTTP, política de retenção de produção e revisão da integração.
