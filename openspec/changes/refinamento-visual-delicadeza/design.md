@@ -30,6 +30,12 @@ O diálogo preserva foco inicial, retorno de foco e as regras de fechamento. No 
 
 Na fatia 3, o menu global usa 40 px e o índice amplo de Administração usa 34 px a partir de 64 rem com ponteiro fino. Os demais recortes mantêm no mínimo 44 px. A seleção combina fundo, filete e peso 500. O cabeçalho administrativo usa o papel editorial do título e limita a linha de apoio a 62 caracteres aproximados. A barra mantém a digitação em 16 px no toque. As migalhas recebem o separador tipográfico e conservam a semântica existente. Os selos de Equipe usam a escala de 12 px/500, com os quatro tons do componente.
 
+### Confirmação e gravação na fatia 4A
+
+O diálogo descreve a consequência e identifica a pessoa pelo nome cadastrado, ou pelo e-mail quando falta nome. Cancelar e Esc devolvem o foco. As chaves só antecipam a mudança depois de confirmar. A resposta do serviço confirma a versão e o valor. Em erro, o controle volta ao último valor confirmado. Durante a releitura, a região anuncia “Conferindo…”. Enquanto espera uma ação da pessoa para conferir de novo, mostra “Não foi possível confirmar.”. Depois da releitura, anuncia “Salvo” se o servidor já mostra o valor desejado ou “Não foi salvo. Tente de novo.” se mostra o anterior. Uma repetição conserva o identificador da operação e a versão esperada. Uma nova confirmação gera outra chave. A região de estado permanece acessível quando está vazia e recebe o texto do anúncio quando a situação muda.
+
+A fronteira de confiança continua no servidor: leitura e gravação usam as mesmas sessões, contratos, verificações de autorização e de versão. A chave de idempotência de uma confirmação permanece em memória e fica vinculada àquela pessoa, versão e escolha. Dois cliques ou teclas durante um envio não iniciam outra gravação. A revisão e as provas têm casos de aceitação, recusa, sessão inválida, perda de resposta e conflito de versão. Dar acesso tem uma confirmação para o pedido atual, com o nome e os efeitos previstos. As barreiras para recuperar uma operação anterior continuam sendo decisões separadas. Encerrar acesso conserva a validação de motivo, anuncia o encerramento e devolve o foco ao título da lista quando o botão da linha desaparece.
+
 ## Risks / Trade-offs
 
 - A cascata inclui folhas de tela não estratificadas. Medir os valores computados e registrar sobrescritas para as fatias específicas.

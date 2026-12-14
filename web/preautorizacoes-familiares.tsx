@@ -31,6 +31,7 @@ import type {
 import { exigeNovoAcesso, FalhaApi } from './api.js';
 import { Botao } from './componentes/ui/botao.js';
 import { Campo } from './componentes/ui/campo.js';
+import { Dialogo } from './componentes/ui/dialogo.js';
 import { Esqueleto } from './componentes/ui/esqueleto.js';
 import { MarcaEstado } from './componentes/ui/marca-estado.js';
 import './estilos/tema.css';
@@ -85,7 +86,17 @@ function ItemAcessoFamilia({
   desabilitado: boolean;
   aoCancelar: (formulario: HTMLFormElement, item: Preautorizacao) => void;
 }) {
+  const [confirmando, definirConfirmando] = useState(false);
+  const [motivo, definirMotivo] = useState('');
+  const [erroMotivo, definirErroMotivo] = useState('');
+  const campoMotivo = useRef<HTMLInputElement>(null);
+  const desistir = () => {
+    definirConfirmando(false);
+    definirMotivo('');
+    definirErroMotivo('');
+  };
   const encerrado = item.acesso_revogado_em !== null;
+  const podeEncerrar = !encerrado && Boolean(item.acesso_preautorizado_id);
   const quando = formatarData(item.acesso_autorizado_em ?? item.criado_em);
   /* A marca mostra o estado final do acesso. O estado do convite é outro campo: no
      acesso encerrado ele vai para o texto, como na versão anterior. */
@@ -106,30 +117,64 @@ function ItemAcessoFamilia({
           <p className="m-0 max-w-texto text-corpo text-sistema-texto-secundario">{descricao}</p>
         ) : null}
       </div>
-      {!encerrado && item.acesso_preautorizado_id ? (
+      {podeEncerrar ? (
+        <Botao
+          peso="discreto"
+          className="m-0 justify-self-start"
+          disabled={desabilitado}
+          aoAtivar={() => definirConfirmando(true)}
+        >
+          Encerrar acesso…
+        </Botao>
+      ) : null}
+      <Dialogo
+        aberto={podeEncerrar && confirmando}
+        aoFechar={desistir}
+        titulo="Encerrar o acesso da família?"
+        descricao="Esta autorização deixará de dar acesso ao caso."
+        medida="decisao"
+      >
         <Formulario
-          aoEnviar={(formulario) => aoCancelar(formulario, item)}
+          aoEnviar={(formulario) => {
+            if (!valorDe(formulario, `motivo-${item.convite_id}`).trim()) {
+              definirErroMotivo('Informe o motivo para encerrar o acesso.');
+              campoMotivo.current?.focus();
+              return;
+            }
+            aoCancelar(formulario, item);
+            definirConfirmando(false);
+          }}
           noValidate
-          className="m-0 grid min-w-0 max-w-none gap-sistema-3 rounded-none bg-transparent p-0"
+          className="m-0 grid min-w-0 max-w-none gap-sistema-3 rounded-none border-0 bg-transparent p-0"
         >
           <fieldset disabled={desabilitado} className="m-0 grid min-w-0 gap-sistema-3 border-0 p-0">
             <Campo
               id={`preautorizacoes-motivo-${item.convite_id}`}
               name={`motivo-${item.convite_id}`}
               rotulo="Motivo"
+              ref={campoMotivo}
+              value={motivo}
+              erro={erroMotivo}
+              onChange={(evento) => {
+                definirMotivo(evento.currentTarget.value);
+                definirErroMotivo('');
+              }}
               placeholder="Por que está encerrando"
               required
               maxLength={500}
               classeEnvelope="mb-0 max-w-formulario"
             />
-            <div>
+            <div className="flex flex-wrap justify-end gap-sistema-2">
+              <Botao className="m-0" peso="discreto" aoAtivar={desistir}>
+                Manter acesso
+              </Botao>
               <Botao className="m-0" peso="perigo" tipo="submit">
                 Encerrar acesso
               </Botao>
             </div>
           </fieldset>
         </Formulario>
-      ) : null}
+      </Dialogo>
     </li>
   );
 }
@@ -153,6 +198,7 @@ export function TelaPreautorizacoesFamiliares({
   servicoAtual.current = servico;
   const avisarPerda = useRef(acessoPerdido);
   avisarPerda.current = acessoPerdido;
+  const tituloLista = useRef<HTMLHeadingElement>(null);
   const idEmCursoRef = useRef<string | null>(null);
 
   /** Revalidação de acesso: a seção inteira é retirada ANTES de avisar. */
@@ -221,7 +267,13 @@ export function TelaPreautorizacoesFamiliares({
       });
       servicoAtual.current
         .cancelar({ convite_id: item.convite_id, acesso_id: acessoId, motivo: texto })
-        .then(() => carregar().then(() => definirStatus('Acesso encerrado.')))
+        .then(async () => {
+          await carregar();
+          definirStatus('Acesso encerrado.');
+          requestAnimationFrame(() => {
+            if (document.activeElement === document.body) tituloLista.current?.focus();
+          });
+        })
         .catch((erro: unknown) => {
           if (descartarAcesso(erro)) return;
           definirStatus(
@@ -244,7 +296,9 @@ export function TelaPreautorizacoesFamiliares({
 
   return (
     <section className="grid min-w-0 gap-sistema-4">
-      <h2 className="m-0 font-sans text-secao">Acesso da família</h2>
+      <h2 ref={tituloLista} tabIndex={-1} className="m-0 font-sans text-secao">
+        Acesso da família
+      </h2>
       <p className="m-0 max-w-texto text-corpo text-sistema-texto-secundario">
         Quem a equipe autorizou a acompanhar este caso. Encerrar um acesso tem efeito imediato.
       </p>
@@ -252,7 +306,7 @@ export function TelaPreautorizacoesFamiliares({
       <p
         role="status"
         aria-live="polite"
-        className="m-0 max-w-texto text-controle text-sistema-texto empty:hidden"
+        className={status ? 'm-0 max-w-texto text-controle text-sistema-texto' : 'sr-only'}
       >
         {status}
       </p>
