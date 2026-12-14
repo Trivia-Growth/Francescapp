@@ -1,5 +1,5 @@
 #!/bin/sh
-# Diário: retificação mantém a audiência (20261219500000), provado sobre o esquema de produção
+# Diário: retificação mantém a audiência (20261219950000), provado sobre o esquema de produção
 # restaurado (supabase/referencia/producao) mais as migrations ainda não aplicadas lá, num
 # PostgreSQL Supabase descartável sem rede. Migrations como `postgres` (NOSUPERUSER), como no db push.
 # Sequência: contraprova no esquema vivo (o defeito existe); fotografia de antes; migration duas
@@ -10,9 +10,9 @@ set -eu
 projeto=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$projeto"
 maxima=$(cat supabase/referencia/producao/versao-maxima.txt)
-alvo=supabase/migrations/20261219500000_diario_retificacao_mantem_audiencia.sql
-antes=$(ls supabase/migrations/*.sql | awk -F/ -v m="$maxima" -v a=20261219500000 'substr($NF,1,14) > m && substr($NF,1,14) < a')
-depois=$(ls supabase/migrations/*.sql | awk -F/ -v a=20261219500000 'substr($NF,1,14) > a')
+alvo=supabase/migrations/20261219950000_diario_retificacao_mantem_audiencia.sql
+antes=$(ls supabase/migrations/*.sql | awk -F/ -v m="$maxima" -v a=20261219950000 'substr($NF,1,14) > m && substr($NF,1,14) < a')
+depois=$(ls supabase/migrations/*.sql | awk -F/ -v a=20261219950000 'substr($NF,1,14) > a')
 t=supabase/tests
 # shellcheck disable=SC2086
 set -- $antes $t/diario_retificacao_audiencia_contraprova.sql $t/diario_retificacao_audiencia_antes_ensaio.sql \

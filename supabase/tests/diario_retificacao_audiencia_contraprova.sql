@@ -1,5 +1,5 @@
 \set ON_ERROR_STOP on
--- Contraprova de 20261219500000_diario_retificacao_mantem_audiencia, sobre o ESQUEMA VIVO de
+-- Contraprova de 20261219950000_diario_retificacao_mantem_audiencia, sobre o ESQUEMA VIVO de
 -- produção, ANTES da migration (scripts/testar-diario-retificacao-audiencia-producao-local.sh).
 -- Transação desfeita no fim. Mostra o defeito: a RPC aceita retificar um registro publicado
 -- trocando a audiência, e a família continua vendo a versão anterior.

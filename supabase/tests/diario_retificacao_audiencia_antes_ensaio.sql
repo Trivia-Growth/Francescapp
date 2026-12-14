@@ -1,5 +1,5 @@
 \set ON_ERROR_STOP on
--- Fotografia do que 20261219500000_diario_retificacao_mantem_audiencia toca, tirada antes dela no
+-- Fotografia do que 20261219950000_diario_retificacao_mantem_audiencia toca, tirada antes dela no
 -- ensaio descartável (scripts/testar-diario-retificacao-audiencia-producao-local.sh). A prova de
 -- reversão (diario_retificacao_audiencia_reversao_ensaio.sql) compara com ela e apaga a tabela.
 \c - supabase_admin

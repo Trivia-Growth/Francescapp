@@ -1,4 +1,4 @@
--- Apoio da contraprova e da prova de 20261219500000_diario_retificacao_mantem_audiencia sobre o
+-- Apoio da contraprova e da prova de 20261219950000_diario_retificacao_mantem_audiencia sobre o
 -- esquema de produção restaurado. Incluído DENTRO da transação de cada arquivo (desfeita no fim).
 -- Dados fictícios [TESTE]; Vault com chave fictícia; Auth com stand-ins. Padrão de
 -- supabase/tests/conteudo_clinico_vinculo_producao_local.sql.

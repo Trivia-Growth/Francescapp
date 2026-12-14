@@ -340,7 +340,7 @@ const b = await entrarFamilia(familiaB);
   const nova = await gravar(cm, evolucao('equipe'));
   assert.equal(nova.status, 200);
   ok('CM publica nova evolução em P1: 200');
-  // 20261219500000: a retificação mantém a audiência do que já foi publicado. Restringir o
+  // 20261219950000: a retificação mantém a audiência do que já foi publicado. Restringir o
   // compartilhado é recusado (422, nada gravado); retificar na mesma audiência segue valendo, e a
   // família passa a ver a versão nova.
   const versoesCompartilhado = () =>

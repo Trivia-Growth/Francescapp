@@ -1,4 +1,4 @@
--- RASCUNHO DE REVERSÃO de 20261219500000_diario_retificacao_mantem_audiencia. Só com autorização do
+-- RASCUNHO DE REVERSÃO de 20261219950000_diario_retificacao_mantem_audiencia. Só com autorização do
 -- dono, como `postgres`, e somente diante de regressão confirmada. Transação única (begin/commit
 -- abaixo): devolve o corpo de `api.diario_operacao_privada` ao md5 anterior (8c00005a…), conferido
 -- antes e depois; já revertida é aceita. Sem perda de dado: a migration não grava nem apaga linhas.

@@ -1,5 +1,5 @@
 \set ON_ERROR_STOP on
--- 20261219500000_diario_retificacao_mantem_audiencia sobre o ESQUEMA DE PRODUÇÃO restaurado
+-- 20261219950000_diario_retificacao_mantem_audiencia sobre o ESQUEMA DE PRODUÇÃO restaurado
 -- (scripts/testar-diario-retificacao-audiencia-producao-local.sh). Transação desfeita no fim.
 --
 -- Fase 1: retificação que RESTRINGE a audiência (equipe_e_familia → equipe) é recusada com
@@ -113,7 +113,7 @@ end $$;
 do $$
 declare c record;
 begin
- execute 'select * from (' || pg_read_file('/repo/supabase/drafts/contagem_20261219500000_diario_retificacao_audiencia.sql')
+ execute 'select * from (' || pg_read_file('/repo/supabase/drafts/contagem_20261219950000_diario_retificacao_audiencia.sql')
   || E'\n) contagem' into strict c;
  if c.restringidos <> 1 or c.com_familia_vinculada <> 1 then
   raise exception 'DR_CONTAGEM_DIVERGENTE restringidos=% familia=%', c.restringidos, c.com_familia_vinculada;

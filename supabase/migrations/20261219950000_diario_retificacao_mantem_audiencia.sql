@@ -10,7 +10,7 @@
 --
 -- Só troca um trecho do corpo da função, conferido pelo md5 antes e depois; nenhuma tabela,
 -- policy, grant ou assinatura muda. Reexecutar não faz nada. Reversão:
--- supabase/drafts/rollback_20261219500000_diario_retificacao_mantem_audiencia.sql.
+-- supabase/drafts/rollback_20261219950000_diario_retificacao_mantem_audiencia.sql.
 begin;
 set local lock_timeout = '2s';
 

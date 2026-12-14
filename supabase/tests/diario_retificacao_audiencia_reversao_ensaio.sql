@@ -1,11 +1,11 @@
 \set ON_ERROR_STOP on
--- Reversão de 20261219500000_diario_retificacao_mantem_audiencia (transação própria, begin/commit no
+-- Reversão de 20261219950000_diario_retificacao_mantem_audiencia (transação própria, begin/commit no
 -- arquivo), como `postgres`, e conferência contra a fotografia de antes
 -- (diario_retificacao_audiencia_antes_ensaio.sql): corpos, ACL, SECURITY, configuração, donos,
 -- policies, memberships e CREATE em `api` idênticos.
-\ir ../drafts/rollback_20261219500000_diario_retificacao_mantem_audiencia.sql
+\ir ../drafts/rollback_20261219950000_diario_retificacao_mantem_audiencia.sql
 -- Rodar de novo não falha nem muda nada (reversão interrompida pode ser repetida).
-\ir ../drafts/rollback_20261219500000_diario_retificacao_mantem_audiencia.sql
+\ir ../drafts/rollback_20261219950000_diario_retificacao_mantem_audiencia.sql
 \c - supabase_admin
 do $$
 declare diferenca text;

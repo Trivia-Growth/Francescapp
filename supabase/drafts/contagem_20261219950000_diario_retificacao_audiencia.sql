@@ -1,4 +1,4 @@
--- SÓ CONTAGEM, sem conteúdo, IDs ou nomes. Para o release de 20261219500000 (coordenação), como
+-- SÓ CONTAGEM, sem conteúdo, IDs ou nomes. Para o release de 20261219950000 (coordenação), como
 -- `postgres` (sem RLS), antes e depois da migration; não escreve nada.
 -- Registros do Diário cuja versão vigente é `equipe`, mas que já tiveram uma versão publicada
 -- (não rascunho) `equipe_e_familia`: são os que a leitura familiar ainda mostra na versão anterior
