@@ -191,7 +191,7 @@ try {
         } else conferir(false, `${rotulo}: Rede de cuidado fora de Mais`);
       } else conferir(false, `${rotulo}: sem "Mais"`);
 
-      // Link profundo antigo para seção de "Mais", e recusa por endereço.
+      // Link profundo da Anamnese (aba fixa desde 14/12/2026: "Mais" não leva o nome dela) e recusa por endereço.
       await abrir(pagina, `#paciente/${caso}/anamnese`);
       const anamnese = await ler(pagina);
       registro.anamnese = anamnese;
@@ -199,7 +199,7 @@ try {
         anamnese.hash.endsWith('/anamnese'),
         `${rotulo}: link de Anamnese caiu em ${anamnese.hash}`,
       );
-      conferir(anamnese.mais === 'Mais · Anamnese', `${rotulo}: Mais = "${anamnese.mais}"`);
+      conferir(anamnese.mais === 'Mais', `${rotulo}: Mais = "${anamnese.mais}"`);
       if (p.id === 'profissional') {
         await abrir(pagina, `#paciente/${caso}/cadastro`);
         await espera(800);
