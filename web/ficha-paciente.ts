@@ -173,6 +173,18 @@ export function secaoConhecidaDaFicha(secao: string): boolean {
   return SECOES_CONHECIDAS.has(secao) || secaoDoCadastroGuiado(secao);
 }
 
+/** Caso aberto pelo clique no aviso de novo vínculo: só ele abre a ficha do profissional por ID,
+ * sem depender da lista da Carteira. Uso único; os demais caminhos seguem o fluxo de sempre. */
+let casoAbertoPeloAviso: string | null = null;
+export function marcarAberturaPeloAviso(pacienteId: string): void {
+  casoAbertoPeloAviso = pacienteId;
+}
+export function consumirAberturaPeloAviso(pacienteId: string): boolean {
+  const doAviso = casoAbertoPeloAviso === pacienteId;
+  casoAbertoPeloAviso = null;
+  return doAviso;
+}
+
 export function hashFicha(id: string, secao: string, item?: string): string {
   const passo = passoDaSecaoCadastro(secao);
   if (passo) return `#paciente/${id}/${secaoInicialCadastroGuiado}/${passo}`;

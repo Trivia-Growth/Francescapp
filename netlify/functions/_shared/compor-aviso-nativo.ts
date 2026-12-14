@@ -10,6 +10,7 @@ import { executarAvisoNativo } from './executor-aviso-nativo.ts';
 import { causaDaFalha, registrarFalhaOperacional } from './falha-operacional.ts';
 import { criarIdempotenciaNativa } from './idempotencia-nativa.ts';
 import { autenticarSessaoPedido } from './auth-nativo/autenticacao-pedido.ts';
+import { decidirServicoAtivo } from '../../../supabase/functions/_shared/edge/ambiente-isolate.ts';
 
 type Comando = Parameters<typeof operarAvisoNativo>[1];
 type Resultado = Awaited<ReturnType<typeof operarAvisoNativo>>;
@@ -103,6 +104,13 @@ export async function comporAvisoNativo(
       operarAvisoNativo(pedido, comando, {
         autorizar: async () => inicial,
         revalidar: autorizar,
+        tarefasDisponiveis: () =>
+          decidirServicoAtivo(
+            dependencias.pool,
+            'ffcm.tarefas.ativas',
+            dependencias.fonte,
+            'FFCM_TAREFAS_ATIVADAS',
+          ),
         metadados: (requestId) =>
           metadadosAtestadoNativo(dependencias.keyIdAtestado, requestId, Date.now()),
         idempotencia: criarIdempotenciaNativa(cofre.cifra),

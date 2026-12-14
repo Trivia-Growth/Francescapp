@@ -15,7 +15,7 @@ import {
   TriangleAlert,
   Users,
 } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import {
   type AtencaoOperacao,
@@ -47,7 +47,13 @@ export type ServicoCentral = {
   indicadores(sinal: AbortSignal): Promise<IndicadoresOperacao>;
 };
 
+const RegistroAtendimentoCentral = lazy(async () => ({
+  default: (await import('./registro-atendimento-central.js')).RegistroAtendimentoCentral,
+}));
+
 export type PropsCentralAdministradora = {
+  /** Registrar atendimento a partir da Central, como no Seu dia da profissional. */
+  registro?: import('./registro-atendimento-central.js').PropsRegistroAtendimentoCentral;
   central: ServicoCentral;
   acessoPerdido: (erro: unknown) => void;
   nivelTitulo?: 1 | 2;
@@ -539,6 +545,7 @@ export function TelaCentralAdministradora({
   agenda,
   liberarRecortes = true,
   aoAbrirCarteiraResponsavel,
+  registro,
 }: PropsCentralAdministradora) {
   const [atencao, definirAtencao] = useState<Bloco<AtencaoOperacao>>({ estado: 'carregando' });
   const [indicadores, definirIndicadores] = useState<Bloco<IndicadoresOperacao>>({
@@ -693,6 +700,11 @@ export function TelaCentralAdministradora({
           </button>
         ) : null}
       </nav>
+      {registro ? (
+        <Suspense fallback={null}>
+          <RegistroAtendimentoCentral {...registro} />
+        </Suspense>
+      ) : null}
       <PainelAtencao
         leitura={atencao}
         maisCasos={mais.casos}
