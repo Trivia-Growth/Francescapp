@@ -12,4 +12,7 @@
 
 ## 2. 2C-2 · contatos da própria conta (PR próprio, migration 20261220100000)
 
-- [ ] 2.1 Depois do merge da 2C-1: coluna de dono no contato, ações de contato na mesma RPC, tela "Seus contatos para a equipe".
+- [x] 2.1 Migration `20261220100000`: coluna `familia_usuario_id` no contato, histórico `cadastro.alteracao_contato_familia`, RPC própria `api.contato_familia` (consultar, incluir, corrigir, historico, desfazer), chave `ffcm.portal_familia.contatos_familia_ativa` desligada (fecha só a família), aviso pelo tipo `cadastro_familia`, reversão completa e guarda de reaplicação.
+- [x] 2.2 Edge `contato-familia`, contrato `contato-familia.ts`, domínio AAD do histórico ampliado à tabela nova, tela "Seus contatos para a equipe" e painel "Contatos alterados pela família".
+- [x] 2.3 Provas: SQL `contatos_familia_producao.sql` e `contatos_familia_reversao_producao.sql`; Vitest do módulo (AES-GCM, guardas) e das telas.
+- [ ] 2.4 Confirmação: CI remota verde no SHA final; revisão independente (a coordenação despacha).

@@ -29,6 +29,15 @@
 - `CADASTRO_FAMILIA_REVERSAO_OK` e `AVISO_VINCULO_PROFISSIONAL_OK`.
 - Vitest focal: 109/109 depois do merge, mais 33/33 da regra de texto.
 
+**2C-2 (14/12).** Branch `claude/2c2-contatos-familia` sobre a main `9f2b7e6d`, migration `20261220100000`.
+
+**Evidência local:**
+- Ensaio sobre o esquema de produção, saída 0:
+  - `CONTATOS_FAMILIA_OK`;
+  - `CONTATOS_FAMILIA_REVERSAO_OK`, com as guardas `CONTATOS_FAMILIA_JA_APLICADA` e `CONTATOS_FAMILIA_PRESENTES` disparando sem mudar nada.
+- O ensaio achou e corrigiu um defeito real: o replay da inclusão comparava o ID de contato, que nasce a cada tentativa.
+- Vitest: módulo e telas, mais abertura antecipada, cifra, 2C-1 e encaminhamento, 104/104 depois da correção do `noValidate`. Paridade regenerada só com as 4 entradas novas. TOML com 44 variáveis.
+
 ## Próximo passo
 
 - 1.6: CI remota no PR; revisão independente em Opus.

@@ -33,6 +33,15 @@ Desenho aprovado pelo dono em 14/12/2026 (relatório `francescapp-2b-2c/desenho.
 - **Reversão completa e ensaiada:** `supabase/drafts/20261219980000_cadastro_familia_edicao_rollback.sql` preserva os valores atuais do cadastro e os eventos de auditoria e remove tudo o que a migration criou; recusa se houver histórico, salvo descarte explícito (`ffcmapp.cadastro_familia_descartar_historico = 'sim'`). A prova `cadastro_familia_reversao_producao.sql` reverte e reaplica duas vezes na mesma sessão e prova o bloqueio. A migration aborta sem mudar nada se já estiver aplicada.
 - **Constraint de `aviso_leitura`** recriada com `not valid` + `validate`.
 
+## 2C-2: contatos da própria conta (14/12/2026)
+
+- **Escopo** (D2C-1, D2C-4): cada conta de família vinculada vê, acrescenta e corrige só os contatos que ela escreveu (`contato_paciente.familia_usuario_id`). Os contatos da equipe e os de outras contas não aparecem nem são alterados. A família não remove. São no máximo 4 contatos próprios e 10 alterações por conta em 24 h.
+- **Gravação direta**, com histórico imutável `cadastro.alteracao_contato_familia` (inclusão, correção, reversão; valor anterior e novo cifrados no domínio AAD do histórico, com a tabela própria na ligação). O contato usa o AAD de sempre (`cadastro.contato_paciente`/`valor`), e a equipe lê como hoje.
+- **Desfazer** por quem gere o caso (`gere_caso`, inclusive o CM substituto): a correção volta ao anterior e a inclusão retira o contato. Só vale se o contato não mudou de novo. A reversão é nova linha.
+- **Aviso** pelo mesmo tipo `cadastro_familia` (chave `contato_familia:<id>`), sem conteúdo, só para quem lidera o caso.
+- **Chave própria** `ffcm.portal_familia.contatos_familia_ativa`, desligada: fecha **só** a família. A equipe mantém o histórico e o Desfazer, ao contrário da 2C-1. A entrada da Edge é `FFCM_CONTATOS_FAMILIA_ATIVADO`.
+- **Reversão completa e ensaiada:** recusa se houver histórico ou contato da família, salvo descarte explícito. A migration aborta sem mudar nada se já estiver aplicada.
+
 ## Risks / Trade-offs
 
 | Risco | Mitigação |

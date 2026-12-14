@@ -82,7 +82,8 @@ export type DesfazerAlteracaoFamilia = z.output<typeof desfazerAlteracaoFamiliaS
 /** Domínio AAD do histórico: o antes e o depois de cada linha, separados por `campo`. */
 export const aadAlteracaoCadastroFamiliaSchema = z
   .object({
-    tabela: z.literal('cadastro.alteracao_cadastro_familia'),
+    // 2C-2: o histórico dos contatos usa a mesma forma; a tabela entra na ligação e separa os domínios.
+    tabela: z.enum(['cadastro.alteracao_cadastro_familia', 'cadastro.alteracao_contato_familia']),
     paciente_id: uuidSchema,
     registro_id: uuidSchema,
     campo: z.enum(['valor_anterior', 'valor_novo']),

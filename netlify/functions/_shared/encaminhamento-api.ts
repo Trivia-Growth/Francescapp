@@ -11,6 +11,10 @@ import {
   caminhoCadastroFamilia,
 } from '../../../packages/contracts/src/cadastro-familia.ts';
 import {
+  caminhoAlteracoesContatosFamilia,
+  caminhoContatosFamilia,
+} from '../../../packages/contracts/src/contato-familia.ts';
+import {
   caminhoPreAnamneseCm,
   caminhoPreAnamnesePublica,
 } from '../../../packages/contracts/src/pre-anamnese.ts';
@@ -78,6 +82,7 @@ export const dominiosExclusivosDaApi: readonly string[] = [
   'cadastro-relato-portal',
   'relato-portal-cm',
   'complexidade-caso',
+  'contato-familia',
   'compromissos',
   'contatos-coordenacao',
   'equipe-caso',
@@ -530,6 +535,9 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
   // 2C-1 (jornada #59): a família corrige o nome de preferência; a equipe vê e desfaz.
   { padrao: caminhoCadastroFamilia, funcao: 'cadastro-familia', destino: 'api' },
   { padrao: caminhoAlteracoesCadastroFamilia, funcao: 'cadastro-familia', destino: 'api' },
+  // 2C-2 (jornada #59): a família mantém os próprios contatos; a equipe vê e desfaz.
+  { padrao: caminhoContatosFamilia, funcao: 'contato-familia', destino: 'api' },
+  { padrao: caminhoAlteracoesContatosFamilia, funcao: 'contato-familia', destino: 'api' },
   { padrao: caminhoOriginalRelatoPortal, funcao: 'cadastro-relato-portal', destino: 'api' },
   // 2B (jornada #59): o CM lista, lê e incorpora relatos do Portal à Anamnese.
   { padrao: caminhoRelatosPortalCm, funcao: 'relato-portal-cm', destino: 'api' },

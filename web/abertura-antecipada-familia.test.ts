@@ -47,6 +47,8 @@ it.each(
     const turno = `/api/pacientes/${casoId}/ultimo-turno-compartilhado`;
     // 2C-1: o cartão do nome de preferência lê a própria projeção editável; 404 = edição desligada.
     const cadastro = `${caso}/cadastro`;
+    // 2C-2: o cartão de contatos lê os contatos da própria conta; 404 = função desligada.
+    const contatos = `${caso}/contatos-familia`;
     const pedidos: string[] = [];
     const pessoa = {
       id: casoId,
@@ -86,7 +88,12 @@ it.each(
         });
       if (pathname === plano) return envelope({ itens: [], proximo_cursor: null });
       if (pathname === avisos) return envelope({ itens: [], nao_lidos: 0, proximo_cursor: null });
-      if (pathname === acompanhamento || pathname === turno || pathname === cadastro)
+      if (
+        pathname === acompanhamento ||
+        pathname === turno ||
+        pathname === cadastro ||
+        pathname === contatos
+      )
         return Response.json(criarErroPublicoSemCampos('nao_encontrado', casoId), { status: 404 });
       return new Response(null, { status: 403 });
     });
@@ -133,6 +140,7 @@ it.each(
             `GET ${avisos}`,
             `GET ${rede}`,
             `GET ${cadastro}`,
+            `GET ${contatos}`,
             // Sondagem da 2A antes de montar o cadastro e relato (C3).
             'GET /api/familiar/cadastro-relato/disponibilidade',
           ].sort(),
