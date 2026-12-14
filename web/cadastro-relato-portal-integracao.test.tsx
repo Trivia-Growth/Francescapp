@@ -253,7 +253,7 @@ it.each([
         usuario: { id: autor, perfil: 'familia', ativo: true, versao: 1 },
         capacidades: [],
       });
-    expect(url.pathname).toBe('/api/anamnese/relatos-portal/disponibilidade');
+    expect(url.pathname).toBe('/api/familiar/cadastro-relato/disponibilidade');
     expect(url.search).toBe('');
     expect(opcoes.method).toBe('GET');
     return responder();

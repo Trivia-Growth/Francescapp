@@ -10144,7 +10144,7 @@ etapas=[borda;desc="1",auth;desc="2"]
 origem_outra: 403 sem_permissao corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-## GET /api/anamnese/relatos-portal/disponibilidade
+## GET /api/familiar/cadastro-relato/disponibilidade
 valido: 200 - corpo={dados,request_id}
 cookies=[]
 etapas=[borda;desc="1"]

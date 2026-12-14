@@ -48,9 +48,10 @@ export const caminhoCadastroRelatoPortal = '/api/familiar/pacientes/:paciente_id
 export const caminhoOriginalRelatoPortal =
   '/api/anamnese/pacientes/:paciente_id/relatos-portal/:relato_id';
 /** Sondagem da Edge antes de montar qualquer interface da 2A (Portal e painel do CM): 404 com
- * a entrada desligada, `{ disponivel: true }` com ela ligada, sem sessão nem I/O. Fica sob o
- * curinga `/api/anamnese/*`, sem rewrite nem variável de assinatura novos. */
-export const caminhoDisponibilidadeRelatoPortal = '/api/anamnese/relatos-portal/disponibilidade';
+ * a entrada desligada, `{ disponivel: true }` com ela ligada, sem sessão nem I/O. Fora de
+ * `/api/anamnese`, que a família nunca toca; o rewrite exato reusa a assinatura do prefixo
+ * familiar (nenhuma variável nova). */
+export const caminhoDisponibilidadeRelatoPortal = '/api/familiar/cadastro-relato/disponibilidade';
 export const disponibilidadeRelatoPortalSchema = z.object({ disponivel: z.literal(true) }).strict();
 
 // A composição HTTP encaminha a chave criada pela tela, inclusive em retries.

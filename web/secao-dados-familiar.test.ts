@@ -241,7 +241,7 @@ describe('quem alcança a seção de dados da família', () => {
         if (caminho === plano)
           return Response.json({ dados: { itens: [], proximo_cursor: null }, request_id: caso });
         // Entrada da 2A desligada (C3): a sondagem responde 404 e nada da 2A monta.
-        if (caminho === '/api/anamnese/relatos-portal/disponibilidade')
+        if (caminho === '/api/familiar/cadastro-relato/disponibilidade')
           return Response.json(criarErroPublicoSemCampos('nao_encontrado', caso), { status: 404 });
         if (caminho === detalhe)
           return Response.json({
@@ -289,7 +289,7 @@ describe('quem alcança a seção de dados da família', () => {
         `GET ${turno}`,
         `GET ${avisos}`,
         `GET ${rede}`,
-        'GET /api/anamnese/relatos-portal/disponibilidade',
+        'GET /api/familiar/cadastro-relato/disponibilidade',
       ];
       if (!portalAtivo) fontes.push(`GET ${detalhe}`);
       expect(pedidos.slice(2).sort()).toEqual(fontes.sort());
