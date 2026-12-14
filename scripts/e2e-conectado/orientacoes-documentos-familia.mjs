@@ -158,7 +158,8 @@ ok('controle: sessão familiar dedicada de A vale na Edge auth: 200');
   assert.equal(d.status, 200);
   assert.equal(o.json.dados.length, 3);
   assert.equal(d.json.dados.documentos.length, 3);
-  ok('controle: CM lê 3 orientações e 3 documentos em P1: 200');
+  assert.ok(d.json.dados.documentos.every((doc) => typeof doc.drive_file_id === 'string'));
+  ok('controle: CM lê 3 orientações e 3 documentos em P1 (com o identificador do Drive): 200');
 }
 
 if (fase === 'antes') {
@@ -206,8 +207,11 @@ if (fase === 'antes') {
   assert.ok(!ids.has(criados.documentos.interno));
   assert.ok(!ids.has(criados.documentos.restringido), 'versão anterior compartilhada não aparece');
   assert.ok(docs.every((d) => d.audiencia === 'equipe_e_familia'));
+  // Projeção da família: sem a capacidade do Drive, sem autor interno, sem compartilhamento.
+  const camposDaEquipe = ['drive_file_id', 'criado_por_usuario_id', 'compartilhamento'];
+  assert.ok(docs.every((d) => camposDaEquipe.every((c) => !(c in d))));
   ok(
-    `família A lê documentos de P1: 200, itens=${docs.length}, compartilhado=true, interno=false, restringido_v2=false`,
+    `família A lê documentos de P1: 200, itens=${docs.length}, compartilhado=true, interno=false, restringido_v2=false, sem drive_file_id/autor/compartilhamento=true`,
   );
 }
 {
