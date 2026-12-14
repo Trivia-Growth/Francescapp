@@ -29,6 +29,8 @@ for (const { largura, toque } of [
       expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(toque);
       const entrada = page.getByRole('textbox', { name: /Nome do campo/ });
       const tipo = page.getByRole('combobox', { name: 'Tipo' });
+      const data = page.getByRole('textbox', { name: 'Data de início' });
+      const calendario = page.getByRole('button', { name: 'Escolher no calendário' });
       const salvar = page.getByRole('button', { name: 'Adicionar pessoa' });
       const editar = page.getByRole('button', { name: 'Editar' });
       const aba = page.getByRole('tab', { name: 'Registro 2' });
@@ -44,7 +46,7 @@ for (const { largura, toque } of [
       const alvoAmplo = toque || largura < 1024;
 
       await expect(entrada).toBeVisible();
-      for (const controle of [entrada, tipo, salvar]) {
+      for (const controle of [entrada, tipo, data, calendario, salvar]) {
         const { altura, largura } = await medidas(controle);
         expect(altura).toBe(alvoAmplo ? 44 : 38);
         if (alvoAmplo) expect(largura).toBeGreaterThanOrEqual(44);
@@ -83,6 +85,7 @@ for (const { largura, toque } of [
         'rgb(119, 116, 106)',
       );
       await expect(entrada).toHaveCSS('font-size', alvoAmplo ? '16px' : '15px');
+      await expect(data).toHaveCSS('font-size', alvoAmplo ? '16px' : '15px');
       await expect(texto).toHaveCSS('font-size', alvoAmplo ? '16px' : '15px');
       await expect(texto).toHaveCSS('min-height', '84px');
 
@@ -98,7 +101,7 @@ for (const { largura, toque } of [
         await texto.evaluate((no) => no.clientHeight),
       );
       await page.keyboard.press('Tab');
-      for (const controle of [entrada, tipo, salvar, aba]) {
+      for (const controle of [entrada, tipo, data, calendario, salvar, aba]) {
         await controle.focus();
         await expect(controle).toBeFocused();
         await expect(controle).toHaveCSS('outline-style', 'solid');

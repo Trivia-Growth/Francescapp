@@ -5,6 +5,7 @@ import { AreaTexto } from '../../web/componentes/ui/area-texto.js';
 import { Botao } from '../../web/componentes/ui/botao.js';
 import { CaixaMarcar } from '../../web/componentes/ui/caixa-marcar.js';
 import { Campo } from '../../web/componentes/ui/campo.js';
+import { CampoData } from '../../web/componentes/ui/campo-data.js';
 import { Interruptor } from '../../web/componentes/ui/interruptor.js';
 import { MarcaEstado } from '../../web/componentes/ui/marca-estado.js';
 import { SelecaoSimples } from '../../web/componentes/ui/selecao-simples.js';
@@ -34,6 +35,7 @@ createRoot(raiz).render(
           <SelecaoSimples id="tipo" rotulo="Tipo">
             <option>Texto</option>
           </SelecaoSimples>
+          <CampoData id="data" rotulo="Data de início" />
           <AreaTexto id="turnos" rotulo="Turnos do dia" placeholder="Uma opção por linha" />
           <div className="flex flex-wrap items-center gap-2">
             <Botao peso="principal">Adicionar pessoa</Botao>

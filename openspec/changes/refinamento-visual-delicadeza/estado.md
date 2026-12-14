@@ -14,6 +14,7 @@ As fatias 0 e 1 entraram na main pelos PRs #350 (`8c469b75`) e #354 (`b472af09`)
 - 1.2. O selo do #354 em `73951894` passou com 719 testes Vitest e 343 Playwright. O contrato visual teve 32 aprovações. Toque a 1024 px, foco em Casos e Linha do tempo a 320 px passaram nas focais e no run `49149209660`, que ficou verde antes do merge.
 - 1.3. A rodada pós-revisão passou em 117 testes Vitest e 30 Playwright. As provas de conforto e ficha de plantão mantiveram suas asserções. A bancada confirmou mouse a 1440 e 390 px, toque a 390 e 1024 px e o fallback da área de texto com quatro linhas legíveis e expansão manual.
 - A régua revisada validou 98 pares de PNGs a 1440 e 390 px e 12 identificações de linha em peso 500 na Auditoria. O álbum e o delta por achado estão em `/home/lucas/.orca/bots/devinho/reports/francescapp-revisao-visual-2026-12/execucao/etapa-2/revisao`.
+- O primeiro selo em `aa677351` teve seis falhas de Playwright. As focais seguintes passaram em 15 cenários após adequar as medidas do acesso e selo, alinhar o calendário do campo de data e corrigir o início do texto da passagem em EstadoErro. As provas da Linha do tempo e do Meu turno conservam as expectativas.
 
 ## Próximo passo
 

@@ -40,7 +40,12 @@ export function EstadoErro({
           <p className={juntar('m-0 inline', tom === 'erro' ? 'font-semibold' : 'font-medium')}>
             {titulo}
           </p>
-          {texto === undefined ? null : <p className="m-0 inline"> {texto}</p>}
+          {texto === undefined ? null : (
+            <>
+              {' '}
+              <p className="m-0 inline">{texto}</p>
+            </>
+          )}
         </div>
       </div>
       {acao}
