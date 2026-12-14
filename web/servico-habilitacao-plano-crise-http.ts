@@ -15,7 +15,7 @@ type Identidade = { usuario_id: string; session_id: string };
 
 export type ServicoHabilitacaoPlanoCrise = {
   listar(): Promise<ItemHabilitacao[]>;
-  gravar(entrada: GravarHabilitacao): Promise<ItemHabilitacao>;
+  gravar(entrada: GravarHabilitacao, chave?: string): Promise<ItemHabilitacao>;
 };
 
 /** Serviço isolado da marca de habilitação (FR-020); sessão, perfil e atestado continuam
@@ -105,11 +105,7 @@ export function criarServicoHabilitacaoPlanoCriseHttp(
   };
   return {
     listar: async () => (await enviar(habilitacaoPlanoCriseHttp.listar, {})) as ItemHabilitacao[],
-    gravar: async (entrada) =>
-      (await enviar(
-        habilitacaoPlanoCriseHttp.gravar,
-        entrada,
-        crypto.randomUUID(),
-      )) as ItemHabilitacao,
+    gravar: async (entrada, chave = crypto.randomUUID()) =>
+      (await enviar(habilitacaoPlanoCriseHttp.gravar, entrada, chave)) as ItemHabilitacao,
   };
 }

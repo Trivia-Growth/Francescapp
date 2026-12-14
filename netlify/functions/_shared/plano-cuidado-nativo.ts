@@ -50,6 +50,8 @@ type Comando =
       geracao_reserva?: number;
       objetivo: unknown;
       motivo?: unknown;
+      /** Preenchido somente pela composição após leitura da versão aprovada no banco. */
+      registro_aprovado_id?: string;
       // Opcional aqui (testes internos chamam `Comando` direto, sem passar pela rota HTTP, que
       // já exige o campo); ausência cai no mesmo padrão 'interna' da coluna no banco.
       visibilidade?: unknown;
@@ -195,7 +197,10 @@ export async function operarPlanoCuidadoNativo(
       objetivo = valor.data;
       motivo = razao.success ? razao.data : undefined;
       visibilidade = audiencia.data;
-      if (new TextEncoder().encode(JSON.stringify({ objetivo, motivo })).length > 23_000)
+      if (
+        !comando.registro_aprovado_id &&
+        new TextEncoder().encode(JSON.stringify({ objetivo, motivo })).length > 23_000
+      )
         return erro('entrada_invalida');
     }
     const autorizacao = await portas.autorizar(request);
@@ -257,7 +262,7 @@ export async function operarPlanoCuidadoNativo(
     if (comando.operacao === 'gravar' && objetivoId && objetivo) {
       // Catálogo é dado confiável do banco, nunca o catálogo enviado pelo navegador.
       const extras = objetivo.camposExtras;
-      if (extras && Object.keys(extras).length) {
+      if (!comando.registro_aprovado_id && extras && Object.keys(extras).length) {
         if (!portas.consultarCatalogo) return erro('servico_indisponivel');
         const catalogo = await portas.consultarCatalogo();
         if (!validarCamposExtras(extras, catalogo).ok) return erro('entrada_invalida');
@@ -284,6 +289,9 @@ export async function operarPlanoCuidadoNativo(
         ator_usuario_id: identidade.usuario_id,
         data: new Date().toISOString(),
       });
+      const origem = comando.registro_aprovado_id
+        ? { registro_aprovado_id: uuidSchema.parse(comando.registro_aprovado_id).toLowerCase() }
+        : {};
       const digest = await portas.idempotencia.calcularDigestIdempotencia(
         portas.atestador.canonicalizar({
           paciente_id: pacienteId,
@@ -291,6 +299,7 @@ export async function operarPlanoCuidadoNativo(
           versao_esperada: comando.versao_esperada,
           objetivo,
           visibilidade,
+          ...origem,
           ...(motivo === undefined ? {} : { motivo }),
         }),
       );
@@ -300,6 +309,7 @@ export async function operarPlanoCuidadoNativo(
         entrada.geracao_reserva = comando.geracao_reserva;
       }
       Object.assign(entrada, {
+        ...origem,
         chave_idempotencia: chaveIdempotencia,
         digest_idempotencia: digest,
         objetivo_id: objetivoId,
