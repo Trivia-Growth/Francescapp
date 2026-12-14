@@ -270,7 +270,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
           'Cria a ficha da pessoa acompanhada e registra quem acompanha o caso. Quando autorizado, pode repassar o cadastro guiado ao Case Manager escolhido.',
         quando:
           'Quando a Francescato iniciar um acompanhamento e ainda não existir o caso correspondente.',
-        caminho: 'Novo caso no menu. No celular, abra Mais quando o atalho estiver recolhido.',
+        caminho: 'Botão Novo caso, em Casos ou em Seu dia.',
         passos: [
           'Pesquise a pessoa em Casos antes de cadastrar para evitar duplicidade.',
           'Preencha Identificação, incluindo nome, nome de preferência e nascimento, e informe pelo menos um contato.',
@@ -424,7 +424,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         quando:
           'No início do acompanhamento, após conversa com a família e quando houver informação nova relevante.',
         caminho:
-          'Casos › abra o caso › Mais › Plano e contexto › Anamnese. Use Saúde e Rotina e recursos no guia ou nas seções disponíveis.',
+          'Casos › abra o caso › aba Anamnese, que fica fixa logo depois da Visão. Use Saúde e Rotina e recursos no guia ou nas seções disponíveis.',
         passos: [
           'Abra a seção pertinente. Use as perguntas sugeridas e acrescente informação necessária no campo adequado quando puder editar.',
           'Para cada resposta, escolha o estado e registre fonte e data quando a tela pedir. Use Informada, Desconhecida, Não se aplica ou Pendente conforme o caso.',
