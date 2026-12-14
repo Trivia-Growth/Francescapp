@@ -1,5 +1,5 @@
 \set ON_ERROR_STOP on
--- Reversão de 20261219210000_fotos_privadas_perfis (supabase/drafts/rollback_...), como `postgres`,
+-- Reversão de 20261219600000_fotos_privadas_perfis (supabase/drafts/rollback_...), como `postgres`,
 -- conferida contra a fotografia de fotos_privadas_perfis_antes_ensaio.sql.
 -- 1. Com uma foto vigente (fictícia, sem imagem) a reversão aborta e não toca em nada.
 -- 2. Com o descarte declarado na sessão ela passa; repetida, não falha.
@@ -15,7 +15,7 @@ reset session_replication_role;
 
 \c - postgres
 \set ON_ERROR_STOP off
-\ir ../drafts/rollback_20261219210000_fotos_privadas_perfis.sql
+\ir ../drafts/rollback_20261219600000_fotos_privadas_perfis.sql
 \set ON_ERROR_STOP on
 \c - supabase_admin
 do $$ begin
@@ -32,10 +32,10 @@ end $$;
 
 \c - postgres
 set ffcm.reversao_fotos_perfis = 'descartar_fotos';
-\ir ../drafts/rollback_20261219210000_fotos_privadas_perfis.sql
+\ir ../drafts/rollback_20261219600000_fotos_privadas_perfis.sql
 reset ffcm.reversao_fotos_perfis;
 -- Repetir (reversão interrompida pode ser rodada de novo) não falha nem muda nada.
-\ir ../drafts/rollback_20261219210000_fotos_privadas_perfis.sql
+\ir ../drafts/rollback_20261219600000_fotos_privadas_perfis.sql
 
 \c - supabase_admin
 do $$

@@ -1,14 +1,14 @@
 #!/bin/sh
-# Prova no esquema descartável de supabase/migrations/20261219210000_fotos_privadas_perfis.sql.
+# Prova no esquema descartável de supabase/migrations/20261219600000_fotos_privadas_perfis.sql.
 # Sequência: migrations anteriores ainda não aplicadas em produção; fotografia do catálogo; migration;
 # prova (desfeita no fim); reversão de supabase/drafts (recusada com foto vigente, aceita com descarte
 # declarado, repetida) conferida contra a fotografia; reaplicação; prova de novo; migrations posteriores.
 set -eu
 cd "$(dirname "$0")/.."
 maxima=$(cat supabase/referencia/producao/versao-maxima.txt)
-alvo=supabase/migrations/20261219210000_fotos_privadas_perfis.sql
-antes=$(ls supabase/migrations/*.sql | awk -F/ -v m="$maxima" -v a=20261219210000 'substr($NF,1,14) > m && substr($NF,1,14) < a')
-depois=$(ls supabase/migrations/*.sql | awk -F/ -v a=20261219210000 'substr($NF,1,14) > a')
+alvo=supabase/migrations/20261219600000_fotos_privadas_perfis.sql
+antes=$(ls supabase/migrations/*.sql | awk -F/ -v m="$maxima" -v a=20261219600000 'substr($NF,1,14) > m && substr($NF,1,14) < a')
+depois=$(ls supabase/migrations/*.sql | awk -F/ -v a=20261219600000 'substr($NF,1,14) > a')
 # shellcheck disable=SC2086
 set -- $antes supabase/tests/fotos_privadas_perfis_antes_ensaio.sql "$alvo" supabase/tests/fotos_privadas_perfis_producao.sql \
   supabase/tests/fotos_privadas_perfis_reversao_ensaio.sql "$alvo" supabase/tests/fotos_privadas_perfis_producao.sql $depois

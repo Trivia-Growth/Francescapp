@@ -1,4 +1,4 @@
--- RASCUNHO DE REVERSÃO de 20261219210000_fotos_privadas_perfis. Só com autorização do dono, como
+-- RASCUNHO DE REVERSÃO de 20261219600000_fotos_privadas_perfis. Só com autorização do dono, como
 -- `postgres`, e somente diante de regressão confirmada. Transação única explícita (begin/commit
 -- abaixo): uma falha no meio não deixa o banco meio revertido. Repetir é seguro (tudo `if exists`).
 -- Ordem na publicação: reverter primeiro o site (Netlify) e a Edge `api` (a Edge nova chama

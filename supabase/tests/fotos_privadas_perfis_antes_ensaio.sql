@@ -1,5 +1,5 @@
 \set ON_ERROR_STOP on
--- Fotografia do catálogo tirada antes de 20261219210000_fotos_privadas_perfis no ensaio descartável
+-- Fotografia do catálogo tirada antes de 20261219600000_fotos_privadas_perfis no ensaio descartável
 -- (scripts/testar-fotos-privadas-perfis-producao-local.sh). A prova de reversão
 -- (fotos_privadas_perfis_reversao_ensaio.sql) compara o catálogo inteiro com ela e apaga o esquema
 -- `ensaio_foto`, que fica fora da própria fotografia.

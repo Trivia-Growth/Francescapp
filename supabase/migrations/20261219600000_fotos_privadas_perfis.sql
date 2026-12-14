@@ -1,4 +1,5 @@
 begin;
+set local lock_timeout = '2s';
 
 -- Só a miniatura vigente, cifrada. A revisão sobrevive à remoção para barrar retry atrasado.
 create table identidade.foto_perfil (
