@@ -45,6 +45,8 @@ it.each(
     const plano = `/api/pacientes/${casoId}/plano`;
     const acompanhamento = `${caso}/acompanhamento`;
     const turno = `/api/pacientes/${casoId}/ultimo-turno-compartilhado`;
+    // 2C-1: o cartão do nome de preferência lê a própria projeção editável; 404 = edição desligada.
+    const cadastro = `${caso}/cadastro`;
     const pedidos: string[] = [];
     const pessoa = {
       id: casoId,
@@ -84,7 +86,7 @@ it.each(
         });
       if (pathname === plano) return envelope({ itens: [], proximo_cursor: null });
       if (pathname === avisos) return envelope({ itens: [], nao_lidos: 0, proximo_cursor: null });
-      if (pathname === acompanhamento || pathname === turno)
+      if (pathname === acompanhamento || pathname === turno || pathname === cadastro)
         return Response.json(criarErroPublicoSemCampos('nao_encontrado', casoId), { status: 404 });
       return new Response(null, { status: 403 });
     });
@@ -121,18 +123,23 @@ it.each(
       expect(window.location.hash).toBe(rota);
       // As projeções do portal carregam em paralelo após a sessão e o vínculo.
       expect(pedidos.slice(0, antesDoPortal.length)).toEqual(antesDoPortal);
-      expect(pedidos.slice(antesDoPortal.length).sort()).toEqual(
-        [
-          `GET ${portal}`,
-          `GET ${plano}`,
-          `GET ${acompanhamento}`,
-          `GET ${turno}`,
-          `GET ${avisos}`,
-          `GET ${rede}`,
-          // Sondagem da 2A antes de montar o cadastro e relato (C3).
-          'GET /api/familiar/cadastro-relato/disponibilidade',
-        ].sort(),
+      await vi.waitFor(() =>
+        expect(pedidos.slice(antesDoPortal.length).sort()).toEqual(
+          [
+            `GET ${portal}`,
+            `GET ${plano}`,
+            `GET ${acompanhamento}`,
+            `GET ${turno}`,
+            `GET ${avisos}`,
+            `GET ${rede}`,
+            `GET ${cadastro}`,
+            // Sondagem da 2A antes de montar o cadastro e relato (C3).
+            'GET /api/familiar/cadastro-relato/disponibilidade',
+          ].sort(),
+        ),
       );
+      // Desligada, a edição não aparece nem derruba o Portal.
+      expect(document.querySelector('[aria-labelledby^="nome-preferencia-"]')).toBeNull();
     } else {
       const lista = document.getElementById('lista-view');
       await vi.waitFor(() => expect(lista?.textContent).toContain(pessoa.nome));

@@ -1,4 +1,14 @@
 import {
+  alterarCadastroFamiliaSchema,
+  type AlterarCadastroFamilia,
+  cadastroFamiliaSchema,
+  caminhoAlteracoesCadastroFamilia,
+  caminhoCadastroFamilia,
+  desfazerAlteracaoFamiliaSchema,
+  type DesfazerAlteracaoFamilia,
+  historicoCadastroFamiliaSchema,
+} from '../packages/contracts/src/cadastro-familia.js';
+import {
   andamentoCadastroRelatoPortalSchema,
   caminhoCadastroRelatoPortal,
   caminhoDisponibilidadeRelatoPortal,
@@ -641,6 +651,31 @@ const rotas = {
     caminho: '/api/familiar/pacientes/:paciente_id',
     saida: pacienteBasicoSchema,
   },
+  // 2C-1 (jornada #59): a família corrige o nome de preferência; a equipe vê e desfaz.
+  consultarCadastroFamilia: {
+    metodo: 'GET',
+    caminho: caminhoCadastroFamilia,
+    entrada: z.object({}).strict(),
+    saida: cadastroFamiliaSchema,
+  },
+  alterarCadastroFamilia: {
+    metodo: 'POST',
+    caminho: caminhoCadastroFamilia,
+    entrada: alterarCadastroFamiliaSchema,
+    saida: cadastroFamiliaSchema,
+  },
+  consultarAlteracoesFamilia: {
+    metodo: 'GET',
+    caminho: caminhoAlteracoesCadastroFamilia,
+    entrada: z.object({}).strict(),
+    saida: historicoCadastroFamiliaSchema,
+  },
+  desfazerAlteracaoFamilia: {
+    metodo: 'POST',
+    caminho: caminhoAlteracoesCadastroFamilia,
+    entrada: desfazerAlteracaoFamiliaSchema,
+    saida: historicoCadastroFamiliaSchema,
+  },
   consultarCadastroRelatoPortal: {
     metodo: 'GET',
     caminho: caminhoCadastroRelatoPortal,
@@ -1277,6 +1312,8 @@ export class ClienteFFCM {
         rota === 'sairFamiliar' ||
         rota === 'listarPacientesFamiliar' ||
         rota === 'consultarPacienteFamiliar' ||
+        rota === 'consultarCadastroFamilia' ||
+        rota === 'alterarCadastroFamilia' ||
         rota === 'consultarCadastroRelatoPortal' ||
         rota === 'operarCadastroRelatoPortal' ||
         rota === 'consultarPortalFamilia' ||
@@ -1939,6 +1976,30 @@ export class ClienteFFCM {
     sinal?: AbortSignal,
   ): Promise<Dados<'consultarPacienteFamiliar'>> {
     return this.#enviar('consultarPacienteFamiliar', {}, { protegido: true, pacienteId, sinal });
+  }
+
+  consultarCadastroFamilia(pacienteId: string, sinal?: AbortSignal) {
+    return this.#enviar('consultarCadastroFamilia', {}, { protegido: true, pacienteId, sinal });
+  }
+
+  alterarCadastroFamilia(pacienteId: string, entrada: AlterarCadastroFamilia, sinal?: AbortSignal) {
+    return this.#enviar('alterarCadastroFamilia', entrada, { protegido: true, pacienteId, sinal });
+  }
+
+  consultarAlteracoesFamilia(pacienteId: string, sinal?: AbortSignal) {
+    return this.#enviar('consultarAlteracoesFamilia', {}, { protegido: true, pacienteId, sinal });
+  }
+
+  desfazerAlteracaoFamilia(
+    pacienteId: string,
+    entrada: DesfazerAlteracaoFamilia,
+    sinal?: AbortSignal,
+  ) {
+    return this.#enviar('desfazerAlteracaoFamilia', entrada, {
+      protegido: true,
+      pacienteId,
+      sinal,
+    });
   }
 
   consultarCadastroRelatoPortal(pacienteId: string, sinal?: AbortSignal) {

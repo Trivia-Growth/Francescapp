@@ -9,6 +9,7 @@ import {
 import { chaveIdempotenciaSchema, uuidSchema } from '../../../packages/contracts/src/comum.ts';
 import {
   cabecalhoVersaoAvisos,
+  versaoAvisosComCadastroFamilia,
   versaoAvisosComVinculo,
 } from '../../../packages/contracts/src/aviso-http.ts';
 
@@ -83,7 +84,9 @@ export async function operarAvisoNativo(
   try {
     if (request.signal.aborted) return erro('servico_indisponivel');
     if (!(comando.operacao in OPERACAO_RPC)) return erro('entrada_invalida');
-    const comVinculo = request.headers.get(cabecalhoVersaoAvisos) === versaoAvisosComVinculo;
+    const versao = request.headers.get(cabecalhoVersaoAvisos);
+    const comCadastroFamilia = versao === versaoAvisosComCadastroFamilia;
+    const comVinculo = versao === versaoAvisosComVinculo || comCadastroFamilia;
     const entrada: Record<string, unknown> = { request_id: requestId };
     if (comando.operacao === 'marcar_lido') {
       const chave = chaveIdempotenciaSchema.safeParse(request.headers.get('x-chave-idempotencia'));
@@ -91,7 +94,10 @@ export async function operarAvisoNativo(
       const { operacao: _operacao, ...campos } = comando;
       const corpo = marcarAvisoLidoSchema.safeParse(campos);
       if (!corpo.success) return erro('entrada_invalida');
-      if (corpo.data.tipo === 'vinculo_profissional' && !comVinculo)
+      if (
+        (corpo.data.tipo === 'vinculo_profissional' && !comVinculo) ||
+        (corpo.data.tipo === 'cadastro_familia' && !comCadastroFamilia)
+      )
         return erro('entrada_invalida');
       const pacienteId = corpo.data.paciente_id.toLowerCase();
       const digest = await portas.idempotencia.calcularDigestIdempotencia(
@@ -164,6 +170,19 @@ export async function operarAvisoNativo(
       );
     if (!comVinculo && resposta.dados.itens.some((item) => item.tipo === 'vinculo_profissional'))
       throw new Error();
+    // A projeção v2 do banco já traz o aviso do cadastro da família (2C-1). O cliente da versão 2
+    // não conhece o tipo: ele sai da lista e do indicador, sem mudar o que a versão 3 recebe.
+    if (!comCadastroFamilia) {
+      const ocultos = resposta.dados.itens.filter((item) => item.tipo === 'cadastro_familia');
+      if (ocultos.length > 0)
+        resposta.dados = {
+          itens: resposta.dados.itens.filter((item) => item.tipo !== 'cadastro_familia'),
+          nao_lidos: Math.max(
+            0,
+            resposta.dados.nao_lidos - ocultos.filter((item) => !item.lido).length,
+          ),
+        };
+    }
     // O indicador vem do banco; a tela nunca o infere. A lista é truncada em 200 itens,
     // então a igualdade só vale abaixo do teto; acima dele, o indicador só pode ser maior.
     const naoLidosNaPagina = resposta.dados.itens.filter((item) => !item.lido).length;

@@ -5,7 +5,8 @@ import { uuidSchema } from './comum.ts';
  *
  * O aviso é **projeção** de origens que já existem no banco (design D6) — passagem
  * pendente de ciência (FR-057), pendência por atraso (FR-027), sinal operacional em atenção
- * (FR-028), relato marcado como atenção (FR-014) e vínculo profissional novo (jornada #59).
+ * (FR-028), relato marcado como atenção (FR-014), vínculo profissional novo (jornada #59) e
+ * alteração do cadastro pela família (jornada #59, 2C-1).
  * Não há fila de mensagens própria e não
  * há texto gravado na criação: o contrato carrega **referência**, não conteúdo.
  *
@@ -23,6 +24,7 @@ export const tipoAvisoSchema = z.enum([
   'sinal_atencao_operacional',
   'relato_em_atencao',
   'vinculo_profissional',
+  'cadastro_familia',
 ]);
 
 export const avisoSchema = z
@@ -98,4 +100,5 @@ export const rotulosTipoAviso: Readonly<Record<TipoAviso, string>> = Object.free
   sinal_atencao_operacional: 'Caso em atenção operacional',
   relato_em_atencao: 'Registro marcado como necessitando atenção',
   vinculo_profissional: 'Você foi vinculado a um caso',
+  cadastro_familia: 'A família atualizou um dado do cadastro',
 });

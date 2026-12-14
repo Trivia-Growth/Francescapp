@@ -156,6 +156,31 @@ describe('cifra autenticada de campos', () => {
     await expect(cifra.cifrar('x', { ...versao, campo: 'outro' } as never)).rejects.toThrow();
   });
 
+  it('liga o histórico da família ao caso, à linha e ao campo, aceitando UUID em maiúsculas (2C-1)', async () => {
+    const cifra = criarCifraParaTeste();
+    const historico = {
+      tabela: 'cadastro.alteracao_cadastro_familia',
+      paciente_id: 'd3bc7baf-8868-44ca-97a2-a5dfe73e567a',
+      registro_id: '5a1e1f37-1f6f-4c52-8b0f-1c1f6a1f0c11',
+      campo: 'valor_novo',
+      formato: 1,
+    } as const;
+    const campo = await cifra.cifrar('[TESTE] Juca', historico);
+    await expect(
+      cifra.decifrar(campo, { ...historico, paciente_id: historico.paciente_id.toUpperCase() }),
+    ).resolves.toBe('[TESTE] Juca');
+    for (const trocado of [
+      { ...historico, campo: 'valor_anterior' as const },
+      { ...historico, registro_id: 'd3bc7baf-8868-44ca-97a2-a5dfe73e567a' },
+      { ...historico, paciente_id: '5a1e1f37-1f6f-4c52-8b0f-1c1f6a1f0c11' },
+    ])
+      await expect(cifra.decifrar(campo, trocado)).rejects.toThrow();
+    await expect(cifra.decifrar(campo, { ...aad, campo: 'nome_preferencia' })).rejects.toThrow();
+    await expect(
+      cifra.cifrar('x', { ...historico, campo: 'nome' } as unknown as MetadadosAad),
+    ).rejects.toThrow();
+  });
+
   it('gera nonces distintos para o mesmo valor e AAD', async () => {
     const cifra = criarCifraParaTeste();
     const primeiro = await cifra.cifrar('Pessoa Fictícia', aad);
