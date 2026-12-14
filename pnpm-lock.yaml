@@ -29,6 +29,9 @@ importers:
       cmdk:
         specifier: ^1.1.1
         version: 1.1.1(@types/react-dom@19.3.0(@types/react@19.3.2))(@types/react@19.3.2)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      imagescript:
+        specifier: 4.3.0
+        version: 4.3.0
       jose:
         specifier: 6.2.12
         version: 6.2.12
@@ -1423,6 +1426,10 @@ packages:
   iconv-lite@0.7.3:
     resolution: {integrity: sha512-IKXpvIzjnC9XTAUbVBcMfGS0EPaIXtW6v+zr+RRp+hqULEpo0owZax6wyRwPOJbWbzjYspQwusTsfVr0ifh4uQ==}
     engines: {node: '>=0.10.0'}
+
+  imagescript@4.3.0:
+    resolution: {integrity: sha512-u57tmsTYERMLRYD0J6ysItQJDLkAnqWhZDQTI7R1xb4y3LE6+pMnKVXIQ+224SPvkoqI96Jkl/5KQQ96F7kaRA==}
+    engines: {node: '>=22.13.0'}
 
   is-extglob@2.1.1:
     resolution: {integrity: sha512-SbKbANkN603Vi4jEZv49LeVJMn4yGwsbzZworEoyEiutsN3nJYdbO36zfhGJ6QEDpOZIFkDtnq5JRxmvl3jsoQ==}
@@ -3203,6 +3210,8 @@ snapshots:
   iconv-lite@0.7.3:
     dependencies:
       safer-buffer: 2.1.2
+
+  imagescript@4.3.0: {}
 
   is-extglob@2.1.1: {}
 

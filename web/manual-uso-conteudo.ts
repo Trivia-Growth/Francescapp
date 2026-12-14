@@ -84,6 +84,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
           'Abra a aba desejada. Em Mais da ficha, procure Acompanhamento, Plano e contexto, Trabalho e plantão, Documentos e relatórios ou Gestão do caso.',
           'Na busca, digite o nome ou termo conhecido. Verifique caso, tipo de resultado e seção antes de selecionar.',
           'Abra Avisos pelo sino. Leia a atualização e confira na ficha ou na agenda o item a que ela se refere.',
+          'Em uma conta da equipe, abra Conta › Minha foto. No celular, encontre Conta em Mais. Use Escolher foto ou Escolher outra foto e depois Salvar foto. Use Remover foto se preferir ficar sem imagem.',
         ],
         configurar: [
           'Quando o aplicativo oferecer avisos no aparelho, autorize no navegador se quiser recebê-los. A configuração da organização pode habilitar essa opção.',
@@ -369,6 +370,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
           'Identifique a pessoa e confira os dados atuais e o motivo da alteração.',
           'A Administradora edita os campos que a sua conta oferece. Se a alteração envolver situação, siga as confirmações que a tela pedir.',
           'Salve e reabra o caso para conferir o cabeçalho e a carteira.',
+          'Em Foto do paciente, escolha uma imagem e use Salvar foto, ou use Remover foto. A foto é opcional e fica neste Cadastro, disponível a quem pode editar a identificação.',
         ],
         configurar: [
           'Se mudar quem acompanha, confira em Equipe com acesso se o vínculo também precisa de ajuste. O CM titular segue o roteiro clínico pela ação Continuar cadastro na Visão do caso.',
@@ -972,6 +974,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
           'Em Dar acesso a alguém, selecione função, casos e escopos necessários nos passos oferecidos. Confira o resumo antes de confirmar. Para a conta Família criada em Acessos, aguarde a confirmação do e-mail por código antes de fazer o vínculo ao caso.',
           'Abra Equipe ou Acessos para revisar a concessão. Na troca de função ou desligamento, retire a concessão correspondente e confira quais outras continuam válidas.',
           'Peça para a pessoa entrar com a própria conta e verificar a tarefa esperada.',
+          'Em Equipe, use Gerenciar foto na conta interna desejada. Escolha uma imagem e salve, ou use Remover foto. A ação só muda a foto da conta selecionada.',
         ],
         configurar: [
           'Trate acesso global, agenda, Financeiro e vínculo com caso conforme as telas apropriadas. Evite ampliar o perfil só para fazer aparecer uma aba.',

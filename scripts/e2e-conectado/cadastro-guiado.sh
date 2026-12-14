@@ -5,6 +5,13 @@ set -eu
 raiz=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 cd "$raiz"
 : "${FFCM_PILHA_PROJETO:?use pilha rodar plano}"
+if [ "${FFCM_PROVA_AVISO_VINCULO:-0}" = 1 ]; then
+  : "${TMPDIR:?use pilha rodar plano}"
+  case "${TMPDIR##*/}:${FFCM_PILHA_DIR:-}" in
+    rodar.*:"$TMPDIR/pilha") ;;
+    *) echo 'aviso de vínculo: use pilha rodar plano em um slot descartável.' >&2; exit 64 ;;
+  esac
+fi
 local=scripts/local
 "$local/pilha-edge-local.sh" migrar
 eval "$("$local/pilha-edge-local.sh" ambiente)"
