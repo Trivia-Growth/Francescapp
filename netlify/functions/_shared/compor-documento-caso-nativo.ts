@@ -73,8 +73,20 @@ export async function comporDocumentoCasoNativo(
     const autorizar = umaAutenticacaoPorLeitura(request, async () => {
       const alvo = request.headers.get('x-sessao');
       if (!alvo) return { estado: 'nao_autenticado' as const };
+      // A família só LÊ documentos do caso: a relação e a entrega do arquivo (`/arquivo`), por
+      // GET, sem seletor de exportação, como no Plano (#184). Enviar continua da equipe: o POST
+      // da família segue parando aqui (401). Quem autoriza é a RPC: trilha familiar só em
+      // `api.ler_documentos`, com vínculo vigente com este paciente, sessão `familia` vigente e
+      // só documentos cuja versão vigente é `equipe_e_familia`. A entrega lê duas vezes pela
+      // mesma RPC (auditadas por documento) e devolve os bytes nesta resposta, sem link.
       const autenticacao = await autenticarSessaoPedido(request, contexto, {
         alvo,
+        aceitarFamiliar:
+          request.method === 'GET' &&
+          (comando.operacao === 'entregar' ||
+            (comando.operacao === 'ler' &&
+              comando.registro_id_exportacao === undefined &&
+              comando.versao_exportacao === undefined)),
         verificarCancelamento,
       });
       if (autenticacao.estado !== 'autorizado') return { estado: autenticacao.estado };

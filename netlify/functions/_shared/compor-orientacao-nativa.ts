@@ -59,8 +59,18 @@ export async function comporOrientacaoNativa(
         (comando.operacao === 'gravar' && request.headers.get('origin') !== contexto.origem)
       )
         return { estado: 'nao_autenticado' as const };
+      // A família só LÊ orientações (FR do Portal): a sessão familiar dedicada é reconhecida
+      // apenas no GET da lista, sem seletor de exportação, como no Plano (#184). Gravar continua
+      // da equipe: o POST da família segue parando aqui (401). Quem autoriza é a RPC: trilha
+      // familiar só em `api.ler_orientacoes`, com vínculo vigente com este paciente, sessão
+      // `familia` vigente e saída filtrada para `visibilidade='publica'` da versão vigente.
       const autenticacao = await autenticarSessaoPedido(request, contexto, {
         alvo,
+        aceitarFamiliar:
+          request.method === 'GET' &&
+          comando.operacao === 'ler' &&
+          comando.registro_id_exportacao === undefined &&
+          comando.versao_exportacao === undefined,
         verificarCancelamento,
       });
       if (autenticacao.estado !== 'autorizado') return { estado: autenticacao.estado };
