@@ -8,13 +8,13 @@
 
 **O que mudou.** (1) Retenção: `usado_em`, `operacao.expurgar_rascunhos_relato_portal()` com papel próprio e política de DELETE limitada, job pg_cron de hora em hora ativo, auditoria só por ID, nota de reversão; RPC recusa consultar/salvar/enviar da família com a chave desligada. (2) F1: RPC aceita sessão gerenciada de perfil família (`coalesce` dedicada → gerenciada). (3) C3: sondagem `GET /api/anamnese/relatos-portal/disponibilidade` antes de montar a 2A no Portal e no painel do CM, sob o curinga existente. (4) Snapshot de paridade de autenticação regenerado com as três rotas da 2A (ausentes desde antes desta rodada). (5) Suíte SQL de produção, catálogo, rollback, concorrência e fixture HTTP ajustadas; a suíte baixa a imagem se faltar (CI).
 
-**Evidências locais (executadas).** `pnpm run verificar:rapido` (migrations, ambiente, lint, typecheck) verde. Vitest focal sob semáforo: 4 arquivos da 2A 46/46; encaminhamento/agregadora/paridade 11 arquivos verdes após o snapshot. `pnpm run encaminhamento:gerar`: TOML em dia (nenhum rewrite novo; 43 variáveis `signed`). `node --check` e `sh -n` nos roteiros.
+**Evidências locais (executadas).** `pnpm run verificar:rapido` (migrations, ambiente, lint, typecheck) verde. Vitest focal sob semáforo: 4 arquivos da 2A 46/46; encaminhamento/agregadora/paridade 11 arquivos verdes após o snapshot. `pnpm run encaminhamento:gerar`: TOML em dia (nenhum rewrite novo). Após os merges da main com #348 e #349 (`web/api.ts` e snapshot de paridade resolvidos preservando os dois lados): 44 variáveis `signed`, iguais às da main (a 44ª veio do #349); Vitest focal 91/91 incluindo os vetores AAD de `cifra-autenticada`; snapshot de paridade regenerado só com as quatro entradas da 2A; `typecheck:deno` sem erro. `node --check` e `sh -n` nos roteiros.
 
 **Não executado (bloqueador para ligar, não para o merge desligado).** SQL (`testar-cadastro-relato-portal-producao-local`, marcas CATALOGO, AUTORIZACAO, GERENCIADA, RETENCAO, CONCORRENCIA, ROLLBACK) fica para a CI `verificar-banco`; HTTP (`testar-cadastro-relato-portal-http-local`, nova marca `HTTP_RETENCAO_OK`) e Chromium (branch `codex/59-2a-prova-chromium`, que herda a fixture HTTP) escritos, não executados. F1 não tem prova HTTP com conta gerenciada (Google no GoTrue local); a prova é SQL.
 
 **O que impede ligar a entrada.** Decisão do dono de aplicar a migration; CI verde no SHA final; HTTP e Chromium executados no SHA final (incluindo o Diário depois do #359); revisão independente do delta; ligar a chave de retenção junto com a Edge.
 
-**Próximo passo.** Acompanhar a CI do PR fora de draft; merge da main quando o #348 entrar (conflito em `web/api.ts`), regenerar TOML/paridade e recontar as 43 variáveis.
+**Próximo passo.** Acompanhar a CI do PR fora de draft. Merge da main com #348 feito em 14/12 (ver evidências); repetir só se a main mudar de novo.
 
 ## Histórico
 

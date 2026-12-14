@@ -7,7 +7,11 @@ import { configurarDependenciasEdge } from '../_shared/edge/dependencias-edge.ts
  * fotografia do isolate no lugar de `process.env` e a conexão por operação ao Supavisor (D8) no lugar do pool: composição importada, não copiada (D3). */
 
 export const nome = 'concessoes-equipe';
-export const caminhos = ['/api/admin/concessoes-equipe'] as const;
+export const caminhos = [
+  '/api/admin/concessoes-equipe',
+  '/api/admin/concessoes-equipe/:usuario_id/foto',
+  '/api/perfil/foto',
+] as const;
 
 const fonte = lerAmbienteDoIsolate();
 const rota = criarRotaConcessoesEquipe(fonte, configurarDependenciasEdge);

@@ -157,6 +157,13 @@ import {
 } from '../packages/contracts/src/etapas-caso.js';
 import { mensagensErro, statusErroHttp } from '../packages/contracts/src/erros.js';
 import {
+  caminhosFotoPerfil,
+  fotoPerfilSchema,
+  gravarFotoPerfilSchema,
+  type AlvoFotoPerfil,
+  type GravarFotoPerfil,
+} from '../packages/contracts/src/foto-perfil.ts';
+import {
   renovacaoAcessoSchema,
   sessaoNativaSchema,
   entrarTecnicoSchema,
@@ -286,7 +293,19 @@ export function semRespostaDaRede(erro: unknown): boolean {
   return erro instanceof FalhaApi && erro.semResposta;
 }
 
+const lerFoto = { metodo: 'GET', entrada: z.object({}).strict(), saida: fotoPerfilSchema } as const;
+const gravarFoto = {
+  metodo: 'PUT',
+  entrada: gravarFotoPerfilSchema,
+  saida: fotoPerfilSchema,
+} as const;
 const rotas = {
+  lerFotoPropria: { ...lerFoto, caminho: caminhosFotoPerfil.propria },
+  lerFotoEquipe: { ...lerFoto, caminho: caminhosFotoPerfil.equipe },
+  lerFotoPaciente: { ...lerFoto, caminho: caminhosFotoPerfil.paciente },
+  gravarFotoPropria: { ...gravarFoto, caminho: caminhosFotoPerfil.propria },
+  gravarFotoEquipe: { ...gravarFoto, caminho: caminhosFotoPerfil.equipe },
+  gravarFotoPaciente: { ...gravarFoto, caminho: caminhosFotoPerfil.paciente },
   registrarContatoCoordenacao: {
     metodo: 'POST',
     caminho: caminhoContatoCoordenacao,
@@ -1949,6 +1968,53 @@ export class ClienteFFCM {
 
   consultarRetratoEquipe(pacienteId: string, sinal: AbortSignal) {
     return this.#enviar('consultarRetratoEquipe', {}, { protegido: true, pacienteId, sinal });
+  }
+
+  servicoFotoPerfil(alvo: AlvoFotoPerfil) {
+    const inicial = this.identidadeAtual();
+    const conferir = () => {
+      const atual = this.identidadeAtual();
+      if (
+        !inicial ||
+        !atual ||
+        inicial.usuario_id !== atual.usuario_id ||
+        inicial.session_id !== atual.session_id
+      )
+        throw new FalhaApi('nao_autenticado', 401);
+    };
+    const parametros =
+      alvo.escopo === 'paciente'
+        ? { pacienteId: alvo.id }
+        : alvo.escopo === 'equipe'
+          ? { parametros: { usuario_id: alvo.id } }
+          : {};
+    const leitura =
+      alvo.escopo === 'paciente'
+        ? 'lerFotoPaciente'
+        : alvo.escopo === 'equipe'
+          ? 'lerFotoEquipe'
+          : 'lerFotoPropria';
+    const escrita =
+      alvo.escopo === 'paciente'
+        ? 'gravarFotoPaciente'
+        : alvo.escopo === 'equipe'
+          ? 'gravarFotoEquipe'
+          : 'gravarFotoPropria';
+    return {
+      ler: async (sinal: AbortSignal) => {
+        conferir();
+        return this.#enviar(leitura, {}, { ...parametros, protegido: true, sinal });
+      },
+      gravar: async (entrada: GravarFotoPerfil, sinal: AbortSignal) => {
+        conferir();
+        return this.#enviar(escrita, entrada, {
+          ...parametros,
+          protegido: true,
+          sinal,
+          chave: entrada.operacao_id,
+        });
+      },
+    };
   }
 
   consultarTelaFicha(pacienteId: string, sinal: AbortSignal) {
