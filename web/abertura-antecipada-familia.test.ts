@@ -129,6 +129,8 @@ it.each(
           `GET ${turno}`,
           `GET ${avisos}`,
           `GET ${rede}`,
+          // Sondagem da 2A antes de montar o cadastro e relato (C3).
+          'GET /api/anamnese/relatos-portal/disponibilidade',
         ].sort(),
       );
     } else {

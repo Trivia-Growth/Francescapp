@@ -240,6 +240,9 @@ describe('quem alcança a seção de dados da família', () => {
             : Response.json(criarErroPublicoSemCampos('nao_encontrado', caso), { status: 404 });
         if (caminho === plano)
           return Response.json({ dados: { itens: [], proximo_cursor: null }, request_id: caso });
+        // Entrada da 2A desligada (C3): a sondagem responde 404 e nada da 2A monta.
+        if (caminho === '/api/anamnese/relatos-portal/disponibilidade')
+          return Response.json(criarErroPublicoSemCampos('nao_encontrado', caso), { status: 404 });
         if (caminho === detalhe)
           return Response.json({
             dados: { id: caso, nome: 'Paciente Fictício', nome_preferencia: null, versao: 1 },
@@ -272,6 +275,9 @@ describe('quem alcança a seção de dados da família', () => {
       expect(abas).not.toContain('Cadastro');
       expect(abas).not.toContain('Acesso da família');
       expect(abas).not.toContain('Equipe com acesso');
+      expect(document.getElementById('ficha-painel')?.textContent).not.toContain(
+        'Cadastro e relato',
+      );
       // Nenhuma rota da equipe foi tocada por uma conta de família.
       expect(caminhos.every((caminho) => !caminho.startsWith('/api/admin/'))).toBe(true);
       expect(caminhos).not.toContain(`/api/pacientes/${caso}`);
@@ -283,6 +289,7 @@ describe('quem alcança a seção de dados da família', () => {
         `GET ${turno}`,
         `GET ${avisos}`,
         `GET ${rede}`,
+        'GET /api/anamnese/relatos-portal/disponibilidade',
       ];
       if (!portalAtivo) fontes.push(`GET ${detalhe}`);
       expect(pedidos.slice(2).sort()).toEqual(fontes.sort());
