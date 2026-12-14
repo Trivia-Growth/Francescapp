@@ -1,6 +1,7 @@
 {
   "imports": {
     "@ffcmapp/contratos": "../../packages/contracts/src/index.ts",
+    "imagescript": "npm:imagescript@4.3.0",
     "zod": "npm:zod@4.6.7",
     "jose": "npm:jose@6.2.12",
     "pg": "npm:pg@8.16.3",

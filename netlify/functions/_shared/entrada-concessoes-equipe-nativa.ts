@@ -5,6 +5,7 @@ import {
   statusErroHttp,
 } from '../../../packages/contracts/src/erros.ts';
 import { contratosRotas } from '../../../packages/contracts/src/rotas.ts';
+import { caminhosFotoPerfil } from '../../../packages/contracts/src/foto-perfil.ts';
 import {
   comporCriacaoConcessaoEquipe,
   comporListagemConcessoesEquipe,
@@ -13,6 +14,7 @@ import type { DependenciasNativas } from './configurar-dependencias-nativas.ts';
 import type { configurarIdempotenciaConcessao } from './configurar-idempotencia-concessao.ts';
 import { servicoAtivo } from './configuracao-servidor.ts';
 import { causaDaFalha, registrarFalhaOperacional } from './falha-operacional.ts';
+import { atenderFotoPerfil, rotaFotoPerfil } from './foto-perfil.ts';
 
 export const caminhoConcessoesEquipe = '/api/admin/concessoes-equipe';
 
@@ -49,7 +51,9 @@ export function criarEntradaConcessoesEquipeNativa(dependencias: DependenciasNat
           status: statusErroHttp[codigo],
           headers: cabecalhosConcessoesEquipe,
         });
-      const criando = request.method === 'POST';
+      const url = new URL(request.url);
+      const fotoAdministrativa = rotaFotoPerfil(url.pathname)?.padrao === caminhosFotoPerfil.equipe;
+      const criando = !fotoAdministrativa && request.method === 'POST';
       // Interruptores administrados pela tela, com as variáveis de ambiente como padrão quando o
       // banco não responde. Não são autorização: a rota segue exigindo sessão de administrador e
       // atestado. Criar depende também da conferência prévia, que faz parte do mesmo fluxo.
@@ -70,13 +74,13 @@ export function criarEntradaConcessoesEquipeNativa(dependencias: DependenciasNat
         ))
       )
         return erro('servico_indisponivel');
+      if (fotoAdministrativa) return atenderFotoPerfil(request, dependencias);
       const controle = new AbortController();
       const cancelar = () => controle.abort();
       request.signal.addEventListener('abort', cancelar, { once: true });
       if (request.signal.aborted) cancelar();
       const prazo = setTimeout(cancelar, 10_000);
       try {
-        const url = new URL(request.url);
         if (
           !['GET', 'POST'].includes(request.method) ||
           url.pathname !== caminhoConcessoesEquipe ||

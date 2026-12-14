@@ -10,7 +10,7 @@
  *    "uma caixa solta": uma superfície só, a lista, sem caixa dentro de caixa.
  *
  * Fatia 7 do plano visual (27/11/2026): a conferência e o formulário de convite saíram
- * daqui para a página própria `web/convidar-equipe.tsx`. Esta tela é só leitura.
+ * daqui para a página própria `web/convidar-equipe.tsx`. A foto tem edição isolada.
  *
  * O que NÃO mudou, de propósito (VIS-018): a lista, os rótulos que recusam valor
  * desconhecido e a barreira por linha.
@@ -25,6 +25,7 @@ import { EstadoErro } from './componentes/ui/estado-erro.js';
 import { EstadoVazio } from './componentes/ui/estado-vazio.js';
 import { type ColunaTabela, ListaRotulada, Tabela } from './componentes/ui/tabela.js';
 import { MarcaEstado } from './componentes/ui/marca-estado.js';
+import { DialogoFotoPerfil, type ServicoFotoPerfil } from './foto-perfil.js';
 import './estilos/tema.css';
 
 type PaginaEquipe = Awaited<ReturnType<ClienteFFCM['listarProfissionais']>>;
@@ -176,6 +177,7 @@ export function TelaConcessaoEquipe({ api }: { api: ClienteFFCM }) {
   });
   const [retida] = useState<PaginaEquipe | undefined>(() => cache?.leitura.retida());
   const [itens, definirItens] = useState<readonly ItemEquipe[]>(() => retida?.itens ?? []);
+  const [foto, definirFoto] = useState<{ email: string; servico: ServicoFotoPerfil }>();
   const itensRef = useRef<readonly ItemEquipe[]>(itens);
   // A tela nasce consultando: declarar "já em curso" mantém a primeira pintura honesta.
   const [statusLista, definirStatusLista] = useState('Carregando a equipe…');
@@ -251,25 +253,50 @@ export function TelaConcessaoEquipe({ api }: { api: ClienteFFCM }) {
           texto="Escolha outro filtro ou carregue mais registros."
         />
       );
-    if (itens.length)
+    if (itens.length) {
+      const acaoFoto: ColunaTabela<ItemEquipe> = {
+        titulo: 'Foto',
+        celula: (item) => {
+          const usuario = item.usuario_id;
+          return usuario ? (
+            <Botao
+              peso="discreto"
+              rotuloLeitura={`Gerenciar foto de ${item.email}`}
+              aria-haspopup="dialog"
+              aoAtivar={(evento) => {
+                evento.currentTarget.focus();
+                definirFoto({
+                  email: item.email,
+                  servico: api.servicoFotoPerfil({ escopo: 'equipe', id: usuario }),
+                });
+              }}
+            >
+              Gerenciar foto
+            </Botao>
+          ) : (
+            '—'
+          );
+        },
+      };
       return (
         <div className="@container/equipe min-w-0">
           <ListaRotulada
             itens={visiveis}
-            colunas={camposLista}
+            colunas={[...camposLista, acaoFoto]}
             chave={(item) => item.id}
             rotulo={tituloRegistros}
             className="administracao-registros-lista @tabela/equipe:hidden"
           />
           <Tabela
             itens={visiveis}
-            colunas={colunasTabela}
+            colunas={[...colunasTabela, acaoFoto]}
             chave={(item) => item.id}
             rotulo={tituloRegistros}
             className="administracao-registros-tabela hidden @tabela/equipe:table"
           />
         </div>
       );
+    }
     if (carregandoLista) return null;
     return (
       <EstadoVazio
@@ -292,6 +319,15 @@ export function TelaConcessaoEquipe({ api }: { api: ClienteFFCM }) {
       data-largura="ampla"
       aria-labelledby={idTitulo}
     >
+      {foto ? (
+        <DialogoFotoPerfil
+          titulo={`Foto de ${foto.email}`}
+          aviso="A foto é opcional e fica no perfil interno desta conta."
+          iniciais={iniciais(foto.email)}
+          servico={foto.servico}
+          aoFechar={() => definirFoto(undefined)}
+        />
+      ) : null}
       <header className="administracao-cabecalho">
         <div>
           <h2 id={idTitulo}>Equipe</h2>

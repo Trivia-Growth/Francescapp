@@ -27,6 +27,7 @@ import { caminhosCentralOperacao } from '../../../packages/contracts/src/central
 import { caminhosTelaFicha } from '../../../packages/contracts/src/tela-ficha-caminhos.ts';
 import { caminhoTelaLista } from '../../../packages/contracts/src/tela-lista-caminhos.ts';
 import { caminhosVinculoFamilia } from '../../../packages/contracts/src/vinculo-familia.ts';
+import { caminhosFotoPerfil } from '../../../packages/contracts/src/foto-perfil.ts';
 /** Tabela de encaminhamento por caminho de `/api/*` (design E1, tarefa 2.1).
  *
  * Decisão de 01/12/2026: a Netlify serve só o frontend. O encaminhamento de um caminho para a
@@ -451,6 +452,7 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
   { padrao: '/api/cadastro/barreira/encerrar', funcao: 'pacientes', destino: 'api' },
   { padrao: '/api/cadastro/barreira/reconhecer', funcao: 'pacientes', destino: 'api' },
   { padrao: '/api/pacientes/:paciente_id', funcao: 'edicao-paciente', destino: 'api' },
+  { padrao: caminhosFotoPerfil.paciente, funcao: 'edicao-paciente', destino: 'api' },
   {
     padrao: '/api/pacientes/edicao/disponibilidade',
     funcao: 'edicao-paciente',
@@ -485,6 +487,8 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
     destino: 'api',
   },
   { padrao: '/api/admin/concessoes-equipe', funcao: 'concessoes-equipe', destino: 'api' },
+  { padrao: caminhosFotoPerfil.equipe, funcao: 'concessoes-equipe', destino: 'api' },
+  { padrao: caminhosFotoPerfil.propria, funcao: 'concessoes-equipe', destino: 'api' },
   { padrao: '/api/admin/convites-familiares', funcao: 'convites-familiares', destino: 'api' },
   {
     padrao: '/api/admin/convites-familiares/cancelamento',

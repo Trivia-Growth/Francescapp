@@ -1,4 +1,4 @@
-# 231 padrões, 479 pares método+padrão, 147 chegam ao Auth
+# 234 padrões, 485 pares método+padrão, 153 chegam ao Auth
 ## GET /api/modelos-plano
 valido: 503 servico_indisponivel corpo={erro,request_id}
 cookies=[]
@@ -8021,6 +8021,108 @@ etapas=[borda;desc="1",config;desc="1"]
 origem_outra: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1",config;desc="1"]
+## GET /api/pacientes/:paciente_id/foto-identificacao
+valido: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",config;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc foto_perfil_privada api {p_transporte} [USUARIO,SESSAO,PARAMETRO]
+anonimo: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",config;desc="1"]
+sem_x_sessao: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",config;desc="1"]
+token_recusado: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",config;desc="1"]
+  > auth GET /user
+auth_fora: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",config;desc="1"]
+  > auth GET /user
+sessao_fora: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",config;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc foto_perfil_privada api {p_transporte} [USUARIO,SESSAO,PARAMETRO]
+outra_sessao: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",config;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc foto_perfil_privada api {p_transporte} [USUARIO,SESSAO,PARAMETRO]
+outro_usuario: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",config;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc foto_perfil_privada api {p_transporte} [USUARIO,SESSAO,PARAMETRO]
+inativo: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",config;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc foto_perfil_privada api {p_transporte} [USUARIO,SESSAO,PARAMETRO]
+familia: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",config;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc foto_perfil_privada api {p_transporte} [USUARIO,SESSAO,PARAMETRO]
+renovado: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="2",config;desc="1"]
+  > auth POST /token refresh_token
+  > auth GET /user
+origem_outra: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",config;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc foto_perfil_privada api {p_transporte} [USUARIO,SESSAO,PARAMETRO]
+## PUT /api/pacientes/:paciente_id/foto-identificacao
+valido: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",config;desc="1"]
+  > auth GET /user
+anonimo: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",config;desc="1"]
+sem_x_sessao: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",config;desc="1"]
+token_recusado: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",config;desc="1"]
+  > auth GET /user
+auth_fora: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",config;desc="1"]
+  > auth GET /user
+sessao_fora: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",config;desc="1"]
+  > auth GET /user
+outra_sessao: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",config;desc="1"]
+  > auth GET /user
+outro_usuario: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",config;desc="1"]
+  > auth GET /user
+inativo: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",config;desc="1"]
+  > auth GET /user
+familia: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",config;desc="1"]
+  > auth GET /user
+renovado: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="2",config;desc="1"]
+  > auth POST /token refresh_token
+  > auth GET /user
+origem_outra: 403 sem_permissao corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",config;desc="1"]
 ## GET /api/pacientes/edicao/disponibilidade
 valido: 200 - corpo={dados,request_id}
 cookies=[]
@@ -8892,6 +8994,210 @@ etapas=[borda;desc="1",config;desc="1"]
 origem_outra: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1",config;desc="1"]
+## GET /api/admin/concessoes-equipe/:usuario_id/foto
+valido: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",config;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc foto_perfil_privada api {p_transporte} [USUARIO,SESSAO,PARAMETRO]
+anonimo: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",config;desc="1"]
+sem_x_sessao: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",config;desc="1"]
+token_recusado: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",config;desc="1"]
+  > auth GET /user
+auth_fora: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",config;desc="1"]
+  > auth GET /user
+sessao_fora: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",config;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc foto_perfil_privada api {p_transporte} [USUARIO,SESSAO,PARAMETRO]
+outra_sessao: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",config;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc foto_perfil_privada api {p_transporte} [USUARIO,SESSAO,PARAMETRO]
+outro_usuario: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",config;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc foto_perfil_privada api {p_transporte} [USUARIO,SESSAO,PARAMETRO]
+inativo: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",config;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc foto_perfil_privada api {p_transporte} [USUARIO,SESSAO,PARAMETRO]
+familia: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",config;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc foto_perfil_privada api {p_transporte} [USUARIO,SESSAO,PARAMETRO]
+renovado: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="2",config;desc="1"]
+  > auth POST /token refresh_token
+  > auth GET /user
+origem_outra: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",config;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc foto_perfil_privada api {p_transporte} [USUARIO,SESSAO,PARAMETRO]
+## PUT /api/admin/concessoes-equipe/:usuario_id/foto
+valido: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",config;desc="1"]
+  > auth GET /user
+anonimo: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",config;desc="1"]
+sem_x_sessao: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",config;desc="1"]
+token_recusado: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",config;desc="1"]
+  > auth GET /user
+auth_fora: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",config;desc="1"]
+  > auth GET /user
+sessao_fora: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",config;desc="1"]
+  > auth GET /user
+outra_sessao: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",config;desc="1"]
+  > auth GET /user
+outro_usuario: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",config;desc="1"]
+  > auth GET /user
+inativo: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",config;desc="1"]
+  > auth GET /user
+familia: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",config;desc="1"]
+  > auth GET /user
+renovado: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="2",config;desc="1"]
+  > auth POST /token refresh_token
+  > auth GET /user
+origem_outra: 403 sem_permissao corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",config;desc="1"]
+## GET /api/perfil/foto
+valido: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc foto_perfil_privada api {p_transporte} [USUARIO,SESSAO]
+anonimo: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+sem_x_sessao: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+token_recusado: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1"]
+  > auth GET /user
+auth_fora: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1"]
+  > auth GET /user
+sessao_fora: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc foto_perfil_privada api {p_transporte} [USUARIO,SESSAO]
+outra_sessao: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc foto_perfil_privada api {p_transporte} [USUARIO,SESSAO]
+outro_usuario: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc foto_perfil_privada api {p_transporte} [USUARIO,SESSAO]
+inativo: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc foto_perfil_privada api {p_transporte} [USUARIO,SESSAO]
+familia: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc foto_perfil_privada api {p_transporte} [USUARIO,SESSAO]
+renovado: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="2"]
+  > auth POST /token refresh_token
+  > auth GET /user
+origem_outra: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc foto_perfil_privada api {p_transporte} [USUARIO,SESSAO]
+## PUT /api/perfil/foto
+valido: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1"]
+  > auth GET /user
+anonimo: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+sem_x_sessao: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+token_recusado: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1"]
+  > auth GET /user
+auth_fora: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1"]
+  > auth GET /user
+sessao_fora: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1"]
+  > auth GET /user
+outra_sessao: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1"]
+  > auth GET /user
+outro_usuario: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1"]
+  > auth GET /user
+inativo: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1"]
+  > auth GET /user
+familia: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1"]
+  > auth GET /user
+renovado: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="2"]
+  > auth POST /token refresh_token
+  > auth GET /user
+origem_outra: 403 sem_permissao corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
 ## GET /api/admin/convites-familiares
 valido: 503 servico_indisponivel corpo={erro,request_id}
 cookies=[]
