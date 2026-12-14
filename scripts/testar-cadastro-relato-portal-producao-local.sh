@@ -10,7 +10,8 @@ esac
 
 maxima=$(cat supabase/referencia/producao/versao-maxima.txt)
 imagem=${IMAGEM:-public.ecr.aws/supabase/postgres:17.12.0.002}
-docker image inspect "$imagem" >/dev/null 2>&1 ||
+# Na CI a imagem ainda não está no runner; o docker run do ensaio também a baixaria.
+docker image inspect "$imagem" >/dev/null 2>&1 || docker pull -q "$imagem" >/dev/null ||
   { echo 'CADASTRO_RELATO_PORTAL_IMAGEM_LOCAL_AUSENTE' >&2; exit 69; }
 
 rodar() {
@@ -37,7 +38,7 @@ rodar() {
   if [ "$fase" = positivo ]; then
     set -- "$@" supabase/tests/cadastro_relato_portal_producao.sql \
       supabase/tests/cadastro_relato_portal_concorrencia.sql
-    marcas='CATALOGO AUTORIZACAO CONCORRENCIA'
+    marcas='CATALOGO AUTORIZACAO GERENCIADA RETENCAO CONCORRENCIA'
   else
     marcas=ROLLBACK
   fi

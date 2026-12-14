@@ -8,6 +8,9 @@ begin;
 insert into identidade.configuracao_sistema(id,chave,valor,tipo,rotulo,exposicao)
   values(gen_random_uuid(),'ffcm.anamnese.ativa','true','booleano','[TESTE] Anamnese','servidor')
   on conflict (chave) do update set valor='true';
+update identidade.configuracao_sistema set valor='true' where chave='ffcm.cadastro_relato_portal.retencao_ativa';
+-- O fixture é confirmado; o job do expurgo fica parado para não correr com a disputa.
+update cron.job set active=false where jobname='ffcm-cadastro-relato-portal-rascunho';
 
 -- A sessão familiar trava primeiro este vínculo em outro caso. Assim, a corrida
 -- de envio fica bloqueada no vínculo específico do pedido, dentro da RPC.

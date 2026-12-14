@@ -1,4 +1,19 @@
 -- Entrada inativa até o registro coordenado da função Edge.
+-- Retenção (decisão do dono, 14/12/2026): o rascunho não enviado é apagado após 30 dias sem uso
+-- e quando o vínculo que o criou é revogado; o relato enviado (original) fica. O expurgo roda
+-- de hora em hora pelo pg_cron e só age com `ffcm.cadastro_relato_portal.retencao_ativa`. A mesma
+-- chave trava a RPC da família: enquanto ela estiver desligada, consultar, salvar e enviar
+-- respondem `nao_encontrado`, de modo que ligar a Edge por engano não retém texto sem expurgo.
+-- Reversão pós-aplicação (manual, nesta ordem; os eventos de auditoria ficam, append-only):
+--   1. select cron.unschedule('ffcm-cadastro-relato-portal-rascunho');
+--   2. revogar EXECUTE e remover api.cadastro_relato_portal(jsonb) e
+--      operacao.expurgar_rascunhos_relato_portal();
+--   3. remover as políticas relato_portal_* de cadastro.acesso_paciente, cadastro.paciente,
+--      identidade.configuracao_sistema e auditoria.evento;
+--   4. remover as duas tabelas cadastro.cadastro_relato_portal_* (o original só com decisão
+--      de retenção) e a chave ffcm.cadastro_relato_portal.retencao_ativa;
+--   5. revogar os grants e remover os papéis ffcmapp_cadastro_relato_portal_owner e
+--      ffcmapp_cadastro_relato_portal_expurgo_owner.
 begin;
 set local lock_timeout = '5s';
 set local createrole_self_grant = '';
@@ -12,6 +27,8 @@ create table cadastro.cadastro_relato_portal_rascunho (
   comando_salvar uuid not null,
   conteudo jsonb,
   recebido_em timestamptz,
+  -- Último uso pelo dono (criar, salvar ou consultar). Base da regra de 30 dias.
+  usado_em timestamptz not null default clock_timestamp(),
   unique (paciente_id, autor_id, vinculo_id),
   check ((conteudo is null) = (recebido_em is not null))
 );
@@ -72,7 +89,7 @@ begin
   end loop;
 end $$;
 
-grant select, insert, update (versao,comando_salvar,conteudo,recebido_em)
+grant select, insert, update (versao,comando_salvar,conteudo,recebido_em,usado_em)
   on cadastro.cadastro_relato_portal_rascunho to ffcmapp_cadastro_relato_portal_owner;
 grant select, insert on cadastro.cadastro_relato_portal_original to ffcmapp_cadastro_relato_portal_owner;
 grant select (id,paciente_id,usuario_id,revogada_em), update (revogada_em) on cadastro.acesso_paciente
@@ -94,7 +111,15 @@ create policy relato_portal_paciente on cadastro.paciente for select
 create policy relato_portal_paciente_trava on cadastro.paciente for update
   to ffcmapp_cadastro_relato_portal_owner using (true) with check (false);
 create policy relato_portal_interruptores on identidade.configuracao_sistema for select
-  to ffcmapp_cadastro_relato_portal_owner using (chave in ('ffcm.portal_familia.ativo','ffcm.anamnese.ativa'));
+  to ffcmapp_cadastro_relato_portal_owner using (chave in ('ffcm.portal_familia.ativo','ffcm.anamnese.ativa',
+    'ffcm.cadastro_relato_portal.retencao_ativa'));
+
+-- Nasce desligada. Ligar exige o job de expurgo agendado (abaixo) e destrava a família.
+insert into identidade.configuracao_sistema(id,chave,valor,tipo,rotulo,descricao,exposicao)
+  values(gen_random_uuid(),'ffcm.cadastro_relato_portal.retencao_ativa','false','booleano',
+    'Retenção do rascunho do relato do Portal',
+    'Desligada até autorização. Ligada, apaga de hora em hora o rascunho não enviado com 30 dias sem uso ou com o vínculo revogado e libera o cadastro e relato da família. Não apaga o relato enviado.',
+    'servidor');
 
 create policy relato_portal_rascunho on cadastro.cadastro_relato_portal_rascunho
   to ffcmapp_cadastro_relato_portal_owner
@@ -185,14 +210,19 @@ begin
 
   <<autorizar>>
   begin
+    -- A família só alcança o rascunho com a retenção ligada (intertravamento com o expurgo).
     if not exists (select 1 from identidade.configuracao_sistema
       where chave = case when acao = 'ler_original' then 'ffcm.anamnese.ativa'
-        else 'ffcm.portal_familia.ativo' end and valor = 'true'::jsonb) then
+        else 'ffcm.portal_familia.ativo' end and valor = 'true'::jsonb)
+      or (acao <> 'ler_original' and not exists (select 1 from identidade.configuracao_sistema
+        where chave = 'ffcm.cadastro_relato_portal.retencao_ativa' and valor = 'true'::jsonb)) then
       codigo := 'nao_encontrado';
       exit autorizar;
     end if;
+    -- Família com sessão dedicada (senha) ou conta gerenciada com perfil família, como nas
+    -- demais rotas do Portal. O perfil e o vínculo vigente continuam conferidos abaixo.
     sessao := case when acao = 'ler_original' then api.consultar_sessao_nativa(req)
-      else api.consultar_sessao_familiar_nativa(req) end;
+      else coalesce(api.consultar_sessao_familiar_nativa(req), api.consultar_sessao_nativa(req)) end;
     if sessao->>'session_id' is distinct from sessao_id
       or sessao#>>'{usuario,id}' is distinct from ator::text
       or sessao#>>'{usuario,ativo}' is distinct from 'true' then
@@ -240,6 +270,11 @@ begin
     if acao = 'consultar' then
       select r.* into rascunho from cadastro.cadastro_relato_portal_rascunho r
         where r.paciente_id = paciente and r.autor_id = ator and r.vinculo_id = vinculo;
+      -- A leitura pelo dono conta como uso do rascunho ainda não enviado.
+      if rascunho.id is not null and rascunho.recebido_em is null then
+        update cadastro.cadastro_relato_portal_rascunho r set usado_em = clock_timestamp()
+          where r.id = rascunho.id;
+      end if;
     else
       select r.* into rascunho from cadastro.cadastro_relato_portal_rascunho r
         where r.paciente_id = paciente and r.autor_id = ator and r.vinculo_id = vinculo for update;
@@ -255,7 +290,8 @@ begin
         codigo := 'conflito_versao';
       else
         update cadastro.cadastro_relato_portal_rascunho r
-          set versao = r.versao + 1, comando_salvar = salvar_id, conteudo = entrada->'conteudo'
+          set versao = r.versao + 1, comando_salvar = salvar_id, conteudo = entrada->'conteudo',
+            usado_em = clock_timestamp()
           where r.id = alvo returning r.* into rascunho;
       end if;
     elsif acao = 'enviar' then
@@ -308,6 +344,88 @@ reset role;
 revoke create on schema api from ffcmapp_cadastro_relato_portal_owner;
 revoke ffcmapp_cadastro_relato_portal_owner from current_user granted by current_user;
 
+-- Expurgo do rascunho. Papel próprio: só lê a chave de retenção, os vínculos vigentes e os
+-- metadados do rascunho não enviado, e só apaga o que a política abaixo admite. Não alcança o
+-- original nem o conteúdo de outras tabelas. A API do Portal continua sem DELETE.
+create role ffcmapp_cadastro_relato_portal_expurgo_owner
+  nologin nosuperuser nocreatedb nocreaterole noinherit nobypassrls;
+grant ffcmapp_cadastro_relato_portal_expurgo_owner to current_user
+  with inherit false, set true granted by current_user;
+grant usage on schema cadastro, identidade, auditoria to ffcmapp_cadastro_relato_portal_expurgo_owner;
+grant usage, create on schema operacao to ffcmapp_cadastro_relato_portal_expurgo_owner;
+grant select (chave,valor) on identidade.configuracao_sistema to ffcmapp_cadastro_relato_portal_expurgo_owner;
+grant select (id,revogada_em) on cadastro.acesso_paciente to ffcmapp_cadastro_relato_portal_expurgo_owner;
+grant select (id,vinculo_id,usado_em,recebido_em), delete on cadastro.cadastro_relato_portal_rascunho
+  to ffcmapp_cadastro_relato_portal_expurgo_owner;
+grant insert (id,operador_restrito,acao,tipo_objeto,objeto_id,resultado,request_id) on auditoria.evento
+  to ffcmapp_cadastro_relato_portal_expurgo_owner;
+
+create policy relato_portal_expurgo_interruptor on identidade.configuracao_sistema for select
+  to ffcmapp_cadastro_relato_portal_expurgo_owner using (chave = 'ffcm.cadastro_relato_portal.retencao_ativa');
+create policy relato_portal_expurgo_vinculo on cadastro.acesso_paciente for select
+  to ffcmapp_cadastro_relato_portal_expurgo_owner using (revogada_em is null);
+create policy relato_portal_expurgo_ler on cadastro.cadastro_relato_portal_rascunho for select
+  to ffcmapp_cadastro_relato_portal_expurgo_owner using (recebido_em is null);
+-- O limite da regra fica na política: mesmo um DELETE sem filtro só alcança rascunho não enviado
+-- com 30 dias sem uso ou cujo vínculo deixou de ser vigente.
+create policy relato_portal_expurgo_apagar on cadastro.cadastro_relato_portal_rascunho for delete
+  to ffcmapp_cadastro_relato_portal_expurgo_owner
+  using (recebido_em is null and (usado_em <= clock_timestamp() - interval '30 days'
+    or not exists (select 1 from cadastro.acesso_paciente a
+      where a.id = cadastro_relato_portal_rascunho.vinculo_id and a.revogada_em is null)));
+create policy relato_portal_expurgo_auditar on auditoria.evento for insert
+  to ffcmapp_cadastro_relato_portal_expurgo_owner
+  with check (operador_restrito = 'pg_cron.cadastro_relato_portal_expurgo' and ator_usuario_id is null
+    and ator_auth_id is null and acao = 'cadastro_relato_portal.expurgar'
+    and tipo_objeto = 'cadastro_relato_portal' and objeto_id is not null and resultado = 'permitido');
+
+select set_config('ffcmapp.relato_portal_migrador', current_user, true);
+set local role ffcmapp_cadastro_relato_portal_expurgo_owner;
+create function operacao.expurgar_rascunhos_relato_portal() returns integer
+language plpgsql security definer set search_path = '' set row_security = on
+set lock_timeout = '5s' as $$
+declare quantidade integer;
+begin
+  perform 1 from identidade.configuracao_sistema
+    where chave = 'ffcm.cadastro_relato_portal.retencao_ativa' and valor = 'true'::jsonb;
+  if not found then return 0; end if;
+  -- Um evento por rascunho apagado, só com o ID: sem paciente, autor ou conteúdo.
+  with apagados as (
+    delete from cadastro.cadastro_relato_portal_rascunho r
+      where r.recebido_em is null and (r.usado_em <= clock_timestamp() - interval '30 days'
+        or not exists (select 1 from cadastro.acesso_paciente a
+          where a.id = r.vinculo_id and a.revogada_em is null))
+      returning r.id
+  )
+  insert into auditoria.evento(id,operador_restrito,acao,tipo_objeto,objeto_id,resultado,request_id)
+    select gen_random_uuid(),'pg_cron.cadastro_relato_portal_expurgo','cadastro_relato_portal.expurgar',
+      'cadastro_relato_portal',apagados.id,'permitido',gen_random_uuid() from apagados;
+  get diagnostics quantidade = row_count;
+  return quantidade;
+end $$;
+revoke all on function operacao.expurgar_rascunhos_relato_portal() from public, anon, authenticated, service_role;
+-- pg_cron executa como quem agenda (o migrador). Nenhum papel da aplicação recebe EXECUTE.
+do $$ begin
+  execute format('grant execute on function operacao.expurgar_rascunhos_relato_portal() to %I',
+    current_setting('ffcmapp.relato_portal_migrador'));
+end $$;
+reset role;
+revoke create on schema operacao from ffcmapp_cadastro_relato_portal_expurgo_owner;
+revoke ffcmapp_cadastro_relato_portal_expurgo_owner from current_user granted by current_user;
+
+-- Gancho: job de hora em hora, ativo desde já. Sem a chave, a função volta 0 sem tocar em nada;
+-- ligar a chave liga, ao mesmo tempo, o expurgo e a entrada da família. pg_cron é obrigatório:
+-- sem ele a migration falha, em vez de deixar a chave destravável sem rotina.
+do $$ begin
+  if not exists (select 1 from pg_extension where extname = 'pg_cron')
+    or not has_schema_privilege(current_user, 'operacao', 'USAGE')
+    or not has_function_privilege(current_user, 'operacao.expurgar_rascunhos_relato_portal()', 'EXECUTE') then
+    raise exception 'RETENCAO_RELATO_PORTAL_SEM_PG_CRON';
+  end if;
+end $$;
+select cron.schedule('ffcm-cadastro-relato-portal-rascunho', '41 * * * *',
+  'select operacao.expurgar_rascunhos_relato_portal()');
+
 do $$
 declare dono regrole := 'ffcmapp_cadastro_relato_portal_owner'::regrole;
 begin
@@ -325,6 +443,32 @@ begin
       'cadastro.cadastro_relato_portal_rascunho'::regclass,'cadastro.cadastro_relato_portal_original'::regclass
     ) and relrowsecurity and relforcerowsecurity) <> 2 then
     raise exception 'CATALOGO_RELATO_PORTAL_INVALIDO';
+  end if;
+end $$;
+
+do $$
+declare
+  dono regrole := 'ffcmapp_cadastro_relato_portal_expurgo_owner'::regrole;
+  expurgo regprocedure := 'operacao.expurgar_rascunhos_relato_portal()'::regprocedure;
+begin
+  if not exists (select 1 from pg_proc where oid = expurgo and proowner = dono and prosecdef
+      and proconfig @> array['search_path=""','row_security=on'])
+    or exists (select 1 from pg_roles where oid = dono and (rolbypassrls or rolsuper or rolcanlogin))
+    or exists (select 1 from pg_auth_members where roleid = dono and (grantor = current_user::regrole
+      or set_option or inherit_option))
+    or (not (select rolsuper from pg_roles where rolname = current_user)
+      and (pg_has_role(current_user, dono, 'SET') or pg_has_role(current_user, dono, 'USAGE')))
+    or has_schema_privilege(dono,'operacao','CREATE')
+    or has_function_privilege('authenticated', expurgo, 'EXECUTE')
+    or has_function_privilege('anon', expurgo, 'EXECUTE')
+    or has_function_privilege('service_role', expurgo, 'EXECUTE')
+    or not has_function_privilege(current_user, expurgo, 'EXECUTE')
+    or has_table_privilege(dono,'cadastro.cadastro_relato_portal_original','SELECT,INSERT,UPDATE,DELETE')
+    or has_table_privilege(dono,'cadastro.cadastro_relato_portal_rascunho','INSERT,UPDATE')
+    or has_column_privilege(dono,'cadastro.cadastro_relato_portal_rascunho','conteudo','SELECT')
+    or not exists (select 1 from identidade.configuracao_sistema
+      where chave = 'ffcm.cadastro_relato_portal.retencao_ativa' and valor = 'false'::jsonb) then
+    raise exception 'CATALOGO_RETENCAO_RELATO_PORTAL_INVALIDO';
   end if;
 end $$;
 commit;

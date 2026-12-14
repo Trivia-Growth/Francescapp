@@ -8,6 +8,14 @@ begin;
 insert into identidade.configuracao_sistema(id,chave,valor,tipo,rotulo,exposicao)
   values(gen_random_uuid(),'ffcm.anamnese.ativa','true','booleano','[TESTE] Anamnese','servidor')
   on conflict (chave) do update set valor='true';
+-- A migration cria a retenção desligada; a família só alcança o rascunho com ela ligada.
+do $$ begin
+  if not exists (select 1 from identidade.configuracao_sistema
+    where chave='ffcm.cadastro_relato_portal.retencao_ativa' and valor='false'::jsonb) then
+    raise exception 'CADASTRO_RELATO_PORTAL: retenção deveria nascer desligada';
+  end if;
+end $$;
+update identidade.configuracao_sistema set valor='true' where chave='ffcm.cadastro_relato_portal.retencao_ativa';
 
 insert into tf_ator values
  ('M2','7f000000-0000-4000-8000-0000000000e2','7f100000-0000-4000-8000-0000000000e2','familia');
@@ -20,6 +28,31 @@ insert into identidade.sessao(session_id,usuario_id,metodo)
 insert into cadastro.acesso_paciente(id,paciente_id,usuario_id,concedido_por_usuario_id,motivo_concessao_cifrado)
   select gen_random_uuid(),'7f300000-0000-4000-8000-000000000001',id,
     '7f000000-0000-4000-8000-00000000000a',pg_temp.tf_env() from tf_ator where rotulo='M2';
+
+-- M3: família com conta gerenciada (Google Workspace, perfil família), sem sessão dedicada.
+insert into tf_ator values
+ ('M3','7f000000-0000-4000-8000-0000000000e4','7f100000-0000-4000-8000-0000000000e4','familia');
+insert into auth.users(id,email,email_confirmed_at,aud,role)
+  select id,id::text||'@example.test',clock_timestamp(),'authenticated','authenticated' from tf_ator where rotulo='M3';
+insert into auth.sessions(id,user_id) select sid,id from tf_ator where rotulo='M3';
+insert into public.usuario(id,perfil) select id,perfil from tf_ator where rotulo='M3';
+insert into auth.identities(provider_id,user_id,identity_data,provider)
+  select 'g-'||id,id,jsonb_build_object('sub','g-'||id,'email',id::text||'@example.test','email_verified',true,
+    'custom_claims',jsonb_build_object('hd','example.test')),'google' from tf_ator where rotulo='M3';
+insert into identidade.sessao(session_id,usuario_id,metodo)
+  select sid,id,'google_workspace' from tf_ator where rotulo='M3';
+insert into cadastro.acesso_paciente(id,paciente_id,usuario_id,concedido_por_usuario_id,motivo_concessao_cifrado)
+  select gen_random_uuid(),'7f300000-0000-4000-8000-000000000001',id,
+    '7f000000-0000-4000-8000-00000000000a',pg_temp.tf_env() from tf_ator where rotulo='M3';
+-- O HMAC do e-mail Google é calculado como na admissão, com as claims da própria conta.
+select set_config('request.jwt.claims',jsonb_build_object('sub',id,'role','authenticated','session_id',sid,
+  'amr',jsonb_build_array(jsonb_build_object('method','oauth')))::text,true) from tf_ator where rotulo='M3';
+insert into identidade.acesso_gerenciado(operacao_id,usuario_id,nome_cifrado,email_cifrado,motivo_cifrado,
+    email_hmac,funcao,metodo,estado,subject_google,criado_por_usuario_id,chave_idempotencia,digest_idempotencia)
+  select gen_random_uuid(),id,pg_temp.tf_env(),pg_temp.tf_env(),pg_temp.tf_env(),
+    identidade.email_google_hmac_nativo(),'familia','google_workspace','ativo','g-'||id,
+    '7f000000-0000-4000-8000-00000000000a','fixture-crp-m3',repeat('a',43)
+  from tf_ator where rotulo='M3';
 
 create function pg_temp.crp_afirmar(condicao boolean, mensagem text) returns void language plpgsql as $$
 begin
@@ -80,6 +113,17 @@ begin
   update identidade.configuracao_sistema set valor='false' where chave='ffcm.portal_familia.ativo';
   perform pg_temp.crp_afirmar(pg_temp.crp_pedir('M',caso,'consultar')#>>'{erro,codigo}'='nao_encontrado','Portal desligado');
   update identidade.configuracao_sistema set valor='true' where chave='ffcm.portal_familia.ativo';
+  -- Intertravamento: sem a retenção ligada, nenhuma ação da família alcança o rascunho.
+  update identidade.configuracao_sistema set valor='false' where chave='ffcm.cadastro_relato_portal.retencao_ativa';
+  perform pg_temp.crp_afirmar(pg_temp.crp_pedir('M',caso,'consultar')#>>'{erro,codigo}'='nao_encontrado',
+    'retenção desligada recusa a consulta');
+  perform pg_temp.crp_afirmar(pg_temp.crp_pedir('M',caso,'salvar',primeiro)#>>'{erro,codigo}'='nao_encontrado',
+    'retenção desligada recusa a criação do rascunho');
+  perform pg_temp.crp_afirmar(pg_temp.crp_pedir('M',caso,'enviar',alvo||'{"versao_esperada":1}')
+    #>>'{erro,codigo}'='nao_encontrado','retenção desligada recusa o envio');
+  perform pg_temp.crp_afirmar(not exists (select 1 from cadastro.cadastro_relato_portal_rascunho),
+    'retenção desligada não grava rascunho');
+  update identidade.configuracao_sistema set valor='true' where chave='ffcm.cadastro_relato_portal.retencao_ativa';
   update public.usuario set ativo=false where id=ator;
   perform pg_temp.crp_afirmar(pg_temp.crp_pedir('M',caso,'salvar',primeiro) ? 'erro','conta inativa não grava');
   update public.usuario set ativo=true where id=ator;
@@ -138,10 +182,16 @@ begin
   insert into auth.sessions(id,user_id) values(nova_sessao,ator);
   insert into identidade.sessao(session_id,usuario_id,metodo) values(nova_sessao,ator,'familia');
   update tf_ator set sid=nova_sessao where rotulo='M';
+  update cadastro.cadastro_relato_portal_rascunho set usado_em=clock_timestamp()-interval '10 days' where id=relato;
   perform pg_temp.crp_afirmar(pg_temp.crp_pedir('M',caso,'consultar')->'conteudo'=pg_temp.tf_env(),
     'retomada do envelope em outra sessão da mesma conta');
+  perform pg_temp.crp_afirmar((select usado_em > clock_timestamp()-interval '1 minute'
+    from cadastro.cadastro_relato_portal_rascunho where id=relato),'consulta do dono renova o último uso');
+  update cadastro.cadastro_relato_portal_rascunho set usado_em=clock_timestamp()-interval '10 days' where id=relato;
   perform pg_temp.crp_afirmar(pg_temp.crp_pedir('M',caso,'salvar',segundo)#>>'{revisao,versao}'='2',
     'revisão atual avança uma vez');
+  perform pg_temp.crp_afirmar((select usado_em > clock_timestamp()-interval '1 minute'
+    from cadastro.cadastro_relato_portal_rascunho where id=relato),'gravação renova o último uso');
   perform pg_temp.crp_afirmar(pg_temp.crp_pedir('M',caso,'salvar',primeiro)#>>'{erro,codigo}'='conflito_versao',
     'tentativa antiga não sobrescreve revisão atual');
   perform pg_temp.crp_afirmar(pg_temp.crp_pedir('M',caso,'enviar',alvo||'{"versao_esperada":1}')
@@ -157,7 +207,10 @@ begin
   perform pg_temp.crp_afirmar((select conteudo is null from cadastro.cadastro_relato_portal_rascunho where id=relato),
     'rascunho encerrado conserva só metadados');
 
+  -- O relato enviado fica: a leitura clínica não depende da retenção do rascunho.
+  update identidade.configuracao_sistema set valor='false' where chave='ffcm.cadastro_relato_portal.retencao_ativa';
   cm := pg_temp.crp_pedir('C',caso,'ler_original',alvo);
+  update identidade.configuracao_sistema set valor='true' where chave='ffcm.cadastro_relato_portal.retencao_ativa';
   perform pg_temp.crp_afirmar(cm->>'autor_id'=ator::text and cm->>'origem'='portal'
     and cm->>'versao'='1' and cm->>'rascunho_versao'='2' and cm->>'vinculo_id'=vinculo_m::text
     and cm->'conteudo'=pg_temp.tf_env(),'CM titular recebe origem, autor e envelope');
@@ -231,5 +284,139 @@ begin
     'chamada direta sem atestado');
   reset role;
   raise notice 'CADASTRO_RELATO_PORTAL_AUTORIZACAO_OK';
+end $$;
+
+-- F1: a família com conta gerenciada usa as ações da 2A como a de sessão dedicada.
+do $$
+declare
+  caso uuid := '7f300000-0000-4000-8000-000000000001';
+  outro uuid := '7f300000-0000-4000-8000-000000000002';
+  gerenciada uuid := (select id from tf_ator where rotulo='M3');
+  admin uuid := (select id from tf_ator where rotulo='A');
+  rascunho uuid := gen_random_uuid();
+  resposta jsonb;
+begin
+  perform pg_temp.crp_afirmar(pg_temp.crp_pedir('M3',caso,'consultar','{}',false)->>'estado'='inicial',
+    'conta gerenciada consulta o próprio estado');
+  resposta := pg_temp.crp_pedir('M3',caso,'salvar',jsonb_build_object('id',rascunho,'versao_esperada',0,
+    'comando_id',gen_random_uuid(),'conteudo',pg_temp.tf_env()),false);
+  perform pg_temp.crp_afirmar(resposta#>>'{revisao,id}'=rascunho::text,'conta gerenciada grava o rascunho');
+  perform pg_temp.crp_afirmar(pg_temp.crp_pedir('M3',caso,'consultar','{}',false)#>>'{revisao,versao}'='1',
+    'conta gerenciada retoma o rascunho');
+  perform pg_temp.crp_afirmar(pg_temp.crp_pedir('M3',outro,'consultar','{}',false)#>>'{erro,codigo}'='sem_permissao',
+    'conta gerenciada sem vínculo no outro caso');
+  perform pg_temp.crp_afirmar(pg_temp.crp_pedir('M3',caso,'consultar') ? 'erro',
+    'conta gerenciada Google com AMR de senha não se passa por sessão dedicada');
+  perform pg_temp.crp_afirmar(pg_temp.crp_pedir('M3',caso,'ler_original',jsonb_build_object('id',rascunho),false) ? 'erro',
+    'conta gerenciada de família não lê original');
+  update identidade.acesso_gerenciado set estado='conflito' where usuario_id=gerenciada;
+  perform pg_temp.crp_afirmar(pg_temp.crp_pedir('M3',caso,'consultar','{}',false)#>>'{erro,codigo}'='nao_autenticado',
+    'conta gerenciada fora do estado ativo');
+  update identidade.acesso_gerenciado set estado='ativo' where usuario_id=gerenciada;
+  update identidade.configuracao_sistema set valor='false' where chave='ffcm.cadastro_relato_portal.retencao_ativa';
+  perform pg_temp.crp_afirmar(pg_temp.crp_pedir('M3',caso,'consultar','{}',false)#>>'{erro,codigo}'='nao_encontrado',
+    'retenção desligada também vale para a conta gerenciada');
+  update identidade.configuracao_sistema set valor='true' where chave='ffcm.cadastro_relato_portal.retencao_ativa';
+  update cadastro.acesso_paciente set revogada_em=clock_timestamp(),revogado_por_usuario_id=admin,
+    motivo_revogacao_cifrado=pg_temp.tf_env() where paciente_id=caso and usuario_id=gerenciada;
+  perform pg_temp.crp_afirmar(pg_temp.crp_pedir('M3',caso,'consultar','{}',false)#>>'{erro,codigo}'='sem_permissao',
+    'conta gerenciada revogada');
+  -- Um vínculo novo da conta gerenciada não reabre o rascunho do vínculo revogado (A5).
+  insert into cadastro.acesso_paciente(id,paciente_id,usuario_id,concedido_por_usuario_id,motivo_concessao_cifrado)
+    values(gen_random_uuid(),caso,gerenciada,admin,pg_temp.tf_env());
+  perform pg_temp.crp_afirmar(pg_temp.crp_pedir('M3',caso,'consultar','{}',false)->>'estado'='inicial',
+    'vínculo novo da conta gerenciada não restaura texto');
+  raise notice 'CADASTRO_RELATO_PORTAL_GERENCIADA_OK';
+end $$;
+
+-- Retenção: 30 dias sem uso e vínculo revogado apagam o rascunho; o relato enviado fica.
+-- Recusa por privilégio no papel indicado. A troca de papel é desfeita com a subtransação.
+create function pg_temp.crp_recusado(papel text, comando text) returns boolean language plpgsql as $$
+begin
+  execute format('set local role %I', papel);
+  execute comando;
+  reset role;
+  return false;
+exception when insufficient_privilege then
+  return true;
+end $$;
+
+do $$
+declare
+  caso uuid := '7f300000-0000-4000-8000-000000000001';
+  originais bigint := (select count(*) from cadastro.cadastro_relato_portal_original);
+  enviados uuid[] := array(select id from cadastro.cadastro_relato_portal_rascunho where recebido_em is not null);
+  revogados uuid[] := array(select r.id from cadastro.cadastro_relato_portal_rascunho r
+    where r.recebido_em is null and not exists (select 1 from cadastro.acesso_paciente a
+      where a.id=r.vinculo_id and a.revogada_em is null));
+  vigente uuid := gen_random_uuid();
+  apagados integer;
+  n integer;
+begin
+  perform pg_temp.crp_afirmar(cardinality(enviados) >= 2 and cardinality(revogados) >= 2,
+    'fixture com enviados e rascunhos de vínculo revogado');
+  -- Rascunho vigente da conta gerenciada, no vínculo novo.
+  perform pg_temp.crp_afirmar(pg_temp.crp_pedir('M3',caso,'salvar',jsonb_build_object('id',vigente,
+    'versao_esperada',0,'comando_id',gen_random_uuid(),'conteudo',pg_temp.tf_env()),false)#>>'{revisao,id}'
+    =vigente::text,'rascunho vigente para o expurgo');
+  update cadastro.cadastro_relato_portal_rascunho set usado_em=clock_timestamp()-interval '90 days'
+    where id=any(enviados);
+  update cadastro.cadastro_relato_portal_rascunho set usado_em=clock_timestamp()-interval '29 days' where id=vigente;
+
+  -- Sem a chave, nada é apagado nem auditado.
+  update identidade.configuracao_sistema set valor='false' where chave='ffcm.cadastro_relato_portal.retencao_ativa';
+  perform pg_temp.crp_afirmar(operacao.expurgar_rascunhos_relato_portal()=0
+    and (select count(*) from cadastro.cadastro_relato_portal_rascunho where id=any(revogados))=cardinality(revogados)
+    and not exists (select 1 from auditoria.evento where acao='cadastro_relato_portal.expurgar'),
+    'expurgo desligado não toca em nada');
+  update identidade.configuracao_sistema set valor='true' where chave='ffcm.cadastro_relato_portal.retencao_ativa';
+
+  -- O papel do expurgo só apaga o que a política admite, mesmo sem filtro, e não lê conteúdo.
+  set local role ffcmapp_cadastro_relato_portal_expurgo_owner;
+  delete from cadastro.cadastro_relato_portal_rascunho where id=any(enviados) or id=vigente;
+  get diagnostics n = row_count;
+  reset role;
+  perform pg_temp.crp_afirmar(n=0,'política do expurgo preserva enviados e rascunho em uso');
+  perform pg_temp.crp_afirmar(pg_temp.crp_recusado('ffcmapp_cadastro_relato_portal_expurgo_owner',
+    'select conteudo from cadastro.cadastro_relato_portal_rascunho'),
+    'expurgo não lê o envelope');
+  perform pg_temp.crp_afirmar(pg_temp.crp_recusado('ffcmapp_cadastro_relato_portal_expurgo_owner',
+    'delete from cadastro.cadastro_relato_portal_original'),
+    'expurgo não alcança o original');
+  perform pg_temp.crp_afirmar(pg_temp.crp_recusado('ffcmapp_cadastro_relato_portal_expurgo_owner',
+    'update cadastro.cadastro_relato_portal_rascunho set usado_em=clock_timestamp()'),
+    'expurgo não altera rascunho');
+  perform pg_temp.crp_afirmar(pg_temp.crp_recusado('authenticated',
+    'select operacao.expurgar_rascunhos_relato_portal()'),
+    'autenticado não executa o expurgo');
+
+  apagados := operacao.expurgar_rascunhos_relato_portal();
+  perform pg_temp.crp_afirmar(apagados=cardinality(revogados)
+    and not exists (select 1 from cadastro.cadastro_relato_portal_rascunho where id=any(revogados)),
+    'vínculo revogado apaga o rascunho não enviado');
+  perform pg_temp.crp_afirmar((select count(*) from cadastro.cadastro_relato_portal_rascunho
+      where id=any(enviados))=cardinality(enviados)
+    and (select count(*) from cadastro.cadastro_relato_portal_original)=originais
+    and exists (select 1 from cadastro.cadastro_relato_portal_rascunho where id=vigente),
+    'enviados, originais e rascunho com 29 dias ficam');
+
+  update cadastro.cadastro_relato_portal_rascunho set usado_em=clock_timestamp()-interval '30 days 1 minute'
+    where id=vigente;
+  perform pg_temp.crp_afirmar(operacao.expurgar_rascunhos_relato_portal()=1
+    and not exists (select 1 from cadastro.cadastro_relato_portal_rascunho where id=vigente),
+    '30 dias sem uso apagam o rascunho');
+  perform pg_temp.crp_afirmar(pg_temp.crp_pedir('M3',caso,'consultar','{}',false)->>'estado'='inicial',
+    'dono volta ao estado inicial depois do expurgo');
+
+  perform pg_temp.crp_afirmar((select count(*) from auditoria.evento where acao='cadastro_relato_portal.expurgar'
+      and operador_restrito='pg_cron.cadastro_relato_portal_expurgo' and resultado='permitido'
+      and ator_usuario_id is null and paciente_id is null and motivo_cifrado is null
+      and (objeto_id=any(revogados) or objeto_id=vigente))=cardinality(revogados)+1
+    and not exists (select 1 from auditoria.evento e where acao='cadastro_relato_portal.expurgar'
+      and to_jsonb(e)::text ~ 'VEVTVEU|ciphertext|\[TESTE\]'),'expurgo auditado só por ID');
+  perform pg_temp.crp_afirmar(exists (select 1 from cron.job where jobname='ffcm-cadastro-relato-portal-rascunho'
+      and command='select operacao.expurgar_rascunhos_relato_portal()' and active and username='postgres'),
+    'job de expurgo agendado pelo migrador');
+  raise notice 'CADASTRO_RELATO_PORTAL_RETENCAO_OK';
 end $$;
 rollback;

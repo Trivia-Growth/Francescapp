@@ -13,7 +13,11 @@ begin
     or to_regrole('ffcmapp_cadastro_relato_portal_owner') is not null
     or to_regclass('cadastro.cadastro_relato_portal_rascunho') is not null
     or to_regclass('cadastro.cadastro_relato_portal_original') is not null
-    or to_regprocedure('api.cadastro_relato_portal(jsonb)') is not null then
+    or to_regprocedure('api.cadastro_relato_portal(jsonb)') is not null
+    or to_regrole('ffcmapp_cadastro_relato_portal_expurgo_owner') is not null
+    or to_regprocedure('operacao.expurgar_rascunhos_relato_portal()') is not null
+    or exists (select 1 from identidade.configuracao_sistema
+      where chave='ffcm.cadastro_relato_portal.retencao_ativa') then
     raise exception 'CADASTRO_RELATO_PORTAL_PRECONDICAO_ROLLBACK';
   end if;
 end $$;
@@ -45,6 +49,10 @@ begin
     or to_regclass('cadastro.cadastro_relato_portal_rascunho') is not null
     or to_regclass('cadastro.cadastro_relato_portal_original') is not null
     or to_regprocedure('api.cadastro_relato_portal(jsonb)') is not null
+    or to_regrole('ffcmapp_cadastro_relato_portal_expurgo_owner') is not null
+    or to_regprocedure('operacao.expurgar_rascunhos_relato_portal()') is not null
+    or exists (select 1 from identidade.configuracao_sistema
+      where chave='ffcm.cadastro_relato_portal.retencao_ativa')
     or exists (select 1 from pg_policy where polname ~ '^relato_portal_')
     or exists (select 1 from crp_acl_negativo a left join pg_proc p using (oid)
       where p.oid is null or a.proacl is distinct from p.proacl) then

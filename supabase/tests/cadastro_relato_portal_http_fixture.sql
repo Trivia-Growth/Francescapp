@@ -9,6 +9,15 @@ do $$ begin raise exception '[TESTE] Use o runner HTTP da 2A.'; end $$;
 insert into identidade.configuracao_sistema(id,chave,valor,tipo,rotulo,exposicao)
 values (gen_random_uuid(),'ffcm.anamnese.ativa','true','booleano','[TESTE] Anamnese','servidor')
 on conflict (chave) do update set valor='true';
+-- A retenção destrava a família; o job fica parado para a prova controlar quando o expurgo roda.
+update identidade.configuracao_sistema set valor='true' where chave='ffcm.cadastro_relato_portal.retencao_ativa';
+do $$ begin
+  if not exists (select 1 from identidade.configuracao_sistema
+    where chave='ffcm.cadastro_relato_portal.retencao_ativa' and valor='true'::jsonb) then
+    raise exception '[TESTE] Retenção da 2A ausente: aplique a migration da 2A no slot.';
+  end if;
+end $$;
+update cron.job set active=false where jobname='ffcm-cadastro-relato-portal-rascunho';
 
 insert into tf_ator values
  ('M2','7f000000-0000-4000-8000-0000000000e2','7f100000-0000-4000-8000-0000000000e2','familia');

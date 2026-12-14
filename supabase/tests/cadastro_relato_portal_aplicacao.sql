@@ -67,6 +67,37 @@ begin
     cross join lateral aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a
     where p.oid=rpc and a.grantee=0
   ) then raise exception 'CADASTRO_RELATO_PORTAL_EXECUTE_PUBLICO'; end if;
+  -- Expurgo do rascunho: só o migrador (que agenda o pg_cron) executa; o papel não alcança o original.
+  declare
+    expurgador regrole := 'ffcmapp_cadastro_relato_portal_expurgo_owner'::regrole;
+    expurgo regprocedure := 'operacao.expurgar_rascunhos_relato_portal()'::regprocedure;
+  begin
+    if not exists (select 1 from pg_proc where oid=expurgo and proowner=expurgador and prosecdef
+        and proconfig @> array['search_path=""','row_security=on'])
+      or not has_function_privilege(current_user,expurgo,'EXECUTE')
+      or exists (select 1 from pg_proc p cross join lateral aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a
+        where p.oid=expurgo and a.grantee=0)
+      or exists (select 1 from pg_roles where oid=expurgador and (rolbypassrls or rolsuper or rolcanlogin))
+      or pg_has_role(current_user,expurgador,'SET') or pg_has_role(current_user,expurgador,'USAGE')
+      or exists (select 1 from pg_auth_members where roleid=expurgador and (set_option or inherit_option
+        or grantor=current_user::regrole))
+      or has_schema_privilege(expurgador,'operacao','CREATE')
+      or has_table_privilege(expurgador,'cadastro.cadastro_relato_portal_original','SELECT,INSERT,UPDATE,DELETE')
+      or has_table_privilege(expurgador,'cadastro.cadastro_relato_portal_rascunho','INSERT,UPDATE,TRUNCATE')
+      or has_any_column_privilege(expurgador,'cadastro.cadastro_relato_portal_rascunho','UPDATE')
+      or has_column_privilege(expurgador,'cadastro.cadastro_relato_portal_rascunho','conteudo','SELECT')
+      or has_column_privilege(dono,'cadastro.cadastro_relato_portal_rascunho','usado_em','UPDATE') is not true
+      or not exists (select 1 from identidade.configuracao_sistema
+        where chave='ffcm.cadastro_relato_portal.retencao_ativa' and valor='false'::jsonb) then
+      raise exception 'CADASTRO_RELATO_PORTAL_EXPURGO_CATALOGO_INVALIDO';
+    end if;
+    foreach papel in array array['anon','authenticated','service_role','ffcmapp_vault_executor',
+        'ffcmapp_cadastro_relato_portal_owner'] loop
+      if has_function_privilege(papel,expurgo,'EXECUTE') then
+        raise exception 'CADASTRO_RELATO_PORTAL_EXPURGO_EXECUTE_INVALIDO: %',papel;
+      end if;
+    end loop;
+  end;
   raise notice 'CADASTRO_RELATO_PORTAL_CATALOGO_OK';
 end $$;
 
