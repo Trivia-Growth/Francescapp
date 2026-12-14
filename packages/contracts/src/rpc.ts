@@ -1,6 +1,7 @@
 import { metadadosAadExecucaoTurnoSchema } from './turno-execucao.ts';
 import { z } from 'zod';
 import { eventoAuditoriaSchema } from './auditoria.ts';
+import { aadCadastroRelatoPortalSchema } from './cadastro-relato-portal.ts';
 import { resumoCarteiraSchema, vinculoPacienteSchema } from './cadastro.ts';
 
 import {
@@ -582,6 +583,10 @@ export const metadadosAadSchema = z.union([
   metadadosAadAudioTranscricaoSchema,
   metadadosAadDocumentoCasoSchema,
   metadadosAadRelatorioMensalSchema,
+  // Composição: manter identidade.agenda_importacao_compromisso/titulo (#335),
+  // identidade.convite_familiar/prova (#348) e identidade.foto_perfil (#349)
+  // em seus domínios canônicos ao reunir os membros desta união.
+  aadCadastroRelatoPortalSchema,
 ]);
 
 export const dadosAtestadoSchema = z

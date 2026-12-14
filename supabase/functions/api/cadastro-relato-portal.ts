@@ -20,7 +20,6 @@ import {
 import { campoCifradoSchema, uuidSchema } from '../../../packages/contracts/src/comum.ts';
 import { type CodigoErro, codigosErro } from '../../../packages/contracts/src/erros.ts';
 import type { CampoCifrado } from '../../../packages/contracts/src/rpc.ts';
-import type { CifraAutenticada } from '../_shared/cifra-autenticada.ts';
 import type { FonteDeConfiguracao } from '../_shared/configuracao.ts';
 import { casarCaminho } from '../_shared/edge/caminho-edge.ts';
 import { configurarDependenciasEdge } from '../_shared/edge/dependencias-edge.ts';
@@ -204,11 +203,7 @@ export async function executarCadastroRelatoPortal(
   return recibo;
 }
 
-/** O registro da rota fornece o adaptador do cofre após acrescentar os AAD ao contrato comum. */
-export function criarRotaCadastroRelatoPortal(
-  fonte: FonteDeConfiguracao,
-  adaptarCifra: (cifra: CifraAutenticada) => CifraCadastroRelatoPortal,
-) {
+export function criarRotaCadastroRelatoPortal(fonte: FonteDeConfiguracao) {
   let dependencias: ReturnType<typeof configurarDependenciasEdge> | undefined;
   return async (requisicao: Request): Promise<Response> => {
     const requestId = crypto.randomUUID();
@@ -273,7 +268,7 @@ export function criarRotaCadastroRelatoPortal(
       const dados = await executarCadastroRelatoPortal(
         pedido,
         { pacienteId, ator },
-        adaptarCifra(cofre.cifra),
+        cofre.cifra,
         async (entrada) => {
           signal.throwIfAborted();
           const dadosAtestados = { ...entrada, paciente_id: pacienteId, request_id: requestId };

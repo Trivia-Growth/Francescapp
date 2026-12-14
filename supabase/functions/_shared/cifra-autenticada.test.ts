@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { metadadosAadSchema } from '../../../packages/contracts/src/rpc.ts';
 
 import {
   criarCifraAutenticada,
@@ -83,7 +84,14 @@ describe('cifra autenticada de campos', () => {
     await expect(cifra.decifrar(motivoAntigo, { ...concessao, campo: 'motivo' })).resolves.toBe(
       'Motivo antigo fictício',
     );
-    const nome = await cifra.cifrar('Ana Ficcional [TESTE]', { ...concessao, campo: 'nome' });
+    // Envelope do campo do #355, gerado em 0461a75d antes dos AAD do Portal.
+    const nome = {
+      formato: 1,
+      key_id: 'pii-v2',
+      nonce: 'FrpzaLSLiTxMX7Wy',
+      ciphertext: 'GxBKM8XgW81PQyUjURTMU_Q6M0BM',
+      tag: 'atbpJGGuRVZ-Md5iiScC-g',
+    } as const;
     await expect(cifra.decifrar(nome, { ...concessao, campo: 'nome' })).resolves.toBe(
       'Ana Ficcional [TESTE]',
     );
@@ -107,6 +115,29 @@ describe('cifra autenticada de campos', () => {
         campo: 'nome',
       } as never),
     ).rejects.toThrow();
+  });
+
+  it('abre o envelope da pré-anamnese por link gerado em 0461a75d', async () => {
+    const cifra = criarCifraParaTeste();
+    await expect(
+      cifra.decifrar(
+        {
+          formato: 1,
+          key_id: 'pii-v2',
+          nonce: '0vRoGy4ixYO1scol',
+          ciphertext: 'M4vHd3x-KfEtKrk-SReuR3o-e85sx6Zw7w',
+          tag: '7CNQBEeTYshURySrlcB5vQ',
+        },
+        {
+          tabela: 'cadastro.pre_anamnese_link',
+          paciente_id: '10000000-0000-4000-8000-000000000001',
+          registro_id: aad.registro_id,
+          versao: 1,
+          campo: 'conteudo',
+          formato: 1,
+        },
+      ),
+    ).resolves.toBe('[TESTE] Original do link.');
   });
 
   it('cifra a justificativa da complexidade e vincula o envelope à versão', async () => {
@@ -346,4 +377,85 @@ it('recupera a publicação familiar apenas com a revisão cifrada', async () =>
   await expect(
     cifra.decifrar(envelope, { ...aad, registro_id: 'd3bc7baf-8868-44ca-97a2-a5dfe73e567b' }),
   ).rejects.toThrow('Não foi possível processar o campo cifrado.');
+});
+
+describe('AAD do cadastro e relato no Portal', () => {
+  const base = {
+    paciente_id: '10000000-0000-4000-8000-000000000001',
+    autor_id: '10000000-0000-4000-8000-000000000002',
+    vinculo_id: '10000000-0000-4000-8000-000000000003',
+    registro_id: '10000000-0000-4000-8000-000000000004',
+    versao: 1,
+    campo: 'conteudo',
+    formato: 1,
+  } as const;
+  const rascunho = { ...base, tabela: 'cadastro.cadastro_relato_portal_rascunho' } as const;
+  const original = {
+    ...base,
+    tabela: 'cadastro.cadastro_relato_portal_original',
+    rascunho_versao: 1,
+  } as const;
+  const outroId = '10000000-0000-4000-8000-000000000005';
+  const texto = '[TESTE] Relato fictício.';
+  const cifraLocal = () =>
+    criarCifraAutenticada({
+      keyIdAtiva: 'teste-efemera',
+      chavesDeCifra: { 'teste-efemera': crypto.getRandomValues(new Uint8Array(32)) },
+      chaveHmac: crypto.getRandomValues(new Uint8Array(32)),
+    });
+
+  it('isola os envelopes entre domínios, caso, autor, vínculo, registro e revisão', async () => {
+    const cifra = cifraLocal();
+    const cifradoRascunho = await cifra.cifrar(texto, rascunho);
+    const cifradoOriginal = await cifra.cifrar(texto, original);
+    await expect(cifra.decifrar(cifradoRascunho, original)).rejects.toThrow();
+    await expect(cifra.decifrar(cifradoOriginal, rascunho)).rejects.toThrow();
+    for (const campo of ['paciente_id', 'autor_id', 'vinculo_id', 'registro_id'] as const) {
+      await expect(
+        cifra.decifrar(cifradoRascunho, { ...rascunho, [campo]: outroId }),
+      ).rejects.toThrow();
+      await expect(
+        cifra.decifrar(cifradoOriginal, { ...original, [campo]: outroId }),
+      ).rejects.toThrow();
+    }
+    await expect(cifra.decifrar(cifradoRascunho, { ...rascunho, versao: 2 })).rejects.toThrow();
+    await expect(
+      cifra.decifrar(cifradoOriginal, { ...original, rascunho_versao: 2 }),
+    ).rejects.toThrow();
+  });
+
+  it('ordena as chaves e valida estritamente o contrato comum e a entrada da cifra', async () => {
+    const cifra = cifraLocal();
+    for (const metadados of [rascunho, original]) {
+      expect(metadadosAadSchema.parse(metadados)).toEqual(metadados);
+      const cifrado = await cifra.cifrar(texto, metadados);
+      const reordenado = Object.fromEntries(
+        Object.entries(metadados).reverse(),
+      ) as unknown as typeof metadados;
+      await expect(cifra.decifrar(cifrado, reordenado)).resolves.toBe(texto);
+      const invalidos = [
+        { ...metadados, campo: 'nome' },
+        { ...metadados, formato: 2 },
+        { ...metadados, versao: 0 },
+        { ...metadados, versao: 2_147_483_648 },
+        { ...metadados, versao: 1.5 },
+        { ...metadados, autor_id: 'invalido' },
+        { ...metadados, extra: true },
+      ];
+      for (const invalido of invalidos) {
+        expect(metadadosAadSchema.safeParse(invalido).success).toBe(false);
+        await expect(cifra.cifrar(texto, invalido as never)).rejects.toThrow();
+        await expect(cifra.decifrar(cifrado, invalido as never)).rejects.toThrow();
+      }
+    }
+    for (const invalido of [
+      { ...rascunho, rascunho_versao: 1 },
+      { ...original, versao: 2 },
+      { ...original, rascunho_versao: 0 },
+      { ...original, rascunho_versao: undefined },
+    ]) {
+      expect(metadadosAadSchema.safeParse(invalido).success).toBe(false);
+      await expect(cifra.cifrar(texto, invalido as never)).rejects.toThrow();
+    }
+  });
 });

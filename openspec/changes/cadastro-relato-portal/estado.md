@@ -1,20 +1,11 @@
 # Estado — cadastro e relato no Portal
 
-**Base e despacho:** `8511a4c2`, LittleDev #59/2A. Primeiro recorte em `e89e7dd6` e `73bc99bb`, backend em `ddde1c0f`, correções A1–A8 em `033e838e` e preparação do ensaio em `585f9b3e`.
+**Base e despacho:** `8511a4c2`, LittleDev #59/2A. Backend local em `ddde1c0f`, correções A1–A8 em `033e838e`, preparação do ensaio em `585f9b3e` e correção da fixture em `0461a75d`. O despacho `ctx_923d1787d335` partiu de `0461a75d` limpo.
 
-**Ensaio de `585f9b3e6be3a0ec71d686482f38a0c66b6de5da` — 14/12/2026.** O despacho `ctx_3500a34d3b33` rodou o runner uma vez no PostgreSQL 17.12 descartável, das 00:51:16 às 00:52:09 (UTC−03). Saiu com código `1`. O clone positivo sem rede foi removido e a trava `ffcm-banco` foi devolvida.
+**Bancada da revisão `0461a75d82fe7ef77b6c9cd6309040f1458b9067`.** O despacho `ctx_c0ccd39a7227` executou o runner serial uma vez e saiu 0 em 106 s, com `CATALOGO_OK`, `AUTORIZACAO_OK`, `CONCORRENCIA_OK` e `ROLLBACK_OK`. Os dois clones PostgreSQL 17.12 descartáveis foram removidos. Evidência na Home LittleDev, `francescapp-item-59/2a-ensaio-ctx_c0ccd39a7227/resultado.md`. O ensaio anterior de `585f9b3e` tinha passado apenas o catálogo antes de parar por ambiguidade na fixture.
 
-| Prova | Resultado nessa revisão |
-| --- | --- |
-| CATALOGO | Marca observada após aplicação da migration com o migrador `postgres` sem SUPERUSER e conferência dos privilégios de saída. |
-| AUTORIZACAO | Parou na fixture `cadastro_relato_portal_producao.sql`. Na função `crp_pedir`, a referência `perfil` era ambígua entre o parâmetro e a coluna de `tf_ator`. |
-| CONCORRENCIA | Não executada. A autorização interrompeu a fase positiva. |
-| ROLLBACK | Não executada. O runner não iniciou o segundo clone. |
+**Última entrega — A9, tarefa 2.0.3.** O contrato comum aceita os dois domínios estritos. O canonicalizador autentica caso, autor, vínculo, ID, versão, campo e formato, além da revisão do rascunho no original. O módulo usa a cifra do cofre. Os pontos de composição de #335, #348 e #349 estão registrados em `rpc.ts`, sem integrar alterações das branches.
 
-Evidências no relatório local da Home LittleDev, `francescapp-item-59/2a-ensaio-ctx_3500a34d3b33/resultado.md`, com stdout, stderr, código de saída, marcas e limpeza separados.
+**Evidências locais.** Vitest focal sob semáforo em Node 22.23.5, 30/30 nos dois arquivos. AES-GCM local com chave fictícia efêmera provou separação por domínio e campo, validação estrita e ida e volta do texto de 1.000 unidades UTF-16 até o original. Os vetores antigos de e-mail, motivo, nome da concessão (#355) e pré-anamnese por link abriram com os AAD existentes. Typecheck focal sob semáforo, Biome, OpenSpec estrito e `git diff --check` passaram. A migration continua idêntica à de `033e838e`.
 
-**Última entrega — correção da fixture.** O despacho `ctx_0f487e454cb2` qualifica a referência como `crp_pedir.perfil` somente na consulta ambígua. As asserções e o runner conservam o mesmo conteúdo. A revisão estática das fixtures próprias e do runner não encontrou outra ambiguidade equivalente. OpenSpec estrito, sintaxe shell do runner e do comando embarcado de rollback, comparação da fixture com a base e `git diff --check` passaram. Nenhum SQL foi executado nesta correção.
-
-**Próximo passo.** Após nova confirmação da Home LittleDev, rodar `FFCM_TRAVA_ESPERA=20 scripts/local/com-trava.sh banco scripts/testar-cadastro-relato-portal-producao-local.sh` na worktree da 2A. O comando usa dois clones descartáveis em série sob a trava `ffcm-banco`. Exigir as quatro marcas nesta nova revisão. A aceitação de catálogo da rodada anterior vale para `585f9b3e`.
-
-**Pendências.** Autorização, concorrência e rollback em bancada, A9 e integração comum, provas de cifra e HTTP e retenção física de produção. A migration de produto permanece idêntica à de `033e838e`, e a entrada segue desligada. Evidência focal anterior em Node 22.23.5: Vitest 11/11, repetição web 5/5, typecheck e Biome.
+**Próximo passo.** Revisão independente em Opus do recorte A9 antes de registrar rotas e integrar Portal e painel. Ainda faltam a prova conectada da cifra com o cofre da bancada, HTTP, política de retenção de produção e revisão da integração. A flag continua inativa.

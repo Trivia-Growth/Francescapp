@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
+import * as cofreNativo from '../../../netlify/functions/_shared/cofre-nativo.ts';
 import {
   type AadCadastroRelatoPortal,
   aadCadastroRelatoPortalSchema,
   comandoCadastroRelatoPortalHttpSchema,
 } from '../../../packages/contracts/src/cadastro-relato-portal.ts';
+import { criarCifraAutenticada } from '../_shared/cifra-autenticada.ts';
 import {
   criarRotaCadastroRelatoPortal,
   executarCadastroRelatoPortal,
@@ -53,13 +55,17 @@ const autorizar = {
 
 describe('cadastro e relato no Portal', () => {
   it('mantém a entrada desligada antes de autenticar ou abrir o cofre', async () => {
-    const adaptar = vi.fn();
-    const rota = criarRotaCadastroRelatoPortal({}, adaptar);
-    const resposta = await rota(
-      new Request(`https://example.test/api/familiar/pacientes/${pacienteId}/cadastro-relato`),
-    );
-    expect(resposta.status).toBe(404);
-    expect(adaptar).not.toHaveBeenCalled();
+    const carregar = vi.spyOn(cofreNativo, 'carregarCofreNativo');
+    try {
+      const rota = criarRotaCadastroRelatoPortal({});
+      const resposta = await rota(
+        new Request(`https://example.test/api/familiar/pacientes/${pacienteId}/cadastro-relato`),
+      );
+      expect(resposta.status).toBe(404);
+      expect(carregar).not.toHaveBeenCalled();
+    } finally {
+      carregar.mockRestore();
+    }
   });
 
   it('reconhece confirmação da primeira gravação mesmo quando a resposta anterior se perdeu', async () => {
@@ -184,6 +190,73 @@ describe('cadastro e relato no Portal', () => {
       ),
     ).rejects.toMatchObject({ codigo: 'sem_permissao' });
     expect(cofre.decifrar).not.toHaveBeenCalled();
+  });
+
+  it('preserva 1.000 unidades UTF-16 do rascunho até a abertura do original com AES-GCM', async () => {
+    const textoLimite = '[TESTE]\r\n\uD800'.padEnd(1_000, '🙂');
+    expect(textoLimite.length).toBe(1_000);
+    const cofre = criarCifraAutenticada({
+      keyIdAtiva: 'teste-efemera',
+      chavesDeCifra: { 'teste-efemera': crypto.getRandomValues(new Uint8Array(32)) },
+      chaveHmac: crypto.getRandomValues(new Uint8Array(32)),
+    });
+    const inicial = { estado: 'inicial', paciente_id: pacienteId, vinculo_id: vinculo };
+    type Banco = Parameters<typeof executarCadastroRelatoPortal>[3];
+    const banco = vi
+      .fn<Banco>()
+      .mockResolvedValueOnce(inicial)
+      .mockImplementationOnce(async (cmd) => {
+        if (cmd.acao !== 'salvar') throw new Error('[TESTE] Esperava salvar.');
+        return { ...cifrado, revisao: { id: cmd.id, versao: 1 }, conteudo: cmd.conteudo };
+      });
+    const salvo = await executarCadastroRelatoPortal(
+      { acao: 'salvar', revisao: null, comando_id: comandoId, texto: textoLimite },
+      escopo,
+      cofre,
+      banco,
+    );
+    if (!('estado' in salvo) || salvo.estado !== 'rascunho')
+      throw new Error('[TESTE] Rascunho ausente.');
+    expect(salvo.texto).toBe(textoLimite);
+    const cmdSalvar = banco.mock.calls[1]?.[0];
+    if (cmdSalvar?.acao !== 'salvar') throw new Error('[TESTE] Gravação ausente.');
+    const id = salvo.revisao.id;
+    const recibo = { ...enviado, recibo: { ...enviado.recibo, id } };
+    banco
+      .mockResolvedValueOnce({
+        ...cifrado,
+        revisao: salvo.revisao,
+        conteudo: cmdSalvar.conteudo,
+      })
+      .mockResolvedValueOnce(recibo);
+    await executarCadastroRelatoPortal(
+      { acao: 'enviar', revisao: salvo.revisao },
+      escopo,
+      cofre,
+      banco,
+    );
+    const cmdEnviar = banco.mock.calls[3]?.[0];
+    if (cmdEnviar?.acao !== 'enviar' || !cmdEnviar.conteudo)
+      throw new Error('[TESTE] Envio ausente.');
+    banco.mockResolvedValueOnce({
+      id,
+      paciente_id: pacienteId,
+      autor_id: ator,
+      vinculo_id: vinculo,
+      versao: 1,
+      rascunho_versao: 1,
+      origem: 'portal',
+      recebido_em: enviado.recibo.recebido_em,
+      conteudo: cmdEnviar.conteudo,
+    });
+    await expect(
+      executarCadastroRelatoPortal(
+        { acao: 'ler_original', id },
+        { ...escopo, ator: comandoId },
+        cofre,
+        banco,
+      ),
+    ).resolves.toMatchObject({ texto: textoLimite });
   });
 
   it('exige id de comando ao salvar e recusa autoria ou origem declaradas pelo navegador', () => {
