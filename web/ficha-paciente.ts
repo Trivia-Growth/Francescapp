@@ -211,7 +211,7 @@ export function iniciais(nome: string): string {
 
 /** Abas fixas da ficha da equipe (item 34, problema 8): a única navegação do caso. Cada
  * perfil só vê as que já recebe em `secoesDaFicha`; o restante fica em "Mais", agrupado por
- * tarefa. Tarefas fica logo depois de Pendências (atribuição por conta, 07/12/2026); vale para
+ * tarefa. Anamnese é informação principal e fica logo depois da Visão (14/12/2026). Tarefas fica logo depois de Pendências (atribuição por conta, 07/12/2026); vale para
  * todo perfil cuja audiência entrega a seção — profissional hoje, e a Administradora quando a
  * atribuição por conta (#300) lhe der leitura de tarefas em qualquer caso.
  *
@@ -219,6 +219,7 @@ export function iniciais(nome: string): string {
  * a faixa única (`ficha-paciente.ts` cai nela quando nenhum id de `primarias` bate). */
 export const abasFixasDaFicha = [
   'visao',
+  'anamnese',
   'diario',
   'plano',
   'pendencias',
