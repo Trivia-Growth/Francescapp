@@ -190,6 +190,11 @@ it('expõe as cores do Sistema no @theme estático', () => {
     'marca',
     'divisor',
     'contorno',
+    'contorno-secundario',
+    'acao-discreta',
+    'exemplo-campo',
+    'interruptor-ativo',
+    'contorno-perigo',
     'foco',
     'sucesso',
     'fundo-sucesso',
@@ -213,6 +218,25 @@ it.each([
   ['erro', 'fundo-erro', 4.5],
   ['contorno', 'hoje', 3],
   ['contorno', 'superficie', 3],
+  ['exemplo-campo', 'superficie', 4.5],
+  ['acao-discreta', 'superficie', 4.5],
+  ['acao-discreta', 'fundo', 4.5],
+  ['acao-discreta', 'fundo-desabilitado', 4.5],
+  ['acao-discreta', 'hoje', 4.5],
+  ['acao', 'superficie', 4.5],
+  ['acao', 'hoje', 4.5],
+  ['acao', 'fundo-desabilitado', 4.5],
+  ['foco', 'superficie', 3],
+  ['foco', 'hoje', 3],
+  ['interruptor-ativo', 'superficie', 3],
+  ['interruptor-ativo', 'fundo', 3],
+  ['interruptor-ativo', 'hoje', 3],
+  ['superficie', 'interruptor-ativo', 3],
+  ['erro', 'superficie', 4.5],
+  ['contorno-perigo', 'superficie', 3],
+  ['contorno-perigo', 'fundo-erro', 3],
+  ['texto-secundario', 'superficie', 3],
+  ['texto-secundario', 'hoje', 3],
 ] as const)(
   'mantém o contraste do Sistema de %s sobre %s em pelo menos %s:1',
   (frente, fundo, minimo) => {
@@ -222,6 +246,21 @@ it.each([
     );
   },
 );
+
+it('declara a exceção do contorno decorativo do botão secundário', () => {
+  expect(token('color-sistema-contorno-secundario')).toBe('#cfc6b6');
+  expect(contraste(token('color-sistema-contorno-secundario'), token('white'))).toBeLessThan(3);
+});
+
+it('mantém contorno e botão da chave desligada distinguíveis', () => {
+  const contorno = token('color-sistema-texto-secundario');
+  for (const fundo of ['areia-superficie', 'white', 'wash', 'panel']) {
+    expect(
+      contraste(contorno, token(fundo)),
+      `Contorno da chave sobre ${fundo}`,
+    ).toBeGreaterThanOrEqual(3);
+  }
+});
 
 it('expõe a escala de medidas do Sistema com as unidades previstas', () => {
   for (const [nome, valor] of Object.entries({

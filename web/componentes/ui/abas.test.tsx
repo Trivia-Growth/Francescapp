@@ -69,14 +69,14 @@ it('a faixa rola com sinal de continuidade pintado, não animado', () => {
 });
 
 it('a seleção nunca depende só de cor, e o oliva nunca é cor de texto', () => {
-  // Traço de 3px no oliva MAIS peso 700. A pílula preenchida deixava o rótulo ilegível.
-  expect(CLASSES_ABA).toContain('border-b-[3px]');
+  // Filete de 2 px e peso médio distinguem a seleção.
+  expect(CLASSES_ABA).toContain('border-b-2');
   expect(CLASSES_ABA).toContain('aria-selected:border-b-marca');
-  expect(CLASSES_ABA).toContain('aria-selected:font-bold');
+  expect(CLASSES_ABA).toContain('aria-selected:font-medium');
   // Oliva como TRAÇO. Como cor de texto dá 3,35:1 sobre branco e não se lê.
   expect(CLASSES_ABA).not.toContain('text-marca');
   // E o rótulo selecionado usa o oliva escuro de produto.
-  expect(CLASSES_ABA).toContain('aria-selected:text-primaria');
+  expect(CLASSES_ABA).toContain('aria-selected:text-texto');
   // Nenhuma cor literal: toda cor sai de token.
   expect(CLASSES_ABA).not.toMatch(/#[0-9a-fA-F]{3}|rgba?\(/);
 });
@@ -84,8 +84,7 @@ it('a seleção nunca depende só de cor, e o oliva nunca é cor de texto', () =
 it('a marca de estado da aba é discreta, não alarme', () => {
   render(<Ficha />);
   const estado = screen.getByText('3');
-  expect(estado.className).toContain('bg-superficie-2');
-  expect(estado.className).toContain('text-1');
-  expect(estado.className).toContain('rounded-[20px]');
+  expect(estado.className).toContain('text-meta');
+  expect(estado.className).not.toMatch(/bg-|rounded/);
   expect(estado.className).not.toContain('bg-erro');
 });

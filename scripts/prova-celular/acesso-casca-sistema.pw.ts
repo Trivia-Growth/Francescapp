@@ -34,9 +34,12 @@ for (const [largura, altura] of [
     await expect(cartao).toHaveCSS('animation-name', 'none');
     const entrada = page.getByRole('button', { name: 'Entrar com Google da organização' });
     await expect(entrada).toHaveCSS('border-top-left-radius', '8px');
+    const alturaMinima = await page.evaluate(() =>
+      matchMedia('(min-width: 64rem) and (pointer: fine)').matches ? 38 : 44,
+    );
     expect(
       await entrada.evaluate((no) => no.getBoundingClientRect().height),
-    ).toBeGreaterThanOrEqual(44);
+    ).toBeGreaterThanOrEqual(alturaMinima);
     const medida = await page.evaluate(() => ({
       conteudo: document.documentElement.scrollWidth,
       janela: document.documentElement.clientWidth,

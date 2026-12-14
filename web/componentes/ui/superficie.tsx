@@ -40,13 +40,9 @@ export function Superficie({
       {titulo === undefined ? null : (
         <header className="flex flex-wrap items-baseline justify-between gap-3 gap-x-4 border-b border-borda px-5 py-4">
           <div className="min-w-0">
-            <h2 className="m-0 font-serifada text-(length:--texto-4) font-semibold leading-[1.2]">
-              {titulo}
-            </h2>
+            <h2 className="m-0 font-serifada text-secao">{titulo}</h2>
             {descricao === undefined ? null : (
-              <p className="mt-1 mb-0 max-w-[68ch] text-(length:--texto-1) text-texto-suave">
-                {descricao}
-              </p>
+              <p className="mt-1 mb-0 max-w-[62ch] text-corpo text-texto-suave">{descricao}</p>
             )}
           </div>
           {acao}

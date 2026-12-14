@@ -27,7 +27,8 @@
 import * as Radix from '@radix-ui/react-dialog';
 import { type ReactNode, useCallback, useEffect, useRef } from 'react';
 import { classesSobreposicao, Folha, type MedidaSobreposicao, useFormaSobreposicao } from './folha';
-import { Botao } from './botao.js';
+import { Botao, type PesoBotao } from './botao.js';
+import { juntar } from './juntar.js';
 import { useTravaRolagem } from './trava-rolagem';
 
 export type { MedidaSobreposicao };
@@ -37,7 +38,7 @@ export type MedidaDialogo = MedidaSobreposicao;
 export type AcaoDialogo = {
   /** Rótulo no mesmo verbo do título. "Continuar?" não informa o que se perde. */
   rotulo: string;
-  peso?: 'principal' | 'secundario' | 'discreto';
+  peso?: PesoBotao;
   /** Marca de leitura para provas e para quem procura a ação no DOM (`data-acao`). */
   marca?: string;
   /** Ação própria. Devolver `false` mantém o diálogo aberto (validação recusou). */
@@ -96,11 +97,13 @@ export function Dialogo({
 
   const mostrarFechar = comFechar !== false && medida !== 'decisao';
   const indiceFoco = acoes.findIndex((acao) => acao.focoInicial);
+  const decisaoComHierarquia =
+    medida === 'decisao' && acoes.some(({ peso }) => peso === 'principal' || peso === 'perigo');
 
   const cabecalho = (
     <>
       <div className="min-w-0">
-        <Radix.Title className={classes.titulo}>{titulo}</Radix.Title>
+        <Radix.Title className="m-0 font-serifada text-secao">{titulo}</Radix.Title>
         {descricao ? (
           <Radix.Description className={classes.descricao}>{descricao}</Radix.Description>
         ) : null}
@@ -129,8 +132,9 @@ export function Dialogo({
         <Botao
           key={acao.marca ?? acao.rotulo}
           ref={posicao === indiceFoco ? focoInicial : undefined}
-          className={classes.acao}
-          peso={acao.peso ?? 'secundario'}
+          className={juntar('min-w-0 max-w-full', classes.acao)}
+          peso={acao.peso ?? (decisaoComHierarquia ? 'discreto' : 'secundario')}
+          confirmacao={medida === 'decisao'}
           {...(acao.marca ? { marca: acao.marca } : {})}
           disabled={acao.desligada}
           aoAtivar={() => {
