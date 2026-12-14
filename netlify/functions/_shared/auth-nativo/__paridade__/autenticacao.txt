@@ -11989,40 +11989,40 @@ origem_outra: 503 servico_indisponivel corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1",config;desc="1"]
 ## GET /api/agenda/google/importacao
-valido: 403 - corpo={string}
+valido: 403 sem_permissao corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-anonimo: 403 - corpo={string}
+anonimo: 403 sem_permissao corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-sem_x_sessao: 403 - corpo={string}
+sem_x_sessao: 403 sem_permissao corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-token_recusado: 403 - corpo={string}
+token_recusado: 403 sem_permissao corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-auth_fora: 403 - corpo={string}
+auth_fora: 403 sem_permissao corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-sessao_fora: 403 - corpo={string}
+sessao_fora: 403 sem_permissao corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-outra_sessao: 403 - corpo={string}
+outra_sessao: 403 sem_permissao corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-outro_usuario: 403 - corpo={string}
+outro_usuario: 403 sem_permissao corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-inativo: 403 - corpo={string}
+inativo: 403 sem_permissao corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-familia: 403 - corpo={string}
+familia: 403 sem_permissao corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-renovado: 403 - corpo={string}
+renovado: 403 sem_permissao corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-origem_outra: 403 - corpo={string}
+origem_outra: 403 sem_permissao corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
 ## POST /api/agenda/google/importacao
@@ -12075,118 +12075,118 @@ cookies=[]
 etapas=[borda;desc="1",auth;desc="2"]
   > auth POST /token refresh_token
   > auth GET /user
-origem_outra: 403 - corpo={string}
+origem_outra: 403 sem_permissao corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
 ## PUT /api/agenda/google/importacao
-valido: 403 - corpo={string}
+valido: 403 sem_permissao corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-anonimo: 403 - corpo={string}
+anonimo: 403 sem_permissao corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-sem_x_sessao: 403 - corpo={string}
+sem_x_sessao: 403 sem_permissao corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-token_recusado: 403 - corpo={string}
+token_recusado: 403 sem_permissao corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-auth_fora: 403 - corpo={string}
+auth_fora: 403 sem_permissao corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-sessao_fora: 403 - corpo={string}
+sessao_fora: 403 sem_permissao corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-outra_sessao: 403 - corpo={string}
+outra_sessao: 403 sem_permissao corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-outro_usuario: 403 - corpo={string}
+outro_usuario: 403 sem_permissao corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-inativo: 403 - corpo={string}
+inativo: 403 sem_permissao corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-familia: 403 - corpo={string}
+familia: 403 sem_permissao corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-renovado: 403 - corpo={string}
+renovado: 403 sem_permissao corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-origem_outra: 403 - corpo={string}
+origem_outra: 403 sem_permissao corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
 ## PATCH /api/agenda/google/importacao
-valido: 403 - corpo={string}
+valido: 403 sem_permissao corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-anonimo: 403 - corpo={string}
+anonimo: 403 sem_permissao corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-sem_x_sessao: 403 - corpo={string}
+sem_x_sessao: 403 sem_permissao corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-token_recusado: 403 - corpo={string}
+token_recusado: 403 sem_permissao corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-auth_fora: 403 - corpo={string}
+auth_fora: 403 sem_permissao corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-sessao_fora: 403 - corpo={string}
+sessao_fora: 403 sem_permissao corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-outra_sessao: 403 - corpo={string}
+outra_sessao: 403 sem_permissao corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-outro_usuario: 403 - corpo={string}
+outro_usuario: 403 sem_permissao corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-inativo: 403 - corpo={string}
+inativo: 403 sem_permissao corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-familia: 403 - corpo={string}
+familia: 403 sem_permissao corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-renovado: 403 - corpo={string}
+renovado: 403 sem_permissao corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-origem_outra: 403 - corpo={string}
+origem_outra: 403 sem_permissao corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
 ## DELETE /api/agenda/google/importacao
-valido: 403 - corpo={string}
+valido: 403 sem_permissao corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-anonimo: 403 - corpo={string}
+anonimo: 403 sem_permissao corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-sem_x_sessao: 403 - corpo={string}
+sem_x_sessao: 403 sem_permissao corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-token_recusado: 403 - corpo={string}
+token_recusado: 403 sem_permissao corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-auth_fora: 403 - corpo={string}
+auth_fora: 403 sem_permissao corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-sessao_fora: 403 - corpo={string}
+sessao_fora: 403 sem_permissao corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-outra_sessao: 403 - corpo={string}
+outra_sessao: 403 sem_permissao corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-outro_usuario: 403 - corpo={string}
+outro_usuario: 403 sem_permissao corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-inativo: 403 - corpo={string}
+inativo: 403 sem_permissao corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-familia: 403 - corpo={string}
+familia: 403 sem_permissao corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-renovado: 403 - corpo={string}
+renovado: 403 sem_permissao corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-origem_outra: 403 - corpo={string}
+origem_outra: 403 sem_permissao corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
 ## GET /api/agenda/google/conexao
