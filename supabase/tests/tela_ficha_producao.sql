@@ -144,9 +144,10 @@ begin
   raise exception 'TELA_FICHA_DOCUMENTOS_SOB_DEMANDA: %',x;
  end if;
 
- -- 2. D5: a Administradora sem vínculo lê a anamnese sem poder editar; com vínculo, sem a marca.
+ -- 2. D5 + 14/12/2026: a Administradora sem vínculo lê a anamnese e também pode editá-la (sem a
+ -- marca `pode_editar = false`).
  t := pg_temp.tf_tela('A',caso2,array['anamnese']);
- if t#>>'{r,blocos,anamnese,pode_editar}' is distinct from 'false' or t#>>'{r,blocos,anamnese,estado}' <> 'ok' then
+ if t#>'{r,blocos,anamnese}' ? 'pode_editar' or t#>>'{r,blocos,anamnese,estado}' <> 'ok' then
   raise exception 'TELA_FICHA_D5: %',t;
  end if;
  if (select count(*) from auditoria.evento ev where ev.acao='api.ler_anamnese' and ev.resultado='permitido'

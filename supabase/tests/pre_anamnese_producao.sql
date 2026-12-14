@@ -143,7 +143,10 @@ begin
     'prazo de sete dias');
   perform pg_temp.pa_asserir(pg_temp.pa_cm(1,11,'emitir',jsonb_build_object('id',pg_temp.pa_id(22),'digest',repeat('2',64)))
     #>>'{erro,codigo}'='conflito','um link ativo por caso');
-  foreach perfil in array array[2,3,4,5,6] loop
+  -- 4 (Administradora) saiu da lista em 14/12/2026: ela opera a pré-anamnese de qualquer caso
+  -- (prova em administrador_sem_vinculo_producao.sql). Profissional não titular, de outro caso,
+  -- Família e Financeiro seguem recusados.
+  foreach perfil in array array[2,3,5,6] loop
     foreach nega in array array['listar','ler','emitir','consultar_nascimento','emitir_paciente','revogar','revisar'] loop
       perform pg_temp.pa_asserir(pg_temp.pa_cm(perfil,11,nega,jsonb_build_object('id',link,'digest',digest))
         #>>'{erro,codigo}' in ('sem_permissao','nao_autenticado'), format('perfil %s operação %s',perfil,nega));
