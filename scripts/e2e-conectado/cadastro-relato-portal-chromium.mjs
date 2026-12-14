@@ -3,8 +3,15 @@ import { appendFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium, expect as verificar } from '@playwright/test';
 import { caminhoCadastroRelatoPortal } from '../../packages/contracts/src/cadastro-relato-portal.ts';
-import { uuidSchema } from '../../packages/contracts/src/comum.ts';
-import { caminhoPreAnamnesePublica } from '../../packages/contracts/src/pre-anamnese.ts';
+import { sucessoRespostaSchema, uuidSchema } from '../../packages/contracts/src/comum.ts';
+import {
+  caminhoPreAnamneseCm,
+  caminhoPreAnamnesePublica,
+  emissaoPreAnamneseSchema,
+  listaPreAnamneseSchema,
+  pedidoPreAnamnesePublicaSchema,
+  relatoParaRevisaoSchema,
+} from '../../packages/contracts/src/pre-anamnese.ts';
 import {
   confirmarAbaDaDisputa,
   criarContexto,
@@ -153,14 +160,37 @@ async function perderConfirmacao(pagina, url, botao) {
   return perdida;
 }
 
-async function propostaDeLink(pagina, navegador) {
+async function respostaPreAnamnese(pagina, caminhoApi, acao, atuar) {
+  const [resposta] = await Promise.all([
+    pagina.waitForResponse(
+      (r) =>
+        new URL(r.url()).pathname === caminhoApi &&
+        r.request().method() === 'POST' &&
+        r.request().postDataJSON()?.acao === acao,
+    ),
+    atuar(),
+  ]);
+  return resposta;
+}
+
+async function propostaDeLink(pagina, navegador, referenciaPortal, controles) {
   const painel = pagina.getByRole('region', { name: 'Pré-anamnese', exact: true });
-  await painel.getByRole('button', { name: 'Gerar link para a família', exact: true }).click();
+  const caminhoCm = caminhoPreAnamneseCm.replace(':paciente_id', primeiro.id);
+  const emitida = await respostaPreAnamnese(pagina, caminhoCm, 'emitir', () =>
+    painel.getByRole('button', { name: 'Gerar link para a família', exact: true }).click(),
+  );
+  assert.equal(emitida.status(), 200);
+  const { dados: emissao } = sucessoRespostaSchema(emissaoPreAnamneseSchema).parse(
+    await emitida.json(),
+  );
   const endereco = await painel
     .getByRole('textbox', { name: 'Link para compartilhar com a família' })
     .inputValue();
   assert.ok(new URL(endereco).origin === origem);
   assert.ok(/^[0-9a-f]{64}$/.test(new URL(endereco).hash.slice(1)));
+  assert.ok(
+    new URL(endereco).hash.slice(1) === emissao.token && emissao.destinatario === 'familia',
+  );
   const anonimo = await contexto(navegador, 390);
   try {
     const formulario = await anonimo.newPage();
@@ -178,13 +208,18 @@ async function propostaDeLink(pagina, navegador) {
     await formulario.getByRole('textbox').fill(textoLink);
     for (let passo = 0; passo < 9; passo++) await continuar.click();
     await expect(formulario.getByRole('heading', { name: 'Confira suas respostas' })).toBeVisible();
-    const post = formulario.waitForResponse(
-      (r) =>
-        new URL(r.url()).pathname === caminhoPreAnamnesePublica &&
-        r.request().postDataJSON()?.acao === 'enviar',
+    const post = await respostaPreAnamnese(formulario, caminhoPreAnamnesePublica, 'enviar', () =>
+      formulario.getByRole('button', { name: 'Enviar respostas' }).click(),
     );
-    await formulario.getByRole('button', { name: 'Enviar respostas' }).click();
-    assert.equal((await post).headers()['cache-control'], 'private, no-store');
+    controles.envio_200 = post.status() === 200;
+    controles.envio_no_store = post.headers()['cache-control'] === 'private, no-store';
+    const pedido = pedidoPreAnamnesePublicaSchema.safeParse(post.request().postDataJSON());
+    controles.motivo_enviado_confere =
+      pedido.success &&
+      pedido.data.acao === 'enviar' &&
+      pedido.data.token === emissao.token &&
+      pedido.data.relato.respostas.motivo === textoLink;
+    assert.ok(controles.envio_200 && controles.envio_no_store && controles.motivo_enviado_confere);
     await expect(formulario.getByRole('heading', { name: 'Respostas enviadas' })).toBeVisible();
     const reaberto = await anonimo.newPage();
     await reaberto.goto(endereco);
@@ -193,12 +228,45 @@ async function propostaDeLink(pagina, navegador) {
   } finally {
     await anonimo.close();
   }
-  await painel.getByRole('button', { name: 'Atualizar relatos' }).click();
-  await painel.getByRole('button', { name: /^Relato de/ }).click();
+  const listada = await respostaPreAnamnese(pagina, caminhoCm, 'listar', () =>
+    painel.getByRole('button', { name: 'Atualizar relatos' }).click(),
+  );
+  assert.equal(listada.status(), 200);
+  const {
+    dados: { links },
+  } = sucessoRespostaSchema(listaPreAnamneseSchema).parse(await listada.json());
+  controles.relato_emitido_listado = links.some(
+    (item) =>
+      item.id === emissao.id && item.recebido_em !== null && item.destinatario === 'familia',
+  );
+  assert.ok(controles.relato_emitido_listado);
+
+  const lida = await respostaPreAnamnese(pagina, caminhoCm, 'ler', () =>
+    painel.getByRole('button', { name: /^Relato de/ }).click(),
+  );
+  assert.equal(lida.status(), 200);
+  const { dados: relato } = sucessoRespostaSchema(relatoParaRevisaoSchema).parse(await lida.json());
+  controles.motivo_lido_confere =
+    lida.request().postDataJSON()?.id === emissao.id &&
+    relato.id === emissao.id &&
+    relato.relato.respostas.motivo === textoLink;
+  assert.ok(controles.motivo_lido_confere);
+
   await painel.getByLabel('Resposta para revisar').selectOption('motivo');
-  await expect(painel.getByText(textoLink, { exact: true })).toBeVisible();
+  const origemFamiliar = painel
+    .getByRole('paragraph')
+    .and(painel.getByText('Família', { exact: true }))
+    .locator('..');
+  // O textarea da revisão também contém o motivo. A prova exige o parágrafo do original.
+  await expect(
+    origemFamiliar.getByRole('paragraph').and(origemFamiliar.getByText(textoLink, { exact: true })),
+  ).toBeVisible();
+  controles.original_visivel = true;
+  assert.ok(links.every((item) => item.id !== referenciaPortal));
+  assert.ok(Object.values(relato.relato.respostas).every((valor) => valor !== enviado));
   await expect(painel.getByText(enviado, { exact: true })).toHaveCount(0);
   await expect(pagina.getByText(enviado, { exact: true })).toHaveCount(0);
+  controles.portal_nao_promovido = true;
   await expect(
     painel.getByText('[TESTE] Resposta clínica inicial.', { exact: true }),
   ).toBeVisible();
@@ -456,7 +524,27 @@ try {
       await abrirOriginal(telaNaoTitular, referencia, 403);
     });
 
-    await provar('REGRESSAO_LINK_PUBLICO_USO_UNICO', () => propostaDeLink(telaCm, navegador));
+    await provar('REGRESSAO_LINK_PUBLICO_USO_UNICO', async () => {
+      const controles = {
+        envio_200: false,
+        envio_no_store: false,
+        motivo_enviado_confere: false,
+        relato_emitido_listado: false,
+        motivo_lido_confere: false,
+        original_visivel: false,
+        portal_nao_promovido: false,
+      };
+      try {
+        await propostaDeLink(telaCm, navegador, referencia, controles);
+      } finally {
+        marcar(
+          'LINK_PUBLICO_CONTROLES',
+          Object.values(controles).every(Boolean) ? 'OK' : 'FALHOU',
+          undefined,
+          controles,
+        );
+      }
+    });
     await provar('REGRESSAO_DIARIO_PUBLICACAO_E_AUDIENCIA', async () => {
       await navegar(telaCm, primeiro, 'diario');
       await expect(telaCm.getByRole('heading', { name: 'Diário e evolução' })).toBeVisible();
