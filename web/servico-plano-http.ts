@@ -5,7 +5,10 @@ import type {
   aprovacaoObjetivoPlanoSchema,
 } from '../packages/contracts/src/plano-cuidado.ts';
 import { contratosRotas } from '../packages/contracts/src/rotas.ts';
-import { planoHttp } from '../packages/contracts/src/plano-http.ts';
+import {
+  planoHttp,
+  type PrimeiroCompartilhamentoPlano,
+} from '../packages/contracts/src/plano-http.ts';
 import {
   sucessoRespostaSchema,
   erroRespostaSchema,
@@ -219,6 +222,34 @@ export function criarServicoPlanoHttp(
         paciente,
         objetivo,
         crypto.randomUUID(),
+      );
+    },
+    consultarPrimeiroCompartilhamento: async (paciente, sinal) =>
+      (await enviar(
+        'consultarPrimeiroCompartilhamento',
+        {},
+        paciente,
+        undefined,
+        undefined,
+        sinal,
+      )) as PrimeiroCompartilhamentoPlano,
+    prepararPrimeiroCompartilhamento: async (paciente, sinal) =>
+      (await enviar(
+        'prepararPrimeiroCompartilhamento',
+        {},
+        paciente,
+        undefined,
+        crypto.randomUUID(),
+        sinal,
+      )) as PrimeiroCompartilhamentoPlano,
+    compartilharObjetivo: async (paciente, objetivo, versao, registroAprovadoId, sinal) => {
+      await enviar(
+        'revisar',
+        { versao_esperada: versao, registro_aprovado_id: registroAprovadoId },
+        paciente,
+        objetivo,
+        crypto.randomUUID(),
+        sinal,
       );
     },
   };
