@@ -1,0 +1,25 @@
+## ADDED Requirements
+
+### Requirement: Importar compromissos privados da agenda pessoal
+
+Na evolução de FR-023 e FR-025, o sistema SHALL oferecer ao titular importação sob demanda do calendário pessoal primário com consentimento separado de leitura. O compromisso SHALL ser privado, sem caso, com origem Google e data de atualização. O fluxo SHALL limitar persistência ao título aprovado, horários e metadados privados necessários à identificação, confirmação e controle.
+
+#### Scenario: Seleção explícita e deduplicação
+
+- **WHEN** o titular confirmar itens de uma prévia válida, inclusive em concorrência
+- **THEN** o sistema SHALL registrar uma única vez cada item selecionado, excluir exportações reconhecidas e realizar somente leitura no Google.
+
+#### Scenario: Mudança ou cancelamento na origem
+
+- **WHEN** uma leitura estabelecer revisão atualizada ou cancelamento explícito de um compromisso importado
+- **THEN** o sistema SHALL requerer confirmação específica para alterar a versão local e SHALL preservar a versão anterior se a leitura for inconclusiva.
+
+#### Scenario: Isolamento por titular
+
+- **WHEN** outra conta, inclusive administrativa, consultar ou confirmar item ou prévia de um titular diretamente
+- **THEN** servidor e banco SHALL negar acesso aos dados e à escrita.
+
+#### Scenario: Desconexão ou revogação
+
+- **WHEN** a conexão for encerrada ou a sessão perder autorização
+- **THEN** o sistema SHALL bloquear novas leituras e aceites de prévias anteriores. Em desconexão, os compromissos já escolhidos SHALL continuar sob controles normais do titular.

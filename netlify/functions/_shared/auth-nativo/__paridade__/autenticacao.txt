@@ -1,4 +1,4 @@
-# 231 padrões, 479 pares método+padrão, 147 chegam ao Auth
+# 232 padrões, 484 pares método+padrão, 148 chegam ao Auth
 ## GET /api/modelos-plano
 valido: 503 servico_indisponivel corpo={erro,request_id}
 cookies=[]
@@ -11988,6 +11988,207 @@ etapas=[borda;desc="1",config;desc="1"]
 origem_outra: 503 servico_indisponivel corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1",config;desc="1"]
+## GET /api/agenda/google/importacao
+valido: 403 - corpo={string}
+cookies=[]
+etapas=[borda;desc="1"]
+anonimo: 403 - corpo={string}
+cookies=[]
+etapas=[borda;desc="1"]
+sem_x_sessao: 403 - corpo={string}
+cookies=[]
+etapas=[borda;desc="1"]
+token_recusado: 403 - corpo={string}
+cookies=[]
+etapas=[borda;desc="1"]
+auth_fora: 403 - corpo={string}
+cookies=[]
+etapas=[borda;desc="1"]
+sessao_fora: 403 - corpo={string}
+cookies=[]
+etapas=[borda;desc="1"]
+outra_sessao: 403 - corpo={string}
+cookies=[]
+etapas=[borda;desc="1"]
+outro_usuario: 403 - corpo={string}
+cookies=[]
+etapas=[borda;desc="1"]
+inativo: 403 - corpo={string}
+cookies=[]
+etapas=[borda;desc="1"]
+familia: 403 - corpo={string}
+cookies=[]
+etapas=[borda;desc="1"]
+renovado: 403 - corpo={string}
+cookies=[]
+etapas=[borda;desc="1"]
+origem_outra: 403 - corpo={string}
+cookies=[]
+etapas=[borda;desc="1"]
+## POST /api/agenda/google/importacao
+valido: 403 sem_permissao corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",sessao;desc="1"]
+  > auth GET /user
+  > POST rpc consultar_sessao_pedido_nativa api {p_request_id,p_rota} []
+anonimo: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+sem_x_sessao: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+token_recusado: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1"]
+  > auth GET /user
+auth_fora: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1"]
+  > auth GET /user
+sessao_fora: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",sessao;desc="1"]
+  > auth GET /user
+  > POST rpc consultar_sessao_pedido_nativa api {p_request_id,p_rota} []
+outra_sessao: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",sessao;desc="1"]
+  > auth GET /user
+  > POST rpc consultar_sessao_pedido_nativa api {p_request_id,p_rota} []
+outro_usuario: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",sessao;desc="1"]
+  > auth GET /user
+  > POST rpc consultar_sessao_pedido_nativa api {p_request_id,p_rota} []
+inativo: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",sessao;desc="1"]
+  > auth GET /user
+  > POST rpc consultar_sessao_pedido_nativa api {p_request_id,p_rota} []
+familia: 403 sem_permissao corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",sessao;desc="1"]
+  > auth GET /user
+  > POST rpc consultar_sessao_pedido_nativa api {p_request_id,p_rota} []
+renovado: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="2"]
+  > auth POST /token refresh_token
+  > auth GET /user
+origem_outra: 403 - corpo={string}
+cookies=[]
+etapas=[borda;desc="1"]
+## PUT /api/agenda/google/importacao
+valido: 403 - corpo={string}
+cookies=[]
+etapas=[borda;desc="1"]
+anonimo: 403 - corpo={string}
+cookies=[]
+etapas=[borda;desc="1"]
+sem_x_sessao: 403 - corpo={string}
+cookies=[]
+etapas=[borda;desc="1"]
+token_recusado: 403 - corpo={string}
+cookies=[]
+etapas=[borda;desc="1"]
+auth_fora: 403 - corpo={string}
+cookies=[]
+etapas=[borda;desc="1"]
+sessao_fora: 403 - corpo={string}
+cookies=[]
+etapas=[borda;desc="1"]
+outra_sessao: 403 - corpo={string}
+cookies=[]
+etapas=[borda;desc="1"]
+outro_usuario: 403 - corpo={string}
+cookies=[]
+etapas=[borda;desc="1"]
+inativo: 403 - corpo={string}
+cookies=[]
+etapas=[borda;desc="1"]
+familia: 403 - corpo={string}
+cookies=[]
+etapas=[borda;desc="1"]
+renovado: 403 - corpo={string}
+cookies=[]
+etapas=[borda;desc="1"]
+origem_outra: 403 - corpo={string}
+cookies=[]
+etapas=[borda;desc="1"]
+## PATCH /api/agenda/google/importacao
+valido: 403 - corpo={string}
+cookies=[]
+etapas=[borda;desc="1"]
+anonimo: 403 - corpo={string}
+cookies=[]
+etapas=[borda;desc="1"]
+sem_x_sessao: 403 - corpo={string}
+cookies=[]
+etapas=[borda;desc="1"]
+token_recusado: 403 - corpo={string}
+cookies=[]
+etapas=[borda;desc="1"]
+auth_fora: 403 - corpo={string}
+cookies=[]
+etapas=[borda;desc="1"]
+sessao_fora: 403 - corpo={string}
+cookies=[]
+etapas=[borda;desc="1"]
+outra_sessao: 403 - corpo={string}
+cookies=[]
+etapas=[borda;desc="1"]
+outro_usuario: 403 - corpo={string}
+cookies=[]
+etapas=[borda;desc="1"]
+inativo: 403 - corpo={string}
+cookies=[]
+etapas=[borda;desc="1"]
+familia: 403 - corpo={string}
+cookies=[]
+etapas=[borda;desc="1"]
+renovado: 403 - corpo={string}
+cookies=[]
+etapas=[borda;desc="1"]
+origem_outra: 403 - corpo={string}
+cookies=[]
+etapas=[borda;desc="1"]
+## DELETE /api/agenda/google/importacao
+valido: 403 - corpo={string}
+cookies=[]
+etapas=[borda;desc="1"]
+anonimo: 403 - corpo={string}
+cookies=[]
+etapas=[borda;desc="1"]
+sem_x_sessao: 403 - corpo={string}
+cookies=[]
+etapas=[borda;desc="1"]
+token_recusado: 403 - corpo={string}
+cookies=[]
+etapas=[borda;desc="1"]
+auth_fora: 403 - corpo={string}
+cookies=[]
+etapas=[borda;desc="1"]
+sessao_fora: 403 - corpo={string}
+cookies=[]
+etapas=[borda;desc="1"]
+outra_sessao: 403 - corpo={string}
+cookies=[]
+etapas=[borda;desc="1"]
+outro_usuario: 403 - corpo={string}
+cookies=[]
+etapas=[borda;desc="1"]
+inativo: 403 - corpo={string}
+cookies=[]
+etapas=[borda;desc="1"]
+familia: 403 - corpo={string}
+cookies=[]
+etapas=[borda;desc="1"]
+renovado: 403 - corpo={string}
+cookies=[]
+etapas=[borda;desc="1"]
+origem_outra: 403 - corpo={string}
+cookies=[]
+etapas=[borda;desc="1"]
 ## GET /api/agenda/google/conexao
 valido: 503 servico_indisponivel corpo={erro,request_id}
 cookies=[]

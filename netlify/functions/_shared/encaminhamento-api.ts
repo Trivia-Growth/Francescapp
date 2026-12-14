@@ -549,6 +549,7 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
   { padrao: '/api/agenda/google/desconectar', funcao: 'agenda-google', destino: 'edge' },
   { padrao: '/api/agenda/google/desconexao/recibo', funcao: 'agenda-google', destino: 'edge' },
   { padrao: '/api/agenda/google/desconexao/cancelar', funcao: 'agenda-google', destino: 'edge' },
+  { padrao: '/api/agenda/google/importacao', funcao: 'agenda-google', destino: 'edge' },
   { padrao: '/api/agenda/google/conexao', funcao: 'agenda-google', destino: 'edge' },
   { padrao: '/api/agenda/google/callback', funcao: 'agenda-google', destino: 'edge' },
   { padrao: '/api/agenda/google/compromissos', funcao: 'agenda-google', destino: 'netlify' },

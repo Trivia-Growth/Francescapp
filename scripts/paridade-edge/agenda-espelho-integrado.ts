@@ -138,6 +138,23 @@ try {
   };
 
   assert.equal((await iniciar()).status, 503, 'interruptor administrativo desligado');
+  const desligado = await status();
+  assert.equal(desligado.status, 200, 'consulta administrativa independe do interruptor');
+  assert.equal((await desligado.json()).conectada, false);
+
+  const concessaoOAuth = 'ffcmapp_agenda_espelho_oauth_executor';
+  const loginD8 = 'ffcmapp_vault_login';
+  sql(`revoke ${concessaoOAuth} from ${loginD8};`);
+  try {
+    assert.equal((await status()).status, 503, 'consulta sem concessão SET do D8 falha fechada');
+  } finally {
+    sql(`grant ${concessaoOAuth} to ${loginD8} with inherit false, set true;`);
+  }
+  const restaurado = await status();
+  assert.equal(restaurado.status, 200, 'consulta volta com a concessão SET-only');
+  assert.equal((await restaurado.json()).conectada, false);
+  console.log('AGENDA_ESPELHO_STATUS_DESLIGADO_E_GRANT_D8_OK');
+
   sql(
     "update identidade.configuracao_sistema set valor='true' where chave='ffcm.agenda_google.espelho_ativo';",
   );

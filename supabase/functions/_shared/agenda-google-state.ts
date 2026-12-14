@@ -12,7 +12,7 @@ export type RepositorioStateAgenda = Readonly<{
 }>;
 
 const formato = /^[A-Za-z0-9_-]{43}$/;
-const formatoState = /^(?:espelho_)?[A-Za-z0-9_-]{43}$/;
+const formatoState = /^(?:espelho_|importar_)?[A-Za-z0-9_-]{43}$/;
 const codificador = new TextEncoder();
 
 async function hashState(state: string): Promise<string> {
