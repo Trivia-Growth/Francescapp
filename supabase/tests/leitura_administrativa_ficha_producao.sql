@@ -112,8 +112,10 @@ begin
      ('ficha_plantao_privado','api.resolver_pendencia_plantao',
       '{"registro_id":"d5600000-0000-4000-8000-000000000001","id":"d5600000-0000-4000-8000-000000000002",
         "versao_esperada":1,"chave_idempotencia":"d5-pendencia"}',false),
-     ('turno_execucao','api.consultar_concessoes_medicacao_turno','{}',false),
-     ('anamnese_privada','api.gravar_anamnese','{}',false)
+     ('turno_execucao','api.consultar_concessoes_medicacao_turno','{}',false)
+     -- 14/12/2026 (dono): a gravação da anamnese pela Administradora sem vínculo deixou de ser
+     -- recusada; a prova positiva está em administrador_sem_vinculo_producao.sql. Turno, escala,
+     -- catálogo e ficha de plantão seguem só em leitura (D5 mantida).
     ) operacoes(rpc,acao,campos,d5) loop
      if not pedido.d5 and ator.perfil <> 'administrador' then continue; end if;
      permitido := pedido.d5 and caso <> ausente and
@@ -136,7 +138,8 @@ begin
       or (not permitido and (resposta ? 'dados' or resposta#>>'{erro,codigo}' is distinct from 'sem_permissao')) then
        raise exception 'D5_AUTORIZACAO: %, %, %, %', pedido.acao, ator.perfil, caso, resposta;
      end if;
-     edicao_esperada := case when ator.perfil = 'administrador' then 'false'::jsonb end;
+     -- 14/12/2026: a Administradora também edita a anamnese; ninguém recebe `pode_editar = false`.
+     edicao_esperada := null;
      if permitido and pedido.rpc = 'anamnese_privada'
       and resposta->'pode_editar' is distinct from edicao_esperada then
        raise exception 'D5_ANAMNESE_EDICAO';

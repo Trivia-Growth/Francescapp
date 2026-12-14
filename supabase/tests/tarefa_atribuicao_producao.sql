@@ -13,8 +13,10 @@
 --   vínculo; tarefa de outro caso; conflito de versão; recusas auditadas e sem gravação.
 -- Fase C: revogação — o responsável que perde o vínculo sai de Minhas tarefas e a consulta marca
 --   `com_acesso = false`; acesso direto à tabela negado e linhas imutáveis.
--- Fase D: leitura das tarefas pela Administradora (auditada) e escrita dela recusada; a
---   profissional segue lendo; Família recusada; o conteúdo antigo (texto) fica intocado.
+-- Fase D: leitura das tarefas pela Administradora (auditada); desde 14/12/2026 (D1) a escrita
+--   dela passa pela autorização (a prova positiva completa está em
+--   administrador_sem_vinculo_producao.sql); a profissional segue lendo; Família recusada também
+--   no RLS; o conteúdo antigo (texto) fica intocado.
 -- Fase E: repasse do cadastro fica dentro do limite com mais de 500 atribuições antigas.
 -- Dados fictícios; Vault com chave fictícia; Auth com stand-ins.
 \c - supabase_admin
@@ -337,7 +339,9 @@ begin
  r:=pg_temp.ta_tarefas(a,sa,'api.gravar_tarefa_cuidado',jsonb_build_object('paciente_id',p1,'tarefa_id',gen_random_uuid(),
   'registro_id',gen_random_uuid(),'versao_esperada',0,'reserva_id',gen_random_uuid(),'geracao_reserva',1,
   'chave_idempotencia','ta-'||gen_random_uuid(),'digest_idempotencia',repeat('c',43),'conteudo',pg_temp.ta_env(),'aad','{}'::jsonb));
- if r->>'ok' is distinct from 'false' or r#>>'{erro,codigo}' is distinct from 'sem_permissao' then raise exception 'ADMIN_GRAVOU %',r; end if;
+ -- D1 (14/12/2026): a Administradora passa pela autorização; a entrada sem AAD válido é recusada
+ -- na validação (22023), não mais como `sem_permissao`. Nada é gravado.
+ if r->>'excecao' is distinct from '22023' then raise exception 'ADMIN_GRAVACAO_NAO_CHEGOU_A_VALIDACAO %',r; end if;
  r:=pg_temp.ta_tarefas(c,sc,'api.ler_tarefas_cuidado',jsonb_build_object('paciente_id',p1));
  if r->>'ok' is distinct from 'true' or jsonb_array_length(r->'dados')<>2 then raise exception 'PROFISSIONAL_LE_TAREFAS %',r; end if;
  r:=pg_temp.ta_tarefas(g,sg,'api.ler_tarefas_cuidado',jsonb_build_object('paciente_id',p1));
@@ -353,13 +357,14 @@ begin
  -- Efeito declarado (D5): a prova de autorização da leitura também admite a Administradora.
  r:=pg_temp.ta_tarefas(a,sa,'api.ler_tarefas_cuidado',jsonb_build_object('paciente_id',p1,'autorizacao_somente',true));
  if r->>'ok' is distinct from 'true' or r->'dados' <> '[]'::jsonb then raise exception 'ADMIN_AUTORIZACAO_SOMENTE %',r; end if;
- -- Defesa em profundidade: mesmo fora do corpo, o RLS recusa a Administradora gravando conteúdo.
- perform pg_temp.ta_claims(a,sa);
+ -- Defesa em profundidade: mesmo fora do corpo, o RLS recusa a Família gravando conteúdo
+ -- (a restrição de perfil admite só profissional e Administradora desde 14/12/2026).
+ perform pg_temp.ta_claims(g,sg);
  begin
   set local role ffcmapp_tarefa_owner;
   insert into cadastro.tarefa_cuidado(id,paciente_id) values(gen_random_uuid(),p1);
   reset role;
-  raise exception 'ADMIN_INSERIU_TAREFA_PELO_RLS';
+  raise exception 'FAMILIA_INSERIU_TAREFA_PELO_RLS';
  exception when insufficient_privilege then reset role;
  end;
  raise notice 'FASE_D_ADMIN_LEITURA_OK';
