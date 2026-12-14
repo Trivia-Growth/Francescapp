@@ -47,6 +47,11 @@ export type AndamentoCadastroRelatoPortal = z.output<typeof andamentoCadastroRel
 export const caminhoCadastroRelatoPortal = '/api/familiar/pacientes/:paciente_id/cadastro-relato';
 export const caminhoOriginalRelatoPortal =
   '/api/anamnese/pacientes/:paciente_id/relatos-portal/:relato_id';
+/** Sondagem da Edge antes de montar qualquer interface da 2A (Portal e painel do CM): 404 com
+ * a entrada desligada, `{ disponivel: true }` com ela ligada, sem sessão nem I/O. Fica sob o
+ * curinga `/api/anamnese/*`, sem rewrite nem variável de assinatura novos. */
+export const caminhoDisponibilidadeRelatoPortal = '/api/anamnese/relatos-portal/disponibilidade';
+export const disponibilidadeRelatoPortalSchema = z.object({ disponivel: z.literal(true) }).strict();
 
 // A composição HTTP encaminha a chave criada pela tela, inclusive em retries.
 export const comandoCadastroRelatoPortalHttpSchema = comandoCadastroRelatoPortalSchema;

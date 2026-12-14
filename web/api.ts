@@ -1,8 +1,10 @@
 import {
   andamentoCadastroRelatoPortalSchema,
   caminhoCadastroRelatoPortal,
+  caminhoDisponibilidadeRelatoPortal,
   caminhoOriginalRelatoPortal,
   comandoCadastroRelatoPortalHttpSchema,
+  disponibilidadeRelatoPortalSchema,
   originalRelatoPortalSchema,
   type ComandoCadastroRelatoPortal,
 } from '../packages/contracts/src/cadastro-relato-portal.js';
@@ -622,6 +624,12 @@ const rotas = {
     entrada: comandoCadastroRelatoPortalHttpSchema,
     saida: andamentoCadastroRelatoPortalSchema,
   },
+  disponibilidadeRelatoPortal: {
+    metodo: 'GET',
+    caminho: caminhoDisponibilidadeRelatoPortal,
+    entrada: z.object({}).strict(),
+    saida: disponibilidadeRelatoPortalSchema,
+  },
   lerOriginalRelatoPortal: {
     metodo: 'GET',
     caminho: caminhoOriginalRelatoPortal,
@@ -1236,12 +1244,14 @@ export class ClienteFFCM {
       const rotaTour =
         rota === 'consultarTour' || rota === 'marcarTour' || rota === 'avisosAparelho';
       // A renovação do token (item 32) vale para a sessão familiar dedicada também.
+      // A sondagem da 2A serve ao Portal (família) e ao painel do CM; não traz dado do caso.
       if (
         familiar &&
         !rotaFamiliar &&
         !rotaTour &&
         rota !== 'buscarGlobal' &&
-        rota !== 'renovarAcesso'
+        rota !== 'renovarAcesso' &&
+        rota !== 'disponibilidadeRelatoPortal'
       )
         throw new FalhaApi('servico_indisponivel', 503);
       if (
@@ -1877,6 +1887,19 @@ export class ClienteFFCM {
       pacienteId,
       sinal,
     });
+  }
+
+  /** Decide se alguma interface da 2A pode montar. Falha fechada: 404 (entrada desligada) e
+   * qualquer outra falha devolvem `false`, sem tratar como perda de acesso. */
+  async disponibilidadeRelatoPortal(sinal?: AbortSignal): Promise<boolean> {
+    try {
+      return (
+        (await this.#enviar('disponibilidadeRelatoPortal', {}, { protegido: true, sinal }))
+          .disponivel === true
+      );
+    } catch {
+      return false;
+    }
   }
 
   async lerOriginalRelatoPortal(pacienteId: string, relatoId: string, sinal?: AbortSignal) {

@@ -6,7 +6,9 @@ import { createServerClient } from '@supabase/ssr';
 import {
   andamentoCadastroRelatoPortalSchema,
   caminhoCadastroRelatoPortal,
+  caminhoDisponibilidadeRelatoPortal,
   caminhoOriginalRelatoPortal,
+  disponibilidadeRelatoPortalSchema,
   originalRelatoPortalSchema,
 } from '../packages/contracts/src/cadastro-relato-portal.ts';
 import {
@@ -229,6 +231,13 @@ assert.ok(fase === 'desligada' || fase === 'ligada');
 if (fase === 'desligada') {
   await negar('flag off familiar', pedir(familia()), 404, 'nao_encontrado');
   await negar('flag off clínica', pedir(original(crypto.randomUUID())), 404, 'nao_encontrado');
+  // C3: a interface só monta com esta sondagem positiva.
+  await negar(
+    'flag off sondagem',
+    pedir(caminhoDisponibilidadeRelatoPortal),
+    404,
+    'nao_encontrado',
+  );
   console.log('[TESTE] HTTP_FLAG_OFF_OK');
   process.exit(0);
 }
@@ -328,6 +337,31 @@ await negar(
   'nao_encontrado',
 );
 await negar('outro caso', consultar(primeiraFamilia, familia(outroCaso)), 403, 'sem_permissao');
+assert.equal(
+  (
+    await dados(
+      'sondagem ligada sem sessão',
+      pedir(caminhoDisponibilidadeRelatoPortal),
+      disponibilidadeRelatoPortalSchema,
+    )
+  ).disponivel,
+  true,
+);
+// Intertravamento: a Edge ligada não basta; sem a retenção no banco a família não alcança o rascunho.
+sql(
+  "update identidade.configuracao_sistema set valor='false' where chave='ffcm.cadastro_relato_portal.retencao_ativa';",
+);
+await negar('retenção desligada', consultar(primeiraFamilia), 404, 'nao_encontrado');
+await negar(
+  'retenção desligada ao salvar',
+  postar(primeiraFamilia, primeiro),
+  404,
+  'nao_encontrado',
+);
+assert.equal(sql('select count(*) from cadastro.cadastro_relato_portal_rascunho;'), '0');
+sql(
+  "update identidade.configuracao_sistema set valor='true' where chave='ffcm.cadastro_relato_portal.retencao_ativa';",
+);
 console.log('[TESTE] HTTP_GUARDAS_E_REWRITE_OK');
 
 await perderResposta(
@@ -502,3 +536,21 @@ assert.equal(
   't',
 );
 console.log('[TESTE] HTTP_AUTORIZACAO_E_ORIGINAL_OK');
+
+// Retenção: o rascunho não enviado do vínculo revogado sai no expurgo; o enviado e o original ficam.
+assert.equal(sql('select operacao.expurgar_rascunhos_relato_portal();'), '1');
+assert.equal(
+  sql(`select count(*) = 1 and bool_and(autor_id='${usuario('e1')}' and recebido_em is not null)
+  from cadastro.cadastro_relato_portal_rascunho where paciente_id='${caso}';`),
+  't',
+);
+assert.equal(
+  sql(`select count(*) from cadastro.cadastro_relato_portal_original where paciente_id='${caso}';`),
+  '1',
+);
+assert.equal(
+  sql(`select count(*) = 1 and bool_and(paciente_id is null and operador_restrito='pg_cron.cadastro_relato_portal_expurgo')
+  from auditoria.evento where acao='cadastro_relato_portal.expurgar';`),
+  't',
+);
+console.log('[TESTE] HTTP_RETENCAO_OK');

@@ -11,6 +11,7 @@ import {
   type AadCadastroRelatoPortal,
   andamentoCadastroRelatoPortalSchema,
   caminhoCadastroRelatoPortal,
+  caminhoDisponibilidadeRelatoPortal,
   caminhoOriginalRelatoPortal,
   comandoCadastroRelatoPortalHttpSchema,
   originalRelatoPortalSchema,
@@ -210,6 +211,15 @@ export function criarRotaCadastroRelatoPortal(fonte: FonteDeConfiguracao) {
     const erro = (codigo: CodigoErro) => respostaDeErroEdge(codigo, requestId);
     if (fonte.FFCM_CADASTRO_RELATO_PORTAL_ATIVADO !== 'true') return erro('nao_encontrado');
     const url = new URL(requisicao.url);
+    // A interface só monta depois desta resposta; não diz nada além de a entrada estar ligada.
+    if (url.pathname === caminhoDisponibilidadeRelatoPortal) {
+      if (requisicao.method !== 'GET') return erro('nao_encontrado');
+      if (url.search || url.hash) return erro('entrada_invalida');
+      return Response.json(
+        { dados: { disponivel: true }, request_id: requestId },
+        { headers: cabecalhosErroEdge },
+      );
+    }
     const rota = casarCaminho(
       [caminhoCadastroRelatoPortal, caminhoOriginalRelatoPortal],
       url.pathname,

@@ -218,3 +218,54 @@ it('envia a chave da tela pela mesma origem com x-sessao, sem query ou cache', a
   });
   expect(rota).toHaveBeenCalledTimes(4);
 });
+
+// C3: nenhuma interface da 2A monta sem a sondagem confirmar a entrada ligada. A sondagem falha
+// fechada e a sessão familiar dedicada a alcança, como a equipe.
+it.each([
+  [
+    'entrada desligada (404)',
+    () =>
+      Response.json(
+        { erro: { codigo: 'nao_encontrado', mensagem: 'x' }, request_id: caso },
+        { status: 404 },
+      ),
+    false,
+  ],
+  [
+    'Edge indisponível (503)',
+    () =>
+      Response.json(
+        { erro: { codigo: 'servico_indisponivel', mensagem: 'x' }, request_id: caso },
+        { status: 503 },
+      ),
+    false,
+  ],
+  ['resposta fora do contrato', () => envelope({ disponivel: false }), false],
+  ['entrada ligada', () => envelope({ disponivel: true }), true],
+] as const)('sonda a 2A pela família dedicada: %s', async (_rotulo, responder, esperado) => {
+  sessionStorage.setItem('modo-acesso', 'familiar');
+  sessionStorage.setItem('fluxo-familiar', 'AAAAAAAAAAAAAAAAAAAAAA');
+  sessionStorage.setItem('sessao-familiar', sessao);
+  const rota = vi.fn(async (url: URL, opcoes: RequestInit) => {
+    if (url.pathname === '/api/familiar/sessao')
+      return envelope({
+        session_id: sessao,
+        usuario: { id: autor, perfil: 'familia', ativo: true, versao: 1 },
+        capacidades: [],
+      });
+    expect(url.pathname).toBe('/api/anamnese/relatos-portal/disponibilidade');
+    expect(url.search).toBe('');
+    expect(opcoes.method).toBe('GET');
+    return responder();
+  });
+  vi.stubGlobal('fetch', rota);
+  const cliente = new ClienteFFCM();
+  await cliente.consultarSessaoFamiliar();
+  await expect(cliente.disponibilidadeRelatoPortal()).resolves.toBe(esperado);
+  expect(rota).toHaveBeenCalledTimes(2);
+});
+
+it('sonda a 2A sem rede como indisponível, sem lançar', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('[TESTE] sem rede')));
+  await expect(new ClienteFFCM().disponibilidadeRelatoPortal()).resolves.toBe(false);
+});

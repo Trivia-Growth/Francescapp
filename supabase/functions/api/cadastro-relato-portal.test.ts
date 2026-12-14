@@ -5,6 +5,7 @@ import {
   type AadCadastroRelatoPortal,
   aadCadastroRelatoPortalSchema,
   caminhoCadastroRelatoPortal,
+  caminhoDisponibilidadeRelatoPortal,
   caminhoOriginalRelatoPortal,
   comandoCadastroRelatoPortalHttpSchema,
 } from '../../../packages/contracts/src/cadastro-relato-portal.ts';
@@ -139,8 +140,49 @@ describe('guardas HTTP do cadastro e relato no Portal', () => {
     }
   }
 
-  it.each([familiar, clinico])('desliga %s antes de autenticar', (caminho) =>
-    provarRecusa({ caminho, ligada: false, status: 404, codigo: 'nao_encontrado' }),
+  it.each([familiar, clinico, caminhoDisponibilidadeRelatoPortal])(
+    'desliga %s antes de autenticar',
+    (caminho) => provarRecusa({ caminho, ligada: false, status: 404, codigo: 'nao_encontrado' }),
+  );
+
+  it('sondagem ligada responde sem sessão, sem banco, cofre ou rede', async () => {
+    const verificar = vi.spyOn(autenticacao, 'verificarTokenAcesso');
+    const dependencias = vi.spyOn(dependenciasEdge, 'configurarDependenciasEdge');
+    const cofre = vi.spyOn(cofreNativo, 'carregarCofreNativo');
+    const fetch = vi.fn().mockRejectedValue(new Error('[TESTE] I/O inesperado.'));
+    vi.stubGlobal('fetch', fetch);
+    try {
+      const rota = criarRotaCadastroRelatoPortal({
+        ...fonte,
+        FFCM_CADASTRO_RELATO_PORTAL_ATIVADO: 'true',
+      });
+      const resposta = await rota(new Request(`${origem}${caminhoDisponibilidadeRelatoPortal}`));
+      expect(resposta.status).toBe(200);
+      expect(resposta.headers.get('cache-control')).toBe('private, no-store');
+      expect(await resposta.json()).toEqual({
+        dados: { disponivel: true },
+        request_id: expect.any(String),
+      });
+      expect(verificar).not.toHaveBeenCalled();
+      expect(dependencias).not.toHaveBeenCalled();
+      expect(cofre).not.toHaveBeenCalled();
+      expect(fetch).not.toHaveBeenCalled();
+    } finally {
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it.each([
+    ['POST', '', 404, 'nao_encontrado'],
+    ['GET', '?x=1', 422, 'entrada_invalida'],
+  ] as const)('sondagem recusa %s%s', (metodo, query, status, codigo) =>
+    provarRecusa({
+      caminho: `${caminhoDisponibilidadeRelatoPortal}${query}`,
+      metodo,
+      status,
+      codigo,
+    }),
   );
 
   it.each(['HEAD', 'PUT', 'OPTIONS'])('recusa %s na rota familiar', (metodo) =>
