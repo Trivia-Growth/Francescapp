@@ -4,7 +4,8 @@
 # GoTrue e o PostgreSQL da pilha DESCARTÁVEL:
 #   FFCM_DIARIO_ANTES_RAIZ=<checkout limpo da base> \
 #     FFCM_PILHA_SUPAVISOR=1 pnpm run pilha rodar clinico -- scripts/e2e-conectado/diario-familia.sh
-# Sem FFCM_DIARIO_ANTES_RAIZ, roda só a fase "depois". `--seco` só confere a posse de processos
+# Sem FFCM_DIARIO_ANTES_RAIZ, roda só a fase "depois". FFCM_PROVA_FAMILIA escolhe a prova
+# (padrão diario-familia; também orientacoes-documentos-familia), com o mesmo protocolo. `--seco` só confere a posse de processos
 # (recusa um PID de fora), sem pilha. Contas e casos fictícios ([TESTE]); nada remoto. A saída
 # traz só status, booleanos e contagens: nenhum token, ID ou corpo.
 #
@@ -124,11 +125,17 @@ servir_api() { # <raiz> <porta>
   export FFCM_PROVA_API_BASE="http://127.0.0.1:$porta_agregadora"
   # shellcheck disable=SC2086 # cofre_pooler são atribuições separadas por espaço, sem espaço nelas.
   servir_deno api "$porta_agregadora" "$raiz_api" FFCM_APP_ORIGIN="$FFCM_APP_ORIGIN" \
-    FFCM_AUTH_ATIVADO=true FFCM_DIARIO_ATIVADO=true FFCM_TOKEN_LOCAL="${FFCM_TOKEN_LOCAL:-}" $cofre_pooler
+    FFCM_AUTH_ATIVADO=true FFCM_DIARIO_ATIVADO=true FFCM_ORIENTACOES_ATIVADO=true \
+    FFCM_TOKEN_LOCAL="${FFCM_TOKEN_LOCAL:-}" $cofre_pooler
   set -- $servido; pid_api=$1 inicio_api=$2
 }
 prova() {
-  node --experimental-transform-types --no-warnings scripts/e2e-conectado/diario-familia.mjs "$1"
+  case "${FFCM_PROVA_FAMILIA:-diario-familia}" in
+    diario-familia | orientacoes-documentos-familia) ;;
+    *) echo 'diario-familia: FFCM_PROVA_FAMILIA desconhecida.' >&2; exit 64 ;;
+  esac
+  node --experimental-transform-types --no-warnings \
+    "scripts/e2e-conectado/${FFCM_PROVA_FAMILIA:-diario-familia}.mjs" "$1"
 }
 # A preparação grava como equipe, caminho que a correção não muda: vale com qualquer das duas.
 if [ -n "${FFCM_DIARIO_ANTES_RAIZ:-}" ]; then
