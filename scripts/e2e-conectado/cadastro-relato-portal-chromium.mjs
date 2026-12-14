@@ -9,6 +9,7 @@ import {
   atores,
   casos,
   conta,
+  novaSessaoFamiliar,
   origem,
   preparar,
   revogarPrimeiroVinculo,
@@ -293,24 +294,21 @@ async function publicarEvolucao(pagina, atividade, audiencia) {
   await expect(pagina.getByText(atividade, { exact: true })).toBeVisible();
 }
 
+const familiaA = await provar('SESSAO_FAMILIA_A', () => conta(atores.familia));
+const familiaNova = await provar('SESSAO_FAMILIA_A_NOVA', () =>
+  conta(atores.familia, novaSessaoFamiliar),
+);
+const familiaB = await provar('SESSAO_FAMILIA_B', () => conta(atores.outraFamilia));
+const cm = await provar('SESSAO_CM_TITULAR', () => conta(atores.cm));
+const naoTitular = await provar('SESSAO_CM_NAO_TITULAR', () => conta(atores.outroCm));
+const profissional = await provar('SESSAO_PROFISSIONAL', () => conta(atores.profissional));
+const admin = await provar('SESSAO_ADMINISTRADORA', () => conta(atores.admin));
+
 const navegador = await chromium.launch().catch(() => {
   marcar('ABRIR_CHROMIUM', 'FALHOU');
   throw new Error('[TESTE] Chromium de bancada indisponível.');
 });
 try {
-  const [familiaA, familiaNova, familiaB, cm, naoTitular, profissional, admin] = await provar(
-    'SESSOES_DE_FIXTURE',
-    () =>
-      Promise.all([
-        conta(atores.familia),
-        conta(atores.familia, 'e3'),
-        conta(atores.outraFamilia),
-        conta(atores.cm),
-        conta(atores.outroCm),
-        conta(atores.profissional),
-        conta(atores.admin),
-      ]),
-  );
   if (fase === 'desligada') {
     for (const largura of [1440, 390])
       await provar(`FLAG_OFF_${largura}`, async () => {
@@ -398,7 +396,10 @@ try {
             (r) => r.url() === `${origem}${caminho(primeiro)}` && r.method() === 'GET',
           );
           await familiar(pagina).click();
-          assert.ok((await leituraB).headers()['x-sessao'] === familiaB.sid);
+          const cabecalhosB = (await leituraB).headers();
+          assert.ok(
+            cabecalhosB['x-sessao'] === familiaB.sid && cabecalhosB['x-fluxo'] === familiaB.fluxo,
+          );
           await expect(campo(pagina)).toHaveValue(salvoB);
         },
       );
@@ -409,7 +410,11 @@ try {
         (r) => r.url() === `${origem}${caminho(primeiro)}` && r.method() === 'GET',
       );
       await familiar(pagina).click();
-      assert.ok((await leituraNova).headers()['x-sessao'] === familiaNova.sid);
+      const cabecalhosNova = (await leituraNova).headers();
+      assert.ok(
+        cabecalhosNova['x-sessao'] === familiaNova.sid &&
+          cabecalhosNova['x-fluxo'] === familiaNova.fluxo,
+      );
       await expect(campo(pagina)).toHaveValue(salvoA);
       await campo(pagina).fill(textoLocal);
       await familiar(pagina).click();

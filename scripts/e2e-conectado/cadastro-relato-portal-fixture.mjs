@@ -1,9 +1,12 @@
-// [TESTE] Preparação exclusiva do Chromium. O runner HTTP tem fixture própria.
+// [TESTE] Chromium parte da mesma fixture Auth da prova HTTP da 2A.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
+import { createServerClient } from '@supabase/ssr';
+import { sucessoRespostaSchema } from '../../packages/contracts/src/comum.ts';
+import { sessaoNativaSchema } from '../../packages/contracts/src/identidade.ts';
 import { criarCifraAutenticada } from '../../supabase/functions/_shared/cifra-autenticada.ts';
-import { cookiesDaSessao, jws } from '../paridade-edge/sessao-ficticia.ts';
+import { jws } from '../paridade-edge/sessao-ficticia.ts';
 
 const slot = Number(process.env.FFCM_PILHA_SLOT);
 const deslocamento = 20 * (slot - 1);
@@ -34,12 +37,21 @@ export const atores = {
   outroCm: '0b',
   profissional: '0d',
 };
+export const novaSessaoFamiliar = 'e3';
+const perfis = {
+  [atores.familia]: { perfil: 'familia' },
+  [atores.outraFamilia]: { perfil: 'familia' },
+  [atores.admin]: { perfil: 'administrador' },
+  [atores.cm]: { perfil: 'profissional', funcao: 'case_manager' },
+  [atores.outroCm]: { perfil: 'profissional', funcao: 'case_manager' },
+  [atores.profissional]: { perfil: 'profissional', funcao: 'profissional' },
+};
 export const usuario = (sufixo) => `7f000000-0000-4000-8000-0000000000${sufixo}`;
 const sessao = (sufixo) => `7f100000-0000-4000-8000-0000000000${sufixo}`;
 const literal = (valor) => `'${valor.replaceAll("'", "''")}'`;
 const json = (valor) => `${literal(JSON.stringify(valor))}::jsonb`;
 
-function sql(input) {
+function sql(input, variaveis = []) {
   return execFileSync(
     'docker',
     [
@@ -54,13 +66,20 @@ function sql(input) {
       'postgres',
       '-v',
       'ON_ERROR_STOP=1',
+      ...variaveis,
     ],
     { input, encoding: 'utf8', stdio: ['pipe', 'pipe', 'ignore'] },
   ).trim();
 }
 
 export async function conta(ator, sessaoAtual = ator) {
-  const familiar = ator === atores.familia || ator === atores.outraFamilia;
+  const esperado = perfis[ator];
+  assert.ok(
+    esperado &&
+      (sessaoAtual === ator || (ator === atores.familia && sessaoAtual === novaSessaoFamiliar)),
+    'Sessão ausente na fixture da 2A.',
+  );
+  const familiar = esperado.perfil === 'familia';
   const modo = familiar ? 'familiar' : 'google';
   const fluxo = Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString('base64url');
   const sid = sessao(sessaoAtual);
@@ -80,7 +99,54 @@ export async function conta(ator, sessaoAtual = ator) {
     },
     jwt,
   );
-  const cookies = await cookiesDaSessao(supabase, anon, token, { fluxo });
+  // A preparação exige que o GoTrue aceite o token e que o SDK realmente grave o cookie do fluxo.
+  const cookies = new Map();
+  const auth = createServerClient(supabase, anon, {
+    auth: { autoRefreshToken: false, detectSessionInUrl: false },
+    cookieOptions: { name: `ffcm-auth-${fluxo}` },
+    cookies: {
+      getAll: () => [],
+      setAll: (gravados) => {
+        for (const { name, value } of gravados) cookies.set(name, value);
+      },
+    },
+    global: {
+      fetch: (entrada, opcoes) =>
+        fetch(entrada, { ...opcoes, signal: AbortSignal.timeout(10_000) }),
+    },
+  });
+  const { data, error } = await auth.auth.setSession({ access_token: token, refresh_token: 'x' });
+  assert.ok(
+    !error && data.user?.id === usuario(ator) && cookies.size > 0,
+    'GoTrue recusou a credencial fictícia.',
+  );
+  const resposta = await fetch(`${origem}${familiar ? '/api/familiar/sessao' : '/api/sessao'}`, {
+    headers: {
+      Cookie: [...cookies].map(([nome, valor]) => `${nome}=${valor}`).join('; '),
+      'X-Fluxo': fluxo,
+      'X-Sessao': sid,
+    },
+    redirect: 'manual',
+    cache: 'no-store',
+    signal: AbortSignal.timeout(15_000),
+  });
+  assert.equal(resposta.status, 200, 'O proxy não confirmou a sessão de prova.');
+  assert.ok(
+    resposta.headers.get('cache-control') === 'private, no-store' &&
+      !resposta.headers.has('set-cookie'),
+    'A confirmação da sessão precisa ser privada e sem rotação de cookie.',
+  );
+  const validado = sucessoRespostaSchema(sessaoNativaSchema).safeParse(await resposta.json());
+  assert.ok(validado.success, 'Envelope de sessão inválido.');
+  const { session_id, usuario: admitido } = validado.data.dados;
+  assert.ok(
+    session_id === sid &&
+      admitido.id === usuario(ator) &&
+      admitido.ativo &&
+      admitido.perfil === esperado.perfil &&
+      (!esperado.funcao || admitido.funcao === esperado.funcao),
+    'A sessão, a identidade ou o perfil admitido diverge da fixture.',
+  );
   return {
     fluxo,
     sid,
@@ -124,7 +190,7 @@ export async function preparar() {
        subject_google,funcao,metodo,estado,criado_por_usuario_id,chave_idempotencia,digest_idempotencia)
       select '${id}',t.id,c.id,${json(nome)},${json(email)},c.motivo_cifrado,
       identidade.email_auth_hmac_nativo(t.id),c.subject_google,
-      '${ator === atores.profissional ? 'profissional' : 'case_manager'}','google_workspace','ativo',
+      '${perfis[ator].funcao}','google_workspace','ativo',
       '${usuario(atores.admin)}','${id}',repeat('a',43)
       from tf_ator t join identidade.concessao_equipe c on c.usuario_id=t.id where t.id='${usuario(ator)}';`;
     }),
@@ -156,17 +222,13 @@ export async function preparar() {
     },
   );
 
-  sql(`begin;
+  // O sentinela desta pilha foi conferido pelo runner. Reusar o opt-in da fixture HTTP
+  // mantém os atores e sessões idênticos aos do candidato 2A, em bancos descartáveis distintos.
+  sql(
+    `begin;
   set local statement_timeout='15s';
   ${readFileSync('supabase/tests/tela_ficha_fixture.sql', 'utf8')}
-  insert into tf_ator values ('M2','${usuario(atores.outraFamilia)}','${sessao(atores.outraFamilia)}','familia');
-  insert into auth.users(id,email,email_confirmed_at,aud,role)
-   select id,id::text||'@example.test',now(),'authenticated','authenticated' from tf_ator where rotulo='M2';
-  insert into auth.sessions(id,user_id,aal) select sid,id,'aal1' from tf_ator where rotulo='M2';
-  insert into public.usuario(id,perfil) select id,perfil from tf_ator where rotulo='M2';
-  insert into identidade.sessao(session_id,usuario_id,metodo) select sid,id,'familia' from tf_ator where rotulo='M2';
-  insert into auth.sessions(id,user_id,aal) values('${sessao('e3')}','${usuario(atores.familia)}','aal1');
-  insert into identidade.sessao(session_id,usuario_id,metodo) values('${sessao('e3')}','${usuario(atores.familia)}','familia');
+  ${readFileSync('supabase/tests/cadastro_relato_portal_http_fixture.sql', 'utf8')}
 
   set local session_replication_role=replica;
   update cadastro.paciente set nome_cifrado=${json(nomes[0])} where id='${primeiro}';
@@ -174,7 +236,7 @@ export async function preparar() {
   set local session_replication_role=origin;
   insert into cadastro.acesso_paciente(id,paciente_id,usuario_id,concedido_por_usuario_id,motivo_concessao_cifrado)
    select gen_random_uuid(),v.paciente,t.id,'${usuario(atores.admin)}',pg_temp.tf_env()
-   from (values ('${primeiro}'::uuid,'M2'), ('${primeiro}','A'), ('${primeiro}','S'),
+   from (values ('${primeiro}'::uuid,'A'), ('${primeiro}','S'),
      ('${segundo}','M'), ('${segundo}','C')) v(paciente,rotulo) join tf_ator t using (rotulo);
   ${equipe.join('\n')}
   insert into cadastro.anamnese_versao(id,paciente_id,versao,conteudo_cifrado,criado_por_usuario_id)
@@ -184,7 +246,9 @@ export async function preparar() {
     from unnest(array['ffcm.pacientes.ativo','ffcm.anamnese.ativa','ffcm.anamnese.historico_ativo',
       'ffcm.diario.ativo','ffcm.portal_familia.ativo']) c
     on conflict (chave) do update set valor=excluded.valor;
-  commit;`);
+  commit;`,
+    ['-v', 'cadastro_relato_portal_http=1'],
+  );
 }
 
 export function trocarTitular() {

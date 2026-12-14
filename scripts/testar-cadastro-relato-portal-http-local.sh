@@ -46,7 +46,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 for fase in desligada ligada; do
   log="$FFCM_PILHA_DIR/2a-$fase.log"
-  set -- FFCM_TOKEN_LOCAL=false FFCM_ANAMNESE_ATIVADA=true
+  set -- FFCM_TOKEN_LOCAL=false FFCM_ANAMNESE_ATIVADA=true FFCM_SERVER_TIMING=cabecalho
   if [ "$fase" = ligada ]; then set -- "$@" FFCM_CADASTRO_RELATO_PORTAL_ATIVADO=true; fi
   "$local_dir/pilha.sh" servir api "$@" >"$log" 2>&1 &
   servidor=$!
