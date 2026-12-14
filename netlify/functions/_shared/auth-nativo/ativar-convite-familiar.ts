@@ -20,7 +20,7 @@ import { carregarCofreNativo } from '../cofre-nativo.ts';
 import { metadadosAtestadoNativo } from '../compor-pacientes-nativo.ts';
 import type { DependenciasNativas } from '../configurar-dependencias-nativas.ts';
 import type { criarContextoAuthNativo } from './cliente.ts';
-import { caixaConviteFamiliarLocal } from './caixa-convite-familiar-local.ts';
+import { conviteFamiliarAberto } from './link-convite-familiar.ts';
 import {
   abrirProvaConviteFamiliar,
   provaConviteFamiliarVigente,
@@ -47,7 +47,7 @@ export async function ativarConviteFamiliarNativo(
     codigo: 'entrada_invalida' | 'sem_permissao' | 'servico_indisponivel',
     status: number,
   ) => Response.json(criarErroPublicoSemCampos(codigo, requestId), { status, headers });
-  if (!caixaConviteFamiliarLocal(fonte)) return erro('servico_indisponivel', 503);
+  if (!conviteFamiliarAberto(fonte)) return erro('servico_indisponivel', 503);
   const url = new URL(request.url);
   if (
     request.method !== 'POST' ||

@@ -5,6 +5,7 @@ import {
 } from '../../../packages/contracts/src/rpc.ts';
 import type { FonteDeConfiguracao } from '../../../supabase/functions/_shared/configuracao.ts';
 import { caixaConviteFamiliarLocal } from './auth-nativo/caixa-convite-familiar-local.ts';
+import { conviteLinkAtivo } from './auth-nativo/link-convite-familiar.ts';
 import type { criarContextoAuthNativo } from './auth-nativo/cliente.ts';
 import type { carregarCofreNativo } from './cofre-nativo.ts';
 import { metadadosAtestadoNativo } from './compor-pacientes-nativo.ts';
@@ -22,8 +23,13 @@ export async function registrarConviteFamiliarNativo(
   corpo: unknown,
   signal: AbortSignal,
 ) {
-  if (!caixaConviteFamiliarLocal(fonte) || signal.aborted) throw new Error('Convite indisponível.');
   const dados = criarConviteFamiliarSchema.parse(corpo);
+  const canal = dados.canal ?? 'caixa';
+  if (
+    (canal === 'caixa' ? !caixaConviteFamiliarLocal(fonte) : !conviteLinkAtivo(fonte)) ||
+    signal.aborted
+  )
+    throw new Error('Convite indisponível.');
   const conviteId = dados.convite_id.toLowerCase();
   const requestId = crypto.randomUUID();
   const email = dados.email.toLowerCase();
@@ -160,6 +166,7 @@ export async function registrarConviteFamiliarNativo(
     fonte,
     { ...contexto, conviteId, tentativaId: dados.tentativa_id },
     signal,
+    canal,
   );
-  return { convite_id: conviteId, envio };
+  return { convite_id: conviteId, ...envio };
 }

@@ -5,7 +5,7 @@ import { entrarInternoSchema } from '../../../../packages/contracts/src/acessos.
 import { criarErroPublicoSemCampos } from '../../../../packages/contracts/src/erros.ts';
 import { sessaoNativaSchema } from '../../../../packages/contracts/src/identidade.ts';
 import type { FonteDeConfiguracao } from '../../../../supabase/functions/_shared/configuracao.ts';
-import { caixaConviteFamiliarLocal } from './caixa-convite-familiar-local.ts';
+import { conviteFamiliarAberto } from './link-convite-familiar.ts';
 import { credencialAuthRejeitada, criarContextoAuthNativo } from './cliente.ts';
 import { cabecalhosAuthInterno, lerEntradaInterna } from './entrada-interna.ts';
 
@@ -38,7 +38,7 @@ export async function entrarInternoNativo(
   if (
     ticket &&
     (!obterDependencias ||
-      !caixaConviteFamiliarLocal(fonte) ||
+      !conviteFamiliarAberto(fonte) ||
       fonte.FFCM_AUTH_FAMILIAR_ATIVADO !== 'true')
   )
     return erro('entrada_invalida', 422);
@@ -89,7 +89,7 @@ export async function entrarInternoNativo(
       return erro('nao_autenticado', 401);
     if (
       fonte.FFCM_AUTH_FAMILIAR_ATIVADO === 'true' &&
-      caixaConviteFamiliarLocal(fonte) &&
+      conviteFamiliarAberto(fonte) &&
       sessao.data.usuario.perfil === 'familia'
     ) {
       const vinculo = await contexto.cliente

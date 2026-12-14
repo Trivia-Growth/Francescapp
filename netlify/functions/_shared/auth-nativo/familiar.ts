@@ -1,7 +1,7 @@
 import { aceitarConviteNaEntrada } from './ativar-convite-familiar.ts';
 import type { DependenciasNativas } from '../configurar-dependencias-nativas.ts';
 import { provaConviteFamiliarSchema } from '../../../../packages/contracts/src/identidade.ts';
-import { caixaConviteFamiliarLocal } from './caixa-convite-familiar-local.ts';
+import { conviteFamiliarAberto } from './link-convite-familiar.ts';
 import { criarErroPublicoSemCampos } from '../../../../packages/contracts/src/erros.ts';
 import {
   entrarFamiliarSchema,
@@ -71,7 +71,7 @@ export async function entrarFamiliarNativa(
   if (
     ticket &&
     (!obterDependencias ||
-      !caixaConviteFamiliarLocal(fonte) ||
+      !conviteFamiliarAberto(fonte) ||
       fonte.FFCM_AUTH_FAMILIAR_ATIVADO !== 'true')
   )
     return erro('entrada_invalida', 422);

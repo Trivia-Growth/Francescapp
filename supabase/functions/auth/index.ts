@@ -13,6 +13,7 @@ export const caminhos = [
   '/api/auth/interno/confirmacao/verificar',
   '/api/auth/familiar',
   '/api/auth/familiar/ativar',
+  '/api/auth/familiar/convite-link',
   '/api/auth/callback',
   '/api/auth/renovar',
   '/api/sessao/sair',

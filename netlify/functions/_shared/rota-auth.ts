@@ -1,6 +1,8 @@
 import { criarErroPublicoSemCampos } from '../../../packages/contracts/src/erros.ts';
 import { ativarConviteFamiliarNativo } from './auth-nativo/ativar-convite-familiar.ts';
 import { caixaConviteFamiliarLocal } from './auth-nativo/caixa-convite-familiar-local.ts';
+import { conviteLinkAtivo } from './auth-nativo/link-convite-familiar.ts';
+import { resgatarLinkConviteFamiliarNativo } from './auth-nativo/resgatar-link-convite-familiar.ts';
 import { concluirGoogleNativo } from './auth-nativo/callback.ts';
 import { entrarFamiliarNativa } from './auth-nativo/familiar.ts';
 import { iniciarGoogleNativo } from './auth-nativo/google.ts';
@@ -46,9 +48,14 @@ export function criarRotaAuth(
       ((caminho === '/api/familiar/sessao' || caminho === '/api/auth/familiar') &&
         fonte.FFCM_AUTH_FAMILIAR_ATIVADO !== 'true') ||
       (caminho === '/api/auth/familiar/ativar' &&
-        ((!ativacaoFamiliarComprovada && !caixaConviteFamiliarLocal(fonte)) ||
+        ((!ativacaoFamiliarComprovada &&
+          !caixaConviteFamiliarLocal(fonte) &&
+          !conviteLinkAtivo(fonte)) ||
           fonte.FFCM_CONVITE_FAMILIAR_ATIVO !== 'true' ||
           fonte.FFCM_AUTH_FAMILIAR_ATIVADO !== 'true')) ||
+      // Link copiável: entradas próprias da Edge e chave do banco (no resgate).
+      (caminho === '/api/auth/familiar/convite-link' &&
+        (!conviteLinkAtivo(fonte) || fonte.FFCM_AUTH_FAMILIAR_ATIVADO !== 'true')) ||
       (caminho === '/api/auth/tecnica' && fonte.FFCM_AUTH_TECNICA_ATIVADO !== 'true') ||
       (caminho.startsWith('/api/auth/interno') && fonte.FFCM_AUTH_INTERNO_ATIVADO !== 'true')
     ) {
@@ -76,6 +83,8 @@ export function criarRotaAuth(
         return entrarFamiliarNativa(request, fonte, obterDependencias);
       case '/api/auth/familiar/ativar':
         return ativarConviteFamiliarNativo(request, fonte, obterDependencias);
+      case '/api/auth/familiar/convite-link':
+        return resgatarLinkConviteFamiliarNativo(request, fonte, obterDependencias);
       case '/api/auth/callback':
         return concluirGoogleNativo(request, fonte);
       case '/api/sessao':

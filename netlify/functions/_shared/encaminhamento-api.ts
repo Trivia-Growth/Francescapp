@@ -353,6 +353,7 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
   { padrao: '/api/auth/interno/confirmacao/verificar', funcao: 'auth', destino: 'edge' },
   { padrao: '/api/auth/familiar', funcao: 'auth', destino: 'edge' },
   { padrao: '/api/auth/familiar/ativar', funcao: 'auth', destino: 'edge' },
+  { padrao: '/api/auth/familiar/convite-link', funcao: 'auth', destino: 'edge' },
   { padrao: '/api/auth/callback', funcao: 'auth', destino: 'edge' },
   { padrao: '/api/auth/renovar', funcao: 'auth', destino: 'edge' },
   { padrao: '/api/sessao/sair', funcao: 'auth', destino: 'edge' },
