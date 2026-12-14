@@ -18,6 +18,11 @@ import {
   trocarSessao,
 } from './cadastro-relato-portal-abas.mjs';
 import {
+  armarSondaDiario,
+  inspecionarDiario,
+  lerDiario,
+} from './cadastro-relato-portal-diario.mjs';
+import {
   atores,
   casos,
   conta,
@@ -56,7 +61,7 @@ async function provar(etapa, executar) {
       .map(
         (quadro) =>
           quadro.match(
-            /cadastro-relato-portal-(?:chromium|fixture|resposta-retida|abas)\.mjs:\d+:\d+/,
+            /cadastro-relato-portal-(?:chromium|fixture|resposta-retida|abas|diario)\.mjs:\d+:\d+/,
           )?.[0],
       )
       .find(Boolean);
@@ -289,6 +294,61 @@ async function publicarEvolucao(pagina, atividade, audiencia) {
   await pagina.getByRole('option', { name: audiencia, exact: true }).click();
   await pagina.getByRole('button', { name: 'Publicar', exact: true }).click();
   await expect(pagina.getByText(atividade, { exact: true })).toBeVisible();
+}
+
+async function provarDiario(pagina, { etapa, metodo, credencial, esperado }, atuar) {
+  const encerrar = armarSondaDiario(pagina, metodo, origem, primeiro.id);
+  const observacao = { sonda_http_ok: false };
+  let acaoConcluida = false;
+  let referencia;
+  let passou;
+  try {
+    await atuar();
+    acaoConcluida = true;
+  } finally {
+    const captura = encerrar();
+    // A falha de coleta não substitui o erro original da interface.
+    const rede = await lerDiario(captura, credencial, esperado).catch(() => undefined);
+    if (rede) {
+      observacao.sonda_http_ok = true;
+      Object.assign(observacao, rede.observacao);
+      referencia = rede.referencia;
+    }
+    const transporteConfirmado =
+      observacao.status === 200 &&
+      observacao.no_store &&
+      observacao.origem_confere &&
+      observacao.sessao_confere &&
+      observacao.fluxo_confere &&
+      observacao.envelope_confere;
+    if (metodo === 'GET') {
+      const dom = await inspecionarDiario(pagina, esperado).catch(() => undefined);
+      observacao.sonda_dom_ok = dom !== undefined;
+      Object.assign(observacao, dom);
+      passou =
+        acaoConcluida &&
+        transporteConfirmado &&
+        observacao.permitido_no_retorno &&
+        observacao.interno_ausente_no_retorno &&
+        observacao.aba_visivel &&
+        observacao.diario_montado &&
+        observacao.seletor_unico &&
+        observacao.permitido_no_artigo &&
+        observacao.interno_ausente_no_dom;
+    } else {
+      passou =
+        acaoConcluida &&
+        transporteConfirmado &&
+        observacao.pedido_publicacao_nova &&
+        observacao.pedido_estado_publicado &&
+        observacao.pedido_audiencia_confere &&
+        observacao.pedido_atividade_confere &&
+        observacao.publicado_confere;
+    }
+    marcar(etapa, passou ? 'OK' : 'FALHOU', undefined, observacao);
+  }
+  assert.ok(passou, '[TESTE] A sonda não confirmou a operação do Diário.');
+  return referencia;
 }
 
 const familiaA = await provar('SESSAO_FAMILIA_A', () => conta(atores.familia));
@@ -548,14 +608,58 @@ try {
     await provar('REGRESSAO_DIARIO_PUBLICACAO_E_AUDIENCIA', async () => {
       await navegar(telaCm, primeiro, 'diario');
       await expect(telaCm.getByRole('heading', { name: 'Diário e evolução' })).toBeVisible();
-      await publicarEvolucao(telaCm, textoDiario, 'Equipe do caso e família');
-      await publicarEvolucao(telaCm, textoPrivado, 'Equipe do caso');
+      const permitido = await provarDiario(
+        telaCm,
+        {
+          etapa: 'DIARIO_POST_COMPARTILHADO',
+          metodo: 'POST',
+          credencial: cm,
+          esperado: { atividade: textoDiario, audiencia: 'equipe_e_familia' },
+        },
+        () => publicarEvolucao(telaCm, textoDiario, 'Equipe do caso e família'),
+      );
+      const interno = await provarDiario(
+        telaCm,
+        {
+          etapa: 'DIARIO_POST_INTERNO',
+          metodo: 'POST',
+          credencial: cm,
+          esperado: { atividade: textoPrivado, audiencia: 'equipe' },
+        },
+        () => publicarEvolucao(telaCm, textoPrivado, 'Equipe do caso'),
+      );
+      const distintos =
+        permitido?.diario &&
+        interno?.diario &&
+        permitido.diario !== interno.diario &&
+        permitido.versao !== interno.versao;
+      marcar('DIARIO_PUBLICACOES_DISTINTAS', distintos ? 'OK' : 'FALHOU');
+      assert.ok(distintos);
       await expect(telaCm.getByText(enviado, { exact: true })).toHaveCount(0);
-      for (const tela of [pagina, outra]) {
-        await navegar(tela, primeiro, 'diario');
-        await expect(tela.getByText(textoDiario, { exact: true })).toBeVisible();
-        await expect(tela.getByText(textoPrivado, { exact: true })).toHaveCount(0);
-        await expect(tela.getByText(enviado, { exact: true })).toHaveCount(0);
+      for (const [tela, credencial, etapa] of [
+        [pagina, familiaNova, 'DIARIO_GET_FAMILIA_A'],
+        [outra, familiaB, 'DIARIO_GET_FAMILIA_B'],
+      ]) {
+        await provarDiario(
+          tela,
+          {
+            etapa,
+            metodo: 'GET',
+            credencial,
+            esperado: {
+              permitido,
+              interno,
+              atividade: textoDiario,
+              atividadeInterna: textoPrivado,
+            },
+          },
+          async () => {
+            await navegar(tela, primeiro, 'diario');
+            await expect(tela.getByText(textoDiario, { exact: true })).toBeVisible();
+            await expect(tela.getByText(textoPrivado, { exact: true })).toHaveCount(0);
+            await expect(tela.getByText(enviado, { exact: true })).toHaveCount(0);
+          },
+        );
       }
       await navegar(telaCm, primeiro, 'anamnese');
       await clinica(telaCm).click();

@@ -4,22 +4,12 @@ set -eu
 cd "$(dirname "$0")/../.."
 local_dir=scripts/local
 runner=scripts/e2e-conectado/cadastro-relato-portal-chromium.sh
-manifesto=test-results/59-2a-web-dist.sha256
+gate=scripts/e2e-conectado/cadastro-relato-portal-manifesto.sh
 case "${FFCM_PILHA_SLOT:-}" in 2|3|4) ;; *) echo 'Chromium 2A: informe o slot reservado (2–4).' >&2; exit 64 ;; esac
 
 if [ "${1:-}" != --dentro-do-slot ]; then
-  git diff --quiet 2581a837677461c45366cc26e27ec068d4c6b0cc HEAD -- web/ netlify/ netlify.toml \
-    packages/ package.json pnpm-lock.yaml supabase/functions/ supabase/migrations/ \
-    scripts/testar-cadastro-relato-portal-http-local.sh scripts/prova-cadastro-relato-portal-http.mjs \
-    scripts/prova-cadastro-relato-portal-auth.mjs scripts/prova-cadastro-relato-portal-auth.test.mjs \
-    supabase/tests/cadastro_relato_portal_http_fixture.sql
-  [ -z "$(git status --porcelain=v1)" ] || exit 77
-  [ -f web/dist/index.html ] && [ -f "$manifesto" ] || {
-    echo 'Chromium 2A: falta a cópia do build HTTP e seu manifesto conferido.' >&2; exit 66;
-  }
-  [ "$(sha256sum "$manifesto" | cut -d ' ' -f 1)" = 7835b4e8070079655d3cd634aa8629b5bb7605288c735b1acdf7de19ff61d74e ] || exit 77
-  [ "$(find web/dist -type f | wc -l)" -eq 154 ] || exit 77
-  sha256sum --check --quiet "$manifesto"
+  sh "$gate" conferir
+  manifesto=$(sh "$gate" caminho)
   [ -z "${DOCKER_HOST:-}" ] && [ -z "${DOCKER_CONTEXT:-}" ] || exit 77
   case "$(docker context inspect --format '{{.Endpoints.docker.Host}}')" in unix:///*) ;; *) exit 77 ;; esac
   unset FFCM_CADASTRO_RELATO_PORTAL_ATIVADO FFCM_LOCAL_EDGE FFCM_PILHA_EDGE_SCRIPT
@@ -30,6 +20,7 @@ if [ "${1:-}" != --dentro-do-slot ]; then
   FFCM_2A_EVIDENCIA=$(mktemp -d "$PWD/test-results/59-2a-chromium.XXXXXXXX")
   export FFCM_2A_EVIDENCIA
   git rev-parse HEAD >"$FFCM_2A_EVIDENCIA/sha.txt"
+  sh "$gate" http >"$FFCM_2A_EVIDENCIA/http-sha.txt"
   sha256sum "$manifesto" >"$FFCM_2A_EVIDENCIA/manifesto-web.txt"
   echo "Chromium 2A: evidências em $FFCM_2A_EVIDENCIA"
   exec "$local_dir/com-trava.sh" testes "$local_dir/guarda-local.sh" \

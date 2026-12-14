@@ -1,11 +1,19 @@
 # Prova conectada 2A em Chromium
 
-Executar só após a prova HTTP de `2581a837` passar, com uma vaga de Chromium e um slot descartável (2, 3 ou 4) reservados pelo LittleDev. Usar o checkout de prova limpo, Node 22, dependências Node já disponíveis no checkout, Deno e Chromium do Playwright no cache local. Reutilizar a cópia de `web/dist` do candidato HTTP. O runner confere os 154 arquivos pelo manifesto `test-results/59-2a-web-dist.sha256` (`7835b4e8…`) antes da reserva e registra o hash junto ao SHA da prova. Se a cópia faltar, recuperar o artefato e o manifesto da janela HTTP antes de executar.
+Executar após a prova HTTP recomposta passar em `122a3cd669b5121cc61e54d5a3ac9df1c07fec31`, com uma vaga de Chromium e um slot descartável reservados pelo LittleDev. Usar o checkout limpo, Node 22, dependências Node locais e Deno e Chromium do Playwright em cache. O módulo de manifesto fixa o SHA HTTP e compara os insumos e a totalidade da árvore de build copiada. O manifesto histórico `7835b4e8…` preserva os 154 arquivos da base `8511a4c2`; a prova recomposta exige um novo manifesto e recusa aquela mesma árvore mesmo com outro nome.
+
+Após construir `web/dist` no checkout HTTP durante a janela autorizada, executar da raiz daquele checkout:
+
+```sh
+sh "$HOME/worktrees/59-2a-prova-chromium/scripts/e2e-conectado/cadastro-relato-portal-manifesto.sh" selar
+```
+
+Copiar a árvore e o manifesto emitidos para os mesmos caminhos no checkout Chromium. Preservar os artefatos da base anterior em diretório separado antes de substituir a cópia de `web/dist`. O runner confere o novo manifesto antes de adquirir a vaga e grava os SHAs HTTP e Chromium e o hash do manifesto.
 
 ```sh
 cd ~/worktrees/59-2a-prova-chromium
-# Substituir 2 pelo slot confirmado na janela.
-FFCM_PILHA_SLOT=2 FFCM_TRAVA_ESPERA=20 scripts/e2e-conectado/cadastro-relato-portal-chromium.sh
+# Slot 3 quando reservado para a etapa Chromium.
+FFCM_PILHA_SLOT=3 FFCM_TRAVA_ESPERA=20 scripts/e2e-conectado/cadastro-relato-portal-chromium.sh
 ```
 
 A prova usa `pilha rodar` e `servidor-local` do repo, com os entrypoints reais da agregadora e do Auth na mesma porta Edge. O adaptador de prova divide as chamadas pelo prefixo publicado. A origem recebe as assinaturas de rewrite que o proxy já emite. Antes de admitir qualquer ator, Chromium carrega a mesma fixture do candidato HTTP. Ela prepara a instância zero do GoTrue, os metadados dos usuários e sessões e as datas ausentes de todas as identidades Google fictícias da prova. No seu próprio banco, Chromium acrescenta as funções da equipe, os vínculos para a troca de caso e nomes e conteúdo inicial cifrados com o Vault do slot. Um isolate serve a 2A com a flag ausente, seguido de outro com a flag habilitada. A rota, o proxy e o TOML de produto vêm do candidato HTTP.
@@ -16,4 +24,6 @@ Em cada fase, antes de abrir o navegador, o GoTrue precisa aceitar o token de ca
 - **I5.** O Playwright segura uma resposta autêntica de rascunho após o proxy responder. A troca de caso é feita na ficha com a mesma sessão, incluindo a volta pelo histórico. A troca de conta aplica o cookie fictício da nova conta no mesmo contexto e recarrega a mesma ficha. Em ambos os casos a captura ocorre antes da troca e a resposta é solta só depois da abertura do destino. A evidência indica se o Chromium recebeu ou cancelou a entrega. A retomada usa outra sessão da primeira conta, com novo `x-sessao`, e recebe apenas o texto salvo. A edição local é descartada ao fechar. A fixture prepara sessões locais distintas para a troca e a retomada.
 - **Jornada e regressões.** A edição concorrente usa duas abas e preserva o texto local para revisão. A Edge confirma a gravação ou o envio, e o Playwright descarta essa confirmação antes de entregá-la à tela. A UI repete o corpo e recupera o mesmo recibo, cuja referência é usada só em memória. O link público abre em contexto anônimo, recebe e disponibiliza suas respostas para a revisão própria e recusa a reutilização. O Diário publica um registro compartilhado e outro interno, conferindo que ambas as famílias veem só o publicado para sua audiência. O original do Portal permanece separado da Anamnese e do Diário. A revogação familiar retira a ficha e o conteúdo do relato ao receber a recusa.
 
-Aceite da janela com saída zero, `CHROMIUM_2A_OK` e as etapas dos três arquivos JSONL em `test-results/59-2a-chromium.*`. O diretório guarda o SHA e o resultado de cada asserção, com localização de código em falha. Corpos, cookies, tokens de link público, chaves, HAR e traces ficam fora da evidência. Os logs brutos do proxy e da Edge ficam só na pasta do slot descartável. Em falha, usar a etapa e a linha registradas antes de reservar nova tentativa. Estimar **12–18 min** com o build e os binários já no cache. Nesta preparação houve somente verificações estáticas e testes focais sem pilha. A retenção em produção permanece fora da prova.
+A sonda do Diário captura os dois POSTs e um GET de reabertura para cada família. Confere origem, sessão, fluxo, estado publicado, audiências, existência de dois registros distintos, presença do compartilhado e ausência do interno no retorno e no DOM. Informa se a aba está visível e se o seletor exato encontrou um único parágrafo no artigo correspondente. As referências servem somente para comparação em memória. O JSONL contém métodos allowlisted, status numéricos e booleanos sanitizados, inclusive quando uma asserção falha.
+
+Aceite da janela com saída zero, `CHROMIUM_2A_OK` e as etapas dos três arquivos JSONL em `test-results/59-2a-chromium.*`. O diretório guarda o SHA e o resultado de cada asserção, com localização de código em falha. Corpos, cookies, tokens de link público, chaves, HAR e traces ficam fora da evidência. Os logs brutos do proxy e da Edge ficam só na pasta do slot descartável. Em falha, usar a etapa e a linha registradas antes de reservar nova tentativa. Estimar **12–18 min** com o build e os binários já no cache. A ativação segue bloqueada até a evidência recomposta e a revisão independente do delta se houver indício de regressão. A retenção em produção permanece fora da prova.
