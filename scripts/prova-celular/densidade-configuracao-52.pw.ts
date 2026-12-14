@@ -241,6 +241,10 @@ for (const largura of [390, 1440]) {
     await mais.locator('summary').click();
     await mais.getByRole('button', { name: 'Anamnese', exact: true }).click();
     await expect(ficha.getByRole('heading', { name: 'Anamnese de coordenação' })).toBeVisible();
+    await ficha
+      .locator('form details summary')
+      .filter({ hasText: /^Identificação e contexto$/ })
+      .click();
     await expect(ficha.locator('textarea').filter({ visible: true }).first()).toHaveValue(demanda);
     await caber(page);
     if (capturas) await page.screenshot({ path: join(capturas, `anamnese-${largura}.png`) });
