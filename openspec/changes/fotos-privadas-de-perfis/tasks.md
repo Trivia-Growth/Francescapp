@@ -9,3 +9,8 @@
 - [x] 2.1 Decodificar a miniatura na Edge antes da cifra. Provar que conteúdo indecodificável preserva foto e revisão, com entrada legítima perto do teto e artefato Edge local em rede fechada.
 - [x] 2.2 Rechecar a foto aberta e retirar a imagem durante a espera. Provar retry com autorização mantida, revogação em aba ativa e descarte de resposta antiga após troca de sessão.
 - [x] 2.3 Aplicar a disponibilidade operativa de Equipe à foto administrativa e provar foto própria disponível com listagem desligada. Atualizar o draft para releitura.
+
+## 3. Alinhamento com a main e preparação do corte
+
+- [x] 3.1 Atualizar com a `main` (`fc4e448a`, #347/#357/#358/#359) por merge normal e escrever a reversão da migration como rascunho de release (`supabase/drafts/rollback_20261219210000_fotos_privadas_perfis.sql`). Ensaiar sobre a referência de produção: fotografia do catálogo, migration, prova, reversão recusada com foto vigente, reversão com descarte declarado, repetição, catálogo idêntico, reaplicação e prova de novo.
+- [ ] 3.2 Renovar na nova base o roteiro conectado, `verificar:banco --todos`, o selo `verificar:pr` e `verificar:ativacao`, quando a bancada for liberada. Conferir no Chromium o painel da Conta com a casca do #358.

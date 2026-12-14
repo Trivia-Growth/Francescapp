@@ -1,5 +1,16 @@
 # Estado — Fotos privadas de perfis
 
+## Agora (14/12/2026, Claude assume do LittleDev/Codex)
+
+- **Onde está:** merge normal da `main` `fc4e448a` (#347, #357, #358, #359) sem conflito textual; o único arquivo em comum é o retrato de paridade de autenticação, em que o #359 só mudou as linhas do Diário. Migration segue `20261219210000`, acima do máximo da `main` (`20261219200000`) e abaixo das reservas `20261219400000`/`20261219410000`.
+- **Última tarefa (3.1):** reversão `supabase/drafts/rollback_20261219210000_fotos_privadas_perfis.sql` (transação própria, `lock_timeout` 2 s, aborta com foto vigente salvo `set ffcm.reversao_fotos_perfis = 'descartar_fotos'`, `drop owned` + `drop role` do papel da foto). Ensaio em `scripts/testar-fotos-privadas-perfis-producao-local.sh` compara a fotografia completa do catálogo antes da migration com o catálogo depois da reversão, e reaplica a migration e a prova.
+- **Verificado após o merge:** `verificar:rapido` (lint, typecheck, migrations, ambiente), 304 Vitest focais (contrato visual, casca, Equipe, foto, paridade, encaminhamento, cifra), typecheck Deno, OpenSpec estrito, `encaminhamento:gerar --conferir`. ESZip da `api` gerado em Edge Runtime 1.79.5 (a imagem fixada no CLI 3.4.0), em rede fechada: 46.509.123 B, EZBR 5.329.503 B, 3 s com cache. No artefato, as três rotas de foto deram 404 sem assinatura ou com prefixo alheio e 401 sem sessão.
+- **Próximo passo (3.2):** quando a bancada for liberada, rodar roteiro conectado, `verificar:banco --todos`, `verificar:pr`, `verificar:ativacao` e o Chromium focal (painel Conta na casca do #358).
+- **Bloqueadores:** a bancada está reservada para a jornada da família, por ordem da coordenação. O corte não está autorizado. Fotos reais dependem do FR-038 (finalidade, fundamento, retenção, backups).
+- **Publicação:** sem `--use-api` (EZBR > 5 MB); 44ª variável `NETLIFY_ASSINATURA_PREFIXO_515D7A57BE414D4E23E8C8E9` aceita pela coordenação, que confere o total de production antes.
+
+## Histórico
+
 LittleDev #48, worktree `/home/lucas/worktrees/fotos-perfis-48`, branch `codex/fotos-perfis-48`, base `5311347d9ef51fa2e9e3f728a0a60b0df00893bf`.
 
 - Ações disponíveis em Conta › Minha foto, Administração › Equipe › Gerenciar foto e Ficha › Cadastro › Foto do paciente. A identificação usa `administrar_cadastro`, a gestão de Equipe usa `administrar_concessoes`. O retrato publicado à família segue pelo fluxo existente.
