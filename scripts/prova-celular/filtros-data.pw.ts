@@ -362,53 +362,65 @@ test('Cadastro mantém os controles React ao carregar a equipe e adicionar conta
   }
 });
 
-test('Cadastro mantém a ação à vista e sem rolagem horizontal a 320 px', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 844 });
-  await page.goto(`${origem}/#carteira`);
-  const abrir = page.locator('#lista-view').getByRole('button', { name: 'Novo caso' });
-  await abrir.click();
+const testeCadastroToque = test.extend({ hasTouch: true });
 
-  const dialogo = page.getByRole('dialog', { name: 'Novo caso' });
-  await expect(dialogo.locator('#create-title')).toBeFocused();
-  await dialogo.getByRole('button', { name: 'Continuar' }).click();
-  const cadastrar = dialogo.getByRole('button', { name: 'Cadastrar caso' });
-  await expect(cadastrar).toBeEnabled();
-  for (const [controle, raio] of [
-    [cadastrar, '8px'],
-    [dialogo.locator('#patient-name'), '8px'],
-    [dialogo.locator('#add-contact'), '8px'],
-  ] as const) {
-    await expect(controle).toHaveCSS('border-radius', raio);
-    expect(
-      await controle.evaluate((no) => no.getBoundingClientRect().height),
-    ).toBeGreaterThanOrEqual(44);
-  }
+testeCadastroToque(
+  'Cadastro mantém a ação à vista e sem rolagem horizontal a 320 px',
+  async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 844 });
+    await page.goto(`${origem}/#carteira`);
+    expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
+    const abrir = page.locator('#lista-view').getByRole('button', { name: 'Novo caso' });
+    await abrir.click();
 
-  await expect(
-    dialogo.locator('[class*="ui-campo"], [class*="ui-data"], [class*="ui-selecao"]'),
-  ).toHaveCount(0);
-  const corpo = dialogo.locator('#cadastro-corpo');
-  const medidas = await corpo.evaluate((no) => ({
-    largura: no.clientWidth,
-    conteudo: no.scrollWidth,
-    documento: document.documentElement.scrollWidth,
-    janela: document.documentElement.clientWidth,
-    altura: no.clientHeight,
-    alturaConteudo: no.scrollHeight,
-  }));
-  expect(medidas.conteudo).toBe(medidas.largura);
-  expect(medidas.documento).toBe(medidas.janela);
-  expect(medidas.alturaConteudo).toBeGreaterThan(medidas.altura);
-  await expect(cadastrar).toBeInViewport();
-  await corpo.evaluate((no) => {
-    no.scrollTop = no.scrollHeight;
-  });
-  await expect(cadastrar).toBeInViewport();
-  await conferirAxe(page, 'Cadastro — 320 px com o corpo rolado');
-  await page.keyboard.press('Escape');
-  await expect(dialogo).toBeHidden();
-  await expect(abrir).toBeFocused();
-});
+    const dialogo = page.getByRole('dialog', { name: 'Novo caso' });
+    await expect(dialogo.locator('#create-title')).toBeFocused();
+    await dialogo.getByRole('button', { name: 'Continuar' }).click();
+    const cadastrar = dialogo.getByRole('button', { name: 'Cadastrar caso' });
+    const nome = dialogo.locator('#patient-name');
+    await expect(nome).toHaveCSS('font-size', '16px');
+    await expect(cadastrar).toBeEnabled();
+    for (const [controle, raio] of [
+      [cadastrar, '8px'],
+      [nome, '8px'],
+      [dialogo.locator('#add-contact'), '8px'],
+    ] as const) {
+      await expect(controle).toHaveCSS('border-radius', raio);
+      expect(
+        await controle.evaluate((no) => no.getBoundingClientRect().height),
+      ).toBeGreaterThanOrEqual(44);
+    }
+
+    await expect(
+      dialogo.locator('[class*="ui-campo"], [class*="ui-data"], [class*="ui-selecao"]'),
+    ).toHaveCount(0);
+    const corpo = dialogo.locator('#cadastro-corpo');
+    const medidas = await corpo.evaluate((no) => ({
+      largura: no.clientWidth,
+      conteudo: no.scrollWidth,
+      documento: document.documentElement.scrollWidth,
+      janela: document.documentElement.clientWidth,
+      altura: no.clientHeight,
+      alturaConteudo: no.scrollHeight,
+    }));
+    expect(medidas.conteudo).toBe(medidas.largura);
+    expect(medidas.documento).toBe(medidas.janela);
+    expect(medidas.alturaConteudo).toBeGreaterThan(medidas.altura);
+    await expect(cadastrar).toBeInViewport();
+    await page.keyboard.press('Tab');
+    await nome.focus();
+    await expect(nome).toBeFocused();
+    await expect(nome).toHaveCSS('outline-style', 'solid');
+    await corpo.evaluate((no) => {
+      no.scrollTop = no.scrollHeight;
+    });
+    await expect(cadastrar).toBeInViewport();
+    await conferirAxe(page, 'Cadastro — 320 px com o corpo rolado');
+    await page.keyboard.press('Escape');
+    await expect(dialogo).toBeHidden();
+    await expect(abrir).toBeFocused();
+  },
+);
 
 test.describe('Modal Novo caso', () => {
   test.use({ hasTouch: true, locale: 'pt-BR' });

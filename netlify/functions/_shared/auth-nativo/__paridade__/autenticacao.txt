@@ -10096,7 +10096,7 @@ valido: 503 servico_indisponivel corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1",auth;desc="1",sessao;desc="1",cofre;desc="1",config;desc="1",rpc;desc="1"]
   > auth GET /user
-  > POST rpc consultar_sessao_pedido_nativa api {p_request_id,p_rota} []
+  > POST rpc consultar_sessao_pedido_nativa api {p_aceitar_familiar,p_request_id,p_rota} []
   > POST rpc diario_privado api {p_transporte} [USUARIO,SESSAO,PARAMETRO]
 anonimo: 401 nao_autenticado corpo={erro,request_id}
 cookies=[]
@@ -10116,27 +10116,27 @@ sessao_fora: 503 servico_indisponivel corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1",auth;desc="1",sessao;desc="1",config;desc="1"]
   > auth GET /user
-  > POST rpc consultar_sessao_pedido_nativa api {p_request_id,p_rota} []
+  > POST rpc consultar_sessao_pedido_nativa api {p_aceitar_familiar,p_request_id,p_rota} []
 outra_sessao: 401 nao_autenticado corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1",auth;desc="1",sessao;desc="1",config;desc="1"]
   > auth GET /user
-  > POST rpc consultar_sessao_pedido_nativa api {p_request_id,p_rota} []
+  > POST rpc consultar_sessao_pedido_nativa api {p_aceitar_familiar,p_request_id,p_rota} []
 outro_usuario: 401 nao_autenticado corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1",auth;desc="1",sessao;desc="1",config;desc="1"]
   > auth GET /user
-  > POST rpc consultar_sessao_pedido_nativa api {p_request_id,p_rota} []
+  > POST rpc consultar_sessao_pedido_nativa api {p_aceitar_familiar,p_request_id,p_rota} []
 inativo: 401 nao_autenticado corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1",auth;desc="1",sessao;desc="1",config;desc="1"]
   > auth GET /user
-  > POST rpc consultar_sessao_pedido_nativa api {p_request_id,p_rota} []
+  > POST rpc consultar_sessao_pedido_nativa api {p_aceitar_familiar,p_request_id,p_rota} []
 familia: 503 servico_indisponivel corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1",auth;desc="1",sessao;desc="1",cofre;desc="1",config;desc="1",rpc;desc="1"]
   > auth GET /user
-  > POST rpc consultar_sessao_pedido_nativa api {p_request_id,p_rota} []
+  > POST rpc consultar_sessao_pedido_nativa api {p_aceitar_familiar,p_request_id,p_rota} []
   > POST rpc diario_privado api {p_transporte} [USUARIO,SESSAO,PARAMETRO]
 renovado: 401 nao_autenticado corpo={erro,request_id}
 cookies=[]
@@ -10147,7 +10147,7 @@ origem_outra: 503 servico_indisponivel corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1",auth;desc="1",sessao;desc="1",cofre;desc="1",config;desc="1",rpc;desc="1"]
   > auth GET /user
-  > POST rpc consultar_sessao_pedido_nativa api {p_request_id,p_rota} []
+  > POST rpc consultar_sessao_pedido_nativa api {p_aceitar_familiar,p_request_id,p_rota} []
   > POST rpc diario_privado api {p_transporte} [USUARIO,SESSAO,PARAMETRO]
 ## POST /api/pacientes/:paciente_id/diario
 valido: 422 entrada_invalida corpo={erro,request_id}
