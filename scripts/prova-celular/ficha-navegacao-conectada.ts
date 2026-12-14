@@ -159,8 +159,8 @@ try {
       conferir(aberta.larguraPagina <= largura, `${rotulo}: rolagem horizontal da página`);
       conferir(
         // Com a atribuição por conta (#300), Tarefas é aba fixa também para a Administradora.
-        aberta.abas.slice(0, 5).join('|') ===
-          'Visão do caso|Diário|Plano de cuidado|Pendências|Tarefas',
+        aberta.abas.slice(0, 6).join('|') ===
+          'Visão do caso|Anamnese|Diário|Plano de cuidado|Pendências|Tarefas',
         `${rotulo}: abas fixas ${aberta.abas}`,
       );
       const gere = p.id !== 'profissional';
