@@ -20,7 +20,7 @@
 -- Reversão pós-aplicação (manual, nesta ordem; os eventos de auditoria ficam, append-only):
 --   1. restaurar `operacao.avisos_privada` e `cadastro.avisos_pessoa(uuid,boolean)` trocando de
 --      volta os trechos marcados com `cadastro_familia` (ver supabase/drafts/
---      20261219960000_cadastro_familia_edicao_rollback.sql) e a constraint de `aviso_leitura`;
+--      20261219980000_cadastro_familia_edicao_rollback.sql) e a constraint de `aviso_leitura`;
 --   2. revogar EXECUTE e remover api.cadastro_familia(jsonb);
 --   3. remover as políticas cadastro_familia_* das tabelas compartilhadas;
 --   4. remover cadastro.alteracao_cadastro_familia (só com decisão de guarda) e a chave;

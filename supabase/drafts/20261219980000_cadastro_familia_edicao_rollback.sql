@@ -1,4 +1,4 @@
--- RASCUNHO DE REVERSÃO de 20261219960000_cadastro_familia_edicao (2C-1). Não é migration.
+-- RASCUNHO DE REVERSÃO de 20261219980000_cadastro_familia_edicao (2C-1). Não é migration.
 -- Executar só com decisão do dono, numa transação, depois de desligar a entrada da Edge
 -- (FFCM_CADASTRO_FAMILIA_ATIVADO) e a chave ffcm.portal_familia.edicao_cadastro_ativa.
 -- Os eventos de auditoria ficam (append-only). O histórico só sai com decisão de guarda.

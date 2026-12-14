@@ -1,6 +1,6 @@
 -- [TESTE] 2C-1 (jornada #59): a família corrige o nome de preferência; a equipe vê e desfaz.
 -- Roda no ensaio sobre o esquema de produção (`verificar:base-producao`, glob *_producao.sql),
--- depois da migration 20261219960000. Só dados e envelopes fictícios; tudo em rollback.
+-- depois da migration 20261219980000. Só dados e envelopes fictícios; tudo em rollback.
 -- Contas da fixture da ficha: A (Administradora), C (CM titular), P (profissional com vínculo),
 -- S (profissional sem vínculo), F (financeiro), M (família, sessão dedicada) no caso 1; o caso 2
 -- não tem vínculo de ninguém. Acrescenta M2 (outra família dedicada) e M3 (família com conta
