@@ -191,9 +191,9 @@ begin
   end loop;
   if has_function_privilege(papel,'operacao.autorizar_execucao_turno(jsonb,text[])','EXECUTE')
    or has_function_privilege(papel,'api.anamnese_operacao_privada(jsonb)','EXECUTE')
-   or has_function_privilege(papel,'api.historico_anamnese_privada(jsonb)','EXECUTE')
    or (papel <> 'authenticated' and (
     has_function_privilege(papel,'api.anamnese_privada(jsonb)','EXECUTE')
+    or has_function_privilege(papel,'api.historico_anamnese_privada(jsonb)','EXECUTE')
     or has_function_privilege(papel,'api.turno_grupo3_privado(jsonb)','EXECUTE')
     or has_function_privilege(papel,'api.ficha_plantao_privado(jsonb)','EXECUTE')
     or has_function_privilege(papel,'api.turno_execucao(jsonb)','EXECUTE')

@@ -112,9 +112,8 @@ it('protege edição não salva ao trocar de seção, fechar, sair ou recarregar
   document.getElementById('ficha-aba-plano')?.click();
   await aguardarConfirmacao();
   expect(confirmacoes.chamadas).toHaveLength(1);
-  // Anamnese vive em "Mais seções" (destinos primários de 3.1): "aria-current" marca a
-  // seção ativa ali, "aria-selected" é só da tablist.
-  expect(document.getElementById('ficha-aba-anamnese')?.getAttribute('aria-current')).toBe('true');
+  // Anamnese é aba fixa (14/12/2026): a ativa marca "aria-selected" na tablist.
+  expect(document.getElementById('ficha-aba-anamnese')?.getAttribute('aria-selected')).toBe('true');
   document.getElementById('ficha-voltar')?.click();
   await aguardarConfirmacao();
   expect(confirmacoes.chamadas).toHaveLength(2);
