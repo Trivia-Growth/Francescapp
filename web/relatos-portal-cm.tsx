@@ -29,6 +29,9 @@ const codigo = (erro: unknown) => (erro instanceof FalhaApi ? erro.codigo : '');
 const sessaoPerdida = (erro: unknown) =>
   erro instanceof FalhaApi && (erro.status === 401 || erro.exigeReautenticacao);
 
+const semAlcada =
+  'Quem incorpora relatos da família é o case manager titular do caso ou a Administradora.';
+
 export type ServicoRelatosPortal = {
   listar(sinal: AbortSignal): Promise<ListaRelatosPortal>;
   ler(relatoId: string, sinal: AbortSignal): Promise<RelatoParaIncorporar>;
@@ -55,6 +58,7 @@ export function PainelRelatosPortal({
   const [fase, definirFase] = useState<Fase>({ tipo: 'lista' });
   const [mensagem, definirMensagem] = useState('');
   const [falhou, definirFalhou] = useState(false);
+  const [semPermissao, definirSemPermissao] = useState(false);
   const [recarga, definirRecarga] = useState(0);
   const pedido = useRef<AbortController | null>(null);
   const titulo = useRef<HTMLHeadingElement>(null);
@@ -84,6 +88,9 @@ export function PainelRelatosPortal({
       .catch((erro: unknown) => {
         if (controle.signal.aborted) return;
         if (sessaoPerdida(erro) && perder.current(erro)) return;
+        // 403/404: não é o CM titular (ou o caso saiu da alçada). Explica, sem tentar de novo.
+        if (erro instanceof FalhaApi && (erro.status === 403 || erro.status === 404))
+          return definirSemPermissao(true);
         definirFalhou(true);
       });
   }, [aberto, recarga]);
@@ -134,11 +141,10 @@ export function PainelRelatosPortal({
           erro,
           'A Anamnese foi atualizada enquanto você lia. Você pode incorporar de novo.',
         );
-      if (codigo(erro) === 'entrada_invalida')
-        return recusa(
-          erro,
-          'A Anamnese chegou ao tamanho máximo. Resuma alguma parte dela e tente de novo.',
-        );
+      if (codigo(erro) === 'anamnese_cheia')
+        return recusa(erro, 'A Anamnese está cheia. Remova texto dela antes de incorporar.');
+      if (erro instanceof FalhaApi && (erro.status === 403 || erro.status === 404))
+        return recusa(erro, semAlcada);
       recusa(erro, 'Não foi possível incorporar agora. Tente de novo em instantes.');
     }
   };
@@ -162,7 +168,9 @@ export function PainelRelatosPortal({
       </summary>
       <div className="mt-sistema-3 grid max-w-texto gap-sistema-3">
         {fase.tipo === 'lista' ? (
-          falhou ? (
+          semPermissao ? (
+            <p className="m-0 text-sistema-texto-secundario">{semAlcada}</p>
+          ) : falhou ? (
             <>
               <p className="m-0">Não foi possível abrir os relatos agora.</p>
               <Botao

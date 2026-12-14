@@ -16,15 +16,26 @@
 -- Interruptores: a entrada da Edge é a mesma da 2A (`FFCM_CADASTRO_RELATO_PORTAL_ATIVADO`, desligada)
 -- e a Anamnese precisa de `ffcm.anamnese.ativa`. A retenção do rascunho da 2A não se aplica aqui.
 --
--- Reversão pós-aplicação (manual, nesta ordem; os eventos de auditoria ficam, append-only):
---   1. revogar EXECUTE e remover api.relato_portal_cm(jsonb);
---   2. remover as políticas relato_portal_cm_* das tabelas compartilhadas;
---   3. remover cadastro.relato_portal_incorporacao (só com decisão de guarda; as versões da
---      Anamnese já gravadas ficam) e o gatilho cadastro_relato_portal_original_imutavel;
---   4. revogar os grants e remover o papel ffcmapp_relato_portal_cm_owner.
+-- Publicação: migration, depois Edge, depois site. A entrada da Edge é a mesma da 2A (já ligada
+-- em produção), então publicar a Edge ativa a 2B (decisão da coordenação de 14/12/2026).
+--
+-- Reversão completa e ensaiada: supabase/drafts/20261219990000_relato_portal_incorporacao_rollback.sql
+-- (a prova `relato_portal_incorporacao_reversao_producao.sql` reverte e reaplica duas vezes). Ela
+-- recusa rodar se houver incorporação gravada, salvo descarte explícito; preserva os originais, as
+-- versões da Anamnese e a auditoria; remove tudo o que esta migration criou.
 begin;
 set local lock_timeout = '5s';
 set local createrole_self_grant = '';
+-- Reaplicar sobre uma aplicação existente aborta sem mudar nada: reverta antes.
+do $$
+begin
+  if to_regclass('cadastro.relato_portal_incorporacao') is not null
+    or to_regprocedure('api.relato_portal_cm(jsonb)') is not null
+    or to_regprocedure('cadastro.impedir_alteracao_relato_portal_original()') is not null
+    or exists (select 1 from pg_roles where rolname = 'ffcmapp_relato_portal_cm_owner') then
+    raise exception 'RELATO_PORTAL_INCORPORACAO_JA_APLICADA: reverta antes com supabase/drafts/20261219990000_relato_portal_incorporacao_rollback.sql';
+  end if;
+end $$;
 
 -- O original enviado pela família é registro do caso: nem a aplicação nem a incorporação o mudam.
 create function cadastro.impedir_alteracao_relato_portal_original() returns trigger
@@ -271,12 +282,17 @@ begin
       exception
         when raise_exception then
           if sqlerrm is distinct from 'RELATO_PORTAL_INCORPORACAO_RECUSADA' then raise; end if;
+          -- Só a disputa de versão convida a tentar de novo; o resto é recusa definitiva.
           codigo := case
+            when anamnese#>>'{erro,codigo}' = 'conflito' or anamnese->>'ok' = 'true' then 'conflito_versao'
             when anamnese#>>'{erro,codigo}' = 'sem_permissao' then 'sem_permissao'
-            when anamnese ? 'erro' or anamnese->>'ok' = 'true' then 'conflito_versao'
+            when anamnese#>>'{erro,codigo}' = 'conflito_idempotencia' then 'conflito_idempotencia'
             else 'servico_indisponivel' end;
         when unique_violation then
           codigo := 'conflito_versao';
+        -- Gravação da Anamnese malformada: recusa definitiva, sem marca.
+        when invalid_parameter_value then
+          codigo := 'entrada_invalida';
       end;
     end if;
   end if;

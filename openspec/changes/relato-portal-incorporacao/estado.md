@@ -13,6 +13,19 @@
   - Ensaio sobre o esquema de produção (`scripts/local/base-producao.sh` com as migrations acima da referência e só `relato_portal_incorporacao_producao.sql`): saída 0, `RELATO_PORTAL_CM_OK`. Cobre: Anamnese desligada; lista sem conteúdo; leitura; relato de outro caso; P, S, F e família recusados em listar e ler; profissional não titular recusado em incorporar; transporte da Anamnese de outro caso recusado; chave a mais recusada; titular incorpora (marca, versão 1 e auditoria sem conteúdo); retry não duplica; versão superada não deixa marca; Administradora sem vínculo incorpora com `acesso_administrativo`; lista marca o incorporado; ex-CM perde e novo titular ganha; UPDATE/DELETE do original e da marca recusados; grants mínimos.
   - Vitest sob o semáforo: `relato-portal-cm.test.ts` 9/9 (AES-GCM local do original), `anamnese-nativa.test.ts` 15/15 (4 novos), `relatos-portal-cm.test.tsx` e `cadastro-relato-portal.test.tsx` 13/13, `cadastro-relato-portal-integracao.test.tsx` passou sem os três casos do painel antigo (as mesmas garantias foram para o teste do painel novo), paridade e encaminhamento 23/23 (retrato com as três entradas novas; 44 variáveis `signed`, igual à main, pelo curinga `/api/anamnese/*`).
 
+**Revisão independente do #370 (14/12).** Ressalvas aplicadas:
+1. Administradora vê o painel (`web/relatos-portal-acesso.ts`);
+2. 403/404 na lista explica quem incorpora, sem "Tentar novamente";
+3. `anamnese_cheia` (422) próprio e recusas definitivas separadas do conflito;
+4. reversão completa e ensaiada, mais guarda de reaplicação;
+5. testes da Edge (teto sem tocar no banco, conflito com e sem recibo, recusa definitiva sem reler) e do front (Administradora, 403/404, Anamnese cheia).
+
+Também o D2B-2 na prova SQL (autora com vínculo revogado e relato incorporável).
+
+**Evidência local:**
+- Ensaio sobre produção: `RELATO_PORTAL_CM_OK` e `RELATO_PORTAL_REVERSAO_OK`, com as guardas `RELATO_PORTAL_INCORPORACAO_JA_APLICADA` e `RELATO_PORTAL_INCORPORACAO_PRESENTE` disparando sem mudar nada, saída 0.
+- Vitest `relato-portal-cm.test.ts` 13/13 e `relatos-portal-cm.test.tsx` 12/12.
+
 ## Próximo passo
 
 - 1.7: CI remota no PR; revisão independente em Opus.

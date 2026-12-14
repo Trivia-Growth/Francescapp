@@ -15,6 +15,16 @@ Desenho aprovado pelo dono em 14/12/2026 (relatório `francescapp-2b-2c/desenho.
 7. **Interface.** Painel "Relatos enviados pela família" (`details`, carrega só ao abrir) acima da Anamnese: lista → ler (com ajuda) → confirmar → recibo; conflito e tamanho máximo com mensagem própria; 403/404 com mensagem única sem derrubar a sessão; a Anamnese é remontada após incorporar. O painel antigo por identificador sai.
 8. **Entrada.** A mesma da 2A (`FFCM_CADASTRO_RELATO_PORTAL_ATIVADO`, desligada) e `ffcm.anamnese.ativa`; rotas sob o curinga `/api/anamnese/*`.
 
+## Revisão independente do #370 (14/12/2026)
+
+- **A Administradora vê o painel** (D2B-3): a regra `mostraRelatosPortal` (case manager ou Administradora) decide a montagem; o servidor continua exigindo a titularidade do CM.
+- **CM que não é o titular:** a lista recusada (403/404) vira a explicação "Quem incorpora relatos da família é o case manager titular do caso ou a Administradora", sem "Tentar novamente".
+- **Anamnese cheia:** código próprio `anamnese_cheia` (422), decidido na Edge antes de qualquer gravação; a tela diz "A Anamnese está cheia. Remova texto dela antes de incorporar."
+- **Recusas no banco:** só a disputa de versão vira `conflito_versao` (relê e tenta de novo); `sem_permissao`, `conflito_idempotencia` e entrada malformada (`entrada_invalida`) são definitivas.
+- **Reversão completa e ensaiada:** `supabase/drafts/20261219990000_relato_portal_incorporacao_rollback.sql` preserva os originais, as versões da Anamnese e a auditoria, remove tudo o que a migration criou e recusa se houver incorporação, salvo descarte explícito (`ffcmapp.relato_portal_descartar_incorporacoes = 'sim'`). A prova `relato_portal_incorporacao_reversao_producao.sql` reverte e reaplica duas vezes na mesma sessão. A migration aborta sem mudar nada se já aplicada.
+- **Decisões da coordenação:** o interruptor compartilhado com a 2A (já ligado em produção) é aceito, então publicar a Edge ativa a 2B; ordem de publicação: migration, Edge, site. Incorporar o relato de teste do CASO-0009 é irreversível (marca e original imutáveis, versão no Histórico) e aceito por ser fictício [TESTE].
+- **Limites registrados:** a lista mostra os 50 relatos mais recentes; o gatilho de imutabilidade do original exigirá migration própria quando houver retenção ou exclusão por FR-040.
+
 ## Risks / Trade-offs
 
 | Risco | Mitigação |

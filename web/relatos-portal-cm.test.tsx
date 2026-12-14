@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest';
 import type { RelatoParaIncorporar } from '../packages/contracts/src/cadastro-relato-portal.js';
 import { FalhaApi } from './api.js';
+import { mostraRelatosPortal } from './relatos-portal-acesso.js';
 import {
   AnamneseComRelatosPortal,
   PainelRelatosPortal,
@@ -105,7 +106,7 @@ it('explica conflito e tamanho máximo sem perder o relato aberto', async () => 
   const incorporar = vi
     .fn()
     .mockRejectedValueOnce(new FalhaApi('conflito_versao', 409))
-    .mockRejectedValueOnce(new FalhaApi('entrada_invalida', 422));
+    .mockRejectedValueOnce(new FalhaApi('anamnese_cheia', 422));
   const tela = render(
     <PainelRelatosPortal
       servico={servico({ incorporar })}
@@ -119,7 +120,7 @@ it('explica conflito e tamanho máximo sem perder o relato aberto', async () => 
   fireEvent.click(screen.getByRole('button', { name: 'Incorporar' }));
   expect(await screen.findByText(/foi atualizada enquanto você lia/)).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Incorporar' }));
-  expect(await screen.findByText(/chegou ao tamanho máximo/)).toBeTruthy();
+  expect(await screen.findByText(/A Anamnese está cheia/)).toBeTruthy();
 });
 
 it.each([
@@ -208,4 +209,51 @@ it('remonta a Anamnese depois de uma incorporação nova', async () => {
   await screen.findByText(/faz parte da Anamnese/);
   expect(montagens).toBeGreaterThan(antes);
   expect(screen.getByRole('region', { name: 'Anamnese' })).toBeTruthy();
+});
+
+it('a Administradora e o case manager veem o painel; outros perfis não (D2B-3)', () => {
+  expect(mostraRelatosPortal({ perfil: 'administrador' })).toBe(true);
+  expect(mostraRelatosPortal({ perfil: 'profissional', funcao: 'case_manager' })).toBe(true);
+  expect(mostraRelatosPortal({ perfil: 'profissional', funcao: 'terapeuta' })).toBe(false);
+  expect(mostraRelatosPortal({ perfil: 'familia' })).toBe(false);
+  expect(mostraRelatosPortal({ perfil: 'financeiro' })).toBe(false);
+});
+
+it.each([403, 404])(
+  'lista com %s explica quem incorpora, sem "Tentar novamente"',
+  async (status) => {
+    const listar = vi.fn().mockRejectedValue(new FalhaApi('sem_permissao', status));
+    const acessoPerdido = vi.fn(() => true);
+    const tela = render(
+      <PainelRelatosPortal
+        servico={servico({ listar })}
+        acessoPerdido={acessoPerdido}
+        aoIncorporar={vi.fn()}
+      />,
+    );
+    abrir(tela.container);
+    expect(
+      await screen.findByText(/case manager titular do caso ou a Administradora/),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Tentar novamente' })).toBeNull();
+    expect(acessoPerdido).not.toHaveBeenCalled();
+    expect(listar).toHaveBeenCalledTimes(1);
+  },
+);
+
+it('Anamnese cheia tem mensagem própria', async () => {
+  const tela = render(
+    <PainelRelatosPortal
+      servico={servico({
+        incorporar: vi.fn().mockRejectedValue(new FalhaApi('anamnese_cheia', 422)),
+      })}
+      acessoPerdido={() => false}
+      aoIncorporar={vi.fn()}
+    />,
+  );
+  abrir(tela.container);
+  fireEvent.click(await screen.findByRole('button', { name: 'Ler relato' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Incorporar à Anamnese' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Incorporar' }));
+  expect(await screen.findByText(/A Anamnese está cheia/)).toBeTruthy();
 });

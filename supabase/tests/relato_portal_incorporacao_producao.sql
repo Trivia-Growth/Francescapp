@@ -122,6 +122,10 @@ begin
   perform pg_temp.ri_afirmar(not exists (select 1 from cadastro.relato_portal_incorporacao where relato_id = r2)
     and (select count(*) from cadastro.anamnese_versao v where v.paciente_id = caso) = 1, 'conflito sem marca');
 
+  -- D2B-2: a autora perde o vínculo e o relato enviado continua incorporável.
+  update cadastro.acesso_paciente set revogada_em = clock_timestamp(),
+      revogado_por_usuario_id = (select id from tf_ator where rotulo = 'A'), motivo_revogacao_cifrado = pg_temp.tf_env()
+    where id = vinculo_m;
   -- A Administradora, sem vínculo, incorpora; o evento sai marcado como acesso administrativo.
   r := pg_temp.ri_pedir('A', caso, 'incorporar', jsonb_build_object('id', r2), null, 1);
   perform pg_temp.ri_afirmar(r->>'ok' = 'true' and r#>>'{dados,versao}' = '2', 'Administradora incorpora: ' || r::text);

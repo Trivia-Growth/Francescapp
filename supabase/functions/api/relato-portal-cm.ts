@@ -15,6 +15,7 @@ import {
   caminhoRelatosPortalCm,
   fonteRelatoPortal,
   type IncorporacaoRelatoPortal,
+  type RelatoParaIncorporar,
   incorporacaoRelatoPortalSchema,
   listaRelatosPortalSchema,
   type OriginalRelatoPortal,
@@ -155,6 +156,59 @@ export async function lerRelatoParaIncorporar(
   });
 }
 
+type ResultadoAnamnese =
+  | { ok: true; dados: (Pick<Anamnese, 'secoes'> & { versao: number }) | null }
+  | { ok: false; erro: { codigo: CodigoErro } };
+
+/** Incorporação com portas injetáveis (lê a Anamnese, grava pela composição dela, marca no banco).
+ * Ordem: já incorporado → recibo; Anamnese cheia → `anamnese_cheia` sem tocar no banco; conflito
+ * de versão → relê e devolve o recibo se outra pessoa incorporou; recusa definitiva → o código. */
+export async function incorporarRelatoPortal(
+  lido: RelatoParaIncorporar,
+  portas: {
+    reler(): Promise<RelatoParaIncorporar>;
+    lerAnamnese(): Promise<ResultadoAnamnese>;
+    gravarAnamnese(
+      versaoEsperada: number,
+      secoes: SecaoAnamnese[],
+      incorporarNoBanco: (anamnese: Record<string, unknown>) => Promise<unknown>,
+    ): Promise<ResultadoAnamnese>;
+    incorporarNoBanco(anamnese: Record<string, unknown>): Promise<unknown>;
+  },
+): Promise<IncorporacaoRelatoPortal | { erro: CodigoErro }> {
+  const recibo = (versao: number, repeticao: boolean): IncorporacaoRelatoPortal =>
+    incorporacaoRelatoPortalSchema.parse({ incorporado: true, repeticao, anamnese_versao: versao });
+  if (lido.incorporacao) return recibo(lido.incorporacao.anamnese_versao, true);
+  const atual = await portas.lerAnamnese();
+  if (!atual.ok) return { erro: atual.erro.codigo };
+  const secoes = prepararIncorporacaoPortal(atual.dados, lido.relato);
+  if (!secoes) return { erro: 'conflito_versao' };
+  // Anamnese no tamanho máximo: código próprio, nada vai ao banco.
+  if (new TextEncoder().encode(JSON.stringify(secoes)).length > limiteAnamnese)
+    return { erro: 'anamnese_cheia' };
+  let bloqueio: CodigoErro | undefined;
+  const revisao = await portas.gravarAnamnese(
+    atual.dados?.versao ?? 0,
+    secoes,
+    async (anamnese) => {
+      const retorno = await portas.incorporarNoBanco(anamnese);
+      const recusa = recusaBanco.safeParse(retorno);
+      if (recusa.success) bloqueio = recusa.data.erro.codigo;
+      return retorno;
+    },
+  );
+  if (!revisao.ok) {
+    // Outra pessoa incorporou no meio: confere e devolve o recibo existente.
+    if (bloqueio === 'conflito_versao') {
+      const relido = await portas.reler();
+      if (relido.incorporacao) return recibo(relido.incorporacao.anamnese_versao, true);
+    }
+    return { erro: bloqueio ?? revisao.erro.codigo };
+  }
+  if (!revisao.dados) return { erro: 'servico_indisponivel' };
+  return recibo(revisao.dados.versao, false);
+}
+
 export function criarRotaRelatoPortalCm(fonte: FonteDeConfiguracao) {
   let dependencias: ReturnType<typeof configurarDependenciasEdge> | undefined;
   return async (requisicao: Request): Promise<Response> => {
@@ -263,14 +317,6 @@ export function criarRotaRelatoPortalCm(fonte: FonteDeConfiguracao) {
         executar,
       );
       if (!incorporar) return sucesso(lido);
-      const jaIncorporado = (versao: number): IncorporacaoRelatoPortal =>
-        incorporacaoRelatoPortalSchema.parse({
-          incorporado: true,
-          repeticao: true,
-          anamnese_versao: versao,
-        });
-      if (lido.incorporacao) return sucesso(jaIncorporado(lido.incorporacao.anamnese_versao));
-
       // A Anamnese usa a mesma sessão e origem do pedido, com chave de idempotência derivada do
       // relato: um retry do mesmo relato nunca grava duas versões.
       const cabecalhos = new Headers(request.headers);
@@ -280,60 +326,31 @@ export function criarRotaRelatoPortalCm(fonte: FonteDeConfiguracao) {
         headers: cabecalhos,
         signal,
       });
-      const atual = await comporAnamneseNativa(
-        pedidoAnamnese,
-        { operacao: 'ler', paciente_id: pacienteId },
-        deps,
-      );
-      if (!atual.ok) return erro(atual.erro.codigo);
-      const secoes = prepararIncorporacaoPortal(atual.dados, lido.relato);
-      if (!secoes) return erro('conflito_versao');
-      // Anamnese no tamanho máximo: a tela pede para resumir antes de incorporar.
-      if (new TextEncoder().encode(JSON.stringify(secoes)).length > limiteAnamnese)
-        return erro('entrada_invalida');
-      let bloqueio: CodigoErro | undefined;
-      const revisao = await comporAnamneseNativa(
-        pedidoAnamnese,
-        {
-          operacao: 'incorporar_relato_portal',
-          paciente_id: pacienteId,
-          versao_esperada: atual.dados?.versao ?? 0,
-          secoes,
-        },
-        deps,
-        async (_cliente, transporte) => {
-          const retorno = await executar({
-            acao: 'incorporar',
-            id: relatoId,
-            anamnese: transporte.p_transporte,
-          });
-          const recusa = recusaBanco.safeParse(retorno);
-          if (recusa.success) bloqueio = recusa.data.erro.codigo;
-          return retorno;
-        },
-      );
-      if (!revisao.ok) {
-        // Outra pessoa incorporou no meio: confere e devolve o recibo existente.
-        if (bloqueio === 'conflito_versao') {
-          const relido = await lerRelatoParaIncorporar(
+      const resultado = await incorporarRelatoPortal(lido, {
+        reler: () =>
+          lerRelatoParaIncorporar(
             relatoId,
             pacienteId,
             (envelope, aad) => cofre.cifra.decifrar(envelope, aad),
             executar,
-          );
-          if (relido.incorporacao)
-            return sucesso(jaIncorporado(relido.incorporacao.anamnese_versao));
-        }
-        return erro(bloqueio ?? revisao.erro.codigo);
-      }
-      if (!revisao.dados) return erro('servico_indisponivel');
-      return sucesso(
-        incorporacaoRelatoPortalSchema.parse({
-          incorporado: true,
-          repeticao: false,
-          anamnese_versao: revisao.dados.versao,
-        }),
-      );
+          ),
+        lerAnamnese: () =>
+          comporAnamneseNativa(pedidoAnamnese, { operacao: 'ler', paciente_id: pacienteId }, deps),
+        gravarAnamnese: (versao_esperada, secoes, incorporarNoBanco) =>
+          comporAnamneseNativa(
+            pedidoAnamnese,
+            {
+              operacao: 'incorporar_relato_portal',
+              paciente_id: pacienteId,
+              versao_esperada,
+              secoes,
+            },
+            deps,
+            async (_cliente, transporte) => incorporarNoBanco(transporte.p_transporte),
+          ),
+        incorporarNoBanco: (anamnese) => executar({ acao: 'incorporar', id: relatoId, anamnese }),
+      });
+      return 'erro' in resultado ? erro(resultado.erro) : sucesso(resultado);
     } catch (falha) {
       return erro(falha instanceof FalhaRelatoPortalCm ? falha.codigo : 'servico_indisponivel');
     }

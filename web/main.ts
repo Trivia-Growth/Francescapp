@@ -15,6 +15,7 @@ import {
 } from './cadastro-guiado.js';
 import type { EncerrarTurnoDoHoje } from './hoje-profissional.js';
 import { assinaturaTelaLista, chaveTelaLista } from './tela-lista-chave.js';
+import { mostraRelatosPortal } from './relatos-portal-acesso.js';
 import type { AcessoPortalFamilia } from './portal-familia.js';
 import { RevisaoPlanoAssincrona } from './revisao-plano-assincrona.js';
 import { LembretesRelatorioAssincronos } from './relatorio-mensal-assincrona.js';
@@ -2813,7 +2814,8 @@ function secoesDaFicha(
         disponibilidade.catch(() => undefined);
         // C3: o painel do relato do Portal só monta com a entrada da 2A ligada. Nunca rejeita.
         const relatoDisponivel =
-          podeConduzirCadastro && !modoCadastro
+          // 2B (D2B-3): o case manager e a Administradora veem os relatos do Portal.
+          mostraRelatosPortal(atual.usuario) && !modoCadastro
             ? api.disponibilidadeRelatoPortal(AbortSignal.timeout(5000))
             : Promise.resolve(false);
         const { TelaAnamnese } = await import('./anamnese.js');

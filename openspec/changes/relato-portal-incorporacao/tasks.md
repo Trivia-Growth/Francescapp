@@ -8,4 +8,5 @@
 - [x] 1.4 Edge: domínio `relato-portal-cm` (lista, leitura, incorporação) e registro na agregadora; retrato de paridade.
 - [x] 1.5 Web: painel "Relatos enviados pela família" no lugar do painel por identificador; Anamnese remontada após incorporar.
 - [x] 1.6 Provas: Vitest (incorporação pura, AES-GCM do original, guardas HTTP, composição da Anamnese, tela) e SQL `relato_portal_incorporacao_producao.sql`.
+- [x] 1.6.1 Ressalvas da revisão independente do #370 (Administradora, 403, teto, recusas, reversão ensaiada, testes).
 - [ ] 1.7 Confirmação: CI remota verde no SHA final; revisão independente em Opus (a coordenação despacha).

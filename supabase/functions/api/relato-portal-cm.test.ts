@@ -13,6 +13,7 @@ import { criarCifraAutenticada } from '../_shared/cifra-autenticada.ts';
 import * as dependenciasEdge from '../_shared/edge/dependencias-edge.ts';
 import {
   criarRotaRelatoPortalCm,
+  incorporarRelatoPortal,
   lerRelatoParaIncorporar,
   prepararIncorporacaoPortal,
 } from './relato-portal-cm.ts';
@@ -241,5 +242,118 @@ describe('guardas HTTP do painel do CM (2B)', () => {
       { autor_id: autor },
     ])
       await provarRecusa({ body: JSON.stringify(corpo), status: 422, codigo: 'entrada_invalida' });
+  });
+});
+
+describe('fluxo da incorporação na Edge (revisão do #370)', () => {
+  const lido = { relato: relato(), incorporacao: null };
+  const portas = (parcial: Partial<Parameters<typeof incorporarRelatoPortal>[1]> = {}) => ({
+    reler: vi.fn(async () => lido),
+    lerAnamnese: vi.fn(async () => ({
+      ok: true as const,
+      dados: { versao: 4, secoes: [outraSecao] },
+    })),
+    gravarAnamnese: vi.fn(
+      async (
+        _versao: number,
+        _secoes: SecaoAnamnese[],
+        incorporarNoBanco: (anamnese: Record<string, unknown>) => Promise<unknown>,
+      ) => {
+        await incorporarNoBanco({ transporte: '[TESTE]' });
+        return { ok: true as const, dados: { versao: 5, secoes: [] } };
+      },
+    ),
+    incorporarNoBanco: vi.fn(async () => ({ ok: true })),
+    ...parcial,
+  });
+
+  it('incorpora sobre a versão lida e devolve o recibo novo', async () => {
+    const p = portas();
+    await expect(incorporarRelatoPortal(lido, p)).resolves.toEqual({
+      incorporado: true,
+      repeticao: false,
+      anamnese_versao: 5,
+    });
+    expect(p.gravarAnamnese.mock.calls[0]?.[0]).toBe(4);
+    expect(p.incorporarNoBanco).toHaveBeenCalledTimes(1);
+  });
+
+  it('já incorporado devolve o recibo sem ler nem gravar a Anamnese', async () => {
+    const p = portas();
+    await expect(
+      incorporarRelatoPortal(
+        { ...lido, incorporacao: { anamnese_versao: 3, incorporado_em: '2026-12-14T13:40:00Z' } },
+        p,
+      ),
+    ).resolves.toEqual({ incorporado: true, repeticao: true, anamnese_versao: 3 });
+    expect(p.lerAnamnese).not.toHaveBeenCalled();
+    expect(p.gravarAnamnese).not.toHaveBeenCalled();
+  });
+
+  it('Anamnese cheia: código próprio e nada vai ao banco', async () => {
+    const cheia: SecaoAnamnese = {
+      id: 'Rotina e autonomia',
+      camposEsperados: [],
+      respostas: [
+        {
+          campo: 'Como é um dia típico',
+          estado: 'informado',
+          valor: 'x'.repeat(23_900),
+          fonte: '[TESTE]',
+          data: '2026-12-01',
+        },
+      ],
+    };
+    const p = portas({
+      lerAnamnese: vi.fn(async () => ({
+        ok: true as const,
+        dados: { versao: 4, secoes: [cheia] },
+      })),
+    });
+    await expect(incorporarRelatoPortal(lido, p)).resolves.toEqual({ erro: 'anamnese_cheia' });
+    expect(p.gravarAnamnese).not.toHaveBeenCalled();
+    expect(p.incorporarNoBanco).not.toHaveBeenCalled();
+  });
+
+  it('conflito de versão: devolve o recibo se outra pessoa incorporou, senão o conflito', async () => {
+    const recusado = vi.fn(
+      async (
+        _versao: number,
+        _secoes: SecaoAnamnese[],
+        incorporarNoBanco: (anamnese: Record<string, unknown>) => Promise<unknown>,
+      ) => {
+        await incorporarNoBanco({});
+        return { ok: false as const, erro: { codigo: 'servico_indisponivel' as const } };
+      },
+    );
+    const outraPessoa = portas({
+      gravarAnamnese: recusado,
+      incorporarNoBanco: vi.fn(async () => ({ erro: { codigo: 'conflito_versao' } })),
+      reler: vi.fn(async () => ({
+        ...lido,
+        incorporacao: { anamnese_versao: 6, incorporado_em: '2026-12-14T13:40:00Z' },
+      })),
+    });
+    await expect(incorporarRelatoPortal(lido, outraPessoa)).resolves.toEqual({
+      incorporado: true,
+      repeticao: true,
+      anamnese_versao: 6,
+    });
+    const mudouAnamnese = portas({
+      gravarAnamnese: recusado,
+      incorporarNoBanco: vi.fn(async () => ({ erro: { codigo: 'conflito_versao' } })),
+    });
+    await expect(incorporarRelatoPortal(lido, mudouAnamnese)).resolves.toEqual({
+      erro: 'conflito_versao',
+    });
+    // Recusa definitiva não vira convite para tentar de novo.
+    const definitiva = portas({
+      gravarAnamnese: recusado,
+      incorporarNoBanco: vi.fn(async () => ({ erro: { codigo: 'entrada_invalida' } })),
+    });
+    await expect(incorporarRelatoPortal(lido, definitiva)).resolves.toEqual({
+      erro: 'entrada_invalida',
+    });
+    expect(definitiva.reler).not.toHaveBeenCalled();
   });
 });
