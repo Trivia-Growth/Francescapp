@@ -1,10 +1,10 @@
 # Estado — refinamento-visual-delicadeza
 
-**Atualizado em** 14/12/2026 · **Branch** `codex/refinamento-visual-componentes` · **Por** Codex
+**Atualizado em** 14/12/2026 · **Branch** `codex/refinamento-visual-casca` · **Por** Codex
 
 ## Onde está
 
-As fatias 0 e 1 entraram na main pelos PRs #350 (`8c469b75`) e #354 (`b472af09`). A fatia 2 está no draft #357, com base em `8511a4c2`. O delta de revisão segue os achados de `1fa7b87a` e as decisões da coordenação.
+As fatias 0 e 1 entraram na main pelos PRs #350 (`8c469b75`) e #354 (`b472af09`). A fatia 2 entrou pelo #357 em `2ff272de`. A fatia 3 parte desse commit e está em revisão no draft #358, com mudanças de produto nas folhas de casca e Administração.
 
 ## Última tarefa concluída
 
@@ -17,16 +17,21 @@ As fatias 0 e 1 entraram na main pelos PRs #350 (`8c469b75`) e #354 (`b472af09`)
 - O primeiro selo em `aa677351` teve seis falhas de Playwright. As focais seguintes passaram em 15 cenários após adequar as medidas do acesso e selo, alinhar o calendário do campo de data e corrigir o início do texto da passagem em EstadoErro. As provas da Linha do tempo e do Meu turno conservam as expectativas.
 - Em `5c512f96`, selo e ativação local passaram. A reconferência mediu o ícone de Calendário encolhido e a altura fixa em navegadores sem `field-sizing`. A rodada de reprodução confirmou 4 px de largura a 1440, 10 px a 390 e 120 px fixos nas áreas de texto, inclusive Turnos do dia.
 - As sete focais da reconferência passaram após G1/G2. A bancada mede o SVG em 16 × 16 px a 1440 e 390 com mouse e a 390 e 1024 com toque. Área de texto e Turnos do dia crescem a partir de 84 px também com suporte nativo desativado na prova; foco e leitura das sete linhas foram conferidos.
-- O primeiro roteiro conectado abriu Equipe como Administradora e parou na lista. A fixture `plano` trazia e-mails de preenchimento sem cifra válida, com o mesmo erro de carregamento visível no álbum conectado da fatia 1. A próxima rodada usa a carga de Equipe cifrada pelo utilitário do repositório.
+- No HEAD `22e6a9f5` do #357, selo e ativação passaram com 360 provas Playwright, e os dois jobs da CI `49229440802` ficaram verdes. Equipe abriu para a Administradora e recusou acesso direto ao Case Manager nas duas larguras após preparar a fixture cifrada. O álbum final está no subdiretório `reconferencia` das evidências da fatia 2.
+
+- 1.4. A régua final passou em 98 cenas, com 49 por largura e oito pares adicionais de menu. Confirmados em Chromium o trilho recolhido, a gaveta móvel, o índice compacto, o foco do título sem contorno e os controles com foco. Desktop com mouse mediu 40 px no menu e 34 px no índice. Toque a 390 e 1024 px e mouse a 390 px mantiveram o mínimo de 44 px.
+- Selos de Equipe em 12 px/500 nos quatro tons, com Conta ativa no desenho base. A V2 preservou o e-mail inteiro a 1440 px após ajustar o recuo entre avatar e texto para acomodar o índice de 232 px. Duas recusas de acesso direto passaram com dublês. `verificar:rapido` validou lint e typecheck. Evidência em `/home/lucas/.orca/bots/devinho/reports/francescapp-revisao-visual-2026-12/execucao/etapa-3`.
+
+- A revisão independente pediu cobertura automática da navegação e ajustes H2–H7. O delta usa a mesma variante de ponteiro para as alturas compactas, mantém 12 px na barra móvel com peso 500 para o destino atual e usa a presença da coleção de Equipe para ocultar a migalha. A reconferência mantém cabeçalhos de tabela em 12/16 px e peso 500 (§3.8 do plano), com contorno neutro para acesso revogado tanto em Equipe como em Acessos. O traço da seta do seletor compacto usa uma unidade válida para a borda e a prova verifica os estados aberto e fechado.
 
 ## Próximo passo
 
-- Refazer a comparação após G1/G2 e a prova conectada de Equipe. Executar os gates do HEAD corrigido, conferir a CI e enviar para reconferência.
+- Rodar as focais da revisão e a nova régua contra a linha de base da fatia 3. Obter a reconferência do HEAD do #358 e rodar selo e ativação antes da CI.
 
 ## Bloqueadores
 
 - Nas fatias anteriores, conexão Supavisor, pooler e regras de atendimento ficaram fora da execução da VM e da seleção da CI. A evidência está nos PRs #350 e #354.
-- `web/estilos/administracao.css:167–170` e `194–199` mantém os pesos e tamanhos de selo da Equipe. Remover a sobrescrita fica na fatia 3, conforme decisão da coordenação.
+- A estrutura de menus e os links das migalhas ficam com a frente de navegação. A limpeza de foco em `ecomapa-rede.css` fica na fatia da tela.
 - A confirmação para Encerrar acesso em `web/preautorizacoes-familiares.tsx:126` e `web/acesso-familia.tsx:163` fica nas fatias de tela.
 - As áreas de texto nativas de `web/demonstracao.ts` mantêm as classes visuais. Ligar o fallback na demonstração e adotar a marca de opcional nos formulários ficam para as próximas fatias.
 
@@ -40,4 +45,4 @@ As fatias 0 e 1 entraram na main pelos PRs #350 (`8c469b75`) e #354 (`b472af09`)
 
 ## Pendente de confirmação do solicitante
 
-- Revisão independente da fatia 2 antes da ativação.
+- Reconferência do delta H1–H7 antes da ativação.
