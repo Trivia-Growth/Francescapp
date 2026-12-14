@@ -23,7 +23,7 @@ it('tem os pesos do domínio e o secundário é o padrão', () => {
   expect(screen.getByRole('button', { name: 'Esqueci a senha' }).dataset.peso).toBe('discreto');
 });
 
-it('o peso muda a aparência, e só o discreto sublinha', () => {
+it('distingue o peso dos botões e sinaliza hover pelo sublinhado', () => {
   render(
     <>
       <Botao peso="principal">Salvar</Botao>
@@ -36,9 +36,11 @@ it('o peso muda a aparência, e só o discreto sublinha', () => {
   const discreto = screen.getByRole('button', { name: 'Esqueci a senha' }).className;
   expect(principal).toContain('bg-sistema-acao');
   expect(principal).toContain('text-sistema-superficie');
-  expect(secundario).toContain('border-sistema-contorno');
+  expect(secundario).toContain('border-sistema-contorno-secundario');
   expect(secundario).toContain('text-sistema-acao');
-  expect(discreto).toContain(' underline ');
+  expect(discreto).toContain('text-sistema-acao-discreta');
+  expect(discreto).not.toContain(' underline ');
+  expect(discreto).toContain(']:underline');
   expect(discreto).toContain('underline-offset-[0.2em]');
   expect(principal).toContain('no-underline');
   expect(secundario).toContain('no-underline');
@@ -65,9 +67,11 @@ it('nenhuma variante escreve cor literal', () => {
   }
 });
 
-it('o alvo de toque é o controle padrão de 46px, pelo token', () => {
+it('adota o alvo de toque pelo tipo de ponteiro', () => {
   render(<Botao>Salvar</Botao>);
-  expect(screen.getByRole('button').className).toContain('min-h-alvo-toque');
+  const classes = screen.getByRole('button').className;
+  expect(classes).toContain('min-h-alvo-toque');
+  expect(classes).toContain('ponteiro-fino-amplo:min-h-(--controle-fino)');
 });
 
 it('largo ocupa a linha inteira; sem ele, não', () => {

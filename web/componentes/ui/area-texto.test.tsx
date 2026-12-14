@@ -29,7 +29,7 @@ it('usa a moldura do campo do Sistema com raio de área de texto, não pílula',
   const classes = screen.getByLabelText('Relato').className;
   expect(classes).toContain('rounded-sistema-controle');
   expect(classes).not.toContain('rounded-pilula');
-  expect(classes).toContain('min-h-30');
+  expect(classes).toContain('min-h-[84px]');
   expect(classes).toContain('border-sistema-contorno');
   expect(classes).toContain('text-corpo');
   expect(classes).not.toMatch(/#[0-9a-f]{3,8}\b|rgb\(|hsl\(/i);

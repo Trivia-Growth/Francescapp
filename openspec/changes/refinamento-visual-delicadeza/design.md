@@ -24,6 +24,12 @@ Medidas em px na base de 16 px, implementadas em rem. Peso 400 para leitura e ap
 
 Raios de 8 px em controles, 12 px em superfícies e 16 px em diálogos. Sombra curta de 4% para cartão acionável e sombra de 14% para diálogo. O título segue recebendo foco programático para anunciar a página. Links e controles conservam indicação de foco no teclado.
 
+A fatia 2 aplica as medidas do plano aos elementos reutilizáveis. Botões e campos em linha têm mínimo de 38 px em telas a partir de 64 rem com ponteiro fino. Em tela estreita ou com ponteiro grosseiro preservam alvo de 44 px e os campos de digitação mantêm 16 px. As abas usam 40 e 44 px nas mesmas condições, traço de 2 px e peso 500 na escolhida, 400 nas demais. Os quatro tons de selo usam texto de 12 px/500 e ponto de 6 px na cor efetiva do texto. A caixa de marcar de 18 px e a chave de 34 × 20 px preservam o alvo de 44 px no toque, distinguem o estado desabilitado e usam controles nativos. O estilo de exemplos e marcadores de opção respeita os valores fornecidos pelos formulários. As áreas de texto expansíveis crescem com o conteúdo e têm mínimo de 84 px. Em navegadores sem `field-sizing`, a primitiva mede o conteúdo antes da pintura. Configuração usa a mesma medição no campo de listas.
+
+O diálogo preserva foco inicial, retorno de foco e as regras de fechamento. No computador a ação principal fica à direita ao lado da secundária. A folha móvel preserva botões largos. Estados de erro e vazio conservam o anúncio, o texto e a ação definidos pelo chamador.
+
+Na fatia 3, o menu global usa 40 px e o índice amplo de Administração usa 34 px a partir de 64 rem com ponteiro fino. Os demais recortes mantêm no mínimo 44 px. A seleção combina fundo, filete e peso 500. O cabeçalho administrativo usa o papel editorial do título e limita a linha de apoio a 62 caracteres aproximados. A barra mantém a digitação em 16 px no toque. As migalhas recebem o separador tipográfico e conservam a semântica existente. Os selos de Equipe usam a escala de 12 px/500, com os quatro tons do componente.
+
 ## Risks / Trade-offs
 
 - A cascata inclui folhas de tela não estratificadas. Medir os valores computados e registrar sobrescritas para as fatias específicas.
