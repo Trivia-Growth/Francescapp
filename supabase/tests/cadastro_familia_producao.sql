@@ -106,19 +106,19 @@ begin
   perform pg_temp.cf_afirmar(exists (select 1 from identidade.configuracao_sistema
     where chave='ffcm.portal_familia.edicao_cadastro_ativa' and valor='false'::jsonb), 'chave nasce desligada');
   r := pg_temp.cf_pedir('M', caso, 'consultar');
-  perform pg_temp.cf_afirmar(r#>>'{erro,codigo}' = 'nao_encontrado', 'desligada responde nao_encontrado: ' || r);
+  perform pg_temp.cf_afirmar(r#>>'{erro,codigo}' = 'nao_encontrado', 'desligada responde nao_encontrado: ' || r::text);
   r := pg_temp.cf_pedir('C', caso, 'historico');
-  perform pg_temp.cf_afirmar(r#>>'{erro,codigo}' = 'nao_encontrado', 'equipe também desligada: ' || r);
+  perform pg_temp.cf_afirmar(r#>>'{erro,codigo}' = 'nao_encontrado', 'equipe também desligada: ' || r::text);
   update identidade.configuracao_sistema set valor='true' where chave='ffcm.portal_familia.edicao_cadastro_ativa';
 
   -- Família dedicada: consulta e primeira alteração a partir do vazio.
   r := pg_temp.cf_pedir('M', caso, 'consultar');
   perform pg_temp.cf_afirmar(r->>'paciente_id' = caso::text and r->>'versao' = '1'
-    and r->'nome_preferencia' = 'null'::jsonb and r->'ultima_alteracao' = 'null'::jsonb, 'consulta inicial: ' || r);
+    and r->'nome_preferencia' = 'null'::jsonb and r->'ultima_alteracao' = 'null'::jsonb, 'consulta inicial: ' || r::text);
   r := pg_temp.cf_pedir('M', caso, 'alterar', jsonb_build_object('id',a1,'comando_id',c1,'campo','nome_preferencia',
     'versao_esperada',1,'valor',pg_temp.cf_env('Q0FE'),'valor_novo',pg_temp.cf_env('SElTVA'),'valor_anterior',null));
   perform pg_temp.cf_afirmar(r#>>'{alteracao,id}' = a1::text and r#>>'{alteracao,repeticao}' = 'false'
-    and r->>'versao' = '2' and r#>>'{ultima_alteracao,por_voce}' = 'true', 'primeira alteração: ' || r);
+    and r->>'versao' = '2' and r#>>'{ultima_alteracao,por_voce}' = 'true', 'primeira alteração: ' || r::text);
   select a.id into vinculo_m from cadastro.acesso_paciente a join tf_ator t on t.id=a.usuario_id
     where t.rotulo='M' and a.paciente_id=caso;
   perform pg_temp.cf_afirmar(exists (select 1 from cadastro.paciente p where p.id=caso and p.versao=2
@@ -135,7 +135,7 @@ begin
     'campo','nome_preferencia','versao_esperada',1,'valor',pg_temp.cf_env('QQ'),'valor_novo',pg_temp.cf_env('QQ'),
     'valor_anterior',null));
   perform pg_temp.cf_afirmar(r#>>'{alteracao,id}' = a1::text and r#>>'{alteracao,repeticao}' = 'true'
-    and r->>'versao' = '2', 'replay devolve o mesmo recibo: ' || r);
+    and r->>'versao' = '2', 'replay devolve o mesmo recibo: ' || r::text);
   perform pg_temp.cf_afirmar((select count(*) from cadastro.alteracao_cadastro_familia where paciente_id=caso) = 1,
     'replay não duplica');
 
@@ -143,39 +143,39 @@ begin
   r := pg_temp.cf_pedir('M2', caso, 'alterar', jsonb_build_object('id',gen_random_uuid(),'comando_id',gen_random_uuid(),
     'campo','nome_preferencia','versao_esperada',1,'valor',pg_temp.cf_env('QQ'),'valor_novo',pg_temp.cf_env('QQ'),
     'valor_anterior',null));
-  perform pg_temp.cf_afirmar(r#>>'{erro,codigo}' = 'conflito_versao', 'versão superada: ' || r);
+  perform pg_temp.cf_afirmar(r#>>'{erro,codigo}' = 'conflito_versao', 'versão superada: ' || r::text);
   r := pg_temp.cf_pedir('M2', caso, 'alterar', jsonb_build_object('id',gen_random_uuid(),'comando_id',gen_random_uuid(),
     'campo','nome_preferencia','versao_esperada',2,'valor',pg_temp.cf_env('QQ'),'valor_novo',pg_temp.cf_env('QQ'),
     'valor_anterior',null));
-  perform pg_temp.cf_afirmar(r#>>'{erro,codigo}' = 'conflito_versao', 'anterior vazio com valor vigente: ' || r);
+  perform pg_temp.cf_afirmar(r#>>'{erro,codigo}' = 'conflito_versao', 'anterior vazio com valor vigente: ' || r::text);
   r := pg_temp.cf_pedir('M2', caso, 'alterar', jsonb_build_object('id',gen_random_uuid(),'comando_id',gen_random_uuid(),
     'campo','nome_preferencia','versao_esperada',2,'valor',pg_temp.cf_env('QQ'),'valor_novo',pg_temp.cf_env('QQ'),
     'valor_anterior',pg_temp.cf_env('QQ'),'nome',pg_temp.cf_env('QQ')));
-  perform pg_temp.cf_afirmar(r#>>'{erro,codigo}' = 'entrada_invalida', 'chave nome recusada: ' || r);
+  perform pg_temp.cf_afirmar(r#>>'{erro,codigo}' = 'entrada_invalida', 'chave nome recusada: ' || r::text);
   r := pg_temp.cf_pedir('M2', caso, 'alterar', jsonb_build_object('id',gen_random_uuid(),'comando_id',gen_random_uuid(),
     'campo','nome','versao_esperada',2,'valor',pg_temp.cf_env('QQ'),'valor_novo',pg_temp.cf_env('QQ'),
     'valor_anterior',pg_temp.cf_env('QQ')));
-  perform pg_temp.cf_afirmar(r#>>'{erro,codigo}' = 'entrada_invalida', 'campo nome recusado: ' || r);
+  perform pg_temp.cf_afirmar(r#>>'{erro,codigo}' = 'entrada_invalida', 'campo nome recusado: ' || r::text);
   r := pg_temp.cf_pedir('M2', caso, 'alterar', jsonb_build_object('id',gen_random_uuid(),'comando_id',gen_random_uuid(),
     'campo','nome_preferencia','versao_esperada',2,'valor',null,'valor_novo',null,'valor_anterior',pg_temp.cf_env('QQ')));
-  perform pg_temp.cf_afirmar(r#>>'{erro,codigo}' = 'entrada_invalida', 'família não apaga o nome: ' || r);
+  perform pg_temp.cf_afirmar(r#>>'{erro,codigo}' = 'entrada_invalida', 'família não apaga o nome: ' || r::text);
   r := pg_temp.cf_pedir('M2', caso, 'alterar', jsonb_build_object('id',gen_random_uuid(),'comando_id',gen_random_uuid(),
     'campo','nome_preferencia','versao_esperada',2,'valor','{"formato":1}'::jsonb,'valor_novo',pg_temp.cf_env('QQ'),
     'valor_anterior',pg_temp.cf_env('QQ')));
-  perform pg_temp.cf_afirmar(r#>>'{erro,codigo}' = 'entrada_invalida', 'envelope malformado: ' || r);
+  perform pg_temp.cf_afirmar(r#>>'{erro,codigo}' = 'entrada_invalida', 'envelope malformado: ' || r::text);
   perform pg_temp.cf_afirmar((select versao from cadastro.paciente where id=caso) = 2, 'recusas não gravam');
 
   -- Quem não é família vinculada ao caso não usa a ação da família.
   foreach rot in array array['P','C','A','F','S'] loop
     r := pg_temp.cf_pedir(rot, caso, 'consultar');
-    perform pg_temp.cf_afirmar(pg_temp.cf_recusado(r), 'perfil ' || rot || ' na ação da família: ' || r);
+    perform pg_temp.cf_afirmar(pg_temp.cf_recusado(r), 'perfil ' || rot || ' na ação da família: ' || r::text);
   end loop;
   r := pg_temp.cf_pedir('M', outro, 'consultar');
-  perform pg_temp.cf_afirmar(r#>>'{erro,codigo}' = 'sem_permissao', 'família em outro caso: ' || r);
+  perform pg_temp.cf_afirmar(r#>>'{erro,codigo}' = 'sem_permissao', 'família em outro caso: ' || r::text);
   -- Portal desligado também fecha a família.
   update identidade.configuracao_sistema set valor='false' where chave='ffcm.portal_familia.ativo';
   r := pg_temp.cf_pedir('M', caso, 'consultar');
-  perform pg_temp.cf_afirmar(r#>>'{erro,codigo}' = 'nao_encontrado', 'Portal desligado: ' || r);
+  perform pg_temp.cf_afirmar(r#>>'{erro,codigo}' = 'nao_encontrado', 'Portal desligado: ' || r::text);
   update identidade.configuracao_sistema set valor='true' where chave='ffcm.portal_familia.ativo';
 
   -- Família com conta gerenciada: mesma regra.
@@ -183,76 +183,76 @@ begin
     'versao_esperada',2,'valor',pg_temp.cf_env('R0VS'),'valor_novo',pg_temp.cf_env('R0VS'),
     'valor_anterior',pg_temp.cf_env('QU5U')));
   perform pg_temp.cf_afirmar(r#>>'{alteracao,id}' = a3::text and r->>'versao' = '3'
-    and r#>>'{ultima_alteracao,por_voce}' = 'true', 'conta gerenciada altera: ' || r);
+    and r#>>'{ultima_alteracao,por_voce}' = 'true', 'conta gerenciada altera: ' || r::text);
   r := pg_temp.cf_pedir('M', caso, 'consultar');
   perform pg_temp.cf_afirmar(r#>>'{ultima_alteracao,por_voce}' = 'false' and r#>>'{ultima_alteracao,tipo}' = 'familia',
-    'outra pessoa da família aparece como tal: ' || r);
+    'outra pessoa da família aparece como tal: ' || r::text);
 
   -- Aviso ao CM titular, sem conteúdo; só na projeção versionada; não a quem não lidera.
   r := pg_temp.cf_avisos('C', '{"tarefas_disponiveis":true}');
   perform pg_temp.cf_afirmar(r->>'ok' = 'true' and (select count(*) from jsonb_array_elements(r#>'{dados,itens}') i
       where i->>'tipo' = 'cadastro_familia' and i->>'paciente_id' = caso::text and i->'motivo' = 'null'::jsonb
         and i->>'destinatario_usuario_id' = (select id::text from tf_ator where rotulo='C')) = 2,
-    'aviso projetado ao titular: ' || r);
+    'aviso projetado ao titular: ' || r::text);
   perform pg_temp.cf_afirmar(position('Q0FE' in r::text) = 0 and position('R0VS' in r::text) = 0, 'aviso sem envelope');
   r := pg_temp.cf_avisos('C');
   perform pg_temp.cf_afirmar(r->>'ok' = 'true' and not exists (select 1 from jsonb_array_elements(r#>'{dados,itens}') i
-    where i->>'tipo' = 'cadastro_familia'), 'cliente legado não recebe o tipo novo: ' || r);
+    where i->>'tipo' = 'cadastro_familia'), 'cliente legado não recebe o tipo novo: ' || r::text);
   r := pg_temp.cf_avisos('P', '{"tarefas_disponiveis":true}');
   perform pg_temp.cf_afirmar(not exists (select 1 from jsonb_array_elements(coalesce(r#>'{dados,itens}','[]')) i
-    where i->>'tipo' = 'cadastro_familia'), 'profissional que não lidera não recebe: ' || r);
+    where i->>'tipo' = 'cadastro_familia'), 'profissional que não lidera não recebe: ' || r::text);
   r := pg_temp.cf_avisos('C', jsonb_build_object('tarefas_disponiveis',true,'tipo','cadastro_familia',
     'chave_origem','cadastro_familia:' || a1,'paciente_id',caso,'chave_idempotencia','cf-leitura',
     'digest_idempotencia',repeat('c',43)));
   perform pg_temp.cf_afirmar(r->>'ok' = 'true' and exists (select 1 from cadastro.aviso_leitura
-    where tipo='cadastro_familia' and chave_origem='cadastro_familia:' || a1), 'titular marca como lido: ' || r);
+    where tipo='cadastro_familia' and chave_origem='cadastro_familia:' || a1), 'titular marca como lido: ' || r::text);
 
   -- Histórico: quem gere o caso lê; os outros não.
   r := pg_temp.cf_pedir('C', caso, 'historico');
   perform pg_temp.cf_afirmar(jsonb_array_length(r->'itens') = 2 and r#>>'{itens,0,id}' = a3::text
     and r#>>'{itens,0,pode_desfazer}' = 'true' and r#>>'{itens,1,pode_desfazer}' = 'false'
-    and r#>'{itens,1,valor_anterior}' = 'null'::jsonb, 'histórico do titular: ' || r);
+    and r#>'{itens,1,valor_anterior}' = 'null'::jsonb, 'histórico do titular: ' || r::text);
   r := pg_temp.cf_pedir('A', caso, 'historico');
-  perform pg_temp.cf_afirmar(jsonb_array_length(r->'itens') = 2, 'Administradora lê sem vínculo: ' || r);
+  perform pg_temp.cf_afirmar(jsonb_array_length(r->'itens') = 2, 'Administradora lê sem vínculo: ' || r::text);
   foreach rot in array array['P','S','F','M','M3'] loop
     r := pg_temp.cf_pedir(rot, caso, 'historico');
-    perform pg_temp.cf_afirmar(pg_temp.cf_recusado(r), 'histórico por ' || rot || ': ' || r);
+    perform pg_temp.cf_afirmar(pg_temp.cf_recusado(r), 'histórico por ' || rot || ': ' || r::text);
   end loop;
 
   -- Desfazer: negativos, conflito do item superado, positivo, replay e segunda tentativa.
   foreach rot in array array['P','S','F'] loop
     r := pg_temp.cf_pedir(rot, caso, 'desfazer', jsonb_build_object('id',gen_random_uuid(),'comando_id',gen_random_uuid(),
       'alteracao_id',a3,'valor',pg_temp.cf_env('QU5U'),'valor_novo',pg_temp.cf_env('QU5U'),'valor_anterior',pg_temp.cf_env('R0VS')));
-    perform pg_temp.cf_afirmar(pg_temp.cf_recusado(r), 'desfazer por ' || rot || ': ' || r);
+    perform pg_temp.cf_afirmar(pg_temp.cf_recusado(r), 'desfazer por ' || rot || ': ' || r::text);
   end loop;
   r := pg_temp.cf_pedir('C', caso, 'desfazer', jsonb_build_object('id',gen_random_uuid(),'comando_id',gen_random_uuid(),
     'alteracao_id',a1,'valor',null,'valor_novo',null,'valor_anterior',pg_temp.cf_env('Q0FE')));
-  perform pg_temp.cf_afirmar(r#>>'{erro,codigo}' = 'conflito_versao', 'item superado não desfaz: ' || r);
+  perform pg_temp.cf_afirmar(r#>>'{erro,codigo}' = 'conflito_versao', 'item superado não desfaz: ' || r::text);
   r := pg_temp.cf_pedir('C', caso, 'desfazer', jsonb_build_object('id',rev,'comando_id',cr,
     'alteracao_id',a3,'valor',pg_temp.cf_env('Q0FE'),'valor_novo',pg_temp.cf_env('QU5U'),'valor_anterior',pg_temp.cf_env('R0VS')));
   perform pg_temp.cf_afirmar(r#>>'{alteracao,id}' = rev::text and r#>>'{itens,0,tipo}' = 'reversao'
-    and r#>>'{itens,1,desfeita}' = 'true', 'titular desfaz: ' || r);
+    and r#>>'{itens,1,desfeita}' = 'true', 'titular desfaz: ' || r::text);
   perform pg_temp.cf_afirmar(exists (select 1 from cadastro.paciente p where p.id=caso and p.versao=4
       and p.nome_preferencia_cifrado = pg_temp.cf_env('Q0FE'))
     and exists (select 1 from cadastro.alteracao_cadastro_familia x where x.id=rev and x.tipo='reversao'
       and x.revertida_id=a3 and x.vinculo_id is null), 'reversão gravada sem apagar nada');
   r := pg_temp.cf_pedir('C', caso, 'desfazer', jsonb_build_object('id',gen_random_uuid(),'comando_id',cr,
     'alteracao_id',a3,'valor',pg_temp.cf_env('QQ'),'valor_novo',pg_temp.cf_env('QQ'),'valor_anterior',pg_temp.cf_env('QQ')));
-  perform pg_temp.cf_afirmar(r#>>'{alteracao,id}' = rev::text and r#>>'{alteracao,repeticao}' = 'true', 'replay do desfazer: ' || r);
+  perform pg_temp.cf_afirmar(r#>>'{alteracao,id}' = rev::text and r#>>'{alteracao,repeticao}' = 'true', 'replay do desfazer: ' || r::text);
   r := pg_temp.cf_pedir('A', caso, 'desfazer', jsonb_build_object('id',gen_random_uuid(),'comando_id',gen_random_uuid(),
     'alteracao_id',a3,'valor',pg_temp.cf_env('QU5U'),'valor_novo',pg_temp.cf_env('QU5U'),'valor_anterior',pg_temp.cf_env('Q0FE')));
-  perform pg_temp.cf_afirmar(r#>>'{erro,codigo}' = 'conflito_versao', 'segunda reversão recusada: ' || r);
+  perform pg_temp.cf_afirmar(r#>>'{erro,codigo}' = 'conflito_versao', 'segunda reversão recusada: ' || r::text);
   -- O valor voltou ao que a1 gravou: a Administradora (sem vínculo) desfaz a1 e restaura o vazio.
   r := pg_temp.cf_pedir('A', caso, 'desfazer', jsonb_build_object('id',gen_random_uuid(),'comando_id',gen_random_uuid(),
     'alteracao_id',a1,'valor',pg_temp.cf_env('QQ'),'valor_novo',pg_temp.cf_env('QQ'),'valor_anterior',pg_temp.cf_env('Q0FE')));
-  perform pg_temp.cf_afirmar(r#>>'{erro,codigo}' = 'conflito_versao', 'vazio antes exige vazio restaurado: ' || r);
+  perform pg_temp.cf_afirmar(r#>>'{erro,codigo}' = 'conflito_versao', 'vazio antes exige vazio restaurado: ' || r::text);
   r := pg_temp.cf_pedir('A', caso, 'desfazer', jsonb_build_object('id',gen_random_uuid(),'comando_id',gen_random_uuid(),
     'alteracao_id',a1,'valor',null,'valor_novo',null,'valor_anterior',pg_temp.cf_env('Q0FE')));
   perform pg_temp.cf_afirmar(r ? 'itens' and exists (select 1 from cadastro.paciente where id=caso and versao=5
-    and nome_preferencia_cifrado is null), 'Administradora desfaz e restaura o vazio: ' || r);
+    and nome_preferencia_cifrado is null), 'Administradora desfaz e restaura o vazio: ' || r::text);
   r := pg_temp.cf_pedir('M', caso, 'consultar');
   perform pg_temp.cf_afirmar(r#>>'{ultima_alteracao,tipo}' = 'reversao' and r->'nome_preferencia' = 'null'::jsonb,
-    'família vê a restauração da equipe: ' || r);
+    'família vê a restauração da equipe: ' || r::text);
 
   -- Vínculo revogado: a mesma conta perde a ação.
   update cadastro.acesso_paciente a set revogada_em = clock_timestamp(),
@@ -260,7 +260,7 @@ begin
     from tf_ator t
     where t.id = a.usuario_id and t.rotulo = 'M2' and a.paciente_id = caso;
   r := pg_temp.cf_pedir('M2', caso, 'consultar');
-  perform pg_temp.cf_afirmar(r#>>'{erro,codigo}' = 'sem_permissao', 'vínculo revogado: ' || r);
+  perform pg_temp.cf_afirmar(r#>>'{erro,codigo}' = 'sem_permissao', 'vínculo revogado: ' || r::text);
 
   -- Limite de 10 alterações por conta em 24 h (a família já fez 1).
   for i in 1..9 loop
@@ -272,7 +272,7 @@ begin
   r := pg_temp.cf_pedir('M', caso, 'alterar', jsonb_build_object('id',gen_random_uuid(),'comando_id',gen_random_uuid(),
     'campo','nome_preferencia','versao_esperada',5,'valor',pg_temp.cf_env('QQ'),'valor_novo',pg_temp.cf_env('QQ'),
     'valor_anterior',null));
-  perform pg_temp.cf_afirmar(r#>>'{erro,codigo}' = 'limite_excedido', 'limite diário: ' || r);
+  perform pg_temp.cf_afirmar(r#>>'{erro,codigo}' = 'limite_excedido', 'limite diário: ' || r::text);
 
   -- Auditoria: um evento por pedido, sem conteúdo; a alteração aparece pelo ID.
   perform pg_temp.cf_afirmar(exists (select 1 from auditoria.evento where acao='cadastro_familia.alterar'

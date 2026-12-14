@@ -11,6 +11,8 @@
 - `tasks.md` 1.5 (provas escritas).
 - Evidência local (Node 24 da VM, Vitest sob `com-vez-js.sh`): `cadastro-familia.test.ts` 21/21 (AES-GCM local: cadastro e histórico só abrem no próprio domínio; guardas 404/401/403/422 antes de auth, banco e cofre); `aviso-nativo.test.ts` 13/13 (v2 sem o tipo novo e indicador corrigido; só v3 marca); `web/avisos.test.ts` 7/7; `web/cadastro-familia.test.tsx` 4/4; `cifra-autenticada.test.ts` 21/21; encaminhamento 21/21; paridade 2/2 (retrato regenerado: só as quatro entradas novas e o contador). `pnpm run verificar:rapido`: migrations, lint e typecheck verdes; `verificar:ambiente` verde depois do `git add`. `encaminhamento:gerar`: TOML em dia, 44 variáveis `signed` (igual à main).
 
+**CI de `f271b5ee`.** `verificar-banco`: a migration `20261219960000` aplicou sobre o esquema de produção, e a prova `cadastro_familia_producao.sql` parou na primeira asserção por defeito da própria prova (a mensagem `'texto' || r`, com `r` jsonb, virava concatenação jsonb). Corrigido para `r::text`, sem tocar asserção. `verificar-ativacao`: só `web/abertura-antecipada-familia.test.ts` falhou (218 arquivos passaram). O cartão novo lê `GET …/cadastro` ao abrir o Portal: o teste passou a esperar essa leitura da projeção do próprio caso (404, edição desligada) e a conferir que o cartão não aparece desligado. Focal 12/12.
+
 ## Próximo passo
 
 - 1.6: CI remota no PR; revisão independente em Opus.
