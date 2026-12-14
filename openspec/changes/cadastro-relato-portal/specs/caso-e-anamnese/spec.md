@@ -43,3 +43,20 @@ Na fase Inicial, o Portal SHALL oferecer a conferência dos dados já disponíve
 - **THEN** pode ler original, autor, origem Portal, data e versão para revisão clínica, sem receber o rascunho
 - **AND** eventual incorporação é explícita e preserva o original, inclusive o texto que ficar de fora, sob a alçada vigente
 - **AND** outra pessoa ou ex-CM sem alçada é recusado e a auditoria registra a operação sem conteúdo do relato.
+
+#### Scenario: Retenção do rascunho não enviado
+
+- **WHEN** um rascunho ainda não enviado fica 30 dias sem uso pela própria conta (criar, salvar ou consultar) ou o vínculo que o criou é revogado
+- **THEN** a rotina de expurgo do banco SHALL apagá-lo e auditar a exclusão só pelo identificador, sem caso, autor ou conteúdo
+- **AND** o relato enviado (original) e o comprovante da conta permanecem.
+
+#### Scenario: Entrada ou retenção desligadas
+
+- **WHEN** a entrada da 2A está desligada na Edge
+- **THEN** nenhuma interface da 2A aparece no Portal nem na Anamnese, e as rotas respondem 404 antes de autenticação, banco ou cofre
+- **AND** com a entrada ligada e a retenção desligada no banco, consultar, salvar e enviar do rascunho SHALL responder como indisponível, sem gravar, enquanto a leitura clínica do original segue a própria alçada.
+
+#### Scenario: Família com conta gerenciada
+
+- **WHEN** uma família com conta gerenciada (Google Workspace ou interna, perfil família) e vínculo vigente usa o cadastro e relato
+- **THEN** servidor e banco SHALL tratá-la como a família de sessão dedicada, com as mesmas recusas para outro caso, vínculo revogado, conta fora do estado ativo e leitura do original.

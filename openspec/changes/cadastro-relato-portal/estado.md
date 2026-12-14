@@ -1,5 +1,23 @@
 # Estado — cadastro e relato no Portal
 
+## Agora (14/12/2026) — completar para produção
+
+**Onde está.** PR #363, branch `codex/59-2a-cadastro-relato-portal`, sobre `fc4e448a`. Tarefas 3.1–3.3 concluídas no código; 3.4 (CI remota) em andamento. Migration `20261219410000` editada no lugar: não aplicada em ambiente nenhum e **não vai a produção sem decisão do dono**. Entrada (`FFCM_CADASTRO_RELATO_PORTAL_ATIVADO`) e retenção (`ffcm.cadastro_relato_portal.retencao_ativa`) nascem desligadas.
+
+**Decisões vigentes.** Retenção do dono: rascunho apagado após 30 dias sem uso e ao revogar o vínculo; relato enviado fica. Regime de 14/12: sem bancada local (selo, ativação, banco amplo, Chromium); CI remota e revisão independente confirmam. Uma só chave de retenção libera o expurgo e destrava a família (detalhes no `design.md`, seção "Retenção, intertravamento e conta gerenciada").
+
+**O que mudou.** (1) Retenção: `usado_em`, `operacao.expurgar_rascunhos_relato_portal()` com papel próprio e política de DELETE limitada, job pg_cron de hora em hora ativo, auditoria só por ID, nota de reversão; RPC recusa consultar/salvar/enviar da família com a chave desligada. (2) F1: RPC aceita sessão gerenciada de perfil família (`coalesce` dedicada → gerenciada). (3) C3: sondagem `GET /api/anamnese/relatos-portal/disponibilidade` antes de montar a 2A no Portal e no painel do CM, sob o curinga existente. (4) Snapshot de paridade de autenticação regenerado com as três rotas da 2A (ausentes desde antes desta rodada). (5) Suíte SQL de produção, catálogo, rollback, concorrência e fixture HTTP ajustadas; a suíte baixa a imagem se faltar (CI).
+
+**Evidências locais (executadas).** `pnpm run verificar:rapido` (migrations, ambiente, lint, typecheck) verde. Vitest focal sob semáforo: 4 arquivos da 2A 46/46; encaminhamento/agregadora/paridade 11 arquivos verdes após o snapshot. `pnpm run encaminhamento:gerar`: TOML em dia (nenhum rewrite novo; 43 variáveis `signed`). `node --check` e `sh -n` nos roteiros.
+
+**Não executado (bloqueador para ligar, não para o merge desligado).** SQL (`testar-cadastro-relato-portal-producao-local`, marcas CATALOGO, AUTORIZACAO, GERENCIADA, RETENCAO, CONCORRENCIA, ROLLBACK) fica para a CI `verificar-banco`; HTTP (`testar-cadastro-relato-portal-http-local`, nova marca `HTTP_RETENCAO_OK`) e Chromium (branch `codex/59-2a-prova-chromium`, que herda a fixture HTTP) escritos, não executados. F1 não tem prova HTTP com conta gerenciada (Google no GoTrue local); a prova é SQL.
+
+**O que impede ligar a entrada.** Decisão do dono de aplicar a migration; CI verde no SHA final; HTTP e Chromium executados no SHA final (incluindo o Diário depois do #359); revisão independente do delta; ligar a chave de retenção junto com a Edge.
+
+**Próximo passo.** Acompanhar a CI do PR fora de draft; merge da main quando o #348 entrar (conflito em `web/api.ts`), regenerar TOML/paridade e recontar as 43 variáveis.
+
+## Histórico
+
 **Base e despacho:** `8511a4c2`, LittleDev #59/2A. Backend local em `ddde1c0f`, correções A1–A8 em `033e838e`, preparação do ensaio em `585f9b3e` e correção da fixture em `0461a75d`. O despacho `ctx_923d1787d335` partiu de `0461a75d` limpo.
 
 **Bancada da revisão `0461a75d82fe7ef77b6c9cd6309040f1458b9067`.** O despacho `ctx_c0ccd39a7227` executou o runner serial uma vez e saiu 0 em 106 s, com `CATALOGO_OK`, `AUTORIZACAO_OK`, `CONCORRENCIA_OK` e `ROLLBACK_OK`. Os dois clones PostgreSQL 17.12 descartáveis foram removidos. Evidência na Home LittleDev, `francescapp-item-59/2a-ensaio-ctx_c0ccd39a7227/resultado.md`. O ensaio anterior de `585f9b3e` tinha passado apenas o catálogo antes de parar por ambiguidade na fixture.

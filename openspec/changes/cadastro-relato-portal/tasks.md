@@ -20,3 +20,10 @@
 - [ ] 2.2 Conectar a leitura do original no painel da Anamnese em conjunto com a 3B. Provar original, autor, origem e data pelo CM, preservação do original cifrado e negativa para outro profissional, ex-CM e Anamnese indisponível. Preservar contratos e alçadas do link público e do Diário.
 - [ ] 2.3 Rodar em janela a prova de banco e a jornada conectada. Testar outro caso, outra conta vinculada ao mesmo caso com rascunho independente, revogação entre etapas, revogação antes da repetição idempotente, acesso direto e ausência de dados claros em tabela, trilha e respostas indevidas. Conferir teclado, foco, estados e celular. A prova usa exclusivamente contas e textos [TESTE].
 - [ ] 2.4 Registrar resultados e limitações no estado e obter revisão independente de padrões e especificação sobre o diff conectado antes da ativação. Ampliar a cobertura só pelos impactos encontrados. Manter o ciclo de vida em produção como decisão pendente.
+
+## 3. Completar para produção (decisões do dono de 14/12/2026)
+
+- [x] 3.1 Retenção do rascunho (C1/F3): último uso, expurgo mínimo com papel próprio, job do pg_cron ativo e chave `ffcm.cadastro_relato_portal.retencao_ativa` desligada; a mesma chave trava consultar/salvar/enviar da família. Auditoria só por ID. Provas SQL escritas (`CADASTRO_RELATO_PORTAL_RETENCAO_OK`, catálogo e rollback ampliados) para a CI.
+- [x] 3.2 Família com conta gerenciada (F1): a RPC aceita a sessão gerenciada com perfil família além da dedicada. Prova SQL `CADASTRO_RELATO_PORTAL_GERENCIADA_OK` (positivo, outro caso, AMR trocado, estado não ativo, retenção desligada, revogação, vínculo novo).
+- [x] 3.3 Interface desligada (C3): sondagem de disponibilidade antes de montar a 2A no Portal e no painel do CM. Vitest focal da sondagem (Edge e cliente).
+- [ ] 3.4 Confirmação: CI remota (`verificar-ativacao`, `verificar-banco` com o ensaio sobre produção) verde no SHA final; HTTP e Chromium conectados escritos, não executados (decisão do dono de 14/12: sem bancada local). A migration só vai a produção por decisão do dono; a entrada e a retenção nascem desligadas.
