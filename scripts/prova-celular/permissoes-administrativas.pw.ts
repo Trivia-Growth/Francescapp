@@ -232,8 +232,10 @@ test('Dar acesso não cria a conta ao cancelar e só envia uma criação depois 
   await page.getByRole('radio', { name: /^Google da empresa/ }).check();
   await continuar.click();
   await page.getByRole('textbox', { name: /Por que/ }).fill('Acompanhamento fictício.');
-  if (capturas)
+  if (capturas) {
+    await page.evaluate(() => window.scrollTo(0, 0));
     await page.screenshot({ path: join(capturas, 'dar-acesso-revisao-390.png'), fullPage: true });
+  }
   const dar = page.getByRole('button', { name: 'Dar acesso', exact: true });
   await dar.focus();
   await dar.press('Enter');

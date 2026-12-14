@@ -277,8 +277,8 @@ export function TelaFinanceiroConcessao({ servico }: { servico: ServicoFinanceir
         <h2 className="m-0 font-serifada text-pagina font-medium lateral:text-pagina-desktop">
           Quem vê o financeiro
         </h2>
-        <div className="flex flex-wrap items-center gap-2">
-          <p className="m-0 text-texto-suave">
+        <div className="flex max-w-[62ch] items-center gap-1">
+          <p className="m-0 min-w-0 text-texto-suave">
             Escolha quem pode ver o financeiro dos casos em que atua.
           </p>
           <DicaContextual

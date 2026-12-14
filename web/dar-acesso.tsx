@@ -216,7 +216,7 @@ function Passos({ rotulos, atual }: { rotulos: readonly string[]; atual: number 
         >
           <span
             aria-hidden="true"
-            className="inline-flex size-7 shrink-0 items-center justify-center rounded-pilula bg-francescato-oliva font-medium text-francescato-claro"
+            className="inline-flex size-sistema-5 shrink-0 items-center justify-center rounded-pilula bg-francescato-oliva font-medium text-francescato-claro"
           >
             {indice + 1}
           </span>
@@ -1238,8 +1238,8 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
           <h2>{titulo}</h2>
           <p>
             {administracao
-              ? 'Em quatro passos: quem é, o que vai fazer, a quais casos e como entra, e a revisão. Nada é enviado antes da confirmação.'
-              : 'Para alguém da equipe ou da família acompanhar os casos de que você é responsável. Nada é enviado antes da confirmação.'}
+              ? 'Escolha a pessoa, o acesso e como ela vai entrar. Confira tudo antes de confirmar.'
+              : 'Escolha quem da equipe ou da família vai acompanhar um dos seus casos.'}
           </p>
         </div>
       </header>
