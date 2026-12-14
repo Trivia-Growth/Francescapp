@@ -109,7 +109,15 @@ begin
  raise notice 'DR_FASE_6_LEGADO familia_ve_versao=%', public.dr_versao_lida(public.dr_ler(f,sf,caso),legado);
 end $$;
 -- A contagem do release enxerga exatamente o legado da fase 6 (1 registro, com família vinculada).
-\ir ../drafts/contagem_20261219500000_diario_retificacao_audiencia.sql
-\gset dr_
-\echo DR_CONTAGEM restringidos=:dr_restringidos familia=:dr_com_familia_vinculada
+-- Executa o próprio arquivo do release (o mesmo texto que a coordenação roda), lido do disco.
+do $$
+declare c record;
+begin
+ execute 'select * from (' || pg_read_file('/repo/supabase/drafts/contagem_20261219500000_diario_retificacao_audiencia.sql')
+  || E'\n) contagem' into strict c;
+ if c.restringidos <> 1 or c.com_familia_vinculada <> 1 then
+  raise exception 'DR_CONTAGEM_DIVERGENTE restringidos=% familia=%', c.restringidos, c.com_familia_vinculada;
+ end if;
+ raise notice 'DR_CONTAGEM_RELEASE_OK';
+end $$;
 rollback;

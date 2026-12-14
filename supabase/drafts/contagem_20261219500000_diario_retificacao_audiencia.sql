@@ -6,7 +6,7 @@
 -- `com_familia_vinculada`: dos acima, quantos são de paciente com ao menos um vínculo familiar
 -- vigente (os que de fato aparecem para alguém).
 -- Sem ponto e vírgula final de propósito: a prova local (diario_retificacao_audiencia_producao.sql)
--- o executa com \gset.
+-- executa este mesmo texto como subconsulta.
 with vigente as (
  select distinct on (v.diario_registro_id) v.diario_registro_id, v.versao, v.audiencia
  from cadastro.diario_registro_versao v

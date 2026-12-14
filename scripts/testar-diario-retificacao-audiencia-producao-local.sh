@@ -28,4 +28,4 @@ for marca in DR_CONTRAPROVA_DEFEITO_OK DR_ANTES_OK DR_FASE_1_RESTRINGIR_RECUSADO
 done
 [ "$(printf '%s\n' "$saida" | grep -c DR_CONTRAPROVA_DEFEITO_OK)" = 2 ] || { echo "CONTRAPROVA_APOS_REVERTER_AUSENTE"; exit 1; }
 [ "$(printf '%s\n' "$saida" | grep -c DR_FASE_5_LEITURAS_OK)" = 2 ] || { echo "PROVA_APOS_REAPLICAR_AUSENTE"; exit 1; }
-[ "$(printf '%s\n' "$saida" | grep -c 'DR_CONTAGEM restringidos=1 familia=1')" = 2 ] || { echo "CONTAGEM_DO_RELEASE_DIVERGENTE"; exit 1; }
+[ "$(printf '%s\n' "$saida" | grep -c DR_CONTAGEM_RELEASE_OK)" = 2 ] || { echo "CONTAGEM_DO_RELEASE_DIVERGENTE"; exit 1; }
