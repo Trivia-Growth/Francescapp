@@ -40,7 +40,7 @@ select oid, proacl from pg_proc where oid in (
 -- O programa roda dentro do contêiner. Usa outra conexão psql em autocommit,
 -- com ON_ERROR_STOP, para que o término da sessão provoque rollback.
 create temporary table crp_resultado_negativo (marca text);
-\copy crp_resultado_negativo from program 'saida=$(psql -X -q -h localhost -d postgres -U postgres -v ON_ERROR_STOP=1 -v VERBOSITY=terse -f /repo/supabase/migrations/20261219410000_cadastro_relato_portal.sql 2>&1); codigo=$?; if test "$codigo" -eq 3 && echo "$saida" | grep -Eq "ERROR:[[:space:]]*MEMBERSHIP_CONCEDENTE_EXISTENTE_SEM_SET$"; then echo MIGRATION_RECUSADA; else echo "$saida" >&2; exit 1; fi'
+\copy crp_resultado_negativo from program 'saida=$(psql -X -q -h localhost -d postgres -U postgres -v ON_ERROR_STOP=1 -v VERBOSITY=terse -f /repo/supabase/migrations/20261219700000_cadastro_relato_portal.sql 2>&1); codigo=$?; if test "$codigo" -eq 3 && echo "$saida" | grep -Eq "ERROR:[[:space:]]*MEMBERSHIP_CONCEDENTE_EXISTENTE_SEM_SET$"; then echo MIGRATION_RECUSADA; else echo "$saida" >&2; exit 1; fi'
 
 do $$
 begin
