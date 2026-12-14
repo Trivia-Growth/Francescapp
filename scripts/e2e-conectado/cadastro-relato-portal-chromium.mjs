@@ -6,6 +6,11 @@ import { caminhoCadastroRelatoPortal } from '../../packages/contracts/src/cadast
 import { uuidSchema } from '../../packages/contracts/src/comum.ts';
 import { caminhoPreAnamnesePublica } from '../../packages/contracts/src/pre-anamnese.ts';
 import {
+  confirmarAbaDaDisputa,
+  criarContexto,
+  trocarSessao,
+} from './cadastro-relato-portal-abas.mjs';
+import {
   atores,
   casos,
   conta,
@@ -24,8 +29,10 @@ const expect = verificar.configure({ timeout: 15_000 });
 assert.ok(evidencias?.startsWith(`${process.cwd()}/test-results/59-2a-chromium.`));
 assert.ok(['fixture', 'desligada', 'ligada'].includes(fase));
 const saida = join(evidencias, `${fase}.jsonl`);
-const marcar = (etapa, resultado, linha) => {
-  appendFileSync(saida, `${JSON.stringify({ fase, etapa, resultado, linha })}\n`, { mode: 0o600 });
+const marcar = (etapa, resultado, linha, observacao) => {
+  appendFileSync(saida, `${JSON.stringify({ fase, etapa, resultado, linha, observacao })}\n`, {
+    mode: 0o600,
+  });
   console.log(`[TESTE] ${etapa} ${resultado}`);
 };
 async function provar(etapa, executar) {
@@ -42,7 +49,7 @@ async function provar(etapa, executar) {
       .map(
         (quadro) =>
           quadro.match(
-            /cadastro-relato-portal-(?:chromium|fixture|resposta-retida)\.mjs:\d+:\d+/,
+            /cadastro-relato-portal-(?:chromium|fixture|resposta-retida|abas)\.mjs:\d+:\d+/,
           )?.[0],
       )
       .find(Boolean);
@@ -68,43 +75,8 @@ const textoDiario = '[TESTE] Evolução compartilhada do Diário.';
 const textoPrivado = '[TESTE] Evolução interna do Diário.';
 const negarClinica = 'Não foi possível abrir o relato com esta referência.';
 
-function gravarSessao({ modo, fluxo, sid }) {
-  sessionStorage.setItem('modo-acesso', modo);
-  sessionStorage.setItem(`fluxo-${modo}`, fluxo);
-  sessionStorage.setItem(`sessao-${modo}`, sid);
-}
-
-async function contexto(navegador, largura, credencial) {
-  const conexao = await navegador.newContext({
-    locale: 'pt-BR',
-    viewport: { width: largura, height: largura === 390 ? 844 : 900 },
-    serviceWorkers: 'block',
-  });
-  // A UI só usa o proxy local de mesma origem. Nenhum trace/HAR/cookie fica em disco.
-  await conexao.route('**/*', (rota) =>
-    new URL(rota.request().url()).origin === origem ? rota.continue() : rota.abort(),
-  );
-  if (credencial) {
-    const { cookies, ...estado } = credencial;
-    await conexao.addCookies(cookies);
-    await conexao.addInitScript(({ modo, fluxo, sid }) => {
-      if (sessionStorage.getItem('modo-acesso')) return;
-      sessionStorage.setItem('modo-acesso', modo);
-      sessionStorage.setItem(`fluxo-${modo}`, fluxo);
-      sessionStorage.setItem(`sessao-${modo}`, sid);
-    }, estado);
-  }
-  conexao.setDefaultTimeout(15_000);
-  return conexao;
-}
-
-async function trocarSessao(conexao, pagina, credencial) {
-  const { cookies, ...estado } = credencial;
-  await conexao.clearCookies();
-  await conexao.addCookies(cookies);
-  await pagina.evaluate(gravarSessao, estado);
-  await pagina.reload({ waitUntil: 'domcontentloaded' });
-}
+const contexto = (navegador, largura, credencial) =>
+  criarContexto(navegador, origem, largura, credencial);
 
 const secao = (pagina, nome) => pagina.locator('summary').filter({ hasText: nome });
 const familiar = (pagina) => secao(pagina, 'Cadastro e relato');
@@ -384,11 +356,28 @@ try {
       await expect(campo(pagina)).toHaveValue(salvoA);
     });
 
-    const tentativa = await cxFamilia.newPage();
+    const cxTentativa = await contexto(navegador, 1440, familiaNova);
+    const tentativa = await cxTentativa.newPage();
+    const confirmarAba = (tela, etapa, abrirFicha) =>
+      confirmarAbaDaDisputa(tela, {
+        origem,
+        idCaso: primeiro.id,
+        titular: usuario(atores.familia),
+        credencial: familiaNova,
+        abrirFicha,
+        abrirRelato: () => familiar(tela).click(),
+        registrar: (resultado, resumo) => marcar(etapa, resultado, undefined, resumo),
+      });
+    await provar('ABAS_DA_DISPUTA_COM_SESSAO_ATUAL', async () => {
+      await confirmarAba(pagina, 'DISPUTA_ABA_PRINCIPAL', async () => {
+        await pagina.reload({ waitUntil: 'domcontentloaded' });
+        await expect(pagina.locator('#ficha-title')).toContainText(primeiro.nome);
+      });
+      await confirmarAba(tentativa, 'DISPUTA_SEGUNDA_ABA', () => navegar(tentativa, primeiro));
+    });
     await provar('CONFLITO_E_PERDA_DA_CONFIRMACAO', async () => {
-      await navegar(tentativa, primeiro);
-      await familiar(tentativa).click();
       await expect(campo(tentativa)).toHaveValue(salvoA);
+      await expect(campo(pagina)).toHaveValue(salvoA);
       await campo(pagina).fill(textoLocal);
       await gravar(tentativa, concorrente);
       await salvar(pagina).click();
@@ -403,7 +392,7 @@ try {
       assert.ok(JSON.stringify((await repetir).postDataJSON()) === JSON.stringify(corpo));
       await expect(pagina.getByText('Rascunho salvo.', { exact: true })).toBeVisible();
     });
-    await tentativa.close();
+    await cxTentativa.close();
 
     let referencia;
     await provar('ENVIO_E_RECIBO_PELA_INTERFACE', async () => {
