@@ -172,6 +172,7 @@ for (const { tela, secao, campo } of telas) {
       // Criar exige conferir a criação pendente; a revisão abre o mesmo formulário direto.
       await painel.getByRole('button', { name: 'Revisar objetivo' }).click();
     }
+    if (tela === 'anamnese') await painel.locator('form details summary').first().click();
     const area = painel.locator('textarea:visible').first();
     await expect(area).toBeVisible();
     await capturar(page, `${tela}-390`, area);

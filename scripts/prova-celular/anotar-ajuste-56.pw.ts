@@ -315,6 +315,7 @@ test('1440 · exporta antes de sair e ainda protege o rascunho da Ficha', async 
   await salvar(page).press('Enter');
   await expect(page.getByText('Anotação salva neste navegador.')).toBeVisible();
 
+  await painel.locator('form details summary').first().click();
   const resposta = painel.getByRole('textbox', { name: 'Resposta' });
   await resposta.fill('Rascunho fictício que ficou na ficha.');
   await conta.press('Enter');

@@ -2,9 +2,11 @@
 
 ## Retomada pelo item 62
 
-O PR [#335](https://github.com/Trivia-Growth/Francescapp/pull/335) está ativo em `be126c4a`. As revisões, o selo e a Qualidade daquele candidato permanecem registrados no PR. A integração local de `8675660b` preservou o SQL e moveu a migration para `20261219300000`, acima da main e dos lotes pendentes conhecidos. O conflito em `web/api.ts` foi resolvido mantendo os imports da Anamnese e da importação. As incorporações posteriores de `b472af09` e `10cc7147` foram sem conflitos. O squash do #355 preservou, junto à importação, os contratos RPC e as regras de cifra do nome da equipe. A assinatura do proxy da Agenda e a ordem da migration seguem as mesmas.
+O PR [#335](https://github.com/Trivia-Growth/Francescapp/pull/335) permanece ativo no HEAD público `879be244`, com selo, ativação, banco amplo, provas Edge e Qualidade 49190236965 sobre `10cc7147`. Os pareceres prévios e a Qualidade do candidato `be126c4a` mantêm sua atribuição. A prova do espelho em `879be244` confirmou a consulta com o interruptor desligado e a falha fechada sem a concessão SET-only do D8 na pilha fictícia.
 
-A prova de bancada do espelho agora também verifica que a Administradora consulta o estado com o interruptor desligado e que a falta da concessão SET-only do D8 provoca indisponibilidade até sua restauração na pilha fictícia. Próximo passo na janela da Home: selo local, ensaio da migration sobre a referência e provas Edge dos dois sentidos com o Google simulado. Publicação, configuração remota e homologação externa aguardam autorização própria.
+O candidato local incorpora `8511a4c2` (Anamnese #347) por merge sem conflitos. A Home reservou `20261219205000` para a Agenda após a máxima aplicada `20261219200000` e antes dos lotes Fotos, Convite, Plano e Aviso de vínculo. A migration renomeada conserva os bytes de `20261219300000`, e o seletor de banco aponta para o novo nome.
+
+Na próxima janela da Home, renovar o selo, provar a nova ordem e a autorização no banco, atualizar as provas afetadas e conferir a Qualidade do merge ref renovado. A publicação e a homologação fictícia autorizadas no item #62 ainda dependem da janela e dos insumos operacionais. A proteção de disponibilidade, os acessos D8 e a configuração de um alvo isolado continuam em planejamento.
 
 ## Evidências registradas durante o desenvolvimento do #335
 
