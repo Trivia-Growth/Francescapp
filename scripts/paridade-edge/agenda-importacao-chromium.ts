@@ -9,6 +9,7 @@ import { sessao } from './tipos.ts';
 
 const conectar = '/api/agenda/google/conectar';
 const callback = '/api/agenda/google/callback';
+const importacao = '/api/agenda/google/importacao';
 const provedor = 'https://accounts.google.com';
 const autorizar = '/o/oauth2/v2/auth';
 const cookieOAuth = '__Host-ffcm-agenda-importacao';
@@ -94,6 +95,17 @@ export async function provarChromium({
 
     let caso: 'destino' | 'state' | 'cookie' | 'pkce' | 'positivo' = 'destino';
     let consentimentos = 0;
+    let etapa = 'sessao-inicial';
+    const http: { etapa: string; caminho: string; status: number }[] = [];
+    let disponivelInicial: boolean | null = null;
+    pagina.on('response', (resposta) => {
+      const url = new URL(resposta.url());
+      if (
+        url.origin === origem &&
+        ['/api/sessao', importacao, conectar, callback].includes(url.pathname)
+      )
+        http.push({ etapa, caminho: url.pathname, status: resposta.status() });
+    });
     await contexto.route('**/*', async (rota) => {
       const pedido = rota.request();
       const url = new URL(pedido.url());
@@ -141,81 +153,125 @@ export async function provarChromium({
     const botao = pagina.getByRole('button', { name: 'Conectar Google Agenda para importar' });
     const trocas = () =>
       stub.chamadas.filter(({ caminho }) => caminho === '/google-oauth/token').length;
-    await abrir();
-    await botao.click();
-    await expect(
-      pagina.getByRole('alert').filter({ hasText: 'Não foi possível concluir' }),
-    ).toBeVisible();
-    assert.equal(consentimentos, 0);
-    assert.equal(trocas(), 0);
+    try {
+      const [respostaSessao, respostaLista] = await Promise.all([
+        pagina.waitForResponse((resposta) => new URL(resposta.url()).pathname === '/api/sessao'),
+        pagina.waitForResponse((resposta) => new URL(resposta.url()).pathname === importacao),
+        abrir(),
+      ]);
+      const resultado = await respostaLista.json().catch(() => null);
+      disponivelInicial = typeof resultado?.disponivel === 'boolean' ? resultado.disponivel : null;
+      console.log(
+        'AGENDA_IMPORTACAO_CHROMIUM_INICIO',
+        JSON.stringify({
+          sessao: respostaSessao.status(),
+          lista: respostaLista.status(),
+          disponivel: disponivelInicial,
+        }),
+      );
+      assert.equal(respostaSessao.status(), 200);
+      assert.equal(respostaLista.status(), 200);
+      assert.equal(disponivelInicial, true);
 
-    for (const negativo of ['state', 'cookie', 'pkce'] as const) {
-      caso = negativo;
+      etapa = 'destino';
+      await botao.click();
+      await expect(
+        pagina.getByRole('alert').filter({ hasText: 'Não foi possível concluir' }),
+      ).toBeVisible();
+      assert.equal(consentimentos, 0);
+      assert.equal(trocas(), 0);
+
+      for (const negativo of ['state', 'cookie', 'pkce'] as const) {
+        caso = negativo;
+        etapa = negativo;
+        const retorno = pagina.waitForResponse(
+          (resposta) => new URL(resposta.url()).pathname === callback,
+        );
+        await botao.click();
+        const res = await retorno;
+        if (negativo === 'pkce') {
+          assert.equal(res.status(), 303);
+          assert.match(res.headers().location ?? '', /agenda-importacao=autorizar-novamente/);
+          assert.equal(trocas(), 1);
+        } else {
+          assert.equal(res.status(), 503);
+          assert.equal(trocas(), 0);
+        }
+        await res.finished();
+        await pagina.waitForURL(
+          negativo === 'pkce' ? `${origem}/#agenda` : `${origem}${callback}?*`,
+        );
+        await abrir();
+      }
+
+      caso = 'positivo';
+      etapa = 'consentimento';
       const retorno = pagina.waitForResponse(
         (resposta) => new URL(resposta.url()).pathname === callback,
       );
       await botao.click();
-      const res = await retorno;
-      if (negativo === 'pkce') {
-        assert.equal(res.status(), 303);
-        assert.match(res.headers().location ?? '', /agenda-importacao=autorizar-novamente/);
-        assert.equal(trocas(), 1);
-      } else {
-        assert.equal(res.status(), 503);
-        assert.equal(trocas(), 0);
-      }
-      await res.finished();
-      await pagina.waitForURL(negativo === 'pkce' ? `${origem}/#agenda` : `${origem}${callback}?*`);
-      await abrir();
+      const autorizado = await retorno;
+      assert.equal(autorizado.status(), 303);
+      assert.match(autorizado.headers().location ?? '', /agenda-importacao=conectada/);
+      assert.equal(trocas(), 2);
+      assert.equal(consentimentos, 4);
+      etapa = 'importacao';
+      const previa = pagina.getByRole('button', { name: 'Ver eventos do Google Agenda' });
+      await expect(previa).toBeVisible();
+      assert.ok(!(await contexto.cookies(origem)).some(({ name }) => name === cookieOAuth));
+      await previa.click();
+      const listaPrevia = pagina.getByRole('list', { name: 'Prévia de eventos' });
+      await expect(listaPrevia).toContainText(evento.summary);
+      await pagina.getByRole('button', { name: `Importar ${evento.summary}`, exact: true }).click();
+      await expect(
+        pagina.getByRole('button', { name: `Remover ${evento.summary} da Agenda privada` }),
+      ).toBeVisible();
+      await expect(listaPrevia).toContainText(outroEvento.summary);
+      assert.ok(
+        stub.chamadas.some(
+          ({ caminho, metodo }) =>
+            caminho === '/google-apis/calendar/v3/calendars/primary/events' && metodo === 'GET',
+        ),
+      );
+      assert.ok(
+        stub.chamadas
+          .filter(({ caminho }) => caminho.includes('/calendars/'))
+          .every(({ metodo }) => metodo === 'GET'),
+      );
+
+      etapa = 'troca-de-sessao';
+      await contexto.addCookies(cookies(outro.cookies));
+      await pagina.evaluate(
+        ({ fluxo, id }) => {
+          sessionStorage.setItem('fluxo-google', fluxo);
+          sessionStorage.setItem('sessao-google', id);
+        },
+        { fluxo: fluxoOutro, id: sessao(4) },
+      );
+      await pagina.reload();
+      await expect(botao).toBeVisible();
+      await expect(listaPrevia).toHaveCount(0);
+      await expect(pagina.getByText(evento.summary, { exact: true })).toHaveCount(0);
+      await expect(pagina.getByText(outroEvento.summary, { exact: true })).toHaveCount(0);
+      console.log('AGENDA_IMPORTACAO_CHROMIUM_HTTPS_OAUTH_E_TROCA_DE_SESSAO_OK');
+    } catch (erro) {
+      const url = new URL(pagina.url());
+      const tituloAgenda = pagina.getByRole('heading', { name: 'Agenda', exact: true });
+      console.error(
+        'AGENDA_IMPORTACAO_CHROMIUM_FALHOU',
+        JSON.stringify({
+          etapa,
+          tipo: erro instanceof Error ? erro.name : 'Erro',
+          origemLocal: url.origin === origem,
+          rotaAgenda: url.hash === '#agenda',
+          tituloAgendaVisivel: await tituloAgenda.isVisible().catch(() => false),
+          botaoVisivel: await botao.isVisible().catch(() => false),
+          disponivelInicial,
+          http,
+        }),
+      );
+      throw new Error(`Prova Chromium interrompida na etapa ${etapa}.`);
     }
-
-    caso = 'positivo';
-    const retorno = pagina.waitForResponse(
-      (resposta) => new URL(resposta.url()).pathname === callback,
-    );
-    await botao.click();
-    const autorizado = await retorno;
-    assert.equal(autorizado.status(), 303);
-    assert.match(autorizado.headers().location ?? '', /agenda-importacao=conectada/);
-    assert.equal(trocas(), 2);
-    assert.equal(consentimentos, 4);
-    const previa = pagina.getByRole('button', { name: 'Ver eventos do Google Agenda' });
-    await expect(previa).toBeVisible();
-    assert.ok(!(await contexto.cookies(origem)).some(({ name }) => name === cookieOAuth));
-    await previa.click();
-    const listaPrevia = pagina.getByRole('list', { name: 'Prévia de eventos' });
-    await expect(listaPrevia).toContainText(evento.summary);
-    await pagina.getByRole('button', { name: `Importar ${evento.summary}`, exact: true }).click();
-    await expect(
-      pagina.getByRole('button', { name: `Remover ${evento.summary} da Agenda privada` }),
-    ).toBeVisible();
-    await expect(listaPrevia).toContainText(outroEvento.summary);
-    assert.ok(
-      stub.chamadas.some(
-        ({ caminho, metodo }) =>
-          caminho === '/google-apis/calendar/v3/calendars/primary/events' && metodo === 'GET',
-      ),
-    );
-    assert.ok(
-      stub.chamadas
-        .filter(({ caminho }) => caminho.includes('/calendars/'))
-        .every(({ metodo }) => metodo === 'GET'),
-    );
-
-    await contexto.addCookies(cookies(outro.cookies));
-    await pagina.evaluate(
-      ({ fluxo, id }) => {
-        sessionStorage.setItem('fluxo-google', fluxo);
-        sessionStorage.setItem('sessao-google', id);
-      },
-      { fluxo: fluxoOutro, id: sessao(4) },
-    );
-    await pagina.reload();
-    await expect(botao).toBeVisible();
-    await expect(listaPrevia).toHaveCount(0);
-    await expect(pagina.getByText(evento.summary, { exact: true })).toHaveCount(0);
-    await expect(pagina.getByText(outroEvento.summary, { exact: true })).toHaveCount(0);
-    console.log('AGENDA_IMPORTACAO_CHROMIUM_HTTPS_OAUTH_E_TROCA_DE_SESSAO_OK');
   } finally {
     clearTimeout(prazo);
     try {

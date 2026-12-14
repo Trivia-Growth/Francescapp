@@ -117,6 +117,7 @@ try {
     [
       'servir',
       'agenda-google',
+      ...(modo === 'chromium' ? ['FFCM_AUTH_ATIVADO=true'] : []),
       ...Object.entries(ajustesD8).map(([nome, valor]) => `${nome}=${valor}`),
     ],
     { stdio: 'ignore' },

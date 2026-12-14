@@ -16,6 +16,8 @@ A correção sobre `556327f3` liga a fixture de loopback ao slot efetivo do runn
 
 Após a releitura de `959fa7c9`, o runner corrigiu a expectativa do POST pessoal da Administradora para 403, com zero chamadas ao dublê. As duas provas estão preparadas nos modos `edge` e `chromium`. O modo Edge instrumenta a conexão apenas no processo de teste para sincronizar as leituras em PostgreSQL. O modo Chromium preserva o fluxo normal de validação OAuth e usa destino simulado. Sintaxe shell/Node, lint focal, importação inerte dos módulos, typecheck focal e OpenSpec estrito passaram. Esta rodada deixa execução conectada, banco, build e navegador para repasses separados.
 
+A prova Edge em `4f964d45` passou com seis marcadores, incluindo SET-only e revalidação da lista. A primeira prova Chromium no mesmo SHA parou antes da conexão. A rota Auth exige `FFCM_AUTH_ATIVADO=true` para consultar a sessão e o runner não passava essa flag à agregadora. A correção habilita Auth apenas na fixture Chromium e registra os status iniciais e a disponibilidade como número e booleano, sem conteúdo autenticado. A repetição conectada ainda precisa confirmar o percurso completo.
+
 ## Evidências registradas durante o desenvolvimento do #335
 
 Base `fface68b7017`, worktree exclusiva `/home/lucas/worktrees/importacao-agenda-pessoal` na VM e PR [#335](https://github.com/Trivia-Growth/Francescapp/pull/335) em draft. Item 42 e1737/e1798/e1806 fecha titular exclusivo, calendário pessoal primário e ausência de caso. Escopo OAuth de leitura dos eventos de calendários próprios, com consulta fixa ao primário e cadastro futuro de cliente OAuth próprio.
