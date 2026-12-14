@@ -152,14 +152,18 @@ $antes$   perform 1 where false;$antes$,
 $depois$   -- 14/12/2026 (D1): a Administradora ativa também cria e edita (ponto único).
    perform 1 where cadastro.alcance_edicao_caso(ator, paciente) is not null;$depois$);
 
-drop policy tarefa_insert_so_profissional on cadastro.tarefa_cuidado;
-drop policy tarefa_versao_insert_so_profissional on cadastro.tarefa_cuidado_versao;
-create policy tarefa_insert_equipe on cadastro.tarefa_cuidado as restrictive for insert
-  to ffcmapp_tarefa_owner with check (exists (select 1 from public.usuario u
+-- As travas restritivas do #300 continuam (mesmos nomes, ainda RESTRICTIVE); só a expressão passa
+-- a admitir também a Administradora ativa. Família e Financeiro seguem barrados no RLS.
+alter policy tarefa_insert_so_profissional on cadastro.tarefa_cuidado
+  with check (exists (select 1 from public.usuario u
     where u.id = (select auth_privado.uid()) and u.ativo and u.perfil in ('profissional', 'administrador')));
-create policy tarefa_versao_insert_equipe on cadastro.tarefa_cuidado_versao as restrictive for insert
-  to ffcmapp_tarefa_owner with check (exists (select 1 from public.usuario u
+alter policy tarefa_versao_insert_so_profissional on cadastro.tarefa_cuidado_versao
+  with check (exists (select 1 from public.usuario u
     where u.id = (select auth_privado.uid()) and u.ativo and u.perfil in ('profissional', 'administrador')));
+comment on policy tarefa_insert_so_profissional on cadastro.tarefa_cuidado is
+  'Restritiva: só profissional ou Administradora ativa grava tarefa (D1, 14/12/2026).';
+comment on policy tarefa_versao_insert_so_profissional on cadastro.tarefa_cuidado_versao is
+  'Restritiva: só profissional ou Administradora ativa grava versão de tarefa (D1, 14/12/2026).';
 
 -- A reserva da barreira de tarefa precede a gravação.
 select pg_temp.remendar('operacao.tarefa_barreira_composicao_privada(jsonb)',

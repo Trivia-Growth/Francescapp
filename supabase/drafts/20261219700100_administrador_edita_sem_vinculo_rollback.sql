@@ -1,7 +1,7 @@
 -- Rollback de 20261219700100_administrador_edita_sem_vinculo.sql. Rascunho: não é migration, não
 -- roda sozinho e só deve ser aplicado com autorização explícita do solicitante (termina em
 -- `rollback`; trocar por `commit` só com essa autorização). Devolve cada gate ao corpo anterior
--- (âncoras invertidas, na ordem inversa), recria as policies restritivas de tarefa só para
+-- (âncoras invertidas, na ordem inversa), devolve as policies restritivas de tarefa só ao
 -- profissional, remove as policies permissivas novas e o ponto único `cadastro.alcance_edicao_caso`.
 -- Dados gravados pela Administradora no período (anamnese, tarefas, relatórios, revisões, links)
 -- ficam: são registros versionados e auditados, não se apagam.
@@ -143,14 +143,14 @@ drop policy j9_revisao_gravacao_gestao on cadastro.revisao_plano;
 drop policy contato_paciente_gestao on cadastro.paciente;
 drop policy conversao_paciente_lock_gestao on cadastro.paciente;
 drop policy conversao_paciente_gestao on cadastro.paciente;
-drop policy tarefa_versao_insert_equipe on cadastro.tarefa_cuidado_versao;
-drop policy tarefa_insert_equipe on cadastro.tarefa_cuidado;
-create policy tarefa_insert_so_profissional on cadastro.tarefa_cuidado as restrictive for insert
-  to ffcmapp_tarefa_owner with check (exists (select 1 from public.usuario u
+alter policy tarefa_insert_so_profissional on cadastro.tarefa_cuidado
+  with check (exists (select 1 from public.usuario u
     where u.id = (select auth_privado.uid()) and u.ativo and u.perfil = 'profissional'));
-create policy tarefa_versao_insert_so_profissional on cadastro.tarefa_cuidado_versao as restrictive for insert
-  to ffcmapp_tarefa_owner with check (exists (select 1 from public.usuario u
+alter policy tarefa_versao_insert_so_profissional on cadastro.tarefa_cuidado_versao
+  with check (exists (select 1 from public.usuario u
     where u.id = (select auth_privado.uid()) and u.ativo and u.perfil = 'profissional'));
+comment on policy tarefa_insert_so_profissional on cadastro.tarefa_cuidado is null;
+comment on policy tarefa_versao_insert_so_profissional on cadastro.tarefa_cuidado_versao is null;
 
 -- Os grants de `cadastro.gere_caso` concedidos pela migration ficam: vários donos já o tinham
 -- antes, e removê-los quebraria gates anteriores. O ponto único novo sai com a função.
