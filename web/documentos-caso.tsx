@@ -415,7 +415,9 @@ function EditorDocumentoCaso({
   };
 
   const aoEnviarFormulario = (formulario: HTMLFormElement) => {
-    if (ocupada) return;
+    // A resposta da equipe sempre traz o identificador do arquivo; só a da família o omite.
+    const driveFileId = documento.drive_file_id;
+    if (ocupada || driveFileId === undefined) return;
     flushSync(() => definirBloqueado(true));
     alteracaoPendente(true);
     pendenteRef.current ??= {
@@ -437,7 +439,7 @@ function EditorDocumentoCaso({
       },
       conteudo: {
         nome_visivel: documento.nome_visivel,
-        drive_file_id: documento.drive_file_id,
+        drive_file_id: driveFileId,
         ...(documento.descricao === undefined ? {} : { descricao: documento.descricao }),
       },
     };
