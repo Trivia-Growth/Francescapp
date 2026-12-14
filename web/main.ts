@@ -15,6 +15,7 @@ import {
 } from './cadastro-guiado.js';
 import type { EncerrarTurnoDoHoje } from './hoje-profissional.js';
 import { assinaturaTelaLista, chaveTelaLista } from './tela-lista-chave.js';
+import { mostraRelatosPortal } from './relatos-portal-acesso.js';
 import type { AcessoPortalFamilia } from './portal-familia.js';
 import { RevisaoPlanoAssincrona } from './revisao-plano-assincrona.js';
 import { LembretesRelatorioAssincronos } from './relatorio-mensal-assincrona.js';
@@ -2822,7 +2823,8 @@ function secoesDaFicha(
         disponibilidade.catch(() => undefined);
         // C3: o painel do relato do Portal só monta com a entrada da 2A ligada. Nunca rejeita.
         const relatoDisponivel =
-          podeConduzirCadastro && !modoCadastro
+          // 2B (D2B-3): o case manager e a Administradora veem os relatos do Portal.
+          mostraRelatosPortal(atual.usuario) && !modoCadastro
             ? api.disponibilidadeRelatoPortal(AbortSignal.timeout(5000))
             : Promise.resolve(false);
         const { TelaAnamnese } = await import('./anamnese.js');
@@ -2859,17 +2861,19 @@ function secoesDaFicha(
           roteiroSugerido: disponibilidade.then(({ roteiro = [] }) => roteiro).catch(() => []),
         });
         if (!(await relatoDisponivel)) return anamnese;
-        const { PainelRelatoPortal } = await import('./painel-pre-anamnese.js');
-        return createElement(
-          Fragment,
-          null,
-          createElement(PainelRelatoPortal, {
-            key: JSON.stringify([assinaturaSessao(atual), paciente.id]),
-            ler: (id, sinal) => api.lerOriginalRelatoPortal(paciente.id, id, sinal),
-            acessoPerdido,
-          }),
+        // 2B: lista os relatos do Portal e os incorpora; a chave descarta tudo na troca de
+        // sessão ou de caso.
+        const { AnamneseComRelatosPortal } = await import('./relatos-portal-cm.js');
+        return createElement(AnamneseComRelatosPortal, {
+          key: JSON.stringify([assinaturaSessao(atual), paciente.id]),
+          servico: {
+            listar: (sinal) => api.listarRelatosPortal(paciente.id, sinal),
+            ler: (id, sinal) => api.lerRelatoParaIncorporar(paciente.id, id, sinal),
+            incorporar: (id, sinal) => api.incorporarRelatoPortal(paciente.id, id, sinal),
+          },
+          acessoPerdido,
           anamnese,
-        );
+        });
       },
     },
     {

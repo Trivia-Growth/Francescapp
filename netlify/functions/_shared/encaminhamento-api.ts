@@ -1,7 +1,9 @@
 import {
   caminhoCadastroRelatoPortal,
   caminhoDisponibilidadeRelatoPortal,
+  caminhoIncorporacaoRelatoPortal,
   caminhoOriginalRelatoPortal,
+  caminhoRelatosPortalCm,
 } from '../../../packages/contracts/src/cadastro-relato-portal.ts';
 import { caminhoAvisosAparelho } from '../../../packages/contracts/src/avisos-aparelho.ts';
 import {
@@ -74,6 +76,7 @@ export const dominiosExclusivosDaApi: readonly string[] = [
   'busca',
   'cadastro-familia',
   'cadastro-relato-portal',
+  'relato-portal-cm',
   'complexidade-caso',
   'compromissos',
   'contatos-coordenacao',
@@ -528,6 +531,9 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
   { padrao: caminhoCadastroFamilia, funcao: 'cadastro-familia', destino: 'api' },
   { padrao: caminhoAlteracoesCadastroFamilia, funcao: 'cadastro-familia', destino: 'api' },
   { padrao: caminhoOriginalRelatoPortal, funcao: 'cadastro-relato-portal', destino: 'api' },
+  // 2B (jornada #59): o CM lista, lê e incorpora relatos do Portal à Anamnese.
+  { padrao: caminhoRelatosPortalCm, funcao: 'relato-portal-cm', destino: 'api' },
+  { padrao: caminhoIncorporacaoRelatoPortal, funcao: 'relato-portal-cm', destino: 'api' },
   {
     padrao: caminhoDisponibilidadeRelatoPortal,
     funcao: 'cadastro-relato-portal',
