@@ -41,3 +41,30 @@ Na fase Inicial, a interface SHALL oferecer os oito papéis tipográficos docume
 - **THEN** os itens apresentam no mínimo 44 px em tela estreita ou com ponteiro grosseiro
 - **AND** em tela a partir de 64 rem com ponteiro fino, o menu global e o índice amplo usam respectivamente 40 e 34 px
 - **AND** peso, filete e fundo distinguem o destino ativo, e o foco de teclado permanece visível
+
+### Requirement: Confirmação e gravação de permissões administrativas
+
+Na fase Inicial, as telas administrativas SHALL apresentar o nome cadastrado acima do e-mail quando ambos estiverem disponíveis. Na ausência do nome, a interface SHALL usar a identificação existente. Alterações de permissões administrativas SHALL preservar as verificações de sessão, autorização e versão dos serviços existentes.
+
+#### Scenario: Visualizar e confirmar uma alteração séria
+
+- **WHEN** a pessoa aciona a chave de acesso ao financeiro, de aprovação de plano de crise ou de aprovação de objetivos
+- **THEN** um diálogo descreve quem receberá ou perderá a permissão e conserva o foco dentro dele
+- **AND** cancelar ou pressionar Esc retorna o foco ao controle sem enviar alteração
+- **AND** aceitar atualiza a chave enquanto envia uma gravação e anuncia “Salvo” após confirmação do servidor
+
+#### Scenario: Resultado incerto ou alteração recusada
+
+- **WHEN** uma gravação confirmada falha ou tem resposta incerta
+- **THEN** a chave volta ao último valor confirmado e a interface anuncia o motivo da recusa ou, se o resultado é incerto, “Conferindo…” enquanto relê e “Não foi possível confirmar.” enquanto aguarda uma nova consulta
+- **AND** quando a leitura do servidor confirma o valor desejado a região viva anuncia “Salvo” e, quando confirma o anterior, anuncia “Não foi salvo. Tente de novo.”
+- **AND** uma falha de rede conserva a escolha para repetição explícita com a mesma chave e versão da operação
+- **AND** um envio concorrente é bloqueado e confirmações novas, mudanças opostas e pessoas diferentes usam chaves distintas
+
+#### Scenario: Dar ou encerrar acesso
+
+- **WHEN** a pessoa chega à revisão final de Dar acesso ou solicita o encerramento de um acesso da família
+- **THEN** uma confirmação para o pedido atual identifica quem e quais os efeitos antes de escrever e é operável por teclado
+- **AND** só aceita a ação após confirmação e validação dos dados obrigatórios existentes
+- **AND** o encerramento é anunciado e o foco volta à lista quando a linha perde o botão
+- **AND** uma sessão sem autorização continua recebendo a recusa do serviço existente

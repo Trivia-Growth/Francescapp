@@ -161,11 +161,8 @@ function Opcao({
         className="mt-1 h-5 w-5 flex-none accent-sistema-acao"
       />
       <span className="grid gap-1">
-        <span className="text-(length:--texto-3) font-semibold leading-[1.3]">{titulo}</span>
-        <span
-          id={`${id}-texto`}
-          className="text-(length:--texto-2) leading-[1.45] text-texto-suave"
-        >
+        <span className="text-item font-medium">{titulo}</span>
+        <span id={`${id}-texto`} className="text-corpo leading-[1.45] text-texto-suave">
           {texto}
         </span>
       </span>
@@ -192,13 +189,10 @@ function GrupoOpcoes({
       aria-describedby={erro ? `${id}-erro` : undefined}
       className="m-0 grid min-w-0 gap-3 border-0 p-0"
     >
-      <legend className="mb-2 p-0 text-(length:--texto-3) font-semibold">{legenda}</legend>
+      <legend className="mb-2 p-0 text-item font-medium">{legenda}</legend>
       {children}
       {erro ? (
-        <p
-          id={`${id}-erro`}
-          className="m-0 text-(length:--texto-2) font-semibold text-sistema-erro"
-        >
+        <p id={`${id}-erro`} className="m-0 text-corpo font-medium text-sistema-erro">
           {erro}
         </p>
       ) : null}
@@ -218,9 +212,12 @@ function Passos({ rotulos, atual }: { rotulos: readonly string[]; atual: number 
           key={rotulo}
           aria-current={indice === atual ? 'step' : undefined}
           data-feito={indice < atual || undefined}
-          className="flex min-h-[44px] items-center gap-2 rounded-full border border-sistema-contorno px-3 text-(length:--texto-2) aria-[current=step]:border-sistema-acao aria-[current=step]:bg-sistema-acao aria-[current=step]:text-sistema-superficie data-[feito]:text-texto-suave"
+          className="flex min-h-alvo-toque items-center gap-2 rounded-campo border border-borda bg-superficie-2 px-3 text-meta aria-[current=step]:border-sistema-acao aria-[current=step]:bg-superficie aria-[current=step]:font-medium data-[feito]:text-texto-suave"
         >
-          <span aria-hidden="true" className="font-semibold">
+          <span
+            aria-hidden="true"
+            className="inline-flex size-sistema-5 shrink-0 items-center justify-center rounded-pilula bg-francescato-oliva font-medium text-francescato-claro"
+          >
             {indice + 1}
           </span>
           <span>
@@ -262,12 +259,12 @@ function ListaPassos({ passos }: { passos: readonly PassoExecutado[] }) {
           >
             <Icone size={20} aria-hidden="true" className="mt-[2px] flex-none" />
             <span className="grid gap-1">
-              <span className="text-(length:--texto-2)">
+              <span className="text-corpo">
                 {passo.rotulo}{' '}
-                <span className="font-semibold">— {TEXTO_SITUACAO[passo.situacao]}</span>
+                <span className="font-medium">— {TEXTO_SITUACAO[passo.situacao]}</span>
               </span>
               {passo.detalhe ? (
-                <span className="text-(length:--texto-2) text-texto-suave">{passo.detalhe}</span>
+                <span className="text-corpo text-texto-suave">{passo.detalhe}</span>
               ) : null}
             </span>
           </li>
@@ -340,8 +337,8 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
   const embutido = props.modo === 'case_manager' && props.embutido === true;
   const base = useId().replace(/:/g, '');
   const ROTULOS = administracao
-    ? ['Quem é', 'O que vai fazer', 'Casos e entrada', 'Revisar e confirmar']
-    : ['Quem é', 'Casos', 'Revisar e confirmar'];
+    ? ['Quem é', 'O que vai fazer', 'Casos e entrada', 'Revisar']
+    : ['Quem é', 'Casos', 'Revisar'];
 
   /* A identidade da montagem: troca de conta sem recarregar invalida tudo daqui. */
   const identidadeRef = useRef<Identidade | null>(null);
@@ -361,6 +358,7 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
   const [status, definirStatus] = useState('');
   const [ocupado, definirOcupado] = useState(false);
   const ocupadoRef = useRef(false);
+  const confirmacaoEmCurso = useRef(false);
   const avisarOcupacao = props.modo === 'case_manager' ? props.aoMudarOcupacao : undefined;
   const ocupar = useCallback(
     (valor: boolean) => {
@@ -658,7 +656,7 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
   }
 
   async function confirmarEnvio() {
-    if (ocupadoRef.current || !mesmaSessao()) return;
+    if (ocupadoRef.current || confirmacaoEmCurso.current || !mesmaSessao()) return;
     const motivoLimpo = motivo.trim();
     if (
       recusar(
@@ -671,6 +669,25 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
       return;
     const plano = montarPlano();
     if (!plano) return;
+    const sinal = controlador.current?.signal;
+    confirmacaoEmCurso.current = true;
+    try {
+      const pessoa = plano.tipo === 'nova' ? plano.nome : plano.rotulo;
+      const confirmarAcesso = await confirmar(
+        {
+          titulo: `Dar acesso a ${pessoa}?`,
+          detalhe: passosDoPlano(plano)
+            .map(({ rotulo }) => `${rotulo}.`)
+            .join(' '),
+          acao: 'Confirmar acesso',
+          cancelar: 'Voltar à revisão',
+        },
+        sinal,
+      );
+      if (!confirmarAcesso || sinal?.aborted || !mesmaSessao()) return;
+    } finally {
+      confirmacaoEmCurso.current = false;
+    }
     // A senha sai do estado ANTES de a chamada partir; o plano a leva só até o envio.
     flushSync(() => {
       definirSenha('');
@@ -785,7 +802,7 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
         </Superficie>
         {frases.length ? (
           <Superficie titulo="O que a pessoa recebe">
-            <div className="grid max-w-[68ch] gap-3 text-(length:--texto-2) leading-[1.5]">
+            <div className="grid max-w-[68ch] gap-3 text-corpo leading-[1.5]">
               {frases.map((frase) => (
                 <p key={frase} className="m-0">
                   {frase}
@@ -822,13 +839,13 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
   const seletorCasos = (
     <GrupoOpcoes legenda="A quais casos?" id={`${base}-casos`} erro={erros.casos}>
       {casos.estado === 'carregando' ? (
-        <output className="text-(length:--texto-2) text-texto-suave">Carregando os casos…</output>
+        <output className="text-corpo text-texto-suave">Carregando os casos…</output>
       ) : casos.estado === 'erro' ? (
-        <p role="alert" className="m-0 text-(length:--texto-2)">
+        <p role="alert" className="m-0 text-corpo">
           Não deu para carregar os casos. Volte e continue de novo para tentar outra vez.
         </p>
       ) : casos.itens.length === 0 ? (
-        <p className="m-0 text-(length:--texto-2)">
+        <p className="m-0 text-corpo">
           {administracao
             ? 'Ainda não há casos cadastrados.'
             : 'Você não é responsável por nenhum caso agora.'}
@@ -869,16 +886,14 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
                   }}
                   className="h-5 w-5 flex-none accent-sistema-acao"
                 />
-                <span className="text-(length:--texto-2) leading-[1.4]">{caso.nome}</span>
+                <span className="text-corpo leading-[1.4]">{caso.nome}</span>
               </label>
             ))}
             {casosVisiveis.length === 0 ? (
-              <p className="m-0 text-(length:--texto-2) text-texto-suave">
-                Nenhum caso com esse nome.
-              </p>
+              <p className="m-0 text-corpo text-texto-suave">Nenhum caso com esse nome.</p>
             ) : null}
           </div>
-          <p className="m-0 text-(length:--texto-2) text-texto-suave" aria-live="polite">
+          <p className="m-0 text-corpo text-texto-suave" aria-live="polite">
             {escolhidos.size === 0
               ? 'Nenhum caso escolhido.'
               : `${escolhidos.size} ${escolhidos.size === 1 ? 'caso escolhido' : 'casos escolhidos'}.`}
@@ -924,10 +939,7 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
     );
   } else if (administracao && passo === 1) {
     conteudo = existente ? (
-      <div
-        className="grid max-w-[68ch] gap-3 text-(length:--texto-2)"
-        data-conta-existente={existente.tipo}
-      >
+      <div className="grid max-w-[68ch] gap-3 text-corpo" data-conta-existente={existente.tipo}>
         <p className="m-0">
           <strong>{existente.rotulo}</strong> já tem conta
           {existente.tipo === 'sem_casos'
@@ -965,8 +977,8 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
       <div className="grid gap-6">
         {!existente ? (
           perfil === 'familia' ? (
-            <div className="grid max-w-[68ch] gap-1 text-(length:--texto-2)">
-              <p className="m-0 font-semibold">Como entra: e-mail e senha</p>
+            <div className="grid max-w-[68ch] gap-1 text-corpo">
+              <p className="m-0 font-medium">Como entra: e-mail e senha</p>
               <p className="m-0 text-texto-suave">
                 O Google da empresa serve só para a equipe. Você cria uma senha inicial e a entrega
                 pessoalmente.
@@ -1017,15 +1029,15 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
           </div>
         ) : null}
         {!escolheCasos ? (
-          <p className="m-0 max-w-[68ch] text-(length:--texto-2)">
+          <p className="m-0 max-w-[68ch] text-corpo">
             O Financeiro vê os valores de todos os casos e não é ligado a nenhum: não há casos a
             escolher.
           </p>
         ) : ligaCasosAgora ? (
           seletorCasos
         ) : (
-          <div className="grid max-w-[68ch] gap-1 text-(length:--texto-2)" data-casos-adiados="">
-            <p className="m-0 font-semibold">Os casos ficam para depois</p>
+          <div className="grid max-w-[68ch] gap-1 text-corpo" data-casos-adiados="">
+            <p className="m-0 font-medium">Os casos ficam para depois</p>
             <p className="m-0 text-texto-suave">
               {perfil === 'familia'
                 ? 'A família só pode ser ligada a um caso depois de confirmar o código no primeiro acesso. Quando isso acontecer, abra este assistente de novo com o mesmo e-mail e escolha os casos.'
@@ -1067,12 +1079,10 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
         {quem === 'equipe' ? (
           <div className="max-w-[560px]">
             {equipe.estado === 'carregando' ? (
-              <output className="text-(length:--texto-2) text-texto-suave">
-                Carregando a equipe…
-              </output>
+              <output className="text-corpo text-texto-suave">Carregando a equipe…</output>
             ) : equipe.estado === 'erro' ? (
               <div className="grid justify-items-start gap-2">
-                <p role="alert" className="m-0 text-(length:--texto-2)">
+                <p role="alert" className="m-0 text-corpo">
                   Não deu para carregar a equipe.
                 </p>
                 <Botao peso="secundario" aoAtivar={() => definirTentativaEquipe((n) => n + 1)}>
@@ -1133,17 +1143,24 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
     const entradaTexto = ENTRADAS.find((opcao) => opcao.valor === entrada)?.titulo;
     conteudo = (
       <div className="grid gap-6">
-        <dl className="dar-acesso-resumo m-0 grid max-w-[68ch] gap-3 text-(length:--texto-2)">
+        <dl className="dar-acesso-resumo m-0 grid max-w-[68ch] gap-3 text-corpo">
           <div>
-            <dt className="font-semibold">Pessoa</dt>
+            <dt className="font-medium">Pessoa</dt>
             <dd className="m-0">
-              {planoRevisao?.tipo === 'nova'
-                ? `${planoRevisao.nome} (${planoRevisao.email})`
-                : planoRevisao?.rotulo}
+              {planoRevisao?.tipo === 'nova' ? (
+                <>
+                  <span className="block font-medium">{planoRevisao.nome}</span>
+                  <span className="block wrap-anywhere text-meta text-texto-suave">
+                    {planoRevisao.email}
+                  </span>
+                </>
+              ) : (
+                planoRevisao?.rotulo
+              )}
             </dd>
           </div>
           <div>
-            <dt className="font-semibold">Vai fazer</dt>
+            <dt className="font-medium">Vai fazer</dt>
             <dd className="m-0">
               {planoRevisao?.tipo === 'nova'
                 ? ROTULO_PERFIL[planoRevisao.perfil]
@@ -1154,12 +1171,12 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
           </div>
           {planoRevisao?.tipo === 'nova' ? (
             <div>
-              <dt className="font-semibold">Como entra</dt>
+              <dt className="font-medium">Como entra</dt>
               <dd className="m-0">{entradaTexto}</dd>
             </div>
           ) : null}
           <div>
-            <dt className="font-semibold">Casos</dt>
+            <dt className="font-medium">Casos</dt>
             <dd className="m-0">
               {planoRevisao?.tipo === 'nova' && planoRevisao.perfil === 'financeiro'
                 ? 'Nenhum (o Financeiro não é ligado a casos)'
@@ -1170,8 +1187,8 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
           </div>
         </dl>
         <div className="grid gap-2">
-          <p className="m-0 text-(length:--texto-2) font-semibold">Ao confirmar, o sistema vai:</p>
-          <ol className="m-0 grid gap-1 pl-6 text-(length:--texto-2)">
+          <p className="m-0 text-corpo font-medium">Ações previstas</p>
+          <ol className="m-0 grid gap-1 pl-6 text-corpo">
             {passosPlano.map((item) => (
               <li key={item.id}>{item.rotulo}</li>
             ))}
@@ -1192,10 +1209,7 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
           />
         </div>
         {bloqueioConta ? (
-          <div
-            role="alert"
-            className="grid max-w-[68ch] justify-items-start gap-2 text-(length:--texto-2)"
-          >
+          <div role="alert" className="grid max-w-[68ch] justify-items-start gap-2 text-corpo">
             <p className="m-0">
               {contaBloqueada === 'pendente'
                 ? 'Um cadastro de conta começado antes ainda não foi confirmado pelo servidor. Para não criar a mesma conta duas vezes, a criação espera essa confirmação.'
@@ -1226,8 +1240,8 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
           <h2>{titulo}</h2>
           <p>
             {administracao
-              ? 'Em quatro passos: quem é, o que vai fazer, a quais casos e como entra, e a revisão. Nada é enviado antes da confirmação.'
-              : 'Para alguém da equipe ou da família acompanhar os casos de que você é responsável. Nada é enviado antes da confirmação.'}
+              ? 'Escolha a pessoa, o acesso e como ela vai entrar. Confira tudo antes de confirmar.'
+              : 'Escolha quem da equipe ou da família vai acompanhar um dos seus casos.'}
           </p>
         </div>
       </header>
@@ -1268,7 +1282,7 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
                   marca={ultimo ? 'dar-acesso-confirmar' : 'dar-acesso-continuar'}
                   disabled={ultimo && bloqueioConta}
                 >
-                  {ultimo ? 'Dar acesso' : 'Continuar'}
+                  {ultimo ? 'Continuar para confirmar' : 'Continuar'}
                 </Botao>
               )}
               {props.modo === 'case_manager' && props.aoFechar ? (
@@ -1279,10 +1293,7 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
             </div>
           </fieldset>
         </form>
-        <output
-          className="mt-4 block text-(length:--texto-2) text-texto-suave empty:hidden"
-          aria-live="polite"
-        >
+        <output className="mt-4 block text-corpo text-texto-suave empty:hidden" aria-live="polite">
           {status}
         </output>
       </Superficie>
