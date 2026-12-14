@@ -89,6 +89,11 @@
 
   --espessura-borda: 1px;
   --espessura-filete: 3px;
+  --espessura-filete-menu: 2px;
+  --altura-item-menu-lateral: 40px;
+  --altura-item-indice-amplo: 34px;
+  --tamanho-icone-menu: 18px;
+  --traco-icone-menu: 1.5;
   --espessura-barra-ativa: 4px;
   --espessura-foco: 2px;
   --recuo-foco: 2px;
@@ -160,6 +165,7 @@
   --text-cabecalho-tabela: 0.75rem;
   --text-cabecalho-tabela--line-height: 1rem;
   --text-cabecalho-tabela--font-weight: 500;
+  --text-navegacao-movel: 0.75rem;
   --text-selo: 0.75rem;
   --text-selo--line-height: 1.125rem;
   --text-selo--font-weight: 500;

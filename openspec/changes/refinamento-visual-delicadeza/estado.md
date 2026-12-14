@@ -22,9 +22,11 @@ As fatias 0 e 1 entraram na main pelos PRs #350 (`8c469b75`) e #354 (`b472af09`)
 - 1.4. A régua final passou em 98 cenas, com 49 por largura e oito pares adicionais de menu. Confirmados em Chromium o trilho recolhido, a gaveta móvel, o índice compacto, o foco do título sem contorno e os controles com foco. Desktop com mouse mediu 40 px no menu e 34 px no índice. Toque a 390 e 1024 px e mouse a 390 px mantiveram o mínimo de 44 px.
 - Selos de Equipe em 12 px/500 nos quatro tons, com Conta ativa no desenho base. A V2 preservou o e-mail inteiro a 1440 px após ajustar o recuo entre avatar e texto para acomodar o índice de 232 px. Duas recusas de acesso direto passaram com dublês. `verificar:rapido` validou lint e typecheck. Evidência em `/home/lucas/.orca/bots/devinho/reports/francescapp-revisao-visual-2026-12/execucao/etapa-3`.
 
+- A revisão independente pediu cobertura automática da navegação e ajustes H2–H7. O delta usa a mesma variante de ponteiro para as alturas compactas, mantém 12 px na barra móvel com peso 500 para o destino atual e usa a presença da coleção de Equipe para ocultar a migalha. Cabeçalhos e selos de Acessos seguem a escala, com contorno neutro para revogação e rosa para falhas.
+
 ## Próximo passo
 
-- Obter revisão independente do HEAD do #358 e executar os gates de selo e ativação antes da CI.
+- Rodar as focais da revisão e a nova régua contra a linha de base da fatia 3. Obter a reconferência do HEAD do #358 e rodar selo e ativação antes da CI.
 
 ## Bloqueadores
 
@@ -43,4 +45,4 @@ As fatias 0 e 1 entraram na main pelos PRs #350 (`8c469b75`) e #354 (`b472af09`)
 
 ## Pendente de confirmação do solicitante
 
-- Revisão independente da fatia 3 antes da ativação.
+- Reconferência do delta H1–H7 antes da ativação.

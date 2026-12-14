@@ -241,7 +241,15 @@ No desktop, a lateral de 236 px recolhe a um trilho de 80 px. O trilho apresenta
 em foco ou ao passar o ponteiro. A preferência persiste em `localStorage`, e o controle
 mantém o foco ao recolher e expandir. Abaixo de 1024 px, a barra inferior dá acesso aos
 destinos principais da audiência. **Mais** abre a gaveta, com fechamento por Esc e retorno
-de foco. [Casca](web/estilos/casca.css) · [Navegação](web/navegacao-casca.tsx)
+de foco. A barra inferior usa rótulos de 12 px, em peso 400 nos destinos comuns e 500 no
+destino atual, com fundo e sublinhado. [Casca](web/estilos/casca.css) · [Navegação](web/navegacao-casca.tsx)
+
+A lateral usa itens de 40 px e o índice interno de Administração, de 34 px, somente em
+telas a partir de 64 rem com ponteiro fino. Em tela estreita ou com ponteiro grosseiro,
+os itens têm pelo menos 44 px. O destino atual combina fundo, filete de 2 px e peso 500.
+As migalhas usam separador decorativo `›`. Os títulos de página são em Cormorant 500
+sem filete. Equipe e Acessos usam cabeçalhos de tabela de 13 px em peso 500 e selos base
+de 12 px em peso 500. [Administração](web/estilos/administracao.css)
 
 ## Superfícies
 

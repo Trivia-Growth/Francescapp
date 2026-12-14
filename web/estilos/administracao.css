@@ -26,6 +26,7 @@
 }
 
 .administracao-caminho-parte + .administracao-caminho-parte::before {
+  content: "›";
   content: "›" / "";
   margin-inline-end: var(--spacing-sistema-2);
   color: var(--color-francescato-dourado);
@@ -115,8 +116,8 @@
 
 .administracao-registros-tabela thead th {
   color: var(--color-sistema-texto-secundario);
-  font-size: 0.8125rem;
-  font-weight: 600;
+  font-size: var(--text-meta);
+  font-weight: var(--text-cabecalho-tabela--font-weight);
   letter-spacing: 0.02em;
 }
 
@@ -152,7 +153,7 @@
 .administracao-pessoa-email {
   min-width: 0;
   color: var(--color-francescato-tinta);
-  font-weight: 600;
+  font-weight: var(--text-item--font-weight);
   overflow-wrap: anywhere;
 }
 
@@ -160,13 +161,8 @@
   font-size: 1rem;
 }
 
-.administracao-colecao [data-situacao] {
+.administracao-registros [data-situacao] {
   white-space: nowrap;
-}
-
-.administracao-colecao[data-tela="acessos"] [data-situacao] {
-  font-size: 0.8125rem;
-  font-weight: 600;
 }
 
 .administracao-colecao [data-situacao="pendente"] {
@@ -180,24 +176,17 @@
   white-space: normal;
 }
 
-.administracao-colecao :is([data-situacao="conflito"], [data-situacao="falha_confirmada"]) {
-  white-space: normal;
-}
-
-.administracao-registros [data-situacao="revogada"] {
+.administracao-registros [data-situacao="revogada"],
+.administracao-colecao[data-tela="acessos"]
+  :is([data-situacao="conflito"], [data-situacao="falha_confirmada"]) {
   background: var(--color-sistema-fundo-erro);
   color: var(--color-sistema-erro);
 }
 
-.administracao-colecao[data-tela="acessos"]
-  :is(
-    [data-situacao="revogada"],
-    [data-situacao="revogado"],
-    [data-situacao="conflito"],
-    [data-situacao="falha_confirmada"]
-  ) {
-  background: #f3e3dc;
-  color: #7a3b2a;
+.administracao-colecao[data-tela="acessos"] [data-situacao="revogado"] {
+  border-color: var(--color-sistema-divisor);
+  background: var(--color-sistema-superficie);
+  color: var(--color-sistema-texto-secundario);
 }
 
 /* --- Índice ----------------------------------------------------------------------- */
@@ -234,8 +223,9 @@
   align-items: center;
   min-height: var(--spacing-alvo-toque);
   padding-block: var(--spacing-sistema-1);
-  padding-inline: calc(var(--spacing-sistema-3) - 2px) var(--spacing-sistema-3);
-  border-inline-start: 2px solid transparent;
+  padding-inline: calc(var(--spacing-sistema-3) - var(--espessura-filete-menu))
+    var(--spacing-sistema-3);
+  border-inline-start: var(--espessura-filete-menu) solid transparent;
   border-radius: var(--radius-control);
   color: var(--tinta-2);
   font: 400 var(--text-controle) / var(--text-controle--line-height) var(--font-body);
@@ -243,9 +233,9 @@
   transition: background-color var(--movimento-controle) ease, color var(--movimento-controle) ease;
 }
 
-@media (min-width: 64rem) and (pointer: fine) {
+@variant ponteiro-fino-amplo {
   .administracao-indice[data-modo="amplo"] .administracao-indice-link {
-    min-height: 34px;
+    min-height: var(--altura-item-indice-amplo);
     padding-inline-end: var(--spacing-sistema-1);
   }
 }
@@ -292,8 +282,8 @@
   align-items: center;
   gap: 4px 8px;
   flex-wrap: wrap;
-  min-height: 44px;
-  padding: 10px 44px 10px 16px;
+  min-height: var(--spacing-alvo-toque);
+  padding: 10px var(--spacing-alvo-toque) 10px 16px;
   position: relative;
   border-radius: 12px;
   cursor: pointer;
@@ -312,8 +302,8 @@
   inset-block-start: 50%;
   width: 8px;
   height: 8px;
-  border-right: 1.5px solid var(--color-francescato-oliva);
-  border-bottom: 1.5px solid var(--color-francescato-oliva);
+  border-right: var(--traco-icone-menu) solid var(--color-francescato-oliva);
+  border-bottom: var(--traco-icone-menu) solid var(--color-francescato-oliva);
   transform: translateY(-70%) rotate(45deg);
   transition: transform 160ms ease;
 }
@@ -327,6 +317,7 @@
 }
 
 .administracao-indice-botao-grupo::after {
+  content: " ›";
   content: " ›" / "";
   color: var(--color-francescato-dourado);
 }
@@ -378,9 +369,7 @@
     display: flex;
   }
 
-  .administracao-grade:has(
-      .administracao-indice-link[href="#administracao/equipe"][aria-current="page"]
-    )
+  .administracao-grade:has(#administracao-conteudo .administracao-registros)
     .administracao-caminho {
     display: none;
   }
