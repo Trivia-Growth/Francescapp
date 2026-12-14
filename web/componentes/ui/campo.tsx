@@ -31,7 +31,7 @@ const estiloCampo = cva(
       invalido: { true: 'border-sistema-erro', false: 'border-sistema-contorno' },
       forma: {
         linha: 'min-h-alvo-toque ponteiro-fino-amplo:min-h-(--controle-fino)',
-        area: 'min-h-[120px] supports-[field-sizing:content]:min-h-[84px] supports-[field-sizing:content]:field-sizing-content resize-y',
+        area: 'min-h-[84px] h-[var(--altura-area-texto,auto)] supports-[field-sizing:content]:field-sizing-content resize-y',
       },
     },
     defaultVariants: { forma: 'linha' },
@@ -48,7 +48,7 @@ export function classesCampo(invalido = false, className?: string): string {
   return juntar(estiloCampo({ invalido }), className);
 }
 
-/** A área cresce com o texto quando suportado e mantém espaço para quatro linhas no fallback. */
+/** Estilo das áreas de texto nativas ou ligadas a useAreaTextoCrescente. */
 export function classesAreaTexto(invalido = false, className?: string): string {
   return juntar(estiloCampo({ invalido, forma: 'area' }), className);
 }

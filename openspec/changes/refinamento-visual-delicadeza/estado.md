@@ -12,19 +12,23 @@ As fatias 0 e 1 entraram na main pelos PRs #350 (`8c469b75`) e #354 (`b472af09`)
 - `verificar:pr` gravou o selo em `1c43c6ee` e `verificar:ativacao` terminou com 342 provas Playwright aprovadas e 14 pulos condicionais da suíte. O run `49144325243` ficou verde em `15d9fdd1`. A Administradora fictícia abre Equipe e o Case Manager fictício recebe recusa ao abrir a mesma rota na pilha local.
 - Álbum comparativo e lista computada em `/home/lucas/.orca/bots/devinho/reports/francescapp-revisao-visual-2026-12/execucao/etapa-1`. A régua aguarda as regiões visíveis e tolera dois blocos da Visão do caso que dependem da fonte agregada. Cerca de 54 cenas com dublês medem vazio ou erro. O atlas conectado registra o conteúdo.
 - 1.2. O selo do #354 em `73951894` passou com 719 testes Vitest e 343 Playwright. O contrato visual teve 32 aprovações. Toque a 1024 px, foco em Casos e Linha do tempo a 320 px passaram nas focais e no run `49149209660`, que ficou verde antes do merge.
-- 1.3. A rodada pós-revisão passou em 117 testes Vitest e 30 Playwright. As provas de conforto e ficha de plantão mantiveram suas asserções. A bancada confirmou mouse a 1440 e 390 px, toque a 390 e 1024 px e o fallback da área de texto com quatro linhas legíveis e expansão manual.
+- 1.3. A rodada pós-revisão passou em 117 testes Vitest e 30 Playwright. As provas de conforto e ficha de plantão mantiveram suas asserções. A bancada confirmou mouse a 1440 e 390 px e toque a 390 e 1024 px.
 - A régua revisada validou 98 pares de PNGs a 1440 e 390 px e 12 identificações de linha em peso 500 na Auditoria. O álbum e o delta por achado estão em `/home/lucas/.orca/bots/devinho/reports/francescapp-revisao-visual-2026-12/execucao/etapa-2/revisao`.
 - O primeiro selo em `aa677351` teve seis falhas de Playwright. As focais seguintes passaram em 15 cenários após adequar as medidas do acesso e selo, alinhar o calendário do campo de data e corrigir o início do texto da passagem em EstadoErro. As provas da Linha do tempo e do Meu turno conservam as expectativas.
+- Em `5c512f96`, selo e ativação local passaram. A reconferência mediu o ícone de Calendário encolhido e a altura fixa em navegadores sem `field-sizing`. A rodada de reprodução confirmou 4 px de largura a 1440, 10 px a 390 e 120 px fixos nas áreas de texto, inclusive Turnos do dia.
+- As sete focais da reconferência passaram após G1/G2. A bancada mede o SVG em 16 × 16 px a 1440 e 390 com mouse e a 390 e 1024 com toque. Área de texto e Turnos do dia crescem a partir de 84 px também com suporte nativo desativado na prova; foco e leitura das sete linhas foram conferidos.
+- O primeiro roteiro conectado abriu Equipe como Administradora e parou na lista. A fixture `plano` trazia e-mails de preenchimento sem cifra válida, com o mesmo erro de carregamento visível no álbum conectado da fatia 1. A próxima rodada usa a carga de Equipe cifrada pelo utilitário do repositório.
 
 ## Próximo passo
 
-- Executar os gates do #357, seguir a ativação pelo selo, conferir a CI e enviar o HEAD para reconferência.
+- Refazer a comparação após G1/G2 e a prova conectada de Equipe. Executar os gates do HEAD corrigido, conferir a CI e enviar para reconferência.
 
 ## Bloqueadores
 
 - Nas fatias anteriores, conexão Supavisor, pooler e regras de atendimento ficaram fora da execução da VM e da seleção da CI. A evidência está nos PRs #350 e #354.
 - `web/estilos/administracao.css:167–170` e `194–199` mantém os pesos e tamanhos de selo da Equipe. Remover a sobrescrita fica na fatia 3, conforme decisão da coordenação.
 - A confirmação para Encerrar acesso em `web/preautorizacoes-familiares.tsx:126` e `web/acesso-familia.tsx:163` fica nas fatias de tela.
+- As áreas de texto nativas de `web/demonstracao.ts` mantêm as classes visuais. Ligar o fallback na demonstração e adotar a marca de opcional nos formulários ficam para as próximas fatias.
 
 ## Decisões vigentes nesta mudança
 

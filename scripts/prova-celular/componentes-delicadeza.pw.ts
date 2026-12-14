@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import { type Locator, expect, test } from '@playwright/test';
+import { simularSemFieldSizing } from './area-texto-sem-field-sizing.js';
 import { conferirAxe } from './axe.js';
 
 const url = '/scripts/prova-celular/componentes-delicadeza.html';
@@ -51,6 +52,9 @@ for (const { largura, toque } of [
         expect(altura).toBe(alvoAmplo ? 44 : 38);
         if (alvoAmplo) expect(largura).toBeGreaterThanOrEqual(44);
       }
+      const iconeCalendario = calendario.locator('svg[aria-hidden=true]');
+      await expect(iconeCalendario).toBeVisible();
+      expect(await medidas(iconeCalendario)).toEqual({ altura: 16, largura: 16 });
       expect((await medidas(editar)).altura).toBe(alvoAmplo ? 44 : 32);
       expect((await medidas(aba)).altura).toBe(alvoAmplo ? 44 : 40);
       await expect(outraAba).toHaveCSS('font-weight', '400');
@@ -141,26 +145,19 @@ for (const { largura, toque } of [
   });
 }
 
-test('fallback sem field-sizing mantém quatro linhas legíveis e permite expansão manual', async ({
-  page,
-}) => {
-  let regrasSimuladas = 0;
-  await page.route('**/web/estilos/tema.css*', async (rota) => {
-    const resposta = await rota.fetch();
-    const css = (await resposta.text()).replace(/@supports\s*\(field-sizing:\s*content\)/g, () => {
-      regrasSimuladas++;
-      return '@supports (ffcm-capacidade-ficticia: content)';
-    });
-    await rota.fulfill({ response: resposta, body: css });
-  });
+test('fallback sem field-sizing cresce e volta à altura mínima', async ({ page }) => {
+  await simularSemFieldSizing(page);
   await page.goto(url);
   const texto = page.getByRole('textbox', { name: 'Turnos do dia' });
   await expect(texto).toBeVisible();
-  expect(regrasSimuladas).toBeGreaterThan(0);
+  expect(await page.evaluate(() => CSS.supports('field-sizing', 'content'))).toBe(false);
   await expect(texto).toHaveCSS('field-sizing', 'fixed');
-  await expect(texto).toHaveCSS('min-height', '120px');
-  await expect(texto).toHaveCSS('resize', 'vertical');
-  await expect(texto).toHaveAttribute('rows', '4');
-  await texto.fill('Manhã\nTarde\nNoite\nPlantão');
+  const alturaVazia = (await medidas(texto)).altura;
+  await texto.fill('Manhã\nTarde\nNoite\nEquipe de apoio\nPlantão\nRetaguarda\nRevisão');
+  expect((await medidas(texto)).altura).toBeGreaterThan(alturaVazia);
   expect(await texto.evaluate((no) => no.scrollHeight <= no.clientHeight)).toBe(true);
+  await texto.fill('');
+  expect((await medidas(texto)).altura).toBe(84);
+  expect(alturaVazia).toBe(84);
+  await expect(texto).toHaveCSS('resize', 'vertical');
 });

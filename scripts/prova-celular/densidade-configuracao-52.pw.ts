@@ -5,6 +5,7 @@ import { configuracaoSistema } from '../../web/fixtures/administracao.js';
 import { envelope } from '../../web/fixtures/comum.js';
 import { responder } from '../../web/fixtures/despachante.js';
 import { pacientes, sessaoAdministrador } from '../../web/fixtures/sessao.js';
+import { simularSemFieldSizing } from './area-texto-sem-field-sizing.js';
 
 const capturas = process.env.CAPTURAS_DENSIDADE_52;
 const caso = pacientes.itens[0];
@@ -386,5 +387,30 @@ test.describe('roteiro em tela de toque', () => {
       await campo.evaluate((no) => no.clientHeight),
     );
     if (capturas) await linha.screenshot({ path: join(capturas, 'turnos-digitado-390.png') });
+  });
+
+  test('Turnos do dia a 390 px cresce também sem field-sizing', async ({ page }) => {
+    await simularSemFieldSizing(page);
+    await page.goto('/web/index.html#administracao/configuracao');
+    const campo = page.getByRole('textbox', { name: 'Turnos do dia' });
+    await expect(campo).toHaveCSS('field-sizing', 'fixed');
+    await expect(campo).toHaveCSS('font-size', '16px');
+    await campo.fill('');
+    const alturaVazia = (await medir(campo)).height;
+    const linhas = 'Manhã\nTarde\nNoite\nEquipe de apoio\nPlantão\nRetaguarda\nRevisão';
+    await campo.fill(linhas);
+    await expect(campo).toHaveValue(linhas);
+    expect((await medir(campo)).height).toBeGreaterThan(alturaVazia);
+    expect(await campo.evaluate((no) => no.scrollHeight <= no.clientHeight)).toBe(true);
+    if (capturas) {
+      await campo.locator('xpath=ancestor::form').screenshot({
+        path: join(capturas, 'turnos-digitado-sem-field-sizing-390.png'),
+      });
+    }
+    await campo.fill('');
+    expect((await medir(campo)).height).toBe(84);
+    expect(alturaVazia).toBe(84);
+    await expect(campo).toBeFocused();
+    await expect(campo).toHaveCSS('outline-style', 'solid');
   });
 });

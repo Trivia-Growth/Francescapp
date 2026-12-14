@@ -271,7 +271,8 @@ Obrigatoriedade continua disponível no nome ou estado acessível do campo.
 Campo de linha única usa raio de 8 px e mínimo de 44 px em tela estreita ou com
 ponteiro grosseiro, e 38 px em tela ampla com ponteiro fino. A área de texto compartilha
 o raio, começa em 84 px e cresce com o conteúdo quando o navegador suporta o recurso.
-O fallback preserva quatro linhas, mínimo de 120 px e ajuste vertical manual.
+O fallback sem `field-sizing` mede o conteúdo antes da pintura e mantém o mesmo mínimo de
+84 px. A pessoa pode ajustar a altura verticalmente.
 A dica e o erro são associados ao controle, e a borda de erro acompanha a mensagem.
 Os campos de digitação mantêm 16 px em tela estreita ou com ponteiro grosseiro.
 

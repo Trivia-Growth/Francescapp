@@ -239,7 +239,7 @@ export function CampoData({
         />
         <Botao
           ref={gatilho}
-          className="m-0 size-alvo-toque shrink-0 p-0 ponteiro-fino-amplo:size-(--controle-fino) ponteiro-fino-amplo:min-w-(--controle-fino)"
+          className="m-0 size-alvo-toque shrink-0 p-0 px-0! ponteiro-fino-amplo:size-(--controle-fino) ponteiro-fino-amplo:min-w-(--controle-fino)"
           data-ui="calendario"
           disabled={disabled || readOnly}
           aria-expanded={aberto}
