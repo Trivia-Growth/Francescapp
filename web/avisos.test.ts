@@ -195,7 +195,9 @@ it('o aviso do cadastro alterado pela família leva à Gestão do caso', async (
   await vi.waitFor(() => {
     const item = raiz.querySelector('[data-tipo="cadastro_familia"]');
     expect(item?.textContent).toContain('A família atualizou um dado do cadastro');
-    expect(item?.querySelector('a')?.getAttribute('href')).toBe(`#paciente/${paciente}/gestao-caso`);
+    expect(item?.querySelector('a')?.getAttribute('href')).toBe(
+      `#paciente/${paciente}/gestao-caso`,
+    );
   });
 });
 
