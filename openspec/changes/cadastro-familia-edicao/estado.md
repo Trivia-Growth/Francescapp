@@ -1,6 +1,6 @@
 # Estado — cadastro-familia-edicao
 
-**Atualizado em:** 14/12/2026 · **Branch:** `claude/2c1-cadastro-familia` · **Por:** Claude (worker do Devinho)
+**Atualizado em:** 14/12/2026 · **Branch:** `claude/2c2-contatos-familia` (PR #371) · **Por:** Claude (worker do Devinho)
 
 ## Onde está
 
@@ -38,14 +38,33 @@
 - O ensaio achou e corrigiu um defeito real: o replay da inclusão comparava o ID de contato, que nasce a cada tentativa.
 - Vitest: módulo e telas, mais abertura antecipada, cifra, 2C-1 e encaminhamento, 104/104 depois da correção do `noValidate`. Paridade regenerada só com as 4 entradas novas. TOML com 44 variáveis.
 
+**Revisão independente do #371 (14/12), correções e provas:**
+- **Achado 1 (médio):** o Desfazer da correção recifrava o contato com nonce novo, e a inclusão corrigida não podia mais ser retirada. Agora a correção guarda `envelope_contato_anterior` e o banco o restaura byte a byte; a Edge não manda envelope do contato no Desfazer (chave `valor` recusada).
+- **Achado 2:** a Edge busca a origem do Desfazer por `historico` + `alteracao_id`.
+- **Defeito achado pela prova nova:** o filtro por `alteracao_id` também cortava a resposta do Desfazer; passou a valer só na ação `historico`.
+- **Ensaio sobre o esquema de produção** (todas as migrations acima da referência e as suítes da 2C), saída 0: `CONTATOS_FAMILIA_OK`, `CONTATOS_FAMILIA_REVERSAO_OK`, `CADASTRO_FAMILIA_REVERSAO_OK`. A suíte cobre agora:
+  - a cadeia com envelopes do histórico todos novos (recifragem simulada): o contato volta ao envelope exato da inclusão na versão 3 e a inclusão é retirada;
+  - `historico` por ID;
+  - `corrigir` por P, C, A, F, S e M4, sem alterar o contato;
+  - limite de 10 alterações em 24 h;
+  - P sem liderança sem aviso; P substituto recebe o aviso e lê o histórico; S e F sem aviso;
+  - replay em outro caso → `conflito_idempotencia`.
+- **HTTP conectado** (`FFCM_PILHA_SUPAVISOR=1 FFCM_PROVA_FAMILIA=contatos-familia pnpm run pilha rodar clinico -- scripts/e2e-conectado/diario-familia.sh`), Edge `auth` e `api` reais com AES-GCM da pilha, saída 0:
+  - A inclui e corrige; replay sem duplicar; o mesmo comando com outro texto dá 409;
+  - B: P2 vazio, P1 403; a família no histórico da equipe dá 401; o profissional sem gestão dá 403;
+  - a Administradora lê o histórico decifrado, desfaz a correção (contato com o envelope exato da inclusão, versão 3) e depois a inclusão (contato retirado); repetir dá 409;
+  - chave do banco desligada: família 404, equipe 200.
+- **Chromium** (`contatos-familia.pw.ts`, 390×844): passos com foco, exemplo esmaecido, aviso à equipe, recusa de valor inválido e de valor igual, o mesmo comando na nova tentativa depois de 503, antes e depois; cartão ausente com 404. 2/2, e `portal-familia.pw.ts` 13/13.
+- Vitest do módulo Edge 13/13.
+
 ## Próximo passo
 
-- 1.6: CI remota no PR; revisão independente em Opus.
+- 2.5: CI remota verde no SHA final do #371; merge pela coordenação com autorização do dono.
 
 ## Bloqueadores
 
 - `vitest related` dos arquivos alterados (388 arquivos, carga da VM 12–14): 9 e depois 11 arquivos falharam, com conjuntos diferentes entre as rodadas, quase todos por estouro de 5 s (`web/api.test.ts`, telas da ficha, `foto-perfil`, encaminhamento). O reteste só desses arquivos repetiu falhas por tempo. A linha de base na `origin/main` foi interrompida pela pausa de rodadas locais da coordenação (VM em thrash). Não está provado que sejam pré-existentes: a CI `verificar-ativacao` decide.
-- HTTP conectado e Chromium não escritos nem executados nesta fatia; o comportamento conectado está coberto só pelas provas SQL e focais.
+- Achado fora deste PR (2C-1, já na main): o Desfazer do nome de preferência também recifra o anterior na Edge. Numa cadeia de duas alterações da família, desfeita a mais recente, a anterior não pode mais ser desfeita (`conflito_versao`). Impacto menor que o da 2C-2, porque a equipe edita o nome pelo cadastro. A correção análoga (guardar e restaurar o envelope anterior) pede migration própria.
 - Ligar em produção exige decisão do dono (migration remota, Edge e chave).
 
 ## Decisões vigentes nesta mudança
