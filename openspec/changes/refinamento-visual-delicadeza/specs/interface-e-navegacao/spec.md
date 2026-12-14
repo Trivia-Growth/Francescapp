@@ -21,3 +21,15 @@ Na fase Inicial, a interface SHALL oferecer os oito papéis tipográficos docume
 
 - **WHEN** a escala compartilhada muda
 - **THEN** o contrato visual, a verificação de acessibilidade e as capturas do atlas a 1440 px e 390 px acompanham a lista das propriedades computadas que mudaram
+
+#### Scenario: Componentes se adequam ao ponteiro
+
+- **WHEN** a pessoa interage com um controle base de uma linha
+- **THEN** botões e campos padrão apresentam mínimo de 38 px com mouse e 44 px no toque
+- **AND** as abas apresentam mínimo de 40 px com mouse e de 44 px no toque, com traço e peso distinguindo a aba escolhida
+- **AND** o foco de teclado é visível e caixas, chaves e rótulos de acionamento preservam a semântica e o alvo no toque
+
+#### Scenario: Estado visual é compreensível sem cor
+
+- **WHEN** um componente base mostra situação, erro, vazio ou opção desmarcada
+- **THEN** texto, forma e nome acessível identificam o estado, com contraste e preferência por movimento reduzido preservados

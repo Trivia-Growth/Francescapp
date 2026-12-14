@@ -24,6 +24,10 @@ Medidas em px na base de 16 px, implementadas em rem. Peso 400 para leitura e ap
 
 Raios de 8 px em controles, 12 px em superfícies e 16 px em diálogos. Sombra curta de 4% para cartão acionável e sombra de 14% para diálogo. O título segue recebendo foco programático para anunciar a página. Links e controles conservam indicação de foco no teclado.
 
+A fatia 2 aplica as medidas do plano aos elementos reutilizáveis. Botões e campos em linha têm mínimo de 38 px com mouse e 44 px com ponteiro grosseiro. As abas usam 40 e 44 px, traço de 2 px e peso 500 na escolhida, 400 nas demais. Os quatro tons de selo usam texto de 12 px/500 e ponto de 6 px. A caixa de marcar de 18 px e a chave de 34 × 20 px preservam o alvo de 44 px no toque e usam controles nativos. O estilo de exemplos e marcadores de opção respeita os valores fornecidos pelos formulários.
+
+O diálogo preserva foco inicial, retorno de foco e as regras de fechamento. No computador a ação principal fica à direita ao lado da secundária. A folha móvel preserva botões largos. Estados de erro e vazio conservam o anúncio, o texto e a ação definidos pelo chamador.
+
 ## Risks / Trade-offs
 
 - A cascata inclui folhas de tela não estratificadas. Medir os valores computados e registrar sobrescritas para as fatias específicas.
