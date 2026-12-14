@@ -22,7 +22,7 @@ rodar() {
     nome=${arquivo##*/}
     versao=${nome%%_*}
     [ "$versao" -gt "$maxima" ] || continue
-    if [ "$versao" = 20261219700000 ]; then
+    if [ "$versao" = 20261219800000 ]; then
       alvo=1
       set -- "$@" supabase/tests/cadastro_relato_portal_bancada.sql
       if [ "$fase" = rollback ]; then

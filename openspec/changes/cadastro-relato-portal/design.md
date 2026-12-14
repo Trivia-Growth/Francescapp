@@ -131,7 +131,7 @@ Reservar **12 a 18 min** com **uma vaga de Chromium e um slot descartável**, em
 
 ## Retenção, intertravamento e conta gerenciada (14/12/2026)
 
-Decisão do dono: o rascunho do relato é apagado após 30 dias sem uso e ao revogar o vínculo; o relato enviado fica. Implementado na própria migration `20261219700000` (ainda não aplicada em ambiente nenhum), por recurso nativo (pg_cron + RLS), sem serviço novo.
+Decisão do dono: o rascunho do relato é apagado após 30 dias sem uso e ao revogar o vínculo; o relato enviado fica. Implementado na própria migration `20261219800000` (ainda não aplicada em ambiente nenhum), por recurso nativo (pg_cron + RLS), sem serviço novo.
 
 - **Último uso.** `cadastro_relato_portal_rascunho.usado_em` nasce na criação e é renovado a cada gravação e a cada consulta pela própria conta enquanto o rascunho não foi enviado.
 - **Expurgo.** `operacao.expurgar_rascunhos_relato_portal()` é `SECURITY DEFINER`, `search_path` vazio, RLS ligada, dono `ffcmapp_cadastro_relato_portal_expurgo_owner` (sem login, sem herança, sem BYPASSRLS). O papel lê só a chave de retenção, `id/revogada_em` dos vínculos vigentes e `id/vinculo_id/usado_em/recebido_em` do rascunho não enviado; tem DELETE só no rascunho, limitado por política a `recebido_em is null` e (30 dias sem uso ou vínculo não vigente). Não lê o envelope, não altera linhas e não alcança o original. EXECUTE só do migrador, que agenda o job; nenhum papel da aplicação executa.

@@ -16,7 +16,7 @@ where member = current_user::regrole and roleid in (
   'ffcmapp_atestado_verificador_owner'::regrole
 );
 
-\ir ../migrations/20261219700000_cadastro_relato_portal.sql
+\ir ../migrations/20261219800000_cadastro_relato_portal.sql
 
 do $$
 declare

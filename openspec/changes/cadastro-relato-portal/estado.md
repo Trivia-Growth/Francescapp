@@ -2,7 +2,7 @@
 
 ## Agora (14/12/2026) — completar para produção
 
-**Onde está.** PR #363, branch `codex/59-2a-cadastro-relato-portal`, sobre `fc4e448a`. Tarefas 3.1–3.3 concluídas no código; 3.4 (CI remota) em andamento. Migration `20261219700000` (renumerada em 14/12 de `20261219410000` para ficar acima de `20261219600000`, do #349) editada no lugar: não aplicada em ambiente nenhum e **não vai a produção sem decisão do dono**. Entrada (`FFCM_CADASTRO_RELATO_PORTAL_ATIVADO`) e retenção (`ffcm.cadastro_relato_portal.retencao_ativa`) nascem desligadas.
+**Onde está.** PR #363, branch `codex/59-2a-cadastro-relato-portal`, sobre `fc4e448a`. Tarefas 3.1–3.3 concluídas no código; 3.4 (CI remota) em andamento. Migration `20261219800000` (renumerada em 14/12 de `20261219410000`; `…700000`/`…700100` ficam reservadas ao "administrador edita tudo" e `…500000` à retificação #362) editada no lugar: não aplicada em ambiente nenhum e **não vai a produção sem decisão do dono**. Entrada (`FFCM_CADASTRO_RELATO_PORTAL_ATIVADO`) e retenção (`ffcm.cadastro_relato_portal.retencao_ativa`) nascem desligadas.
 
 **Decisões vigentes.** Retenção do dono: rascunho apagado após 30 dias sem uso e ao revogar o vínculo; relato enviado fica. Regime de 14/12: sem bancada local (selo, ativação, banco amplo, Chromium); CI remota e revisão independente confirmam. Uma só chave de retenção libera o expurgo e destrava a família (detalhes no `design.md`, seção "Retenção, intertravamento e conta gerenciada").
 
