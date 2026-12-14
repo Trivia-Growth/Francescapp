@@ -1,0 +1,13 @@
+# Tasks
+
+## 1. Desenho e recorte próprio
+
+- [x] 1.1 Confrontar a 2A com a base fixada, as decisões #41 e a matriz #59. Registrar campos, fronteiras e arquivos da integração e enviar o desenho ao LittleDev (FR-001, FR-003, FR-036 a FR-040).
+- [ ] 1.2 Entregar o contrato e o componente próprios com fixture [TESTE]. Provar passo a passo, retomada na nova sessão, descarte de resposta tardia, perda de acesso e reenvio do mesmo comando após perda de resposta (cenários de conferência, envio e acesso).
+
+## 2. Integração única e prova em bancada
+
+- [ ] 2.1 Após definição da janela e atribuição da migration pelo LittleDev, conectar a projeção de Dados, o rascunho cifrado e o envio ao Portal. Provar na rota real a retomada após novo login e a idempotência concorrente e após resposta perdida, inclusive com duas abas e uma versão desatualizada.
+- [ ] 2.2 Conectar a leitura do original no painel da Anamnese em conjunto com a 3B. Provar original, autor, origem e data pelo CM, preservação do original cifrado e negativa para outro profissional, ex-CM e Anamnese indisponível. Preservar contratos e alçadas do link público e do Diário.
+- [ ] 2.3 Rodar em janela a prova de banco e a jornada conectada. Testar outro caso, outra conta vinculada ao mesmo caso com rascunho independente, revogação entre etapas, revogação antes da repetição idempotente, acesso direto e ausência de dados claros em tabela, trilha e respostas indevidas. Conferir teclado, foco, estados e celular. A prova usa exclusivamente contas e textos [TESTE].
+- [ ] 2.4 Registrar resultados e limitações no estado e obter revisão independente de padrões e especificação sobre o diff conectado antes da ativação. Ampliar a cobertura só pelos impactos encontrados. Manter o ciclo de vida em produção como decisão pendente.
