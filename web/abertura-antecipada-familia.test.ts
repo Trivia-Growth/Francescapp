@@ -133,6 +133,8 @@ it.each(
             `GET ${avisos}`,
             `GET ${rede}`,
             `GET ${cadastro}`,
+            // Sondagem da 2A antes de montar o cadastro e relato (C3).
+            'GET /api/familiar/cadastro-relato/disponibilidade',
           ].sort(),
         ),
       );

@@ -252,8 +252,9 @@ try {
         );
       }
       if (n === 1 && width === 390) {
+        // 14/12/2026 (dono): a Administradora edita a anamnese sem vínculo; turno, escala,
+        // catálogo e ficha de plantão seguem só em leitura (D5 mantida).
         const escritas = [
-          ['PATCH', 'anamnese', { versao_esperada: 1, secoes: [] }],
           [
             'POST',
             'turnos/escala',
@@ -297,7 +298,7 @@ try {
           assert.equal(resposta.status, 403, `Escrita administrativa sem vínculo · ${path}`);
           assert.equal((await resposta.json()).erro?.codigo, 'sem_permissao');
         }
-        console.log('administradora · quatro escritas recusadas com HTTP 403');
+        console.log('administradora · três escritas de turno recusadas com HTTP 403');
       }
       await contexto.close();
     }

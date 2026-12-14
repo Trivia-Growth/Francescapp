@@ -64,6 +64,24 @@ it('rascunho não oferece publicar; a revisão envia o texto editado', async () 
   });
 });
 
+// 14/12/2026 (#366): a Administradora gera, revisa e publica porque o servidor devolve
+// `pode_gerar = true` para quem gere o caso (CM responsável ou Administradora, `cadastro.gere_caso`).
+// A tela não decide pelo perfil: com `pode_gerar = false` nenhuma ação de gravação aparece.
+it('sem pode_gerar do servidor, a tela só mostra o texto, sem gerar, revisar nem publicar', async () => {
+  const gravar = vi.fn(async () => ({}));
+  render(
+    createElement(RelatorioMensalEquipe, {
+      pacienteId: paciente,
+      servico: { listar: async () => ({ ...rascunho, pode_gerar: false }), gravar },
+    }),
+  );
+  expect(await screen.findByText('Rascunho fictício.', {}, { timeout: 5000 })).toBeTruthy();
+  expect(screen.queryByLabelText('Texto do relatório de novembro de 2026')).toBeNull();
+  for (const nome of [/Gerar/, /Marcar como revisado/, /Salvar revisão/, /Publicar para a família/])
+    expect(screen.queryByRole('button', { name: nome })).toBeNull();
+  expect(gravar).not.toHaveBeenCalled();
+});
+
 it('perfil sem CM vê a explicação, e a família sem relatório vê o estado vazio', async () => {
   const { FalhaApi } = await import('./api.js');
   render(
