@@ -3,7 +3,7 @@
 # depois da correção da pré-checagem, contra a Edge `auth` e a agregadora `api` reais (Deno), o
 # GoTrue e o PostgreSQL da pilha DESCARTÁVEL:
 #   FFCM_DIARIO_ANTES_RAIZ=<checkout limpo da base> \
-#     pnpm run pilha rodar clinico -- scripts/e2e-conectado/diario-familia.sh
+#     FFCM_PILHA_SUPAVISOR=1 pnpm run pilha rodar clinico -- scripts/e2e-conectado/diario-familia.sh
 # Sem FFCM_DIARIO_ANTES_RAIZ, roda só a fase "depois". `--seco` só confere a posse de processos
 # (recusa um PID de fora), sem pilha. Contas e casos fictícios ([TESTE]); nada remoto. A saída
 # traz só status, booleanos e contagens: nenhum token, ID ou corpo.
@@ -57,6 +57,10 @@ porta_auth=${FFCM_PROVA_EDGE_BASE##*:}
 porta_antes=$((55429 + (${FFCM_PILHA_SLOT:-1} - 1) * 20))
 porta_depois=$((porta_antes + 1))
 porta_agregadora=
+# Cofre pelo pooler do próprio slot (a Edge só aceita sem TLS esse destino): suba com
+# FFCM_PILHA_SUPAVISOR=1.
+cofre_pooler="FFCM_VAULT_DB_HOST=127.0.0.1 FFCM_VAULT_DB_PORT=$((55425 + (${FFCM_PILHA_SLOT:-1} - 1) * 20))"
+cofre_pooler="$cofre_pooler FFCM_VAULT_DB_USER=ffcmapp_vault_login.pooler-dev FFCM_VAULT_DB_CA="
 
 pid_auth= inicio_auth= pid_api= inicio_api=
 encerrar() { # <pid> <início registrado> <funcao> <porta> <raiz>
@@ -118,17 +122,22 @@ servir_api() { # <raiz> <porta>
   pid_api= inicio_api=
   raiz_api=$1 porta_agregadora=$2
   export FFCM_PROVA_API_BASE="http://127.0.0.1:$porta_agregadora"
+  # shellcheck disable=SC2086 # cofre_pooler são atribuições separadas por espaço, sem espaço nelas.
   servir_deno api "$porta_agregadora" "$raiz_api" FFCM_APP_ORIGIN="$FFCM_APP_ORIGIN" \
-    FFCM_AUTH_ATIVADO=true FFCM_DIARIO_ATIVADO=true FFCM_TOKEN_LOCAL="${FFCM_TOKEN_LOCAL:-}"
+    FFCM_AUTH_ATIVADO=true FFCM_DIARIO_ATIVADO=true FFCM_TOKEN_LOCAL="${FFCM_TOKEN_LOCAL:-}" $cofre_pooler
   set -- $servido; pid_api=$1 inicio_api=$2
 }
 prova() {
   node --experimental-transform-types --no-warnings scripts/e2e-conectado/diario-familia.mjs "$1"
 }
-prova preparar
+# A preparação grava como equipe, caminho que a correção não muda: vale com qualquer das duas.
 if [ -n "${FFCM_DIARIO_ANTES_RAIZ:-}" ]; then
   servir_api "$(CDPATH= cd -- "$FFCM_DIARIO_ANTES_RAIZ" && pwd -P)" "$porta_antes"
+  prova preparar
   prova antes
+  servir_api "$raiz" "$porta_depois"
+else
+  servir_api "$raiz" "$porta_depois"
+  prova preparar
 fi
-servir_api "$raiz" "$porta_depois"
 prova depois
