@@ -36,7 +36,7 @@ rodar() {
   done
   [ "$alvo" = 1 ] || { echo 'CADASTRO_RELATO_PORTAL_MIGRATION_PENDENTE_AUSENTE' >&2; exit 1; }
   if [ "$fase" = positivo ]; then
-    set -- "$@" supabase/tests/cadastro_relato_portal_producao.sql \
+    set -- "$@" supabase/tests/cadastro_relato_portal_autorizacao.sql \
       supabase/tests/cadastro_relato_portal_concorrencia.sql
     marcas='CATALOGO AUTORIZACAO GERENCIADA RETENCAO CONCORRENCIA'
   else

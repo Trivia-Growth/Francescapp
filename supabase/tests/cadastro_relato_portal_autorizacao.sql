@@ -1,4 +1,6 @@
--- [TESTE] Somente sobre a referência de produção em banco descartável.
+-- [TESTE] Somente sobre a referência de produção em banco descartável, pelo runner da 2A
+-- (exige a sentinela de clone). Fora do glob *_producao.sql de propósito: o ensaio geral
+-- `verificar:base-producao` não cria a sentinela.
 \set ON_ERROR_STOP on
 \c - supabase_admin
 select cadastro_relato_portal_bancada.exigir_clone();
@@ -365,7 +367,8 @@ begin
 
   -- Sem a chave, nada é apagado nem auditado.
   update identidade.configuracao_sistema set valor='false' where chave='ffcm.cadastro_relato_portal.retencao_ativa';
-  perform pg_temp.crp_afirmar(operacao.expurgar_rascunhos_relato_portal()=0
+  apagados := operacao.expurgar_rascunhos_relato_portal();
+  perform pg_temp.crp_afirmar(apagados=0
     and (select count(*) from cadastro.cadastro_relato_portal_rascunho where id=any(revogados))=cardinality(revogados)
     and not exists (select 1 from auditoria.evento where acao='cadastro_relato_portal.expurgar'),
     'expurgo desligado não toca em nada');
@@ -402,7 +405,9 @@ begin
 
   update cadastro.cadastro_relato_portal_rascunho set usado_em=clock_timestamp()-interval '30 days 1 minute'
     where id=vigente;
-  perform pg_temp.crp_afirmar(operacao.expurgar_rascunhos_relato_portal()=1
+  -- Chamada em comando próprio: a conferência precisa de um snapshot posterior ao DELETE.
+  apagados := operacao.expurgar_rascunhos_relato_portal();
+  perform pg_temp.crp_afirmar(apagados=1
     and not exists (select 1 from cadastro.cadastro_relato_portal_rascunho where id=vigente),
     '30 dias sem uso apagam o rascunho');
   perform pg_temp.crp_afirmar(pg_temp.crp_pedir('M3',caso,'consultar','{}',false)->>'estado'='inicial',
