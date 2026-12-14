@@ -13,13 +13,14 @@
 
 **CI de `f271b5ee`.** `verificar-banco`: a migration `20261219980000` aplicou sobre o esquema de produção, e a prova `cadastro_familia_producao.sql` parou na primeira asserção por defeito da própria prova (a mensagem `'texto' || r`, com `r` jsonb, virava concatenação jsonb). Corrigido para `r::text`, sem tocar asserção. `verificar-ativacao`: só `web/abertura-antecipada-familia.test.ts` falhou (218 arquivos passaram). O cartão novo lê `GET …/cadastro` ao abrir o Portal: o teste passou a esperar essa leitura da projeção do próprio caso (404, edição desligada) e a conferir que o cartão não aparece desligado. Focal 12/12.
 
+**CI de `71b67319` e ensaio local.** `verificar-banco` parou na parte dos avisos: o alias `i` de `jsonb_array_elements` colidia com a variável de laço `i` (defeito da prova; variável renomeada). `verificar-ativacao`: Vitest 219/219; a prova de celular `portal-familia.pw.ts` lista as leituras da família e passou a incluir `GET …/cadastro` (o dublê responde 404, edição desligada). Ensaio local sobre o esquema de produção (`scripts/local/base-producao.sh` com as 90 migrations acima da referência e só esta suíte), 14/12: a prova chegou ao vínculo revogado, onde a sessão familiar dedicada sem vínculo vigente responde `nao_autenticado` (a prova passou a aceitar as duas recusas e a conferir que nada é devolvido); na segunda rodada, saída 0 e `CADASTRO_FAMILIA_OK`.
+
 ## Próximo passo
 
 - 1.6: CI remota no PR; revisão independente em Opus.
 
 ## Bloqueadores
 
-- A prova SQL (`cadastro_familia_producao.sql`) e a aplicação da migration sobre o esquema de produção **não executaram localmente** (regime de 14/12, sem bancada): ficam para a CI `verificar-banco`.
 - `vitest related` dos arquivos alterados (388 arquivos, carga da VM 12–14): 9 e depois 11 arquivos falharam, com conjuntos diferentes entre as rodadas, quase todos por estouro de 5 s (`web/api.test.ts`, telas da ficha, `foto-perfil`, encaminhamento). O reteste só desses arquivos repetiu falhas por tempo. A linha de base na `origin/main` foi interrompida pela pausa de rodadas locais da coordenação (VM em thrash). Não está provado que sejam pré-existentes: a CI `verificar-ativacao` decide.
 - HTTP conectado e Chromium não escritos nem executados nesta fatia; o comportamento conectado está coberto só pelas provas SQL e focais.
 - Ligar em produção exige decisão do dono (migration remota, Edge e chave).

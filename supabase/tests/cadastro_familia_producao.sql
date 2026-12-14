@@ -100,7 +100,7 @@ declare
   r jsonb;
   vinculo_m uuid;
   rot text;
-  i integer;
+  n integer;
 begin
   -- Nasce desligada: nada é alcançável, nada é gravado.
   perform pg_temp.cf_afirmar(exists (select 1 from identidade.configuracao_sistema
@@ -260,14 +260,15 @@ begin
     from tf_ator t
     where t.id = a.usuario_id and t.rotulo = 'M2' and a.paciente_id = caso;
   r := pg_temp.cf_pedir('M2', caso, 'consultar');
-  perform pg_temp.cf_afirmar(r#>>'{erro,codigo}' = 'sem_permissao', 'vínculo revogado: ' || r::text);
+  -- A sessão familiar dedicada sem vínculo vigente deixa de ser admitida: recusa sem dado.
+  perform pg_temp.cf_afirmar(pg_temp.cf_recusado(r) and not (r ? 'nome_preferencia'), 'vínculo revogado: ' || r::text);
 
   -- Limite de 10 alterações por conta em 24 h (a família já fez 1).
-  for i in 1..9 loop
+  for n in 1..9 loop
     insert into cadastro.alteracao_cadastro_familia(id,paciente_id,campo,tipo,autor_id,vinculo_id,comando_id,
         versao_resultado,valor_novo,envelope_cadastro)
       values (gen_random_uuid(),caso,'nome_preferencia','familia',(select id from tf_ator where rotulo='M'),vinculo_m,
-        gen_random_uuid(),100+i,pg_temp.cf_env('QQ'),pg_temp.cf_env('QQ'));
+        gen_random_uuid(),100+n,pg_temp.cf_env('QQ'),pg_temp.cf_env('QQ'));
   end loop;
   r := pg_temp.cf_pedir('M', caso, 'alterar', jsonb_build_object('id',gen_random_uuid(),'comando_id',gen_random_uuid(),
     'campo','nome_preferencia','versao_esperada',5,'valor',pg_temp.cf_env('QQ'),'valor_novo',pg_temp.cf_env('QQ'),
