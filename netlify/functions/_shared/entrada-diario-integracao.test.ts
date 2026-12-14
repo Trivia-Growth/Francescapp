@@ -47,7 +47,11 @@ const dependencias = {
   keyIdAtestado: 'v1',
 };
 
-type Banco = 'aceita' | 'recusa';
+/** `recusa`: a RPC devolve `{ok:false, sem_permissao}` (sem vínculo com o paciente, vínculo
+ * revogado). `excecao`: a RPC lança `22023 ENTRADA_INVALIDA`, como faz para o que o papel não
+ * pode gravar (tipo, audiência, `tarefa_id`, `responde_registro_id`). `falha`: outra exceção do
+ * banco (rede, tempo), que continua incerta. */
+type Banco = 'aceita' | 'recusa' | 'excecao' | 'falha';
 
 /** `dedicada`: a sessão só se resolve com `p_aceitar_familiar` (família, senha, conta não
  * gerenciada). `sessaoVigente: false`: o banco não resolve a sessão de jeito nenhum (sessão
@@ -93,6 +97,16 @@ function prepararRede(
     if (caminho === '/rest/v1/rpc/diario_privado') {
       const { p_transporte } = JSON.parse(String(init?.body));
       const e = p_transporte.entrada;
+      if (banco === 'excecao')
+        return Response.json(
+          { code: '22023', message: 'ENTRADA_INVALIDA', details: null, hint: null },
+          { status: 400 },
+        );
+      if (banco === 'falha')
+        return Response.json(
+          { code: '57014', message: 'canceling statement', details: null, hint: null },
+          { status: 500 },
+        );
       if (banco === 'recusa')
         return Response.json({
           ok: false,
@@ -234,7 +248,7 @@ it.each([
   ['GET', ler],
   ['POST', (cookie: string) => gravar(cookie)],
 ] as const)(
-  'recusa da RPC (outro paciente, vínculo revogado, tipo ou audiência proibidos) vira 403 sem dados (%s)',
+  'recusa da RPC por vínculo (outro paciente, vínculo revogado) vira 403 sem dados (%s)',
   async (_metodo, montar) => {
     const { cookie, operacoesDiario } = prepararRede({
       dedicada: true,
@@ -247,6 +261,39 @@ it.each([
     expect(corpo).not.toHaveProperty('dados');
     expect(corpo).toMatchObject({ erro: { codigo: 'sem_permissao' } });
     expect(operacoesDiario()).toHaveLength(1);
+  },
+);
+
+it.each([
+  ['GET', ler],
+  ['POST', (cookie: string) => gravar(cookie)],
+] as const)(
+  'exceção 22023 da RPC (o papel não pode gravar isso) é recusa definitiva: 403, sem pedir reenvio (%s)',
+  async (_metodo, montar) => {
+    const { cookie, operacoesDiario } = prepararRede({
+      dedicada: true,
+      perfil: 'familia',
+      banco: 'excecao',
+    });
+    const resposta = await criarEntradaDiarioNativa(dependencias).atender(montar(cookie));
+    expect(resposta.status).toBe(403);
+    const corpo = await resposta.json();
+    expect(corpo).not.toHaveProperty('dados');
+    expect(corpo).toMatchObject({ erro: { codigo: 'sem_permissao' } });
+    expect(operacoesDiario()).toHaveLength(1);
+  },
+);
+
+it.each([
+  ['GET', ler, 'servico_indisponivel'],
+  ['POST', (cookie: string) => gravar(cookie), 'pendencia_externa'],
+] as const)(
+  'outra exceção do banco continua incerta (%s → %s)',
+  async (_metodo, montar, codigo) => {
+    const { cookie } = prepararRede({ dedicada: true, perfil: 'familia', banco: 'falha' });
+    const resposta = await criarEntradaDiarioNativa(dependencias).atender(montar(cookie));
+    expect(resposta.status).toBe(503);
+    expect(await resposta.json()).toMatchObject({ erro: { codigo } });
   },
 );
 
