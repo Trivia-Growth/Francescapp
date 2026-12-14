@@ -521,13 +521,13 @@ try {
   assert.equal(desatualizada.status, 409);
   assert.equal((await desatualizada.json()).erro.codigo, 'conflito_versao');
   assert.deepEqual(await sucesso(await consultarAnamnese(), 'recarga da edição comum'), alterada);
-  // A referência local mantém o wrapper de histórico sem grant a authenticated.
+  // A migration 20261219900000 concede o wrapper de histórico a authenticated (a autorização é do corpo).
   // Confira o histórico cifrado sob a fixture, com a mesma validação da leitura clínica.
   assert.equal(
     sql(
       "select has_function_privilege('authenticated','api.historico_anamnese_privada(jsonb)','execute')",
     ),
-    'f',
+    't',
   );
   for (const anterior of [preservada, versaoRevisada]) {
     const registro = JSON.parse(
