@@ -59,8 +59,17 @@ export async function comporDiarioNativo(
         (comando.operacao === 'gravar' && request.headers.get('origin') !== contexto.origem)
       )
         return { estado: 'nao_autenticado' as const };
+      // A família lê o compartilhado e grava o próprio relato pelo Diário (FR-008, FR-013).
+      // Sem `aceitarFamiliar`, a sessão familiar dedicada (senha, conta não gerenciada) não se
+      // resolvia aqui e o pedido parava em 401 antes da RPC. Isto só reconhece a sessão; quem
+      // autoriza é `api.diario_operacao_privada`: vínculo vigente com este paciente, sessão
+      // `familia` não revogada nem encerrada, leitura restrita pela RLS de
+      // `diario_registro_versao` a `equipe_e_familia` e ao próprio relato, e escrita só de
+      // `relato_familiar` com audiência `equipe`. Para a equipe, nada muda: sem sessão
+      // familiar, a resolução segue o caminho de antes.
       const autenticacao = await autenticarSessaoPedido(request, contexto, {
         alvo,
+        aceitarFamiliar: true,
         verificarCancelamento,
       });
       if (autenticacao.estado !== 'autorizado') return { estado: autenticacao.estado };
