@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { join } from 'node:path';
-import { chromium, expect } from '@playwright/test';
+import { type Response, chromium, expect } from '@playwright/test';
+import { listaImportacaoAgendaSchema } from '../../packages/contracts/src/agenda-google-importacao.ts';
+import { sessaoNativaSchema } from '../../packages/contracts/src/identidade.ts';
 import type { iniciarStubIntegracoes } from '../local/stub-integracoes.ts';
 import {
   conferirDestinosChromium,
@@ -13,7 +15,7 @@ import {
   retornoEsperadoDaAgenda,
 } from './agenda-importacao-pkce-chromium.ts';
 import { criarSessaoFicticia } from './sessao-ficticia.ts';
-import { sessao } from './tipos.ts';
+import { pessoa, sessao } from './tipos.ts';
 
 const conectar = '/api/agenda/google/conectar';
 const callback = '/api/agenda/google/callback';
@@ -21,6 +23,14 @@ const importacao = '/api/agenda/google/importacao';
 const provedor = 'https://accounts.google.com';
 const autorizar = '/o/oauth2/v2/auth';
 const cookieOAuth = '__Host-ffcm-agenda-importacao';
+
+export function iniciarSessaoFicticiaDaAba({ fluxo, id }: { fluxo: string; id: string }) {
+  // Na recarga, pagehide apaga o id da sessão pelo cliente, mas preserva o fluxo da aba.
+  if (sessionStorage.getItem('fluxo-google')) return;
+  sessionStorage.setItem('modo-acesso', 'google');
+  sessionStorage.setItem('fluxo-google', fluxo);
+  sessionStorage.setItem('sessao-google', id);
+}
 
 export async function provarChromium({
   origem,
@@ -102,21 +112,33 @@ export async function provarChromium({
     const cookies = (valores: Map<string, string>) =>
       [...valores].map(([name, value]) => ({ name, value, url: origem, secure: true }));
     await contexto.addCookies(cookies(titular.cookies));
-    await contexto.addInitScript(
-      ({ fluxo, id }) => {
-        if (sessionStorage.getItem('sessao-google')) return;
-        sessionStorage.setItem('modo-acesso', 'google');
-        sessionStorage.setItem('fluxo-google', fluxo);
-        sessionStorage.setItem('sessao-google', id);
-      },
-      { fluxo: fluxoTitular, id: sessao(2) },
-    );
+    await contexto.addInitScript(iniciarSessaoFicticiaDaAba, {
+      fluxo: fluxoTitular,
+      id: sessao(2),
+    });
 
     let caso: 'destino' | 'state' | 'cookie' | 'pkce' | 'positivo' = 'destino';
     let consentimentos = 0;
     let etapa = 'sessao-inicial';
     const http: { etapa: string; caminho: string; status: number }[] = [];
     let disponivelInicial: boolean | null = null;
+    const troca: {
+      sessao?: {
+        status: number;
+        fluxoEsperado: boolean;
+        sessaoEsperada: boolean;
+        titularEsperado: boolean;
+        profissionalAtivo: boolean;
+      };
+      lista?: {
+        status: number;
+        fluxoEsperado: boolean;
+        sessaoEsperada: boolean;
+        disponivel: boolean | null;
+        conectada: boolean | null;
+        quantidadeItens: number | null;
+      };
+    } = {};
     pagina.on('response', (resposta) => {
       const url = new URL(resposta.url());
       if (
@@ -181,6 +203,11 @@ export async function provarChromium({
 
     const abrir = () => pagina.goto(`${origem}/#agenda`);
     const botao = pagina.getByRole('button', { name: 'Conectar Google Agenda para importar' });
+    const tituloAgenda = pagina.locator('#agenda-operacao-titulo');
+    const privados = pagina.getByRole('region', { name: 'Compromissos privados', exact: true });
+    const listaPrevia = pagina.getByRole('list', { name: 'Prévia de eventos' });
+    const itemAnterior = pagina.getByText(evento.summary, { exact: true });
+    const eventoDaPrevia = pagina.getByText(outroEvento.summary, { exact: true });
     const trocas = () =>
       stub.chamadas.filter(({ caminho }) => caminho === '/google-oauth/token').length;
     try {
@@ -244,7 +271,6 @@ export async function provarChromium({
             }),
           );
           etapa = 'pkce-retorno-ui';
-          const privados = pagina.getByRole('region', { name: 'Compromissos privados' });
           await expect(privados.getByRole('status')).toHaveText(
             'A autorização da importação não foi concluída. Conecte novamente.',
           );
@@ -292,7 +318,6 @@ export async function provarChromium({
       await expect(previa).toBeVisible();
       assert.ok(!(await contexto.cookies(origem)).some(({ name }) => name === cookieOAuth));
       await previa.click();
-      const listaPrevia = pagina.getByRole('list', { name: 'Prévia de eventos' });
       await expect(listaPrevia).toContainText(evento.summary);
       await pagina.getByRole('button', { name: `Importar ${evento.summary}`, exact: true }).click();
       await expect(
@@ -311,7 +336,7 @@ export async function provarChromium({
           .every(({ metodo }) => metodo === 'GET'),
       );
 
-      etapa = 'troca-de-sessao';
+      etapa = 'troca-recarregar';
       await contexto.addCookies(cookies(outro.cookies));
       await pagina.evaluate(
         ({ fluxo, id }) => {
@@ -320,15 +345,87 @@ export async function provarChromium({
         },
         { fluxo: fluxoOutro, id: sessao(4) },
       );
-      await pagina.reload();
-      await expect(botao).toBeVisible();
+      const pedidoLocal = (resposta: Response, caminho: string, metodo: string) => {
+        const url = new URL(resposta.url());
+        return (
+          url.origin === origem &&
+          url.pathname === caminho &&
+          resposta.request().method() === metodo
+        );
+      };
+      // Observe o primeiro listar da nova página, mesmo se vier com a identidade errada.
+      // Conferir os cabeçalhos depois da captura distingue fluxo incorreto de ausência da leitura.
+      const listaDaTroca = pagina
+        .waitForResponse(
+          (resposta) =>
+            pedidoLocal(resposta, importacao, 'POST') &&
+            resposta.request().postDataJSON()?.acao === 'listar',
+        )
+        .catch(() => undefined);
+      const [sessaoDaTroca] = await Promise.all([
+        pagina.waitForResponse((resposta) => pedidoLocal(resposta, '/api/sessao', 'GET')),
+        pagina.reload(),
+      ]);
+
+      etapa = 'troca-identidade';
+      const corpoSessao = await sessaoDaTroca.json().catch(() => null);
+      const identidade = sessaoNativaSchema.safeParse(corpoSessao?.dados).data;
+      troca.sessao = {
+        status: sessaoDaTroca.status(),
+        fluxoEsperado: sessaoDaTroca.request().headers()['x-fluxo'] === fluxoOutro,
+        sessaoEsperada: identidade?.session_id === sessao(4),
+        titularEsperado: identidade?.usuario.id === pessoa(4),
+        profissionalAtivo:
+          identidade?.usuario.perfil === 'profissional' && identidade.usuario.ativo,
+      };
+      assert.deepEqual(troca.sessao, {
+        status: 200,
+        fluxoEsperado: true,
+        sessaoEsperada: true,
+        titularEsperado: true,
+        profissionalAtivo: true,
+      });
+
+      etapa = 'troca-lista';
+      const segundaLista = await listaDaTroca;
+      assert.ok(segundaLista);
+      const corpoLista = await segundaLista.json().catch(() => null);
+      const lista = listaImportacaoAgendaSchema.safeParse(corpoLista).data;
+      const cabecalhos = segundaLista.request().headers();
+      troca.lista = {
+        status: segundaLista.status(),
+        fluxoEsperado: cabecalhos['x-fluxo'] === fluxoOutro,
+        sessaoEsperada: cabecalhos['x-sessao'] === sessao(4),
+        disponivel: lista?.disponivel ?? null,
+        conectada: lista?.conectada ?? null,
+        quantidadeItens: lista?.itens.length ?? null,
+      };
+      assert.deepEqual(troca.lista, {
+        status: 200,
+        fluxoEsperado: true,
+        sessaoEsperada: true,
+        disponivel: true,
+        conectada: false,
+        quantidadeItens: 0,
+      });
+      console.log('AGENDA_IMPORTACAO_CHROMIUM_TROCA_API', JSON.stringify(troca));
+
+      etapa = 'troca-rota-agenda';
+      await expect(tituloAgenda).toBeVisible();
+      assert.ok(retornoEsperadoDaAgenda(new URL(pagina.url()), origem, null));
+      etapa = 'troca-controle-conectar';
+      await expect(
+        privados.getByRole('button', { name: 'Conectar Google Agenda para importar' }),
+      ).toBeVisible();
+      etapa = 'troca-previa-descartada';
       await expect(listaPrevia).toHaveCount(0);
-      await expect(pagina.getByText(evento.summary, { exact: true })).toHaveCount(0);
-      await expect(pagina.getByText(outroEvento.summary, { exact: true })).toHaveCount(0);
+      etapa = 'troca-item-anterior-ausente';
+      await expect(itemAnterior).toHaveCount(0);
+      etapa = 'troca-evento-anterior-ausente';
+      await expect(eventoDaPrevia).toHaveCount(0);
       console.log('AGENDA_IMPORTACAO_CHROMIUM_HTTPS_OAUTH_E_TROCA_DE_SESSAO_OK');
     } catch (erro) {
       const url = new URL(pagina.url());
-      const tituloAgenda = pagina.getByRole('heading', { name: 'Agenda', exact: true });
       console.error(
         'AGENDA_IMPORTACAO_CHROMIUM_FALHOU',
         JSON.stringify({
@@ -337,8 +434,13 @@ export async function provarChromium({
           origemLocal: url.origin === origem,
           rotaAgenda: url.hash === '#agenda',
           tituloAgendaVisivel: await tituloAgenda.isVisible().catch(() => false),
+          privadosVisiveis: await privados.isVisible().catch(() => false),
           botaoVisivel: await botao.isVisible().catch(() => false),
+          previaPresente: (await listaPrevia.count().catch(() => 0)) > 0,
+          itemAnteriorPresente: (await itemAnterior.count().catch(() => 0)) > 0,
+          eventoDaPreviaPresente: (await eventoDaPrevia.count().catch(() => 0)) > 0,
           disponivelInicial,
+          troca,
           http,
         }),
       );
