@@ -4,7 +4,7 @@
 
 ## Onde está
 
-As fatias 0 e 1 entraram na main pelos PRs #350 (`8c469b75`) e #354 (`b472af09`). A fatia 2 entrou pelo #357 em `2ff272de`. A fatia 3 parte desse commit e abrange as folhas de casca e Administração.
+As fatias 0 e 1 entraram na main pelos PRs #350 (`8c469b75`) e #354 (`b472af09`). A fatia 2 entrou pelo #357 em `2ff272de`. A fatia 3 parte desse commit e está em revisão no draft #358, com mudanças de produto nas folhas de casca e Administração.
 
 ## Última tarefa concluída
 
@@ -19,14 +19,17 @@ As fatias 0 e 1 entraram na main pelos PRs #350 (`8c469b75`) e #354 (`b472af09`)
 - As sete focais da reconferência passaram após G1/G2. A bancada mede o SVG em 16 × 16 px a 1440 e 390 com mouse e a 390 e 1024 com toque. Área de texto e Turnos do dia crescem a partir de 84 px também com suporte nativo desativado na prova; foco e leitura das sete linhas foram conferidos.
 - No HEAD `22e6a9f5` do #357, selo e ativação passaram com 360 provas Playwright, e os dois jobs da CI `49229440802` ficaram verdes. Equipe abriu para a Administradora e recusou acesso direto ao Case Manager nas duas larguras após preparar a fixture cifrada. O álbum final está no subdiretório `reconferencia` das evidências da fatia 2.
 
+- 1.4. A régua final passou em 98 cenas, com 49 por largura e oito pares adicionais de menu. Confirmados em Chromium o trilho recolhido, a gaveta móvel, o índice compacto, o foco do título sem contorno e os controles com foco. Desktop com mouse mediu 40 px no menu e 34 px no índice. Toque a 390 e 1024 px e mouse a 390 px mantiveram o mínimo de 44 px.
+- Selos de Equipe em 12 px/500 nos quatro tons, com Conta ativa no desenho base. A V2 preservou o e-mail inteiro a 1440 px após ajustar o recuo entre avatar e texto para acomodar o índice de 232 px. Duas recusas de acesso direto passaram com dublês. `verificar:rapido` validou lint e typecheck. Evidência em `/home/lucas/.orca/bots/devinho/reports/francescapp-revisao-visual-2026-12/execucao/etapa-3`.
+
 ## Próximo passo
 
-- Medir a linha de base de `2ff272de` e executar a tarefa 1.4 nas duas folhas autorizadas.
+- Obter revisão independente do HEAD do #358 e executar os gates de selo e ativação antes da CI.
 
 ## Bloqueadores
 
 - Nas fatias anteriores, conexão Supavisor, pooler e regras de atendimento ficaram fora da execução da VM e da seleção da CI. A evidência está nos PRs #350 e #354.
-- `web/estilos/administracao.css:167–170` e `194–199` mantém os pesos e tamanhos de selo da Equipe. Remover a sobrescrita fica na fatia 3, conforme decisão da coordenação.
+- A estrutura de menus e os links das migalhas ficam com a frente de navegação. A limpeza de foco em `ecomapa-rede.css` fica na fatia da tela.
 - A confirmação para Encerrar acesso em `web/preautorizacoes-familiares.tsx:126` e `web/acesso-familia.tsx:163` fica nas fatias de tela.
 - As áreas de texto nativas de `web/demonstracao.ts` mantêm as classes visuais. Ligar o fallback na demonstração e adotar a marca de opcional nos formulários ficam para as próximas fatias.
 
