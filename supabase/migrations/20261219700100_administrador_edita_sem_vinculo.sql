@@ -131,13 +131,21 @@ begin
   end loop;
 end $$;
 
--- 3. (a1) Anamnese: gravar sem vínculo; a leitura deixa de devolver `pode_editar = false` -------
+-- 3. (a1) Anamnese: gravar sem vínculo; a leitura (rota e tela da ficha) deixa de devolver
+-- `pode_editar = false` ------------------------------------------------------------------------
 select pg_temp.remendar('api.anamnese_operacao_privada(jsonb)',
 $antes$  vinculado := found;
   autorizado := vinculado or (perfil = 'administrador' and acao = 'api.ler_anamnese');$antes$,
 $depois$  -- 14/12/2026 (dono): a Administradora ativa lê e edita sem vínculo (ponto único).
   vinculado := cadastro.alcance_edicao_caso(ator, paciente) is not null;
   autorizado := vinculado;$depois$);
+
+-- A tela agregada da ficha repete o contrato da rota: sem a marca `pode_editar = false`.
+select pg_temp.remendar('operacao.tela_ficha_bloco(text,uuid,text,uuid,boolean,uuid)',
+$antes$  return jsonb_build_object('estado', 'ok', 'dados', dados)
+    || case when p_bloco = 'anamnese' and not p_vinculado then '{"pode_editar":false}'::jsonb else '{}'::jsonb end;$antes$,
+$depois$  -- 14/12/2026 (dono): a Administradora edita a anamnese sem vínculo; a marca saiu, como na rota.
+  return jsonb_build_object('estado', 'ok', 'dados', dados);$depois$);
 
 -- (a2) Histórico da Anamnese.
 select pg_temp.remendar('api.historico_anamnese_operacao_privada(jsonb)',

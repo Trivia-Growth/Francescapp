@@ -51,6 +51,11 @@ begin
   end if;
 end $$;
 
+select pg_temp.remendar('operacao.tela_ficha_bloco(text,uuid,text,uuid,boolean,uuid)',
+$antes$  -- 14/12/2026 (dono): a Administradora edita a anamnese sem vínculo; a marca saiu, como na rota.
+  return jsonb_build_object('estado', 'ok', 'dados', dados);$antes$,
+$depois$  return jsonb_build_object('estado', 'ok', 'dados', dados)
+    || case when p_bloco = 'anamnese' and not p_vinculado then '{"pode_editar":false}'::jsonb else '{}'::jsonb end;$depois$);
 select pg_temp.remendar('api.pre_anamnese_cm(jsonb)',
 $antes$  if codigo is null and sessao#>>'{usuario,perfil}' is distinct from 'administrador' and not exists ($antes$,
 $depois$  if codigo is null and not exists ($depois$);
