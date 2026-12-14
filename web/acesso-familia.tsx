@@ -20,6 +20,7 @@ import type { VinculoFamilia } from '../packages/contracts/src/vinculo-familia.t
 import { exigeNovoAcesso, FalhaApi } from './api.js';
 import { Botao } from './componentes/ui/botao.js';
 import { Campo } from './componentes/ui/campo.js';
+import { Dialogo } from './componentes/ui/dialogo.js';
 import { Esqueleto } from './componentes/ui/esqueleto.js';
 import { MarcaEstado } from './componentes/ui/marca-estado.js';
 import './estilos/tema.css';
@@ -84,13 +85,13 @@ function ItemAcessoFamilia({
 }) {
   const [confirmando, definirConfirmando] = useState(false);
   const [erroMotivo, definirErroMotivo] = useState('');
-  const gatilho = useRef<HTMLButtonElement>(null);
+  const [valorMotivo, definirValorMotivo] = useState('');
   const motivo = useRef<HTMLInputElement>(null);
   const identificacao = item.nome ?? item.email ?? 'Conta da família sem identificação';
   const cancelar = () => {
-    flushSync(() => definirConfirmando(false));
+    definirConfirmando(false);
     definirErroMotivo('');
-    gatilho.current?.focus();
+    definirValorMotivo('');
   };
   const encerrado = item.revogada_em !== null;
   const desde = formatarData(item.concedido_em);
@@ -111,22 +112,25 @@ function ItemAcessoFamilia({
         </p>
         <p className="m-0 max-w-texto text-meta text-sistema-texto-secundario">{descricao}</p>
       </div>
-      {encerrado ? null : !confirmando ? (
+      {encerrado ? null : (
         <div>
           <Botao
-            ref={gatilho}
             peso="discreto"
             disabled={desabilitado}
             aria-label={`Encerrar acesso de ${identificacao}`}
-            aoAtivar={() => {
-              flushSync(() => definirConfirmando(true));
-              motivo.current?.focus();
-            }}
+            aoAtivar={() => definirConfirmando(true)}
           >
             Encerrar…
           </Botao>
         </div>
-      ) : (
+      )}
+      <Dialogo
+        aberto={!encerrado && confirmando}
+        aoFechar={cancelar}
+        titulo={`Encerrar o acesso de ${identificacao}?`}
+        descricao="Esta conta deixará de ver o caso ao entrar."
+        medida="decisao"
+      >
         <Formulario
           aria-label={`Confirmar encerramento de ${identificacao}`}
           aoEnviar={(formulario) => {
@@ -136,27 +140,29 @@ function ItemAcessoFamilia({
               return;
             }
             aoEncerrar(formulario, item);
+            definirConfirmando(false);
           }}
           noValidate
-          className="m-0 grid min-w-0 max-w-none gap-sistema-3 rounded-none bg-transparent p-0"
+          className="m-0 grid min-w-0 max-w-none gap-sistema-3 rounded-none border-0 bg-transparent p-0"
         >
-          <p className="m-0 text-corpo">
-            Confirma o encerramento? Esta conta deixará de ver o caso ao entrar.
-          </p>
           <fieldset disabled={desabilitado} className="m-0 grid min-w-0 gap-sistema-3 border-0 p-0">
             <Campo
               id={`acesso-familia-motivo-${item.acesso_id}`}
               name="motivo"
               ref={motivo}
               erro={erroMotivo}
-              onChange={() => definirErroMotivo('')}
+              value={valorMotivo}
+              onChange={(evento) => {
+                definirValorMotivo(evento.currentTarget.value);
+                definirErroMotivo('');
+              }}
               rotulo="Motivo do encerramento"
               placeholder="ex.: O acesso era temporário"
               required
               maxLength={500}
               classeEnvelope="mb-0 max-w-formulario"
             />
-            <div className="flex flex-wrap gap-sistema-2">
+            <div className="flex flex-wrap justify-end gap-sistema-2">
               <Botao className="m-0" peso="discreto" aoAtivar={cancelar}>
                 Manter acesso
               </Botao>
@@ -166,7 +172,7 @@ function ItemAcessoFamilia({
             </div>
           </fieldset>
         </Formulario>
-      )}
+      </Dialogo>
     </li>
   );
 }

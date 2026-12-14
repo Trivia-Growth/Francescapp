@@ -259,11 +259,19 @@ test('Acesso da família exige motivo e envia o encerramento do item visível', 
   ).toHaveAttribute('data-peso', 'discreto');
   await conferirMarcaCompacta(item.locator('[data-tom]', { hasText: 'Acompanha o caso' }));
   await conferirPainel(page, 'Acesso da família');
-  await item.getByRole('button', { name: 'Encerrar acesso de Helena Fictícia' }).click();
-  const encerrar = item.getByRole('button', { name: 'Encerrar acesso', exact: true });
+  const abrir = item.getByRole('button', { name: 'Encerrar acesso de Helena Fictícia' });
+  const dialogo = page.getByRole('dialog', { name: 'Encerrar o acesso de Helena Fictícia?' });
+  await abrir.focus();
+  await abrir.press('Enter');
+  await expect(dialogo).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialogo).toBeHidden();
+  await expect(abrir).toBeFocused();
+  await abrir.press('Enter');
+  const encerrar = dialogo.getByRole('button', { name: 'Encerrar acesso', exact: true });
   await encerrar.click();
-  await expect(painel.getByText('Informe o motivo para encerrar o acesso.')).toBeVisible();
-  await item
+  await expect(dialogo.getByText('Informe o motivo para encerrar o acesso.')).toBeVisible();
+  await dialogo
     .getByRole('textbox', { name: 'Motivo do encerramento' })
     .fill('Encerramento fictício.');
   const pedido = page.waitForRequest(

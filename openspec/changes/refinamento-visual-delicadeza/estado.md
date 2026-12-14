@@ -1,10 +1,10 @@
 # Estado — refinamento-visual-delicadeza
 
-**Atualizado em** 14/12/2026 · **Branch** `codex/refinamento-visual-casca` · **Por** Codex
+**Atualizado em** 14/12/2026 · **Branch** `codex/refinamento-visual-permissoes` · **Por** Codex
 
 ## Onde está
 
-As fatias 0 e 1 entraram na main pelos PRs #350 (`8c469b75`) e #354 (`b472af09`). A fatia 2 entrou pelo #357 em `2ff272de`. A fatia 3 parte desse commit e está em revisão no draft #358, com mudanças de produto nas folhas de casca e Administração.
+As fatias 0 e 1 entraram na main pelos PRs #350 (`8c469b75`) e #354 (`b472af09`). A fatia 2 entrou pelo #357 em `2ff272de`. A fatia 3 entrou pelo #358 em `5f2aba49`, com as duas verificações de Qualidade em verde. A fatia 4A parte desse commit e cobre permissões e a confirmação de encerramento.
 
 ## Última tarefa concluída
 
@@ -26,13 +26,13 @@ As fatias 0 e 1 entraram na main pelos PRs #350 (`8c469b75`) e #354 (`b472af09`)
 
 ## Próximo passo
 
-- Rodar as focais da revisão e a nova régua contra a linha de base da fatia 3. Obter a reconferência do HEAD do #358 e rodar selo e ativação antes da CI.
+- Implementar e provar o recorte 4A da tarefa 2.1, refazer as capturas e pedir revisão independente em Opus.
 
 ## Bloqueadores
 
 - Nas fatias anteriores, conexão Supavisor, pooler e regras de atendimento ficaram fora da execução da VM e da seleção da CI. A evidência está nos PRs #350 e #354.
 - A estrutura de menus e os links das migalhas ficam com a frente de navegação. A limpeza de foco em `ecomapa-rede.css` fica na fatia da tela.
-- A confirmação para Encerrar acesso em `web/preautorizacoes-familiares.tsx:126` e `web/acesso-familia.tsx:163` fica nas fatias de tela.
+- Equipe fica fora da fatia 4A por conflito de arquivo com o #349. Configuração, Acessos e Histórico seguem na fatia 4B.
 - As áreas de texto nativas de `web/demonstracao.ts` mantêm as classes visuais. Ligar o fallback na demonstração e adotar a marca de opcional nos formulários ficam para as próximas fatias.
 
 ## Decisões vigentes nesta mudança
@@ -45,4 +45,4 @@ As fatias 0 e 1 entraram na main pelos PRs #350 (`8c469b75`) e #354 (`b472af09`)
 
 ## Pendente de confirmação do solicitante
 
-- Reconferência do delta H1–H7 antes da ativação.
+- Revisão independente da fatia 4A antes da ativação.

@@ -30,6 +30,12 @@ O diálogo preserva foco inicial, retorno de foco e as regras de fechamento. No 
 
 Na fatia 3, o menu global usa 40 px e o índice amplo de Administração usa 34 px a partir de 64 rem com ponteiro fino. Os demais recortes mantêm no mínimo 44 px. A seleção combina fundo, filete e peso 500. O cabeçalho administrativo usa o papel editorial do título e limita a linha de apoio a 62 caracteres aproximados. A barra mantém a digitação em 16 px no toque. As migalhas recebem o separador tipográfico e conservam a semântica existente. Os selos de Equipe usam a escala de 12 px/500, com os quatro tons do componente.
 
+### Confirmação e gravação na fatia 4A
+
+O diálogo descreve a consequência e identifica a pessoa pelo nome cadastrado, ou pelo e-mail quando falta nome. Cancelar e Esc devolvem o foco. As chaves só antecipam a mudança depois de confirmar. A resposta do serviço confirma a versão e o valor. Em erro, o controle volta ao valor confirmado e o texto informa o problema. Se a resposta for incerta, a escolha pode ser reenviada com o mesmo identificador da operação e a mesma versão esperada, sem gerar uma segunda alteração. Uma nova confirmação gera outra chave. Sucesso e erro são anunciados em região de estado.
+
+A fronteira de confiança continua no servidor: leitura e gravação usam as mesmas sessões, contratos, verificações de autorização e de versão. A chave de idempotência de uma confirmação permanece em memória e fica vinculada àquela pessoa, versão e escolha. Dois cliques ou teclas durante um envio não iniciam outra gravação. A revisão e as provas têm casos de aceitação, recusa, sessão inválida, perda de resposta e conflito de versão. Dar acesso conserva a confirmação e as barreiras existentes. Encerrar acesso conserva a validação de motivo.
+
 ## Risks / Trade-offs
 
 - A cascata inclui folhas de tela não estratificadas. Medir os valores computados e registrar sobrescritas para as fatias específicas.
