@@ -159,8 +159,8 @@ try {
       conferir(aberta.larguraPagina <= largura, `${rotulo}: rolagem horizontal da página`);
       conferir(
         // Com a atribuição por conta (#300), Tarefas é aba fixa também para a Administradora.
-        aberta.abas.slice(0, 5).join('|') ===
-          'Visão do caso|Diário|Plano de cuidado|Pendências|Tarefas',
+        aberta.abas.slice(0, 6).join('|') ===
+          'Visão do caso|Anamnese|Diário|Plano de cuidado|Pendências|Tarefas',
         `${rotulo}: abas fixas ${aberta.abas}`,
       );
       const gere = p.id !== 'profissional';
@@ -191,7 +191,7 @@ try {
         } else conferir(false, `${rotulo}: Rede de cuidado fora de Mais`);
       } else conferir(false, `${rotulo}: sem "Mais"`);
 
-      // Link profundo antigo para seção de "Mais", e recusa por endereço.
+      // Link profundo da Anamnese (aba fixa desde 14/12/2026: "Mais" não leva o nome dela) e recusa por endereço.
       await abrir(pagina, `#paciente/${caso}/anamnese`);
       const anamnese = await ler(pagina);
       registro.anamnese = anamnese;
@@ -199,7 +199,7 @@ try {
         anamnese.hash.endsWith('/anamnese'),
         `${rotulo}: link de Anamnese caiu em ${anamnese.hash}`,
       );
-      conferir(anamnese.mais === 'Mais · Anamnese', `${rotulo}: Mais = "${anamnese.mais}"`);
+      conferir(anamnese.mais === 'Mais', `${rotulo}: Mais = "${anamnese.mais}"`);
       if (p.id === 'profissional') {
         await abrir(pagina, `#paciente/${caso}/cadastro`);
         await espera(800);
