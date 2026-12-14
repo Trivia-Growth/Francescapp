@@ -116,7 +116,8 @@
 
 .administracao-registros-tabela thead th {
   color: var(--color-sistema-texto-secundario);
-  font-size: var(--text-meta);
+  font-size: var(--text-cabecalho-tabela);
+  line-height: var(--text-cabecalho-tabela--line-height);
   font-weight: var(--text-cabecalho-tabela--font-weight);
   letter-spacing: 0.02em;
 }
@@ -176,13 +177,13 @@
   white-space: normal;
 }
 
-.administracao-registros [data-situacao="revogada"],
 .administracao-colecao[data-tela="acessos"]
   :is([data-situacao="conflito"], [data-situacao="falha_confirmada"]) {
   background: var(--color-sistema-fundo-erro);
   color: var(--color-sistema-erro);
 }
 
+.administracao-registros [data-situacao="revogada"],
 .administracao-colecao[data-tela="acessos"] [data-situacao="revogado"] {
   border-color: var(--color-sistema-divisor);
   background: var(--color-sistema-superficie);

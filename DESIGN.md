@@ -248,8 +248,8 @@ A lateral usa itens de 40 px e o índice interno de Administração, de 34 px, s
 telas a partir de 64 rem com ponteiro fino. Em tela estreita ou com ponteiro grosseiro,
 os itens têm pelo menos 44 px. O destino atual combina fundo, filete de 2 px e peso 500.
 As migalhas usam separador decorativo `›`. Os títulos de página são em Cormorant 500
-sem filete. Equipe e Acessos usam cabeçalhos de tabela de 13 px em peso 500 e selos base
-de 12 px em peso 500. [Administração](web/estilos/administracao.css)
+sem filete. Equipe e Acessos usam cabeçalhos de tabela de 12/16 px em peso 500 e selos base
+de 12 px em peso 500. Acesso revogado usa contorno neutro nas duas áreas. [Administração](web/estilos/administracao.css)
 
 ## Superfícies
 

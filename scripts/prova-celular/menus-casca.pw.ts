@@ -84,6 +84,24 @@ async function focoVisivel(alvo: Locator) {
   expect(espessura).toBeGreaterThanOrEqual(2);
 }
 
+async function setaVisivel(resumo: Locator) {
+  const seta = await resumo.evaluate((no) => {
+    const estilo = getComputedStyle(no, '::after');
+    return {
+      espessuras: [estilo.borderRightWidth, estilo.borderBottomWidth].map(Number.parseFloat),
+      estilos: [estilo.borderRightStyle, estilo.borderBottomStyle],
+      cor: estilo.borderRightColor,
+      visibilidade: estilo.visibility,
+      transformacao: estilo.transform,
+    };
+  });
+  for (const espessura of seta.espessuras) expect(espessura).toBeGreaterThan(0);
+  expect(seta.estilos).toEqual(['solid', 'solid']);
+  expect(seta.cor).toMatch(/^rgb\(/);
+  expect(seta.visibilidade).toBe('visible');
+  return seta.transformacao;
+}
+
 async function conferirSelecao(comum: Locator, atual: Locator, altura: number, compacta: boolean) {
   const normal = await medir(comum);
   const selecionado = await medir(atual);
@@ -153,7 +171,8 @@ for (const [largura, toque] of [
       await expect(caminho).toBeHidden();
       if (compacta) {
         const cabecalho = page.getByRole('columnheader', { name: 'Pessoa' });
-        await expect(cabecalho).toHaveCSS('font-size', '13px');
+        await expect(cabecalho).toHaveCSS('font-size', '12px');
+        await expect(cabecalho).toHaveCSS('line-height', '16px');
         await expect(cabecalho).toHaveCSS('font-weight', '500');
       }
       const pessoa = page.locator('.administracao-pessoa-email:visible').first();
@@ -161,6 +180,15 @@ for (const [largura, toque] of [
       const selo = page.locator('[data-situacao=pendente]:visible').first();
       await expect(selo).toHaveCSS('font-size', '12px');
       await expect(selo).toHaveCSS('font-weight', '500');
+      const encerrado = page.locator('[data-situacao=revogada]:visible').first();
+      const desativada = page.locator('[data-situacao=desativada]:visible').first();
+      const neutro = await desativada.evaluate((no) => {
+        const estilo = getComputedStyle(no);
+        return { borda: estilo.borderTopColor, fundo: estilo.backgroundColor, cor: estilo.color };
+      });
+      await expect(encerrado).toHaveCSS('border-top-color', neutro.borda);
+      await expect(encerrado).toHaveCSS('background-color', neutro.fundo);
+      await expect(encerrado).toHaveCSS('color', neutro.cor);
       await fotografar('equipe');
 
       const indice = page.getByRole('navigation', { name: 'Áreas da administração' });
@@ -171,7 +199,10 @@ for (const [largura, toque] of [
         expect((await medir(resumo)).altura).toBeGreaterThanOrEqual(44);
         await resumo.focus();
         await focoVisivel(resumo);
+        const setaFechada = await setaVisivel(resumo);
         await resumo.press('Enter');
+        await expect(resumo.locator('xpath=..')).toHaveAttribute('open', '');
+        expect(await setaVisivel(resumo)).not.toBe(setaFechada);
         await fotografar('indice-aberto');
       }
       const equipe = indice.getByRole('link', { name: 'Equipe', exact: true });
@@ -258,6 +289,10 @@ for (const [largura, toque] of [
         fundos.add(medida.fundo);
       }
       expect(fundos.size).toBe(4);
+      const revogado = page.locator('[data-tela=acessos] [data-situacao=revogado]:visible');
+      await expect(revogado).toHaveCSS('border-top-color', neutro.borda);
+      await expect(revogado).toHaveCSS('background-color', neutro.fundo);
+      await expect(revogado).toHaveCSS('color', neutro.cor);
       if (compacta) await expect(caminho).toBeVisible();
       await fotografar('acessos-com-registros');
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
