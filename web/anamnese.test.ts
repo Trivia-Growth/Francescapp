@@ -94,6 +94,62 @@ it('mostra pendências e respostas recebidas sem interpretar conteúdo como HTML
   expect(raiz.textContent).toContain('Pendente');
 });
 
+it.each([
+  { pendencia: 'nenhuma', resumo: 'Nenhuma pendência identificada nos campos informados.' },
+  { pendencia: 'persistida', resumo: 'Seções com pendências: Rotina.' },
+  { pendencia: 'sem resposta', resumo: 'Seções com pendências: Rotina.' },
+])('resume a leitura administrativa com pendência $pendencia', async ({ pendencia, resumo }) => {
+  const raiz = document.createElement('div');
+  const desmontar = montarAnamnese(
+    raiz,
+    'paciente',
+    {
+      consultarAnamneseParaFicha: vi.fn().mockResolvedValue({
+        podeEditar: false,
+        dados: {
+          versao: 1,
+          secoes: [
+            {
+              id: 'História',
+              camposEsperados: ['Relato'],
+              respostas: [
+                {
+                  campo: 'Relato',
+                  estado: 'informado',
+                  valor: 'Relato fictício',
+                  fonte: 'Família',
+                  data: '2026-01-01',
+                },
+              ],
+            },
+            ...(pendencia === 'nenhuma'
+              ? []
+              : [
+                  {
+                    id: 'Rotina',
+                    camposEsperados: ['Atividade'],
+                    respostas:
+                      pendencia === 'persistida'
+                        ? [{ campo: 'Atividade', estado: 'pendente' }]
+                        : [],
+                  },
+                ]),
+          ],
+        },
+      }),
+      salvarAnamnese: vi.fn(),
+    },
+    vi.fn(),
+  );
+  try {
+    await vi.waitFor(() => expect(raiz.textContent).toContain('Consulta administrativa.'));
+    expect(raiz.textContent).toContain(resumo);
+    expect(raiz.querySelector('select, textarea, button[type=submit]')).toBeNull();
+  } finally {
+    desmontar();
+  }
+});
+
 it('não apresenta dados ou sucesso quando consulta falha', async () => {
   const raiz = document.createElement('div');
   montarAnamnese(
@@ -490,9 +546,7 @@ it('oferece as perguntas do roteiro que vem do servidor, não uma lista fixa', a
     false,
     Promise.resolve(['Pontos fortes e barreiras :: O que funciona bem']),
   );
-  await vi.waitFor(() =>
-    expect(raiz.textContent).toContain('Pontos fortes e barreiras — O que funciona bem'),
-  );
+  await vi.waitFor(() => expect(raiz.textContent).toContain('Adicionar O que funciona bem'));
 });
 
 it('não sugere nada quando o catálogo está vazio, e a anamnese continua utilizável', async () => {
@@ -512,6 +566,39 @@ it('não sugere nada quando o catálogo está vazio, e a anamnese continua utili
   await vi.waitFor(() => expect(raiz.querySelector('form')).not.toBeNull());
   expect(raiz.textContent).not.toContain('Perguntas sugeridas');
   expect(raiz.textContent).toContain('Outra seção');
+});
+
+it('mantém sugestões abertas fora do rascunho até a inclusão deliberada', async () => {
+  const raiz = document.createElement('div');
+  const consultar = vi.fn().mockResolvedValue(null);
+  const salvar = vi.fn().mockResolvedValue({ versao: 1, secoes: [] });
+  const pendente = vi.fn();
+  montarAnamnese(
+    raiz,
+    'paciente',
+    { consultarAnamnese: consultar, salvarAnamnese: salvar },
+    vi.fn(),
+    pendente,
+    false,
+    ['História :: Pergunta do roteiro'],
+  );
+  await vi.waitFor(() => expect(raiz.querySelector('summary')?.textContent).toBe('História'));
+  const grupo = raiz.querySelector('details');
+  if (!grupo) throw new Error('Seção de História ausente.');
+  expect(grupo.open).toBe(false);
+  grupo.open = true;
+  expect(raiz.querySelector('fieldset')).toBeNull();
+  expect(consultar).toHaveBeenCalledOnce();
+  expect(salvar).not.toHaveBeenCalled();
+  expect(pendente).not.toHaveBeenCalled();
+  raiz.querySelector('form')?.requestSubmit();
+  await vi.waitFor(() =>
+    expect(salvar).toHaveBeenCalledWith(
+      'paciente',
+      { versao_esperada: 0, secoes: [] },
+      expect.any(String),
+    ),
+  );
 });
 
 it('salva o passo de História preservando as respostas gravadas da Síntese', async () => {
@@ -624,7 +711,7 @@ it('usa o roteiro comum e avisa quando o nascimento está indisponível', async 
     ['Funcionalidade :: Rotina', 'adulto | Funcionalidade :: Trabalho'],
   );
   await vi.waitFor(() => expect(raiz.textContent).toContain('Nascimento indisponível'));
-  expect(raiz.textContent).toContain('Funcionalidade — Rotina');
+  expect(raiz.textContent).toContain('Adicionar Rotina');
   expect(raiz.textContent).not.toContain('Trabalho');
 });
 
@@ -666,7 +753,7 @@ it('só marca origem etária ao salvar uma pergunta adicionada pelo roteiro', as
     false,
     ['Funcionalidade :: Rotina', 'adulto | Funcionalidade :: Trabalho'],
   );
-  await vi.waitFor(() => expect(raiz.textContent).toContain('Funcionalidade — Trabalho'));
+  await vi.waitFor(() => expect(raiz.textContent).toContain('Adicionar Trabalho'));
   const adicionarTodas = Array.from(raiz.querySelectorAll('button')).find(
     (botao) => botao.textContent?.trim() === 'Adicionar todas as sugeridas',
   );
