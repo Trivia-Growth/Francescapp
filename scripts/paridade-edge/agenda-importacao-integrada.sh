@@ -12,7 +12,7 @@ case "${1:-edge}" in
       exit 75
     }
     test -f web/dist/index.html || { echo 'Falta o build web do candidato.' >&2; exit 69; }
-    export FFCM_PROVA_EDGE_FUNCAO=api
+    unset FFCM_PROVA_EDGE_FUNCAO
     ;;
   *) echo 'Use edge ou chromium.' >&2; exit 64 ;;
 esac

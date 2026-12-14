@@ -4,6 +4,10 @@ import { once } from 'node:events';
 import { join } from 'node:path';
 import { chromium, expect } from '@playwright/test';
 import type { iniciarStubIntegracoes } from '../local/stub-integracoes.ts';
+import {
+  conferirDestinosChromium,
+  servirDestinosChromium,
+} from './agenda-importacao-edge-chromium.ts';
 import { criarSessaoFicticia } from './sessao-ficticia.ts';
 import { sessao } from './tipos.ts';
 
@@ -33,12 +37,14 @@ export async function provarChromium({
   assert.ok(temporario && process.env.FFCM_TRAVA_DETIDA_TESTES === '1');
   assert.match(origem, /^https:\/\/localhost:554\d{2}$/);
   assert.match(stub.url, /^http:\/\/127\.0\.0\.1:554\d{2}$/);
+  const destinos = await servirDestinosChromium(ambiente.supabaseUrl, ajustesD8);
   const env = {
     ...process.env,
     ...ajustesD8,
     FFCM_INTEGRACOES_SIMULADAS: '1',
     // A Edge usa o stub já iniciado pelo runner. O servidor HTTPS só precisa do proxy.
     FFCM_INTEGRACOES_STUB_URL: '',
+    FFCM_PROVA_EDGE_BASE: destinos.url,
     FFCM_SERVIDOR_LOCAL_TLS: join(temporario, 'agenda-importacao-https'),
   };
   const servidor = spawn(
@@ -65,6 +71,15 @@ export async function provarChromium({
         prazo = setTimeout(() => reject(new Error('Servidor HTTPS não ficou pronto.')), 20_000);
       }),
     ]);
+    const fluxoTitular = 'AAAAAAAAAAAAAAAAAAAAAA';
+    const fluxoOutro = 'BBBBBBBBBBBBBBBBBBBBBA';
+    const titular = await criarSessaoFicticia(ambiente, 2, { fluxo: fluxoTitular });
+    const outro = await criarSessaoFicticia(ambiente, 4, { fluxo: fluxoOutro });
+    await conferirDestinosChromium(origem, {
+      cookie: titular.cabecalhoCookie,
+      'x-fluxo': fluxoTitular,
+      'x-sessao': sessao(2),
+    });
     navegador = await chromium.launch({
       args: ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost'],
     });
@@ -76,10 +91,6 @@ export async function provarChromium({
     const pagina = await contexto.newPage();
     pagina.setDefaultTimeout(10_000);
     await pagina.clock.setFixedTime(new Date('2026-12-11T12:00:00Z'));
-    const fluxoTitular = 'AAAAAAAAAAAAAAAAAAAAAA';
-    const fluxoOutro = 'BBBBBBBBBBBBBBBBBBBBBA';
-    const titular = await criarSessaoFicticia(ambiente, 2, { fluxo: fluxoTitular });
-    const outro = await criarSessaoFicticia(ambiente, 4, { fluxo: fluxoOutro });
     const cookies = (valores: Map<string, string>) =>
       [...valores].map(([name, value]) => ({ name, value, url: origem, secure: true }));
     await contexto.addCookies(cookies(titular.cookies));
@@ -278,7 +289,11 @@ export async function provarChromium({
       await navegador?.close();
     } finally {
       servidor.kill();
-      await fechou;
+      try {
+        await fechou;
+      } finally {
+        await destinos.encerrar();
+      }
     }
   }
 }

@@ -112,16 +112,16 @@ try {
     "select vault.create_secret('cliente-importacao-ficticio.apps.googleusercontent.com','ffcmapp.integracao.google_importacao_client_id','fixture local fictícia');" +
       "select vault.create_secret('segredo-importacao-ficticio','ffcmapp.integracao.google_importacao_client_secret','fixture local fictícia');",
   );
-  execFileSync(
-    'scripts/local/pilha-edge-local.sh',
-    [
-      'servir',
-      'agenda-google',
-      ...(modo === 'chromium' ? ['FFCM_AUTH_ATIVADO=true'] : []),
-      ...Object.entries(ajustesD8).map(([nome, valor]) => `${nome}=${valor}`),
-    ],
-    { stdio: 'ignore' },
-  );
+  if (modo === 'edge')
+    execFileSync(
+      'scripts/local/pilha-edge-local.sh',
+      [
+        'servir',
+        'agenda-google',
+        ...Object.entries(ajustesD8).map(([nome, valor]) => `${nome}=${valor}`),
+      ],
+      { stdio: 'ignore' },
+    );
   const ambiente = {
     supabaseUrl,
     anon: env('FFCM_SUPABASE_ANON_KEY'),

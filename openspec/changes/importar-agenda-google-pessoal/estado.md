@@ -18,6 +18,8 @@ Após a releitura de `959fa7c9`, o runner corrigiu a expectativa do POST pessoal
 
 A prova Edge em `4f964d45` passou com seis marcadores, incluindo SET-only e revalidação da lista. A primeira prova Chromium no mesmo SHA parou antes da conexão. A rota Auth exige `FFCM_AUTH_ATIVADO=true` para consultar a sessão e o runner não passava essa flag à agregadora. A correção habilita Auth apenas na fixture Chromium e registra os status iniciais e a disponibilidade como número e booleano, sem conteúdo autenticado. A repetição conectada ainda precisa confirmar o percurso completo.
 
+Em `b7dab03f`, Chromium obteve 200 na sessão e 404 no `listar`, antes do consentimento. O modo Chromium passa a servir `api` e `agenda-google` em loopback pela inicialização de paridade, usando o proxy HTTPS do repo e mantendo o caminho e a assinatura de cada destino. Um preflight confere os destinos declarados e os dois status HTTP antes da navegação. O modo Edge e a tabela de roteamento permanecem iguais.
+
 ## Evidências registradas durante o desenvolvimento do #335
 
 Base `fface68b7017`, worktree exclusiva `/home/lucas/worktrees/importacao-agenda-pessoal` na VM e PR [#335](https://github.com/Trivia-Growth/Francescapp/pull/335) em draft. Item 42 e1737/e1798/e1806 fecha titular exclusivo, calendário pessoal primário e ausência de caso. Escopo OAuth de leitura dos eventos de calendários próprios, com consulta fixa ao primário e cadastro futuro de cliente OAuth próprio.
