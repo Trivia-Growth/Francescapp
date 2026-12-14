@@ -61,7 +61,12 @@ export const metadadoDocumentoSchema = z
   .strict();
 export type MetadadoDocumento = z.output<typeof metadadoDocumentoSchema>;
 
-/** Um anexo como a tela o recebe, já decifrado. */
+/** Um anexo como a tela o recebe, já decifrado.
+ *
+ * `drive_file_id`, `criado_por_usuario_id` e `compartilhamento` são da equipe: a resposta para a
+ * família não os traz (projeção no servidor, `compor-documento-caso-nativo.ts`), porque o
+ * identificador do Drive é uma capacidade e o resto é dado interno. Por isso são opcionais aqui;
+ * o conteúdo cifrado (`conteudoDocumentoSchema`) e a gravação continuam exigindo o arquivo. */
 export const documentoCasoSchema = metadadoDocumentoSchema
   .extend({
     documento_id: uuidSchema,
@@ -71,7 +76,8 @@ export const documentoCasoSchema = metadadoDocumentoSchema
     criado_por_usuario_id: uuidSchema.optional(),
     criado_em: z.iso.datetime({ offset: true }).optional(),
   })
-  .extend(conteudoDocumentoSchema.shape);
+  .extend(conteudoDocumentoSchema.shape)
+  .extend({ drive_file_id: conteudoDocumentoSchema.shape.drive_file_id.optional() });
 export type DocumentoCaso = z.output<typeof documentoCasoSchema>;
 
 /** Resposta privada do banco; não constitui rota HTTP pública. */

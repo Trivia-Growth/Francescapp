@@ -1,5 +1,17 @@
+import { lerJsonAte8KiB } from './ler-json-ate-8-kib.ts';
 import { criarErroPublicoSemCampos } from '../../../packages/contracts/src/erros.ts';
-import { criarConviteFamiliarSchema } from '../../../packages/contracts/src/identidade.ts';
+import { uuidSchema } from '../../../packages/contracts/src/comum.ts';
+import {
+  criarConviteFamiliarSchema,
+  listaConvitesAdministrativosFamiliarSchema,
+  reenviarConviteFamiliarSchema,
+} from '../../../packages/contracts/src/identidade.ts';
+import { comporPreautorizacaoFamiliarNativo } from './compor-preautorizacao-familiar-nativo.ts';
+import { reenviarFamiliarNativo } from './reenvio-familiar-nativo.ts';
+import {
+  caixaConviteFamiliarLocal,
+  emailDaCaixaDeConvites,
+} from './auth-nativo/caixa-convite-familiar-local.ts';
 import { autorizarOperacaoNativa } from './auth-nativo/operacao-protegida.ts';
 import { carregarCofreNativo } from './cofre-nativo.ts';
 import {
@@ -9,6 +21,20 @@ import {
 import { registrarConviteFamiliarNativo } from './registrar-convite-familiar-nativo.ts';
 
 import type { FonteDeConfiguracao } from '../../../supabase/functions/_shared/configuracao.ts';
+
+type Autorizacao = Awaited<ReturnType<typeof autorizarOperacaoNativa>>;
+
+function mesmaAdministradora(
+  atual: Autorizacao,
+  anterior: Extract<Autorizacao, { estado: 'autorizado' }>,
+) {
+  return (
+    atual.estado === 'autorizado' &&
+    atual.sessao.usuario.perfil === 'administrador' &&
+    atual.sessao.usuario.id === anterior.sessao.usuario.id &&
+    atual.sessao.session_id === anterior.sessao.session_id
+  );
+}
 
 const caminho = '/api/admin/convites-familiares';
 
@@ -31,10 +57,18 @@ export function criarRotaConvitesFamiliares(
       status: number,
     ) => Response.json(criarErroPublicoSemCampos(codigo, requestId), { status, headers });
     const integracaoComprovada = false;
-    if (!integracaoComprovada || ambiente.FFCM_CONVITE_FAMILIAR_ATIVO !== 'true')
+    if (
+      (!integracaoComprovada && !caixaConviteFamiliarLocal(ambiente)) ||
+      ambiente.FFCM_CONVITE_FAMILIAR_ATIVO !== 'true'
+    )
       return erro('servico_indisponivel', 503);
     const url = new URL(request.url);
-    if (request.method !== 'POST' || url.pathname !== caminho || url.search || url.hash)
+    if (
+      (request.method !== 'GET' && request.method !== 'POST') ||
+      url.pathname !== caminho ||
+      url.hash ||
+      (request.method === 'POST' && Boolean(url.search))
+    )
       return erro('entrada_invalida', 422);
     const autorizacao = await autorizarOperacaoNativa(request, ambiente);
     if (autorizacao.estado !== 'autorizado')
@@ -47,34 +81,77 @@ export function criarRotaConvitesFamiliares(
             : 503,
       );
     if (autorizacao.sessao.usuario.perfil !== 'administrador') return erro('sem_permissao', 403);
-    const leitor = request.body?.getReader();
-    if (!leitor) return erro('entrada_invalida', 422);
+    if (request.method === 'GET') {
+      if (!url.search)
+        return Response.json({ dados: { disponivel: true }, request_id: requestId }, { headers });
+      const paciente = uuidSchema.safeParse(url.searchParams.get('paciente_id'));
+      if (
+        !paciente.success ||
+        url.searchParams.getAll('paciente_id').length !== 1 ||
+        Array.from(url.searchParams.keys()).some((chave) => chave !== 'paciente_id')
+      )
+        return erro('entrada_invalida', 422);
+      try {
+        dependencias ??= configurar(ambiente);
+        const resultado = await comporPreautorizacaoFamiliarNativo(
+          request,
+          { operacao: 'listar', paciente_id: paciente.data },
+          { ...dependencias, fonte: ambiente },
+        );
+        if (!resultado.ok || !('itens' in resultado.dados)) return erro('sem_permissao', 403);
+        const cofre = await carregarCofreNativo(
+          dependencias.pool,
+          dependencias.referencias,
+          dependencias.keyIdAtestado,
+          request.signal,
+        );
+        const itens = await Promise.all(
+          resultado.dados.itens.map(async (item) => ({
+            convite_id: item.convite_id,
+            estado: item.estado,
+            envio_em_andamento: item.envio_em_andamento ?? false,
+            reenvio_disponivel: item.reenvio_disponivel ?? false,
+            email: await cofre.cifra.decifrar(item.email, {
+              tabela: 'identidade.convite_familiar',
+              registro_id: item.convite_id,
+              campo: 'email',
+              formato: 1,
+            }),
+            acesso_preautorizado_id: item.acesso_preautorizado_id,
+            acesso_revogado_em: item.acesso_revogado_em,
+          })),
+        );
+        const atual = await autorizarOperacaoNativa(request, ambiente);
+        if (!mesmaAdministradora(atual, autorizacao)) return erro('sem_permissao', 403);
+        return Response.json(
+          {
+            dados: listaConvitesAdministrativosFamiliarSchema.parse({ itens }),
+            request_id: requestId,
+          },
+          { headers },
+        );
+      } catch {
+        return erro('servico_indisponivel', 503);
+      }
+    }
+    if (
+      request.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() !==
+      'application/json'
+    )
+      return erro('entrada_invalida', 422);
     let entrada: unknown;
     try {
-      const partes: Uint8Array[] = [];
-      let tamanho = 0;
-      while (true) {
-        const parte = await leitor.read();
-        if (parte.done) break;
-        tamanho += parte.value.byteLength;
-        if (tamanho > 8192) throw new Error();
-        partes.push(parte.value);
-      }
-      const bytes = new Uint8Array(tamanho);
-      let posicao = 0;
-      for (const parte of partes) {
-        bytes.set(parte, posicao);
-        posicao += parte.length;
-      }
-      entrada = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+      entrada = await lerJsonAte8KiB(request);
     } catch {
-      void leitor.cancel().catch(() => undefined);
       return erro('entrada_invalida', 422);
-    } finally {
-      leitor.releaseLock();
     }
     const dados = criarConviteFamiliarSchema.safeParse(entrada);
-    if (!dados.success) return erro('entrada_invalida', 422);
+    const reenvio = reenviarConviteFamiliarSchema.safeParse(entrada);
+    if (
+      (!dados.success && !reenvio.success) ||
+      (dados.success && !emailDaCaixaDeConvites(dados.data.email.toLowerCase()))
+    )
+      return erro('entrada_invalida', 422);
     try {
       dependencias ??= configurar(ambiente);
       const cofre = await carregarCofreNativo(
@@ -83,26 +160,39 @@ export function criarRotaConvitesFamiliares(
         dependencias.keyIdAtestado,
         request.signal,
       );
-      const resultado = await registrarConviteFamiliarNativo(
-        autorizacao.contexto.cliente,
-        cofre,
-        ambiente,
-        {
-          usuarioId: autorizacao.sessao.usuario.id,
-          sessaoId: autorizacao.sessao.session_id,
-          keyId: dependencias.keyIdAtestado,
-        },
-        dados.data,
-        request.signal,
-      );
+      const contexto = {
+        usuarioId: autorizacao.sessao.usuario.id,
+        sessaoId: autorizacao.sessao.session_id,
+        keyId: dependencias.keyIdAtestado,
+      };
+      const resultado = dados.success
+        ? await registrarConviteFamiliarNativo(
+            autorizacao.contexto.cliente,
+            cofre,
+            ambiente,
+            contexto,
+            dados.data,
+            request.signal,
+          )
+        : reenvio.success
+          ? {
+              convite_id: reenvio.data.convite_id,
+              envio: await reenviarFamiliarNativo(
+                autorizacao.contexto.cliente,
+                cofre,
+                ambiente,
+                {
+                  ...contexto,
+                  conviteId: reenvio.data.convite_id,
+                  tentativaId: reenvio.data.tentativa_id,
+                },
+                request.signal,
+              ),
+            }
+          : undefined;
+      if (!resultado) return erro('entrada_invalida', 422);
       const atual = await autorizarOperacaoNativa(request, ambiente);
-      if (
-        atual.estado !== 'autorizado' ||
-        atual.sessao.usuario.perfil !== 'administrador' ||
-        atual.sessao.usuario.id !== autorizacao.sessao.usuario.id ||
-        atual.sessao.session_id !== autorizacao.sessao.session_id
-      )
-        return erro('sem_permissao', 403);
+      if (!mesmaAdministradora(atual, autorizacao)) return erro('sem_permissao', 403);
       return Response.json({ dados: resultado, request_id: requestId }, { headers });
     } catch {
       return erro('servico_indisponivel', 503);

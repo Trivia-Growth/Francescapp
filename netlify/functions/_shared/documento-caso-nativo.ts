@@ -353,8 +353,8 @@ export async function operarDocumentoCasoNativo(
         const anterior = leitura.dados.documentos.find((item) => item.documento_id === documentoId);
         if (!anterior) return erro('sem_permissao');
         if (anterior.versao !== comando.versao_esperada) return erro('conflito_versao');
+        // O arquivo não muda na revisão de metadado: o identificador tem de ser o já gravado.
         if (anterior.drive_file_id !== conteudo.drive_file_id) return erro('entrada_invalida');
-        conteudo = { ...conteudo, drive_file_id: anterior.drive_file_id };
         entrada.conteudo = campoCifradoSchema.parse(
           await portas.cifra.cifrar(JSON.stringify(conteudo), entrada.aad as Aad),
         );

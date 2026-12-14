@@ -1,3 +1,4 @@
+import { uuidSchema } from '../../../packages/contracts/src/comum.ts';
 import type { ConexaoCofrePostgres } from '../../../supabase/functions/_shared/cofre-vault-postgres.ts';
 import type { FonteDeConfiguracao } from '../../../supabase/functions/_shared/configuracao.ts';
 import type { ReferenciasCifraCofre } from '../../../supabase/functions/_shared/cofre-vault.ts';
@@ -54,7 +55,12 @@ export async function comporPreautorizacaoFamiliarNativo(
   };
   try {
     verificarCancelamento();
-    const pedido = new Request(request, { signal: controle.signal });
+    // Na mutação, a rota já leu o corpo e entregou o comando validado.
+    const pedido = new Request(request.url, {
+      method: request.method,
+      headers: request.headers,
+      signal: controle.signal,
+    });
     const contexto = criarContextoAuthNativo(pedido, dependencias.fonte);
     if (comando.operacao === 'cancelar' && request.headers.get('origin') !== contexto.origem)
       return {
@@ -80,6 +86,24 @@ export async function comporPreautorizacaoFamiliarNativo(
     const inicial = await noPrazo(autorizar);
     if (inicial.estado !== 'autorizado')
       return { ok: false, erro: { codigo: inicial.estado }, request_id: crypto.randomUUID() };
+    let acessoConfirmado: string | undefined;
+    if (comando.operacao === 'cancelar') {
+      const contextoConvite = await noPrazo(async () =>
+        contexto.cliente.schema('api').rpc('contexto_cancelamento_convite_familiar', {
+          p_convite_id: comando.convite_id,
+          p_request_id: crypto.randomUUID(),
+        }),
+      );
+      if (contextoConvite.error) throw new Error();
+      const acesso = uuidSchema.safeParse(contextoConvite.data);
+      if (!acesso.success || acesso.data !== comando.acesso_id.toLowerCase())
+        return {
+          ok: false,
+          erro: { codigo: 'sem_permissao' as const },
+          request_id: crypto.randomUUID(),
+        };
+      acessoConfirmado = acesso.data;
+    }
     const cofre = await noPrazo(() =>
       carregarCofreNativo(
         dependencias.pool,
@@ -93,11 +117,13 @@ export async function comporPreautorizacaoFamiliarNativo(
         ? comando
         : {
             operacao: 'cancelar' as const,
-            convite_id: comando.convite_id,
+            convite_id: comando.convite_id.toLowerCase(),
+            acesso_id: uuidSchema.parse(acessoConfirmado),
+            motivo: comando.motivo,
             motivo_cifrado: await noPrazo(() =>
               cofre.cifra.cifrar(comando.motivo, {
                 tabela: 'cadastro.acesso_paciente',
-                registro_id: comando.acesso_id,
+                registro_id: uuidSchema.parse(acessoConfirmado),
                 campo: 'motivo_revogacao',
                 formato: 1,
               }),

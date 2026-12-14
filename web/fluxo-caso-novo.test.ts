@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { criarErroPublico } from '../packages/contracts/src/comum.ts';
 import {
   CAMINHO_EQUIPE,
   entradaCasoNovo,
@@ -50,7 +51,8 @@ async function abrir(
     capacidades,
   };
   const chamadas: Chamada[] = [];
-  vi.stubGlobal('fetch', async (url: URL, init: RequestInit) => {
+  vi.stubGlobal('fetch', async (entrada: string | URL, init: RequestInit) => {
+    const url = new URL(entrada, window.location.origin);
     chamadas.push({
       caminho: url.pathname,
       metodo: init.method ?? 'GET',
@@ -60,6 +62,8 @@ async function abrir(
     if (url.pathname === '/api/sessao') return envelope(sessao);
     if (url.pathname === '/api/sessao/sair')
       return envelope({ encerrada_localmente: true, pendencia_externa: false });
+    if (url.pathname === '/api/admin/convites-familiares' && init.method === 'GET')
+      return Response.json(criarErroPublico('servico_indisponivel', id), { status: 503 });
     if (url.pathname === CAMINHO_EQUIPE) return equipe();
     if (url.pathname === '/api/cadastro/barreira')
       return envelope({ epoca: 1, reserva: null, resultado_pendente: null });

@@ -1,10 +1,10 @@
 # Estado — refinamento-visual-delicadeza
 
-**Atualizado em** 14/12/2026 · **Branch** `codex/refinamento-visual-casca` · **Por** Codex
+**Atualizado em** 14/12/2026 · **Branch** `codex/refinamento-visual-permissoes` · **Por** Claude Code (retomada do Codex)
 
 ## Onde está
 
-As fatias 0 e 1 entraram na main pelos PRs #350 (`8c469b75`) e #354 (`b472af09`). A fatia 2 entrou pelo #357 em `2ff272de`. A fatia 3 parte desse commit e está em revisão no draft #358, com mudanças de produto nas folhas de casca e Administração.
+As fatias 0 e 1 entraram na main pelos PRs #350 (`8c469b75`) e #354 (`b472af09`). A fatia 2 entrou pelo #357 em `2ff272de`. A fatia 3 entrou pelo #358 em `5f2aba49`, com as duas verificações de Qualidade em verde. A fatia 4A parte desse commit e cobre permissões e a confirmação de encerramento.
 
 ## Última tarefa concluída
 
@@ -26,13 +26,17 @@ As fatias 0 e 1 entraram na main pelos PRs #350 (`8c469b75`) e #354 (`b472af09`)
 
 ## Próximo passo
 
-- Rodar as focais da revisão e a nova régua contra a linha de base da fatia 3. Obter a reconferência do HEAD do #358 e rodar selo e ativação antes da CI.
+- A revisão Opus da 4A em `e7578124` aprovou regras e idempotência e pediu cinco ajustes de interface. A resposta da revisão mantém a região viva, concilia resultado incerto com a leitura existente, corrige a ajuda para marcas sem efeito, deixa uma confirmação do pedido atual e recupera o foco ao encerrar acesso familiar.
+- Em `91c42c25`, as seis focais Playwright e as 98 cenas da régua passaram. A conferência aprovou o código e encontrou a prova indireta de Crise ainda ligada ao formulário antigo. O delta adapta o teste, distingue a releitura em curso da espera e alinha a coluna de chaves a 1440 px.
+- Em `c56cc3d5` (merge da main `fc4e448a`, sem conflito), `verificar:pr` passou com 59 arquivos e 358 testes Vitest, 369 Playwright e 15 pulos condicionais. Nenhuma suíte de banco foi afetada.
+- A prova conectada de Dar acesso falhou na primeira tentativa no HEAD `c56cc3d5`. O localizador `[aria-current="step"]` encontrou também o passo estático do diálogo Novo caso, em `web/index.html`, vindo do #340 na main. O delta restringe o localizador à lista "Passos" do assistente e mantém a asserção do passo atual. Com a pilha descartável, a segunda tentativa terminou com `DAR_ACESSO_E2E_OK`: A–E positivos e F com recusas 403 exatas para profissional comum, Financeiro, Família e CM em caso alheio.
+- Próximo: novo selo no HEAD com esse delta, `verificar:ativacao`, `scripts/pr-pronto.sh` e os jobs `verificar-ativacao` e `verificar-banco` da CI.
 
 ## Bloqueadores
 
 - Nas fatias anteriores, conexão Supavisor, pooler e regras de atendimento ficaram fora da execução da VM e da seleção da CI. A evidência está nos PRs #350 e #354.
 - A estrutura de menus e os links das migalhas ficam com a frente de navegação. A limpeza de foco em `ecomapa-rede.css` fica na fatia da tela.
-- A confirmação para Encerrar acesso em `web/preautorizacoes-familiares.tsx:126` e `web/acesso-familia.tsx:163` fica nas fatias de tela.
+- Equipe fica fora da fatia 4A por conflito de arquivo com o #349. Configuração, Acessos e Histórico seguem na fatia 4B.
 - As áreas de texto nativas de `web/demonstracao.ts` mantêm as classes visuais. Ligar o fallback na demonstração e adotar a marca de opcional nos formulários ficam para as próximas fatias.
 
 ## Decisões vigentes nesta mudança
@@ -45,4 +49,4 @@ As fatias 0 e 1 entraram na main pelos PRs #350 (`8c469b75`) e #354 (`b472af09`)
 
 ## Pendente de confirmação do solicitante
 
-- Reconferência do delta H1–H7 antes da ativação.
+- Conferência do delta final da fatia 4A, limitada à prova de Crise, à mensagem de espera e ao alinhamento das chaves.

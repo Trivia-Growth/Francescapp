@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import { expect, it, vi } from 'vitest';
 import { TelaPlanoCrise } from './plano-crise';
-import { createElement, type ComponentProps } from 'react';
-import { render } from '@testing-library/react';
+import { createElement, type ComponentProps, Fragment } from 'react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { TelaHabilitacaoPlanoCrise } from './habilitacao-plano-crise';
 import { FalhaApi } from './api';
+import { Confirmacoes } from './confirmacao';
 
 function montarPlanoCrise(
   raiz: HTMLElement,
@@ -24,7 +25,20 @@ function montarHabilitacaoPlanoCrise(
   raiz: HTMLElement,
   servico: ComponentProps<typeof TelaHabilitacaoPlanoCrise>['servico'],
 ) {
-  return render(createElement(TelaHabilitacaoPlanoCrise, { servico }), { container: raiz }).unmount;
+  document.body.append(raiz);
+  const { unmount } = render(
+    createElement(
+      Fragment,
+      null,
+      createElement(TelaHabilitacaoPlanoCrise, { servico }),
+      createElement(Confirmacoes),
+    ),
+    { container: raiz },
+  );
+  return () => {
+    unmount();
+    raiz.remove();
+  };
 }
 
 const paciente = '40000000-0000-4000-8000-000000000001';
@@ -123,22 +137,53 @@ it('habilitação permite administrador e profissional ativos sem prometer alça
       versao: 0,
     },
   ];
-  const gravar = vi.fn(async () => ({ ...itens[1], habilitado: true, versao: 1 }));
-  montarHabilitacaoPlanoCrise(raiz, { listar: vi.fn(async () => itens), gravar });
-  await vi.waitFor(() => expect(raiz.textContent).toContain('equipe.ficticia@example.test'));
-  const caixas = [...raiz.querySelectorAll('input[type="checkbox"]')] as HTMLInputElement[];
-  expect(caixas[0]?.disabled).toBe(false);
-  expect(raiz.textContent).toContain('case manager atual do caso');
-  expect(caixas[1]?.disabled).toBe(false);
-  caixas[1].checked = true;
-  (raiz.querySelectorAll('form')[1] as HTMLFormElement).dispatchEvent(
-    new Event('submit', { cancelable: true }),
-  );
-  await vi.waitFor(() =>
-    expect(gravar).toHaveBeenCalledWith({
-      concessao_id: itens[1]?.concessao_id,
-      habilitado: true,
-      versao_esperada: 0,
+  const pessoa = itens[1];
+  if (!pessoa) throw new Error('Profissional fictício ausente.');
+  const gravar = vi.fn<ComponentProps<typeof TelaHabilitacaoPlanoCrise>['servico']['gravar']>(
+    async (entrada) => ({
+      ...pessoa,
+      concessao_id: entrada.concessao_id,
+      habilitado: entrada.habilitado,
+      versao: entrada.versao_esperada + 1,
     }),
   );
+  const desmontar = montarHabilitacaoPlanoCrise(raiz, { listar: vi.fn(async () => itens), gravar });
+  try {
+    const tela = within(raiz);
+    const administradora = (await tela.findByRole('switch', {
+      name: /coordenacao.ficticia@example.test/,
+    })) as HTMLInputElement;
+    const profissional = tela.getByRole('switch', {
+      name: /equipe.ficticia@example.test/,
+    }) as HTMLInputElement;
+    expect(administradora.disabled).toBe(false);
+    expect(profissional.disabled).toBe(false);
+    expect(raiz.textContent).toContain('dos casos em que é case manager');
+
+    fireEvent.click(profissional);
+    const dialogo = await screen.findByRole('dialog');
+    expect(dialogo.textContent).toContain('Vale para os casos em que a pessoa é case manager.');
+    expect(gravar).not.toHaveBeenCalled();
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Permitir aprovação' }));
+    await tela.findByText('Salvo');
+    expect(profissional.checked).toBe(true);
+    expect(gravar).toHaveBeenCalledExactlyOnceWith(
+      { concessao_id: pessoa.concessao_id, habilitado: true, versao_esperada: 0 },
+      expect.any(String),
+    );
+
+    fireEvent.click(profissional);
+    const retirada = await screen.findByRole('dialog', { name: /Retirar de .* a permissão/ });
+    expect(gravar).toHaveBeenCalledOnce();
+    fireEvent.click(within(retirada).getByRole('button', { name: 'Retirar permissão' }));
+    await vi.waitFor(() => expect(profissional.checked).toBe(false));
+    expect(gravar).toHaveBeenCalledTimes(2);
+    expect(gravar).toHaveBeenNthCalledWith(
+      2,
+      { concessao_id: pessoa.concessao_id, habilitado: false, versao_esperada: 1 },
+      expect.any(String),
+    );
+  } finally {
+    desmontar();
+  }
 });
