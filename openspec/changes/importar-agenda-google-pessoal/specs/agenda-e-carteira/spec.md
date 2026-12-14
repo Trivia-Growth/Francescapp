@@ -27,4 +27,9 @@ Na evolução de FR-023 e FR-025, o sistema SHALL oferecer ao titular importaç�
 #### Scenario: Importação indisponível
 
 - **WHEN** o alvo piloto estiver ausente, incompatível ou sem a configuração necessária
-- **THEN** o servidor SHALL sinalizar indisponibilidade sem chamar o Google nem encaminhar ao OAuth de outra finalidade, e a Agenda SHALL limpar a prévia e ocultar os controles de importação até obter disponibilidade positiva da sessão vigente. A leitura dos compromissos já aceitos e a desconexão local SHALL continuar sob autorização do titular quando o banco estiver disponível.
+- **THEN** o servidor SHALL sinalizar indisponibilidade sem chamar o Google nem encaminhar ao OAuth de outra finalidade, e a Agenda SHALL limpar a prévia e ocultar os controles de importação até obter disponibilidade positiva da sessão vigente. A leitura dos compromissos já aceitos e a desconexão local SHALL continuar sob autorização do titular quando houver D8 disponível e compatível.
+
+#### Scenario: Autorização muda durante o listar
+
+- **WHEN** a sessão do titular, a geração da conexão ou os compromissos mudarem enquanto o servidor consulta a configuração ou decifra os títulos
+- **THEN** o servidor SHALL revalidar a leitura ao final e descartar o resultado anterior em caso de perda de autorização ou divergência.

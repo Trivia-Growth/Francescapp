@@ -10,6 +10,8 @@ Sobre `b4ed4266`, a tarefa 1.5 acrescenta disponibilidade decidida no servidor p
 
 OpenSpec estrito e `pnpm run verificar:rapido` passaram. Três arquivos de testes focais passaram (25/25) com proxy assinado e dublês. A prova conectada precisa ser repetida com a nova origem piloto do roteiro. A 1.4 aguarda a revisão independente do delta, o ensaio sobre a referência, provas conectadas de autorização e o selo/Qualidade renovados. A publicação segue sujeita à janela da Home. A homologação real depende de autorização para um alvo isolado, D8/Vault e OAuth separados e contas e eventos fictícios.
 
+A correção sobre `386ab553` para releitura vincula o piloto hospedado ao host, ao ref e ao transporte D8 efetivo e mantém o modo local separado. O `listar` revalida titular, sessão, geração e itens cifrados após ler a configuração ou decifrar. OpenSpec estrito e `pnpm run verificar:rapido` passaram. Quatro arquivos focais passaram (80/80) com dublês de banco, Auth e Google, com repetição do arquivo afetado (27/27) após corrigir tipos nas fixtures. A mudança conserva a migration e o conector compartilhado. O ensaio conectado deverá comprovar as consultas transacionais no banco e o roteiro de consentimento simulado documentado para o Chromium.
+
 ## Evidências registradas durante o desenvolvimento do #335
 
 Base `fface68b7017`, worktree exclusiva `/home/lucas/worktrees/importacao-agenda-pessoal` na VM e PR [#335](https://github.com/Trivia-Growth/Francescapp/pull/335) em draft. Item 42 e1737/e1798/e1806 fecha titular exclusivo, calendário pessoal primário e ausência de caso. Escopo OAuth de leitura dos eventos de calendários próprios, com consulta fixa ao primário e cadastro futuro de cliente OAuth próprio.

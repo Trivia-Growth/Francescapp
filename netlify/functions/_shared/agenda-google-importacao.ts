@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { criarErroPublicoSemCampos } from '../../../packages/contracts/src/erros.ts';
 import { campoCifradoSchema } from '../../../packages/contracts/src/rpc.ts';
 import { carregarCofreNativo } from './cofre-nativo.ts';
@@ -24,7 +25,7 @@ import { criarInfraGoogleJwks } from '../../../supabase/functions/_shared/identi
 import { autorizarOperacaoNativa } from './auth-nativo/operacao-protegida.ts';
 import { criarCookieAgenda } from './agenda-google-cookie.ts';
 import { processarConexaoAgenda } from './agenda-google-conexao-handler.ts';
-import { pilotoImportacaoAgendaAtivo } from './agenda-google-importacao-piloto.ts';
+import { lerPilotoImportacaoAgenda } from './agenda-google-importacao-piloto.ts';
 import { derivarChavesAgendaGoogle } from './chaves-agenda-google.ts';
 import type { DependenciasNativas } from './configurar-dependencias-nativas.ts';
 import { lerJsonLimitado } from './ler-json-ate-8-kib.ts';
@@ -47,6 +48,8 @@ const listaCifrada = listaImportacaoAgendaSchema.omit({ disponivel: true }).exte
       .extend({ tituloCifrado: campoCifradoSchema }),
   ),
 });
+const geracaoAgenda = z.string().regex(/^\d{1,19}$/);
+const leituraCifrada = z.object({ lista: listaCifrada, geracao: geracaoAgenda.nullable() });
 const aad = (id: string) =>
   ({
     tabela: 'identidade.agenda_importacao_compromisso',
@@ -57,7 +60,7 @@ const aad = (id: string) =>
 
 const credencial = z.object({
   id: z.uuid().nullable(),
-  geracao: z.string().regex(/^\d{1,19}$/),
+  geracao: geracaoAgenda,
   refresh: z.string().min(1).max(4096),
   evento: z.string().nullable(),
   revisaoLocal: z.string().nullable(),
@@ -101,6 +104,8 @@ const indisponivel = () =>
     status: 503,
     headers,
   });
+const listaIndisponivel = () =>
+  Response.json({ disponivel: false, conectada: false, itens: [] }, { headers });
 
 type Dependencias = Omit<DependenciasNativas, 'fonte'>;
 
@@ -139,7 +144,6 @@ async function atenderImportacaoAgenda(
   )
     return semPermissao();
 
-  const pilotoAtivo = () => pilotoImportacaoAgendaAtivo(fonte, origem);
   let identidade: Identidade | undefined;
   if (!retornoOAuth) {
     const acesso = await autorizarOperacaoNativa(request, fonte);
@@ -148,9 +152,21 @@ async function atenderImportacaoAgenda(
     if (acesso.sessao.usuario.perfil !== 'profissional') return semPermissao();
     identidade = { usuarioId: acesso.sessao.usuario.id, sessaoId: acesso.sessao.session_id };
   }
+  const piloto = lerPilotoImportacaoAgenda(fonte, origem);
+  const pilotoAtivo = () => piloto.estado === 'configurado';
+  const dependencias = () => {
+    if (piloto.estado === 'incompativel') throw new Error();
+    const deps = obterDependencias();
+    if (piloto.estado === 'configurado') {
+      const opcoes = deps.pool.options as Readonly<Record<string, unknown>>;
+      if (Object.entries(piloto.destino).some(([campo, valor]) => opcoes[campo] !== valor))
+        throw new Error();
+    }
+    return deps;
+  };
 
   const executar = (identidade: Identidade, acao: string, dados: object = {}) =>
-    transacaoEspelho(obterDependencias().pool, 'ffcmapp_agenda_importacao_executor', async (db) => {
+    transacaoEspelho(dependencias().pool, 'ffcmapp_agenda_importacao_executor', async (db) => {
       const result = await db.query(
         'select identidade.agenda_importacao_comando($1::uuid,$2::uuid,$3::text,$4::jsonb) as resultado',
         [identidade.usuarioId, identidade.sessaoId, acao, JSON.stringify(dados)],
@@ -158,12 +174,29 @@ async function atenderImportacaoAgenda(
       return result.rows[0]?.resultado;
     });
 
+  const lerLista = (identidade: Identidade, periodo: { inicio: string; fim: string }) =>
+    transacaoEspelho(dependencias().pool, 'ffcmapp_agenda_importacao_executor', async (db) => {
+      // A mesma transação autoriza o titular e fixa a geração, sem devolver o refresh ao runtime.
+      const resultado = await db.query(
+        `with leitura as materialized (
+           select identidade.agenda_importacao_comando($1::uuid,$2::uuid,'listar',$3::jsonb) as lista
+         )
+         select lista, case when (lista->>'conectada')::boolean then
+           identidade.agenda_importacao_comando($1::uuid,$2::uuid,'credencial','{}'::jsonb)->>'geracao'
+         end as geracao from leitura`,
+        [identidade.usuarioId, identidade.sessaoId, JSON.stringify(periodo)],
+      );
+      const { lista, geracao } = leituraCifrada.parse(resultado.rows[0]);
+      if (lista.conectada !== (geracao !== null)) throw new Error();
+      return { lista, geracao, itensPorId: new Map(lista.itens.map((item) => [item.id, item])) };
+    });
+
   const obterCifra = async () => {
-    const { pool, referencias, keyIdAtestado } = obterDependencias();
+    const { pool, referencias, keyIdAtestado } = dependencias();
     return (await carregarCofreNativo(pool, referencias, keyIdAtestado, request.signal)).cifra;
   };
   const carregarOAuth = async () => {
-    const { pool, referencias } = obterDependencias();
+    const { pool, referencias } = dependencias();
     const [clientId, clientSecret, textoChave] = await Promise.all([
       lerSegredoIntegracao(pool, 'ffcmapp.integracao.google_importacao_client_id'),
       lerSegredoIntegracao(pool, 'ffcmapp.integracao.google_importacao_client_secret'),
@@ -206,25 +239,29 @@ async function atenderImportacaoAgenda(
     }
     if (entrada.acao === 'listar') {
       try {
-        const lista = listaCifrada.parse(await executar(identidade, 'listar', entrada));
+        const { lista, geracao, itensPorId } = await lerLista(identidade, entrada);
         const disponivel =
           pilotoAtivo() &&
           (await carregarOAuth().then(
             () => pilotoAtivo(),
             () => false,
           ));
-        if (!lista.itens.length) return Response.json({ ...lista, disponivel }, { headers });
-        const cifra = await obterCifra();
-        const itens = await Promise.all(
-          lista.itens.map(async ({ tituloCifrado, ...item }) => ({
-            ...item,
-            titulo: await cifra.decifrar(tituloCifrado, aad(item.id)),
-          })),
-        );
+        const cifra = lista.itens.length ? await obterCifra() : undefined;
+        const itens = cifra
+          ? await Promise.all(
+              lista.itens.map(async ({ tituloCifrado, ...item }) => ({
+                ...item,
+                titulo: await cifra.decifrar(tituloCifrado, aad(item.id)),
+              })),
+            )
+          : [];
+        const atual = await lerLista(identidade, entrada);
+        if (atual.geracao !== geracao || !isDeepStrictEqual(itensPorId, atual.itensPorId))
+          return listaIndisponivel();
         return Response.json({ disponivel, conectada: lista.conectada, itens }, { headers });
       } catch (erro) {
         if (erro instanceof SessaoImportacaoAgendaEncerrada) throw erro;
-        return Response.json({ disponivel: false, conectada: false, itens: [] }, { headers });
+        return listaIndisponivel();
       }
     }
   }
