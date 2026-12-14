@@ -168,7 +168,7 @@ begin
   set local role ffcmapp_conversao_diario_tarefa_owner;
   select count(p.id) into n from cadastro.paciente p where p.id = caso1;
   reset role;
-  if n <> case when rot in ('A','C') then 1 else 0 end then raise exception 'CONVERSAO_VISIBILIDADE_%: %', rot, n; end if;
+  if n <> (case when rot in ('A','C') then 1 else 0 end) then raise exception 'CONVERSAO_VISIBILIDADE_%: %', rot, n; end if;
  end loop;
 
  -- 5. Contato de coordenação: o gate do caso -------------------------------------------------
