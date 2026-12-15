@@ -131,15 +131,15 @@ export function TelaConvitesFamilia({
                   }
                 : {})}
             />
-            {porLink && (
-              <span
-                id="convites-familia-email-dica"
-                className="text-meta text-sistema-texto-secundario"
-              >
-                É com este e-mail e a senha que ela criar que a pessoa vai entrar depois.
-              </span>
-            )}
           </label>
+          {porLink && (
+            <span
+              id="convites-familia-email-dica"
+              className="text-meta text-sistema-texto-secundario"
+            >
+              É com este e-mail e a senha que ela criar que a pessoa vai entrar depois.
+            </span>
+          )}
           <label>
             <input name="autorizar" type="checkbox" required /> Autorizar este responsável a
             acompanhar o caso
