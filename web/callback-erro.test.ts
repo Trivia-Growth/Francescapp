@@ -52,4 +52,7 @@ it('avisa sobre falha de entrada quando a sessão anterior continua válida', as
     'Sua sessão anterior continua ativa',
   );
   expect(location.search).toBe('');
+  // O tour de primeiro acesso carrega sob demanda depois de abrir a ficha; esperar o módulo evita
+  // que a importação termine depois do encerramento do ambiente (erro de teardown intermitente).
+  await import('./tour-primeiro-acesso.js');
 });
