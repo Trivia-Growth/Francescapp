@@ -64,7 +64,8 @@ create table identidade.convite_familiar_link (
     and prova_cifrada - array['formato', 'nonce', 'ciphertext'] = '{}'::jsonb
     and prova_cifrada -> 'formato' = '1'::jsonb
     and coalesce(prova_cifrada ->> 'nonce', '') ~ '^[A-Za-z0-9_-]{16}$'
-    and coalesce(prova_cifrada ->> 'ciphertext', '') ~ '^[A-Za-z0-9_-]{16,5600}$'),
+    and coalesce(prova_cifrada ->> 'ciphertext', '') ~ '^[A-Za-z0-9_-]+$'
+    and length(prova_cifrada ->> 'ciphertext') between 16 and 5600),
   expira_em timestamptz not null,
   gerado_por uuid not null references public.usuario(id),
   gerado_em timestamptz not null default clock_timestamp(),
@@ -310,7 +311,7 @@ begin
     or coalesce(entrada ->> 'modo', '') not in ('nova', 'existente')
     or coalesce(entrada ->> 'digest', '') !~ '^[0-9a-f]{64}$'
     or jsonb_typeof(entrada -> 'prova') is distinct from 'object'
-    or entrada -> 'prova' - array['formato', 'nonce', 'ciphertext'] <> '{}'::jsonb then
+    or (entrada -> 'prova') - array['formato', 'nonce', 'ciphertext'] <> '{}'::jsonb then
     return sem_permissao;
   end if;
   select c.id, c.paciente_id, c.email_hmac, c.prova_tentativa_id into atual

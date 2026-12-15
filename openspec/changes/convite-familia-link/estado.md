@@ -8,6 +8,8 @@ PR #375. A revisão independente (`revisao-375.md`, sobre `5781f9c4`) liberou o 
 
 ## Última tarefa concluída
 
+- Correções da revisão (parte da 1.7): `testar-convite-familiar-link-producao-local.sh` exit 0 em 15/12 14:17–14:18 (as 4 marcas mais o ticket em claro recusado e a chave do banco fechando o aceite; reversão incluindo `link_convite_familiar_fechado`). E2e conectado no slot 3 exit 0 em 15/12 14:18–14:20 (as 3 marcas; o conteúdo lido de `prova_cifrada` não ativa; o ticket resgatado recebe 403 com a chave do banco desligada). Vitest: `link-convite-familiar.test.ts` (só o token abre) e `rotas-convite-familiar.test.ts` (desativar passa do interruptor da Edge).
+
 - `tasks.md` 1.4 Prova conectada.
 - Evidência: `scripts/testar-convite-familiar-link-producao-local.sh` exit 0 em 14/12 21:08–21:09 (ensaio sobre o esquema de produção: marcas `CONVITE_LINK_GERACAO_RESGATE_AUTORIZACAO_OK`, `CONVITE_LINK_REGENERACAO_REVOGACAO_OK`, `CONVITE_LINK_EXPIRACAO_CANCELAMENTO_USO_UNICO_OK`, `CONVITE_LINK_AUDITORIA_TETO_OK`; prova do #348 intacta; reversão e reaplicação duas vezes, guarda de reaplicação e bloqueio com link gravado). `FFCM_PILHA_SLOT=3 FFCM_PILHA_SUPAVISOR=1 pnpm run pilha rodar plano -- scripts/e2e-conectado/convite-familiar-link.sh` exit 0 em 14/12 21:13–21:15 (marcas `CONVITE_LINK_CM_NEGADO_OK`, `CONVITE_LINK_TELA_ACEITE_PORTAL_USO_UNICO_OK`, `CONVITE_LINK_REGENERAR_REVOGAR_UNIFORME_INTERRUPTOR_OK`; negativo de outro caso no portal; capturas 390 e 1440 px fora do repositório). Vitest da página (`web/convite-familiar-link.test.mjs`, `web/convite-familiar-retomada.test.mjs`) e de cabeçalhos/rotas verdes.
 
@@ -17,7 +19,7 @@ PR #375. A revisão independente (`revisao-375.md`, sobre `5781f9c4`) liberou o 
 
 ## Bloqueadores
 
-- Banco, e2e, selo e CI ainda não rodaram depois das correções da revisão.
+- Selo `verificar:pr` e CI ainda não rodaram depois das correções da revisão. Banco e e2e já rodaram de novo (ver abaixo).
 
 ## Achados baixos da revisão (registrados, sem mudança de código)
 
