@@ -258,7 +258,7 @@ try {
       dialogo.getByText('Quem tiver este link entra como a família deste caso.'),
     ).toBeVisible();
     await expect(dialogo.getByText(/O link vale até .* \(daqui a /)).toBeVisible();
-    const link = await dialogo.getByLabel('Link de convite').inputValue();
+    const link = await dialogo.getByLabel('Link de convite', { exact: true }).inputValue();
     assert.match(link, new RegExp(`^${origem}/convite-familiar/#c=[A-Za-z0-9_-]{43}$`));
     await dialogo.getByRole('button', { name: 'Copiar link' }).click();
     await expect(dialogo.getByText(/Link copiado|copie com o teclado/)).toBeVisible();

@@ -1,6 +1,6 @@
 #!/bin/sh
 # Prova conectada do convite da família por link copiável (sem e-mail): HTTP e tela.
-# FFCM_PILHA_SUPAVISOR=1 pnpm run pilha rodar convite-link -- scripts/e2e-conectado/convite-familiar-link.sh
+# FFCM_PILHA_SUPAVISOR=1 pnpm run pilha rodar plano -- scripts/e2e-conectado/convite-familiar-link.sh
 # Qualquer slot. Não sobe caixa de e-mail: o link é a única entrega.
 set -eu
 raiz=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
