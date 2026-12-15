@@ -6,9 +6,10 @@
 -- conta própria (WhatsApp etc.).
 --
 --   - O link leva um token aleatório de 256 bits no FRAGMENTO (`/convite-familiar/#c=<token>`).
---     O banco guarda só o SHA-256 do token (`token_digest`), nunca o token. O ticket selado da
---     tentativa (cifra autenticada do cofre; para conta nova leva o token nativo do Auth) fica
---     guardado cifrado, e só sai em troca do token, enquanto a tentativa estiver vigente.
+--     O banco guarda só o SHA-256 do token (`token_digest`), nunca o token. O ticket da
+--     tentativa (que para conta nova leva o token nativo do Auth) é cifrado pela Edge com uma
+--     chave derivada do PRÓPRIO token (HKDF-SHA256 → AES-GCM, AAD = convite): quem lê a tabela
+--     sem o link não consegue abri-lo nem reapresentá-lo à ativação (revisão do #375, achado 1).
 --   - Uso único: o aceite ativa o convite (`estado = 'ativado'`) e o link deixa de abrir. Gerar um
 --     novo link troca a tentativa e invalida o anterior na hora. Revogar apaga o link e a prova.
 --     Cancelar a pré-autorização (fluxo existente) também fecha o link.
@@ -18,8 +19,9 @@
 --   - O resgate público responde igual para token inválido, vencido, usado ou revogado, tem teto
 --     global por minuto e audita sem o token nem o digest.
 --
--- Interruptores: `ffcm.convite_familiar.link_ativo` (nasce `false`) fecha geração e resgate; a
--- revogação continua disponível com ele desligado. Na Edge, `FFCM_CONVITE_FAMILIAR_LINK_ATIVO`
+-- Interruptores: `ffcm.convite_familiar.link_ativo` (nasce `false`) fecha geração, resgate e o
+-- aceite de ticket vindo de link (a Edge consulta `identidade.link_convite_familiar_fechado` na
+-- ativação); a revogação continua disponível com ele desligado. Na Edge, `FFCM_CONVITE_FAMILIAR_LINK_ATIVO`
 -- nasce ausente (e o convite continua exigindo `FFCM_CONVITE_FAMILIAR_ATIVO`).
 --
 -- Reversão completa e ensaiada: supabase/drafts/20261221100000_convite_familiar_link_rollback.sql
@@ -35,6 +37,7 @@ begin
     or to_regclass('operacao.convite_familiar_link_limite') is not null
     or to_regprocedure('api.convite_familiar_link_privado(jsonb)') is not null
     or to_regprocedure('identidade.resgatar_link_convite_familiar(text,uuid)') is not null
+    or to_regprocedure('identidade.link_convite_familiar_fechado(uuid,uuid)') is not null
     or exists (select 1 from pg_roles where rolname = 'ffcmapp_convite_link_owner')
     or exists (select 1 from identidade.configuracao_sistema
       where chave = 'ffcm.convite_familiar.link_ativo') then
@@ -56,11 +59,12 @@ create table identidade.convite_familiar_link (
   convite_id uuid primary key references identidade.convite_familiar(id),
   tentativa_id uuid not null,
   token_digest text not null unique check (token_digest ~ '^[0-9a-f]{64}$'),
-  -- Ticket da tentativa, selado pelo cofre (AAD do convite, campo `prova`). Não é o token.
-  prova jsonb not null check (jsonb_typeof(prova) = 'object'
-    and prova - array['convite_id', 'modo', 'entrada', 'selo'] = '{}'::jsonb
-    and jsonb_typeof(prova -> 'selo') = 'object'
-    and pg_column_size(prova) <= 4096),
+  -- Ticket da tentativa cifrado com chave derivada do token (só abre com o link).
+  prova_cifrada jsonb not null check (jsonb_typeof(prova_cifrada) = 'object'
+    and prova_cifrada - array['formato', 'nonce', 'ciphertext'] = '{}'::jsonb
+    and prova_cifrada -> 'formato' = '1'::jsonb
+    and coalesce(prova_cifrada ->> 'nonce', '') ~ '^[A-Za-z0-9_-]{16}$'
+    and coalesce(prova_cifrada ->> 'ciphertext', '') ~ '^[A-Za-z0-9_-]{16,5600}$'),
   expira_em timestamptz not null,
   gerado_por uuid not null references public.usuario(id),
   gerado_em timestamptz not null default clock_timestamp(),
@@ -306,8 +310,7 @@ begin
     or coalesce(entrada ->> 'modo', '') not in ('nova', 'existente')
     or coalesce(entrada ->> 'digest', '') !~ '^[0-9a-f]{64}$'
     or jsonb_typeof(entrada -> 'prova') is distinct from 'object'
-    or entrada #>> '{prova,convite_id}' is distinct from convite::text
-    or entrada #>> '{prova,modo}' is distinct from entrada ->> 'modo' then
+    or entrada -> 'prova' - array['formato', 'nonce', 'ciphertext'] <> '{}'::jsonb then
     return sem_permissao;
   end if;
   select c.id, c.paciente_id, c.email_hmac, c.prova_tentativa_id into atual
@@ -331,7 +334,7 @@ begin
         prova_modo = entrada ->> 'modo', prova_expira_em = expira, atualizado_em = clock_timestamp()
     where id = convite;
   delete from identidade.convite_familiar_link where convite_id = convite;
-  insert into identidade.convite_familiar_link(convite_id, tentativa_id, token_digest, prova, expira_em, gerado_por)
+  insert into identidade.convite_familiar_link(convite_id, tentativa_id, token_digest, prova_cifrada, expira_em, gerado_por)
     values (convite, tentativa, entrada ->> 'digest', entrada -> 'prova', expira, ator);
   insert into auditoria.evento(id, ator_usuario_id, acao, tipo_objeto, objeto_id, paciente_id, resultado, request_id)
     values (gen_random_uuid(), ator, 'convite_familiar.gerar_link', 'convite_familiar', convite,
@@ -369,7 +372,7 @@ begin
     update operacao.convite_familiar_link_limite set tentativas = tentativas + 1 where id;
   end if;
   if coalesce(p_digest, '') ~ '^[0-9a-f]{64}$' then
-    select l.convite_id, l.prova, c.paciente_id into achado, prova, caso
+    select l.convite_id, l.prova_cifrada, c.paciente_id into achado, prova, caso
       from identidade.convite_familiar_link l
       join identidade.convite_familiar c on c.id = l.convite_id
       where l.token_digest = p_digest and l.tentativa_id = c.prova_tentativa_id
@@ -381,11 +384,26 @@ begin
     values (gen_random_uuid(), 'convite_familiar.link', 'convite_familiar.resgatar_link', 'convite_familiar',
       achado, caso, case when achado is null then 'negado' else 'permitido' end, p_request_id);
   if achado is null then return null; end if;
-  return jsonb_build_object('prova', prova);
+  -- A Edge abre a prova com o token recebido; o convite é o AAD.
+  return jsonb_build_object('convite_id', achado, 'prova', prova);
 end $$;
 revoke all on function identidade.resgatar_link_convite_familiar(text, uuid)
   from public, anon, authenticated, service_role;
 grant execute on function identidade.resgatar_link_convite_familiar(text, uuid) to ffcmapp_vault_executor;
+
+-- A ativação de um ticket que veio de link respeita a chave do banco: com ela desligada, o aceite
+-- fecha também para quem já resgatou (revisão do #375, achado 3). Ticket sem link (caixa da
+-- bancada) não é afetado.
+create function identidade.link_convite_familiar_fechado(p_convite uuid, p_tentativa uuid)
+returns boolean language sql stable security definer set search_path = '' set row_security = on as $$
+  select exists (select 1 from identidade.convite_familiar_link l
+      where l.convite_id = p_convite and l.tentativa_id = p_tentativa)
+    and not exists (select 1 from identidade.configuracao_sistema
+      where chave = 'ffcm.convite_familiar.link_ativo' and valor = 'true'::jsonb)
+$$;
+revoke all on function identidade.link_convite_familiar_fechado(uuid, uuid)
+  from public, anon, authenticated, service_role;
+grant execute on function identidade.link_convite_familiar_fechado(uuid, uuid) to ffcmapp_vault_executor;
 reset role;
 
 revoke create on schema api, identidade from ffcmapp_convite_link_owner;
@@ -402,6 +420,13 @@ begin
     ('resgate_dono', not exists (select 1 from pg_proc
       where oid = 'identidade.resgatar_link_convite_familiar(text,uuid)'::regprocedure
       and proowner = dono and prosecdef and proconfig @> array['search_path=""', 'row_security=on'])),
+    ('fechado_dono', not exists (select 1 from pg_proc
+      where oid = 'identidade.link_convite_familiar_fechado(uuid,uuid)'::regprocedure
+      and proowner = dono and prosecdef and proconfig @> array['search_path=""', 'row_security=on'])),
+    ('fechado_publico', has_function_privilege('authenticated', 'identidade.link_convite_familiar_fechado(uuid,uuid)', 'EXECUTE')
+      or has_function_privilege('anon', 'identidade.link_convite_familiar_fechado(uuid,uuid)', 'EXECUTE')),
+    ('fechado_executor', not has_function_privilege('ffcmapp_vault_executor',
+      'identidade.link_convite_familiar_fechado(uuid,uuid)', 'EXECUTE')),
     ('papel_atributos', exists (select 1 from pg_roles where oid = dono and (rolbypassrls or rolsuper or rolcanlogin))),
     -- A filiação ADMIN implícita do criador (PostgreSQL 16) fica; nenhuma com SET ou INHERIT.
     ('papel_membros', exists (select 1 from pg_auth_members where roleid = dono

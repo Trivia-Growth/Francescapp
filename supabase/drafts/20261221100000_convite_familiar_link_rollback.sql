@@ -6,7 +6,7 @@
 -- O QUE PRESERVA: o convite, a pré-autorização, a tentativa e o aceite do #348 (tabela
 -- identidade.convite_familiar e suas funções), e os eventos de auditoria (append-only).
 -- O QUE REMOVE: a RPC api.convite_familiar_link_privado, o resgate
--- identidade.resgatar_link_convite_familiar, as tabelas identidade.convite_familiar_link e
+-- identidade.resgatar_link_convite_familiar, a consulta identidade.link_convite_familiar_fechado, as tabelas identidade.convite_familiar_link e
 -- operacao.convite_familiar_link_limite, a chave ffcm.convite_familiar.link_ativo, as políticas
 -- convite_link_* e o papel ffcmapp_convite_link_owner.
 --
@@ -34,6 +34,7 @@ end $$;
 
 drop function if exists api.convite_familiar_link_privado(jsonb);
 drop function if exists identidade.resgatar_link_convite_familiar(text, uuid);
+drop function if exists identidade.link_convite_familiar_fechado(uuid, uuid);
 
 drop policy if exists convite_link_convite on identidade.convite_familiar;
 drop policy if exists convite_link_convite_update on identidade.convite_familiar;
@@ -80,6 +81,7 @@ begin
     or to_regclass('operacao.convite_familiar_link_limite') is not null
     or to_regprocedure('api.convite_familiar_link_privado(jsonb)') is not null
     or to_regprocedure('identidade.resgatar_link_convite_familiar(text,uuid)') is not null
+    or to_regprocedure('identidade.link_convite_familiar_fechado(uuid,uuid)') is not null
     or exists (select 1 from pg_roles where rolname = 'ffcmapp_convite_link_owner')
     or exists (select 1 from pg_policies where policyname like 'convite_link%')
     or exists (select 1 from identidade.configuracao_sistema where chave = 'ffcm.convite_familiar.link_ativo')

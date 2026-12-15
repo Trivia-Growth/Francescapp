@@ -109,8 +109,11 @@ export function criarRotaConvitesFamiliares(
     const integracaoComprovada = false;
     const caixa = Boolean(integracaoComprovada || caixaConviteFamiliarLocal(ambiente));
     const linkAtivo = Boolean(conviteLinkAtivo(ambiente));
-    if ((!caixa && !linkAtivo) || ambiente.FFCM_CONVITE_FAMILIAR_ATIVO !== 'true')
-      return erro('servico_indisponivel', 503);
+    if (ambiente.FFCM_CONVITE_FAMILIAR_ATIVO !== 'true') return erro('servico_indisponivel', 503);
+    // Sem canal aberto, só desativar um link continua possível (spec: fechar nunca depende de
+    // abrir; revisão do #375, achado 2). O banco aceita a revogação com a chave desligada.
+    const soRevogar = !caixa && !linkAtivo;
+    if (soRevogar && request.method !== 'POST') return erro('servico_indisponivel', 503);
     const url = new URL(request.url);
     if (
       (request.method !== 'GET' && request.method !== 'POST') ||
@@ -130,7 +133,7 @@ export function criarRotaConvitesFamiliares(
             : 503,
       );
     if (autorizacao.sessao.usuario.perfil !== 'administrador') return erro('sem_permissao', 403);
-    if (request.method === 'GET') {
+    if (request.method === 'GET' && !soRevogar) {
       if (!url.search)
         return Response.json(
           {
@@ -234,11 +237,11 @@ export function criarRotaConvitesFamiliares(
       : reenvio.success
         ? (reenvio.data.canal ?? 'caixa')
         : undefined;
+    if (soRevogar && !revogacao.success) return erro('servico_indisponivel', 503);
     if (
       (!dados.success && !reenvio.success && !revogacao.success) ||
       (canal === 'caixa' && !caixa) ||
       (canal === 'link' && !linkAtivo) ||
-      (revogacao.success && !linkAtivo) ||
       (dados.success &&
         canal === 'caixa' &&
         !emailDaCaixaDeConvites(dados.data.email.toLowerCase()))

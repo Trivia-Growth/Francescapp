@@ -187,6 +187,21 @@ async function resgatar(token, extra = {}) {
   };
 }
 const tokenDe = (url) => new URLSearchParams(new URL(url).hash.slice(1)).get('c');
+/** Ativação como a página faz (conta nova: ticket + senha). */
+async function ativar(prova) {
+  const resposta = await fetch(`${authBase}${ativacao}`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Origin: origem,
+      'x-fluxo': fluxo,
+      [cabecalhoAssinaturaProxy]: await assinatura(ativacao),
+      'x-region': 'sa-east-1',
+    },
+    body: JSON.stringify({ prova, senha }),
+  });
+  return resposta.status;
+}
 const recusaUniforme = (r, rotulo) => {
   assert.equal(r.status, 403, `${rotulo}: status`);
   assert.equal(r.codigo, 'sem_permissao', `${rotulo}: código`);
@@ -409,10 +424,21 @@ try {
   });
   assert.equal(terceiro.status, 200);
   const tokenC = tokenDe(terceiro.retorno.dados.link.url);
+  // Achado 1 da revisão: o que fica no banco não serve sem o token. Lido direto da tabela e
+  // reapresentado à ativação, é recusado; não há ticket em claro guardado.
+  const guardado = sql(
+    `select prova_cifrada::text from identidade.convite_familiar_link where convite_id='${pedido.convite_id}'`,
+  );
+  assert.ok(guardado && !guardado.includes('selo'), 'Ticket em claro no banco');
+  assert.notEqual(await ativar(JSON.parse(guardado)), 200, 'Ativou com o que está no banco');
+  const resgatadoC = await resgatar(tokenC);
+  assert.equal(resgatadoC.status, 200);
   sql(
     `update identidade.configuracao_sistema set valor='false' where chave='ffcm.convite_familiar.link_ativo'`,
   );
   recusaUniforme(await resgatar(tokenC), 'interruptor do banco desligado');
+  // Achado 3: o ticket já resgatado também não ativa com a chave do banco desligada.
+  assert.equal(await ativar(resgatadoC.prova), 403, 'Ativou com a chave do banco desligada');
   const quarto = await pedir(cabecalhos, {
     reenviar: true,
     canal: 'link',

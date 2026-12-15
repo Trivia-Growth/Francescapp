@@ -1,10 +1,10 @@
 # Estado — convite-familia-link
 
-**Atualizado em:** 14/12/2026 · **Branch:** `claude/convite-familia-link` · **Por:** Claude (worker do Devinho)
+**Atualizado em:** 15/12/2026 · **Branch:** `claude/convite-familia-link` · **Por:** Claude (worker do Devinho)
 
 ## Onde está
 
-O convite por link copiável funciona de ponta a ponta na bancada local, com os interruptores ligados só lá: a Administradora gera o link na ficha, a família abre, cria a senha e entra no portal do caso. Em produção nada muda até ligar as chaves.
+PR #375. A revisão independente (`revisao-375.md`, sobre `5781f9c4`) liberou o merge desligado com ressalvas. As correções dos achados 1 a 3 estão no código e nas provas e aguardam a nova rodada de banco, e2e, selo e CI (tarefa 1.7).
 
 ## Última tarefa concluída
 
@@ -13,18 +13,24 @@ O convite por link copiável funciona de ponta a ponta na bancada local, com os 
 
 ## Próximo passo
 
-- `tasks.md` 1.5: selo `verificar:pr` (pedir janela), PR fora de draft por `scripts/pr-pronto.sh`, CI verde.
+- `tasks.md` 1.7: rodar de novo `testar-convite-familiar-link-producao-local.sh` e o e2e conectado (janela), refazer o selo `verificar:pr` (Node 22) e o `pr-pronto.sh` no HEAD novo, CI verde.
 
 ## Bloqueadores
 
-- `verificar:pr`, `verificar:ativacao` e a CI ainda não rodaram no HEAD.
-- Revisão independente de segurança pendente.
+- Banco, e2e, selo e CI ainda não rodaram depois das correções da revisão.
+
+## Achados baixos da revisão (registrados, sem mudança de código)
+
+- **4 · OTP de produção:** antes de ligar, ler o OTP de e-mail no painel do Auth de produção e gravar o mesmo valor em `FFCM_AUTH_OTP_VALIDADE_SEGUNDOS`, ou deixar ausente se for 3600. Se a Edge prometer mais do que o Auth cumpre, a tela mostra uma validade maior que a real (falha fechada, mas confunde).
+- **5 · Teto global de resgate (60 por minuto):** pode ser esgotado por qualquer um, o que atrasa famílias legítimas em até um minuto e gera auditoria de negados. Risco aceito, já no `design.md`. Antes de divulgar em escala, acompanhar `convite_familiar.resgatar_link` negado e, se houver abuso, acrescentar limite por origem na borda.
+- Notas 6 a 8 da revisão: a limpeza do link depois do aceite fica para a política de retenção. Faltam as provas de família e de profissional recusados na rota (a mesma checagem de perfil da CM, já provada) e de dois aceites concorrentes (trava do #348 e OTP de uso único).
 
 ## Decisões vigentes nesta mudança
 
 - 14/12/2026, dono: link copiável no lugar do e-mail real (proposal).
 - 14/12/2026, coordenador: só a Administradora gera e desativa; CM titular em fatia seguinte (design, decisão 5).
 - 14/12/2026, coordenador: validade configurável, padrão e teto 24 h, limitada pelo OTP do Auth (design, decisão 4).
+- 15/12/2026, coordenador sobre a revisão do #375: o banco não guarda ticket reapresentável (design, decisão 2), desativar com a Edge desligada segue a spec e a chave do banco fecha também o aceite (design, decisão 8).
 
 ## Pendente de confirmação do solicitante
 

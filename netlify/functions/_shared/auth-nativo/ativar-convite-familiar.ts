@@ -20,7 +20,7 @@ import { carregarCofreNativo } from '../cofre-nativo.ts';
 import { metadadosAtestadoNativo } from '../compor-pacientes-nativo.ts';
 import type { DependenciasNativas } from '../configurar-dependencias-nativas.ts';
 import type { criarContextoAuthNativo } from './cliente.ts';
-import { conviteFamiliarAberto } from './link-convite-familiar.ts';
+import { conviteFamiliarAberto, linkConviteFamiliarFechado } from './link-convite-familiar.ts';
 import {
   abrirProvaConviteFamiliar,
   provaConviteFamiliarVigente,
@@ -77,7 +77,15 @@ export async function ativarConviteFamiliarNativo(
       request.signal,
     );
     const tentativa = await abrirProvaConviteFamiliar(cofre.cifra, selada);
-    if (!tentativa || !(await provaConviteFamiliarVigente(dependencias.pool, tentativa)))
+    if (
+      !tentativa ||
+      !(await provaConviteFamiliarVigente(dependencias.pool, tentativa)) ||
+      (await linkConviteFamiliarFechado(
+        dependencias.pool,
+        tentativa.convite_id,
+        tentativa.tentativa_id,
+      ))
+    )
       return erro('sem_permissao', 403);
     if (tentativa.modo !== 'nova') return erro('sem_permissao', 403);
     verificacao = await verificarConviteFamiliarNativo(
@@ -214,7 +222,12 @@ export async function aceitarConviteNaEntrada(
   if (
     tentativa?.modo !== 'existente' ||
     tentativa.usuario_id !== usuario.id ||
-    tentativa.entrada !== entrada
+    tentativa.entrada !== entrada ||
+    (await linkConviteFamiliarFechado(
+      dependencias.pool,
+      tentativa.convite_id,
+      tentativa.tentativa_id,
+    ))
   )
     return null;
   const ativacao = await ativarNoBanco(

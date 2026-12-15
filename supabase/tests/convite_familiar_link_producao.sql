@@ -72,7 +72,8 @@ declare
   lote uuid := gen_random_uuid();
   email text := 'familia-link-ficticia@example.test'; hmac text := repeat('l',43);
   env jsonb := '{"formato":1,"key_id":"fixture","nonce":"n","ciphertext":"c","tag":"t"}';
-  selo jsonb := '{"formato":1,"key_id":"fixture","nonce":"nnnnnnnnnnnnnnnn","ciphertext":"selo","tag":"tttttttttttttttttttttt"}';
+  -- Envelope fictício: a Edge cifra o ticket com chave derivada do token; o banco só o guarda.
+  selo jsonb := '{"formato":1,"nonce":"nnnnnnnnnnnnnnnn","ciphertext":"cccccccccccccccccccccccc"}';
   d1 text := pg_temp.link_digest('token-ficticio-um'); d2 text := pg_temp.link_digest('token-ficticio-dois');
   d3 text := pg_temp.link_digest('token-ficticio-tres');
   r jsonb; plano jsonb; vincular jsonb; vigente boolean; i integer;
@@ -130,7 +131,7 @@ begin
   vincular := jsonb_build_object('acao','vincular','convite_id',convite,'tentativa_id',t1,
     'email',email,'email_hmac',hmac,'usuario_id',familia,'modo','existente',
     'expira_em',clock_timestamp()+interval '23 hours','digest',d1,
-    'prova',jsonb_build_object('convite_id',convite,'modo','existente','entrada','familiar','selo',selo));
+    'prova',selo);
 
   -- Interruptor desligado: nada é gerado nem resgatado.
   plano := pg_temp.link_transporte(vincular||jsonb_build_object('request_id',gen_random_uuid()),
@@ -185,6 +186,16 @@ begin
   r := api.convite_familiar_link_privado(plano);
   reset role;
   if r->>'codigo' is distinct from 'tentativa_indisponivel' then raise exception 'PESSOA_TROCADA %',r; end if;
+  -- O banco não aceita o ticket em claro: só o envelope cifrado com o token.
+  plano := pg_temp.link_transporte(vincular||jsonb_build_object('request_id',gen_random_uuid(),
+    'prova',jsonb_build_object('convite_id',convite,'modo','existente','selo',selo)),
+    'api.convite_familiar_link',admin,sessao_admin);
+  set local role authenticated;
+  r := api.convite_familiar_link_privado(plano);
+  reset role;
+  if r->>'codigo' is distinct from 'sem_permissao' or exists (select 1 from identidade.convite_familiar_link) then
+    raise exception 'TICKET_EM_CLARO_ACEITO %',r;
+  end if;
 
   -- Geração válida.
   plano := pg_temp.link_transporte(vincular||jsonb_build_object('request_id',gen_random_uuid()),
@@ -203,7 +214,7 @@ begin
     raise exception 'DIGEST_ALTERADO';
   end if;
   r := pg_temp.link_resgatar(d1);
-  if r #>> '{prova,convite_id}' is distinct from convite::text or r #> '{prova,selo}' is distinct from selo then
+  if r ->> 'convite_id' is distinct from convite::text or r -> 'prova' is distinct from selo then
     raise exception 'RESGATE_VALIDO %',r;
   end if;
   if pg_temp.link_resgatar(d2) is not null or pg_temp.link_resgatar('nao-hex') is not null
@@ -293,6 +304,21 @@ begin
   if pg_temp.link_resgatar(d3) is not null then raise exception 'LINK_CANCELADO_ABRE'; end if;
   update identidade.convite_familiar set acesso_revogado_em=null, acesso_revogado_por=null where id=convite;
   if pg_temp.link_resgatar(d3) is null then raise exception 'LINK_T3_DEVERIA_ABRIR'; end if;
+  -- Chave do banco desligada fecha também o aceite do ticket que veio deste link (só ele).
+  set local role ffcmapp_vault_executor;
+  vigente := identidade.link_convite_familiar_fechado(convite,t3);
+  reset role;
+  if vigente then raise exception 'LINK_LIGADO_FECHADO'; end if;
+  update identidade.configuracao_sistema set valor='false' where chave='ffcm.convite_familiar.link_ativo';
+  set local role ffcmapp_vault_executor;
+  vigente := identidade.link_convite_familiar_fechado(convite,t3)
+    and not identidade.link_convite_familiar_fechado(convite,t1);
+  reset role;
+  update identidade.configuracao_sistema set valor='true' where chave='ffcm.convite_familiar.link_ativo';
+  if not vigente then raise exception 'CHAVE_DESLIGADA_NAO_FECHOU_ACEITE'; end if;
+  if has_function_privilege('authenticated','identidade.link_convite_familiar_fechado(uuid,uuid)','execute') then
+    raise exception 'FECHADO_EXPOSTO';
+  end if;
 
   -- Uso único: o aceite pela conta da família ativa o convite e o link não abre mais.
   plano := pg_temp.link_transporte(jsonb_build_object('request_id',gen_random_uuid(),'convite_id',convite,

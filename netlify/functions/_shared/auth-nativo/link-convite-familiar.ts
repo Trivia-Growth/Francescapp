@@ -1,4 +1,7 @@
-import { provaConviteFamiliarSchema } from '../../../../packages/contracts/src/identidade.ts';
+import {
+  type ProvaConviteFamiliar,
+  provaConviteFamiliarSchema,
+} from '../../../../packages/contracts/src/identidade.ts';
 import type { ConexaoCofrePostgres } from '../../../../supabase/functions/_shared/cofre-vault-postgres.ts';
 import type { FonteDeConfiguracao } from '../../../../supabase/functions/_shared/configuracao.ts';
 import { caixaConviteFamiliarLocal } from './caixa-convite-familiar-local.ts';
@@ -77,11 +80,7 @@ export const tokenLinkSchema = /^[A-Za-z0-9_-]{43}$/;
 
 /** 256 bits do gerador do sistema, em base64url. Só o SHA-256 vai ao banco. */
 export function gerarTokenLink(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(32));
-  return btoa(String.fromCharCode(...bytes))
-    .replaceAll('+', '-')
-    .replaceAll('/', '_')
-    .replaceAll('=', '');
+  return base64url(crypto.getRandomValues(new Uint8Array(32)));
 }
 
 export async function digestTokenLink(token: string): Promise<string> {
@@ -89,6 +88,84 @@ export async function digestTokenLink(token: string): Promise<string> {
     await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token)),
   );
   return Array.from(hash, (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+const base64url = (bytes: Uint8Array) =>
+  btoa(String.fromCharCode(...bytes))
+    .replaceAll('+', '-')
+    .replaceAll('/', '_')
+    .replaceAll('=', '');
+const deBase64url = (texto: string) =>
+  Uint8Array.from(atob(texto.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0));
+
+export type ProvaCifradaComToken = { formato: 1; nonce: string; ciphertext: string };
+
+/** Chave AES-GCM derivada do token do link (HKDF-SHA256, sal = convite). Só quem tem o link a
+ * recalcula: o banco guarda o ticket cifrado com ela e nunca o ticket reapresentável. */
+async function chaveDoToken(token: string, conviteId: string) {
+  const material = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(token),
+    'HKDF',
+    false,
+    ['deriveKey'],
+  );
+  return crypto.subtle.deriveKey(
+    {
+      name: 'HKDF',
+      hash: 'SHA-256',
+      salt: new TextEncoder().encode(conviteId),
+      info: new TextEncoder().encode('ffcm.convite_link.prova.v1'),
+    },
+    material,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['encrypt', 'decrypt'],
+  );
+}
+
+export async function cifrarProvaComToken(
+  token: string,
+  prova: ProvaConviteFamiliar,
+): Promise<ProvaCifradaComToken> {
+  const nonce = crypto.getRandomValues(new Uint8Array(12));
+  const texto = await crypto.subtle.encrypt(
+    { name: 'AES-GCM', iv: nonce, additionalData: new TextEncoder().encode(prova.convite_id) },
+    await chaveDoToken(token, prova.convite_id),
+    new TextEncoder().encode(JSON.stringify(prova)),
+  );
+  return { formato: 1, nonce: base64url(nonce), ciphertext: base64url(new Uint8Array(texto)) };
+}
+
+export async function abrirProvaComToken(
+  token: string,
+  conviteId: string,
+  envelope: unknown,
+): Promise<ProvaConviteFamiliar | null> {
+  try {
+    if (
+      !envelope ||
+      typeof envelope !== 'object' ||
+      !('nonce' in envelope) ||
+      !('ciphertext' in envelope) ||
+      typeof envelope.nonce !== 'string' ||
+      typeof envelope.ciphertext !== 'string'
+    )
+      return null;
+    const texto = await crypto.subtle.decrypt(
+      {
+        name: 'AES-GCM',
+        iv: deBase64url(envelope.nonce),
+        additionalData: new TextEncoder().encode(conviteId),
+      },
+      await chaveDoToken(token, conviteId),
+      deBase64url(envelope.ciphertext),
+    );
+    const prova = provaConviteFamiliarSchema.safeParse(JSON.parse(new TextDecoder().decode(texto)));
+    return prova.success && prova.data.convite_id === conviteId ? prova.data : null;
+  } catch {
+    return null;
+  }
 }
 
 export function urlDoLink(origem: string, token: string): URL {
@@ -122,11 +199,40 @@ export async function resgatarLinkConviteFamiliar(
     descartar = false;
     const dados = consulta.rows[0]?.dados;
     if (dados && typeof dados === 'object' && 'limite' in dados) return { estado: 'limite' };
-    const prova =
-      dados && typeof dados === 'object' && 'prova' in dados
-        ? provaConviteFamiliarSchema.safeParse(dados.prova)
-        : null;
-    return prova?.success ? { estado: 'ok', prova: prova.data } : { estado: 'recusado' };
+    if (
+      !dados ||
+      typeof dados !== 'object' ||
+      !('convite_id' in dados) ||
+      typeof dados.convite_id !== 'string' ||
+      !('prova' in dados)
+    )
+      return { estado: 'recusado' };
+    const prova = await abrirProvaComToken(token, dados.convite_id, dados.prova);
+    return prova ? { estado: 'ok', prova } : { estado: 'recusado' };
+  } finally {
+    await cliente.release(descartar);
+  }
+}
+
+/** Com a chave do banco desligada, o ticket que veio de link também não ativa (achado 3). */
+export async function linkConviteFamiliarFechado(
+  pool: ConexaoCofrePostgres,
+  conviteId: string,
+  tentativaId: string,
+): Promise<boolean> {
+  const cliente = await pool.connect();
+  let descartar = true;
+  try {
+    await cliente.query('BEGIN READ ONLY');
+    await cliente.query("SET LOCAL statement_timeout = '5s'");
+    await cliente.query('SET LOCAL ROLE ffcmapp_vault_executor');
+    const consulta = await cliente.query<{ fechado: boolean }>(
+      'select identidade.link_convite_familiar_fechado($1::uuid, $2::uuid) as fechado',
+      [conviteId, tentativaId],
+    );
+    await cliente.query('COMMIT');
+    descartar = false;
+    return consulta.rows[0]?.fechado !== false;
   } finally {
     await cliente.release(descartar);
   }

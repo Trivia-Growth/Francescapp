@@ -11,6 +11,7 @@ declare
     and to_regclass('operacao.convite_familiar_link_limite') is not null
     and to_regprocedure('api.convite_familiar_link_privado(jsonb)') is not null
     and to_regprocedure('identidade.resgatar_link_convite_familiar(text,uuid)') is not null
+    and to_regprocedure('identidade.link_convite_familiar_fechado(uuid,uuid)') is not null
     and exists (select 1 from pg_roles where rolname = 'ffcmapp_convite_link_owner')
     and exists (select 1 from identidade.configuracao_sistema
       where chave = 'ffcm.convite_familiar.link_ativo' and valor = 'false'::jsonb);
@@ -18,6 +19,7 @@ declare
     or to_regclass('operacao.convite_familiar_link_limite') is not null
     or to_regprocedure('api.convite_familiar_link_privado(jsonb)') is not null
     or to_regprocedure('identidade.resgatar_link_convite_familiar(text,uuid)') is not null
+    or to_regprocedure('identidade.link_convite_familiar_fechado(uuid,uuid)') is not null
     or exists (select 1 from pg_roles where rolname = 'ffcmapp_convite_link_owner')
     or exists (select 1 from pg_policies where policyname like 'convite_link%')
     or exists (select 1 from identidade.configuracao_sistema where chave = 'ffcm.convite_familiar.link_ativo');
@@ -70,9 +72,9 @@ end $$;
 \set ON_ERROR_STOP off
 begin;
 set local session_replication_role = replica;
-insert into identidade.convite_familiar_link(convite_id, tentativa_id, token_digest, prova, expira_em, gerado_por)
+insert into identidade.convite_familiar_link(convite_id, tentativa_id, token_digest, prova_cifrada, expira_em, gerado_por)
   values (gen_random_uuid(), gen_random_uuid(), repeat('a', 64),
-    '{"convite_id":"x","modo":"nova","selo":{}}', clock_timestamp() + interval '1 hour', gen_random_uuid());
+    '{"formato":1,"nonce":"nnnnnnnnnnnnnnnn","ciphertext":"cccccccccccccccc"}', clock_timestamp() + interval '1 hour', gen_random_uuid());
 set local session_replication_role = origin;
 \ir ../drafts/20261221100000_convite_familiar_link_rollback.sql
 rollback;

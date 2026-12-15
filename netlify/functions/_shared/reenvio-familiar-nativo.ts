@@ -13,6 +13,7 @@ import {
   enviarConviteFamiliarNativo,
 } from './auth-nativo/enviar-convite-familiar.ts';
 import {
+  cifrarProvaComToken,
   conviteLinkAtivo,
   digestTokenLink,
   gerarTokenLink,
@@ -196,7 +197,8 @@ export async function reenviarFamiliarNativo(
               modo: prova.modo,
               expira_em: prova.expira_em,
               digest: await digestTokenLink(token),
-              prova: selada,
+              // O banco guarda o ticket só cifrado com o token: sem o link, não reabre.
+              prova: await cifrarProvaComToken(token, selada),
             }),
           );
           if (gravado.success) {
