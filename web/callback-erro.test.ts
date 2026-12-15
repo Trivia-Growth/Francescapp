@@ -3,7 +3,10 @@ import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { montarCascaParaTeste } from './teste-casca.js';
 
-beforeEach(() => {
+beforeEach(async () => {
+  // A casca importa o tour sob demanda depois da entrada; carregado aqui, dentro do ambiente,
+  // o import tardio sai do cache em vez de buscar o CSS depois da desmontagem do jsdom.
+  await import('./tour-montagem.js');
   sessionStorage.clear();
   sessionStorage.setItem('modo-acesso', 'tecnica');
   sessionStorage.setItem('fluxo-tecnico', 'AAAAAAAAAAAAAAAAAAAAAA');
