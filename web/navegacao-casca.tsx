@@ -59,7 +59,12 @@ import { TelaAvisos, type ServicoAvisos } from './avisos.js';
 import { useTravaRolagem } from './componentes/ui/trava-rolagem.js';
 import { hashFicha, lerRotaFicha } from './ficha-paciente.js';
 import { MinhaFoto, type ServicoFotoPerfil } from './foto-perfil.js';
-import { abaDaRotaFinanceira, assinarRota, destinosFinanceiro } from './navegacao-financeiro.js';
+import {
+  abaDaRotaFinanceira,
+  assinarRota,
+  destinosFinanceiro,
+  ROTA_FINANCEIRO,
+} from './navegacao-financeiro.js';
 
 const destinos = {
   home: { id: 'home', hash: '#home', rotulo: 'Seu dia', Icone: House },
@@ -148,6 +153,8 @@ export type EstadoNavegacao = {
   /** Só depois de validar o caso. As seções vêm do mesmo mapa que monta a Ficha. */
   caso?: { id: string; secoes: readonly string[]; secao: string } | null;
   equipe?: boolean;
+  /** Item próprio no menu para quem tem o Financeiro entre outras áreas (mesma rota da área). */
+  financeiroNoMenu?: boolean;
   /** Conta do Financeiro (fatia 7): lateral só com a área financeira e Como funciona. */
   financeiro?: boolean;
 };
@@ -859,6 +866,7 @@ export function NavegacaoCasca({
   // Convidar alguém é ação de Equipe (redesign 3.1): o atalho lateral continua marcado.
   const areaDeEquipe =
     estado.areaAdministrativa === 'equipe' || estado.areaAdministrativa === 'convidar-equipe';
+  const areaFinanceira = estado.areaAdministrativa === 'financeiro';
   const gestao: LinkCasca[] =
     !familia && !somenteFinanceiro && estado.administracao
       ? [
@@ -873,10 +881,24 @@ export function NavegacaoCasca({
                 },
               ]
             : []),
+          ...(estado.financeiroNoMenu
+            ? [
+                {
+                  id: 'financeiro',
+                  rotulo: 'Financeiro',
+                  hash: ROTA_FINANCEIRO,
+                  Icone: Wallet,
+                  ativo: estado.destino === 'administracao' && areaFinanceira,
+                },
+              ]
+            : []),
           {
             ...destinos.administracao,
             hash: estado.entradaAdministracao ?? destinos.administracao.hash,
-            ativo: estado.destino === 'administracao' && !(estado.equipe && areaDeEquipe),
+            ativo:
+              estado.destino === 'administracao' &&
+              !(estado.equipe && areaDeEquipe) &&
+              !(estado.financeiroNoMenu && areaFinanceira),
           },
         ]
       : [];

@@ -4376,6 +4376,7 @@ function apagarPacientes(): void {
     visivel: false,
     familia: false,
     equipe: false,
+    financeiroNoMenu: false,
   });
   marcarNavegacao('home');
   createFields.disabled = false;
@@ -4981,6 +4982,8 @@ function navegacaoAdministrativa(areas: readonly AreaAdministracao[]) {
         : `#administracao/${entrada.id}`
       : undefined,
     equipe: areas.some(({ id }) => id === 'equipe'),
+    // Com só o Financeiro, a entrada geral já abre a área: sem item repetido.
+    financeiroNoMenu: areas.length > 1 && areas.some(({ id }) => id === 'financeiro'),
   };
 }
 
