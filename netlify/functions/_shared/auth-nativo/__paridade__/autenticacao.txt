@@ -1,4 +1,4 @@
-# 243 padrões, 500 pares método+padrão, 162 chegam ao Auth
+# 244 padrões, 505 pares método+padrão, 164 chegam ao Auth
 ## GET /api/modelos-plano
 valido: 503 servico_indisponivel corpo={erro,request_id}
 cookies=[]
@@ -2471,188 +2471,373 @@ origem_outra: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
 ## GET /api/auth/familiar/ativar
-valido: 503 servico_indisponivel corpo={erro,request_id}
+valido: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-anonimo: 503 servico_indisponivel corpo={erro,request_id}
+anonimo: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-sem_x_sessao: 503 servico_indisponivel corpo={erro,request_id}
+sem_x_sessao: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-token_recusado: 503 servico_indisponivel corpo={erro,request_id}
+token_recusado: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-auth_fora: 503 servico_indisponivel corpo={erro,request_id}
+auth_fora: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-sessao_fora: 503 servico_indisponivel corpo={erro,request_id}
+sessao_fora: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-outra_sessao: 503 servico_indisponivel corpo={erro,request_id}
+outra_sessao: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-outro_usuario: 503 servico_indisponivel corpo={erro,request_id}
+outro_usuario: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-inativo: 503 servico_indisponivel corpo={erro,request_id}
+inativo: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-familia: 503 servico_indisponivel corpo={erro,request_id}
+familia: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-renovado: 503 servico_indisponivel corpo={erro,request_id}
+renovado: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-origem_outra: 503 servico_indisponivel corpo={erro,request_id}
+origem_outra: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
 ## POST /api/auth/familiar/ativar
-valido: 503 servico_indisponivel corpo={erro,request_id}
+valido: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-anonimo: 503 servico_indisponivel corpo={erro,request_id}
+anonimo: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-sem_x_sessao: 503 servico_indisponivel corpo={erro,request_id}
+sem_x_sessao: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-token_recusado: 503 servico_indisponivel corpo={erro,request_id}
+token_recusado: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-auth_fora: 503 servico_indisponivel corpo={erro,request_id}
+auth_fora: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-sessao_fora: 503 servico_indisponivel corpo={erro,request_id}
+sessao_fora: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-outra_sessao: 503 servico_indisponivel corpo={erro,request_id}
+outra_sessao: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-outro_usuario: 503 servico_indisponivel corpo={erro,request_id}
+outro_usuario: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-inativo: 503 servico_indisponivel corpo={erro,request_id}
+inativo: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-familia: 503 servico_indisponivel corpo={erro,request_id}
+familia: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-renovado: 503 servico_indisponivel corpo={erro,request_id}
+renovado: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-origem_outra: 503 servico_indisponivel corpo={erro,request_id}
+origem_outra: 403 sem_permissao corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
 ## PUT /api/auth/familiar/ativar
-valido: 503 servico_indisponivel corpo={erro,request_id}
+valido: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-anonimo: 503 servico_indisponivel corpo={erro,request_id}
+anonimo: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-sem_x_sessao: 503 servico_indisponivel corpo={erro,request_id}
+sem_x_sessao: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-token_recusado: 503 servico_indisponivel corpo={erro,request_id}
+token_recusado: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-auth_fora: 503 servico_indisponivel corpo={erro,request_id}
+auth_fora: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-sessao_fora: 503 servico_indisponivel corpo={erro,request_id}
+sessao_fora: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-outra_sessao: 503 servico_indisponivel corpo={erro,request_id}
+outra_sessao: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-outro_usuario: 503 servico_indisponivel corpo={erro,request_id}
+outro_usuario: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-inativo: 503 servico_indisponivel corpo={erro,request_id}
+inativo: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-familia: 503 servico_indisponivel corpo={erro,request_id}
+familia: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-renovado: 503 servico_indisponivel corpo={erro,request_id}
+renovado: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-origem_outra: 503 servico_indisponivel corpo={erro,request_id}
+origem_outra: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
 ## PATCH /api/auth/familiar/ativar
-valido: 503 servico_indisponivel corpo={erro,request_id}
+valido: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-anonimo: 503 servico_indisponivel corpo={erro,request_id}
+anonimo: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-sem_x_sessao: 503 servico_indisponivel corpo={erro,request_id}
+sem_x_sessao: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-token_recusado: 503 servico_indisponivel corpo={erro,request_id}
+token_recusado: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-auth_fora: 503 servico_indisponivel corpo={erro,request_id}
+auth_fora: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-sessao_fora: 503 servico_indisponivel corpo={erro,request_id}
+sessao_fora: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-outra_sessao: 503 servico_indisponivel corpo={erro,request_id}
+outra_sessao: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-outro_usuario: 503 servico_indisponivel corpo={erro,request_id}
+outro_usuario: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-inativo: 503 servico_indisponivel corpo={erro,request_id}
+inativo: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-familia: 503 servico_indisponivel corpo={erro,request_id}
+familia: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-renovado: 503 servico_indisponivel corpo={erro,request_id}
+renovado: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-origem_outra: 503 servico_indisponivel corpo={erro,request_id}
+origem_outra: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
 ## DELETE /api/auth/familiar/ativar
-valido: 503 servico_indisponivel corpo={erro,request_id}
+valido: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-anonimo: 503 servico_indisponivel corpo={erro,request_id}
+anonimo: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-sem_x_sessao: 503 servico_indisponivel corpo={erro,request_id}
+sem_x_sessao: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-token_recusado: 503 servico_indisponivel corpo={erro,request_id}
+token_recusado: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-auth_fora: 503 servico_indisponivel corpo={erro,request_id}
+auth_fora: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-sessao_fora: 503 servico_indisponivel corpo={erro,request_id}
+sessao_fora: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-outra_sessao: 503 servico_indisponivel corpo={erro,request_id}
+outra_sessao: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-outro_usuario: 503 servico_indisponivel corpo={erro,request_id}
+outro_usuario: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-inativo: 503 servico_indisponivel corpo={erro,request_id}
+inativo: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-familia: 503 servico_indisponivel corpo={erro,request_id}
+familia: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-renovado: 503 servico_indisponivel corpo={erro,request_id}
+renovado: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-origem_outra: 503 servico_indisponivel corpo={erro,request_id}
+origem_outra: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+## GET /api/auth/familiar/convite-link
+valido: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+anonimo: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+sem_x_sessao: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+token_recusado: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+auth_fora: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+sessao_fora: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+outra_sessao: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+outro_usuario: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+inativo: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+familia: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+renovado: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+origem_outra: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+## POST /api/auth/familiar/convite-link
+valido: 403 sem_permissao corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+anonimo: 403 sem_permissao corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+sem_x_sessao: 403 sem_permissao corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+token_recusado: 403 sem_permissao corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+auth_fora: 403 sem_permissao corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+sessao_fora: 403 sem_permissao corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+outra_sessao: 403 sem_permissao corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+outro_usuario: 403 sem_permissao corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+inativo: 403 sem_permissao corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+familia: 403 sem_permissao corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+renovado: 403 sem_permissao corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+origem_outra: 403 sem_permissao corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+## PUT /api/auth/familiar/convite-link
+valido: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+anonimo: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+sem_x_sessao: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+token_recusado: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+auth_fora: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+sessao_fora: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+outra_sessao: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+outro_usuario: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+inativo: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+familia: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+renovado: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+origem_outra: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+## PATCH /api/auth/familiar/convite-link
+valido: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+anonimo: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+sem_x_sessao: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+token_recusado: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+auth_fora: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+sessao_fora: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+outra_sessao: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+outro_usuario: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+inativo: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+familia: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+renovado: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+origem_outra: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+## DELETE /api/auth/familiar/convite-link
+valido: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+anonimo: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+sem_x_sessao: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+token_recusado: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+auth_fora: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+sessao_fora: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+outra_sessao: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+outro_usuario: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+inativo: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+familia: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+renovado: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+origem_outra: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
 ## GET /api/auth/callback
@@ -9199,188 +9384,222 @@ origem_outra: 403 sem_permissao corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
 ## GET /api/admin/convites-familiares
-valido: 503 servico_indisponivel corpo={erro,request_id}
+valido: 200 - corpo={dados,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",sessao;desc="1"]
+  > auth GET /user
+  > POST rpc consultar_sessao_pedido_nativa api {p_request_id,p_rota} []
+anonimo: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-anonimo: 503 servico_indisponivel corpo={erro,request_id}
+sem_x_sessao: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-sem_x_sessao: 503 servico_indisponivel corpo={erro,request_id}
+token_recusado: 401 nao_autenticado corpo={erro,request_id}
 cookies=[]
-etapas=[borda;desc="1"]
-token_recusado: 503 servico_indisponivel corpo={erro,request_id}
-cookies=[]
-etapas=[borda;desc="1"]
+etapas=[borda;desc="1",auth;desc="1"]
+  > auth GET /user
 auth_fora: 503 servico_indisponivel corpo={erro,request_id}
 cookies=[]
-etapas=[borda;desc="1"]
+etapas=[borda;desc="1",auth;desc="1"]
+  > auth GET /user
 sessao_fora: 503 servico_indisponivel corpo={erro,request_id}
 cookies=[]
-etapas=[borda;desc="1"]
-outra_sessao: 503 servico_indisponivel corpo={erro,request_id}
+etapas=[borda;desc="1",auth;desc="1",sessao;desc="1"]
+  > auth GET /user
+  > POST rpc consultar_sessao_pedido_nativa api {p_request_id,p_rota} []
+outra_sessao: 401 nao_autenticado corpo={erro,request_id}
 cookies=[]
-etapas=[borda;desc="1"]
-outro_usuario: 503 servico_indisponivel corpo={erro,request_id}
+etapas=[borda;desc="1",auth;desc="1",sessao;desc="1"]
+  > auth GET /user
+  > POST rpc consultar_sessao_pedido_nativa api {p_request_id,p_rota} []
+outro_usuario: 401 nao_autenticado corpo={erro,request_id}
 cookies=[]
-etapas=[borda;desc="1"]
-inativo: 503 servico_indisponivel corpo={erro,request_id}
+etapas=[borda;desc="1",auth;desc="1",sessao;desc="1"]
+  > auth GET /user
+  > POST rpc consultar_sessao_pedido_nativa api {p_request_id,p_rota} []
+inativo: 401 nao_autenticado corpo={erro,request_id}
 cookies=[]
-etapas=[borda;desc="1"]
-familia: 503 servico_indisponivel corpo={erro,request_id}
+etapas=[borda;desc="1",auth;desc="1",sessao;desc="1"]
+  > auth GET /user
+  > POST rpc consultar_sessao_pedido_nativa api {p_request_id,p_rota} []
+familia: 403 sem_permissao corpo={erro,request_id}
 cookies=[]
-etapas=[borda;desc="1"]
-renovado: 503 servico_indisponivel corpo={erro,request_id}
+etapas=[borda;desc="1",auth;desc="1",sessao;desc="1"]
+  > auth GET /user
+  > POST rpc consultar_sessao_pedido_nativa api {p_request_id,p_rota} []
+renovado: 401 nao_autenticado corpo={erro,request_id}
 cookies=[]
-etapas=[borda;desc="1"]
-origem_outra: 503 servico_indisponivel corpo={erro,request_id}
+etapas=[borda;desc="1",auth;desc="2"]
+  > auth POST /token refresh_token
+  > auth GET /user
+origem_outra: 200 - corpo={dados,request_id}
 cookies=[]
-etapas=[borda;desc="1"]
+etapas=[borda;desc="1",auth;desc="1",sessao;desc="1"]
+  > auth GET /user
+  > POST rpc consultar_sessao_pedido_nativa api {p_request_id,p_rota} []
 ## POST /api/admin/convites-familiares
-valido: 503 servico_indisponivel corpo={erro,request_id}
+valido: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",sessao;desc="1"]
+  > auth GET /user
+  > POST rpc consultar_sessao_pedido_nativa api {p_request_id,p_rota} []
+anonimo: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-anonimo: 503 servico_indisponivel corpo={erro,request_id}
+sem_x_sessao: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-sem_x_sessao: 503 servico_indisponivel corpo={erro,request_id}
+token_recusado: 401 nao_autenticado corpo={erro,request_id}
 cookies=[]
-etapas=[borda;desc="1"]
-token_recusado: 503 servico_indisponivel corpo={erro,request_id}
-cookies=[]
-etapas=[borda;desc="1"]
+etapas=[borda;desc="1",auth;desc="1"]
+  > auth GET /user
 auth_fora: 503 servico_indisponivel corpo={erro,request_id}
 cookies=[]
-etapas=[borda;desc="1"]
+etapas=[borda;desc="1",auth;desc="1"]
+  > auth GET /user
 sessao_fora: 503 servico_indisponivel corpo={erro,request_id}
 cookies=[]
-etapas=[borda;desc="1"]
-outra_sessao: 503 servico_indisponivel corpo={erro,request_id}
+etapas=[borda;desc="1",auth;desc="1",sessao;desc="1"]
+  > auth GET /user
+  > POST rpc consultar_sessao_pedido_nativa api {p_request_id,p_rota} []
+outra_sessao: 401 nao_autenticado corpo={erro,request_id}
 cookies=[]
-etapas=[borda;desc="1"]
-outro_usuario: 503 servico_indisponivel corpo={erro,request_id}
+etapas=[borda;desc="1",auth;desc="1",sessao;desc="1"]
+  > auth GET /user
+  > POST rpc consultar_sessao_pedido_nativa api {p_request_id,p_rota} []
+outro_usuario: 401 nao_autenticado corpo={erro,request_id}
 cookies=[]
-etapas=[borda;desc="1"]
-inativo: 503 servico_indisponivel corpo={erro,request_id}
+etapas=[borda;desc="1",auth;desc="1",sessao;desc="1"]
+  > auth GET /user
+  > POST rpc consultar_sessao_pedido_nativa api {p_request_id,p_rota} []
+inativo: 401 nao_autenticado corpo={erro,request_id}
 cookies=[]
-etapas=[borda;desc="1"]
-familia: 503 servico_indisponivel corpo={erro,request_id}
+etapas=[borda;desc="1",auth;desc="1",sessao;desc="1"]
+  > auth GET /user
+  > POST rpc consultar_sessao_pedido_nativa api {p_request_id,p_rota} []
+familia: 403 sem_permissao corpo={erro,request_id}
 cookies=[]
-etapas=[borda;desc="1"]
-renovado: 503 servico_indisponivel corpo={erro,request_id}
+etapas=[borda;desc="1",auth;desc="1",sessao;desc="1"]
+  > auth GET /user
+  > POST rpc consultar_sessao_pedido_nativa api {p_request_id,p_rota} []
+renovado: 401 nao_autenticado corpo={erro,request_id}
 cookies=[]
-etapas=[borda;desc="1"]
-origem_outra: 503 servico_indisponivel corpo={erro,request_id}
+etapas=[borda;desc="1",auth;desc="2"]
+  > auth POST /token refresh_token
+  > auth GET /user
+origem_outra: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
 ## PUT /api/admin/convites-familiares
-valido: 503 servico_indisponivel corpo={erro,request_id}
+valido: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-anonimo: 503 servico_indisponivel corpo={erro,request_id}
+anonimo: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-sem_x_sessao: 503 servico_indisponivel corpo={erro,request_id}
+sem_x_sessao: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-token_recusado: 503 servico_indisponivel corpo={erro,request_id}
+token_recusado: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-auth_fora: 503 servico_indisponivel corpo={erro,request_id}
+auth_fora: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-sessao_fora: 503 servico_indisponivel corpo={erro,request_id}
+sessao_fora: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-outra_sessao: 503 servico_indisponivel corpo={erro,request_id}
+outra_sessao: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-outro_usuario: 503 servico_indisponivel corpo={erro,request_id}
+outro_usuario: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-inativo: 503 servico_indisponivel corpo={erro,request_id}
+inativo: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-familia: 503 servico_indisponivel corpo={erro,request_id}
+familia: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-renovado: 503 servico_indisponivel corpo={erro,request_id}
+renovado: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-origem_outra: 503 servico_indisponivel corpo={erro,request_id}
+origem_outra: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
 ## PATCH /api/admin/convites-familiares
-valido: 503 servico_indisponivel corpo={erro,request_id}
+valido: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-anonimo: 503 servico_indisponivel corpo={erro,request_id}
+anonimo: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-sem_x_sessao: 503 servico_indisponivel corpo={erro,request_id}
+sem_x_sessao: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-token_recusado: 503 servico_indisponivel corpo={erro,request_id}
+token_recusado: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-auth_fora: 503 servico_indisponivel corpo={erro,request_id}
+auth_fora: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-sessao_fora: 503 servico_indisponivel corpo={erro,request_id}
+sessao_fora: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-outra_sessao: 503 servico_indisponivel corpo={erro,request_id}
+outra_sessao: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-outro_usuario: 503 servico_indisponivel corpo={erro,request_id}
+outro_usuario: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-inativo: 503 servico_indisponivel corpo={erro,request_id}
+inativo: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-familia: 503 servico_indisponivel corpo={erro,request_id}
+familia: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-renovado: 503 servico_indisponivel corpo={erro,request_id}
+renovado: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-origem_outra: 503 servico_indisponivel corpo={erro,request_id}
+origem_outra: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
 ## DELETE /api/admin/convites-familiares
-valido: 503 servico_indisponivel corpo={erro,request_id}
+valido: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-anonimo: 503 servico_indisponivel corpo={erro,request_id}
+anonimo: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-sem_x_sessao: 503 servico_indisponivel corpo={erro,request_id}
+sem_x_sessao: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-token_recusado: 503 servico_indisponivel corpo={erro,request_id}
+token_recusado: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-auth_fora: 503 servico_indisponivel corpo={erro,request_id}
+auth_fora: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-sessao_fora: 503 servico_indisponivel corpo={erro,request_id}
+sessao_fora: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-outra_sessao: 503 servico_indisponivel corpo={erro,request_id}
+outra_sessao: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-outro_usuario: 503 servico_indisponivel corpo={erro,request_id}
+outro_usuario: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-inativo: 503 servico_indisponivel corpo={erro,request_id}
+inativo: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-familia: 503 servico_indisponivel corpo={erro,request_id}
+familia: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-renovado: 503 servico_indisponivel corpo={erro,request_id}
+renovado: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
-origem_outra: 503 servico_indisponivel corpo={erro,request_id}
+origem_outra: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
 ## GET /api/admin/convites-familiares/cancelamento

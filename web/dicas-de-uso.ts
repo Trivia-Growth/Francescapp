@@ -18,6 +18,8 @@ export const dicasDeUso = {
   metodoAcesso: 'Pela conta Google da empresa ou por e-mail e senha.',
   motivoAcesso: 'Por que esta pessoa precisa de acesso. Fica guardado no histórico.',
   emailFamilia: 'Use o e-mail que o familiar cadastrou e confirmou no aplicativo.',
+  linkConvite:
+    'O link é pessoal: quem abrir cria a senha e passa a acompanhar este caso como família. Gerar outro link desativa o anterior.',
   audienciaDiario:
     '"Equipe do caso": só a equipe lê. "Equipe e família": a família também lê no aplicativo.',
   indicarAtencao: 'Coloca o caso em "Pedem atenção" para a coordenação olhar.',

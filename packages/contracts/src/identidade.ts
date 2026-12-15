@@ -16,6 +16,8 @@ export const criarConviteFamiliarSchema = z
     paciente_id: uuidSchema,
     email: emailSchema,
     motivo: motivoSchema,
+    /** `caixa`: e-mail da bancada (padrão). `link`: link copiável mostrado uma vez. */
+    canal: z.enum(['caixa', 'link']).optional(),
   })
   .strict();
 
@@ -23,12 +25,40 @@ export const reenviarConviteFamiliarSchema = z.strictObject({
   reenviar: z.literal(true),
   convite_id: uuidSchema,
   tentativa_id: uuidSchema,
+  canal: z.enum(['caixa', 'link']).optional(),
+});
+
+/** Revoga o link vigente do convite (a pré-autorização continua; gerar outro link é possível). */
+export const revogarLinkConviteFamiliarSchema = z.strictObject({
+  revogar_link: z.literal(true),
+  convite_id: uuidSchema,
+});
+
+export const disponibilidadeConviteFamiliarSchema = z.strictObject({
+  disponivel: z.literal(true),
+  canais: z
+    .array(z.enum(['caixa', 'link']))
+    .min(1)
+    .max(2),
+});
+
+export const linkConviteFamiliarSchema = z.strictObject({
+  url: z
+    .string()
+    .max(512)
+    .regex(/^https?:\/\/[^/?#]+\/convite-familiar\/#c=[A-Za-z0-9_-]{43}$/),
+  expira_em: z.iso.datetime({ offset: true }),
 });
 
 export const envioConviteFamiliarSchema = z.enum(['enviado', 'falha', 'resultado_incerto']);
 export const resultadoEnvioConviteFamiliarSchema = z.strictObject({
   convite_id: uuidSchema,
   envio: envioConviteFamiliarSchema,
+  link: linkConviteFamiliarSchema.optional(),
+});
+export const resultadoRevogarLinkConviteFamiliarSchema = z.strictObject({
+  convite_id: uuidSchema,
+  revogado: z.boolean(),
 });
 export const conviteAdministrativoFamiliarSchema = z.strictObject({
   convite_id: uuidSchema,
@@ -38,6 +68,8 @@ export const conviteAdministrativoFamiliarSchema = z.strictObject({
   reenvio_disponivel: z.boolean(),
   acesso_preautorizado_id: uuidSchema.nullable(),
   acesso_revogado_em: z.string().nullable(),
+  /** Validade do link vigente, quando o convite tem um (canal de link). */
+  link_expira_em: z.string().nullable().optional(),
 });
 export const listaConvitesAdministrativosFamiliarSchema = z.strictObject({
   itens: z.array(conviteAdministrativoFamiliarSchema),

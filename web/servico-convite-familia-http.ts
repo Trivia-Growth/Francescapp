@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import type { z } from 'zod';
 import {
   erroRespostaSchema,
   sucessoRespostaSchema,
@@ -8,22 +8,30 @@ import {
   cancelarPreautorizacaoFamiliarSchema,
   criarConviteFamiliarSchema,
   destinoConviteFamiliarSchema,
+  disponibilidadeConviteFamiliarSchema,
   provaConviteFamiliarSchema,
   listaConvitesAdministrativosFamiliarSchema,
   resultadoEnvioConviteFamiliarSchema,
+  resultadoRevogarLinkConviteFamiliarSchema,
 } from '../packages/contracts/src/identidade.ts';
 import { FalhaApi, buscarProtegido } from './api.ts';
 
 type Identidade = { usuario_id: string; session_id: string };
 type CriarConvite = z.infer<typeof criarConviteFamiliarSchema>;
+export type CanalConvite = 'caixa' | 'link';
 const caminho = '/api/admin/convites-familiares';
 
 export function conviteFamiliarDeBancada() {
   return location.hostname === '127.0.0.1' || location.hostname === 'localhost';
 }
 
-export function criarPedidoConviteFamiliar(email: string, paciente_id: string): CriarConvite {
+export function criarPedidoConviteFamiliar(
+  email: string,
+  paciente_id: string,
+  canal: CanalConvite = 'caixa',
+): CriarConvite {
   return criarConviteFamiliarSchema.parse({
+    ...(canal === 'link' ? { canal } : {}),
     paciente_id,
     email: email.trim().toLowerCase(),
     autorizar_acesso: true,
@@ -72,10 +80,10 @@ export function criarServicoConviteFamiliaHttp(identidadeAtual: () => Identidade
   }
 
   return {
+    /** Canais abertos no servidor; falha (503) quando nenhum está. */
     disponivel: async () =>
-      sucessoRespostaSchema(z.strictObject({ disponivel: z.literal(true) })).parse(
-        await pedir(caminho),
-      ).dados.disponivel,
+      sucessoRespostaSchema(disponibilidadeConviteFamiliarSchema).parse(await pedir(caminho)).dados
+        .canais,
     listar: async (pacienteId: string) =>
       sucessoRespostaSchema(listaConvitesAdministrativosFamiliarSchema).parse(
         await pedir(`${caminho}?paciente_id=${encodeURIComponent(pacienteId)}`),
@@ -84,9 +92,17 @@ export function criarServicoConviteFamiliaHttp(identidadeAtual: () => Identidade
       sucessoRespostaSchema(resultadoEnvioConviteFamiliarSchema).parse(
         await pedir(caminho, pedido, pedido.tentativa_id),
       ).dados,
-    reenviar: async (convite_id: string, tentativa_id: string) =>
+    reenviar: async (convite_id: string, tentativa_id: string, canal: CanalConvite = 'caixa') =>
       sucessoRespostaSchema(resultadoEnvioConviteFamiliarSchema).parse(
-        await pedir(caminho, { reenviar: true, convite_id, tentativa_id }, tentativa_id),
+        await pedir(
+          caminho,
+          { reenviar: true, convite_id, tentativa_id, ...(canal === 'link' ? { canal } : {}) },
+          tentativa_id,
+        ),
+      ).dados,
+    revogarLink: async (convite_id: string) =>
+      sucessoRespostaSchema(resultadoRevogarLinkConviteFamiliarSchema).parse(
+        await pedir(caminho, { revogar_link: true, convite_id }, crypto.randomUUID()),
       ).dados,
     cancelar: async (
       entrada: z.infer<typeof cancelarPreautorizacaoFamiliarSchema>,
@@ -104,14 +120,25 @@ export function mensagemEnvioConvite(estado: 'enviado' | 'falha' | 'resultado_in
   return 'Envio sem confirmação. Consulte a situação antes de tentar de novo.';
 }
 
-export function mensagemFalhaConvite(erro: unknown): string {
+export function mensagemFalhaConvite(erro: unknown, canal: CanalConvite = 'caixa'): string {
+  if (canal === 'link')
+    return erro instanceof FalhaApi && erro.status === 422
+      ? 'O link não foi criado. Confira o e-mail e tente de novo.'
+      : 'O link não foi criado agora. Abra Acesso da família na ficha do caso para tentar de novo.';
   if (erro instanceof FalhaApi && erro.status === 422)
     return 'Convite não enviado. Confira o endereço e use um e-mail da caixa de prova (.test).';
   return 'Envio sem confirmação. Consulte Acesso da família na ficha.';
 }
 
+export function mensagemLinkConvite(envio: 'enviado' | 'falha' | 'resultado_incerto') {
+  if (envio === 'enviado') return 'Link de convite criado.';
+  if (envio === 'falha')
+    return 'O link não foi criado. Confira o e-mail e se esta pessoa já tem outro acesso.';
+  return 'O link ficou sem confirmação. Abra Acesso da família e gere um novo link.';
+}
+
+// O ticket chega pelo link copiável também no endereço publicado; quem decide é o servidor.
 export function lerDestinoConviteFamiliar() {
-  if (!conviteFamiliarDeBancada()) return null;
   try {
     const destino = sessionStorage.getItem('convite-familiar-destino');
     return destino
@@ -123,7 +150,6 @@ export function lerDestinoConviteFamiliar() {
 }
 
 export function lerProvaDeEntradaFamiliar() {
-  if (!conviteFamiliarDeBancada()) return undefined;
   try {
     const prova = sessionStorage.getItem('convite-familiar-prova');
     const ticket = prova ? provaConviteFamiliarSchema.safeParse(JSON.parse(prova)).data : undefined;
@@ -134,7 +160,6 @@ export function lerProvaDeEntradaFamiliar() {
 }
 
 export function lerEntradaFamiliarDoConvite() {
-  if (!conviteFamiliarDeBancada()) return null;
   try {
     const metodo = sessionStorage.getItem('convite-familiar-entrada');
     return metodo === 'interno' || metodo === 'familiar' ? metodo : null;

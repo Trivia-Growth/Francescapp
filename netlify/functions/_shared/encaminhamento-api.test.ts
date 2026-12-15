@@ -243,7 +243,13 @@ it('aplica no-referrer no formulário sem alterar os cabeçalhos das outras rota
         .map(({ values }) => normalizar(values)),
     );
 
-  for (const caminho of ['/pre-anamnese/', '/pre-anamnese/index.html']) {
+  // A página do convite da família também recebe token no fragmento (link copiável).
+  for (const caminho of [
+    '/pre-anamnese/',
+    '/pre-anamnese/index.html',
+    '/convite-familiar/',
+    '/convite-familiar/index.html',
+  ]) {
     expect(cabecalhos(caminho), caminho).toMatchObject({
       'cache-control': 'no-store',
       'content-security-policy': "frame-ancestors 'none'",

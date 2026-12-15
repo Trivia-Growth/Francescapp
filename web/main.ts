@@ -36,7 +36,7 @@ import {
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import {
-  conviteFamiliarDeBancada,
+  type CanalConvite,
   criarPedidoConviteFamiliar,
   criarServicoConviteFamiliaHttp,
   lerDestinoConviteFamiliar,
@@ -44,6 +44,7 @@ import {
   lerProvaDeEntradaFamiliar,
   mensagemEnvioConvite,
   mensagemFalhaConvite,
+  mensagemLinkConvite,
 } from './servico-convite-familia-http.js';
 import { criarServicoAcessosHttp } from './servico-acessos-http.js';
 import { type ComandoLoginInterno, TelaLoginInterno } from './login-interno.js';
@@ -866,6 +867,8 @@ const conviteNoCadastro = elemento('cadastro-convite-familia');
 const autorizarConviteNoCadastro = elemento<HTMLInputElement>('cadastro-convite-autorizar');
 const emailConviteNoCadastro = elemento<HTMLInputElement>('cadastro-convite-email');
 const erroConviteNoCadastro = elemento('cadastro-convite-erro');
+/** Canal escolhido pelo servidor ao abrir o Novo caso: link copiável ou caixa de bancada. */
+let canalConviteNoCadastro: CanalConvite = 'caixa';
 function atualizarConviteNoCadastro(): void {
   const preenchendo = !conviteNoCadastro.hidden && autorizarConviteNoCadastro.checked;
   elemento('cadastro-convite-email-quadro').hidden = !preenchendo;
@@ -3173,7 +3176,8 @@ function secoesDaFicha(
           servico: criarServicoVinculoFamiliaHttp(identidadeAtual),
           acessoPerdido,
         });
-        if (atual.usuario.perfil !== 'administrador' || !conviteFamiliarDeBancada()) return manual;
+        // A tela de convites pergunta ao servidor quais canais estão abertos e some sem nenhum.
+        if (atual.usuario.perfil !== 'administrador') return manual;
         const { TelaConvitesFamilia } = await import('./convites-familia.js');
         return createElement(
           Fragment,
@@ -7094,6 +7098,7 @@ async function carregarPacientes(): Promise<boolean> {
 
 async function enviarConviteDoCadastro(pacienteId: string, email: string, mensagem: string) {
   const versao = revisao;
+  const canal = canalConviteNoCadastro;
   const convite = criarServicoConviteFamiliaHttp(identidadeAtual);
   const avisar = (texto: string, tom: 'success' | 'error') => {
     if (versao !== revisao) return;
@@ -7101,12 +7106,40 @@ async function enviarConviteDoCadastro(pacienteId: string, email: string, mensag
     aviso(dialogo.open ? 'create-feedback' : 'workspace-feedback', `${mensagem} ${texto}`, tom);
   };
   try {
-    const { envio } = await convite.autorizar(criarPedidoConviteFamiliar(email, pacienteId));
-    avisar(mensagemEnvioConvite(envio), envio === 'enviado' ? 'success' : 'error');
+    const resultado = await convite.autorizar(criarPedidoConviteFamiliar(email, pacienteId, canal));
+    if (canal === 'link') {
+      avisar(
+        mensagemLinkConvite(resultado.envio),
+        resultado.envio === 'enviado' ? 'success' : 'error',
+      );
+      if (resultado.link && versao === revisao) void mostrarLinkConvite(resultado.link);
+      return;
+    }
+    avisar(
+      mensagemEnvioConvite(resultado.envio),
+      resultado.envio === 'enviado' ? 'success' : 'error',
+    );
   } catch (erro) {
     if (versao !== revisao || acessoPerdido(erro)) return;
-    avisar(mensagemFalhaConvite(erro), 'error');
+    avisar(mensagemFalhaConvite(erro, canal), 'error');
   }
+}
+
+/** Mostra uma vez o link recém-criado no Novo caso. Ao fechar, a raiz sai e o link some. */
+async function mostrarLinkConvite(link: { url: string; expira_em: string }): Promise<void> {
+  const { DialogoLinkConvite } = await import('./link-convite-familia.js');
+  const destino = document.createElement('div');
+  document.body.append(destino);
+  const raiz = createRoot(destino);
+  raiz.render(
+    createElement(DialogoLinkConvite, {
+      link,
+      aoFechar: () => {
+        raiz.unmount();
+        destino.remove();
+      },
+    }),
+  );
 }
 
 async function cadastrar(evento: SubmitEvent): Promise<void> {
@@ -7811,11 +7844,18 @@ newPatientLink.addEventListener('click', (evento) => {
   evento.preventDefault();
   if (registration.hidden || patientsView.hidden) return;
   conviteNoCadastro.hidden = true;
-  if (sessao?.usuario.perfil === 'administrador' && conviteFamiliarDeBancada()) {
+  if (sessao?.usuario.perfil === 'administrador') {
     void criarServicoConviteFamiliaHttp(identidadeAtual)
       .disponivel()
       .then(
-        () => {
+        (canais) => {
+          canalConviteNoCadastro = canais.includes('link') ? 'link' : 'caixa';
+          const porLink = canalConviteNoCadastro === 'link';
+          elemento('cadastro-convite-autorizar-texto').textContent = porLink
+            ? 'Autorizar esta pessoa da família e criar um link de convite'
+            : 'Autorizar este responsável a acompanhar o novo caso';
+          elemento('cadastro-convite-link-dica').hidden = !porLink;
+          emailConviteNoCadastro.placeholder = porLink ? 'exemplo: maria.silva@email.com' : '';
           conviteNoCadastro.hidden = false;
           atualizarConviteNoCadastro();
         },

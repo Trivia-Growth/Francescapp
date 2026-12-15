@@ -74,3 +74,45 @@ it('cancelamento lê o JSON e ainda chega à recusa de autenticação na bancada
   expect(await resposta.json()).toMatchObject({ erro: { codigo: 'nao_autenticado' } });
   expect(connect).not.toHaveBeenCalled();
 });
+
+it('sem canal aberto, desativar link passa do interruptor da Edge e chega à autenticação', async () => {
+  const origem = 'https://app.example.test';
+  const fonte = {
+    FFCM_APP_ORIGIN: origem,
+    FFCM_SUPABASE_URL: 'https://auth.example.test',
+    FFCM_SUPABASE_ANON_KEY: 'chave-publica-fixture',
+    FFCM_CONVITE_FAMILIAR_ATIVO: 'true',
+  };
+  const configurar = vi.fn(() => {
+    throw new Error('Sem sessão, nada de cofre.');
+  });
+  const rota = criarRotaConvitesFamiliares(fonte, configurar);
+  const pedir = (corpo: unknown) =>
+    rota(
+      new Request(`${origem}/api/admin/convites-familiares`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: origem,
+          'x-sessao': '20000000-0000-4000-8000-000000000001',
+        },
+        body: JSON.stringify(corpo),
+      }),
+    );
+  const revogar = await pedir({
+    revogar_link: true,
+    convite_id: '10000000-0000-4000-8000-000000000001',
+  });
+  expect(revogar.status).toBe(401);
+  expect(await revogar.json()).toMatchObject({ erro: { codigo: 'nao_autenticado' } });
+  const gerar = await pedir({
+    reenviar: true,
+    canal: 'link',
+    convite_id: '10000000-0000-4000-8000-000000000001',
+    tentativa_id: '10000000-0000-4000-8000-000000000002',
+  });
+  // Sem sessão a recusa de autenticação vem antes do corpo; com sessão, o corpo de geração cai
+  // no 503 do canal fechado. Em nenhum caso o cofre é aberto.
+  expect(gerar.status).toBe(401);
+  expect(configurar).not.toHaveBeenCalled();
+});

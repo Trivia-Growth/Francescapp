@@ -27,6 +27,7 @@ const caminhos = [
   '/api/auth/interno/confirmacao/verificar',
   '/api/auth/familiar',
   '/api/auth/familiar/ativar',
+  '/api/auth/familiar/convite-link',
   '/api/auth/callback',
   '/api/sessao',
   '/api/sessao/sair',
