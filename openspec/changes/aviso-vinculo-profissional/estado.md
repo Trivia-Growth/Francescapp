@@ -13,6 +13,8 @@ Fatia 3A e correções dos P2 implementadas sobre `10cc7147` para o PR draft #35
 - Tarefa 4. As duas releituras independentes e a evidência do gate sustentam o roteiro e as decisões de integração do PR draft #356.
 - Tarefa 5. O roteiro conectado executou sobre `94317504` em 13/12/2026, das 22h28min16s às 22h30min17s, no slot descartável 2, com Node 22.23.5, uma build e Chromium na vaga 2. Saiu 0 com exatamente três marcas `AVISO_VINCULO_CONECTADO_OK`. A revogação pela Administradora recusou a leitura com BFF e deixou a consulta por ID vazia sem BFF. A ficha e o nome ficaram ausentes nos quadros observados, e a nova lista omitiu o aviso revogado. O log está em `test-results/aviso-vinculo-3a/rodada-94317504.log`. Travas, portas, contêineres, volume, rede, temporários do slot e build da rodada foram liberados.
 
+- Dívida da releitura 3A (marca `lerPorId` presa): cliques com tecla modificadora ou botão não principal não marcam mais a abertura (`marcarAberturaPeloClique`), e a marca é zerada ao trocar ou encerrar a sessão (`esquecerAberturaPeloAviso`). `scripts/local/com-vez-js.sh pnpm exec vitest run web/avisos.test.ts` passou (8 testes); lint e typecheck do `verificar:rapido` limpos.
+
 ## Próximo passo
 
 - A coordenação recebe a evidência local da tarefa 5, que poderá acompanhar o PR draft na próxima atualização autorizada.

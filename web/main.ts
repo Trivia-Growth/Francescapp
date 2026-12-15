@@ -83,6 +83,7 @@ import { correspondeBuscaPacienteLocal } from './busca-pacientes-local.js';
 import {
   ACESSO_NEGADO_SECAO,
   consumirAberturaPeloAviso,
+  esquecerAberturaPeloAviso,
   SECOES_DE_GESTAO,
   secaoAguardaGestao,
   destinosPrimarios,
@@ -812,6 +813,7 @@ export function desmontarCamposDeCadastro(): void {
   encerrarTour();
   encerrarConviteAvisos();
   sessao = null;
+  esquecerAberturaPeloAviso();
   cancelarTransicao();
   esquecerContagens();
   fecharAgendaOperacao();
@@ -4458,6 +4460,7 @@ function mostrarAcesso(mensagem = '', tom: 'error' | 'success' | 'neutral' = 'ne
   encerrarTour();
   encerrarConviteAvisos();
   sessao = null;
+  esquecerAberturaPeloAviso();
   cancelarTransicao();
   esquecerContagens();
   revalidacaoPendente = false;
@@ -6348,6 +6351,7 @@ function aplicarSessao(atual: Sessao): void {
   );
   const mudouEscopo = Boolean(sessao && assinaturaSessao(sessao) !== assinaturaSessao(atual));
   if (trocouIdentidade || mudouEscopo) {
+    esquecerAberturaPeloAviso();
     fecharDarAcessoCm();
     const areaVigente = painelAdministracao?.area;
     if (areaVigente && !areasDisponiveis(atual).some(({ id }) => id === areaVigente))
@@ -7317,6 +7321,7 @@ async function sair(): Promise<void> {
   encerrarTour();
   encerrarConviteAvisos();
   sessao = null;
+  esquecerAberturaPeloAviso();
   cancelarTransicao();
   esquecerContagens();
   revisao += 1;

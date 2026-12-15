@@ -179,6 +179,26 @@ let casoAbertoPeloAviso: string | null = null;
 export function marcarAberturaPeloAviso(pacienteId: string): void {
   casoAbertoPeloAviso = pacienteId;
 }
+/** Só o clique simples (botão principal, sem tecla modificadora) navega nesta aba; os demais abrem
+ *  outra aba ou nada, e não podem deixar a marca pendente. */
+export function marcarAberturaPeloClique(
+  evento: {
+    button: number;
+    ctrlKey: boolean;
+    metaKey: boolean;
+    shiftKey: boolean;
+    altKey: boolean;
+  },
+  pacienteId: string,
+): void {
+  if (evento.button !== 0 || evento.ctrlKey || evento.metaKey || evento.shiftKey || evento.altKey)
+    return;
+  marcarAberturaPeloAviso(pacienteId);
+}
+/** Troca ou encerramento de sessão: a marca de uma conta não vale para a próxima. */
+export function esquecerAberturaPeloAviso(): void {
+  casoAbertoPeloAviso = null;
+}
 export function consumirAberturaPeloAviso(pacienteId: string): boolean {
   const doAviso = casoAbertoPeloAviso === pacienteId;
   casoAbertoPeloAviso = null;
