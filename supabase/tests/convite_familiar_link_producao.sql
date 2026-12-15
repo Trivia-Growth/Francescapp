@@ -20,6 +20,9 @@ insert into identidade.referencias_atestado_vault(referencia) values('ffcmapp.at
 insert into identidade.configuracao_auth_nativo(dominio_workspace,google_unico_oauth_confirmado)
   select 'example.test',true where not exists(select 1 from identidade.configuracao_auth_nativo);
 update identidade.configuracao_auth_nativo set dominio_workspace='example.test',google_unico_oauth_confirmado=true;
+select vault.create_secret(encode(decode(repeat('5a',32),'hex'),'base64'), c.referencia_hmac_email, 'fixture')
+  from identidade.configuracao_auth_nativo c
+  where not exists(select 1 from vault.secrets s where s.name=c.referencia_hmac_email);
 
 create function pg_temp.link_transporte(entrada jsonb, operacao text, ator uuid, sessao uuid,
   chave text default repeat('6c',32))
@@ -99,9 +102,11 @@ begin
   insert into auth.identities(provider_id,user_id,identity_data,provider) values
     ('fixturelink-a',admin,'{"sub":"fixturelink-a","email":"gestora-link@example.test","email_verified":true,"custom_claims":{"hd":"example.test"}}','google'),
     ('fixturelink-c',cm,'{"sub":"fixturelink-c","email":"cm-link@example.test","email_verified":true,"custom_claims":{"hd":"example.test"}}','google');
-  insert into identidade.concessao_equipe(id,email_cifrado,email_hmac,perfil,metodo,estado,usuario_id,subject_google,motivo_cifrado,vinculada_em)
-    values(concessao,env,repeat('a',43),'administrador','google_workspace','vinculada',admin,'fixturelink-a',env,clock_timestamp()),
-      (concessao_cm,env,repeat('c',43),'profissional','google_workspace','vinculada',cm,'fixturelink-c',env,clock_timestamp());
+  insert into identidade.concessao_equipe(id,email_cifrado,email_hmac,perfil,metodo,estado,usuario_id,subject_google,motivo_cifrado,criada_em,vinculada_em)
+    values(concessao,env,repeat('a',43),'administrador','google_workspace','vinculada',admin,'fixturelink-a',env,
+        clock_timestamp()-interval '1 minute',clock_timestamp()),
+      (concessao_cm,env,repeat('c',43),'profissional','google_workspace','vinculada',cm,'fixturelink-c',env,
+        clock_timestamp()-interval '1 minute',clock_timestamp());
   insert into identidade.sessao(session_id,usuario_id,concessao_id,concessao_versao_admissao,metodo)
     values(sessao_admin,admin,concessao,1,'google_workspace'),(sessao_cm,cm,concessao_cm,1,'google_workspace');
   insert into operacao.lote_teste(id,identificacao,responsavel_usuario_id) values(lote,'fixture-convite-link',admin);

@@ -59,7 +59,11 @@ select pg_temp.cl_reversao_conferir(true);
 create or replace function pg_temp.cl_reversao_presente() returns void language plpgsql as $$
 begin
   if to_regclass('identidade.convite_familiar_link') is null
-    or to_regprocedure('api.convite_familiar_link_privado(jsonb)') is null then
+    or to_regprocedure('api.convite_familiar_link_privado(jsonb)') is null
+    or to_regprocedure('identidade.resgatar_link_convite_familiar(text,uuid)') is null
+    or not exists (select 1 from pg_roles where rolname = 'ffcmapp_convite_link_owner')
+    or not exists (select 1 from identidade.configuracao_sistema
+      where chave = 'ffcm.convite_familiar.link_ativo' and valor = 'false'::jsonb) then
     raise exception 'CONVITE_LINK_REVERSAO: o bloqueio não segurou a reversão';
   end if;
 end $$;
@@ -74,5 +78,3 @@ set local session_replication_role = origin;
 rollback;
 \set ON_ERROR_STOP on
 select pg_temp.cl_reversao_presente();
-\c - postgres
-select pg_temp.cl_reversao_conferir(true);

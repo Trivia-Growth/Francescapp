@@ -392,35 +392,44 @@ revoke create on schema api, identidade from ffcmapp_convite_link_owner;
 revoke ffcmapp_convite_link_owner from current_user granted by current_user;
 
 do $$
-declare dono regrole := 'ffcmapp_convite_link_owner'::regrole;
+declare
+  dono regrole := 'ffcmapp_convite_link_owner'::regrole;
+  falhas text[];
 begin
-  if not exists (select 1 from pg_proc where oid = 'api.convite_familiar_link_privado(jsonb)'::regprocedure
-      and proowner = dono and prosecdef and proconfig @> array['search_path=""', 'row_security=on'])
-    or not exists (select 1 from pg_proc
+  select array_agg(nome) into falhas from (values
+    ('rpc_dono', not exists (select 1 from pg_proc where oid = 'api.convite_familiar_link_privado(jsonb)'::regprocedure
+      and proowner = dono and prosecdef and proconfig @> array['search_path=""', 'row_security=on'])),
+    ('resgate_dono', not exists (select 1 from pg_proc
       where oid = 'identidade.resgatar_link_convite_familiar(text,uuid)'::regprocedure
-      and proowner = dono and prosecdef and proconfig @> array['search_path=""', 'row_security=on'])
-    or exists (select 1 from pg_roles where oid = dono and (rolbypassrls or rolsuper or rolcanlogin))
-    or exists (select 1 from pg_auth_members where roleid = dono)
-    or has_schema_privilege(dono, 'api', 'CREATE')
-    or has_schema_privilege(dono, 'identidade', 'CREATE')
-    or has_table_privilege(dono, 'identidade.convite_familiar', 'INSERT,DELETE')
-    or has_column_privilege(dono, 'identidade.convite_familiar', 'email_cifrado', 'SELECT')
-    or has_column_privilege(dono, 'identidade.convite_familiar', 'motivo_cifrado', 'SELECT')
-    or has_column_privilege(dono, 'identidade.convite_familiar', 'estado', 'UPDATE')
-    or has_table_privilege(dono, 'identidade.convite_familiar_link', 'UPDATE')
-    or has_function_privilege('anon', 'api.convite_familiar_link_privado(jsonb)', 'EXECUTE')
-    or has_function_privilege('anon', 'identidade.resgatar_link_convite_familiar(text,uuid)', 'EXECUTE')
-    or has_function_privilege('authenticated', 'identidade.resgatar_link_convite_familiar(text,uuid)', 'EXECUTE')
-    or has_function_privilege('service_role', 'identidade.resgatar_link_convite_familiar(text,uuid)', 'EXECUTE')
-    or not has_function_privilege('ffcmapp_vault_executor',
-      'identidade.resgatar_link_convite_familiar(text,uuid)', 'EXECUTE')
-    or has_table_privilege('ffcmapp_vault_executor', 'identidade.convite_familiar_link', 'SELECT')
-    or has_table_privilege('authenticated', 'identidade.convite_familiar_link', 'SELECT')
-    or not exists (select 1 from pg_class where oid = 'identidade.convite_familiar_link'::regclass
-      and relrowsecurity and relforcerowsecurity)
-    or not exists (select 1 from identidade.configuracao_sistema
-      where chave = 'ffcm.convite_familiar.link_ativo' and valor = 'false'::jsonb) then
-    raise exception 'CATALOGO_CONVITE_LINK_INVALIDO';
+      and proowner = dono and prosecdef and proconfig @> array['search_path=""', 'row_security=on'])),
+    ('papel_atributos', exists (select 1 from pg_roles where oid = dono and (rolbypassrls or rolsuper or rolcanlogin))),
+    -- A filiação ADMIN implícita do criador (PostgreSQL 16) fica; nenhuma com SET ou INHERIT.
+    ('papel_membros', exists (select 1 from pg_auth_members where roleid = dono
+      and (grantor = current_user::regrole or set_option or inherit_option))),
+    ('papel_migrador', not (select rolsuper from pg_roles where rolname = current_user)
+      and (pg_has_role(current_user, dono, 'SET') or pg_has_role(current_user, dono, 'USAGE'))),
+    ('create_api', has_schema_privilege(dono, 'api', 'CREATE')),
+    ('create_identidade', has_schema_privilege(dono, 'identidade', 'CREATE')),
+    ('convite_insert_delete', has_table_privilege(dono, 'identidade.convite_familiar', 'INSERT,DELETE')),
+    ('convite_email', has_column_privilege(dono, 'identidade.convite_familiar', 'email_cifrado', 'SELECT')),
+    ('convite_motivo', has_column_privilege(dono, 'identidade.convite_familiar', 'motivo_cifrado', 'SELECT')),
+    ('convite_estado', has_column_privilege(dono, 'identidade.convite_familiar', 'estado', 'UPDATE')),
+    ('link_update', has_table_privilege(dono, 'identidade.convite_familiar_link', 'UPDATE')),
+    ('rpc_anon', has_function_privilege('anon', 'api.convite_familiar_link_privado(jsonb)', 'EXECUTE')),
+    ('resgate_anon', has_function_privilege('anon', 'identidade.resgatar_link_convite_familiar(text,uuid)', 'EXECUTE')),
+    ('resgate_authenticated', has_function_privilege('authenticated', 'identidade.resgatar_link_convite_familiar(text,uuid)', 'EXECUTE')),
+    ('resgate_service_role', has_function_privilege('service_role', 'identidade.resgatar_link_convite_familiar(text,uuid)', 'EXECUTE')),
+    ('resgate_executor', not has_function_privilege('ffcmapp_vault_executor',
+      'identidade.resgatar_link_convite_familiar(text,uuid)', 'EXECUTE')),
+    ('link_executor', has_table_privilege('ffcmapp_vault_executor', 'identidade.convite_familiar_link', 'SELECT')),
+    ('link_authenticated', has_table_privilege('authenticated', 'identidade.convite_familiar_link', 'SELECT')),
+    ('link_rls', not exists (select 1 from pg_class where oid = 'identidade.convite_familiar_link'::regclass
+      and relrowsecurity and relforcerowsecurity)),
+    ('interruptor', not exists (select 1 from identidade.configuracao_sistema
+      where chave = 'ffcm.convite_familiar.link_ativo' and valor = 'false'::jsonb))
+  ) as c(nome, falhou) where falhou;
+  if falhas is not null then
+    raise exception 'CATALOGO_CONVITE_LINK_INVALIDO: %', array_to_string(falhas, ', ');
   end if;
 end $$;
 commit;
