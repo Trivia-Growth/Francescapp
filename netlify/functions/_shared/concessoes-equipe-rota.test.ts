@@ -12,6 +12,12 @@ const auth = vi.hoisted(() => ({
     return auth.cofreResultado;
   }),
 }));
+// Banco confirmado sem a chave: o ambiente decide. Desde 05/12/2026 o banco fora desliga o
+// módulo (falha fechada, `configuracao-servidor-falha.test.ts`); aqui se testa o roteamento.
+vi.mock('./configuracao-servidor.ts', async (original) => ({
+  ...(await original<typeof import('./configuracao-servidor.ts')>()),
+  servicoAtivo: async (_pool: unknown, _chave: string, padraoAmbiente: boolean) => padraoAmbiente,
+}));
 vi.mock('./configurar-dependencias-nativas.ts', () => ({
   configurarDependenciasNativas: () => ({ fonte: {}, keyIdAtestado: 'v1' }),
 }));

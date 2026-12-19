@@ -40,11 +40,12 @@ it('só liga o interruptor no literal "true"', () => {
   expect(interruptorDeAmbiente(fonte, 'FFCM_AUSENTE')).toBe(false);
 });
 
-it('mantém o que o ambiente dizia quando a leitura de configuração do banco falha', async () => {
+it('desliga o serviço quando a leitura de configuração do banco falha, mesmo com o ambiente ligado', async () => {
+  // Falha fechada (coordenação, 05/12/2026): sem confirmação do banco, o módulo não abre.
   const ligado = lerAmbienteDoIsolate({ toObject: () => ({ FFCM_EXEMPLO_ATIVADO: 'true' }) });
   await expect(
     decidirServicoAtivo(poolQueFalha, 'ffcm.exemplo.ativo', ligado, 'FFCM_EXEMPLO_ATIVADO'),
-  ).resolves.toBe(true);
+  ).resolves.toBe(false);
 });
 
 it('falha de leitura nunca LIGA um serviço que o ambiente mantinha desligado', async () => {
