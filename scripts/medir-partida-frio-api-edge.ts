@@ -11,7 +11,7 @@
  * import de módulo até a resposta da composição, não de banco. */
 
 import { tabelaEncaminhamentoApi } from '../netlify/functions/_shared/encaminhamento-api.ts';
-import { derivarSegredoDaRegra } from '../supabase/functions/_shared/edge/assinatura-proxy.ts';
+import { derivarSegredoDoPadrao } from '../supabase/functions/_shared/edge/assinatura-proxy.ts';
 import { casarCaminho } from '../supabase/functions/_shared/edge/caminho-edge.ts';
 import { jws } from './paridade-edge/sessao-ficticia.ts';
 
@@ -63,7 +63,7 @@ async function pedir(
   // Caminho sem linha na tabela desta base (ex.: lote 5 ainda fora da main): fica de fora.
   if (!regra || !rota) return { caminho, fora: true };
   const funcao = modo === 'api' ? 'api' : rota.funcao;
-  const chave = await derivarSegredoDaRegra(mestra, funcao, regra.padrao);
+  const chave = await derivarSegredoDoPadrao(mestra, funcao, regra.padrao);
   const assinatura = jws(
     {
       iss: 'netlify',
