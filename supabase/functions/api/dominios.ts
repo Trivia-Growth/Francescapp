@@ -253,6 +253,14 @@ export const dominiosDaApi: CatalogoDeDominios = Object.freeze({
   // Lote 5
   anamnese: async () => (await import('../anamnese/rota.ts')).atender,
   'pre-anamnese': async (fonte) => (await import('./pre-anamnese.ts')).criarRotaPreAnamnese(fonte),
+  'relato-portal-cm': async (fonte) =>
+    (await import('./relato-portal-cm.ts')).criarRotaRelatoPortalCm(fonte),
+  'contato-familia': async (fonte) =>
+    (await import('./contato-familia.ts')).criarRotaContatoFamilia(fonte),
+  'cadastro-familia': async (fonte) =>
+    (await import('./cadastro-familia.ts')).criarRotaCadastroFamilia(fonte),
+  'cadastro-relato-portal': async (fonte) =>
+    (await import('./cadastro-relato-portal.ts')).criarRotaCadastroRelatoPortal(fonte),
   diario: async () => (await import('../diario/rota.ts')).atender,
   documentos: async () => (await import('../documentos/rota.ts')).atender,
   'linha-tempo': async () => (await import('../linha-tempo/rota.ts')).atender,

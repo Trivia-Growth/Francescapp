@@ -10,6 +10,7 @@ Decisão do dono de 06/12/2026 (revisão das jornadas): o responsável da tarefa
 4. Quem recebe vê as suas tarefas no bloco **"Minhas tarefas"** do Hoje do profissional (pendentes e em andamento, em todos os casos com vínculo, por prazo, com link para a seção Tarefas do caso). Sem push nem e-mail (decisão 2 do dono).
 5. Tarefas antigas: o responsável em texto é exibido como está. CM ou Administradora pode atribuir uma conta, e o texto continua no conteúdo e no histórico de versões, sem migração de dado.
 6. A Administradora passa a **ler** a seção Tarefas de qualquer caso e atribuir o responsável, sem criar nem editar conteúdo, com a leitura auditada como na D5.
+   - **Revogada em 14/12/2026** (decisão do dono, D1 de `administrador-edita-sem-vinculo`): a Administradora também cria e edita tarefas de qualquer caso, sem vínculo, com auditoria marcada como acesso administrativo. A regra do responsável (item 2) não muda.
 7. Conversão de registro em tarefa (Diário e Meu turno): **nenhum responsável em texto nas tarefas novas**. Quem gere o caso (CM responsável ou Administradora) recebe, na própria conversão, um seletor de conta opcional. A atribuição acontece logo depois da conversão atômica, numa chamada separada; se falhar, a tarefa fica sem responsável e a tela avisa. Para os demais, a tarefa nasce sem responsável.
 
 ## O que muda

@@ -79,6 +79,11 @@ type PortasDiarioNativo = {
   ): Promise<unknown>;
 };
 
+/** Recusa definitiva da RPC por exceção (`22023 ENTRADA_INVALIDA`): a transação foi desfeita
+ * e nada foi gravado. Vira `entrada_invalida` (422), sem pedir reenvio e sem ser tratada como
+ * perda de acesso. Só o executor do Diário a lança (`executor-diario-nativo.ts`). */
+export class RecusaEntradaDiario extends Error {}
+
 export async function operarDiarioNativo(
   request: Request,
   comando: Comando,
@@ -309,7 +314,8 @@ export async function operarDiarioNativo(
       dados: comando.operacao === 'ler' ? resultado : resultado[0],
       request_id: requestId,
     };
-  } catch {
+  } catch (falha) {
+    if (falha instanceof RecusaEntradaDiario) return erro('entrada_invalida');
     return erro(iniciada ? 'pendencia_externa' : 'servico_indisponivel');
   }
 }

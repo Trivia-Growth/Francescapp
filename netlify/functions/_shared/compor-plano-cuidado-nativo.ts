@@ -14,6 +14,13 @@ import { autenticarSessaoPedido } from './auth-nativo/autenticacao-pedido.ts';
 
 type Comando = Parameters<typeof operarPlanoCuidadoNativo>[1];
 type Resultado = Awaited<ReturnType<typeof operarPlanoCuidadoNativo>>;
+type Compartilhar = {
+  operacao: 'compartilhar';
+  paciente_id: string;
+  objetivo_id: string;
+  registro_aprovado_id: string;
+  versao_esperada: number;
+};
 
 type Dependencias = {
   fonte: FonteDeConfiguracao;
@@ -24,9 +31,34 @@ type Dependencias = {
 
 export function comporPlanoCuidadoNativo(
   request: Request,
-  comando: Comando,
+  comando: Comando | Compartilhar,
   dependencias: Dependencias,
 ): Promise<Resultado> {
+  if (comando.operacao === 'compartilhar')
+    return comporOperacaoPlanoNativa(
+      request,
+      dependencias,
+      async (executar): Promise<Resultado> => {
+        const lido = await executar({
+          operacao: 'ler',
+          paciente_id: comando.paciente_id,
+          registro_id_exportacao: comando.registro_aprovado_id,
+          versao_exportacao: comando.versao_esperada,
+        });
+        if (!lido.ok) return lido;
+        const fonte = lido.dados && 'itens' in lido.dados ? lido.dados.itens[0] : undefined;
+        if (!fonte || fonte.objetivo_id.toLowerCase() !== comando.objetivo_id.toLowerCase())
+          return { ok: false, erro: { codigo: 'sem_permissao' }, request_id: lido.request_id };
+        return executar({
+          ...comando,
+          operacao: 'gravar',
+          objetivo: fonte.objetivo,
+          visibilidade: 'publica',
+          motivo: 'Primeiro compartilhamento com a família.',
+        });
+      },
+      { mutacao: true },
+    );
   return comporOperacaoPlanoNativa(request, dependencias, (executar) => executar(comando), {
     mutacao: comando.operacao === 'gravar',
     aceitarSessaoFamiliar:

@@ -1,6 +1,8 @@
 import { metadadosAadExecucaoTurnoSchema } from './turno-execucao.ts';
 import { z } from 'zod';
 import { eventoAuditoriaSchema } from './auditoria.ts';
+import { aadAlteracaoCadastroFamiliaSchema } from './cadastro-familia.ts';
+import { aadCadastroRelatoPortalSchema } from './cadastro-relato-portal.ts';
 import { resumoCarteiraSchema, vinculoPacienteSchema } from './cadastro.ts';
 
 import {
@@ -23,6 +25,7 @@ import {
   valorCentavosSchema,
 } from './financeiro.ts';
 import { sinalCarteiraSchema } from './pendencia.ts';
+import { aadFotoPerfilSchema } from './foto-perfil.ts';
 
 // Reexportados de `comum.ts`: quem já importava daqui continua importando daqui. A definição
 // mudou de lugar para quebrar o ciclo `identidade.ts` <-> `rpc.ts`.
@@ -532,6 +535,7 @@ const metadadosAadCompromissoCasoSchema = z.discriminatedUnion('tabela', [
 ]);
 
 export const metadadosAadSchema = z.union([
+  aadFotoPerfilSchema,
   metadadosAadNivelObjetivoSchema,
   metadadosAadCompromissoCasoSchema,
   z
@@ -571,6 +575,12 @@ export const metadadosAadSchema = z.union([
   metadadosAadCamposSchema,
   metadadosAadConcessaoSchema,
   metadadosAadNomeConcessaoSchema,
+  z.strictObject({
+    tabela: z.literal('identidade.convite_familiar'),
+    registro_id: uuidSchema,
+    campo: z.literal('prova'),
+    formato: formatoCifraSchema,
+  }),
   metadadosAadAcessoPacienteSchema,
   metadadosAadSessaoSchema,
   metadadosAadAnamneseSchema,
@@ -588,6 +598,12 @@ export const metadadosAadSchema = z.union([
   metadadosAadAudioTranscricaoSchema,
   metadadosAadDocumentoCasoSchema,
   metadadosAadRelatorioMensalSchema,
+  // 2C-1 (jornada #59): antes e depois da alteração do cadastro pela família.
+  aadAlteracaoCadastroFamiliaSchema,
+  // Composição: manter identidade.agenda_importacao_compromisso/titulo (#335),
+  // identidade.convite_familiar/prova (#348) e identidade.foto_perfil (#349)
+  // em seus domínios canônicos ao reunir os membros desta união.
+  aadCadastroRelatoPortalSchema,
 ]);
 
 export const dadosAtestadoSchema = z

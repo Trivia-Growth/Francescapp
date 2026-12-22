@@ -317,6 +317,25 @@ it('recalcula a entrada administrativa com o perfil e mantém um único destino 
   expect(nav.querySelectorAll('[aria-current="page"]')).toHaveLength(1);
 });
 
+it('Financeiro aparece no menu só para quem tem a área e a rota é a existente', () => {
+  const { atualizar } = montar(
+    {
+      destino: 'administracao',
+      areaAdministrativa: 'financeiro',
+      entradaAdministracao: '#administracao',
+      financeiroNoMenu: true,
+    },
+    1440,
+  );
+  const nav = screen.getByRole('navigation', { name: 'Navegação principal' });
+  const link = within(nav).getByRole('link', { name: 'Financeiro' });
+  expect(link.getAttribute('href')).toBe('#administracao/financeiro');
+  expect(link.getAttribute('aria-current')).toBe('page');
+  expect(nav.querySelectorAll('[aria-current="page"]')).toHaveLength(1);
+  atualizar({ financeiroNoMenu: false });
+  expect(within(nav).queryByRole('link', { name: 'Financeiro' })).toBeNull();
+});
+
 it('abre e fecha a busca no celular e descarta a consulta na mudança de rota ou audiência', () => {
   const { atualizar } = montar({ destino: 'home', administracao: false });
   const busca = within(screen.getByRole('banner'));

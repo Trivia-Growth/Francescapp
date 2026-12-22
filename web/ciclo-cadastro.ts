@@ -12,6 +12,7 @@ import {
 import { uuidSchema } from '../packages/contracts/src/comum.ts';
 
 type Consulta = ReturnType<typeof consultaBarreiraCadastroResultadoSchema.parse>;
+export type ReciboCadastro = NonNullable<Consulta['resultado_pendente']>;
 type Identidade = Readonly<{ usuario_id: string; session_id: string }>;
 type Portas = {
   identidadeAtual(): Identidade | null;
@@ -59,7 +60,7 @@ export function criarCicloCadastro(
   let inseguro = true;
   let cercado = false;
   let encerramento: { epoca: number; reserva_id: string | null; comando_id: string } | null = null;
-  let reconhecimento: string | null = null;
+  let reconhecimento: ReciboCadastro | null = null;
   const id = () => uuidSchema.parse(novoId());
   const verificarIdentidade = () => {
     let atual: Identidade | null = null;
@@ -116,6 +117,8 @@ export function criarCicloCadastro(
             await chamar(() => portas.consultar(identidade)),
           );
           verificarIdentidade();
+          if (reconhecimento && atual.resultado_pendente?.recibo_id !== reconhecimento.recibo_id)
+            reconhecimento = null;
           consulta = atual;
           return atual;
         } catch (erro) {
@@ -123,7 +126,7 @@ export function criarCicloCadastro(
           throw erro;
         }
       }),
-    criar: (dados: CriarPaciente) =>
+    criar: (dados: CriarPaciente, aoEnviar?: (reservaId: string) => void) =>
       executar(async () => {
         const entrada = criarPacienteSchema.parse(dados);
         if (
@@ -147,6 +150,7 @@ export function criarCicloCadastro(
         );
         verificarIdentidade();
         if (estado !== 'aberta') throw new Error('Reserva não confirmada');
+        aoEnviar?.(reserva_id);
         const paciente = pacienteAdministrativoSchema.parse(
           await chamar(() =>
             portas.criar({ entrada, chave, reserva_id, geracao_reserva: epoca }, identidade),
@@ -178,14 +182,21 @@ export function criarCicloCadastro(
         consulta = null;
         return estado;
       }),
-    reconhecer: () =>
+    reconhecer: (exibido: ReciboCadastro) =>
       executar(async () => {
-        if (!reconhecimento) {
-          if (!consulta?.resultado_pendente) throw new Error('Resultado pendente necessário');
-          reconhecimento = consulta.resultado_pendente.recibo_id;
-        }
+        const recibo = consulta?.resultado_pendente ?? reconhecimento;
+        if (
+          !recibo ||
+          recibo.recibo_id !== exibido.recibo_id ||
+          recibo.reserva_id !== exibido.reserva_id ||
+          recibo.resultado !== exibido.resultado ||
+          (recibo.resultado === 'confirmada' &&
+            (exibido.resultado !== 'confirmada' || recibo.paciente_id !== exibido.paciente_id))
+        )
+          throw new Error('Resultado pendente alterado');
+        reconhecimento = recibo;
         inseguro = true;
-        const comando_id = reconhecimento;
+        const comando_id = recibo.recibo_id;
         const estado = estadoReconhecimentoCadastroSchema.parse(
           await chamar(() => portas.reconhecer({ comando_id }, identidade)),
         );
@@ -194,7 +205,7 @@ export function criarCicloCadastro(
         reconhecimento = null;
         cercado = true;
         consulta = null;
-        return estado;
+        return recibo;
       }),
     /** Só após encerramento/reconhecimento confirmado e nova consulta vazia. */
     liberar: () => {

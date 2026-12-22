@@ -77,6 +77,7 @@ export function criarRotaAvisosFamilia(
         : undefined;
       if (marca && !marca.success) return erro('entrada_invalida');
       request.signal.throwIfAborted();
+      const incluirPlano = request.headers.get('x-ffcm-avisos-plano') === '1';
       const resposta = await contexto.cliente.schema('api').rpc('avisos_familia', {
         p_sessao_id: sessao.data.toLowerCase(),
         p_request_id: requestId,
@@ -90,6 +91,15 @@ export function criarRotaAvisosFamilia(
           p_tipo: marca.data.tipo,
           p_origem_id: marca.data.origem_id.toLowerCase(),
           p_versao: marca.data.versao,
+        }),
+        ...(incluirPlano && {
+          p_incluir_plano: true,
+          p_tipo: marca?.data?.tipo ?? null,
+          p_origem_id: marca?.data?.origem_id.toLowerCase() ?? null,
+          p_versao: marca?.data?.versao ?? null,
+          p_antes_instante: cursor?.instante ?? null,
+          p_antes_tipo: cursor?.tipo ?? null,
+          p_antes_origem_id: cursor?.origem_id.toLowerCase() ?? null,
         }),
       });
       request.signal.throwIfAborted();

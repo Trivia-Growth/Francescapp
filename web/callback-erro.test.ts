@@ -3,7 +3,10 @@ import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { montarCascaParaTeste } from './teste-casca.js';
 
-beforeEach(() => {
+beforeEach(async () => {
+  // A casca importa o tour sob demanda depois da entrada; carregado aqui, dentro do ambiente,
+  // o import tardio sai do cache em vez de buscar o CSS depois da desmontagem do jsdom.
+  await import('./tour-montagem.js');
   sessionStorage.clear();
   sessionStorage.setItem('modo-acesso', 'tecnica');
   sessionStorage.setItem('fluxo-tecnico', 'AAAAAAAAAAAAAAAAAAAAAA');
@@ -52,4 +55,7 @@ it('avisa sobre falha de entrada quando a sessão anterior continua válida', as
     'Sua sessão anterior continua ativa',
   );
   expect(location.search).toBe('');
+  // O tour de primeiro acesso carrega sob demanda depois de abrir a ficha; esperar o módulo evita
+  // que a importação termine depois do encerramento do ambiente (erro de teardown intermitente).
+  await import('./tour-primeiro-acesso.js');
 });

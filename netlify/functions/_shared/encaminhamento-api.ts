@@ -1,4 +1,19 @@
+import {
+  caminhoCadastroRelatoPortal,
+  caminhoDisponibilidadeRelatoPortal,
+  caminhoIncorporacaoRelatoPortal,
+  caminhoOriginalRelatoPortal,
+  caminhoRelatosPortalCm,
+} from '../../../packages/contracts/src/cadastro-relato-portal.ts';
 import { caminhoAvisosAparelho } from '../../../packages/contracts/src/avisos-aparelho.ts';
+import {
+  caminhoAlteracoesCadastroFamilia,
+  caminhoCadastroFamilia,
+} from '../../../packages/contracts/src/cadastro-familia.ts';
+import {
+  caminhoAlteracoesContatosFamilia,
+  caminhoContatosFamilia,
+} from '../../../packages/contracts/src/contato-familia.ts';
 import {
   caminhoPreAnamneseCm,
   caminhoPreAnamnesePublica,
@@ -27,6 +42,7 @@ import { caminhosCentralOperacao } from '../../../packages/contracts/src/central
 import { caminhosTelaFicha } from '../../../packages/contracts/src/tela-ficha-caminhos.ts';
 import { caminhoTelaLista } from '../../../packages/contracts/src/tela-lista-caminhos.ts';
 import { caminhosVinculoFamilia } from '../../../packages/contracts/src/vinculo-familia.ts';
+import { caminhosFotoPerfil } from '../../../packages/contracts/src/foto-perfil.ts';
 /** Tabela de encaminhamento por caminho de `/api/*` (design E1, tarefa 2.1).
  *
  * Decisão de 01/12/2026: a Netlify serve só o frontend. O encaminhamento de um caminho para a
@@ -62,7 +78,11 @@ export const dominiosExclusivosDaApi: readonly string[] = [
   'avisos-aparelho',
   'avisos-familia',
   'busca',
+  'cadastro-familia',
+  'cadastro-relato-portal',
+  'relato-portal-cm',
   'complexidade-caso',
+  'contato-familia',
   'compromissos',
   'contatos-coordenacao',
   'equipe-caso',
@@ -333,6 +353,7 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
   { padrao: '/api/auth/interno/confirmacao/verificar', funcao: 'auth', destino: 'edge' },
   { padrao: '/api/auth/familiar', funcao: 'auth', destino: 'edge' },
   { padrao: '/api/auth/familiar/ativar', funcao: 'auth', destino: 'edge' },
+  { padrao: '/api/auth/familiar/convite-link', funcao: 'auth', destino: 'edge' },
   { padrao: '/api/auth/callback', funcao: 'auth', destino: 'edge' },
   { padrao: '/api/auth/renovar', funcao: 'auth', destino: 'edge' },
   { padrao: '/api/sessao/sair', funcao: 'auth', destino: 'edge' },
@@ -451,6 +472,7 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
   { padrao: '/api/cadastro/barreira/encerrar', funcao: 'pacientes', destino: 'api' },
   { padrao: '/api/cadastro/barreira/reconhecer', funcao: 'pacientes', destino: 'api' },
   { padrao: '/api/pacientes/:paciente_id', funcao: 'edicao-paciente', destino: 'api' },
+  { padrao: caminhosFotoPerfil.paciente, funcao: 'edicao-paciente', destino: 'api' },
   {
     padrao: '/api/pacientes/edicao/disponibilidade',
     funcao: 'edicao-paciente',
@@ -485,6 +507,8 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
     destino: 'api',
   },
   { padrao: '/api/admin/concessoes-equipe', funcao: 'concessoes-equipe', destino: 'api' },
+  { padrao: caminhosFotoPerfil.equipe, funcao: 'concessoes-equipe', destino: 'api' },
+  { padrao: caminhosFotoPerfil.propria, funcao: 'concessoes-equipe', destino: 'api' },
   { padrao: '/api/admin/convites-familiares', funcao: 'convites-familiares', destino: 'api' },
   {
     padrao: '/api/admin/convites-familiares/cancelamento',
@@ -509,6 +533,22 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
   { padrao: '/api/anamnese/historico/disponibilidade', funcao: 'anamnese', destino: 'api' },
   { padrao: caminhoPreAnamnesePublica, funcao: 'pre-anamnese', destino: 'api' },
   { padrao: caminhoPreAnamneseCm, funcao: 'pre-anamnese', destino: 'api' },
+  // 2C-1 (jornada #59): a família corrige o nome de preferência; a equipe vê e desfaz.
+  { padrao: caminhoCadastroFamilia, funcao: 'cadastro-familia', destino: 'api' },
+  { padrao: caminhoAlteracoesCadastroFamilia, funcao: 'cadastro-familia', destino: 'api' },
+  // 2C-2 (jornada #59): a família mantém os próprios contatos; a equipe vê e desfaz.
+  { padrao: caminhoContatosFamilia, funcao: 'contato-familia', destino: 'api' },
+  { padrao: caminhoAlteracoesContatosFamilia, funcao: 'contato-familia', destino: 'api' },
+  { padrao: caminhoOriginalRelatoPortal, funcao: 'cadastro-relato-portal', destino: 'api' },
+  // 2B (jornada #59): o CM lista, lê e incorpora relatos do Portal à Anamnese.
+  { padrao: caminhoRelatosPortalCm, funcao: 'relato-portal-cm', destino: 'api' },
+  { padrao: caminhoIncorporacaoRelatoPortal, funcao: 'relato-portal-cm', destino: 'api' },
+  {
+    padrao: caminhoDisponibilidadeRelatoPortal,
+    funcao: 'cadastro-relato-portal',
+    destino: 'api',
+  },
+  { padrao: caminhoCadastroRelatoPortal, funcao: 'cadastro-relato-portal', destino: 'api' },
   { padrao: '/api/pacientes/:paciente_id/diario', funcao: 'diario', destino: 'api' },
   { padrao: '/api/diario/disponibilidade', funcao: 'diario', destino: 'api' },
   { padrao: '/api/pacientes/:paciente_id/saude', funcao: 'saude', destino: 'api' },

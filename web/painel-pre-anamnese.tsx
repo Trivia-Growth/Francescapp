@@ -19,6 +19,7 @@ import type { z } from 'zod';
 import { FalhaApi, mensagemFalha, semPermissao } from './api.js';
 import { AreaTexto } from './componentes/ui/area-texto.js';
 import { Botao } from './componentes/ui/botao.js';
+import { Campo } from './componentes/ui/campo.js';
 
 export type OperarPreAnamnese = (
   entrada: PedidoPreAnamneseCm,

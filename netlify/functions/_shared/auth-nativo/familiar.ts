@@ -1,3 +1,7 @@
+import { aceitarConviteNaEntrada } from './ativar-convite-familiar.ts';
+import type { DependenciasNativas } from '../configurar-dependencias-nativas.ts';
+import { provaConviteFamiliarSchema } from '../../../../packages/contracts/src/identidade.ts';
+import { conviteFamiliarAberto } from './link-convite-familiar.ts';
 import { criarErroPublicoSemCampos } from '../../../../packages/contracts/src/erros.ts';
 import {
   entrarFamiliarSchema,
@@ -7,7 +11,11 @@ import type { FonteDeConfiguracao } from '../../../../supabase/functions/_shared
 import { credencialAuthRejeitada, criarContextoAuthNativo, fluxoValido } from './cliente.ts';
 
 /** Preparação privada: não registrar rota antes da integração e validação no banco. */
-export async function entrarFamiliarNativa(request: Request, fonte: FonteDeConfiguracao) {
+export async function entrarFamiliarNativa(
+  request: Request,
+  fonte: FonteDeConfiguracao,
+  obterDependencias?: () => DependenciasNativas,
+) {
   const requestId = crypto.randomUUID();
   const headers = {
     'Cache-Control': 'private, no-store',
@@ -55,8 +63,18 @@ export async function entrarFamiliarNativa(request: Request, fonte: FonteDeConfi
   } finally {
     leitor.releaseLock();
   }
-  const credenciais = entrarFamiliarSchema.safeParse(entrada);
+  const credenciais = entrarFamiliarSchema
+    .extend({ convite: provaConviteFamiliarSchema.optional() })
+    .safeParse(entrada);
   if (!credenciais.success) return erro('entrada_invalida', 422);
+  const ticket = credenciais.data.convite;
+  if (
+    ticket &&
+    (!obterDependencias ||
+      !conviteFamiliarAberto(fonte) ||
+      fonte.FFCM_AUTH_FAMILIAR_ATIVADO !== 'true')
+  )
+    return erro('entrada_invalida', 422);
   try {
     const contexto = criarContextoAuthNativo(request, fonte);
     if (request.headers.get('origin') !== contexto.origem) return erro('sem_permissao', 403);
@@ -72,6 +90,19 @@ export async function entrarFamiliarNativa(request: Request, fonte: FonteDeConfi
     const identidade = await contexto.cliente.auth.getUser();
     if (identidade.error || !identidade.data.user || identidade.data.user.id !== login.data.user.id)
       return erro('servico_indisponivel', 503);
+    let destino: string | null = null;
+    if (ticket && obterDependencias) {
+      destino = await aceitarConviteNaEntrada(
+        ticket,
+        'familiar',
+        contexto,
+        identidade.data.user,
+        login.data.session.access_token,
+        obterDependencias(),
+        request.signal,
+      );
+      if (!destino) return erro('sem_permissao', 403);
+    }
     if (!(await contexto.prepararCookiesDaSessao(identidade.data.user.id)))
       return erro('servico_indisponivel', 503);
     // Primeira entrada: executa a decisão que a equipe já registrou na
@@ -93,7 +124,12 @@ export async function entrarFamiliarNativa(request: Request, fonte: FonteDeConfi
     )
       return erro('nao_autenticado', 401);
     return await contexto.responderSessaoNova(
-      Response.json({ dados: sessao.data, request_id: requestId }, { headers }),
+      Response.json(
+        { dados: sessao.data, request_id: requestId },
+        {
+          headers: { ...headers, ...(destino ? { 'X-FFCM-Caso-Convite': destino } : {}) },
+        },
+      ),
       sessao.data,
       requestId,
     );

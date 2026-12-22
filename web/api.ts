@@ -4,6 +4,46 @@ import {
   type PedidoImportacaoAgenda,
 } from '../packages/contracts/src/agenda-google-importacao.js';
 import {
+  caminhoAlteracoesContatosFamilia,
+  caminhoContatosFamilia,
+  type ComandoContatoFamilia,
+  comandoContatoFamiliaSchema,
+  contatosFamiliaSchema,
+  type DesfazerContatoFamilia,
+  desfazerContatoFamiliaSchema,
+  historicoContatosFamiliaSchema,
+} from '../packages/contracts/src/contato-familia.js';
+import {
+  alterarCadastroFamiliaSchema,
+  type AlterarCadastroFamilia,
+  cadastroFamiliaSchema,
+  caminhoAlteracoesCadastroFamilia,
+  caminhoCadastroFamilia,
+  desfazerAlteracaoFamiliaSchema,
+  type DesfazerAlteracaoFamilia,
+  historicoCadastroFamiliaSchema,
+} from '../packages/contracts/src/cadastro-familia.js';
+import {
+  andamentoCadastroRelatoPortalSchema,
+  caminhoCadastroRelatoPortal,
+  caminhoDisponibilidadeRelatoPortal,
+  caminhoIncorporacaoRelatoPortal,
+  caminhoOriginalRelatoPortal,
+  caminhoRelatosPortalCm,
+  incorporacaoRelatoPortalSchema,
+  listaRelatosPortalSchema,
+  pedidoIncorporacaoRelatoPortalSchema,
+  relatoParaIncorporarSchema,
+  comandoCadastroRelatoPortalHttpSchema,
+  disponibilidadeRelatoPortalSchema,
+  originalRelatoPortalSchema,
+  type ComandoCadastroRelatoPortal,
+} from '../packages/contracts/src/cadastro-relato-portal.js';
+import {
+  type ProvaConviteFamiliar,
+  provaConviteFamiliarSchema,
+} from '../packages/contracts/src/identidade.ts';
+import {
   faixaEtariaAnamneseSchema,
   type FaixaEtariaAnamnese,
 } from '../packages/contracts/src/anamnese.js';
@@ -148,6 +188,13 @@ import {
 } from '../packages/contracts/src/etapas-caso.js';
 import { mensagensErro, statusErroHttp } from '../packages/contracts/src/erros.js';
 import {
+  caminhosFotoPerfil,
+  fotoPerfilSchema,
+  gravarFotoPerfilSchema,
+  type AlvoFotoPerfil,
+  type GravarFotoPerfil,
+} from '../packages/contracts/src/foto-perfil.ts';
+import {
   renovacaoAcessoSchema,
   sessaoNativaSchema,
   entrarTecnicoSchema,
@@ -277,7 +324,19 @@ export function semRespostaDaRede(erro: unknown): boolean {
   return erro instanceof FalhaApi && erro.semResposta;
 }
 
+const lerFoto = { metodo: 'GET', entrada: z.object({}).strict(), saida: fotoPerfilSchema } as const;
+const gravarFoto = {
+  metodo: 'PUT',
+  entrada: gravarFotoPerfilSchema,
+  saida: fotoPerfilSchema,
+} as const;
 const rotas = {
+  lerFotoPropria: { ...lerFoto, caminho: caminhosFotoPerfil.propria },
+  lerFotoEquipe: { ...lerFoto, caminho: caminhosFotoPerfil.equipe },
+  lerFotoPaciente: { ...lerFoto, caminho: caminhosFotoPerfil.paciente },
+  gravarFotoPropria: { ...gravarFoto, caminho: caminhosFotoPerfil.propria },
+  gravarFotoEquipe: { ...gravarFoto, caminho: caminhosFotoPerfil.equipe },
+  gravarFotoPaciente: { ...gravarFoto, caminho: caminhosFotoPerfil.paciente },
   registrarContatoCoordenacao: {
     metodo: 'POST',
     caminho: caminhoContatoCoordenacao,
@@ -412,7 +471,7 @@ const rotas = {
   entrarInterno: {
     metodo: 'POST',
     caminho: '/api/auth/interno',
-    entrada: entrarInternoSchema,
+    entrada: entrarInternoSchema.extend({ convite: provaConviteFamiliarSchema.optional() }),
     saida: sessaoNativaSchema,
   },
   entrarTecnico: {
@@ -424,7 +483,7 @@ const rotas = {
   entrarFamiliar: {
     metodo: 'POST',
     caminho: '/api/auth/familiar',
-    entrada: entrarFamiliarSchema,
+    entrada: entrarFamiliarSchema.extend({ convite: provaConviteFamiliarSchema.optional() }),
     saida: sessaoNativaSchema,
   },
   sessaoFamiliar: {
@@ -618,6 +677,99 @@ const rotas = {
     ...contratosRotas.consultarPaciente,
     caminho: '/api/familiar/pacientes/:paciente_id',
     saida: pacienteBasicoSchema,
+  },
+  // 2C-1 (jornada #59): a família corrige o nome de preferência; a equipe vê e desfaz.
+  consultarCadastroFamilia: {
+    metodo: 'GET',
+    caminho: caminhoCadastroFamilia,
+    entrada: z.object({}).strict(),
+    saida: cadastroFamiliaSchema,
+  },
+  alterarCadastroFamilia: {
+    metodo: 'POST',
+    caminho: caminhoCadastroFamilia,
+    entrada: alterarCadastroFamiliaSchema,
+    saida: cadastroFamiliaSchema,
+  },
+  // 2C-2 (jornada #59): a família mantém os próprios contatos; a equipe vê e desfaz.
+  consultarContatosFamilia: {
+    metodo: 'GET',
+    caminho: caminhoContatosFamilia,
+    entrada: z.object({}).strict(),
+    saida: contatosFamiliaSchema,
+  },
+  operarContatoFamilia: {
+    metodo: 'POST',
+    caminho: caminhoContatosFamilia,
+    entrada: comandoContatoFamiliaSchema,
+    saida: contatosFamiliaSchema,
+  },
+  consultarAlteracoesContatosFamilia: {
+    metodo: 'GET',
+    caminho: caminhoAlteracoesContatosFamilia,
+    entrada: z.object({}).strict(),
+    saida: historicoContatosFamiliaSchema,
+  },
+  desfazerContatoFamilia: {
+    metodo: 'POST',
+    caminho: caminhoAlteracoesContatosFamilia,
+    entrada: desfazerContatoFamiliaSchema,
+    saida: historicoContatosFamiliaSchema,
+  },
+  consultarAlteracoesFamilia: {
+    metodo: 'GET',
+    caminho: caminhoAlteracoesCadastroFamilia,
+    entrada: z.object({}).strict(),
+    saida: historicoCadastroFamiliaSchema,
+  },
+  desfazerAlteracaoFamilia: {
+    metodo: 'POST',
+    caminho: caminhoAlteracoesCadastroFamilia,
+    entrada: desfazerAlteracaoFamiliaSchema,
+    saida: historicoCadastroFamiliaSchema,
+  },
+  consultarCadastroRelatoPortal: {
+    metodo: 'GET',
+    caminho: caminhoCadastroRelatoPortal,
+    entrada: z.object({}).strict(),
+    saida: andamentoCadastroRelatoPortalSchema,
+  },
+  operarCadastroRelatoPortal: {
+    metodo: 'POST',
+    caminho: caminhoCadastroRelatoPortal,
+    entrada: comandoCadastroRelatoPortalHttpSchema,
+    saida: andamentoCadastroRelatoPortalSchema,
+  },
+  disponibilidadeRelatoPortal: {
+    metodo: 'GET',
+    caminho: caminhoDisponibilidadeRelatoPortal,
+    entrada: z.object({}).strict(),
+    saida: disponibilidadeRelatoPortalSchema,
+  },
+  lerOriginalRelatoPortal: {
+    metodo: 'GET',
+    caminho: caminhoOriginalRelatoPortal,
+    entrada: z.object({}).strict(),
+    saida: originalRelatoPortalSchema,
+  },
+  // 2B (jornada #59): o CM lista, lê e incorpora relatos do Portal à Anamnese.
+  listarRelatosPortal: {
+    metodo: 'GET',
+    caminho: caminhoRelatosPortalCm,
+    entrada: z.object({}).strict(),
+    saida: listaRelatosPortalSchema,
+  },
+  lerRelatoParaIncorporar: {
+    metodo: 'GET',
+    caminho: caminhoIncorporacaoRelatoPortal,
+    entrada: z.object({}).strict(),
+    saida: relatoParaIncorporarSchema,
+  },
+  incorporarRelatoPortal: {
+    metodo: 'POST',
+    caminho: caminhoIncorporacaoRelatoPortal,
+    entrada: pedidoIncorporacaoRelatoPortalSchema,
+    saida: incorporacaoRelatoPortalSchema,
   },
   consultarRetratoEquipe: {
     metodo: 'GET',
@@ -1174,6 +1326,8 @@ export class ClienteFFCM {
     if (/\/:[a-z_]+/.test(caminho)) throw new FalhaApi('entrada_invalida', 422);
     const url = new URL(caminho, window.location.origin);
     const headers = new Headers({ Accept: 'application/json' });
+    if (rota === 'consultarAvisosFamilia' || rota === 'marcarAvisoFamilia')
+      headers.set('x-ffcm-avisos-plano', '1');
     if (opcoes.protegido) {
       if (!sessionId || (this.#saindo && !opcoes.encerramento))
         throw new FalhaApi('nao_autenticado', 401);
@@ -1210,6 +1364,12 @@ export class ClienteFFCM {
         rota === 'sairFamiliar' ||
         rota === 'listarPacientesFamiliar' ||
         rota === 'consultarPacienteFamiliar' ||
+        rota === 'consultarCadastroFamilia' ||
+        rota === 'alterarCadastroFamilia' ||
+        rota === 'consultarContatosFamilia' ||
+        rota === 'operarContatoFamilia' ||
+        rota === 'consultarCadastroRelatoPortal' ||
+        rota === 'operarCadastroRelatoPortal' ||
         rota === 'consultarPortalFamilia' ||
         rota === 'consultarAvisosFamilia' ||
         rota === 'consultarRedeFamilia' ||
@@ -1225,12 +1385,14 @@ export class ClienteFFCM {
       const rotaTour =
         rota === 'consultarTour' || rota === 'marcarTour' || rota === 'avisosAparelho';
       // A renovação do token (item 32) vale para a sessão familiar dedicada também.
+      // A sondagem da 2A serve ao Portal (família) e ao painel do CM; não traz dado do caso.
       if (
         familiar &&
         !rotaFamiliar &&
         !rotaTour &&
         rota !== 'buscarGlobal' &&
-        rota !== 'renovarAcesso'
+        rota !== 'renovarAcesso' &&
+        rota !== 'disponibilidadeRelatoPortal'
       )
         throw new FalhaApi('servico_indisponivel', 503);
       if (
@@ -1418,18 +1580,30 @@ export class ClienteFFCM {
     return this.#entrar(email, senha, 'tecnica');
   }
 
-  async entrarInterno(email: string, senha: string): Promise<Dados<'sessaoAtual'>> {
-    return this.#entrar(email, senha, 'interno');
+  async entrarInterno(
+    email: string,
+    senha: string,
+    convite?: ProvaConviteFamiliar,
+    confirmarCaso?: (pacienteId: string) => void,
+  ): Promise<Dados<'sessaoAtual'>> {
+    return this.#entrar(email, senha, 'interno', convite, confirmarCaso);
   }
 
-  async entrarFamiliar(email: string, senha: string): Promise<Dados<'sessaoFamiliar'>> {
-    return this.#entrar(email, senha, 'familiar');
+  async entrarFamiliar(
+    email: string,
+    senha: string,
+    convite?: ProvaConviteFamiliar,
+    confirmarCaso?: (pacienteId: string) => void,
+  ): Promise<Dados<'sessaoFamiliar'>> {
+    return this.#entrar(email, senha, 'familiar', convite, confirmarCaso);
   }
 
   async #entrar(
     email: string,
     senha: string,
     modo: 'tecnica' | 'familiar' | 'interno',
+    convite?: ProvaConviteFamiliar,
+    confirmarCaso?: (pacienteId: string) => void,
   ): Promise<Dados<'sessaoAtual'>> {
     const tentativa = ++this.#tentativaEntrada;
     this.limpar();
@@ -1455,19 +1629,29 @@ export class ClienteFFCM {
             : 'fluxo-familiar';
       sessionStorage.setItem(chaveFluxo, fluxo);
       if (sessionStorage.getItem(chaveFluxo) !== fluxo) throw new Error();
+      let casoDoConvite: string | null = null;
       const entrada = await this.#enviar(
         modo === 'interno'
           ? 'entrarInterno'
           : modo === 'tecnica'
             ? 'entrarTecnico'
             : 'entrarFamiliar',
-        { email, senha },
-        { fluxoEntrada: fluxo },
+        { email, senha, ...(convite ? { convite } : {}) },
+        {
+          fluxoEntrada: fluxo,
+          aoLerMetadados: (cabecalhos) => {
+            casoDoConvite = cabecalhos.get('x-ffcm-caso-convite');
+          },
+        },
       );
       sessionStorage.setItem('modo-acesso', modo);
       this.#familiaConta = entrada.usuario.perfil === 'familia';
       // Consulta independente confirma concessão e perfil atuais; não confia só no login.
-      return await this.#consultarSessao(entrada, modo === 'familiar');
+      const sessaoConfirmada = await this.#consultarSessao(entrada, modo === 'familiar');
+      const destino = uuidSchema.safeParse(casoDoConvite);
+      if (convite && sessaoConfirmada.usuario.perfil === 'familia' && destino.success)
+        confirmarCaso?.(destino.data);
+      return sessaoConfirmada;
     } catch (erro) {
       try {
         if (tentativa === this.#tentativaEntrada) {
@@ -1865,8 +2049,179 @@ export class ClienteFFCM {
     return this.#enviar('consultarPacienteFamiliar', {}, { protegido: true, pacienteId, sinal });
   }
 
+  consultarCadastroFamilia(pacienteId: string, sinal?: AbortSignal) {
+    return this.#enviar('consultarCadastroFamilia', {}, { protegido: true, pacienteId, sinal });
+  }
+
+  alterarCadastroFamilia(pacienteId: string, entrada: AlterarCadastroFamilia, sinal?: AbortSignal) {
+    return this.#enviar('alterarCadastroFamilia', entrada, { protegido: true, pacienteId, sinal });
+  }
+
+  consultarContatosFamilia(pacienteId: string, sinal?: AbortSignal) {
+    return this.#enviar('consultarContatosFamilia', {}, { protegido: true, pacienteId, sinal });
+  }
+
+  operarContatoFamilia(pacienteId: string, entrada: ComandoContatoFamilia, sinal?: AbortSignal) {
+    return this.#enviar('operarContatoFamilia', entrada, { protegido: true, pacienteId, sinal });
+  }
+
+  consultarAlteracoesContatosFamilia(pacienteId: string, sinal?: AbortSignal) {
+    return this.#enviar(
+      'consultarAlteracoesContatosFamilia',
+      {},
+      {
+        protegido: true,
+        pacienteId,
+        sinal,
+      },
+    );
+  }
+
+  desfazerContatoFamilia(pacienteId: string, entrada: DesfazerContatoFamilia, sinal?: AbortSignal) {
+    return this.#enviar('desfazerContatoFamilia', entrada, { protegido: true, pacienteId, sinal });
+  }
+
+  consultarAlteracoesFamilia(pacienteId: string, sinal?: AbortSignal) {
+    return this.#enviar('consultarAlteracoesFamilia', {}, { protegido: true, pacienteId, sinal });
+  }
+
+  desfazerAlteracaoFamilia(
+    pacienteId: string,
+    entrada: DesfazerAlteracaoFamilia,
+    sinal?: AbortSignal,
+  ) {
+    return this.#enviar('desfazerAlteracaoFamilia', entrada, {
+      protegido: true,
+      pacienteId,
+      sinal,
+    });
+  }
+
+  consultarCadastroRelatoPortal(pacienteId: string, sinal?: AbortSignal) {
+    return this.#enviar(
+      'consultarCadastroRelatoPortal',
+      {},
+      { protegido: true, pacienteId, sinal },
+    );
+  }
+
+  operarCadastroRelatoPortal(
+    pacienteId: string,
+    entrada: ComandoCadastroRelatoPortal,
+    sinal?: AbortSignal,
+  ) {
+    return this.#enviar('operarCadastroRelatoPortal', entrada, {
+      protegido: true,
+      pacienteId,
+      sinal,
+    });
+  }
+
+  /** Decide se alguma interface da 2A pode montar. Falha fechada: 404 (entrada desligada) e
+   * qualquer outra falha devolvem `false`, sem tratar como perda de acesso. */
+  async disponibilidadeRelatoPortal(sinal?: AbortSignal): Promise<boolean> {
+    try {
+      return (
+        (await this.#enviar('disponibilidadeRelatoPortal', {}, { protegido: true, sinal }))
+          .disponivel === true
+      );
+    } catch {
+      return false;
+    }
+  }
+
+  async lerOriginalRelatoPortal(pacienteId: string, relatoId: string, sinal?: AbortSignal) {
+    const relato = await this.#enviar(
+      'lerOriginalRelatoPortal',
+      {},
+      {
+        protegido: true,
+        pacienteId,
+        parametros: { relato_id: relatoId },
+        sinal,
+      },
+    );
+    if (relato.paciente_id !== pacienteId.toLowerCase() || relato.id !== relatoId.toLowerCase()) {
+      throw new FalhaApi('servico_indisponivel');
+    }
+    return relato;
+  }
+
+  listarRelatosPortal(pacienteId: string, sinal?: AbortSignal) {
+    return this.#enviar('listarRelatosPortal', {}, { protegido: true, pacienteId, sinal });
+  }
+
+  async lerRelatoParaIncorporar(pacienteId: string, relatoId: string, sinal?: AbortSignal) {
+    const lido = await this.#enviar(
+      'lerRelatoParaIncorporar',
+      {},
+      { protegido: true, pacienteId, parametros: { relato_id: relatoId }, sinal },
+    );
+    if (
+      lido.relato.paciente_id !== pacienteId.toLowerCase() ||
+      lido.relato.id !== relatoId.toLowerCase()
+    )
+      throw new FalhaApi('servico_indisponivel');
+    return lido;
+  }
+
+  incorporarRelatoPortal(pacienteId: string, relatoId: string, sinal?: AbortSignal) {
+    return this.#enviar(
+      'incorporarRelatoPortal',
+      {},
+      { protegido: true, pacienteId, parametros: { relato_id: relatoId }, sinal },
+    );
+  }
+
   consultarRetratoEquipe(pacienteId: string, sinal: AbortSignal) {
     return this.#enviar('consultarRetratoEquipe', {}, { protegido: true, pacienteId, sinal });
+  }
+
+  servicoFotoPerfil(alvo: AlvoFotoPerfil) {
+    const inicial = this.identidadeAtual();
+    const conferir = () => {
+      const atual = this.identidadeAtual();
+      if (
+        !inicial ||
+        !atual ||
+        inicial.usuario_id !== atual.usuario_id ||
+        inicial.session_id !== atual.session_id
+      )
+        throw new FalhaApi('nao_autenticado', 401);
+    };
+    const parametros =
+      alvo.escopo === 'paciente'
+        ? { pacienteId: alvo.id }
+        : alvo.escopo === 'equipe'
+          ? { parametros: { usuario_id: alvo.id } }
+          : {};
+    const leitura =
+      alvo.escopo === 'paciente'
+        ? 'lerFotoPaciente'
+        : alvo.escopo === 'equipe'
+          ? 'lerFotoEquipe'
+          : 'lerFotoPropria';
+    const escrita =
+      alvo.escopo === 'paciente'
+        ? 'gravarFotoPaciente'
+        : alvo.escopo === 'equipe'
+          ? 'gravarFotoEquipe'
+          : 'gravarFotoPropria';
+    return {
+      ler: async (sinal: AbortSignal) => {
+        conferir();
+        return this.#enviar(leitura, {}, { ...parametros, protegido: true, sinal });
+      },
+      gravar: async (entrada: GravarFotoPerfil, sinal: AbortSignal) => {
+        conferir();
+        return this.#enviar(escrita, entrada, {
+          ...parametros,
+          protegido: true,
+          sinal,
+          chave: entrada.operacao_id,
+        });
+      },
+    };
   }
 
   consultarTelaFicha(pacienteId: string, sinal: AbortSignal) {

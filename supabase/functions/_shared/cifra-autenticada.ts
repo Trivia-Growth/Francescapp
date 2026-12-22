@@ -1,3 +1,4 @@
+import { aadCadastroRelatoPortalSchema } from '../../../packages/contracts/src/cadastro-relato-portal.ts';
 import type {
   CampoCifrado,
   MetadadosAad,
@@ -5,6 +6,8 @@ import type {
 } from '../../../packages/contracts/src/rpc.ts';
 
 import { LIMITE_BASE64_RASCUNHO_FICHA } from '../../../packages/contracts/src/ficha-plantao.ts';
+import { aadAlteracaoCadastroFamiliaSchema } from '../../../packages/contracts/src/cadastro-familia.ts';
+import { aadFotoPerfilSchema } from '../../../packages/contracts/src/foto-perfil.ts';
 
 export type { CampoCifrado, MetadadosAad, MetadadosAadFinanceiro };
 
@@ -85,6 +88,29 @@ function keyIdValido(keyId: unknown): keyId is string {
 }
 
 function aadCanonico(aad: AadCifra): Uint8Array {
+  // 2C-1: o antes e o depois de cada alteração da família, ligados ao caso e à linha. `campo`
+  // entra na ligação: o envelope do valor anterior não abre como valor novo.
+  if (
+    aad?.tabela === 'cadastro.alteracao_cadastro_familia' ||
+    aad?.tabela === 'cadastro.alteracao_contato_familia'
+  ) {
+    const dados = aadAlteracaoCadastroFamiliaSchema.safeParse(aad);
+    if (!dados.success) throw new ErroCifraAutenticada();
+    return codificador.encode(
+      JSON.stringify({
+        tabela: dados.data.tabela,
+        paciente_id: dados.data.paciente_id.toLowerCase(),
+        registro_id: dados.data.registro_id.toLowerCase(),
+        campo: dados.data.campo,
+        formato: dados.data.formato,
+      }),
+    );
+  }
+  if (aad?.tabela === 'identidade.foto_perfil') {
+    const dados = aadFotoPerfilSchema.safeParse(aad);
+    if (!dados.success) throw new ErroCifraAutenticada();
+    return codificador.encode(JSON.stringify(dados.data));
+  }
   if (
     typeof aad === 'object' &&
     aad !== null &&
@@ -523,6 +549,29 @@ function aadCanonico(aad: AadCifra): Uint8Array {
       }),
     );
   }
+  if (
+    aad?.tabela === 'cadastro.cadastro_relato_portal_rascunho' ||
+    aad?.tabela === 'cadastro.cadastro_relato_portal_original'
+  ) {
+    const validado = aadCadastroRelatoPortalSchema.safeParse(aad);
+    if (!validado.success) throw new ErroCifraAutenticada();
+    const dados = validado.data;
+    return codificador.encode(
+      JSON.stringify({
+        tabela: dados.tabela,
+        paciente_id: dados.paciente_id.toLowerCase(),
+        autor_id: dados.autor_id.toLowerCase(),
+        vinculo_id: dados.vinculo_id.toLowerCase(),
+        registro_id: dados.registro_id.toLowerCase(),
+        versao: dados.versao,
+        ...(dados.tabela === 'cadastro.cadastro_relato_portal_original'
+          ? { rascunho_versao: dados.rascunho_versao }
+          : {}),
+        campo: dados.campo,
+        formato: dados.formato,
+      }),
+    );
+  }
   // Documentos versionados por paciente compartilham o formato de AAD; a tabela,
   // que entra na ligação, é o que impede trocar o envelope de um pelo do outro.
   if (
@@ -569,10 +618,11 @@ function aadCanonico(aad: AadCifra): Uint8Array {
     if (
       typeof aad.registro_id !== 'string' ||
       !uuid.test(aad.registro_id) ||
-      // `nome` (M1b) só na concessão de equipe; o convite familiar segue com e-mail e motivo.
+      // Cada campo adicional pertence à sua própria tabela.
       (aad.campo !== 'email' &&
         aad.campo !== 'motivo' &&
-        !(aad.tabela === 'identidade.concessao_equipe' && aad.campo === 'nome')) ||
+        !(aad.tabela === 'identidade.concessao_equipe' && aad.campo === 'nome') &&
+        !(aad.tabela === 'identidade.convite_familiar' && aad.campo === 'prova')) ||
       aad.formato !== formatoAtual
     ) {
       throw new ErroCifraAutenticada();

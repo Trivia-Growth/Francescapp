@@ -11,6 +11,9 @@ const origemPreAnamneseSchema = z
     versao: z.literal(1),
   })
   .strict();
+/** 2B (jornada #59): referência imutável ao relato enviado pelo Portal e incorporado pelo CM.
+ * Só o servidor a grava; a gravação comum nunca a aceita do navegador. */
+const origemPortalSchema = origemPreAnamneseSchema;
 
 /** Fonte e data são preservadas como fornecidas; validação ocorre na fronteira de entrada. */
 export type RespostaAnamnese = { sugestao_etaria?: true } & (
@@ -21,6 +24,7 @@ export type RespostaAnamnese = { sugestao_etaria?: true } & (
       fonte: string;
       data: string;
       origem_pre_anamnese?: z.infer<typeof origemPreAnamneseSchema>;
+      origem_portal?: z.infer<typeof origemPortalSchema>;
     }
   | { campo: string; estado: 'desconhecido' | 'nao_se_aplica'; fonte: string; data: string }
   | { campo: string; estado: 'pendente' }
@@ -90,6 +94,9 @@ export function validarSecoesAnamnese(
               : {
                   origem_pre_anamnese: origemPreAnamneseSchema.parse(resposta.origem_pre_anamnese),
                 }),
+            ...(!incluirOrigem || resposta.origem_portal === undefined
+              ? {}
+              : { origem_portal: origemPortalSchema.parse(resposta.origem_portal) }),
           };
         case 'desconhecido':
         case 'nao_se_aplica':

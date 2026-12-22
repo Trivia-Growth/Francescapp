@@ -3,9 +3,11 @@ import { uuidSchema } from './comum.ts';
 
 /** FR-072: avisos no aplicativo.
  *
- * O aviso é **projeção** de quatro eventos que já existem no banco (design D6) — passagem
+ * O aviso é **projeção** de origens que já existem no banco (design D6) — passagem
  * pendente de ciência (FR-057), pendência por atraso (FR-027), sinal operacional em atenção
- * (FR-028) e relato marcado como atenção (FR-014). Não há fila de mensagens própria e não
+ * (FR-028), relato marcado como atenção (FR-014), vínculo profissional novo (jornada #59) e
+ * alteração do cadastro pela família (jornada #59, 2C-1).
+ * Não há fila de mensagens própria e não
  * há texto gravado na criação: o contrato carrega **referência**, não conteúdo.
  *
  * Por isso `motivo` só vem preenchido na pendência de FR-027, onde o texto é gerado pelo
@@ -21,6 +23,8 @@ export const tipoAvisoSchema = z.enum([
   'pendencia_operacional',
   'sinal_atencao_operacional',
   'relato_em_atencao',
+  'vinculo_profissional',
+  'cadastro_familia',
 ]);
 
 export const avisoSchema = z
@@ -36,8 +40,16 @@ export const avisoSchema = z
     por_substituicao: z.boolean(),
     lido: z.boolean(),
     motivo: z.string().trim().min(1).max(500).nullable(),
+    destino_vinculo: z.enum(['visao', 'tarefas']).optional(),
   })
-  .strict();
+  .strict()
+  .refine(
+    (aviso) =>
+      aviso.tipo === 'vinculo_profissional'
+        ? aviso.destino_vinculo !== undefined && !aviso.por_substituicao && aviso.motivo === null
+        : aviso.destino_vinculo === undefined,
+    { message: 'Destino ou audiência incompatível com a origem do aviso.' },
+  );
 
 export const listaAvisosSchema = z
   .object({
@@ -87,4 +99,6 @@ export const rotulosTipoAviso: Readonly<Record<TipoAviso, string>> = Object.free
   pendencia_operacional: 'Pendência de acompanhamento em aberto',
   sinal_atencao_operacional: 'Caso em atenção operacional',
   relato_em_atencao: 'Registro marcado como necessitando atenção',
+  vinculo_profissional: 'Você foi vinculado a um caso',
+  cadastro_familia: 'A família atualizou um dado do cadastro',
 });

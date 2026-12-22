@@ -2,6 +2,20 @@
 
 ## Retomada pelo item 62
 
+### Composição local de 22/12/2026
+
+A tarefa 1.4 segue aberta. PR público em `879be244`, candidato preservado em `backup/pr335-74348891` e merge local de `6160a7c4` sobre `74348891`. Os únicos conflitos foram os imports de `web/api.ts` (união) e o cabeçalho do snapshot de autenticação (245 padrões, 510 pares, 165 chegam ao Auth). Configuração, proxy, Edge e contratos combinaram automaticamente. O merge preservou os arquivos do espelho e da importação do candidato, incluindo o consentimento separado, o isolamento por profissional e a suspensão do espelho.
+
+Maior versão encontrada nas refs locais e de acompanhamento e nas reservas documentadas no checkout `20261221100000`. A importação passa de `20261219205000` para `20261222100000`, com seletor atualizado e mesmo blob Git `907b907c6b5817446e5b79f2dc44544828009c96`. Reconfirmar reservas com a Home antes da publicação.
+
+OpenSpec estrito e `git diff --cached --check` passaram. O primeiro typecheck acusou ausência de imagescript. Após `pnpm install --offline --frozen-lockfile --ignore-scripts` restaurar apenas a dependência fixada, `pnpm run verificar:rapido` passou em ambiente, 354 migrations, lint e tipos. Com `scripts/local/com-vez-js.sh pnpm exec vitest run`, passaram 60/60 em cinco arquivos de paridade de autenticação, importação no servidor, leitura, OAuth e UI com dublês. Node 24.22.3 emitiu aviso de engine fora da faixa do projeto.
+
+Piloto e2935 sem provisionamento. A CLI Supabase listou um projeto e nenhuma organização. Falta confirmar organização Free, alçada e vaga no limite compartilhado entre organizações administradas. A consulta de contas Netlify retornou Unauthorized. Falta acesso a metadados de plano, consumo e permissão de criar site HTTPS exclusivo sem cobrança. Sem acesso Google Cloud identificado para confirmar cliente OAuth separado, retorno HTTPS do alvo, usuários de teste e agendas primárias fictícias exclusivas. Não reutilizar produção nem preview. Preparar D8/Vault e pooler próprios só após confirmação e liberação.
+
+Próxima janela com Node 22, revisão independente do delta, ensaio da migration sobre a referência, autorização/RLS positiva e negativa, Edge e Chromium HTTPS simulados, selo e ativação conforme o fluxo da Home. As provas históricas abaixo não certificam esta composição. Nenhum push ou alteração remota nesta rodada.
+
+### Histórico anterior à composição
+
 O PR [#335](https://github.com/Trivia-Growth/Francescapp/pull/335) permanece ativo no HEAD público `879be244`, com selo, ativação, banco amplo, provas Edge e Qualidade 49190236965 sobre `10cc7147`. Os pareceres prévios e a Qualidade do candidato `be126c4a` mantêm sua atribuição. A prova do espelho em `879be244` confirmou a consulta com o interruptor desligado e a falha fechada sem a concessão SET-only do D8 na pilha fictícia.
 
 O candidato local incorpora `8511a4c2` (Anamnese #347) por merge sem conflitos. A Home reservou `20261219205000` para a Agenda após a máxima aplicada `20261219200000` e antes dos lotes Fotos, Convite, Plano e Aviso de vínculo. A migration renomeada conserva os bytes de `20261219300000`, e o seletor de banco aponta para o novo nome.

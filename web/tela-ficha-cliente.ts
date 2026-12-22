@@ -4,6 +4,8 @@ import type {
   TelaFicha,
 } from '../packages/contracts/src/tela-ficha.js';
 import { FalhaApi } from './api.js';
+import type { PacienteFicha } from './ficha-paciente.js';
+import type { Perfil } from '../packages/contracts/src/comum.js';
 
 /** bff-ficha (fatia 1, front): a Visão do caso lê a primeira dobra num pedido
  * (`/api/telas/ficha/:id`) e os blocos de baixo num pedido por rolagem (`.../blocos`), sem
@@ -46,6 +48,55 @@ export type TelaFichaSobDemanda = Readonly<{
 
 const naoEncontrada = (erro: unknown) =>
   erro instanceof FalhaApi && (erro.status === 404 || erro.codigo === 'nao_encontrado');
+
+/** Só o clique no aviso de novo vínculo leva a Visão ou as Tarefas do profissional a obter o
+ * cabeçalho pela leitura atual do caso; os demais caminhos mantêm a abertura de sempre. */
+export function planejarAberturaFicha(
+  perfil: Perfil,
+  secao: string,
+  retido: Omit<PacienteFicha, 'situacao'> | false | undefined,
+  doAviso = false,
+):
+  | { lerPorId: true; emMemoria?: never }
+  | { lerPorId: false; emMemoria?: Omit<PacienteFicha, 'situacao'> } {
+  if (doAviso && perfil === 'profissional' && (secao === 'visao' || secao === 'tarefas'))
+    return { lerPorId: true };
+  return { lerPorId: false, ...(retido && { emMemoria: retido }) };
+}
+
+/** Cabeçalho direto para abrir a ficha de um profissional sem depender da página da Carteira. */
+export async function lerAberturaFichaProfissional(
+  pacienteId: string,
+  sinal: AbortSignal,
+  portas: {
+    tela?: PortasTelaFicha['primeira'];
+    meuCaso(
+      id: string,
+      sinal: AbortSignal,
+    ): Promise<{ casos: readonly { paciente_id: string; paciente_nome: string }[] }>;
+  },
+): Promise<{ paciente?: PacienteFicha; tela?: TelaFicha; telaIndisponivel?: true }> {
+  sinal.throwIfAborted();
+  const tela = await portas.tela?.(pacienteId, sinal).catch((erro: unknown) => {
+    if (!naoEncontrada(erro)) throw erro;
+    return undefined;
+  });
+  sinal.throwIfAborted();
+  if (tela) {
+    if (tela.paciente_id !== pacienteId) throw new FalhaApi('servico_indisponivel');
+    const { nome, nome_preferencia } = tela.cabecalho;
+    return { paciente: { id: pacienteId, nome, nome_preferencia }, tela };
+  }
+  const { casos } = await portas.meuCaso(pacienteId, sinal);
+  sinal.throwIfAborted();
+  const caso = casos.find(({ paciente_id }) => paciente_id === pacienteId);
+  return {
+    ...(caso && {
+      paciente: { id: caso.paciente_id, nome: caso.paciente_nome, nome_preferencia: null },
+    }),
+    ...(portas.tela && { telaIndisponivel: true }),
+  };
+}
 
 function aguardar<T>(promessa: Promise<T>, sinal?: AbortSignal): Promise<T> {
   if (!sinal) return promessa;

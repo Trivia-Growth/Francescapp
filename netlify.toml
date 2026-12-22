@@ -15,17 +15,21 @@
     Referrer-Policy = "strict-origin-when-cross-origin"
 
 [[headers]]
-  for = "/convite-familiar/*"
-  [headers.values]
-    Content-Security-Policy = "frame-ancestors 'none'"
-
-[[headers]]
   for = "/*"
   [headers.values]
     X-Frame-Options = "DENY"
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "strict-origin-when-cross-origin"
     Permissions-Policy = "camera=(), microphone=(self), geolocation=(), payment=()"
+
+# A página do convite da família recebe o link com o token no fragmento: nenhum Referer sai dela
+# e nada fica em cache. Vem depois da regra global para prevalecer.
+[[headers]]
+  for = "/convite-familiar/*"
+  [headers.values]
+    Cache-Control = "no-store"
+    Content-Security-Policy = "frame-ancestors 'none'"
+    Referrer-Policy = "no-referrer"
 
 # A política específica vem depois da regra global para prevalecer no formulário.
 [[headers]]
@@ -535,6 +539,14 @@
   headers = { x-region = "sa-east-1" }
 
 [[redirects]]
+  from = "/api/pacientes/:paciente_id/foto-identificacao"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/pacientes/:paciente_id/foto-identificacao"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_PREFIXO_1A5AAB6D08CF292E7F191CB7"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
   from = "/api/pacientes/edicao/disponibilidade"
   to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/pacientes/edicao/disponibilidade"
   status = 200
@@ -615,6 +627,22 @@
   headers = { x-region = "sa-east-1" }
 
 [[redirects]]
+  from = "/api/admin/concessoes-equipe/:usuario_id/foto"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/admin/concessoes-equipe/:usuario_id/foto"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_PREFIXO_3EEC62FF4CB84096969DE7C1"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/perfil/*"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/perfil/:splat"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_PREFIXO_515D7A57BE414D4E23E8C8E9"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
   from = "/api/admin/convites-familiares"
   to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/admin/convites-familiares"
   status = 200
@@ -672,6 +700,54 @@
   status = 200
   force = true
   signed = "NETLIFY_ASSINATURA_PREFIXO_476BF7F12598ED9EE7D0932B"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/familiar/pacientes/:paciente_id/cadastro"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/familiar/pacientes/:paciente_id/cadastro"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_PREFIXO_9A11D659DF2A76FF55B82B45"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/pacientes/:paciente_id/alteracoes-familia"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/pacientes/:paciente_id/alteracoes-familia"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_PREFIXO_1A5AAB6D08CF292E7F191CB7"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/familiar/pacientes/:paciente_id/contatos-familia"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/familiar/pacientes/:paciente_id/contatos-familia"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_PREFIXO_9A11D659DF2A76FF55B82B45"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/pacientes/:paciente_id/contatos-familia/alteracoes"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/pacientes/:paciente_id/contatos-familia/alteracoes"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_PREFIXO_1A5AAB6D08CF292E7F191CB7"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/familiar/cadastro-relato/disponibilidade"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/familiar/cadastro-relato/disponibilidade"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_PREFIXO_9A11D659DF2A76FF55B82B45"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/familiar/pacientes/:paciente_id/cadastro-relato"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/familiar/pacientes/:paciente_id/cadastro-relato"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_PREFIXO_9A11D659DF2A76FF55B82B45"
   headers = { x-region = "sa-east-1" }
 
 [[redirects]]

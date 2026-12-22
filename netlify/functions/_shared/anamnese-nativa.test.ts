@@ -369,3 +369,84 @@ it('valida a origem de perguntas novas sem reclassificar um campo existente e pr
     { campo: 'Fora do roteiro', estado: 'pendente' },
   ]);
 });
+
+describe('origem do relato do Portal (2B)', () => {
+  const origem = { relato_id: 'e0000000-0000-4000-8000-000000000005', versao: 1 } as const;
+  const entrada = {
+    campo: 'Relato enviado em 14/12/2026 às 10:32',
+    estado: 'informado',
+    valor: '[TESTE] Relato fictício do Portal',
+    fonte: 'Portal da família',
+    data: '2026-12-14',
+  } as const;
+  const secao = { id: 'Relato da família durante o caso', camposEsperados: [] };
+
+  it.each(['gravar', 'incorporar_relato_portal'] as const)(
+    'só a incorporação interna grava a referência ao relato (%s)',
+    async (operacao) => {
+      const resultado = await operarAnamneseNativa(
+        request(),
+        {
+          operacao,
+          paciente_id,
+          versao_esperada: 0,
+          secoes: [{ ...secao, respostas: [{ ...entrada, origem_portal: origem }] }],
+        },
+        portas(),
+      );
+      if (!resultado.ok) throw new Error('Gravação recusada.');
+      expect(resultado.dados?.secoes[0]?.respostas[0]).toEqual(
+        operacao === 'gravar' ? entrada : { ...entrada, origem_portal: origem },
+      );
+    },
+  );
+
+  it.each([
+    ['intacta', entrada.valor, true],
+    ['editada pelo CM', '[TESTE] Texto revisto', false],
+  ] as const)(
+    'na gravação comum, a referência fica só com a entrada %s',
+    async (_caso, valor, fica) => {
+      const deps = portas();
+      const registroAnterior = 'f0000000-0000-4000-8000-000000000006';
+      const anterior = await deps.cifra.cifrar(
+        JSON.stringify([{ ...secao, respostas: [{ ...entrada, origem_portal: origem }] }]),
+        {
+          tabela: 'cadastro.anamnese_versao',
+          paciente_id,
+          registro_id: registroAnterior,
+          versao: 1,
+          campo: 'conteudo',
+          formato: 1,
+        },
+      );
+      const gravarOriginal = deps.executar.getMockImplementation();
+      deps.executar.mockImplementation(async (req, transporte) => {
+        const atestado = transporte.p_transporte.entrada.atestado as { operacao: string };
+        if (atestado.operacao === 'api.ler_anamnese')
+          return {
+            ok: true,
+            repeticao: false,
+            request_id: transporte.p_transporte.entrada.request_id,
+            dados: { registro_id: registroAnterior, paciente_id, versao: 1, conteudo: anterior },
+          };
+        if (!gravarOriginal) throw new Error('Executor ausente.');
+        return gravarOriginal(req, transporte);
+      });
+      const resultado = await operarAnamneseNativa(
+        request(),
+        {
+          operacao: 'gravar',
+          paciente_id,
+          versao_esperada: 1,
+          secoes: [{ ...secao, respostas: [{ ...entrada, valor }] }],
+        },
+        deps,
+      );
+      if (!resultado.ok) throw new Error('Gravação recusada.');
+      expect(resultado.dados?.secoes[0]?.respostas[0]).toEqual(
+        fica ? { ...entrada, valor, origem_portal: origem } : { ...entrada, valor },
+      );
+    },
+  );
+});

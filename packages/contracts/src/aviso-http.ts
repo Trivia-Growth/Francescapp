@@ -2,6 +2,11 @@ import { z } from 'zod';
 import { listaAvisosSchema, marcarAvisoLidoSchema } from './aviso.ts';
 
 const vazio = z.object({}).strict();
+export const cabecalhoVersaoAvisos = 'x-avisos-versao';
+export const versaoAvisosComVinculo = '2';
+/** Versão 3 (2C-1, jornada #59): também entende o aviso de alteração do cadastro pela família.
+ * Um cliente da versão 2 continua recebendo a lista sem esse tipo. */
+export const versaoAvisosComCadastroFamilia = '3';
 
 /** Contrato HTTP isolado dos avisos no aplicativo (FR-072).
  *
