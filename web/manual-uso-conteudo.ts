@@ -17,11 +17,12 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         caminho: 'Tela de entrada do Francescapp.',
         passos: [
           'Para a equipe, use Entrar com Google da organização quando sua conta institucional tiver sido autorizada. Se a equipe orientou o acesso interno, abra essa opção e use seu e-mail e senha.',
-          'Para a família, use o e-mail e a senha inicial da conta criada em Acessos. Na primeira entrada, abra Confirmar o e-mail da conta interna, escolha Enviar código de confirmação e use Verificar código após receber o código. Depois, entre com e-mail e senha.',
+          'Se recebeu um link de convite da equipe, abra-o dentro da validade. Para confirmar o convite, crie sua senha ou entre com a conta Família que já usa para o e-mail convidado.',
+          'Se a equipe criou sua conta Família em Acessos, use o e-mail e a senha inicial. Na primeira entrada, abra Confirmar o e-mail da conta interna, escolha Enviar código de confirmação e use Verificar código após receber o código. Depois, entre com e-mail e senha.',
           'Se esqueceu a senha do acesso por e-mail, use a recuperação na tela de entrada e siga o link recebido. No acesso com Google, recupere a conta pelo Google.',
         ],
         configurar: [
-          'A Administração concede o perfil conforme a função. Para a família, a equipe só pode vincular a conta ao caso depois de confirmar o e-mail por código. O convite familiar por e-mail está desativado.',
+          'A Administração concede o perfil conforme a função. Para vincular manualmente uma conta Família criada em Acessos, aguarde a confirmação do e-mail por código. O convite familiar por e-mail está desativado.',
         ],
         conferir: [
           'Confira a identificação da conta e abra um destino compatível com sua função. Em aparelho compartilhado, use Sair ao terminar.',
@@ -275,10 +276,13 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
           'Pesquise a pessoa em Casos antes de cadastrar para evitar duplicidade.',
           'Preencha Identificação, incluindo nome, nome de preferência e nascimento, e informe pelo menos um contato.',
           'Em Acompanhamento, selecione a situação e quem acompanha o caso. Para repassar o cadastro, escolha uma conta ativa da função Case Manager, marque Conceder acesso a este novo caso ao CM indicado e enviar a tarefa de cadastro e informe o Prazo para completar o cadastro.',
-          'Revise as etapas indicadas no modal e escolha Cadastrar caso. Aguarde a confirmação e abra a ficha criada.',
+          'Se quiser convidar um familiar e a opção estiver disponível em Convite da família, marque Autorizar esta pessoa da família e criar um link de convite. Preencha E-mail do responsável e confira se o endereço é da pessoa autorizada.',
+          'Revise as etapas indicadas no modal e escolha Cadastrar caso. Aguarde a confirmação.',
+          'Se pediu o convite, confira a validade em Link de convite pronto e use Copiar link antes de fechar. O link aparece uma só vez. Envie-o pelo canal combinado apenas à pessoa autorizada.',
+          'Abra a ficha criada.',
         ],
         configurar: [
-          'O repasse depende da permissão da Administradora e da disponibilidade do cadastro guiado. Para dar acesso à família, vincule depois a conta confirmada em Acesso da família.',
+          'O repasse depende da permissão da Administradora e da disponibilidade do cadastro guiado. Se a opção de criar o link não aparecer, consulte Acesso da família na ficha para vincular uma conta confirmada.',
         ],
         conferir: [
           'Identifique o caso pelo nome e confira a situação e o responsável. Quando houver repasse, confira a confirmação de acesso concedido e de tarefa enviada ao CM com o prazo informado.',
@@ -472,7 +476,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
           {
             pergunta: 'Posso usar esse link para criar o login da família?',
             resposta:
-              'O link de pré-anamnese serve ao relato solicitado e é de uso único. Para consultar o portal, a pessoa precisa de conta Família em Acessos, e-mail confirmado por código e vínculo em Acesso da família.',
+              'O link de pré-anamnese serve ao relato solicitado e é de uso único. Para entrar no portal, consulte Vincular ou revisar o acesso da família.',
           },
         ],
         relacionados: ['anamnese', 'acesso-familia', 'documentos'],
@@ -1024,13 +1028,17 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         titulo: 'Vincular ou revisar o acesso da família',
         perfis: ['administracao', 'cm', 'familia'],
         resumo:
-          'A equipe autorizada liga uma conta Família já confirmada ao caso e pode conferir ou encerrar o acesso.',
+          'A equipe autorizada pode convidar uma pessoa da família por link, quando disponível, ou vincular uma conta confirmada ao caso. Também pode conferir ou encerrar o acesso.',
         quando:
           'Quando alguém da família precisa acompanhar o cuidado no app, ou quando o acesso precisa ser atualizado.',
         caminho:
           'Conta: Administração › Pessoas e acessos › Acessos. Vínculo: Casos › caso › Mais › Gestão do caso › Acesso da família.',
         passos: [
-          'Em Acessos, a Administradora autorizada abre Novo acesso, escolhe Família e E-mail e senha, preenche os dados e aciona Criar acesso.',
+          'Se a opção estiver disponível em Acesso da família, a Administradora confere o caso, informa o e-mail da pessoa da família, marca a autorização e escolhe Autorizar e criar link de convite.',
+          'Confira a validade e use Copiar link antes de fechar a janela. Envie o link pessoal pelo canal combinado somente à pessoa convidada. Quem tiver o link poderá usá-lo.',
+          'A pessoa abre o link. Se a conta é nova, cria uma senha, confirma o convite e entra com o e-mail indicado. Se já tem conta Família nesse e-mail, entra com a senha habitual para confirmar o convite. O aceite vincula a conta ao caso autorizado e o link não pode ser reutilizado.',
+          'Antes do aceite, a Administradora pode escolher Desativar link ou Gerar novo link de convite em Acesso da família. Gerar outro invalida o anterior.',
+          'Sem convite, se a pessoa ainda não tem conta Família, a Administradora autorizada abre Novo acesso em Acessos, escolhe Família e E-mail e senha, preenche os dados e aciona Criar acesso.',
           'A pessoa confirma o próprio e-mail em Confirmar o e-mail da conta interna, usando Enviar código de confirmação e Verificar código. O convite familiar por e-mail está desativado.',
           'Depois da confirmação, a Administradora autorizada ou o CM responsável abre Acesso da família no caso, preenche E-mail da conta da família e Motivo e aciona Dar acesso ao caso.',
           'Se precisar retirar o vínculo, use Encerrar acesso e informe o motivo. A retirada do acesso ao caso tem efeito imediato.',
@@ -1045,7 +1053,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
           {
             pergunta: 'Já registrei o e-mail do contato em Novo caso. Ele já recebe acesso?',
             resposta:
-              'O contato cadastrado serve à ficha. Para conceder acesso, confirme que a conta Família em Acessos já verificou o e-mail por código e use Dar acesso ao caso.',
+              'O contato cadastrado serve à ficha. O acesso depende do aceite do convite ou do vínculo concedido em Dar acesso ao caso.',
           },
         ],
         relacionados: ['entrar', 'rede', 'familia-portal', 'pre-anamnese'],
