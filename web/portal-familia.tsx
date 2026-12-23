@@ -102,6 +102,7 @@ type Props = {
   /** 2C-1: cartão do nome de preferência. Some sozinho com a edição desligada (404). */
   edicaoCadastro?: ReactNode;
   cadastroRelato?: ReactNode;
+  circulo?: ReactNode;
   secoes: readonly string[];
   pontos: PontosPortalFamiliar | undefined;
 };
@@ -160,6 +161,7 @@ export function PortalFamilia({
   legado,
   edicaoCadastro,
   cadastroRelato,
+  circulo,
   secoes,
   pontos,
 }: Props) {
@@ -803,6 +805,7 @@ export function PortalFamilia({
           ) : null}
         </div>
       </div>
+      {!escopoIncerto && lido ? circulo : null}
       {acesso.rede && !escopoIncerto ? (
         <SecaoRedeFamilia key={pacienteId} acesso={acesso.rede} />
       ) : null}

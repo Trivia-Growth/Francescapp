@@ -60,6 +60,14 @@ import {
   type NomeBlocoSobDemanda,
   telaFichaSchema,
 } from '../packages/contracts/src/tela-ficha.js';
+import {
+  caminhoCirculo,
+  caminhoCirculoEquipe,
+  circuloSchema,
+  circuloEquipeSchema,
+  relacaoSchema,
+  type Relacao,
+} from '../packages/contracts/src/circulo-familiar.js';
 import { caminhoRedeFamilia, redeFamiliaSchema } from '../packages/contracts/src/rede-cuidado.js';
 import {
   caminhoPreAnamneseCm,
@@ -838,6 +846,24 @@ const rotas = {
     entrada: z.object({ cursor: z.string().max(200).optional() }).strict(),
     saida: listaAvisosFamiliaSchema,
   },
+  consultarCirculo: {
+    metodo: 'GET',
+    caminho: caminhoCirculo,
+    entrada: z.object({}).strict(),
+    saida: circuloSchema,
+  },
+  registrarRelacao: {
+    metodo: 'POST',
+    caminho: caminhoCirculo,
+    entrada: relacaoSchema,
+    saida: circuloSchema,
+  },
+  consultarCirculoEquipe: {
+    metodo: 'GET',
+    caminho: caminhoCirculoEquipe,
+    entrada: z.object({}).strict(),
+    saida: circuloEquipeSchema,
+  },
   consultarRedeFamilia: {
     metodo: 'GET',
     caminho: caminhoRedeFamilia,
@@ -1372,6 +1398,8 @@ export class ClienteFFCM {
         rota === 'operarCadastroRelatoPortal' ||
         rota === 'consultarPortalFamilia' ||
         rota === 'consultarAvisosFamilia' ||
+        rota === 'consultarCirculo' ||
+        rota === 'registrarRelacao' ||
         rota === 'consultarRedeFamilia' ||
         rota === 'relatorioMensalFamilia' ||
         rota === 'marcarAvisoFamilia' ||
@@ -2320,6 +2348,15 @@ export class ClienteFFCM {
     );
   }
 
+  consultarCirculo(pacienteId: string, sinal: AbortSignal) {
+    return this.#enviar('consultarCirculo', {}, { protegido: true, pacienteId, sinal });
+  }
+  registrarRelacao(pacienteId: string, entrada: Relacao, sinal: AbortSignal) {
+    return this.#enviar('registrarRelacao', entrada, { protegido: true, pacienteId, sinal });
+  }
+  consultarCirculoEquipe(pacienteId: string, sinal: AbortSignal) {
+    return this.#enviar('consultarCirculoEquipe', {}, { protegido: true, pacienteId, sinal });
+  }
   consultarRedeFamilia(pacienteId: string, sinal: AbortSignal) {
     return this.#enviar('consultarRedeFamilia', {}, { protegido: true, pacienteId, sinal });
   }

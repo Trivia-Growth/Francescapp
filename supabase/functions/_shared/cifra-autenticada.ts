@@ -6,6 +6,7 @@ import type {
 } from '../../../packages/contracts/src/rpc.ts';
 
 import { LIMITE_BASE64_RASCUNHO_FICHA } from '../../../packages/contracts/src/ficha-plantao.ts';
+import { aadCirculoSchema } from '../../../packages/contracts/src/circulo-familiar.ts';
 import { aadAlteracaoCadastroFamiliaSchema } from '../../../packages/contracts/src/cadastro-familia.ts';
 import { aadFotoPerfilSchema } from '../../../packages/contracts/src/foto-perfil.ts';
 
@@ -88,6 +89,11 @@ function keyIdValido(keyId: unknown): keyId is string {
 }
 
 function aadCanonico(aad: AadCifra): Uint8Array {
+  if (aad?.tabela === 'cadastro.circulo_familiar') {
+    const dados = aadCirculoSchema.safeParse(aad);
+    if (!dados.success) throw new ErroCifraAutenticada();
+    return codificador.encode(JSON.stringify(dados.data));
+  }
   // 2C-1: o antes e o depois de cada alteração da família, ligados ao caso e à linha. `campo`
   // entra na ligação: o envelope do valor anterior não abre como valor novo.
   if (

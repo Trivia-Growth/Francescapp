@@ -91,6 +91,7 @@ it.each(
       if (
         pathname === acompanhamento ||
         pathname === turno ||
+        pathname === `${caso}/circulo` ||
         pathname === cadastro ||
         pathname === contatos
       )
@@ -139,6 +140,7 @@ it.each(
             `GET ${turno}`,
             `GET ${avisos}`,
             `GET ${rede}`,
+            `GET ${caso}/circulo`,
             `GET ${cadastro}`,
             `GET ${contatos}`,
             // Sondagem da 2A antes de montar o cadastro e relato (C3).
