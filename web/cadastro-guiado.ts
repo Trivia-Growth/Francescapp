@@ -1,3 +1,4 @@
+import type { AtribuicaoTarefa } from '../packages/contracts/src/tarefa-atribuicao.js';
 import type { SugestaoAnamnese } from '../packages/contracts/src/roteiro-anamnese.js';
 import type { Anamnese } from '../packages/contracts/src/anamnese.js';
 import type { ElementoContexto } from '../packages/contracts/src/contexto-cuidado.js';
@@ -205,4 +206,21 @@ export function secaoDoPassoCadastro(passo: PassoGuia): string {
 export function passoDaSecaoCadastro(secao: string): PassoGuia | undefined {
   if (secao === secaoDoPassoCadastro(passoPreAnamnese)) return passoPreAnamnese;
   return PASSOS_CADASTRO.find(({ id }) => secaoDoPassoCadastro(id) === secao)?.id;
+}
+
+export function atribuicaoInicialDoRepasse(
+  atribuicoes: readonly AtribuicaoTarefa[],
+  pacienteId: string,
+  usuarioId: string,
+) {
+  const atribuicao = atribuicoes.find((item) => item.tarefa_id === pacienteId);
+  if (
+    !atribuicao?.com_acesso ||
+    atribuicao.versao !== 1 ||
+    atribuicao.responsavel_usuario_id !== usuarioId
+  )
+    return;
+  const instante = Date.parse(atribuicao.atribuida_em);
+  if (!Number.isFinite(instante) || instante > Date.now()) return;
+  return atribuicao.atribuida_em;
 }

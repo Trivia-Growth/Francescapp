@@ -1,6 +1,7 @@
 import { lerRoteiroAnamnese } from '../packages/contracts/src/roteiro-anamnese.js';
 import {
   PASSOS_CADASTRO,
+  atribuicaoInicialDoRepasse,
   passoDaAnamnese,
   passoPreAnamnese,
   progressoCadastro,
@@ -2578,11 +2579,12 @@ function secoesDaFicha(
         throw resultado.reason;
     }
     const [rede, documentos, anamnese, roteiro, tarefas, saude, contexto] = leituras;
+    const repasse =
+      tarefas.status === 'fulfilled'
+        ? tarefas.value.find((registro) => registro.tarefa_id === id)
+        : undefined;
     progressoDoGuia = progressoCadastro({
-      identificacao:
-        tarefas.status === 'fulfilled' && tarefas.value.some((tarefa) => tarefa.tarefa_id === id)
-          ? true
-          : undefined,
+      identificacao: repasse ? true : undefined,
       rede: rede.status === 'fulfilled' ? (rede.value?.conteudo ?? []) : undefined,
       documentos: documentos.status === 'fulfilled' ? documentos.value : undefined,
       anamnese: anamnese.status === 'fulfilled' ? anamnese.value.dados : undefined,
@@ -2595,6 +2597,10 @@ function secoesDaFicha(
       saude: saude.status === 'fulfilled' ? saude.value : undefined,
       contexto: contexto.status === 'fulfilled' ? (contexto.value?.conteudo ?? []) : undefined,
     });
+    // O estado da tarefa desta visita não integra o progresso guardado entre passos.
+    const estado = repasse?.tarefa.estado;
+    if (atualizar && (estado === 'pendente' || estado === 'em_andamento'))
+      return { ...progressoDoGuia, estadoRepasse: estado } as const;
     return progressoDoGuia;
   }
   function atualizarProgressoDoGuia(dados: EvidenciasCadastro) {
@@ -2726,13 +2732,43 @@ function secoesDaFicha(
               pelaTela('rede', () => rede.consultar(pacienteId, sinal), sinal),
           },
         };
+        const visitaAtual = (sinal: AbortSignal) =>
+          !sinal.aborted &&
+          aberturaDaVisao === consultaFicha &&
+          !visaoSuspensa &&
+          fichaPaciente?.id === id &&
+          ficha?.secaoAtual() === 'visao' &&
+          sessao?.session_id === atual.session_id &&
+          sessao.usuario.id === atual.usuario.id &&
+          assinaturaSessao(sessao) === assinaturaSessao(atual);
         const visao = {
           ...comandosEquipe,
           etapaEAndamento,
           cadastroGuiado: podeConduzirCadastro
             ? createElement((await import('./cadastro-guiado-painel.js')).ResumoCadastroGuiado, {
                 pacienteId: id,
+                key: aberturaDaVisao,
                 ler: lerProgressoDoGuia,
+                lerAtribuicao: async (sinal: AbortSignal) => {
+                  if (!visitaAtual(sinal)) return;
+                  try {
+                    const { atribuicoes } = await api.consultarResponsaveisTarefas(id, sinal);
+                    if (visitaAtual(sinal))
+                      return atribuicaoInicialDoRepasse(atribuicoes, id, atual.usuario.id);
+                  } catch (erro) {
+                    if (!visitaAtual(sinal) || !exigeNovoAcesso(erro)) return;
+                    if (!semPermissao(erro)) {
+                      acessoPerdido(erro);
+                      return;
+                    }
+                    // Uma recusa só da fonte não fecha a ficha com vínculo vigente.
+                    try {
+                      await confirmarVinculoFonte(sinal);
+                    } catch (falha) {
+                      if (visitaAtual(sinal) && exigeNovoAcesso(falha)) acessoPerdido(falha);
+                    }
+                  }
+                },
                 aoRecusar: (erro) => {
                   if (erro instanceof RecusaTitularCadastro)
                     negarSecaoDaFicha(secaoInicialCadastroGuiado);

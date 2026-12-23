@@ -1066,8 +1066,11 @@ it('com a tela ligada, bloco com erro mostra o erro só nele e a nova tentativa 
 function prepararCadastroGuiado(
   rota: string,
   papel: 'titular' | 'atuo' | (() => 'titular' | 'atuo'),
+  fonte?: (caminho: string) => Response | Promise<Response> | undefined,
 ) {
   return preparar(rota, ({ pathname }) => {
+    const resposta = fonte?.(pathname);
+    if (resposta) return resposta;
     if (pathname === '/api/sessao')
       return envelope({
         session_id: sessao,
@@ -1171,4 +1174,96 @@ it('continua navegável após revalidar a sessão e preserva a Visão após perd
     'Você não tem acesso a esta seção.',
   );
   expect(painel().queryByRole('link', { name: 'Continuar cadastro' })).toBeNull();
+});
+
+function prepararRepasse(estado: string, responsaveis: () => Promise<Response> | Response) {
+  return prepararCadastroGuiado(`#paciente/${ana}/visao`, 'titular', (caminho) => {
+    if (caminho === `${base}/tarefas/responsaveis`) return responsaveis();
+    if (caminho === `${base}/tarefas`)
+      return envelope([
+        {
+          tarefa_id: ana,
+          versao: 3,
+          ator_usuario_id: ana,
+          data: '2026-01-01T10:00:00Z',
+          tarefa: {
+            estado,
+            descricao: 'Texto fictício da tarefa',
+            prazo: '2030-01-01',
+            prioridade: 'media',
+            ...(estado === 'concluida' ? { acaoRealizada: 'Feito' } : {}),
+          },
+        },
+      ]);
+    return undefined;
+  });
+}
+
+const atribuicao = {
+  tarefa_id: ana,
+  responsavel_usuario_id: bia,
+  com_acesso: true,
+  versao: 1,
+  atribuida_em: new Date(Date.now() - 7200000).toISOString(),
+};
+const respostaAtribuicao = (item = atribuicao) =>
+  envelope({ pode_atribuir: true, atribuicoes: [item], contas: [] });
+
+it('mantém a retomada disponível e mostra o repasse pelo instante da atribuição inicial', async () => {
+  const resposta = adiarResposta();
+  const consultar = vi.fn(() => resposta.promessa);
+  prepararRepasse('em_andamento', consultar);
+  await montarCascaParaTeste();
+  const continuar = await vi.waitFor(() =>
+    painel().getByRole('link', { name: 'Continuar cadastro' }),
+  );
+  continuar.focus();
+  const resumo = painel().getByRole('region', { name: 'Cadastro do caso' });
+  expect(resumo.textContent).not.toContain('Atribuída');
+  resposta.responder(respostaAtribuicao());
+  await vi.waitFor(() =>
+    expect(resumo.textContent).toContain(
+      'Completar o cadastro do caso · Em andamento · Atribuída a você há 2 h',
+    ),
+  );
+  expect(consultar).toHaveBeenCalledTimes(1);
+  expect(resumo.querySelector('time')?.dateTime).toBe(atribuicao.atribuida_em);
+  expect(resumo.querySelector('time')?.textContent).toContain('horário de Brasília');
+  expect(resumo.textContent).not.toContain('Texto fictício');
+  expect(document.activeElement).toBe(continuar);
+});
+
+it('descarta a atribuição tardia da visita anterior após sair e voltar à Visão', async () => {
+  const resposta = adiarResposta();
+  const consultar = vi
+    .fn()
+    .mockReturnValueOnce(resposta.promessa)
+    .mockImplementation(() => recusa());
+  const chamadas = prepararRepasse('pendente', consultar);
+  await montarCascaParaTeste();
+  await vi.waitFor(() => expect(consultar).toHaveBeenCalledTimes(1));
+  fireEvent.click(painel().getByRole('link', { name: 'Continuar cadastro' }));
+  const sair = await vi.waitFor(() =>
+    painel().getByRole('button', { name: 'Sair e continuar depois' }),
+  );
+  fireEvent.click(sair);
+  await vi.waitFor(() => expect(consultar).toHaveBeenCalledTimes(2));
+  resposta.responder(respostaAtribuicao());
+  await vi.waitFor(() =>
+    expect(chamadas.filter(({ pathname }) => pathname.endsWith('/vinculo')).length).toBeGreaterThan(
+      2,
+    ),
+  );
+  expect(painel().getByRole('region', { name: 'Cadastro do caso' }).textContent).not.toContain(
+    'Atribuída',
+  );
+  expect(painel().getByRole('link', { name: 'Continuar cadastro' })).toBeDefined();
+});
+
+it.each(['concluida', 'cancelada'])('não consulta atribuição da tarefa %s', async (estado) => {
+  const consultar = vi.fn(() => respostaAtribuicao());
+  prepararRepasse(estado, consultar);
+  await montarCascaParaTeste();
+  await vi.waitFor(() => expect(painel().getByRole('progressbar')).toHaveProperty('value', 1));
+  expect(consultar).not.toHaveBeenCalled();
 });
