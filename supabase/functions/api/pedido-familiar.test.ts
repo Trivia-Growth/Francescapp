@@ -91,3 +91,11 @@ it('a Administradora aprova pelo recibo sem receber link ou identidade do convit
   expect(await executarPedidos(caso, adm, decisao, cifra, rpc)).toEqual({ itens: [] });
   expect(rpc).toHaveBeenCalledExactlyOnceWith(decisao);
 });
+
+it('propaga o mesmo limite para a família sem endereço, contagens ou dados de conta', async () => {
+  const rpc = vi.fn(async () => ({ erro: { codigo: 'limite_excedido' } }));
+  await expect(
+    executarPedidos(caso, familia, { acao: 'pedir', email }, cifra, rpc),
+  ).rejects.toMatchObject({ codigo: 'limite_excedido', message: 'limite_excedido' });
+  expect(rpc).toHaveBeenCalledOnce();
+});

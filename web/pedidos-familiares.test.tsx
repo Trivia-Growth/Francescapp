@@ -78,3 +78,31 @@ it('transporta o e-mail somente no corpo do pedido e barra a fila na sessão fam
     sessionStorage.clear();
   }
 });
+
+it('preserva o endereço ao conferir uma falha e limpa somente após confirmação', async () => {
+  const servico = servicos();
+  render(<PedidosFamiliares pacienteId={caso} servico={servico} aoPerderAcesso={vi.fn()} />);
+  await screen.findByText(/Em análise/);
+  servico.pedidosFamilia.mockRejectedValueOnce(new FalhaApi('servico_indisponivel', 503));
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: email } });
+  fireEvent.click(screen.getByRole('button', { name: 'Enviar pedido' }));
+  await screen.findByRole('alert');
+  fireEvent.click(screen.getByRole('button', { name: 'Consultar novamente' }));
+  await screen.findByDisplayValue(email);
+  expect(servico.pedidosFamilia).toHaveBeenLastCalledWith(caso, expect.any(AbortSignal), undefined);
+  fireEvent.click(screen.getByRole('button', { name: 'Enviar pedido' }));
+  await screen.findByText(/Pedido recebido/);
+  expect(screen.queryByDisplayValue(email)).toBeNull();
+});
+
+it('informa o limite sem identificar o destino ou distinguir qual teto foi atingido', async () => {
+  const servico = servicos();
+  render(<PedidosFamiliares pacienteId={caso} servico={servico} aoPerderAcesso={vi.fn()} />);
+  const campo = await screen.findByRole('textbox');
+  servico.pedidosFamilia.mockRejectedValueOnce(new FalhaApi('limite_excedido', 429));
+  fireEvent.change(campo, { target: { value: email } });
+  fireEvent.click(screen.getByRole('button', { name: 'Enviar pedido' }));
+  expect((await screen.findByRole('alert')).textContent).toBe(
+    'Limite de pedidos em análise atingido. Aguarde uma decisão da equipe.',
+  );
+});

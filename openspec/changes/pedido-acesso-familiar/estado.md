@@ -1,15 +1,38 @@
 # Estado da fila de acesso familiar
 
 23/12/2026 · item 117 · base 19e58c55 · branch codex/117-pedido-acesso-familiar.
-1.1 entregue localmente, desligada. Próximo passo 2.1. Versão 20261223121700 livre no histórico e worktrees locais, acima da última 20261223111900. Confirmar novamente na composição. Decisão e3147. Sem autorização para banco integrado, navegador, envio ou publicação.
+2.1a preparada localmente sobre 7445a3fc1c240b6df2d6c80eabf844b5e925f1d9, sem ativação. Próximo passo 2.1b. Versão 20261223121700 livre no histórico e worktrees locais, acima da última 20261223111900. Confirmar novamente na composição. Decisões e3147 e e3205. Sem autorização para banco integrado, navegador, envio ou publicação.
 
-## Evidência local
+## 2.1a · revisão e limites
+
+Parecer independente revisao-117.md sobre 7445a3fc liberou a preparação. Sem grants novos, a RPC serializa o familiar entre casos e a inclusão com a decisão no caso. Cinco recibos pendentes de vínculos vigentes por familiar, vinte pendências únicas por caso. Retomar não consome vaga. Aprovar ou recusar libera a contagem. Sem carência. A negativa após sessão válida não grava alvo, e-mail ou digest. O Portal preserva o campo em falha recuperável. A revisão final na emissão continua administrativa, com aviso geral de origem possível, sem marcador por linha.
+
+- Com Node 22.23.5 e pnpm 9.15.9, `scripts/local/guarda-local.sh scripts/local/com-vez-js.sh pnpm exec vitest run --reporter=minimal --silent=passed-only web/pedidos-familiares.test.tsx supabase/functions/api/pedido-familiar.test.ts` passou, 12 testes em 4,11 s. A Edge simulada e a tela confirmaram o erro genérico de limite. A contagem exige a prova SQL.
+- `scripts/local/guarda-local.sh pnpm run verificar:rapido` passou em 140,45 s, com ambiente, 356 versões ordenadas, lint e typecheck. `pnpm exec openspec validate pedido-acesso-familiar --strict`, `git diff --cached --check` e `sh -n scripts/testar-pedido-familiar-producao-local.sh` passaram. O seletor estático de banco associou a migration à suíte focal.
+- Preparadas as provas com dados fictícios e atestados assinados da fixture oficial. Incluem catálogo, acesso direto, chaves, alçadas, revogação, conflito, aceite, auditoria, duplicatas, retomada nos tetos, vaga após decisão e duas sessões com bloqueio observado para cada disputa. Sem execução SQL, navegador, selo, publicação ou envio.
+
+### Janela a pedir ao Devinho
+
+Repasse obrigatório da Home do Devinho antes de banco, Chromium ou selo. Somente após liberação, neste worktree e com runtime do repositório, executar em série sob a trava ffcm-banco.
+
+1. `pnpm run verificar:banco scripts/testar-pedido-familiar-producao-local.sh` cobre a matriz focal, regressão de #348/#375, reversão e concorrência ao fim. Reservar 5–10 min.
+2. `pnpm run verificar:base-producao` para restauração e todas as provas de referência. Reservar mais 10–20 min. A disputa com commit de fixtures é exclusiva do primeiro comando.
+3. Para isolar a reversão, `scripts/testar-pedido-familiar-producao-local.sh --reversao` repete duas vezes a reversão vazia e a reaplicação. Estimar 3–5 min se necessário. O rascunho está fora das migrations. Com pedidos ou recibos (P1172) ou convite vinculado (P1171), interromper e manter a entrada desligada. Preservar os dados e a auditoria.
+
+Estimativas sem medição, imagem já disponível, 2 vCPU, cerca de 2 GiB de RAM e 2 GiB de disco livres além do ambiente de ferramentas. Um ensaio descartável por vez com PostgreSQL 17.12 sem rede, até três conexões da prova com dblink por socket. O verificador também inicializa o contêiner auxiliar ffcm-pg. Sem pilha Supabase ou Chromium nessa janela.
+
+### Bloqueios separados
+
+- Execução e revisão. A janela e o repasse ainda são necessários. Catálogo, travas, RLS, reversão e aceite aguardam execução. O diff atual aguarda nova revisão independente e o roteiro conectado requer uma janela própria. Nada ativado.
+- Produto. Confirmar tratamento definitivo de pendência sem autor e retenção. Por ora ela ocupa vaga do caso e só reaparece com recibo vigente. A revogação do autor não cancela convite aprovado. O teto foi decidido e não está pendente.
+
+## Evidência local da 1.1
 
 Base exata 19e58c55ea0c0200ddf2c34e08de1ef9b788c2b9 obtida de objetos locais, sem atualizar main ou origin/main. Worktree exclusivo em ~/worktrees/117-pedido-acesso-familiar. Node 22.23.5, pnpm 9.15.9, dependências offline.
 
 - Com guarda-local e com-vez-js, Vitest minimal e silent passed-only passou em `supabase/functions/api/pedido-familiar.test.ts` (6) e `web/pedidos-familiares.test.tsx` (3). Cifra real com chaves efêmeras, casos fictícios, respostas de RPC e HTTP simuladas. O último focal HTTP exigiu completar a fixture com a sessão esperada e passou na repetição do arquivo.
 - `deno check --config supabase/functions/deno.json --cached-only --frozen supabase/functions/api/pedido-familiar.ts`, `pnpm run verificar:rapido` (356 migrations únicas em ordem, ambiente, lint e typecheck), `pnpm exec openspec validate pedido-acesso-familiar --strict` e `git diff --cached --check` passaram. Biome focal passou também após o ajuste da fixture.
-- Sem aplicação da migration. Permissões, concorrência, integração com o convite e renderização no navegador seguem sem prova. A revisão independente e a etapa 2.1 são bloqueadores para ativação. Sem envio, push ou PR.
+- Sem aplicação da migration. Permissões, concorrência, integração com o convite e renderização no navegador seguem sem prova. Sem envio, push ou PR.
 
 ## Roteiro de aceite pendente em ambiente local autorizado
 

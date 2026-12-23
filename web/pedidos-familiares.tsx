@@ -5,6 +5,12 @@ import { Botao } from './componentes/ui/botao.js';
 import { Campo } from './componentes/ui/campo.js';
 import { Formulario } from './telas/formulario.js';
 
+const estados = {
+  pendente: 'Em análise',
+  aprovado: 'Pedido aprovado. O acesso depende do convite e do aceite.',
+  recusado: 'Pedido recusado',
+};
+
 type Props = {
   pacienteId: string;
   equipe?: boolean;
@@ -17,6 +23,7 @@ export function PedidosFamiliares({ pacienteId, equipe = false, servico, aoPerde
   const [fase, mudar] = useState<'carregando' | 'pronto' | 'salvando' | 'erro' | 'ausente'>(
     'carregando',
   );
+  const [email, editarEmail] = useState('');
   const [aviso, avisar] = useState('');
   const controle = useRef<AbortController | null>(null);
   const operar = useCallback(
@@ -39,6 +46,7 @@ export function PedidosFamiliares({ pacienteId, equipe = false, servico, aoPerde
               typeof entrada === 'string' ? entrada : undefined,
             );
         if (atual.signal.aborted) return;
+        if (typeof entrada === 'string') editarEmail('');
         mostrar(dados);
         mudar('pronto');
         if (entrada)
@@ -53,16 +61,19 @@ export function PedidosFamiliares({ pacienteId, equipe = false, servico, aoPerde
         if (atual.signal.aborted) return;
         mostrar({ itens: [] });
         if (exigeNovoAcesso(erro) || (erro instanceof FalhaApi && erro.status === 404)) {
+          editarEmail('');
           mudar('ausente');
           if (exigeNovoAcesso(erro)) aoPerderAcesso(erro);
         } else {
           mudar('erro');
           avisar(
-            erro instanceof FalhaApi && erro.codigo === 'entrada_invalida' && !equipe
-              ? 'Use um e-mail válido de outra pessoa.'
-              : erro instanceof FalhaApi && erro.codigo === 'conflito_versao'
-                ? 'Confira se já existe um convite para esse endereço.'
-                : 'Não foi possível confirmar. Consulte a lista antes de tentar de novo.',
+            erro instanceof FalhaApi && erro.codigo === 'limite_excedido' && !equipe
+              ? 'Limite de pedidos em análise atingido. Aguarde uma decisão da equipe.'
+              : erro instanceof FalhaApi && erro.codigo === 'entrada_invalida' && !equipe
+                ? 'Use um e-mail válido de outra pessoa.'
+                : erro instanceof FalhaApi && erro.codigo === 'conflito_versao'
+                  ? 'Confira se já existe um convite para esse endereço.'
+                  : 'Não foi possível confirmar. Consulte a lista antes de tentar de novo.',
           );
         }
       }
@@ -106,7 +117,6 @@ export function PedidosFamiliares({ pacienteId, equipe = false, servico, aoPerde
                   avisar('Confira o e-mail da pessoa.');
                   return;
                 }
-                form.reset();
                 void operar(dados.data.email);
               }}
             >
@@ -115,6 +125,8 @@ export function PedidosFamiliares({ pacienteId, equipe = false, servico, aoPerde
                 name="email"
                 rotulo="E-mail da pessoa"
                 tipo="email"
+                value={email}
+                onChange={(evento) => editarEmail(evento.currentTarget.value)}
                 autoComplete="off"
                 required
                 maxLength={254}
@@ -153,7 +165,7 @@ export function PedidosFamiliares({ pacienteId, equipe = false, servico, aoPerde
                 ) : (
                   <li key={item.id}>
                     Pedido {item.id.slice(0, 8)} ·{' '}
-                    {new Date(item.criado_em).toLocaleString('pt-BR')} · {item.estado}
+                    {new Date(item.criado_em).toLocaleString('pt-BR')} · {estados[item.estado]}
                   </li>
                 ),
               )}

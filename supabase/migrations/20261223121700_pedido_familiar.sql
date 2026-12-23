@@ -160,6 +160,7 @@ declare
   emitido timestamptz;
   expira timestamptz;
   resposta jsonb;
+  negativa text;
 
 begin
   if ator is null or sessao_id is null or acao is null
@@ -204,7 +205,14 @@ begin
     select a.id into inicial from cadastro.acesso_paciente a where a.paciente_id = paciente
       and a.usuario_id = ator and a.revogada_em is null;
     if not found then return '{"erro":{"codigo":"sem_permissao"}}'; end if;
-    perform 1 from cadastro.paciente p where p.id = paciente for key share;
+    -- Serializar o mesmo familiar entre casos antes de travar o caso.
+    -- Sem promover KEY SHARE a UPDATE em duas inclusões concorrentes.
+    if acao='pedir' then
+      perform pg_advisory_xact_lock(hashtextextended('ffcm.pedido_familiar:'||ator::text,0));
+      perform 1 from cadastro.paciente p where p.id = paciente for update;
+    else
+      perform 1 from cadastro.paciente p where p.id = paciente for key share;
+    end if;
     if not found then return '{"erro":{"codigo":"sem_permissao"}}'; end if;
   end if;
   sessao := case when familia
@@ -215,102 +223,123 @@ begin
     or sessao#>>'{usuario,ativo}' is distinct from 'true' then
     return '{"erro":{"codigo":"nao_autenticado"}}';
   end if;
-  perfil := sessao#>>'{usuario,perfil}';
-  if (familia and perfil is distinct from 'familia')
-    or (not familia and coalesce(perfil, '') not in ('profissional', 'administrador')) then
-    return '{"erro":{"codigo":"sem_permissao"}}';
-  end if;
+  -- Só sessões válidas geram evento de negócio. Conflito desfaz a decisão
+  -- no sub-bloco, mantendo a sessão e a negativa na transação externa.
+  <<operar>>
+  begin
+    perfil := sessao#>>'{usuario,perfil}';
+    if (familia and perfil is distinct from 'familia')
+      or (not familia and coalesce(perfil, '') not in ('profissional', 'administrador')) then
+      negativa := 'sem_permissao'; exit operar;
+    end if;
 
-  if familia then
-    select a.id into vinculo from cadastro.acesso_paciente a where a.usuario_id = ator
-      and a.id = inicial and a.paciente_id = paciente and a.revogada_em is null for share;
-    if not found then return '{"erro":{"codigo":"sem_permissao"}}'; end if;
-  else
-    if decidir then
-      perform 1 from cadastro.paciente p where p.id = paciente for update;
+    if familia then
+      select a.id into vinculo from cadastro.acesso_paciente a where a.usuario_id = ator
+        and a.id = inicial and a.paciente_id = paciente and a.revogada_em is null for share;
+      if not found then negativa := 'sem_permissao'; exit operar; end if;
     else
-      perform 1 from cadastro.paciente p where p.id = paciente for share;
+      if decidir then
+        perform 1 from cadastro.paciente p where p.id = paciente for update;
+      else
+        perform 1 from cadastro.paciente p where p.id = paciente for share;
+      end if;
+      if not found then negativa := 'sem_permissao'; exit operar; end if;
+      alcance := cadastro.alcance_edicao_caso(ator,paciente);
+      if (identidade.contexto_acesso_vigente(false)->>'perfil') is distinct from perfil
+        or alcance is null or (perfil = 'profissional' and (sessao#>>'{usuario,funcao}' is distinct from 'case_manager' or alcance <> 'vinculo'
+        or not exists (select 1 from cadastro.case_manager_atual(paciente) cm
+          where cm.usuario_id = ator and cm.papel = 'titular'))) then
+        negativa := 'sem_permissao'; exit operar;
+      end if;
     end if;
-    if not found then return '{"erro":{"codigo":"sem_permissao"}}'; end if;
-    alcance := cadastro.alcance_edicao_caso(ator,paciente);
-    if (identidade.contexto_acesso_vigente(false)->>'perfil') is distinct from perfil
-      or alcance is null or (perfil = 'profissional' and (sessao#>>'{usuario,funcao}' is distinct from 'case_manager' or alcance <> 'vinculo'
-      or not exists (select 1 from cadastro.case_manager_atual(paciente) cm
-        where cm.usuario_id = ator and cm.papel = 'titular'))) then
-      return '{"erro":{"codigo":"sem_permissao"}}';
-    end if;
-  end if;
-  if expira <= clock_timestamp() then return '{"erro":{"codigo":"sem_permissao"}}'; end if;
+    if expira <= clock_timestamp() then negativa := 'sem_permissao'; exit operar; end if;
 
-  if (select h.situacao from cadastro.acompanhamento_caso h where h.paciente_id = paciente
-      order by h.versao desc limit 1) in ('encerrado','transferido') then
-    return '{"erro":{"codigo":"sem_permissao"}}';
-  end if;
-  if acao = 'pedir' then
-    if (entrada->>'email_hmac' <> identidade.email_auth_hmac_nativo(ator)) is not true then
-      return '{"erro":{"codigo":"entrada_invalida"}}';
+    if (select h.situacao from cadastro.acompanhamento_caso h where h.paciente_id = paciente
+        order by h.versao desc limit 1) in ('encerrado','transferido') then
+      negativa := 'sem_permissao'; exit operar;
     end if;
-    insert into identidade.pedido_familiar(id,paciente_id,email_hmac,email_cifrado,motivo_cifrado,
-      motivo_acesso,acesso_id,digest_entrada,digest_autorizacao)
-      values ((entrada->>'id')::uuid,paciente,entrada->>'email_hmac',entrada->'email_cifrado',
-        entrada->'motivo_cifrado',entrada->'motivo_acesso',(entrada->>'acesso_id')::uuid,
-        entrada->>'digest_entrada',entrada->>'digest_autorizacao')
-      on conflict (paciente_id,email_hmac) where estado = 'pendente' do nothing;
-    select p.* into strict pedido from identidade.pedido_familiar p where p.paciente_id = paciente
-      and p.email_hmac = entrada->>'email_hmac' and p.estado = 'pendente';
-    insert into identidade.recibo_familiar(pedido_id,vinculo_id) values (pedido.id,vinculo)
-      on conflict (pedido_id,vinculo_id) do nothing;
-  elsif decidir then
-    -- O recibo identifica o vínculo original. Não aceitar uma reconcessão ou outro autor no lugar dele.
-    select p.* into pedido from identidade.pedido_familiar p
-      join identidade.recibo_familiar r on r.pedido_id = p.id
-      join cadastro.acesso_paciente a on a.id = r.vinculo_id and a.paciente_id = p.paciente_id
-      join public.usuario u on u.id = a.usuario_id
-      where r.id = alvo and p.paciente_id = paciente and p.estado = 'pendente'
-        and a.revogada_em is null and u.ativo and u.perfil = 'familia'
-      for update of p for share of a,u;
-    if not found or expira <= clock_timestamp() then return '{"erro":{"codigo":"sem_permissao"}}'; end if;
-    update identidade.pedido_familiar set estado = case when acao = 'aprovar' then 'aprovado' else 'recusado' end
-      where id = pedido.id and estado = 'pendente';
-    if not found then return '{"erro":{"codigo":"conflito_versao"}}'; end if;
-    if acao = 'aprovar' then
-      insert into identidade.convite_familiar(id,paciente_id,email_hmac,email_cifrado,motivo_cifrado,
-        digest_entrada,criado_por_usuario_id,acesso_preautorizado_id,acesso_autorizado_por,
-        acesso_autorizado_em,motivo_acesso_cifrado,digest_autorizacao)
-      values (pedido.id,paciente,pedido.email_hmac,pedido.email_cifrado,pedido.motivo_cifrado,
-        pedido.digest_entrada,ator,pedido.acesso_id,ator,clock_timestamp(),pedido.motivo_acesso,pedido.digest_autorizacao);
+    if acao = 'pedir' then
+      if (entrada->>'email_hmac' <> identidade.email_auth_hmac_nativo(ator)) is not true then
+        negativa := 'entrada_invalida'; exit operar;
+      end if;
+      -- A leitura após as travas distingue retomada, novo autor e nova pendência.
+      select p.* into pedido from identidade.pedido_familiar p where p.paciente_id = paciente
+        and p.email_hmac = entrada->>'email_hmac' and p.estado = 'pendente';
+      if pedido.id is null or not exists (select 1 from identidade.recibo_familiar r
+        where r.pedido_id=pedido.id and r.vinculo_id=vinculo) then
+        if (select count(*) from identidade.recibo_familiar r
+              join identidade.pedido_familiar p on p.id=r.pedido_id
+              join cadastro.acesso_paciente a on a.id=r.vinculo_id
+              where a.usuario_id=ator and a.revogada_em is null and p.estado='pendente') >= 5
+          or (pedido.id is null and (select count(*) from identidade.pedido_familiar p
+              where p.paciente_id=paciente and p.estado='pendente') >= 20) then
+          negativa := 'limite_excedido'; exit operar;
+        end if;
+        if pedido.id is null then
+          insert into identidade.pedido_familiar(id,paciente_id,email_hmac,email_cifrado,motivo_cifrado,
+            motivo_acesso,acesso_id,digest_entrada,digest_autorizacao)
+            values ((entrada->>'id')::uuid,paciente,entrada->>'email_hmac',entrada->'email_cifrado',
+              entrada->'motivo_cifrado',entrada->'motivo_acesso',(entrada->>'acesso_id')::uuid,
+              entrada->>'digest_entrada',entrada->>'digest_autorizacao') returning * into pedido;
+        end if;
+        insert into identidade.recibo_familiar(pedido_id,vinculo_id) values (pedido.id,vinculo);
+      end if;
+    elsif decidir then
+      -- O recibo identifica o vínculo original. Não aceitar uma reconcessão ou outro autor no lugar dele.
+      select p.* into pedido from identidade.pedido_familiar p
+        join identidade.recibo_familiar r on r.pedido_id = p.id
+        join cadastro.acesso_paciente a on a.id = r.vinculo_id and a.paciente_id = p.paciente_id
+        join public.usuario u on u.id = a.usuario_id
+        where r.id = alvo and p.paciente_id = paciente and p.estado = 'pendente'
+          and a.revogada_em is null and u.ativo and u.perfil = 'familia'
+        for update of p for share of a,u;
+      if not found or expira <= clock_timestamp() then negativa := 'sem_permissao'; exit operar; end if;
+      update identidade.pedido_familiar set estado = case when acao = 'aprovar' then 'aprovado' else 'recusado' end
+        where id = pedido.id and estado = 'pendente';
+      if not found then negativa := 'conflito_versao'; exit operar; end if;
+      if acao = 'aprovar' then
+        insert into identidade.convite_familiar(id,paciente_id,email_hmac,email_cifrado,motivo_cifrado,
+          digest_entrada,criado_por_usuario_id,acesso_preautorizado_id,acesso_autorizado_por,
+          acesso_autorizado_em,motivo_acesso_cifrado,digest_autorizacao)
+        values (pedido.id,paciente,pedido.email_hmac,pedido.email_cifrado,pedido.motivo_cifrado,
+          pedido.digest_entrada,ator,pedido.acesso_id,ator,clock_timestamp(),pedido.motivo_acesso,pedido.digest_autorizacao);
+      end if;
     end if;
-  end if;
 
-  if familia then
-    select coalesce(jsonb_agg(to_jsonb(t) order by t.criado_em desc),'[]') into resposta from (
-      select r.protocolo as id,r.criado_em,p.estado from identidade.recibo_familiar r
-        join identidade.pedido_familiar p on p.id = r.pedido_id
-        where r.vinculo_id = vinculo and p.paciente_id = paciente order by r.criado_em desc limit 25
-    ) t;
-  else
-    select coalesce(jsonb_agg(to_jsonb(t) order by t.criado_em),'[]') into resposta from (
-      select p.id,p.email_cifrado,p.criado_em,autor.recibo_id from identidade.pedido_familiar p
-      cross join lateral (
-        select r.id as recibo_id from identidade.recibo_familiar r
-          join cadastro.acesso_paciente a on a.id = r.vinculo_id and a.paciente_id = p.paciente_id
-          join public.usuario u on u.id = a.usuario_id
-          where r.pedido_id = p.id and a.revogada_em is null and u.ativo and u.perfil = 'familia'
-          order by r.criado_em,r.id limit 1
-      ) autor where p.paciente_id = paciente and p.estado = 'pendente' order by p.criado_em limit 25
-    ) t;
-  end if;
+    if familia then
+      select coalesce(jsonb_agg(to_jsonb(t) order by t.criado_em desc),'[]') into resposta from (
+        select r.protocolo as id,r.criado_em,p.estado from identidade.recibo_familiar r
+          join identidade.pedido_familiar p on p.id = r.pedido_id
+          where r.vinculo_id = vinculo and p.paciente_id = paciente
+          -- A retomada inclui o protocolo mesmo após mais de 25 decisões.
+          order by (r.pedido_id=pedido.id) desc,r.criado_em desc limit 25
+      ) t;
+    else
+      select coalesce(jsonb_agg(to_jsonb(t) order by t.criado_em),'[]') into resposta from (
+        select p.id,p.email_cifrado,p.criado_em,autor.recibo_id from identidade.pedido_familiar p
+        cross join lateral (
+          select r.id as recibo_id from identidade.recibo_familiar r
+            join cadastro.acesso_paciente a on a.id = r.vinculo_id and a.paciente_id = p.paciente_id
+            join public.usuario u on u.id = a.usuario_id
+            where r.pedido_id = p.id and a.revogada_em is null and u.ativo and u.perfil = 'familia'
+            order by r.criado_em,r.id limit 1
+        ) autor where p.paciente_id = paciente and p.estado = 'pendente' order by p.criado_em limit 25
+      ) t;
+    end if;
+  exception when unique_violation then
+    negativa := 'conflito_versao';
+  end operar;
   insert into auditoria.evento(id,ator_usuario_id,acao,tipo_objeto,objeto_id,paciente_id,resultado,request_id)
-    values (gen_random_uuid(),ator,'pedido_familiar.'||acao,'pedido_familiar',coalesce(alvo,pedido.id,paciente),
-      paciente,'permitido',req);
+    values (gen_random_uuid(),ator,'pedido_familiar.'||acao,'pedido_familiar',case when negativa is null then coalesce(pedido.id,paciente) end,
+      case when negativa is null then paciente end,
+      case when negativa is null then 'permitido' else 'negado' end,req);
   if not found then raise exception 'AUDITORIA_NAO_INSERIDA'; end if;
+  if negativa is not null then return jsonb_build_object('erro',jsonb_build_object('codigo',negativa)); end if;
   return jsonb_build_object('ator',ator,'perfil',perfil,'paciente_id',paciente,'itens',resposta);
 exception
   when invalid_text_representation or invalid_datetime_format or datetime_field_overflow
     or numeric_value_out_of_range then
     return '{"erro":{"codigo":"entrada_invalida"}}';
-  when unique_violation then
-    return '{"erro":{"codigo":"conflito_versao"}}';
 end $$;
 
 revoke all on function api.pedido_familiar(jsonb) from public, anon, authenticated, service_role;
@@ -318,4 +347,83 @@ grant execute on function api.pedido_familiar(jsonb) to authenticated;
 reset role;
 revoke create on schema api from ffcmapp_pedido_familiar_owner;
 revoke ffcmapp_pedido_familiar_owner from current_user granted by current_user;
+-- Pós-condição sobre permissões efetivas, inclusive grants de coluna e PUBLIC.
+do $catalogo$
+declare
+  dono regrole := 'ffcmapp_pedido_familiar_owner'::regrole;
+  rpc regprocedure := 'api.pedido_familiar(jsonb)'::regprocedure;
+  t regclass;
+  papel regrole;
+  trava record;
+begin
+  if not exists (select 1 from pg_roles where oid=dono and not
+      (rolcanlogin or rolsuper or rolbypassrls or rolcreaterole or rolcreatedb or rolinherit or rolreplication))
+    or exists (select 1 from pg_auth_members where member=dono
+      or (roleid=dono and (grantor=current_user::regrole or set_option or inherit_option)))
+    or (not (select rolsuper from pg_roles where rolname=current_user)
+      and (pg_has_role(current_user,dono,'SET') or pg_has_role(current_user,dono,'USAGE')))
+    or exists (select 1 from pg_namespace where nspname !~ '^pg_(toast_)?temp_' and has_schema_privilege(dono,oid,'CREATE'))
+    or has_database_privilege(dono,current_database(),'CREATE') then
+    raise exception 'PEDIDO_PAPEL_INSEGURO';
+  end if;
+  if not exists (select 1 from pg_proc where oid=rpc and proowner=dono and prosecdef
+      and proconfig @> array['search_path=""','row_security=on'])
+    or exists (select 1 from pg_proc p cross join lateral aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a
+      where p.oid=rpc and a.grantee<>dono and (a.grantee<>'authenticated'::regrole or a.is_grantable))
+    or not has_function_privilege('authenticated',rpc,'EXECUTE')
+    or has_function_privilege('anon',rpc,'EXECUTE') or has_function_privilege('service_role',rpc,'EXECUTE')
+    or has_function_privilege('ffcmapp_vault_executor',rpc,'EXECUTE') then
+    raise exception 'PEDIDO_RPC_INSEGURA';
+  end if;
+  foreach t in array array['identidade.pedido_familiar'::regclass,'identidade.recibo_familiar'::regclass] loop
+    if not exists (select 1 from pg_class where oid=t and relrowsecurity and relforcerowsecurity)
+      or not has_table_privilege(dono,t,'SELECT') or not has_table_privilege(dono,t,'INSERT')
+      or has_table_privilege(dono,t,'UPDATE,DELETE,TRUNCATE,TRIGGER,REFERENCES')
+      or exists (select 1 from pg_attribute a where a.attrelid=t and a.attnum>0 and not a.attisdropped
+        and has_column_privilege(dono,t,a.attnum,'UPDATE') is distinct from
+          (t='identidade.pedido_familiar'::regclass and a.attname='estado')) then
+      raise exception 'PEDIDO_RLS_OU_GRANT_INVALIDO: %',t;
+    end if;
+    foreach papel in array array['anon'::regrole,'authenticated'::regrole,'service_role'::regrole,
+        'ffcmapp_vault_executor'::regrole] loop
+      if has_any_column_privilege(papel,t,'SELECT,INSERT,UPDATE,REFERENCES')
+        or has_table_privilege(papel,t,'DELETE,TRUNCATE,TRIGGER') then
+        raise exception 'PEDIDO_ACESSO_DIRETO: %, %',papel,t;
+      end if;
+    end loop;
+  end loop;
+  -- UPDATE é exigido por SELECT FOR SHARE/UPDATE. Outra policy permissiva
+  -- aplicável poderia reabrir escrita mesmo com WITH CHECK (false) nesta.
+  for trava in select * from (values
+    ('public.usuario'::regclass,'ativo','pedido_conta_trava'),
+    ('cadastro.paciente'::regclass,'versao','pedido_caso_trava'),
+    ('cadastro.acesso_paciente'::regclass,'revogada_em','pedido_vinculo_trava')
+  ) v(tabela,coluna,politica) loop
+    if not exists (select 1 from pg_class where oid=trava.tabela and relrowsecurity and relowner<>dono)
+      or not has_column_privilege(dono,trava.tabela,trava.coluna,'UPDATE')
+      or has_any_column_privilege(dono,trava.tabela,'INSERT')
+      or has_table_privilege(dono,trava.tabela,'DELETE,TRUNCATE,TRIGGER')
+      or exists (select 1 from pg_attribute a where a.attrelid=trava.tabela and a.attnum>0 and not a.attisdropped
+        and a.attname<>trava.coluna and has_column_privilege(dono,trava.tabela,a.attnum,'UPDATE'))
+      or not exists (select 1 from pg_policy p where p.polrelid=trava.tabela and p.polname=trava.politica
+        and p.polcmd='w' and p.polpermissive and p.polroles=array[dono::oid]
+        and pg_get_expr(p.polwithcheck,p.polrelid)='false')
+      or exists (select 1 from pg_policy p where p.polrelid=trava.tabela and p.polname<>trava.politica
+        and p.polcmd in ('w','*') and p.polpermissive and (0=any(p.polroles) or dono=any(p.polroles))) then
+      raise exception 'PEDIDO_TRAVA_PERMITE_ESCRITA: %',trava.tabela;
+    end if;
+  end loop;
+  if has_any_column_privilege(dono,'identidade.convite_familiar','SELECT,UPDATE')
+    or has_table_privilege(dono,'identidade.convite_familiar','INSERT,DELETE,TRUNCATE,TRIGGER')
+    or exists (select 1 from pg_attribute a where a.attrelid='identidade.convite_familiar'::regclass
+      and a.attnum>0 and not a.attisdropped
+      and has_column_privilege(dono,a.attrelid,a.attnum,'INSERT') is distinct from
+        (a.attname in ('id','paciente_id','email_hmac','email_cifrado','motivo_cifrado','digest_entrada',
+          'criado_por_usuario_id','acesso_preautorizado_id','acesso_autorizado_por','acesso_autorizado_em',
+          'motivo_acesso_cifrado','digest_autorizacao')))
+    or not exists (select 1 from identidade.configuracao_sistema where chave='ffcm.pedido_familiar.ativo'
+      and valor='false'::jsonb and exposicao='servidor') then
+    raise exception 'PEDIDO_CONVITE_OU_CHAVE_INVALIDA';
+  end if;
+end $catalogo$;
 commit;

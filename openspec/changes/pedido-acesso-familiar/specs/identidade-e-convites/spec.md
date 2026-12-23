@@ -1,6 +1,6 @@
 ## ADDED Requirements
 
-### Requirement: Pedido familiar no próprio caso
+### Requirement: Pedido familiar no próprio caso (FR-051, FR-052 e FR-053)
 O sistema SHALL aceitar o e-mail indicado por familiar com vínculo vigente, com recibo privativo e uma pendência por caso e endereço normalizado.
 
 #### Scenario: Dois familiares repetem o pedido
@@ -22,3 +22,12 @@ O sistema SHALL aceitar o e-mail indicado por familiar com vínculo vigente, com
 #### Scenario: Próprio e-mail ou caso alheio
 - **WHEN** o familiar indica o endereço da própria conta ou tenta usar outro caso sem vínculo
 - **THEN** o sistema recusa sem criar pedido nem informar se um terceiro tem conta
+
+#### Scenario: Limites simultâneos de pendências (e3205)
+- **WHEN** o familiar tem cinco recibos pendentes em vínculos vigentes ou o caso tem vinte pendências únicas
+- **THEN** o sistema SHALL impedir apenas a inclusão que excederia algum teto, inclusive em disputa pela última vaga, com o mesmo erro sem endereço ou informação de conta
+- **AND** retomar o próprio recibo continua possível nos dois tetos e outro autor com vaga pode aderir à pendência sem ocupar outra vaga do caso
+
+#### Scenario: Decisão libera vagas
+- **WHEN** a equipe aprova ou recusa o pedido
+- **THEN** a pendência deixa de contar para o caso e para cada autor, sem carência após recusa nem mudança da validade do convite
