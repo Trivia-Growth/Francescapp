@@ -1,6 +1,7 @@
 #!/bin/sh
 # Prova conectada do convite da família por link copiável (sem e-mail): HTTP e tela.
 # FFCM_PILHA_SUPAVISOR=1 pnpm run pilha rodar plano -- scripts/e2e-conectado/convite-familiar-link.sh
+# Acrescente --pedidos para o roteiro do Portal (117), no mesmo lote descartável.
 # Qualquer slot. Não sobe caixa de e-mail: o link é a única entrega.
 set -eu
 raiz=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
@@ -11,6 +12,14 @@ cd "$raiz"
 }
 desloc=$(( (FFCM_PILHA_SLOT - 1) * 20 ))
 local=scripts/local
+roteiro=convite-familiar-link
+if [ "${1:-}" = --pedidos ]; then
+  case "$FFCM_PILHA_DIR" in */rodar.*/pilha) ;; *) exit 64 ;; esac
+  roteiro=pedido-familiar
+  umask 077
+  export FFCM_CONSULTA_PACIENTE_FAMILIAR=true FFCM_ACESSO_PACIENTE_ATIVADO=true
+  export FFCM_BARREIRA_ACESSO_ATIVADA=true FFCM_CONSULTA_VINCULOS_ATIVA=true
+fi
 "$local/pilha-edge-local.sh" migrar
 eval "$("$local/pilha-edge-local.sh" ambiente)"
 export FFCM_SUPABASE_AUTH_SECRET_KEY="${FFCM_PROVA_SERVICE_ROLE_KEY:?chave local ausente}"
@@ -24,7 +33,7 @@ auth_subiu=
 limpar() {
   status=$?
   [ -z "$servidor" ] || kill "$servidor" 2>/dev/null || :
-  if [ "$status" != 0 ]; then
+  if [ "$status" != 0 ] && [ "$roteiro" = convite-familiar-link ]; then
     tail -n 25 "$log" >&2
     tail -n 15 "$log_auth" >&2
   fi
@@ -50,5 +59,18 @@ for _ in $(seq 1 60); do
   sleep 1
 done
 grep -q 'servidor-local:' "$log"
+if [ "$roteiro" = pedido-familiar ]; then
+  export FFCM_PROVA_AUTH_BASE="http://127.0.0.1:$FFCM_E2E_AUTH_PORTA"
+  export FFCM_PROVA_API_BASE="$FFCM_PROVA_EDGE_BASE"
+  # Não publicar erros brutos de Playwright, psql ou do servidor com link/corpo.
+  unset DEBUG PWDEBUG
+  "$local/com-trava.sh" testes "$local/guarda-local.sh" \
+    node --experimental-transform-types --no-warnings scripts/e2e-conectado/pedido-familiar.mjs 2>/dev/null || {
+      status=$?
+      echo "PEDIDO_RUNNER_FALHOU exit=$status" >&2
+      exit "$status"
+    }
+  exit 0
+fi
 "$local/com-trava.sh" testes "$local/guarda-local.sh" \
   node --experimental-transform-types --no-warnings scripts/e2e-conectado/convite-familiar-link.mjs

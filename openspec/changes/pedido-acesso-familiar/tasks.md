@@ -5,5 +5,7 @@
 ## 2. Antes da ativação
 
 - [x] 2.1a Preparar pós-condições, reversão, auditoria de negativas, limites e3205, ajustes de tela e provas SQL da revisão de 7445a3fc.
-- [ ] 2.1b Executar provas de catálogo, RLS, reversão, concorrência, revogação, link e aceite em janela autorizada. Revalidar o diff com revisão independente.
+- [x] 2.1b Executar matriz SQL local em 26e6e3c6 com catálogo, RLS, reversão, concorrência de decisões e última vaga, revogação sequencial, link e aceite.
+- [x] 2.1b.1 Preparar a prova conectada de Portal e convite local com fixtures e asserções para celular e desktop.
+- [ ] 2.1b.2 Provar separadamente revogação concorrente e disputa pela vaga em liberação. Revalidar o diff com revisão independente.
 - [ ] 2.1c Resolver o tratamento de pedidos sem autor vigente e realizar roteiro conectado antes da ativação.

@@ -1,7 +1,7 @@
 # Estado da fila de acesso familiar
 
 23/12/2026 · item 117 · base 19e58c55 · branch codex/117-pedido-acesso-familiar.
-2.1a preparada localmente sobre 7445a3fc1c240b6df2d6c80eabf844b5e925f1d9, sem ativação. Próximo passo 2.1b. Versão 20261223121700 livre no histórico e worktrees locais, acima da última 20261223111900. Confirmar novamente na composição. Decisões e3147 e e3205. Sem autorização para banco integrado, navegador, envio ou publicação.
+Banco de 2.1b aprovado localmente em 26e6e3c64d5513666517b44f65b95b59e9066796. Prova de navegador preparada, sem execução ou ativação. Versão 20261223121700 livre no histórico e worktrees locais, acima da última 20261223111900. Confirmar novamente na composição. Decisões e3147 e e3205. A janela de banco foi devolvida. Aguardar novo repasse do Devinho para a pilha e o navegador.
 
 ## 2.1a · revisão e limites
 
@@ -25,10 +25,33 @@ A asserção exigia zero antes do aceite. Sem convite ativado para D, a função
 
 Correção conferida apenas estaticamente sob guarda local, com comparação do trecho pós-aceite contra fe4a5fda, delimitadores, seletor, sintaxe do runner, OpenSpec estrito e diff-check. Sem nova execução de banco.
 
-### Próxima janela e bloqueios
+### 2.1b · banco aprovado em 26e6e3c6
 
-- Após novo repasse da Home do Devinho, reservar 5–10 min para uma chamada de `FFCM_BANCO_PARALELO=1 FFCM_TRAVA_ESPERA=0 pnpm run verificar:banco scripts/testar-pedido-familiar-producao-local.sh`. A reversão integra a focal e o verificador chama a base automaticamente. Não chamar nenhuma delas separadamente.
-- A matriz corrigida, o aceite, o vínculo único, o uso único do link e a auditoria final do pedido ainda precisam de prova. A concorrência do item 117 não foi alcançada. Revisão do diff e roteiro conectado permanecem pendentes. Nada ativado.
+Em 23/12, das 17:48:03 às 17:50:39 BRT, `FFCM_BANCO_PARALELO=1 FFCM_TRAVA_ESPERA=0 pnpm run verificar:banco scripts/testar-pedido-familiar-producao-local.sh` passou com exit 0, focal 1/1 em 58 s e base automática. Trava livre e clusters próprios removidos às 17:50:50. Recibo da Home em `francescapp-revisoes-117-118/recibo-117-26e6e3c6-banco.md`. Ficam preservados o SHA de produto e as provas SQL.
+
+- Catálogo, acesso direto, reversão em vazio e guardas com dados, alçadas e revogação sequencial passaram. `PEDIDO_CM_LINK_ACEITE_AUDITORIA_OK` confirmou antes do aceite a ausência de vínculo, retorno exato com ok falso e mesmo request_id e evento negativo mínimo. Após aceite, um vínculo da conta no caso correto, repetição sem duplicata, link de uso único e auditoria.
+- `PEDIDO_TETOS_REPETICAO_LIBERACAO_ORFAO_OK` e `PEDIDO_DUPLICATA_RECUSA_APROVACAO_CONCORRENTES_OK` cobriram retomada e liberação sequencial, duplicata entre autores, decisões concorrentes e disputa da última vaga nos dois tetos.
+
+### Próxima janela · Portal e link local
+
+Somente preparação. Biome focal, `node --check` nos dois módulos, `sh -n` no runner, OpenSpec estrito e diff-check. Sem build, pilha, banco, navegador ou selo nesta etapa. O modo padrão de convite continua independente.
+
+Após repasse da Home do Devinho, confirmar HEAD limpo com pai 26e6e3c6, Node 22.23.5, pnpm 9.15.9, Deno 2.9.8, CLI Supabase local, Docker e imagem PG 17.12, Chromium compatível já disponível, guardas locais e espaço temporário. Conferir duas amostras com carga até 12 e MemAvailable de pelo menos 6 GiB, um slot descartável com Supavisor e portas livres (inclusive Auth auxiliar 55429 + deslocamento), nenhuma pilha ou build concorrente neste checkout e uma vaga de Chromium sob ffcm-testes. Sem integrações reais nem caixa postal. Estimativa de 10–15 min com limpeza, incluindo 2–5 min de pilha e Edge, 1–3 min de build:web interno e 3–6 min de navegador em série. Comando único previsto:
+
+```sh
+FFCM_PILHA_SUPAVISOR=1 pnpm run pilha rodar plano -- scripts/e2e-conectado/convite-familiar-link.sh --pedidos
+```
+
+1. Confirmar canal exclusivo de link. No celular (390 × 844, toque), com chave original desligada, esperar 404 nos dois painéis e na escrita, sem cartão nem pedido. Habilitar só no descarte. Repetir os passos 2 a 4 em desktop (1440 × 900), em contextos separados na mesma instância de Chromium. Verificar teclado, foco e largura.
+2. Recusar como Administradora e conferir o protocolo recusado e contagens de contas, convites e acessos inalteradas. Dois familiares entram pelo Auth dedicado e indicam o mesmo destino com variação de caixa. Conferir uma pendência, protocolos diferentes, privacidade na tela e HTTP, ausência de endereço nos recibos e isolamento do segundo caso.
+3. Substituto vigente e profissional sem vínculo não veem a fila nem decidem pela API. CM titular aprova, ambos os autores veem seu próprio estado, há um convite e uma decisão auditada, nenhum link e nenhum vínculo novo. Exigir negativa à emissão direta pelo CM.
+4. Administradora reabre a tela e copia localmente. Comparar e limpar a área de transferência. Sem vínculo ao abrir ou definir senha. No primeiro login verificar vínculo único com conta, caso, acesso pré-autorizado e concedente certos, segundo caso negado, nova entrada sem duplicar e link usado recusado.
+5. Em desktop, preencher cinco pelo Portal e completar vinte pela API com familiares da fixture. Conferir 429 sem endereço, campo preservado e retomada privada nos tetos. Outro autor pode aderir ao pedido existente. Recusar um e preencher a vaga em sequência. Exigir exit 0 e `PEDIDO_PORTAL_LINK_CONECTADO_OK`. Guardar somente horário, exit e marcas fixas por etapa e largura, sem capturas, URLs, corpos, tokens ou registros brutos. Parar na primeira falha e confirmar baixa do slot e da trava.
+
+### Disputas de banco ainda pendentes e bloqueios
+
+- Em janela própria, estender a matriz SQL com sessões autenticadas via dblink em READ COMMITTED. Manter aberta a transação da revogação do vínculo do autor, observar a espera da inclusão ou decisão por `pg_blocking_pids`, confirmar a revogação e exigir negativa sem recibo novo, decisão ou convite indevido. Conferir também a ordem inversa, preservando o histórico e eventual convite já aprovado.
+- Nos tetos 5 e 20, manter a decisão de liberação aberta, observar a espera de duas inclusões na trava do caso ou do autor e confirmar a decisão. Exigir uma só vaga preenchida, outra negativa e contagens finais exatas. Com rollback, nenhuma vaga. A prova sequencial no navegador não substitui essas disputas nem a revisão independente.
 - Produto. Confirmar tratamento definitivo de pendência sem autor e retenção. Por ora ela ocupa vaga do caso e só reaparece com recibo vigente. A revogação do autor não cancela convite aprovado. O teto foi decidido e não está pendente.
 
 ## Evidência local da 1.1
