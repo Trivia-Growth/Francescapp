@@ -1,4 +1,13 @@
 import {
+  caminhoPedidos,
+  caminhoFila,
+  pedidoSchema,
+  decisaoSchema,
+  recibosSchema,
+  filaSchema,
+  type Decisao,
+} from '../packages/contracts/src/pedido-familiar.js';
+import {
   pedidoImportacaoAgendaSchema,
   respostaImportacaoAgendaSchema,
   type PedidoImportacaoAgenda,
@@ -847,6 +856,30 @@ const rotas = {
     entrada: z.object({ cursor: z.string().max(200).optional() }).strict(),
     saida: listaAvisosFamiliaSchema,
   },
+  recibosAcesso: {
+    metodo: 'GET',
+    caminho: caminhoPedidos,
+    entrada: z.strictObject({}),
+    saida: recibosSchema,
+  },
+  pedirAcesso: {
+    metodo: 'POST',
+    caminho: caminhoPedidos,
+    entrada: pedidoSchema,
+    saida: recibosSchema,
+  },
+  filaAcesso: {
+    metodo: 'GET',
+    caminho: caminhoFila,
+    entrada: z.strictObject({}),
+    saida: filaSchema,
+  },
+  decidirAcesso: {
+    metodo: 'POST',
+    caminho: caminhoFila,
+    entrada: decisaoSchema,
+    saida: filaSchema,
+  },
   consultarCirculo: {
     metodo: 'GET',
     caminho: caminhoCirculo,
@@ -1399,6 +1432,8 @@ export class ClienteFFCM {
         rota === 'operarCadastroRelatoPortal' ||
         rota === 'consultarPortalFamilia' ||
         rota === 'consultarAvisosFamilia' ||
+        rota === 'recibosAcesso' ||
+        rota === 'pedirAcesso' ||
         rota === 'consultarCirculo' ||
         rota === 'registrarRelacao' ||
         rota === 'consultarRedeFamilia' ||
@@ -2349,6 +2384,18 @@ export class ClienteFFCM {
     );
   }
 
+  pedidosFamilia(pacienteId: string, sinal: AbortSignal, email?: string) {
+    const opcoes = { protegido: true, pacienteId, sinal } as const;
+    return email === undefined
+      ? this.#enviar('recibosAcesso', {}, opcoes)
+      : this.#enviar('pedirAcesso', { email }, opcoes);
+  }
+  pedidosEquipe(pacienteId: string, sinal: AbortSignal, decisao?: Decisao) {
+    const opcoes = { protegido: true, pacienteId, sinal } as const;
+    return decisao
+      ? this.#enviar('decidirAcesso', decisao, opcoes)
+      : this.#enviar('filaAcesso', {}, opcoes);
+  }
   consultarCirculo(pacienteId: string, sinal: AbortSignal, cursor?: string) {
     return this.#enviar('consultarCirculo', { cursor }, { protegido: true, pacienteId, sinal });
   }

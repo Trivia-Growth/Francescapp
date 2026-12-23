@@ -1,0 +1,321 @@
+-- Item 117. A decisão prepara um convite, sem emitir link ou escrever acesso.
+begin;
+set local lock_timeout = '5s';
+set local createrole_self_grant = '';
+insert into identidade.configuracao_sistema(id,chave,valor,tipo,rotulo,descricao,exposicao)
+values (gen_random_uuid(),'ffcm.pedido_familiar.ativo','false','booleano','Pedidos de acesso familiar',
+  'Habilita pedidos e decisões, sem habilitar a emissão de links.','servidor');
+
+create table identidade.pedido_familiar (
+  id uuid primary key,
+  paciente_id uuid not null references cadastro.paciente(id),
+  email_hmac text not null check (email_hmac ~ '^[A-Za-z0-9_-]{43}$'),
+  email_cifrado jsonb not null check (operacao.envelope_cifrado_valido(email_cifrado) is true),
+  motivo_cifrado jsonb not null check (operacao.envelope_cifrado_valido(motivo_cifrado) is true),
+  motivo_acesso jsonb not null check (operacao.envelope_cifrado_valido(motivo_acesso) is true),
+  acesso_id uuid not null unique,
+  digest_entrada text not null,
+  digest_autorizacao text not null,
+  estado text not null default 'pendente' check (estado in ('pendente','aprovado','recusado')),
+  criado_em timestamptz not null default clock_timestamp()
+);
+create unique index pedido_familiar_pendente on identidade.pedido_familiar(paciente_id,email_hmac)
+  where estado = 'pendente';
+create table identidade.recibo_familiar (
+  id uuid primary key default gen_random_uuid(),
+  protocolo uuid not null unique default gen_random_uuid(),
+  pedido_id uuid not null references identidade.pedido_familiar(id),
+  vinculo_id uuid not null references cadastro.acesso_paciente(id),
+  criado_em timestamptz not null default clock_timestamp(),
+  unique (pedido_id,vinculo_id)
+);
+create index recibo_familiar_vinculo on identidade.recibo_familiar(vinculo_id,criado_em desc);
+alter table identidade.pedido_familiar enable row level security;
+alter table identidade.pedido_familiar force row level security;
+alter table identidade.recibo_familiar enable row level security;
+alter table identidade.recibo_familiar force row level security;
+revoke all on identidade.pedido_familiar, identidade.recibo_familiar from public,anon,authenticated,service_role;
+
+create role ffcmapp_pedido_familiar_owner nologin nosuperuser nocreatedb nocreaterole noinherit nobypassrls;
+grant ffcmapp_pedido_familiar_owner to current_user with inherit false, set true granted by current_user;
+grant usage, create on schema api to ffcmapp_pedido_familiar_owner;
+grant usage on schema public, cadastro, auditoria, identidade, auth_privado, bloqueios_auth, operacao
+  to ffcmapp_pedido_familiar_owner;
+grant execute on function auth_privado.uid(), auth_privado.jwt(), bloqueios_auth.travar(uuid,uuid),
+  operacao.envelope_cifrado_valido(jsonb), cadastro.case_manager_atual(uuid),
+  cadastro.alcance_edicao_caso(uuid,uuid), cadastro.gere_caso(uuid,uuid) to ffcmapp_pedido_familiar_owner;
+
+-- Os papéis de origem concedem EXECUTE e conservam as filiações preexistentes (padrão A1/A2 da 2A).
+do $$
+declare alvo record; migrador text := current_user; tinha_set boolean;
+begin
+  for alvo in select * from (values
+      ('ffcmapp_email_hmac_owner', 'identidade.email_auth_hmac_nativo(uuid)'),
+      ('ffcmapp_acessos_owner', 'identidade.contexto_acesso_vigente(boolean)'),
+      ('ffcmapp_auth_nativo_owner', 'api.consultar_sessao_nativa(uuid)'),
+      ('ffcmapp_sessao_familiar_owner', 'api.consultar_sessao_familiar_nativa(uuid)'),
+      ('ffcmapp_atestado_verificador_owner', 'identidade.verificar_assinatura_atestado(text,text,jsonb,jsonb,text)')
+    ) as alvos(dono, assinatura) loop
+    tinha_set := pg_has_role(migrador, alvo.dono, 'SET');
+    if not tinha_set then
+      if exists (select 1 from pg_auth_members where roleid = alvo.dono::regrole
+        and member = migrador::regrole and grantor = migrador::regrole) then
+        raise exception 'MEMBERSHIP_CONCEDENTE_EXISTENTE_SEM_SET';
+      end if;
+      execute format('grant %I to %I with inherit false, set true granted by %I', alvo.dono, migrador, migrador);
+    end if;
+    perform set_config('role', alvo.dono, true);
+    execute format('grant execute on function %s to ffcmapp_pedido_familiar_owner', alvo.assinatura);
+    perform set_config('role', migrador, true);
+    if not tinha_set then
+      execute format('revoke %I from %I granted by %I', alvo.dono, migrador, migrador);
+      if exists (select 1 from pg_auth_members where roleid = alvo.dono::regrole
+        and member = migrador::regrole and grantor = migrador::regrole) then
+        raise exception 'FILIACAO_TEMPORARIA_PEDIDO_FAMILIAR';
+      end if;
+    end if;
+  end loop;
+end $$;
+
+
+grant select,insert,update(estado) on identidade.pedido_familiar to ffcmapp_pedido_familiar_owner;
+grant select,insert on identidade.recibo_familiar to ffcmapp_pedido_familiar_owner;
+grant select(id,ativo,perfil),update(ativo) on public.usuario to ffcmapp_pedido_familiar_owner;
+grant select(id),update(versao) on cadastro.paciente to ffcmapp_pedido_familiar_owner;
+grant select(id,usuario_id,paciente_id,revogada_em),update(revogada_em)
+  on cadastro.acesso_paciente to ffcmapp_pedido_familiar_owner;
+grant select(paciente_id,versao,situacao) on cadastro.acompanhamento_caso to ffcmapp_pedido_familiar_owner;
+create policy pedido_situacao on cadastro.acompanhamento_caso for select to ffcmapp_pedido_familiar_owner
+  using (exists (select 1 from cadastro.paciente p where p.id = acompanhamento_caso.paciente_id));
+grant select(chave,valor) on identidade.configuracao_sistema to ffcmapp_pedido_familiar_owner;
+grant insert(id,ator_usuario_id,acao,tipo_objeto,objeto_id,paciente_id,resultado,request_id)
+  on auditoria.evento to ffcmapp_pedido_familiar_owner;
+grant insert(id,paciente_id,email_hmac,email_cifrado,motivo_cifrado,digest_entrada,
+  criado_por_usuario_id,acesso_preautorizado_id,acesso_autorizado_por,acesso_autorizado_em,
+  motivo_acesso_cifrado,digest_autorizacao) on identidade.convite_familiar to ffcmapp_pedido_familiar_owner;
+
+create policy pedido_config on identidade.configuracao_sistema for select to ffcmapp_pedido_familiar_owner
+  using (chave in ('ffcm.pedido_familiar.ativo','ffcm.portal_familia.ativo','ffcm.convite_familiar.link_ativo'));
+create policy pedido_conta on public.usuario for select to ffcmapp_pedido_familiar_owner
+  using (ativo and (perfil = 'familia' or id = (select auth_privado.uid())));
+create policy pedido_conta_trava on public.usuario for update to ffcmapp_pedido_familiar_owner
+  using (ativo and perfil = 'familia') with check (false);
+create policy pedido_vinculo on cadastro.acesso_paciente for select to ffcmapp_pedido_familiar_owner
+  using (revogada_em is null and (usuario_id = (select auth_privado.uid())
+    or cadastro.gere_caso((select auth_privado.uid()),paciente_id)));
+create policy pedido_vinculo_trava on cadastro.acesso_paciente for update to ffcmapp_pedido_familiar_owner
+  using (revogada_em is null) with check (false);
+create policy pedido_caso on cadastro.paciente for select to ffcmapp_pedido_familiar_owner
+  using (cadastro.gere_caso((select auth_privado.uid()),id) or exists (select 1 from cadastro.acesso_paciente a
+    where a.usuario_id = (select auth_privado.uid()) and a.paciente_id = paciente.id and a.revogada_em is null));
+create policy pedido_caso_trava on cadastro.paciente for update to ffcmapp_pedido_familiar_owner
+  using (true) with check (false);
+-- A RPC precisa localizar a pendência comum, mas só entrega recibos do vínculo autenticado.
+create policy pedido_ler on identidade.pedido_familiar for select to ffcmapp_pedido_familiar_owner
+  using (exists (select 1 from cadastro.paciente p where p.id = paciente_id));
+create policy pedido_inserir on identidade.pedido_familiar for insert to ffcmapp_pedido_familiar_owner
+  with check (estado = 'pendente' and exists (select 1 from cadastro.acesso_paciente a
+    where a.usuario_id = (select auth_privado.uid()) and a.paciente_id = pedido_familiar.paciente_id));
+create policy pedido_decidir on identidade.pedido_familiar for update to ffcmapp_pedido_familiar_owner
+  using (estado = 'pendente' and cadastro.gere_caso((select auth_privado.uid()),paciente_id))
+  with check (estado in ('aprovado','recusado'));
+create policy recibo_ler on identidade.recibo_familiar for select to ffcmapp_pedido_familiar_owner
+  using (exists (select 1 from cadastro.acesso_paciente a where a.id = vinculo_id));
+create policy recibo_inserir on identidade.recibo_familiar for insert to ffcmapp_pedido_familiar_owner
+  with check (exists (select 1 from cadastro.acesso_paciente a where a.id = vinculo_id
+    and a.usuario_id = (select auth_privado.uid())));
+create policy pedido_convite on identidade.convite_familiar for insert to ffcmapp_pedido_familiar_owner
+  with check (criado_por_usuario_id = (select auth_privado.uid()) and acesso_autorizado_por = criado_por_usuario_id
+    and cadastro.gere_caso(criado_por_usuario_id,paciente_id)
+    and exists (select 1 from identidade.pedido_familiar p where p.id = convite_familiar.id
+      and p.estado = 'aprovado' and p.paciente_id = convite_familiar.paciente_id
+      and p.email_hmac = convite_familiar.email_hmac and p.email_cifrado = convite_familiar.email_cifrado
+      and p.acesso_id = convite_familiar.acesso_preautorizado_id));
+create policy pedido_auditoria on auditoria.evento for insert to ffcmapp_pedido_familiar_owner
+  with check (ator_usuario_id = (select auth_privado.uid()) and tipo_objeto = 'pedido_familiar'
+    and acao in ('pedido_familiar.aprovar','pedido_familiar.recusar','pedido_familiar.pedir',
+      'pedido_familiar.recibos','pedido_familiar.fila'));
+
+set local role ffcmapp_pedido_familiar_owner;
+create function api.pedido_familiar(p_transporte jsonb)
+returns jsonb language plpgsql security definer set search_path = '' set row_security = on
+set lock_timeout = '5s' as $$
+declare
+  entrada jsonb := p_transporte->'entrada';
+  atestado jsonb := entrada->'atestado';
+  acao text := entrada->>'acao';
+  ator uuid := auth_privado.uid();
+  sessao_id text := auth_privado.jwt()->>'session_id';
+  familia boolean := acao in ('pedir','recibos');
+  decidir boolean := acao in ('aprovar','recusar');
+  sessao jsonb;
+  perfil text;
+  req uuid;
+  paciente uuid;
+  vinculo uuid;
+  alvo uuid;
+  inicial uuid;
+  pedido identidade.pedido_familiar%rowtype;
+  alcance text;
+  emitido timestamptz;
+  expira timestamptz;
+  resposta jsonb;
+
+begin
+  if ator is null or sessao_id is null or acao is null
+    or acao not in ('pedir','recibos','fila','aprovar','recusar')
+    or jsonb_typeof(entrada) is distinct from 'object'
+    or pg_column_size(p_transporte) > 60000 then
+    return '{"erro":{"codigo":"sem_permissao"}}';
+  end if;
+  emitido := (atestado->>'emitido_em')::timestamptz;
+  expira := (atestado->>'expira_em')::timestamptz;
+  req := (entrada->>'request_id')::uuid;
+  if not coalesce(atestado->>'operacao' = 'pedido_familiar.' || acao
+    and atestado->>'usuario_id' = ator::text and atestado->>'session_id' = sessao_id
+    and atestado->>'request_id' = req::text
+    and emitido <= clock_timestamp() and expira > clock_timestamp()
+    and expira - emitido between interval '0 seconds' and interval '30 seconds'
+    and identidade.verificar_assinatura_atestado(
+      p_transporte->>'entrada_canonica', p_transporte->>'dados_canonicos',
+      entrada - 'atestado', atestado - 'mac', atestado->>'mac'
+    ), false) then
+    return '{"erro":{"codigo":"sem_permissao"}}';
+  end if;
+
+  paciente := (entrada->>'paciente_id')::uuid;
+  alvo := (entrada->>'recibo_id')::uuid;
+  if paciente is null or req is null or (decidir and alvo is null)
+    or entrada - array['acao','atestado','request_id','paciente_id'] - (case
+      when decidir then array['recibo_id'] when acao = 'pedir' then array['id','acesso_id','email_hmac',
+        'email_cifrado','motivo_cifrado','motivo_acesso','digest_entrada','digest_autorizacao']
+      else array[]::text[] end) <> '{}'::jsonb then
+    return '{"erro":{"codigo":"entrada_invalida"}}';
+  end if;
+  if bloqueios_auth.travar(ator,sessao_id::uuid) is distinct from true then
+    return '{"erro":{"codigo":"nao_autenticado"}}';
+  end if;
+  if (select count(*) from identidade.configuracao_sistema where valor = 'true'::jsonb
+    and chave in ('ffcm.pedido_familiar.ativo','ffcm.portal_familia.ativo','ffcm.convite_familiar.link_ativo')) <> 3 then
+    return '{"erro":{"codigo":"nao_encontrado"}}';
+  end if;
+  -- A sessão familiar pode travar um acesso. Caso antes de vínculo como na revogação.
+  if familia then
+    select a.id into inicial from cadastro.acesso_paciente a where a.paciente_id = paciente
+      and a.usuario_id = ator and a.revogada_em is null;
+    if not found then return '{"erro":{"codigo":"sem_permissao"}}'; end if;
+    perform 1 from cadastro.paciente p where p.id = paciente for key share;
+    if not found then return '{"erro":{"codigo":"sem_permissao"}}'; end if;
+  end if;
+  sessao := case when familia
+    then coalesce(api.consultar_sessao_familiar_nativa(req), api.consultar_sessao_nativa(req))
+    else api.consultar_sessao_nativa(req) end;
+  if sessao->>'session_id' is distinct from sessao_id
+    or sessao#>>'{usuario,id}' is distinct from ator::text
+    or sessao#>>'{usuario,ativo}' is distinct from 'true' then
+    return '{"erro":{"codigo":"nao_autenticado"}}';
+  end if;
+  perfil := sessao#>>'{usuario,perfil}';
+  if (familia and perfil is distinct from 'familia')
+    or (not familia and coalesce(perfil, '') not in ('profissional', 'administrador')) then
+    return '{"erro":{"codigo":"sem_permissao"}}';
+  end if;
+
+  if familia then
+    select a.id into vinculo from cadastro.acesso_paciente a where a.usuario_id = ator
+      and a.id = inicial and a.paciente_id = paciente and a.revogada_em is null for share;
+    if not found then return '{"erro":{"codigo":"sem_permissao"}}'; end if;
+  else
+    if decidir then
+      perform 1 from cadastro.paciente p where p.id = paciente for update;
+    else
+      perform 1 from cadastro.paciente p where p.id = paciente for share;
+    end if;
+    if not found then return '{"erro":{"codigo":"sem_permissao"}}'; end if;
+    alcance := cadastro.alcance_edicao_caso(ator,paciente);
+    if (identidade.contexto_acesso_vigente(false)->>'perfil') is distinct from perfil
+      or alcance is null or (perfil = 'profissional' and (sessao#>>'{usuario,funcao}' is distinct from 'case_manager' or alcance <> 'vinculo'
+      or not exists (select 1 from cadastro.case_manager_atual(paciente) cm
+        where cm.usuario_id = ator and cm.papel = 'titular'))) then
+      return '{"erro":{"codigo":"sem_permissao"}}';
+    end if;
+  end if;
+  if expira <= clock_timestamp() then return '{"erro":{"codigo":"sem_permissao"}}'; end if;
+
+  if (select h.situacao from cadastro.acompanhamento_caso h where h.paciente_id = paciente
+      order by h.versao desc limit 1) in ('encerrado','transferido') then
+    return '{"erro":{"codigo":"sem_permissao"}}';
+  end if;
+  if acao = 'pedir' then
+    if (entrada->>'email_hmac' <> identidade.email_auth_hmac_nativo(ator)) is not true then
+      return '{"erro":{"codigo":"entrada_invalida"}}';
+    end if;
+    insert into identidade.pedido_familiar(id,paciente_id,email_hmac,email_cifrado,motivo_cifrado,
+      motivo_acesso,acesso_id,digest_entrada,digest_autorizacao)
+      values ((entrada->>'id')::uuid,paciente,entrada->>'email_hmac',entrada->'email_cifrado',
+        entrada->'motivo_cifrado',entrada->'motivo_acesso',(entrada->>'acesso_id')::uuid,
+        entrada->>'digest_entrada',entrada->>'digest_autorizacao')
+      on conflict (paciente_id,email_hmac) where estado = 'pendente' do nothing;
+    select p.* into strict pedido from identidade.pedido_familiar p where p.paciente_id = paciente
+      and p.email_hmac = entrada->>'email_hmac' and p.estado = 'pendente';
+    insert into identidade.recibo_familiar(pedido_id,vinculo_id) values (pedido.id,vinculo)
+      on conflict (pedido_id,vinculo_id) do nothing;
+  elsif decidir then
+    -- O recibo identifica o vínculo original. Não aceitar uma reconcessão ou outro autor no lugar dele.
+    select p.* into pedido from identidade.pedido_familiar p
+      join identidade.recibo_familiar r on r.pedido_id = p.id
+      join cadastro.acesso_paciente a on a.id = r.vinculo_id and a.paciente_id = p.paciente_id
+      join public.usuario u on u.id = a.usuario_id
+      where r.id = alvo and p.paciente_id = paciente and p.estado = 'pendente'
+        and a.revogada_em is null and u.ativo and u.perfil = 'familia'
+      for update of p for share of a,u;
+    if not found or expira <= clock_timestamp() then return '{"erro":{"codigo":"sem_permissao"}}'; end if;
+    update identidade.pedido_familiar set estado = case when acao = 'aprovar' then 'aprovado' else 'recusado' end
+      where id = pedido.id and estado = 'pendente';
+    if not found then return '{"erro":{"codigo":"conflito_versao"}}'; end if;
+    if acao = 'aprovar' then
+      insert into identidade.convite_familiar(id,paciente_id,email_hmac,email_cifrado,motivo_cifrado,
+        digest_entrada,criado_por_usuario_id,acesso_preautorizado_id,acesso_autorizado_por,
+        acesso_autorizado_em,motivo_acesso_cifrado,digest_autorizacao)
+      values (pedido.id,paciente,pedido.email_hmac,pedido.email_cifrado,pedido.motivo_cifrado,
+        pedido.digest_entrada,ator,pedido.acesso_id,ator,clock_timestamp(),pedido.motivo_acesso,pedido.digest_autorizacao);
+    end if;
+  end if;
+
+  if familia then
+    select coalesce(jsonb_agg(to_jsonb(t) order by t.criado_em desc),'[]') into resposta from (
+      select r.protocolo as id,r.criado_em,p.estado from identidade.recibo_familiar r
+        join identidade.pedido_familiar p on p.id = r.pedido_id
+        where r.vinculo_id = vinculo and p.paciente_id = paciente order by r.criado_em desc limit 25
+    ) t;
+  else
+    select coalesce(jsonb_agg(to_jsonb(t) order by t.criado_em),'[]') into resposta from (
+      select p.id,p.email_cifrado,p.criado_em,autor.recibo_id from identidade.pedido_familiar p
+      cross join lateral (
+        select r.id as recibo_id from identidade.recibo_familiar r
+          join cadastro.acesso_paciente a on a.id = r.vinculo_id and a.paciente_id = p.paciente_id
+          join public.usuario u on u.id = a.usuario_id
+          where r.pedido_id = p.id and a.revogada_em is null and u.ativo and u.perfil = 'familia'
+          order by r.criado_em,r.id limit 1
+      ) autor where p.paciente_id = paciente and p.estado = 'pendente' order by p.criado_em limit 25
+    ) t;
+  end if;
+  insert into auditoria.evento(id,ator_usuario_id,acao,tipo_objeto,objeto_id,paciente_id,resultado,request_id)
+    values (gen_random_uuid(),ator,'pedido_familiar.'||acao,'pedido_familiar',coalesce(alvo,pedido.id,paciente),
+      paciente,'permitido',req);
+  if not found then raise exception 'AUDITORIA_NAO_INSERIDA'; end if;
+  return jsonb_build_object('ator',ator,'perfil',perfil,'paciente_id',paciente,'itens',resposta);
+exception
+  when invalid_text_representation or invalid_datetime_format or datetime_field_overflow
+    or numeric_value_out_of_range then
+    return '{"erro":{"codigo":"entrada_invalida"}}';
+  when unique_violation then
+    return '{"erro":{"codigo":"conflito_versao"}}';
+end $$;
+
+revoke all on function api.pedido_familiar(jsonb) from public, anon, authenticated, service_role;
+grant execute on function api.pedido_familiar(jsonb) to authenticated;
+reset role;
+revoke create on schema api from ffcmapp_pedido_familiar_owner;
+revoke ffcmapp_pedido_familiar_owner from current_user granted by current_user;
+commit;

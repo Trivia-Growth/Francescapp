@@ -2312,6 +2312,7 @@ function secoesDaFicha(
             { EdicaoNomePreferencia },
             { EdicaoContatosFamilia },
             { CirculoFamiliar },
+            { PedidosFamiliares },
           ] = await Promise.all([
             import('./portal-familia.js'),
             import('./secao-dados-familiar.js'),
@@ -2319,6 +2320,7 @@ function secoesDaFicha(
             import('./cadastro-familia.js'),
             import('./contatos-familia.js'),
             import('./circulo-familiar.js'),
+            import('./pedidos-familiares.js'),
           ]);
           const escopoEdicao = JSON.stringify([assinaturaSessao(atual), paciente.id]);
           return createElement(PortalComAudiencia, {
@@ -2326,12 +2328,22 @@ function secoesDaFicha(
             pacienteId: paciente.id,
             pontos,
             acesso: portal,
-            circulo: createElement(CirculoFamiliar, {
-              key: escopoEdicao,
-              pacienteId: paciente.id,
-              servico: api,
-              aoPerderAcesso: portal.aoPerderAcesso,
-            }),
+            circulo: createElement(
+              Fragment,
+              null,
+              createElement(PedidosFamiliares, {
+                key: `pedidos-${escopoEdicao}`,
+                pacienteId: paciente.id,
+                servico: api,
+                aoPerderAcesso: portal.aoPerderAcesso,
+              }),
+              createElement(CirculoFamiliar, {
+                key: escopoEdicao,
+                pacienteId: paciente.id,
+                servico: api,
+                aoPerderAcesso: portal.aoPerderAcesso,
+              }),
+            ),
             // 2C-1 e 2C-2: a chave remonta os cartões na troca de sessão ou de caso (nada de texto
             // antigo). Cada cartão some sozinho com a sua função desligada.
             edicaoCadastro: createElement(
@@ -3253,21 +3265,36 @@ function secoesDaFicha(
       id: 'acesso-familia',
       rotulo: 'Acesso da família',
       compor: async () => {
-        const [{ TelaAcessoFamilia }, { criarServicoVinculoFamiliaHttp }] = await Promise.all([
-          import('./acesso-familia.js'),
-          import('./servico-vinculo-familia-http.js'),
-        ]);
+        const [{ TelaAcessoFamilia }, { criarServicoVinculoFamiliaHttp }, { PedidosFamiliares }] =
+          await Promise.all([
+            import('./acesso-familia.js'),
+            import('./servico-vinculo-familia-http.js'),
+            import('./pedidos-familiares.js'),
+          ]);
         const manual = createElement(TelaAcessoFamilia, {
           pacienteId: paciente.id,
           servico: criarServicoVinculoFamiliaHttp(identidadeAtual),
           acessoPerdido,
         });
         // A tela de convites pergunta ao servidor quais canais estão abertos e some sem nenhum.
-        if (atual.usuario.perfil !== 'administrador') return manual;
+        const pedidos =
+          atual.usuario.perfil === 'administrador' ||
+          (atual.usuario.funcao === 'case_manager' && papelDoCaso(atual, paciente.id) === 'titular')
+            ? createElement(PedidosFamiliares, {
+                key: JSON.stringify([assinaturaSessao(atual), paciente.id]),
+                pacienteId: paciente.id,
+                servico: api,
+                equipe: true,
+                aoPerderAcesso: acessoPerdido,
+              })
+            : null;
+        if (atual.usuario.perfil !== 'administrador')
+          return createElement(Fragment, null, pedidos, manual);
         const { TelaConvitesFamilia } = await import('./convites-familia.js');
         return createElement(
           Fragment,
           null,
+          pedidos,
           createElement(TelaConvitesFamilia, {
             key: paciente.id,
             pacienteId: paciente.id,
