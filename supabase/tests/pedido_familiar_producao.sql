@@ -78,7 +78,7 @@ begin
 end $$;
 
 savepoint limites;
-do $
+do $$
 declare
  caso uuid:='7f300000-0000-4000-8000-000000000001';
  outro uuid:='7f300000-0000-4000-8000-000000000002';
@@ -123,10 +123,10 @@ begin
  perform pg_temp.pf_ok(r#>>'{itens,0,recibo_id}'<>decisao->>'recibo_id'
    and (select count(*) from identidade.pedido_familiar where paciente_id=outro)=1,'mesma pendência, outro recibo');
  raise notice 'PEDIDO_TETOS_REPETICAO_LIBERACAO_ORFAO_OK';
-end $;
+end $$;
 rollback to limites;
 
-do $
+do $$
 declare
   caso uuid:='7f300000-0000-4000-8000-000000000001';
   outro uuid:='7f300000-0000-4000-8000-000000000002';

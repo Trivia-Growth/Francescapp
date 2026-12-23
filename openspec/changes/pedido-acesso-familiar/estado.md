@@ -11,6 +11,12 @@ Parecer independente revisao-117.md sobre 7445a3fc liberou a preparação. Sem g
 - `scripts/local/guarda-local.sh pnpm run verificar:rapido` passou em 140,45 s, com ambiente, 356 versões ordenadas, lint e typecheck. `pnpm exec openspec validate pedido-acesso-familiar --strict`, `git diff --cached --check` e `sh -n scripts/testar-pedido-familiar-producao-local.sh` passaram. O seletor estático de banco associou a migration à suíte focal.
 - Preparadas as provas com dados fictícios e atestados assinados da fixture oficial. Incluem catálogo, acesso direto, chaves, alçadas, revogação, conflito, aceite, auditoria, duplicatas, retomada nos tetos, vaga após decisão e duas sessões com bloqueio observado para cada disputa. Sem execução SQL, navegador, selo, publicação ou envio.
 
+### Correção da matriz após revisão de fd734d13
+
+Corrigidos somente os delimitadores nas linhas 81, 126 e 129 de `pedido_familiar_producao.sql`. Sob guarda local, inspeção estática em Python confirmou os quatro pares de `$$` (8–78, 81–126, 129–236 e 239–336), sem delimitador interno, com aspas, parênteses, colchetes e blocos internos balanceados. Passaram `sh -n` do runner focal, seleção da suíte pela matriz, OpenSpec estrito e diff-check. Sem parser PostgreSQL disponível no runtime do projeto. A inspeção não valida a gramática PL/pgSQL nem executa as asserções.
+
+Os tetos dependem de `READ COMMITTED` para a contagem após as travas enxergar a inclusão vencedora. Não há guarda de isolamento e `REPEATABLE READ` pode conservar uma visão anterior. A revogação é coberta em sequência. Falta disputar a RPC real de revogação com inclusão e decisão do mesmo autor em duas sessões. Se a revogação vencer, esperar `sem_permissao` sem novo pedido ou convite. Também falta a disputa com decisão liberando vaga. A observação por `pg_blocking_pids` não identifica o tipo da trava.
+
 ### Janela a pedir ao Devinho
 
 Repasse obrigatório da Home do Devinho antes de banco, Chromium ou selo. Somente após liberação, neste worktree e com runtime do repositório, executar em série sob a trava ffcm-banco.
