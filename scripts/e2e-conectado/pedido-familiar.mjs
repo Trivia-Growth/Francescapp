@@ -30,6 +30,7 @@ import {
   P2,
   sql,
 } from './familia-dedicada-apoio.mjs';
+import { observarAberturaCm } from './pedido-familiar-abertura.mjs';
 import { preparar } from './pedido-familiar-fixture.mjs';
 
 const { origem, baseAuth, mestra } = ambiente;
@@ -131,6 +132,58 @@ async function pagina(browser, headers, modo = 'google') {
   page.setDefaultTimeout(20000);
   return page;
 }
+async function abrirComoTitular(p) {
+  const monitor = observarAberturaCm(p, {
+    origem,
+    caso: P1,
+    fila,
+    registrar: (codigo) => console.log(`PEDIDO_${largura}_ALCADAS_EVENTO_${codigo}`),
+  });
+  const receber = async (nome) => {
+    await expect.poll(() => monitor.resposta(nome) !== undefined, prazo).toBe(true);
+    return monitor.resposta(nome);
+  };
+  try {
+    passo('NAVEGAR_CM');
+    await p.goto(`${origem}/#paciente/${P1}/acesso-familia`);
+    passo('SESSAO_CM');
+    const sessaoCm = await receber('SESSAO');
+    assert.equal(sessaoCm.status(), 200);
+    const { usuario } = (await sessaoCm.json()).dados;
+    assert.equal(usuario.id, pessoa(2));
+    assert.equal(usuario.perfil, 'profissional');
+    assert.equal(usuario.funcao, 'case_manager');
+    passo('CARTEIRA_CM');
+    const carteira = await receber('CARTEIRA');
+    assert.equal(carteira.status(), 200);
+    assert.ok((await carteira.json()).dados.itens.some((item) => item.id === P1));
+    passo('TITULAR_CM');
+    const gestao = await receber('PAPEL');
+    assert.equal(gestao.status(), 200);
+    assert.equal(
+      (await gestao.json()).dados.casos.find((c) => c.paciente_id === P1)?.papel,
+      'titular',
+    );
+    passo('ABA_CM');
+    await expect(p.locator('#ficha-aba-acesso-familia')).toHaveCount(1, prazo);
+    passo('SECAO_CM');
+    await expect(p.locator('#ficha-painel [data-secao="acesso-familia"]')).toBeVisible(prazo);
+    passo('EMISSAO_GET_FILA');
+    await expect.poll(monitor.emitiu, prazo).toBe(true);
+    passo('RETORNO_GET_FILA');
+    const resposta = await receber('FILA');
+    passo('STATUS_FILA');
+    assert.equal(resposta.status(), 200);
+    passo('RENDERIZAR_FILA');
+    const dados = (await resposta.json()).dados;
+    await expect(painel(p)).toBeVisible(prazo);
+    await expect(painel(p).getByRole('listitem')).toHaveCount(dados.itens.length, prazo);
+    await conferirArea(p, painel(p));
+    return dados;
+  } finally {
+    monitor.fechar();
+  }
+}
 async function abrir(p, familia, esperado = 200) {
   passo(familia ? 'ABRIR_PORTAL' : 'ABRIR_FILA');
   const caminho = familia ? pedidos(P1) : fila;
@@ -150,12 +203,15 @@ async function abrir(p, familia, esperado = 200) {
     return;
   }
   passo('CARTAO_VISIVEL');
+  await conferirArea(p, area);
+  return (await r.json()).dados;
+}
+async function conferirArea(p, area) {
   await expect(area).toBeVisible(prazo);
   await expect(area.getByText('Consultando pedidos…')).toHaveCount(0, prazo);
   passo('LARGURA');
   assert.ok(await area.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-  return (await r.json()).dados;
 }
 async function pedir(p, email, codigo = 200) {
   const area = cartao(p);
@@ -548,7 +604,7 @@ async function roteiro(browser, hA, hB, hAdmin, hCm) {
   ok();
   fase('ALCADAS');
   const cm = await pagina(browser, hCm);
-  const lista = await abrir(cm, false);
+  const lista = await abrirComoTitular(cm);
   passo('FILA_CM');
   assert.equal(lista.itens.length, 1);
   assert.equal(lista.itens[0].email, email);

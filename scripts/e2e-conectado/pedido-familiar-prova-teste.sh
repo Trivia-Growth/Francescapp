@@ -41,6 +41,45 @@ verificar() {
   cmp "$pasta/resumo" "$pasta/saidas"
   echo "OK $produtor runner=$esperado coletor=$coleta resultado=$final"
 }
+# Eventos de transporte somente. Nenhum corpo, login ou papel simulado.
+eventos_cm() {
+  node --input-type=module <<'JS'
+import { EventEmitter } from 'node:events';
+import assert from 'node:assert/strict';
+import { observarAberturaCm } from './scripts/e2e-conectado/pedido-familiar-abertura.mjs';
+const page = new EventEmitter();
+const origem = 'http://localhost';
+const fila = '/api/pacientes/ficticio/pedidos-acesso';
+const monitor = observarAberturaCm(page, {
+  origem, caso:'ficticio', fila,
+  registrar: (codigo) => console.log(`PEDIDO_390_ALCADAS_EVENTO_${codigo}`),
+});
+const req = (path, method='GET') => ({ url: () => origem + path, method: () => method });
+const res = (request,status) => ({request:()=>request,status:()=>status});
+page.emit('request',req(fila,'POST'));
+page.emit('request',req(fila.replace('ficticio','outro')));
+page.emit('request',req(fila+'?invalido=1'));
+assert.equal(monitor.emitiu(),false);
+page.emit('response',res(req('/api/meus-casos?paciente_id=outro'),503));
+assert.equal(monitor.resposta('PAPEL'),undefined);
+console.log('PEDIDO_390_ALCADAS_ANTES_NAVEGAR_CM');
+const solicitacao = req(fila);
+page.emit('request',solicitacao);
+const retorno = res(solicitacao,503);
+page.emit('response',retorno);
+console.log('PEDIDO_390_ALCADAS_ANTES_SECAO_CM');
+assert.equal(monitor.emitiu(),true);
+assert.equal(monitor.resposta('FILA'),retorno);
+monitor.fechar();
+assert.equal(page.listenerCount('request')+page.listenerCount('response'),0);
+console.log('PEDIDO_390_ALCADAS_EVENTO_FILA_900');
+console.log('PEDIDO_390_ALCADAS_FALHOU_STATUS_FILA');
+JS
+}
+verificar eventos_cm 0 0 65
+printf '%s\n' PEDIDO_390_ALCADAS_ANTES_NAVEGAR_CM PEDIDO_390_ALCADAS_EVENTO_GET_FILA \
+  PEDIDO_390_ALCADAS_EVENTO_FILA_503 PEDIDO_390_ALCADAS_ANTES_SECAO_CM \
+  PEDIDO_390_ALCADAS_FALHOU_STATUS_FILA | cmp - "$pasta/marcas"
 verificar sucesso 0 0 0
 [[ $(wc -l <"$pasta/marcas") == 32 ]]
 [[ $(tail -1 "$pasta/marcas") == PEDIDO_PORTAL_LINK_CONECTADO_OK ]]

@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { criarCifraAutenticada } from '../../supabase/functions/_shared/cifra-autenticada.ts';
+import { paciente as casoPlano } from '../paridade-edge/plano-comum.ts';
 import { pessoa, sessao } from '../paridade-edge/tipos.ts';
 import { ambiente, criarFamilias, familiaB, P1, P2, sql } from './familia-dedicada-apoio.mjs';
 
@@ -56,6 +57,8 @@ export async function preparar() {
  insert into operacao.lote_teste(id,identificacao,responsavel_usuario_id) values ('${lote}','pedido-familiar-117','${admin}');
  insert into operacao.configuracao_lote_teste(singleton,lote_teste_id) values(true,'${lote}')
  on conflict(singleton) do update set lote_teste_id=excluded.lote_teste_id;
+ -- U2 também vê P31. Um único nome indecifrável invalida a página inteira da carteira.
+ update cadastro.paciente set nome_cifrado='${await nome(casoPlano, 31)}' where id='${casoPlano}';
  insert into cadastro.paciente(id,nome_cifrado,criado_por_usuario_id) values
  ('${P1}','${await nome(P1, 1)}','${admin}'),('${P2}','${await nome(P2, 2)}','${admin}');
  insert into identidade.configuracao_sistema(id,chave,valor,tipo,rotulo,exposicao)

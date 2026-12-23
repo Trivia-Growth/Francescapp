@@ -39,6 +39,22 @@ for (const largura of [0, 390, 1440]) {
     obrigatorias.add(`${prefixo}_OK`);
   }
 }
+const eventoCm =
+  /^PEDIDO_(390|1440)_ALCADAS_EVENTO_(GET_FILA|(SESSAO|CARTEIRA|PAPEL|FILA)_([1-5][0-9]{2}|OUTRO))$/;
+for (const largura of [390, 1440]) {
+  permitir(`PEDIDO_${largura}_ALCADAS`, [
+    'NAVEGAR_CM',
+    'SESSAO_CM',
+    'CARTEIRA_CM',
+    'TITULAR_CM',
+    'ABA_CM',
+    'SECAO_CM',
+    'EMISSAO_GET_FILA',
+    'RETORNO_GET_FILA',
+    'STATUS_FILA',
+    'RENDERIZAR_FILA',
+  ]);
+}
 const final = 'PEDIDO_PORTAL_LINK_CONECTADO_OK';
 let falha = false;
 let gravou = false;
@@ -56,7 +72,7 @@ try {
         continue;
       }
       terminou = true;
-    } else if (!aceitas.has(linha)) continue;
+    } else if (!aceitas.has(linha) && !eventoCm.test(linha)) continue;
     falha = linha.includes('_FALHOU_');
     obrigatorias.delete(linha);
     try {
