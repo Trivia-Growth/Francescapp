@@ -2118,6 +2118,12 @@ function VisaoComSituacao({
 
 type PropsPortal = ComponentProps<typeof import('./portal-familia.js').PortalFamilia>;
 
+const PedidosDoPortal = lazy(() =>
+  import('./pedidos-familiares.js').then(({ PedidosFamiliares }) => ({
+    default: PedidosFamiliares,
+  })),
+);
+
 function PortalComAudiencia({
   Tela,
   ...props
@@ -2327,6 +2333,16 @@ function secoesDaFicha(
             pacienteId: paciente.id,
             pontos,
             acesso: portal,
+            pedidosAcesso: createElement(
+              Suspense,
+              { fallback: null },
+              createElement(PedidosDoPortal, {
+                key: escopoEdicao,
+                pacienteId: paciente.id,
+                servico: api,
+                aoPerderAcesso: portal.aoPerderAcesso,
+              }),
+            ),
             circulo: createElement(CirculoFamiliar, {
               key: escopoEdicao,
               pacienteId: paciente.id,
@@ -3254,21 +3270,36 @@ function secoesDaFicha(
       id: 'acesso-familia',
       rotulo: 'Acesso da família',
       compor: async () => {
-        const [{ TelaAcessoFamilia }, { criarServicoVinculoFamiliaHttp }] = await Promise.all([
-          import('./acesso-familia.js'),
-          import('./servico-vinculo-familia-http.js'),
-        ]);
+        const [{ TelaAcessoFamilia }, { criarServicoVinculoFamiliaHttp }, { PedidosFamiliares }] =
+          await Promise.all([
+            import('./acesso-familia.js'),
+            import('./servico-vinculo-familia-http.js'),
+            import('./pedidos-familiares.js'),
+          ]);
         const manual = createElement(TelaAcessoFamilia, {
           pacienteId: paciente.id,
           servico: criarServicoVinculoFamiliaHttp(identidadeAtual),
           acessoPerdido,
         });
         // A tela de convites pergunta ao servidor quais canais estão abertos e some sem nenhum.
-        if (atual.usuario.perfil !== 'administrador') return manual;
+        const pedidos =
+          atual.usuario.perfil === 'administrador' ||
+          (atual.usuario.funcao === 'case_manager' && papelDoCaso(atual, paciente.id) === 'titular')
+            ? createElement(PedidosFamiliares, {
+                key: JSON.stringify([assinaturaSessao(atual), paciente.id]),
+                pacienteId: paciente.id,
+                servico: api,
+                equipe: true,
+                aoPerderAcesso: acessoPerdido,
+              })
+            : null;
+        if (atual.usuario.perfil !== 'administrador')
+          return createElement(Fragment, null, pedidos, manual);
         const { TelaConvitesFamilia } = await import('./convites-familia.js');
         return createElement(
           Fragment,
           null,
+          pedidos,
           createElement(TelaConvitesFamilia, {
             key: paciente.id,
             pacienteId: paciente.id,

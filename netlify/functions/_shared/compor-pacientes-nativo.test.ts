@@ -1,5 +1,6 @@
 import type { Pool } from 'pg';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { criarEntradaPacientesNativa } from './entrada-pacientes-nativa.ts';
 import { comporPacientesNativo, metadadosAtestadoNativo } from './compor-pacientes-nativo.ts';
 
 const fonte = {
@@ -391,6 +392,51 @@ describe('transporte do portal da família', () => {
       headers: { cookie, 'x-sessao': sid, origin: origem },
     });
   }
+
+  it('só anuncia pedidos com canal e chaves vigentes, sem derrubar o feed ao desligar', async () => {
+    const feed = { paciente_id: caso, corte, proximo_cursor: null, itens: [], equipe: [] };
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
+      const caminho = new URL(String(input)).pathname;
+      if (caminho === '/auth/v1/user') return Response.json(usuario);
+      expect(caminho).toBe('/rest/v1/rpc/portal_familia');
+      return Response.json(feed);
+    });
+    const chave = (valor: boolean) => ({ tipo: 'booleano', valor, versao: 1 });
+    const configuracao = {
+      'ffcm.pedido_familiar.ativo': chave(false),
+      'ffcm.convite_familiar.link_ativo': chave(true),
+    };
+    const connect = vi.fn(async () => ({
+      query: async (sql: string) => ({
+        rows: sql.includes('ler_configuracao_sistema_publica') ? [{ configuracao }] : [],
+      }),
+      release() {},
+    }));
+    // No runtime, a fonte reduzida do pool não leva os interruptores do convite.
+    const entrada = (link: boolean) =>
+      criarEntradaPacientesNativa(
+        {
+          ...fonte,
+          FFCM_CONVITE_FAMILIAR_ATIVO: 'true',
+          FFCM_CONVITE_FAMILIAR_LINK_ATIVO: String(link),
+        },
+        () => ({ ...dependencias, pool: { connect } as unknown as Pool }),
+      );
+    const ativa = entrada(true);
+    const ler = async (rota = ativa) => {
+      const resposta = await rota.atender(pedido('GET'));
+      expect(resposta.status).toBe(200);
+      return (await resposta.json()).dados;
+    };
+    expect(await ler()).toEqual(feed);
+    configuracao['ffcm.pedido_familiar.ativo'] = chave(true);
+    expect(await ler()).toEqual({ ...feed, pedidos_acesso_disponiveis: true });
+    expect(await ler(entrada(false))).toEqual(feed);
+    configuracao['ffcm.convite_familiar.link_ativo'] = chave(false);
+    expect(await ler()).toEqual(feed);
+    connect.mockRejectedValueOnce(new Error('configuração indisponível'));
+    expect(await ler()).toEqual(feed);
+  });
 
   it('conserva a precisão do corte e do cursor, com uma RPC por página ou gesto', async () => {
     const chamadas: Record<string, unknown>[] = [];

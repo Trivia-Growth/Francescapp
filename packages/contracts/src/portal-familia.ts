@@ -33,6 +33,7 @@ export const feedPortalFamiliaRpcSchema = feed.extend({
   proximo_cursor: cursorPortalFamiliaSchema.nullable(),
 });
 export const feedPortalFamiliaSchema = feed.extend({
+  pedidos_acesso_disponiveis: z.boolean().optional(),
   proximo_cursor: z.string().min(1).max(400).nullable(),
 });
 export const marcaPortalFamiliaSchema = z

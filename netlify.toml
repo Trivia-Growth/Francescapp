@@ -1007,6 +1007,22 @@
   headers = { x-region = "sa-east-1" }
 
 [[redirects]]
+  from = "/api/familiar/pacientes/:paciente_id/pedidos-acesso"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/familiar/pacientes/:paciente_id/pedidos-acesso"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_PREFIXO_9A11D659DF2A76FF55B82B45"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
+  from = "/api/pacientes/:paciente_id/pedidos-acesso"
+  to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/pacientes/:paciente_id/pedidos-acesso"
+  status = 200
+  force = true
+  signed = "NETLIFY_ASSINATURA_PREFIXO_1A5AAB6D08CF292E7F191CB7"
+  headers = { x-region = "sa-east-1" }
+
+[[redirects]]
   from = "/api/familiar/pacientes/:paciente_id/circulo"
   to = "https://ndbzhtraromokxjjmoav.supabase.co/functions/v1/api/api/familiar/pacientes/:paciente_id/circulo"
   status = 200
