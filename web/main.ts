@@ -2311,12 +2311,14 @@ function secoesDaFicha(
             relatoDisponivel,
             { EdicaoNomePreferencia },
             { EdicaoContatosFamilia },
+            { CirculoFamiliar },
           ] = await Promise.all([
             import('./portal-familia.js'),
             import('./secao-dados-familiar.js'),
             api.disponibilidadeRelatoPortal(AbortSignal.timeout(5000)),
             import('./cadastro-familia.js'),
             import('./contatos-familia.js'),
+            import('./circulo-familiar.js'),
           ]);
           const escopoEdicao = JSON.stringify([assinaturaSessao(atual), paciente.id]);
           return createElement(PortalComAudiencia, {
@@ -2324,6 +2326,12 @@ function secoesDaFicha(
             pacienteId: paciente.id,
             pontos,
             acesso: portal,
+            circulo: createElement(CirculoFamiliar, {
+              key: escopoEdicao,
+              pacienteId: paciente.id,
+              servico: api,
+              aoPerderAcesso: portal.aoPerderAcesso,
+            }),
             // 2C-1 e 2C-2: a chave remonta os cartões na troca de sessão ou de caso (nada de texto
             // antigo). Cada cartão some sozinho com a sua função desligada.
             edicaoCadastro: createElement(
@@ -3363,6 +3371,15 @@ function secoesDaFicha(
         );
         return createElement((await import('./rede-cuidado.js')).TelaRedeCuidado, {
           pacienteId: paciente.id,
+          circulo: modoCadastro
+            ? null
+            : createElement((await import('./circulo-familiar.js')).CirculoFamiliar, {
+                key: JSON.stringify([assinaturaSessao(atual), paciente.id]),
+                pacienteId: paciente.id,
+                servico: api,
+                equipe: true,
+                aoPerderAcesso: acessoPerdido,
+              }),
           destacarPessoa: itemDaRotaFicha(paciente.id, 'rede'),
           aoSalvarNoGuia: modoCadastro
             ? (rede) => modoCadastro.aoSalvar({ rede: rede ?? [] })

@@ -88,6 +88,7 @@ test('feed e Plano independentes, cursor opaco e marca explícita com corte e id
           portalGabriel,
           avisosDe(gabriel.id),
           `${vinculos}/${gabriel.id}/rede`,
+          `${vinculos}/${gabriel.id}/circulo`,
           planoGabriel,
           `${vinculos}/${gabriel.id}/acompanhamento`,
           secaoDe(gabriel.id, 'ultimo-turno-compartilhado'),

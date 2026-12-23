@@ -390,6 +390,7 @@ const CorpoRedeCuidado = forwardRef<RefCorpoDocumento<PessoaRede[]>, PropsCorpoR
 );
 
 export function TelaRedeCuidado({
+  circulo,
   pacienteId,
   destacarPessoa,
   servico,
@@ -402,6 +403,7 @@ export function TelaRedeCuidado({
   /** Centro do ecomapa; sem ele, o desenho usa um rótulo neutro. */
   nomePaciente?: string;
   destacarPessoa?: string | undefined;
+  circulo?: import('react').ReactNode;
   servico: ServicoRedeCuidado;
   acessoPerdido: (erro: unknown) => void;
   alteracaoPendente: (pendente: boolean) => void;
@@ -461,6 +463,7 @@ export function TelaRedeCuidado({
       className="m-0 grid min-w-0 max-w-none gap-sistema-4"
     >
       {aoSalvarNoGuia ? null : <CabecalhoSecaoFicha icone={UsersRound} titulo="Rede de cuidado" />}
+      {circulo}
       {aoSalvarNoGuia ? null : vazio ? (
         <EstadoVazio titulo="Nenhuma pessoa registrada ainda." texto="Use “Adicionar pessoa”." />
       ) : (

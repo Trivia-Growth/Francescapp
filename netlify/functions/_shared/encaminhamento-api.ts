@@ -26,6 +26,10 @@ import {
 } from '../../../packages/contracts/src/tarefa-atribuicao.ts';
 import { caminhosModelosPlano } from '../../../packages/contracts/src/modelos-plano.ts';
 import { caminhoBuscaGlobal } from '../../../packages/contracts/src/busca-global.ts';
+import {
+  caminhoCirculo,
+  caminhoCirculoEquipe,
+} from '../../../packages/contracts/src/circulo-familiar.ts';
 import { caminhoRedeFamilia } from '../../../packages/contracts/src/rede-cuidado.ts';
 import { caminhosRevisaoPlano } from '../../../packages/contracts/src/revisao-plano.ts';
 import { caminhosRelatorioMensal } from '../../../packages/contracts/src/relatorio-mensal.ts';
@@ -92,6 +96,7 @@ export const dominiosExclusivosDaApi: readonly string[] = [
   'operacao',
   'pre-anamnese',
   'progresso-objetivos',
+  'circulo-familiar',
   'rede-familia',
   'relatorio-mensal',
   'revisao-plano',
@@ -625,6 +630,8 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
     destino: 'api',
   },
   // Item 27 (ecomapa) · E12: rede publicada para a família.
+  { padrao: caminhoCirculo, funcao: 'circulo-familiar', destino: 'api' },
+  { padrao: caminhoCirculoEquipe, funcao: 'circulo-familiar', destino: 'api' },
   { padrao: caminhoRedeFamilia, funcao: 'rede-familia', destino: 'api' },
   { padrao: '/api/avisos/leitura', funcao: 'avisos', destino: 'api' },
   { padrao: '/api/avisos/disponibilidade', funcao: 'avisos', destino: 'api' },
