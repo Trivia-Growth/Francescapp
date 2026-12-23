@@ -2,6 +2,14 @@
 
 ## Retomada pelo item 62
 
+### 23/12/2026 — 1.12.3, fonte administrativa local preparada
+
+Base `cdc88f9b`. Reservada `20261223203000_agenda_importacao_administrada.sql` após conferir as branches locais dos itens 117 e 118. Migrations anteriores intactas. Contrato e limites no desenho 1.12.3. O caminho hospedado permanece desligado e sem composição. A fonte privada de exclusão devolve NULL. Não há mudança no espelho, Vault ou login D8.
+
+Node 22.23.5 e Deno 2.9.8. Sob com-vez-js.sh passaram Vitest focal de agenda-google-importacao, restricao e hospedada (82/82), TypeScript estrito focal e Deno check --cached-only --frozen de agenda-google e do módulo hospedado. Ordem estática de 357 migrations e seleção exclusiva de testar-agenda-importacao-producao-local.sh. Os focais exercitam TypeScript com dublês. Nenhum SQL aplicado ou executado.
+
+Próximo passo 1.12.4 — revisão independente e, sob nova janela, banco seletivo em série e referência restaurada, exigindo as cinco marcas prévias e AGENDA_IMPORTACAO_FONTE_ADMINISTRADA_FECHADA_OK. Depois, nova prova Edge/PG. Evidências de 11a288ca e 2d786f6d continuam históricas. A exclusão durável de 1.12.2 permanece pendente. Não abrir a oferta nem atribuir a trilha à execução real.
+
 ### 23/12/2026 — 1.12.1, política hospedada isolada
 
 Merge local `566c61c0` de `d3ed5e98` sobre `79d8dbd5`, sem conflitos. O #380 mudou somente comentário em .env.example, web/index.html, web/main.ts, web/public/convite-familiar/tela.js e web/entrada-familiar-visivel.test.ts. Nenhuma mudança de SQL, lock, Edge ou roteiro da Agenda nesse merge. O build e a evidência Chromium anteriores são históricos.

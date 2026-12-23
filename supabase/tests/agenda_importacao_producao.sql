@@ -3,6 +3,143 @@
 begin;
 \ir tela_ficha_fixture.sql
 
+-- A fonte administrada ainda não tem provedor de exclusão. Não simular uma aprovação em SQL.
+do $$
+<<origem_teste>>
+declare
+  u uuid; sid uuid; concessao uuid; outro uuid; registro uuid; papel text; comando text;
+  origem text := 'https://agenda.example.test';
+  alvo text := repeat('z',20);
+  revisao text := 'isolado_v1';
+  dados jsonb;
+  operador text := 'ffcmapp_agenda_importacao_operador';
+  inscrever text := 'identidade.agenda_importacao_inscrever_teste(uuid,uuid,text,text,text)';
+  revogar text := 'identidade.agenda_importacao_revogar_teste(uuid,text)';
+begin
+  select id,tf.sid into u,sid from tf_ator tf where rotulo='S';
+  select id into outro from tf_ator where rotulo='P';
+  select concessao_id into concessao from identidade.sessao where session_id=sid;
+  if (select count(*) from pg_class where oid in ('identidade.agenda_importacao_inscricao'::regclass,
+      'identidade.agenda_importacao_trilha'::regclass) and relrowsecurity and relforcerowsecurity) <> 2
+    or not has_function_privilege(operador,inscrever,'EXECUTE')
+    or not has_function_privilege(operador,revogar,'EXECUTE')
+    or exists (select 1 from pg_roles where rolname=operador and (rolcanlogin or rolbypassrls))
+    then raise exception 'AGENDA_FONTE_RLS'; end if;
+  foreach papel in array array['anon','authenticated','service_role','ffcmapp_agenda_importacao_executor',operador] loop
+    if has_table_privilege(papel,'identidade.agenda_importacao_trilha','SELECT,INSERT,UPDATE,DELETE,TRUNCATE')
+      or has_table_privilege(papel,'identidade.agenda_importacao_inscricao','SELECT,INSERT,UPDATE,DELETE,TRUNCATE')
+      or has_function_privilege(papel,'identidade.agenda_importacao_piloto_interno(uuid,uuid,text,jsonb)','EXECUTE')
+      or has_function_privilege(papel,'identidade.agenda_importacao_identidade(uuid,uuid)','EXECUTE')
+      or (papel<>operador and (has_function_privilege(papel,inscrever,'EXECUTE') or has_function_privilege(papel,revogar,'EXECUTE')))
+      then raise exception 'AGENDA_FONTE_GRANTS'; end if;
+  end loop;
+  set local role ffcmapp_agenda_importacao_executor;
+  begin
+    perform identidade.agenda_importacao_inscrever_teste(u,concessao,origem,alvo,revisao);
+    raise exception 'AGENDA_FONTE_AUTOINSCRICAO';
+  exception when insufficient_privilege then null; end;
+  set local role ffcmapp_agenda_importacao_operador;
+  begin
+    perform identidade.agenda_importacao_inscrever_teste(u,concessao,null,alvo,revisao);
+    raise exception 'AGENDA_FONTE_SEM_ORIGEM';
+  exception when insufficient_privilege then null; end;
+  begin
+    perform identidade.agenda_importacao_inscrever_teste(outro,concessao,origem,alvo,revisao);
+    raise exception 'AGENDA_FONTE_TITULAR_DIVERGENTE';
+  exception when insufficient_privilege then null; end;
+  registro := identidade.agenda_importacao_inscrever_teste(u,concessao,origem,alvo,revisao);
+  begin
+    perform identidade.agenda_importacao_inscrever_teste(u,concessao,origem,alvo,revisao);
+    raise exception 'AGENDA_FONTE_DUPLICADA';
+  exception when unique_violation then null; end;
+  reset role;
+  if not exists (select 1 from identidade.agenda_importacao_inscricao i
+    where i.id=registro and usuario_id=u and concessao_id=concessao and subject='g-'||u::text
+      and i.origem=origem_teste.origem and alvo_ref=alvo and i.revisao=origem_teste.revisao)
+    then raise exception 'AGENDA_FONTE_IDENTIDADE'; end if;
+  dados := jsonb_build_object('origem',origem,'ref',alvo,'revisao',revisao,'inscricaoId',registro,
+    'exclusaoEspelho',true);
+  set local role ffcmapp_agenda_importacao_executor;
+  foreach comando in array array['evidencias','registrar','conectar','credencial','importar'] loop
+    begin
+      perform identidade.agenda_importacao_piloto(u,sid,comando,dados);
+      raise exception 'AGENDA_FONTE_ABRIU_SEM_EXCLUSAO';
+    exception when insufficient_privilege then
+      if sqlerrm <> 'AGENDA_IMPORTACAO_SEM_EXCLUSAO' then raise; end if;
+    end;
+  end loop;
+  begin
+    perform identidade.agenda_importacao_piloto(u,sid,'evidencias',dados-'origem');
+    raise exception 'AGENDA_FONTE_ORIGEM_AUSENTE';
+  exception when insufficient_privilege then
+    if sqlerrm <> 'AGENDA_IMPORTACAO_FONTE_RECUSADA' then raise; end if;
+  end;
+  begin
+    perform identidade.agenda_importacao_piloto(u,sid,'evidencias',dados || '{"revisao":"anterior"}');
+    raise exception 'AGENDA_FONTE_REVISAO_DIVERGENTE';
+  exception when insufficient_privilege then
+    if sqlerrm <> 'AGENDA_IMPORTACAO_FONTE_RECUSADA' then raise; end if;
+  end;
+  reset role;
+  begin
+    update auth.identities set identity_data=identity_data || '{"email_verified":false}'::jsonb
+      where user_id=u and provider='google';
+    set local role ffcmapp_agenda_importacao_executor;
+    perform identidade.agenda_importacao_piloto(u,sid,'evidencias',dados);
+    raise exception 'AGENDA_FONTE_IDENTIDADE_NAO_REVALIDADA';
+  exception when insufficient_privilege then
+    if sqlerrm <> 'AGENDA_IMPORTACAO_IDENTIDADE_RECUSADA' then raise; end if;
+  end;
+  begin
+    update identidade.sessao set revogada_em=clock_timestamp(),
+      revogada_por_usuario_id='7f000000-0000-4000-8000-00000000000a',motivo_revogacao_cifrado=pg_temp.tf_env()
+      where session_id=sid;
+    set local role ffcmapp_agenda_importacao_executor;
+    perform identidade.agenda_importacao_piloto(u,sid,'evidencias',dados);
+    raise exception 'AGENDA_FONTE_SESSAO';
+  exception when invalid_authorization_specification then null; end;
+  begin
+    update identidade.concessao_equipe set estado='revogada',revogada_em=clock_timestamp(),
+      revogada_por_usuario_id='7f000000-0000-4000-8000-00000000000a',motivo_revogacao_cifrado=pg_temp.tf_env()
+      where id=concessao;
+    set local role ffcmapp_agenda_importacao_executor;
+    perform identidade.agenda_importacao_piloto(u,sid,'evidencias',dados);
+    raise exception 'AGENDA_FONTE_CONCESSAO';
+  exception when invalid_authorization_specification then null; end;
+  set local role ffcmapp_agenda_importacao_operador;
+  begin
+    perform identidade.agenda_importacao_revogar_teste(registro,'motivo-livre-nao-permitido');
+    raise exception 'AGENDA_FONTE_MOTIVO_LIVRE';
+  exception when insufficient_privilege then null; end;
+  perform identidade.agenda_importacao_revogar_teste(registro,'encerramento');
+  begin
+    perform identidade.agenda_importacao_revogar_teste(registro,'interrupcao');
+    raise exception 'AGENDA_FONTE_REVOGOU_DUAS_VEZES';
+  exception when insufficient_privilege then null; end;
+  set local role ffcmapp_agenda_importacao_executor;
+  begin
+    perform identidade.agenda_importacao_piloto(u,sid,'importar',dados);
+    raise exception 'AGENDA_FONTE_REABRIU';
+  exception when insufficient_privilege then
+    if sqlerrm <> 'AGENDA_IMPORTACAO_FONTE_RECUSADA' then raise; end if;
+  end;
+  -- A manutenção local segue acessível, sem devolver acesso à RPC original.
+  begin
+    perform identidade.agenda_importacao_piloto_interno(u,sid,'evidencias',dados);
+    raise exception 'AGENDA_FONTE_INTERNA_EXPOSTA';
+  exception when insufficient_privilege then null; end;
+  perform identidade.agenda_importacao_piloto(u,sid,'lista_local',
+    '{"inicio":"2026-12-11T00:00:00Z","fim":"2026-12-12T00:00:00Z"}');
+  reset role;
+  if (select count(*) from identidade.agenda_importacao_trilha t where inscricao_id=registro
+      and t.operador=session_user::regrole::oid and instante is not null
+      and (to_jsonb(t)-array['inscricao_id','acao','operador','instante','motivo'])='{}'::jsonb
+      and ((acao='inscrever' and motivo='prova_ficticia') or (acao='revogar' and motivo='encerramento'))) <> 2
+    or exists (select 1 from identidade.agenda_importacao_state where usuario_id=u)
+    or exists (select 1 from identidade.agenda_importacao_compromisso where usuario_id=u)
+    then raise exception 'AGENDA_FONTE_TRILHA'; end if;
+end $$;
+
 do $$
 declare
   p uuid; sp uuid; c uuid; sc uuid; adm uuid; sa uuid;
@@ -168,6 +305,18 @@ begin
   raise notice 'AGENDA_IMPORTACAO_TITULAR_ESTADO_REVOGACAO_OK';
 end $$;
 rollback;
+
+-- A reversão da fixture não concede EXECUTE, não conserva inscrição nem gera trilha órfã.
+do $$ begin
+  if exists (select 1 from identidade.agenda_importacao_inscricao where origem='https://agenda.example.test')
+    or exists (select 1 from identidade.agenda_importacao_trilha)
+    or has_function_privilege('ffcmapp_agenda_importacao_executor',
+      'identidade.agenda_importacao_comando(uuid,uuid,text,jsonb)','EXECUTE')
+    or has_function_privilege('ffcmapp_agenda_importacao_executor',
+      'identidade.agenda_importacao_piloto_interno(uuid,uuid,text,jsonb)','EXECUTE')
+    then raise exception 'AGENDA_FONTE_REVERSAO'; end if;
+  raise notice 'AGENDA_IMPORTACAO_FONTE_ADMINISTRADA_FECHADA_OK';
+end $$;
 
 -- Duas transações de aceite confirmadas com a mesma referência devem gerar uma única linha.
 create extension if not exists dblink with schema extensions;

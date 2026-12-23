@@ -17,4 +17,6 @@
 - [ ] 1.12 Antes de implementar a proposta hospedada do item 62, revisar o desenho, a fonte de identidade, a exclusão do espelho e a auditoria. Manter o alvo fechado até decisão explícita.
   - [x] 1.12.1 Provar a decisão hospedada isolada com alvo, proxy e evidências sintéticas, inclusive versões incompatíveis e perda da exclusão do espelho. Sem composição hospedada ou escrita remota.
   - [ ] 1.12.2 Revisar com o responsável pela seleção institucional a fonte durável de exclusão. Sem garantia inclusive na retomada, impedir a composição e manter as limpezas.
+  - [x] 1.12.3 Preparar a fonte transacional restrita e as contraprovas de administração, identidade e recusa sem exclusão. Manter a entrada hospedada fora da rota e a aplicação da migration pendente.
+  - [ ] 1.12.4 Revisar os grants, a troca de OID e os locks e executar no clone a prova administrativa e a regressão local. Exigir as seis marcas SQL e o ensaio sobre a referência.
 - [ ] 1.13 Somente com liberação própria, validar o corte incremental e M2 em clone e submeter os artefatos, pré-condições e autorizações da janela descrita no desenho. A indicação do ambiente não autoriza publicação.

@@ -6,6 +6,7 @@ cd "$projeto"
 maxima=$(cat supabase/referencia/producao/versao-maxima.txt)
 # supabase/migrations/20261222100000_agenda_google_importacao.sql
 # supabase/migrations/20261223130000_agenda_importacao_piloto.sql
+# supabase/migrations/20261223203000_agenda_importacao_administrada.sql
 # shellcheck disable=SC2046
 set -- $(ls supabase/migrations/*.sql | awk -F/ -v m="$maxima" 'substr($NF,1,14) > m') \
   supabase/tests/agenda_importacao_producao.sql
@@ -18,3 +19,4 @@ printf '%s\n' "$saida" | grep -q AGENDA_IMPORTACAO_CONCORRENCIA_OK
 printf '%s\n' "$saida" | grep -q AGENDA_IMPORTACAO_AUTH_NO_ACEITE_OK
 printf '%s\n' "$saida" | grep -q AGENDA_IMPORTACAO_INSCRICAO_UNICA_E_REVOGACAO_OK
 printf '%s\n' "$saida" | grep -q AGENDA_IMPORTACAO_REVOGACAO_CONCORRENTE_OK
+printf '%s\n' "$saida" | grep -q AGENDA_IMPORTACAO_FONTE_ADMINISTRADA_FECHADA_OK
