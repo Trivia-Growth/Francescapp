@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { type Relacao, relacaoSchema } from '../packages/contracts/src/circulo-familiar.js';
 import { type ClienteFFCM, exigeNovoAcesso, FalhaApi } from './api.js';
 import { Botao } from './componentes/ui/botao.js';
@@ -16,43 +16,55 @@ type Props = {
 };
 export function CirculoFamiliar({ pacienteId, servico, equipe = false, aoPerderAcesso }: Props) {
   const [itens, definirItens] = useState<Item[]>([]);
+  const [cursor, definirCursor] = useState<string | null>(null);
   const [fase, definirFase] = useState<
-    'lendo' | 'pronto' | 'ausente' | 'falha' | 'salvando' | 'salvo'
+    'lendo' | 'mais' | 'pronto' | 'ausente' | 'falha' | 'salvando' | 'salvo'
   >('lendo');
   const [erro, definirErro] = useState('');
   const [tentativa, repetir] = useState(0);
   const controle = useRef<AbortController | null>(null);
   const nome = useRef<HTMLInputElement>(null);
 
+  const falhou = useCallback(
+    (falha: unknown) => {
+      if (exigeNovoAcesso(falha) || (falha instanceof FalhaApi && falha.status === 404)) {
+        definirItens([]);
+        definirCursor(null);
+        definirFase('ausente');
+        if (exigeNovoAcesso(falha)) aoPerderAcesso(falha);
+      } else definirFase('falha');
+    },
+    [aoPerderAcesso],
+  );
+  const consultar = useCallback(
+    async (sinal: AbortSignal, depois?: string) => {
+      definirFase(depois ? 'mais' : 'lendo');
+      try {
+        const dados = await (equipe
+          ? servico.consultarCirculoEquipe(pacienteId, sinal, depois)
+          : servico.consultarCirculo(pacienteId, sinal, depois));
+        if (sinal.aborted) return;
+        definirItens((anteriores) => (depois ? [...anteriores, ...dados.itens] : dados.itens));
+        definirCursor(dados.proximo_cursor);
+        definirFase('pronto');
+      } catch (falha) {
+        if (!sinal.aborted) falhou(falha);
+      }
+    },
+    [equipe, servico, pacienteId, falhou],
+  );
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: tentativa solicita outra consulta.
   useEffect(() => {
     const pedido = new AbortController();
     controle.current = pedido;
-    definirFase('lendo');
-    const consulta = equipe
-      ? servico.consultarCirculoEquipe(pacienteId, pedido.signal)
-      : servico.consultarCirculo(pacienteId, pedido.signal);
-    consulta.then(
-      (dados) => {
-        if (pedido.signal.aborted) return;
-        definirItens(dados);
-        definirFase('pronto');
-      },
-      (falha) => {
-        if (pedido.signal.aborted) return;
-        if (exigeNovoAcesso(falha) || (falha instanceof FalhaApi && falha.status === 404)) {
-          definirItens([]);
-          definirFase('ausente');
-          if (exigeNovoAcesso(falha)) aoPerderAcesso(falha);
-        } else definirFase('falha');
-      },
-    );
+    void consultar(pedido.signal);
     return () => pedido.abort();
-  }, [pacienteId, servico, equipe, aoPerderAcesso, tentativa]);
+  }, [consultar, tentativa]);
 
   function enviar(form: HTMLFormElement) {
     const sinal = controle.current?.signal;
-    if (!sinal || sinal.aborted || fase === 'salvando') return;
+    if (!sinal || sinal.aborted || fase === 'salvando' || fase === 'mais') return;
     const entrada = relacaoSchema.safeParse(Object.fromEntries(new FormData(form)));
     if (!entrada.success) {
       definirErro('Informe um nome de até 200 caracteres.');
@@ -64,17 +76,14 @@ export function CirculoFamiliar({ pacienteId, servico, equipe = false, aoPerderA
     servico.registrarRelacao(pacienteId, entrada.data, sinal).then(
       (dados) => {
         if (sinal.aborted) return;
-        definirItens(dados);
+        definirItens(dados.itens);
+        definirCursor(dados.proximo_cursor);
         form.reset();
         definirFase('salvo');
       },
       (falha) => {
         if (sinal.aborted) return;
-        if (exigeNovoAcesso(falha) || (falha instanceof FalhaApi && falha.status === 404)) {
-          definirItens([]);
-          definirFase('ausente');
-          if (exigeNovoAcesso(falha)) aoPerderAcesso(falha);
-        } else definirFase('falha');
+        falhou(falha);
       },
     );
   }
@@ -115,6 +124,17 @@ export function CirculoFamiliar({ pacienteId, servico, equipe = false, aoPerderA
               ))}
             </ul>
           )}
+          {cursor ? (
+            <Botao
+              disabled={fase === 'mais' || fase === 'salvando'}
+              aoAtivar={() => {
+                const sinal = controle.current?.signal;
+                if (sinal && !sinal.aborted) void consultar(sinal, cursor);
+              }}
+            >
+              {fase === 'mais' ? 'Carregando relações…' : 'Ver relações anteriores'}
+            </Botao>
+          ) : null}
           {!equipe ? (
             <Formulario className="grid gap-sistema-3" aoEnviar={enviar}>
               <Campo
@@ -146,7 +166,12 @@ export function CirculoFamiliar({ pacienteId, servico, equipe = false, aoPerderA
                   </option>
                 ))}
               </SelecaoSimples>
-              <Botao tipo="submit" peso="principal" salvando={fase === 'salvando'}>
+              <Botao
+                tipo="submit"
+                disabled={fase === 'mais'}
+                peso="principal"
+                salvando={fase === 'salvando'}
+              >
                 Registrar relação
               </Botao>
               <output>{fase === 'salvo' ? 'Relação registrada.' : ''}</output>

@@ -9,6 +9,8 @@ import { lerJsonAte8KiB } from '../../../netlify/functions/_shared/ler-json-ate-
 
 import {
   caminhoCirculo,
+  tamanhoPaginaCirculo,
+  consultaCirculoSchema,
   caminhoCirculoEquipe,
   relacaoSchema,
   circuloSchema,
@@ -30,7 +32,7 @@ type Cifra = {
   decifrar: (valor: CampoCifrado, aad: Aad) => Promise<string>;
 };
 type Entrada =
-  | { acao: 'consultar' | 'equipe' }
+  | { acao: 'consultar' | 'equipe'; cursor?: string }
   | { acao: 'registrar'; id: string; conteudo: CampoCifrado };
 const retornoSchema = z
   .object({
@@ -38,16 +40,19 @@ const retornoSchema = z
     perfil: z.enum(['familia', 'administrador', 'profissional']),
     paciente_id: uuidSchema,
     vinculo_id: uuidSchema.nullable(),
-    itens: z.array(
-      z
-        .object({
-          id: uuidSchema,
-          autor_id: uuidSchema,
-          paciente_id: uuidSchema,
-          conteudo: campoCifradoSchema,
-        })
-        .strict(),
-    ),
+    tem_mais: z.boolean(),
+    itens: z
+      .array(
+        z
+          .object({
+            id: uuidSchema,
+            autor_id: uuidSchema,
+            paciente_id: uuidSchema,
+            conteudo: campoCifradoSchema,
+          })
+          .strict(),
+      )
+      .max(tamanhoPaginaCirculo),
   })
   .strict();
 const recusa = z.object({ erro: z.object({ codigo: z.enum(codigosErro) }).strict() }).strict();
@@ -63,6 +68,7 @@ export async function executarCirculo(
   relacao: Relacao | undefined,
   cifra: Cifra,
   executar: (entrada: Entrada) => Promise<unknown>,
+  cursor?: string,
 ) {
   const ator = usuario.id.toLowerCase();
   if (
@@ -79,7 +85,7 @@ export async function executarCirculo(
     campo: 'conteudo',
     formato: 1,
   });
-  let entrada: Entrada = { acao: equipe ? 'equipe' : 'consultar' };
+  let entrada: Entrada = { acao: equipe ? 'equipe' : 'consultar', ...(cursor ? { cursor } : {}) };
   if (relacao) {
     const id = crypto.randomUUID();
     entrada = {
@@ -100,6 +106,12 @@ export async function executarCirculo(
     dados.itens.some((i) => i.paciente_id !== pacienteId || (!equipe && i.autor_id !== ator))
   )
     throw new FalhaCirculo('sem_permissao');
+  const ultimo = dados.itens.at(-1);
+  if (
+    dados.tem_mais &&
+    (!ultimo || dados.itens.length !== tamanhoPaginaCirculo || ultimo.id === cursor)
+  )
+    throw new FalhaCirculo('servico_indisponivel');
   const itens = await Promise.all(
     dados.itens.map(async (i) => {
       const valor = relacaoSchema.parse(
@@ -108,7 +120,8 @@ export async function executarCirculo(
       return { ...valor, id: i.id, ...(equipe ? { autor_id: i.autor_id } : {}) };
     }),
   );
-  return equipe ? circuloEquipeSchema.parse(itens) : circuloSchema.parse(itens);
+  const pagina = { itens, proximo_cursor: dados.tem_mais ? ultimo?.id : null };
+  return equipe ? circuloEquipeSchema.parse(pagina) : circuloSchema.parse(pagina);
 }
 export function criarRotaCirculo(fonte: FonteDeConfiguracao) {
   let dependencias: ReturnType<typeof configurarDependenciasEdge> | undefined;
@@ -123,7 +136,14 @@ export function criarRotaCirculo(fonte: FonteDeConfiguracao) {
     const gravar = requisicao.method === 'POST';
     if ((equipe && gravar) || !rota || (!gravar && requisicao.method !== 'GET'))
       return erro('nao_encontrado');
-    if (url.search || url.hash) return erro('entrada_invalida');
+    const parametros = consultaCirculoSchema.safeParse(Object.fromEntries(url.searchParams));
+    if (
+      !parametros.success ||
+      url.hash ||
+      (gravar && url.search) ||
+      url.searchParams.getAll('cursor').length > 1
+    )
+      return erro('entrada_invalida');
     const caso = uuidSchema.safeParse(rota.parametros.paciente_id);
     const sessao = uuidSchema.safeParse(requisicao.headers.get('x-sessao'));
     if (!caso.success) return erro('entrada_invalida');
@@ -206,6 +226,7 @@ export function criarRotaCirculo(fonte: FonteDeConfiguracao) {
           if (resposta.error) throw new FalhaCirculo('servico_indisponivel');
           return resposta.data as unknown;
         },
+        parametros.data.cursor,
       );
       signal.throwIfAborted();
       return Response.json({ dados, request_id: requestId }, { headers: cabecalhosErroEdge });

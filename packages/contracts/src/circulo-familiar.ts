@@ -11,8 +11,20 @@ export const relacaoSchema = z
   })
   .strict();
 export type Relacao = z.output<typeof relacaoSchema>;
-export const circuloSchema = z.array(relacaoSchema.extend({ id: uuidSchema }));
-export const circuloEquipeSchema = z.array(circuloSchema.element.extend({ autor_id: uuidSchema }));
+// Mesmo tamanho da carteira. Mesmo com nomes de 200 unidades UTF-16 e escapes
+// JSON (até 6 bytes por unidade), a página fica abaixo de 40 KiB do 1 MiB do cliente.
+export const tamanhoPaginaCirculo = 25;
+export const consultaCirculoSchema = z.object({ cursor: uuidSchema.optional() }).strict();
+const itemSchema = relacaoSchema.extend({ id: uuidSchema });
+export const circuloSchema = z
+  .object({
+    itens: z.array(itemSchema).max(tamanhoPaginaCirculo),
+    proximo_cursor: uuidSchema.nullable(),
+  })
+  .strict();
+export const circuloEquipeSchema = circuloSchema.extend({
+  itens: z.array(itemSchema.extend({ autor_id: uuidSchema })).max(tamanhoPaginaCirculo),
+});
 export const aadCirculoSchema = z
   .object({
     tabela: z.literal('cadastro.circulo_familiar'),

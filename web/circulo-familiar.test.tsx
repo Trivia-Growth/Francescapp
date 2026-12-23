@@ -6,13 +6,16 @@ import { CirculoFamiliar } from './circulo-familiar.js';
 
 afterEach(cleanup);
 const caso = crypto.randomUUID();
-const item = { id: crypto.randomUUID(), nome: 'Escola Ipê', tipo: 'escola' } as const;
+const item = { id: crypto.randomUUID(), nome: 'Escola Ipê', tipo: 'escola' as const };
 const autor = crypto.randomUUID();
 function servicos() {
   return {
-    consultarCirculo: vi.fn(async () => [item]),
-    consultarCirculoEquipe: vi.fn(async () => [{ ...item, autor_id: autor }]),
-    registrarRelacao: vi.fn(async () => [item]),
+    consultarCirculo: vi.fn(async () => ({ itens: [item], proximo_cursor: null as string | null })),
+    consultarCirculoEquipe: vi.fn(async () => ({
+      itens: [{ ...item, autor_id: autor }],
+      proximo_cursor: null as string | null,
+    })),
+    registrarRelacao: vi.fn(async () => ({ itens: [item], proximo_cursor: null as string | null })),
   };
 }
 it('envia somente nome e tipo e remove a lista quando a gravação perde o acesso', async () => {
@@ -44,4 +47,42 @@ it('a Rede identifica a autora e não oferece edição', async () => {
   await screen.findByText(new RegExp(autor));
   expect(screen.queryByRole('textbox')).toBeNull();
   expect(servico.consultarCirculo).not.toHaveBeenCalled();
+});
+
+it.each([false, true])(
+  'conserva a página anterior e encerra a continuação (equipe=%s)',
+  async (equipe) => {
+    const servico = servicos();
+    const ler = equipe ? servico.consultarCirculoEquipe : servico.consultarCirculo;
+    ler.mockResolvedValueOnce({
+      itens: [{ ...item, id: crypto.randomUUID(), nome: 'Relação recente', autor_id: autor }],
+      proximo_cursor: item.id,
+    });
+    render(
+      <CirculoFamiliar
+        pacienteId={caso}
+        servico={servico}
+        equipe={equipe}
+        aoPerderAcesso={vi.fn()}
+      />,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Ver relações anteriores' }));
+    await screen.findByText(/Escola Ipê/);
+    expect(screen.getByText(/Relação recente/)).toBeTruthy();
+    expect(ler).toHaveBeenLastCalledWith(caso, expect.any(AbortSignal), item.id);
+    expect(screen.queryByRole('button', { name: 'Ver relações anteriores' })).toBeNull();
+  },
+);
+
+it('após perder a resposta da escrita, recupera a primeira página sem repetir a inclusão', async () => {
+  const servico = servicos();
+  servico.registrarRelacao.mockRejectedValueOnce(new FalhaApi('servico_indisponivel', 0));
+  render(<CirculoFamiliar pacienteId={caso} servico={servico} aoPerderAcesso={vi.fn()} />);
+  fireEvent.change(await screen.findByRole('textbox'), { target: { value: item.nome } });
+  fireEvent.change(screen.getByRole('combobox'), { target: { value: item.tipo } });
+  fireEvent.click(screen.getByRole('button', { name: 'Registrar relação' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Consultar novamente' }));
+  await screen.findByText(/Escola Ipê/);
+  expect(servico.consultarCirculo).toHaveBeenCalledTimes(2);
+  expect(servico.registrarRelacao).toHaveBeenCalledOnce();
 });

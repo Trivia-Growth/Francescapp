@@ -14,6 +14,7 @@ const cifra = criarCifraAutenticada({
   chaveHmac: crypto.getRandomValues(new Uint8Array(32)),
 });
 const resposta = {
+  tem_mais: false,
   ator: familia.id,
   perfil: familia.perfil,
   paciente_id: caso,
@@ -44,7 +45,7 @@ it.each(['escola', 'familiar', 'amigo'] as const)(
         return { ...resposta, itens };
       },
     );
-    expect(dados).toEqual([{ id: itens[0]?.id, nome: relacao.nome, tipo }]);
+    expect(dados.itens).toEqual([{ id: itens[0]?.id, nome: relacao.nome, tipo }]);
     expect(
       await executarCirculo(caso, familia, false, undefined, cifra, async () => ({
         ...resposta,
@@ -58,7 +59,7 @@ it.each(['escola', 'familiar', 'amigo'] as const)(
         perfil: equipe.perfil,
         itens,
       }));
-    expect(await consultar()).toEqual([{ ...dados[0], autor_id: familia.id }]);
+    expect((await consultar()).itens).toEqual([{ ...dados.itens[0], autor_id: familia.id }]);
     for (const item of itens) item.autor_id = crypto.randomUUID();
     await expect(consultar()).rejects.toThrow();
   },
@@ -140,3 +141,63 @@ it.each([
   );
   expect(resposta.status).toBe(422);
 });
+
+it.each([false, true])(
+  'limita a página antes de decifrar e permite continuar (equipe=%s)',
+  async (rede) => {
+    const usuario = rede ? equipe : familia;
+    const itens = await Promise.all(
+      Array.from({ length: 26 }, async () => {
+        const id = crypto.randomUUID();
+        const conteudo = await cifra.cifrar(
+          JSON.stringify({ ...relacao, nome: '界'.repeat(200) }),
+          {
+            tabela: 'cadastro.circulo_familiar',
+            paciente_id: caso,
+            registro_id: id,
+            autor_id: familia.id,
+            campo: 'conteudo',
+            formato: 1,
+          },
+        );
+        return { id, autor_id: familia.id, paciente_id: caso, conteudo };
+      }),
+    );
+    const retorno = {
+      ...resposta,
+      ator: usuario.id,
+      perfil: usuario.perfil,
+      itens,
+      tem_mais: true,
+    };
+    const decifrar = vi.fn(cifra.decifrar);
+    await expect(
+      executarCirculo(caso, usuario, rede, undefined, { ...cifra, decifrar }, async () => retorno),
+    ).rejects.toThrow();
+    expect(decifrar).not.toHaveBeenCalled();
+    const pagina = await executarCirculo(caso, usuario, rede, undefined, cifra, async () => ({
+      ...retorno,
+      itens: itens.slice(0, 25),
+    }));
+    expect(pagina.itens).toHaveLength(25);
+    expect(pagina.proximo_cursor).toBe(itens[24]?.id);
+    expect(
+      new TextEncoder().encode(JSON.stringify({ dados: pagina, request_id: crypto.randomUUID() }))
+        .length,
+    ).toBeLessThan(1_048_576);
+    const ultima = await executarCirculo(
+      caso,
+      usuario,
+      rede,
+      undefined,
+      cifra,
+      async (entrada) => {
+        expect(entrada).toEqual({ acao: rede ? 'equipe' : 'consultar', cursor: itens[24]?.id });
+        return { ...retorno, itens: itens.slice(25), tem_mais: false };
+      },
+      pagina.proximo_cursor ?? undefined,
+    );
+    expect(ultima.proximo_cursor).toBeNull();
+    expect(ultima.itens.map((i) => i.id)).toEqual([itens[25]?.id]);
+  },
+);

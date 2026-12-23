@@ -62,6 +62,7 @@ import {
 } from '../packages/contracts/src/tela-ficha.js';
 import {
   caminhoCirculo,
+  consultaCirculoSchema,
   caminhoCirculoEquipe,
   circuloSchema,
   circuloEquipeSchema,
@@ -849,7 +850,7 @@ const rotas = {
   consultarCirculo: {
     metodo: 'GET',
     caminho: caminhoCirculo,
-    entrada: z.object({}).strict(),
+    entrada: consultaCirculoSchema,
     saida: circuloSchema,
   },
   registrarRelacao: {
@@ -861,7 +862,7 @@ const rotas = {
   consultarCirculoEquipe: {
     metodo: 'GET',
     caminho: caminhoCirculoEquipe,
-    entrada: z.object({}).strict(),
+    entrada: consultaCirculoSchema,
     saida: circuloEquipeSchema,
   },
   consultarRedeFamilia: {
@@ -2348,14 +2349,18 @@ export class ClienteFFCM {
     );
   }
 
-  consultarCirculo(pacienteId: string, sinal: AbortSignal) {
-    return this.#enviar('consultarCirculo', {}, { protegido: true, pacienteId, sinal });
+  consultarCirculo(pacienteId: string, sinal: AbortSignal, cursor?: string) {
+    return this.#enviar('consultarCirculo', { cursor }, { protegido: true, pacienteId, sinal });
   }
   registrarRelacao(pacienteId: string, entrada: Relacao, sinal: AbortSignal) {
     return this.#enviar('registrarRelacao', entrada, { protegido: true, pacienteId, sinal });
   }
-  consultarCirculoEquipe(pacienteId: string, sinal: AbortSignal) {
-    return this.#enviar('consultarCirculoEquipe', {}, { protegido: true, pacienteId, sinal });
+  consultarCirculoEquipe(pacienteId: string, sinal: AbortSignal, cursor?: string) {
+    return this.#enviar(
+      'consultarCirculoEquipe',
+      { cursor },
+      { protegido: true, pacienteId, sinal },
+    );
   }
   consultarRedeFamilia(pacienteId: string, sinal: AbortSignal) {
     return this.#enviar('consultarRedeFamilia', {}, { protegido: true, pacienteId, sinal });

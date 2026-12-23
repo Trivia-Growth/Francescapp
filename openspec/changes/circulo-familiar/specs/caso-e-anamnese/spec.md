@@ -19,3 +19,11 @@ Evolução de FR-002 (Inicial), preservando FR-124 (Evolução). O Portal SHALL 
 #### Scenario: Rejeitar campos indevidos
 - **WHEN** chegam nome vazio, tipo desconhecido ou campos adicionais
 - **THEN** nada é gravado
+
+#### Scenario: Rever o histórico completo
+- **WHEN** a conta familiar ou a equipe tem mais de uma página de relações visíveis
+- **THEN** a tela oferece continuação em ordem estável até o fim, sempre na audiência autorizada e sem repetir a inclusão após resposta perdida
+
+#### Scenario: Revogação concorrente
+- **WHEN** inclusão e revogação concorrem pelo mesmo caso e vínculo
+- **THEN** a inclusão termina antes da revogação ou é recusada após ela, sem gravar depois da revogação confirmada
