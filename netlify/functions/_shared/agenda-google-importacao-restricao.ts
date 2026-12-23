@@ -5,7 +5,7 @@ import { lerPilotoImportacaoAgenda } from './agenda-google-importacao-piloto.ts'
 const subject = z.string().min(1).max(255).regex(/^\S+$/);
 const geracao = z.string().regex(/^[1-9]\d*$/);
 const vinculo = { usuarioId: z.uuid(), concessaoId: z.uuid() };
-const evidencias = z.strictObject({
+export const evidenciasImportacao = z.strictObject({
   inscricao: z.strictObject({
     ...vinculo,
     inscricaoId: z.uuid(),
@@ -24,7 +24,7 @@ const evidencias = z.strictObject({
 });
 
 const contexto = { usuarioId: z.uuid(), sessaoId: z.uuid(), inscricaoId: z.uuid() };
-const pedido = z.discriminatedUnion('etapa', [
+export const etapaImportacao = z.discriminatedUnion('etapa', [
   z.strictObject({ ...contexto, etapa: z.literal('inicio') }),
   z.strictObject({ ...contexto, etapa: z.literal('listar'), geracao: geracao.nullable() }),
   z.strictObject({ ...contexto, etapa: z.literal('retorno'), subjectVerificado: subject }),
@@ -38,7 +38,7 @@ const pedido = z.discriminatedUnion('etapa', [
  */
 export async function autorizarPilotoLocal(
   fonte: FonteDeConfiguracao,
-  operacao: z.infer<typeof pedido>,
+  operacao: z.infer<typeof etapaImportacao>,
   lerEvidencias: () => Promise<unknown>,
 ): Promise<boolean> {
   try {
@@ -47,33 +47,41 @@ export async function autorizarPilotoLocal(
     const alvo = lerPilotoImportacaoAgenda(fonte, origem);
     if (alvo.estado !== 'configurado' || !alvo.local) return false;
 
-    const ponto = pedido.parse(operacao);
-    const { inscricao, sessao, conta } = evidencias.parse(await lerEvidencias());
-    if (
-      inscricao.origem !== origem ||
-      inscricao.inscricaoId !== ponto.inscricaoId ||
-      inscricao.usuarioId !== ponto.usuarioId ||
-      sessao.usuarioId !== ponto.usuarioId ||
-      sessao.sessaoId !== ponto.sessaoId ||
-      sessao.concessaoId !== inscricao.concessaoId ||
-      (conta !== null && conta.subject !== inscricao.subject)
-    )
-      return false;
-
-    switch (ponto.etapa) {
-      case 'inicio':
-        return true;
-      case 'listar':
-        return (conta?.geracao ?? null) === ponto.geracao;
-      case 'retorno':
-        return ponto.subjectVerificado === inscricao.subject;
-      case 'previa':
-      case 'conferir':
-      case 'aceitar':
-        return conta !== null && conta.geracao === ponto.geracao;
-    }
+    const ponto = etapaImportacao.parse(operacao);
+    return conferirTitular(origem, ponto, evidenciasImportacao.parse(await lerEvidencias()));
   } catch {
     return false;
+  }
+}
+
+export function conferirTitular(
+  origem: string,
+  ponto: z.infer<typeof etapaImportacao>,
+  dados: z.infer<typeof evidenciasImportacao>,
+): boolean {
+  const { inscricao, sessao, conta } = dados;
+  if (
+    inscricao.origem !== origem ||
+    inscricao.inscricaoId !== ponto.inscricaoId ||
+    inscricao.usuarioId !== ponto.usuarioId ||
+    sessao.usuarioId !== ponto.usuarioId ||
+    sessao.sessaoId !== ponto.sessaoId ||
+    sessao.concessaoId !== inscricao.concessaoId ||
+    (conta !== null && conta.subject !== inscricao.subject)
+  )
+    return false;
+
+  switch (ponto.etapa) {
+    case 'inicio':
+      return true;
+    case 'listar':
+      return (conta?.geracao ?? null) === ponto.geracao;
+    case 'retorno':
+      return ponto.subjectVerificado === inscricao.subject;
+    case 'previa':
+    case 'conferir':
+    case 'aceitar':
+      return conta !== null && conta.geracao === ponto.geracao;
   }
 }
 
@@ -90,7 +98,7 @@ export async function conferirInscricao(
   ler: () => Promise<unknown>,
   anterior?: string,
 ): Promise<string | null> {
-  const lido = evidencias.safeParse(await ler());
+  const lido = evidenciasImportacao.safeParse(await ler());
   if (!lido.success) return null;
   const { inscricao, conta } = lido.data;
   const contexto = {
@@ -98,7 +106,7 @@ export async function conferirInscricao(
     sessaoId: titular.sessaoId,
     inscricaoId: anterior ?? inscricao.inscricaoId,
   };
-  const ponto = pedido.safeParse({
+  const ponto = etapaImportacao.safeParse({
     ...contexto,
     ...operacao,
     ...(operacao.etapa === 'previa' || operacao.etapa === 'aceitar' || operacao.etapa === 'conferir'

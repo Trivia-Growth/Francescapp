@@ -2,6 +2,16 @@
 
 ## Retomada pelo item 62
 
+### 23/12/2026 — 1.12.1, política hospedada isolada
+
+Merge local `566c61c0` de `d3ed5e98` sobre `79d8dbd5`, sem conflitos. O #380 mudou somente comentário em .env.example, web/index.html, web/main.ts, web/public/convite-familiar/tela.js e web/entrada-familiar-visivel.test.ts. Nenhuma mudança de SQL, lock, Edge ou roteiro da Agenda nesse merge. O build e a evidência Chromium anteriores são históricos.
+
+`autorizarImportacaoHospedada` está fora da composição publicada. Somente a fixture injeta alvo, destino e leitura administrativa. Sem esses dados ou sem o opt-in próprio, a decisão é negativa. A rota continua local. Extraída a conferência comum de titular e acrescentada à primitiva compartilhada de assinatura a opção de exigir só prefixo. Chamadores existentes mantêm a compatibilidade. Nenhuma migration, alteração do espelho, flag instalada ou acesso externo. A reserva `20261223193000` do item 118 permanece livre desta frente.
+
+Sob com-vez-js.sh, Vitest focal de agenda-google-importacao, restricao, hospedada e assinatura-proxy passou 88/88. Depois do reforço da URL bruta e primeiro acesso, apenas hospedada foi reexecutado, 9/9. TypeScript estrito focal e Deno check --cached-only --frozen da função e do módulo passaram. A trilha de inscrição e revogação existe apenas em memória no teste. As negativas de versões usam entradas simuladas. Nenhum novo ensaio de banco, Edge conectado, build ou navegador.
+
+Bloqueador 1.12.2 — não há fonte de exclusão durável no espelho. Aprovar antes a política para o titular fictício e verificar a compatibilidade do destino bruto recebido pela Edge. A seguir, revisar integração da fonte de identidade, concessão, auditoria e isolamento no banco e no servidor, com provas conectadas e revisão independente. A decisão isolada não autoriza publicação.
+
 ### 23/12/2026 — bancada aprovada no recorte exercitado, alvo hospedado fechado
 
 Produto de `11a288ca` sobre `19e58c55` preservado em `2d786f6d` (somente quatro arquivos de prova). Node 22.23.5 e Deno 2.9.8. Recibos locais conferidos, sem repetição nesta preparação.

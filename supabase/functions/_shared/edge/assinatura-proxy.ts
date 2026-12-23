@@ -101,7 +101,7 @@ function lerJson(parte: string): Record<string, unknown> | null {
 export async function conferirAssinaturaProxy(
   request: Request,
   fonte: FonteDeConfiguracao,
-  regra: Readonly<{ funcao: string; padrao: string; origem: string }>,
+  regra: Readonly<{ funcao: string; padrao: string; origem: string; somentePrefixo?: true }>,
   agora: number = Date.now(),
 ): Promise<ResultadoAssinatura> {
   const mestre = fonte[variavelAssinaturaProxy];
@@ -135,8 +135,9 @@ export async function conferirAssinaturaProxy(
     // vale fora da função e do prefixo do padrão que a Edge casou pela URL.
     const segredos = [
       () => derivarSegredoDoPrefixo(mestre, regra.funcao, prefixoDaAssinatura(regra.padrao)),
-      () => derivarSegredoDaRegra(mestre, regra.funcao, regra.padrao),
     ];
+    if (!regra.somentePrefixo)
+      segredos.push(() => derivarSegredoDaRegra(mestre, regra.funcao, regra.padrao));
     for (const segredo of segredos) {
       const chave = await crypto.subtle.importKey(
         'raw',

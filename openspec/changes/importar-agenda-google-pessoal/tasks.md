@@ -15,4 +15,6 @@
   - [ ] 1.11.2 Em janela autorizada, provar no PostgreSQL descartável as duas ordens de M1, grants, RLS e a cadeia restaurada. Confirmar que a original segue fechada e a manutenção privada continua disponível.
   - [ ] 1.11.3 Em repasses distintos, provar Edge/PG e Chromium HTTPS com dublê. Verificar perda de sessão no callback, troca de titular sem oferta e recuperação com inscrição revogada. Registrar resultados e submeter o delta a nova leitura antes de propor publicação.
 - [ ] 1.12 Antes de implementar a proposta hospedada do item 62, revisar o desenho, a fonte de identidade, a exclusão do espelho e a auditoria. Manter o alvo fechado até decisão explícita.
+  - [x] 1.12.1 Provar a decisão hospedada isolada com alvo, proxy e evidências sintéticas, inclusive versões incompatíveis e perda da exclusão do espelho. Sem composição hospedada ou escrita remota.
+  - [ ] 1.12.2 Revisar com o responsável pela seleção institucional a fonte durável de exclusão. Sem garantia inclusive na retomada, impedir a composição e manter as limpezas.
 - [ ] 1.13 Somente com liberação própria, validar o corte incremental e M2 em clone e submeter os artefatos, pré-condições e autorizações da janela descrita no desenho. A indicação do ambiente não autoriza publicação.
