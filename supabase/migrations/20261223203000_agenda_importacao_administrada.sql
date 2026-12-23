@@ -53,6 +53,11 @@ returns text language plpgsql set search_path = '' as $$
 declare anterior text := current_setting('request.jwt.claims',true); sujeito text;
 begin
   perform set_config('request.jwt.claims',jsonb_build_object('sub',p_usuario)::text,true);
+  -- Aguardar a concessão antes de obter o snapshot de Auth e domínio.
+  -- Estas fontes externas ainda podem mudar depois da leitura.
+  perform 1 from identidade.concessao_equipe c join public.usuario u on u.id=c.usuario_id
+    where c.id=p_concessao and u.id=p_usuario for share of c,u;
+  if not found then raise no_data_found; end if;
   select c.subject_google into strict sujeito
     from identidade.concessao_equipe c join public.usuario u on u.id = c.usuario_id
     join auth_privado.identidades() i on i.user_id = u.id and i.provider = 'google'
@@ -63,8 +68,7 @@ begin
     where (select count(*) from auth_privado.identidades() j where j.user_id=p_usuario and j.provider='google')=1
       and c.id = p_concessao and u.id = p_usuario and c.estado = 'vinculada'
       and c.metodo = 'google_workspace' and u.ativo and u.perfil = 'profissional' and c.perfil = u.perfil
-      and not exists (select 1 from identidade.acesso_gerenciado a where a.usuario_id = u.id and a.estado = 'revogado')
-    for share of c,u;
+      and not exists (select 1 from identidade.acesso_gerenciado a where a.usuario_id = u.id and a.estado = 'revogado');
   perform set_config('request.jwt.claims',coalesce(anterior,''),true);
   return sujeito;
 exception when no_data_found or too_many_rows then
@@ -129,18 +133,29 @@ declare
   exclusao jsonb;
   vinculo jsonb;
 begin
-  if p_acao in ('listar','lista_local','retirar','desconectar')
-    or p_dados->>'origem' ~ '^https://(localhost|127[.]0[.]0[.]1):554(27|47|67|87)$' then
+  -- O comando legado recebe somente as revisões do evento e do item local.
+  -- Manter também os payloads de manutenção sem objeto JSON.
+  if p_acao in ('listar','lista_local','retirar','desconectar') then
     return identidade.agenda_importacao_piloto_interno(p_usuario,p_sessao,p_acao,p_dados);
+  end if;
+  if p_dados->>'origem' ~ '^https://(localhost|127[.]0[.]0[.]1):554(27|47|67|87)$' then
+    return identidade.agenda_importacao_piloto_interno(p_usuario,p_sessao,p_acao,p_dados - 'revisaoDeploy');
   end if;
   -- A interna trava sessão, usuário, concessão e inscrição até o fim desta transação.
   titular := identidade.agenda_importacao_piloto_interno(p_usuario,p_sessao,'evidencias',p_dados);
   select * into i from identidade.agenda_importacao_inscricao
     where id=(titular #>> '{inscricao,inscricaoId}')::uuid and revogada_em is null and alvo_ref is not null
-      and alvo_ref=p_dados->>'ref' and revisao=p_dados->>'revisao' and origem=p_dados->>'origem'
+      and alvo_ref=p_dados->>'ref' and jsonb_typeof(p_dados->'revisaoDeploy')='string'
+      and revisao=p_dados->>'revisaoDeploy' and origem=p_dados->>'origem'
       and usuario_id=p_usuario for share;
   if not found then
     raise exception using errcode='42501', message='AGENDA_IMPORTACAO_FONTE_RECUSADA';
+  end if;
+  if (p_acao in ('importar','atualizar') and (jsonb_typeof(p_dados->'revisao') is distinct from 'string'
+      or length(p_dados->>'revisao') not between 1 and 256))
+    or (p_acao='atualizar' and (jsonb_typeof(p_dados->'revisaoLocal') is distinct from 'string'
+      or length(p_dados->>'revisaoLocal') not between 1 and 256)) then
+    raise exception using errcode='42501', message='AGENDA_IMPORTACAO_REVISAO_RECUSADA';
   end if;
   -- A dedicação é atestada pelo operador na inscrição, não inferida da aparência da conta.
   if not exists (select 1 from identidade.agenda_importacao_trilha t
@@ -161,11 +176,11 @@ begin
     raise exception using errcode='42501', message='AGENDA_IMPORTACAO_SEM_EXCLUSAO';
   end if;
   if p_acao='evidencias' then
-    return jsonb_build_object('ref',i.alvo_ref,'revisao',i.revisao,'rpc','agenda_importacao_piloto',
+    return jsonb_build_object('ref',i.alvo_ref,'revisaoDeploy',i.revisao,'rpc','agenda_importacao_piloto',
       'originalExecutavel',false,'inscricoesAtivas',1,'titular',titular,'exclusaoEspelho',exclusao,
       'identidadeDedicada',vinculo || jsonb_build_object('subjectVerificado',i.subject,'exclusivaParaTeste',true));
   end if;
-  return identidade.agenda_importacao_piloto_interno(p_usuario,p_sessao,p_acao,p_dados);
+  return identidade.agenda_importacao_piloto_interno(p_usuario,p_sessao,p_acao,p_dados - 'revisaoDeploy');
 end $$;
 revoke all on function identidade.agenda_importacao_piloto(uuid,uuid,text,jsonb)
   from public,anon,authenticated,service_role,ffcmapp_agenda_importacao_operador;

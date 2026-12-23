@@ -13,12 +13,22 @@ const alvoSchema = z.strictObject({
   origem: z.string().regex(/^https:\/\/(?:[a-z0-9-]+\.)+[a-z]{2,63}$/),
   ref: z.string().regex(/^[a-z]{20}$/),
   hostPooler: z.string().regex(/^[a-z0-9-]+\.pooler\.supabase\.com$/),
-  revisao: z.string().trim().min(1),
+  revisaoDeploy: z.string().regex(/^[A-Za-z0-9_-]{1,160}$/),
 });
+// Projeção do contrato da futura composição. Não autoriza nem despacha comandos.
+export function revisoesEscritaHospedada(deploy: string) {
+  const revisaoDeploy = z.literal(alvoSchema.shape.revisaoDeploy.parse(deploy));
+  const revisao = z.string().min(1).max(256);
+  return z.discriminatedUnion('acao', [
+    z.strictObject({ acao: z.literal('importar'), revisaoDeploy, revisao }),
+    z.strictObject({ acao: z.literal('atualizar'), revisaoDeploy, revisao, revisaoLocal: revisao }),
+  ]);
+}
+
 const vinculo = { usuarioId: z.uuid(), concessaoId: z.uuid(), inscricaoId: z.uuid() };
 const prova = z.strictObject({
   ref: alvoSchema.shape.ref,
-  revisao: alvoSchema.shape.revisao,
+  revisaoDeploy: alvoSchema.shape.revisaoDeploy,
   rpc: z.literal('agenda_importacao_piloto'),
   originalExecutavel: z.literal(false),
   inscricoesAtivas: z.literal(1),
@@ -55,7 +65,7 @@ export async function autorizarImportacaoHospedada(
 ): Promise<boolean> {
   if (!administrada || fonte.FFCM_AGENDA_IMPORTACAO_HOSPEDADA !== 'true') return false;
   try {
-    const { origem, ref, hostPooler, revisao } = alvoSchema.parse(administrada.alvo);
+    const { origem, ref, hostPooler, revisaoDeploy } = alvoSchema.parse(administrada.alvo);
     if (origem.endsWith('.localhost') || origem.includes('--')) return false;
     const api = `https://${ref}.supabase.co`;
     const d8 = administrada.destinoEfetivo;
@@ -64,7 +74,7 @@ export async function autorizarImportacaoHospedada(
       fonte.FFCM_APP_ORIGIN !== origem ||
       fonte.SUPABASE_URL !== api ||
       fonte.FFCM_SUPABASE_URL !== api ||
-      fonte.DENO_DEPLOYMENT_ID !== revisao ||
+      fonte.DENO_DEPLOYMENT_ID !== revisaoDeploy ||
       fonte.FFCM_PILHA_SLOT ||
       fonte.FFCM_INTEGRACOES_STUB_URL ||
       fonte.FFCM_INTEGRACOES_REAIS_LOCAL ||
@@ -113,7 +123,7 @@ export async function autorizarImportacaoHospedada(
     const { inscricao } = atual.titular;
     return (
       atual.ref === ref &&
-      atual.revisao === revisao &&
+      atual.revisaoDeploy === revisaoDeploy &&
       [atual.identidadeDedicada, atual.exclusaoEspelho].every(
         (registro) =>
           registro.inscricaoId === inscricao.inscricaoId &&

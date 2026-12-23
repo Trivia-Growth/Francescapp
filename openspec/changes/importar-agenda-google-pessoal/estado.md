@@ -2,7 +2,15 @@
 
 ## Retomada pelo item 62
 
-### 23/12/2026 — 1.12.3, fonte administrativa local preparada
+### 23/12/2026 — 1.12.4, correção e matriz preparadas
+
+Em `91853fb5` o seletor passou 1/1, base automática com 99 migrations, 51 provas e seis marcas, exit 0. Essa evidência antecede a correção na migration local ainda inédita `20261223203000`. Versões anteriores preservadas. A revisão independente apontou a colisão entre implantação e evento. O contrato agora exige `revisaoDeploy` separada, sem fallback. A oferta hospedada segue fechada e sem fonte de exclusão.
+
+Com Node 22.23.5 e Deno 2.9.8, sob com-vez-js.sh, passaram Biome focal, Vitest dos três arquivos da importação (83/83), tsc estrito focal, deno check --cached-only --frozen da Edge agenda-google e contrato hospedado e verificar:migrations (357 versões). OpenSpec estrito válido. Os focais comprovam a projeção das revisões com dados fictícios. Não executamos SQL, Edge/PG ou navegador nesta revisão.
+
+Próximo passo após leitura independente e nova janela — `FFCM_BANCO_PARALELO=1 pnpm run verificar:banco`, seletor exclusivo da Agenda. Exigir dez marcas no seletor, nove na base automática (corte do OID apenas no seletor), persistência de v1 e v2 via loopback, negativa hospedada e os três conflitos observáveis do desenho 1.12.4. Seguem pendentes mudanças de Auth/domínio após o snapshot, filiações reais dos pools, exclusão durável e recuperação por avanço. Não ampliar grants nem abrir o alvo.
+
+### 23/12/2026 — 1.12.3, histórico da preparação
 
 Base `cdc88f9b`. Reservada `20261223203000_agenda_importacao_administrada.sql` após conferir as branches locais dos itens 117 e 118. Migrations anteriores intactas. Contrato e limites no desenho 1.12.3. O caminho hospedado permanece desligado e sem composição. A fonte privada de exclusão devolve NULL. Não há mudança no espelho, Vault ou login D8.
 

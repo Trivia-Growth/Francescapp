@@ -4,13 +4,16 @@ import {
   fonteComSegredoProxy,
   origemFicticia,
 } from '../../../supabase/functions/_shared/edge/assinatura-proxy.teste-apoio.ts';
-import { autorizarImportacaoHospedada } from './agenda-google-importacao-hospedada.ts';
+import {
+  autorizarImportacaoHospedada,
+  revisoesEscritaHospedada,
+} from './agenda-google-importacao-hospedada.ts';
 
 const origem = origemFicticia;
 const ref = 'z'.repeat(20);
-const revisao = 'revisao-ficticia-restrita';
+const revisaoDeploy = 'revisao-ficticia-restrita';
 const hostPooler = 'teste.pooler.supabase.com';
-const alvo = { origem, ref, revisao, hostPooler };
+const alvo = { origem, ref, revisaoDeploy, hostPooler };
 const destinoEfetivo = {
   host: hostPooler,
   port: 6543,
@@ -20,7 +23,7 @@ const destinoEfetivo = {
 const fonte = {
   ...fonteComSegredoProxy,
   FFCM_AGENDA_IMPORTACAO_HOSPEDADA: 'true',
-  DENO_DEPLOYMENT_ID: revisao,
+  DENO_DEPLOYMENT_ID: revisaoDeploy,
   SUPABASE_URL: `https://${ref}.supabase.co`,
   FFCM_SUPABASE_URL: `https://${ref}.supabase.co`,
   FFCM_VAULT_DB_HOST: hostPooler,
@@ -57,7 +60,7 @@ const exclusaoEspelho = {
 const identidadeDedicada = { ...vinculo, subjectVerificado: subject, exclusivaParaTeste: true };
 const registro = {
   ref,
-  revisao,
+  revisaoDeploy,
   originalExecutavel: false,
   rpc: 'agenda_importacao_piloto',
   inscricoesAtivas: 1,
@@ -159,7 +162,8 @@ it.each([
     { ...registro, inscricoesAtivas: 2 },
     { ...registro, originalExecutavel: true },
     { ...registro, rpc: 'agenda_importacao_comando' },
-    { ...registro, revisao: 'anterior' },
+    { ...registro, revisaoDeploy: 'anterior' },
+    { ...registro, revisaoDeploy: undefined, revisao: revisaoDeploy },
     { ...registro, ref: 'outro' },
     { ...registro, exclusaoEspelho: null },
     ...['selecao', 'fila', 'gatilhos', 'cron', 'retomada'].map((campo) => ({
@@ -240,4 +244,18 @@ it('a primeira conexão depende de identidade prévia, sem autorizar Calendar ou
   expect(await autorizarImportacaoHospedada(fonte, req, inicio, servidor)).toBe(false);
   ler.mockRejectedValueOnce(new Error('Fonte indisponível'));
   expect(await autorizarImportacaoHospedada(fonte, req, inicio, servidor)).toBe(false);
+});
+
+it('separa a revisão do destino das versões originais na criação e atualização', () => {
+  for (const evento of [
+    { acao: 'importar', revisao: 'v1' },
+    { acao: 'atualizar', revisaoLocal: 'v1', revisao: 'v2' },
+  ]) {
+    const contrato = revisoesEscritaHospedada(revisaoDeploy);
+    const dados = { ...evento, revisaoDeploy };
+    expect(contrato.parse(dados)).toEqual(dados);
+    expect(contrato.safeParse({ ...evento, revisao: revisaoDeploy }).success).toBe(false);
+    expect(contrato.safeParse({ ...dados, revisaoDeploy: 'anterior' }).success).toBe(false);
+    expect(contrato.safeParse({ ...dados, revisao: undefined }).success).toBe(false);
+  }
 });

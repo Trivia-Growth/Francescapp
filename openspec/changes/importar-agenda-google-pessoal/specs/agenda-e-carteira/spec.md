@@ -63,3 +63,8 @@ Na evolução de FR-023 e FR-025, o sistema SHALL oferecer ao titular importaç�
 - **THEN** a oferta hospedada SHALL permanecer fechada. Uma futura exceção revisada SHALL exigir controle próprio explícito, par exato de origem e ref atestado pelo runtime, uma inscrição administrada do profissional fictício com concessão vigente e subject previamente verificado e isolamento demonstrado do espelho. Nenhuma versão em trânsito SHALL poder usar a RPC original pelo login de runtime.
 - **WHEN** outro profissional solicitar a oferta ou tentar aceitar o comprovante alheio
 - **THEN** a oferta SHALL ser falsa e o aceite SHALL ser negado antes de qualquer consulta Calendar, sem alterar itens privados. A autorização da importação SHALL recusar qualquer operação institucional e preservar a manutenção privada independente do titular.
+
+#### Scenario: Revisões independentes durante o corte
+
+- **WHEN** a inscrição exigir uma revisão de implantação e a seleção trouxer outra revisão de evento
+- **THEN** o servidor SHALL comparar apenas `revisaoDeploy` ao alvo e recusar a versão ausente ou divergente. Na criação e atualização autorizadas SHALL persistir a revisão do evento intacta e preservar a comparação de `revisaoLocal` na atualização.

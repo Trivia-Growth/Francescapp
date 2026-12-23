@@ -8,7 +8,9 @@ maxima=$(cat supabase/referencia/producao/versao-maxima.txt)
 # supabase/migrations/20261223130000_agenda_importacao_piloto.sql
 # supabase/migrations/20261223203000_agenda_importacao_administrada.sql
 # shellcheck disable=SC2046
-set -- $(ls supabase/migrations/*.sql | awk -F/ -v m="$maxima" 'substr($NF,1,14) > m') \
+set -- $(ls supabase/migrations/*.sql | awk -F/ -v m="$maxima" 'substr($NF,1,14) > m {
+  print ($NF == "20261223203000_agenda_importacao_administrada.sql" ? "supabase/tests/agenda_importacao_corte.sql" : $0)
+}') \
   supabase/tests/agenda_importacao_producao.sql
 rc=0
 saida=$(CONTEINER=ffcm-ensaio-importacao-$$ PAPEL_ENSAIO=postgres bash scripts/ensaiar-esquema-producao-local.sh ensaiar supabase/referencia/producao "$@") || rc=$?
@@ -20,3 +22,7 @@ printf '%s\n' "$saida" | grep -q AGENDA_IMPORTACAO_AUTH_NO_ACEITE_OK
 printf '%s\n' "$saida" | grep -q AGENDA_IMPORTACAO_INSCRICAO_UNICA_E_REVOGACAO_OK
 printf '%s\n' "$saida" | grep -q AGENDA_IMPORTACAO_REVOGACAO_CONCORRENTE_OK
 printf '%s\n' "$saida" | grep -q AGENDA_IMPORTACAO_FONTE_ADMINISTRADA_FECHADA_OK
+printf '%s\n' "$saida" | grep -q AGENDA_IMPORTACAO_CORTE_OID_OK
+printf '%s\n' "$saida" | grep -q AGENDA_IMPORTACAO_RLS_ISOLADA_OK
+printf '%s\n' "$saida" | grep -q AGENDA_IMPORTACAO_REVISOES_OK
+printf '%s\n' "$saida" | grep -q AGENDA_IMPORTACAO_FONTES_CONCORRENTES_OK

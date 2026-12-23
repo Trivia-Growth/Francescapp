@@ -3,6 +3,21 @@
 begin;
 \ir tela_ficha_fixture.sql
 
+-- Login local do complemento da referência. As filiações reais do pool exigem outra prova.
+set local session authorization ffcmapp_vault_login;
+do $$ begin
+  if session_user <> 'ffcmapp_vault_login' then raise exception 'AGENDA_LOGIN_FIXTURE'; end if;
+  begin
+    set local role ffcmapp_agenda_importacao_operador;
+    raise exception 'AGENDA_LOGIN_OPERADOR';
+  exception when insufficient_privilege then null; end;
+  begin
+    set local role ffcmapp_agenda_importacao_owner;
+    raise exception 'AGENDA_LOGIN_OWNER';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset session authorization;
+
 -- A fonte administrada ainda não tem provedor de exclusão. Não simular uma aprovação em SQL.
 do $$
 <<origem_teste>>
@@ -25,7 +40,13 @@ begin
     or not has_function_privilege(operador,revogar,'EXECUTE')
     or exists (select 1 from pg_roles where rolname=operador and (rolcanlogin or rolbypassrls))
     then raise exception 'AGENDA_FONTE_RLS'; end if;
-  foreach papel in array array['anon','authenticated','service_role','ffcmapp_agenda_importacao_executor',operador] loop
+  foreach papel in array array['anon','authenticated','service_role','ffcmapp_agenda_importacao_executor','ffcmapp_vault_login',operador] loop
+    if papel<>operador and (pg_has_role(papel,operador,'MEMBER') or pg_has_role(papel,operador,'SET')
+      or pg_has_role(papel,'ffcmapp_agenda_importacao_owner','SET'))
+      then raise exception 'AGENDA_FONTE_FILIACAO'; end if;
+    if has_any_column_privilege(papel,'identidade.agenda_importacao_trilha','SELECT,INSERT,UPDATE,REFERENCES')
+      or has_any_column_privilege(papel,'identidade.agenda_importacao_inscricao','SELECT,INSERT,UPDATE,REFERENCES')
+      then raise exception 'AGENDA_FONTE_COLUNAS'; end if;
     if has_table_privilege(papel,'identidade.agenda_importacao_trilha','SELECT,INSERT,UPDATE,DELETE,TRUNCATE')
       or has_table_privilege(papel,'identidade.agenda_importacao_inscricao','SELECT,INSERT,UPDATE,DELETE,TRUNCATE')
       or has_function_privilege(papel,'identidade.agenda_importacao_piloto_interno(uuid,uuid,text,jsonb)','EXECUTE')
@@ -57,10 +78,35 @@ begin
     where i.id=registro and usuario_id=u and concessao_id=concessao and subject='g-'||u::text
       and i.origem=origem_teste.origem and alvo_ref=alvo and i.revisao=origem_teste.revisao)
     then raise exception 'AGENDA_FONTE_IDENTIDADE'; end if;
-  dados := jsonb_build_object('origem',origem,'ref',alvo,'revisao',revisao,'inscricaoId',registro,
+  -- ACL temporária na subtransação. Desfazer antes das demais provas.
+  begin
+    grant select,insert on identidade.agenda_importacao_trilha to ffcmapp_agenda_importacao_executor;
+    grant select,update (revogada_em) on identidade.agenda_importacao_inscricao to ffcmapp_agenda_importacao_executor;
+    set local role ffcmapp_agenda_importacao_executor;
+    if not row_security_active('identidade.agenda_importacao_trilha')
+      or not row_security_active('identidade.agenda_importacao_inscricao')
+      or exists (select from identidade.agenda_importacao_trilha)
+      or exists (select from identidade.agenda_importacao_inscricao)
+      then raise exception 'AGENDA_RLS_LEITURA'; end if;
+    update identidade.agenda_importacao_inscricao set revogada_em=clock_timestamp() where id=registro;
+    if found then raise exception 'AGENDA_RLS_REVOGACAO'; end if;
+    begin
+      insert into identidade.agenda_importacao_trilha(inscricao_id,acao,motivo)
+        values (registro,'revogar','interrupcao');
+      raise exception 'AGENDA_RLS_ESCRITA';
+    exception when insufficient_privilege then
+      if sqlerrm not like '%row-level security%' then raise; end if;
+    end;
+    raise exception using errcode='P6201';
+  exception when sqlstate 'P6201' then null; end;
+  if has_table_privilege('ffcmapp_agenda_importacao_executor','identidade.agenda_importacao_trilha','SELECT,INSERT')
+    or has_any_column_privilege('ffcmapp_agenda_importacao_executor','identidade.agenda_importacao_inscricao','SELECT,UPDATE')
+    then raise exception 'AGENDA_RLS_ACL_RESIDUAL'; end if;
+  raise notice 'AGENDA_IMPORTACAO_RLS_ISOLADA_OK';
+  dados := jsonb_build_object('origem',origem,'ref',alvo,'revisaoDeploy',revisao,'revisao','evento-v1','revisaoLocal','evento-v0','inscricaoId',registro,
     'exclusaoEspelho',true);
   set local role ffcmapp_agenda_importacao_executor;
-  foreach comando in array array['evidencias','registrar','conectar','credencial','importar'] loop
+  foreach comando in array array['evidencias','registrar','conectar','credencial','importar','atualizar'] loop
     begin
       perform identidade.agenda_importacao_piloto(u,sid,comando,dados);
       raise exception 'AGENDA_FONTE_ABRIU_SEM_EXCLUSAO';
@@ -75,10 +121,23 @@ begin
     if sqlerrm <> 'AGENDA_IMPORTACAO_FONTE_RECUSADA' then raise; end if;
   end;
   begin
-    perform identidade.agenda_importacao_piloto(u,sid,'evidencias',dados || '{"revisao":"anterior"}');
+    perform identidade.agenda_importacao_piloto(u,sid,'evidencias',dados || '{"revisaoDeploy":"anterior"}');
     raise exception 'AGENDA_FONTE_REVISAO_DIVERGENTE';
   exception when insufficient_privilege then
     if sqlerrm <> 'AGENDA_IMPORTACAO_FONTE_RECUSADA' then raise; end if;
+  end;
+  begin
+    perform identidade.agenda_importacao_piloto(u,sid,'importar',
+      (dados-'revisaoDeploy') || jsonb_build_object('revisao',revisao));
+    raise exception 'AGENDA_FONTE_CONFUNDIU_REVISOES';
+  exception when insufficient_privilege then
+    if sqlerrm <> 'AGENDA_IMPORTACAO_FONTE_RECUSADA' then raise; end if;
+  end;
+  begin
+    perform identidade.agenda_importacao_piloto(u,sid,'importar',dados-'revisao');
+    raise exception 'AGENDA_FONTE_EVENTO_AUSENTE';
+  exception when insufficient_privilege then
+    if sqlerrm <> 'AGENDA_IMPORTACAO_REVISAO_RECUSADA' then raise; end if;
   end;
   reset role;
   begin
@@ -200,7 +259,7 @@ begin
   if (identidade.agenda_importacao_piloto(p,sp,'credencial',piloto)->>'refresh') is distinct from 'credencial-ficticia' then
     raise exception 'AGENDA_IMPORTACAO_VAULT';
   end if;
-  entrada := piloto || jsonb_build_object('id',item,'geracao',g,'evento','eventoficticio','revisao','v1',
+  entrada := piloto || jsonb_build_object('id',item,'geracao',g,'evento','eventoficticio','revisao','v1','revisaoDeploy','isolado_v1',
     'tituloCifrado',pg_temp.tf_env(),'inicio','2026-12-11T10:00:00Z','fim','2026-12-11T11:00:00Z',
     'expira',extract(epoch from clock_timestamp() + interval '5 minutes') * 1000);
   if identidade.agenda_importacao_piloto(p,sp,'filtrar',piloto ||
@@ -231,6 +290,10 @@ begin
   end if;
   raise notice 'AGENDA_IMPORTACAO_AUTH_NO_ACEITE_OK';
   perform identidade.agenda_importacao_piloto(p,sp,'importar',entrada);
+  reset role;
+  if (select revisao from identidade.agenda_importacao_compromisso where id=item and usuario_id=p)
+      is distinct from 'v1' then raise exception 'AGENDA_EVENTO_REVISAO_v1'; end if;
+  set local role ffcmapp_agenda_importacao_executor;
   perform identidade.agenda_importacao_piloto(p,sp,'importar',entrada || jsonb_build_object('id',gen_random_uuid()));
   if jsonb_array_length(identidade.agenda_importacao_piloto(p,sp,'listar',janela)->'itens') <> 1 then
     raise exception 'AGENDA_IMPORTACAO_DEDUPE';
@@ -259,6 +322,11 @@ begin
   exception when serialization_failure then null;
   end;
   perform identidade.agenda_importacao_piloto(p,sp,'atualizar',entrada || '{"revisaoLocal":"v1","revisao":"v2"}');
+  reset role;
+  if (select revisao from identidade.agenda_importacao_compromisso where id=item and usuario_id=p)
+      is distinct from 'v2' then raise exception 'AGENDA_EVENTO_REVISAO_v2'; end if;
+  set local role ffcmapp_agenda_importacao_executor;
+  raise notice 'AGENDA_IMPORTACAO_REVISOES_OK';
   perform identidade.agenda_importacao_piloto(p,sp,'cancelar',entrada || '{"revisaoLocal":"v2"}');
   if identidade.agenda_importacao_piloto(p,sp,'listar',janela)->'itens' <> '[]' then
     raise exception 'AGENDA_IMPORTACAO_CANCELAMENTO';
@@ -494,6 +562,74 @@ insert into identidade.agenda_importacao_conta (usuario_id,subject,geracao,inscr
   values ('7f000000-0000-4000-8000-0000000000eb','concorrente-2',124,'7f300000-0000-4000-8000-0000000000ec');
 select pg_temp.provar_revogacao_importacao('7f100000-0000-4000-8000-0000000000ec',
   '7f300000-0000-4000-8000-0000000000ec','124',true);
+-- Somente no clone. Preservar a configuração anterior à fixture concorrente.
+create temp table agenda_config_antes as
+  select dominio_workspace,google_unico_oauth_confirmado from identidade.configuracao_auth_nativo;
+insert into identidade.configuracao_auth_nativo(dominio_workspace,google_unico_oauth_confirmado)
+  values ('example.test',true) on conflict (singleton) do update
+  set dominio_workspace='example.test',google_unico_oauth_confirmado=true;
+insert into auth.identities(provider_id,user_id,identity_data,provider)
+  values ('importacao-concorrente','7f000000-0000-4000-8000-0000000000eb',
+    '{"sub":"importacao-concorrente","email":"importacao-concorrente@example.test","email_verified":true,"custom_claims":{"hd":"example.test"}}','google');
+
+do $$
+declare
+  u constant uuid := '7f000000-0000-4000-8000-0000000000eb';
+  c constant uuid := '7f200000-0000-4000-8000-0000000000eb';
+  inscrever constant text := format(
+    'select identidade.agenda_importacao_inscrever_teste(%L,%L,%L,%L,%L)',
+    u,c,'https://agenda.example.test',repeat('z',20),'isolado_v1');
+  a int; b int; fonte text; alterar text; limite timestamptz;
+begin
+  perform extensions.dblink_exec('importacao_a','set role ffcmapp_agenda_importacao_operador');
+  perform extensions.dblink_exec('importacao_b','reset role');
+  select pid into strict a from extensions.dblink('importacao_a','select pg_backend_pid()') as r(pid int);
+  select pid into strict b from extensions.dblink('importacao_b','select pg_backend_pid()') as r(pid int);
+  foreach fonte in array array['auth','dominio','concessao'] loop
+    -- Controle positivo em A antes de cada disputa, sem conservar a inscrição.
+    perform extensions.dblink_exec('importacao_a','begin');
+    perform * from extensions.dblink('importacao_a',inscrever) as r(id uuid);
+    perform extensions.dblink_exec('importacao_a','rollback');
+    perform extensions.dblink_exec('importacao_b','begin');
+    perform * from extensions.dblink('importacao_b',
+      format('select id from identidade.concessao_equipe where id=%L for update',c)) as r(id uuid);
+    if extensions.dblink_send_query('importacao_a',inscrever) <> 1 then raise exception 'AGENDA_FONTE_ENVIO'; end if;
+    limite := clock_timestamp()+interval '5 seconds';
+    while not (b=any(pg_blocking_pids(a))) loop
+      if clock_timestamp()>=limite then raise exception 'AGENDA_FONTE_SEM_ESPERA %',fonte; end if;
+      perform pg_sleep(0.01);
+    end loop;
+    alterar := case fonte
+      when 'auth' then format($q$update auth.identities set identity_data=identity_data || '{"email_verified":false}'::jsonb
+        where user_id=%L and provider='google'$q$,u)
+      when 'dominio' then $q$update identidade.configuracao_auth_nativo set dominio_workspace='outro.test'$q$
+      else format($q$update identidade.concessao_equipe set estado='revogada',revogada_em=clock_timestamp(),
+        revogada_por_usuario_id=%L,motivo_revogacao_cifrado=motivo_cifrado where id=%L$q$,u,c) end;
+    if extensions.dblink_exec('importacao_b',alterar) <> 'UPDATE 1' then raise exception 'AGENDA_FONTE_ALTERACAO'; end if;
+    perform extensions.dblink_exec('importacao_b','commit');
+    begin
+      perform * from extensions.dblink_get_result('importacao_a') as r(id uuid);
+      raise exception 'AGENDA_FONTE_OBSOLETA %',fonte;
+    exception when insufficient_privilege then
+      if sqlerrm <> 'AGENDA_IMPORTACAO_IDENTIDADE_RECUSADA' then raise; end if;
+    end;
+    perform * from extensions.dblink_get_result('importacao_a') as r(id uuid);
+    if exists (select from identidade.agenda_importacao_inscricao where usuario_id=u and revogada_em is null)
+      then raise exception 'AGENDA_FONTE_VAGA_OCUPADA'; end if;
+    if fonte='auth' then
+      perform extensions.dblink_exec('importacao_b',format($q$update auth.identities
+        set identity_data=identity_data || '{"email_verified":true}'::jsonb where user_id=%L$q$,u));
+    elsif fonte='dominio' then
+      perform extensions.dblink_exec('importacao_b',$q$update identidade.configuracao_auth_nativo
+        set dominio_workspace='example.test'$q$);
+    end if;
+  end loop;
+  raise notice 'AGENDA_IMPORTACAO_FONTES_CONCORRENTES_OK';
+end $$;
+update identidade.configuracao_auth_nativo set dominio_workspace=a.dominio_workspace,
+  google_unico_oauth_confirmado=a.google_unico_oauth_confirmado from agenda_config_antes a;
+delete from identidade.configuracao_auth_nativo where not exists (select from agenda_config_antes);
+delete from auth.identities where user_id='7f000000-0000-4000-8000-0000000000eb';
 select extensions.dblink_disconnect('importacao_a');
 select extensions.dblink_disconnect('importacao_b');
 do $$ begin raise notice 'AGENDA_IMPORTACAO_REVOGACAO_CONCORRENTE_OK'; end $$;
