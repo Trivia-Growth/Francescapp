@@ -22,3 +22,6 @@
     - [x] Separar revisões no contrato e preparar contraprovas de persistência, OID, RLS e concorrência no clone.
     - [ ] Executar a nova matriz após revisão. Exigir também CORTE_OID no seletor e REVISOES, RLS_ISOLADA e FONTES_CONCORRENTES nas duas passagens.
 - [ ] 1.13 Somente com liberação própria, validar o corte incremental e M2 em clone e submeter os artefatos, pré-condições e autorizações da janela descrita no desenho. A indicação do ambiente não autoriza publicação.
+  - [x] Preparar o plano com sessão válida e o modo m2 fechado no clone, sem alterações de produto.
+  - [ ] Janela A — confirmar a manutenção positiva no PREPARE reaproveitado e a recusa direta do OID antigo.
+  - [ ] Janela B — confirmar M2, auditoria, renovação dos clientes locais e manutenção do titular sob Supavisor.

@@ -388,22 +388,7 @@ end $$;
 
 -- Duas transações de aceite confirmadas com a mesma referência devem gerar uma única linha.
 create extension if not exists dblink with schema extensions;
-insert into auth.users (id,email,aud,role)
-  values ('7f000000-0000-4000-8000-0000000000eb','importacao-concorrente@example.test','authenticated','authenticated');
-insert into auth.sessions(id,user_id)
-  values ('7f100000-0000-4000-8000-0000000000eb','7f000000-0000-4000-8000-0000000000eb');
-insert into public.usuario(id,perfil)
-  values ('7f000000-0000-4000-8000-0000000000eb','profissional');
-insert into identidade.concessao_equipe(id,email_cifrado,email_hmac,perfil,metodo,estado,usuario_id,subject_google,motivo_cifrado,criada_em,vinculada_em)
-  values ('7f200000-0000-4000-8000-0000000000eb',
-    '{"formato":1,"key_id":"tf","nonce":"aaaaaaaaaaaaaaaa","ciphertext":"YQ","tag":"aaaaaaaaaaaaaaaaaaaaaa"}',
-    md5('importacao-concorrente'),'profissional','google_workspace','vinculada','7f000000-0000-4000-8000-0000000000eb',
-    'importacao-concorrente',
-    '{"formato":1,"key_id":"tf","nonce":"aaaaaaaaaaaaaaaa","ciphertext":"YQ","tag":"aaaaaaaaaaaaaaaaaaaaaa"}',
-    now()-interval '1 minute', now());
-insert into identidade.sessao(session_id,usuario_id,concessao_id,concessao_versao_admissao,metodo)
-  values ('7f100000-0000-4000-8000-0000000000eb','7f000000-0000-4000-8000-0000000000eb',
-    '7f200000-0000-4000-8000-0000000000eb',1,'google_workspace');
+\ir agenda_importacao_sessao.sql
 insert into identidade.agenda_importacao_inscricao(id,origem,usuario_id,concessao_id,subject)
   values ('7f300000-0000-4000-8000-0000000000eb','https://localhost:55467','7f000000-0000-4000-8000-0000000000eb',
     '7f200000-0000-4000-8000-0000000000eb','concorrente');
@@ -635,8 +620,4 @@ select extensions.dblink_disconnect('importacao_b');
 do $$ begin raise notice 'AGENDA_IMPORTACAO_REVOGACAO_CONCORRENTE_OK'; end $$;
 delete from identidade.agenda_importacao_compromisso where usuario_id = '7f000000-0000-4000-8000-0000000000eb';
 delete from identidade.agenda_importacao_conta where usuario_id = '7f000000-0000-4000-8000-0000000000eb';
-delete from identidade.sessao where usuario_id = '7f000000-0000-4000-8000-0000000000eb';
-delete from identidade.concessao_equipe where usuario_id = '7f000000-0000-4000-8000-0000000000eb';
-delete from auth.sessions where user_id = '7f000000-0000-4000-8000-0000000000eb';
-delete from public.usuario where id = '7f000000-0000-4000-8000-0000000000eb';
-delete from auth.users where id = '7f000000-0000-4000-8000-0000000000eb';
+\ir agenda_importacao_baixar_sessao.sql

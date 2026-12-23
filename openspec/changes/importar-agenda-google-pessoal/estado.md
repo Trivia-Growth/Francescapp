@@ -2,7 +2,15 @@
 
 ## Retomada pelo item 62
 
-### 23/12/2026 — 1.12.4, correção e matriz preparadas
+### 23/12/2026 — 1.13, plano válido e M2 preparados
+
+Em `63beab2d`, verificar:banco serial passou 1/1, dez marcas no seletor, nove na base, 99 migrations e 51 provas, exit 0. O plano anterior usava sessão ausente, portanto essa evidência não confirma a nova contraprova positiva. O produto e as migrations permanecem idênticos. Ao expandir as duas novas inclusões de sessão e retirar o comentário de cabeçalho, agenda_importacao_producao.sql coincide byte a byte com a versão ensaiada.
+
+Preparadas a sessão válida no mesmo PREPARE e a recuperação M2 em modo separado do runner. Node 22.23.5, Deno 2.9.8, Biome e TypeScript estrito focais, sh -n, OpenSpec estrito e diff-check. Seletor exclusivo da importação. Não foram executados SQL, pilha, Edge ou navegador nesta preparação.
+
+Próximos passos após revisão — janelas A e B do desenho 1.13, separadas e sob autorização. A oferta permanece fechada. Não há evidência de renovação de pools reais, mudanças posteriores ao snapshot nem exclusão durável do espelho.
+
+### 23/12/2026 — 1.12.4, histórico da preparação
 
 Em `91853fb5` o seletor passou 1/1, base automática com 99 migrations, 51 provas e seis marcas, exit 0. Essa evidência antecede a correção na migration local ainda inédita `20261223203000`. Versões anteriores preservadas. A revisão independente apontou a colisão entre implantação e evento. O contrato agora exige `revisaoDeploy` separada, sem fallback. A oferta hospedada segue fechada e sem fonte de exclusão.
 
