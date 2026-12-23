@@ -64,7 +64,17 @@ const terceiroEvento = {
 const eventoParaRetirar = { ...evento, id: 'retiradaficticia', summary: 'Retirada fictícia' };
 let incluirRetirada = false;
 let quandoLerTerceiro: (() => Promise<void>) | undefined;
+let proximoSubjectDivergente = false;
 const stub = await iniciarStubIntegracoes({
+  // Somente o próximo ID token de importação muda. O dublê usa a chave normal, o nonce do pedido e o mesmo e-mail.
+  subjectAgendaImportacao:
+    modo === 'chromium'
+      ? () => {
+          if (!proximoSubjectDivergente) return 'google-pessoa-ficticia';
+          proximoSubjectDivergente = false;
+          return 'google-outra-pessoa-ficticia';
+        }
+      : undefined,
   porta: porta + (modo === 'chromium' ? 10 : 7),
   async lerAgendaImportacao(id) {
     if (id === evento.id) return versao;
@@ -144,6 +154,25 @@ try {
         provedor,
         evento,
         outroEvento: segundoEvento,
+        divergirProximoSubject: () => {
+          proximoSubjectDivergente = true;
+        },
+        conferirRecusaSubject: () => {
+          assert.equal(proximoSubjectDivergente, false);
+          assert.equal(
+            sql(`select count(*) from identidade.agenda_importacao_state
+            where usuario_id='${pessoa(2)}' and sessao_id='${sessao(2)}' and consumido`),
+            '1',
+          );
+        },
+        conferirItensPrivados: () => {
+          assert.equal(
+            sql(`select count(*) filter (where usuario_id='${pessoa(2)}'),
+            count(*) filter (where usuario_id='${pessoa(4)}')
+            from identidade.agenda_importacao_compromisso`),
+            '1|0',
+          );
+        },
         lerPersistencia: () => {
           // Só indicadores da pessoa fictícia. Nunca seleciona o valor de uma credencial.
           const [vinculo, token] = sql(`select

@@ -47,6 +47,7 @@ export function retornoEsperadoDaAgenda(url: URL, origem: string, estado: string
 export async function observarProvedorPkce(destino: string, porta: number) {
   assert.match(destino, /^http:\/\/127\.0\.0\.1:554\d{2}$/);
   assert.ok([55428, 55448, 55468, 55488].includes(porta));
+  let emissoes = 0;
   let tentativa: Tentativa | undefined;
   let resultado: ReturnType<typeof observarRespostaPkce>;
   const servidor = createServer(async (req, res) => {
@@ -80,13 +81,13 @@ export async function observarProvedorPkce(destino: string, porta: number) {
         redirect: 'manual',
       });
       const body = await resposta.text();
-      if (tentativa && url.pathname === '/google-oauth/token') {
-        const observado = observarRespostaPkce(
-          tentativa,
-          new URLSearchParams(dados),
-          resposta.status,
-          JSON.parse(body),
-        );
+      if (url.pathname === '/google-oauth/token') {
+        const tokens = JSON.parse(body);
+        if (resposta.status === 200 && typeof tokens?.id_token === 'string' && tokens.id_token)
+          emissoes++;
+        const observado =
+          tentativa &&
+          observarRespostaPkce(tentativa, new URLSearchParams(dados), resposta.status, tokens);
         if (observado) resultado = observado;
       }
       const volta: Record<string, string> = {};
@@ -107,6 +108,7 @@ export async function observarProvedorPkce(destino: string, porta: number) {
       tentativa = nova;
       resultado = undefined;
     },
+    emissoes: () => emissoes,
     resultado: () => resultado,
     fechar: () => new Promise<void>((resolve) => servidor.close(() => resolve())),
   };

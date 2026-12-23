@@ -31,6 +31,7 @@ export type OpcoesStub = Readonly<{
   perderRespostaAgenda?: boolean;
   falharTranscricao?: boolean;
   antesDeTrocarAgendaInstitucional?: () => void;
+  subjectAgendaImportacao?: () => string;
   lerAgendaImportacao?: (id?: string) => unknown | Promise<unknown>;
 }>;
 
@@ -143,7 +144,7 @@ export async function iniciarStubIntegracoes(opcoes: OpcoesStub = {}) {
         .setProtectedHeader({ alg: 'RS256', kid: jwk.kid, typ: 'JWT' })
         .setIssuer('https://accounts.google.com')
         .setAudience(pedido.clientId)
-        .setSubject(sub)
+        .setSubject(pedido.importacao ? (opcoes.subjectAgendaImportacao?.() ?? sub) : sub)
         .setIssuedAt(agora)
         .setExpirationTime(agora + 600)
         .sign(privateKey);
