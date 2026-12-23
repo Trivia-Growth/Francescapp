@@ -199,7 +199,7 @@ async function confirmarConvite(evento) {
       JSON.stringify({ paciente_id: paciente, entrada: metodo }),
     );
     retorno.textContent = confirmado.dados.senha_definida
-      ? 'Senha definida. Entre com seu e-mail e a senha nova para abrir o acompanhamento.'
+      ? 'Senha definida. Agora abra a entrada da família e use o e-mail que você informou à equipe e a senha que acabou de criar.'
       : 'Convite confirmado. Entre com sua senha de sempre.';
   } catch {
     if (!vigente()) return;

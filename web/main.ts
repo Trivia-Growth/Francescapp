@@ -718,10 +718,11 @@ familiarSemConvite.addEventListener('click', () => {
   familiarSemConvite.hidden = true;
   familiarEmail.focus();
 });
-if (lerDestinoConviteFamiliar() || lerEntradaFamiliarDoConvite()) {
+const veioDoConvite = Boolean(lerDestinoConviteFamiliar() || lerEntradaFamiliarDoConvite());
+if (veioDoConvite || import.meta.env.VITE_FFCM_AUTH_FAMILIAR_ATIVADO === 'true') {
   const acessoFamiliar = elemento<HTMLDetailsElement>('acesso-familiar');
   acessoFamiliar.hidden = false;
-  acessoFamiliar.open = true;
+  acessoFamiliar.open = veioDoConvite;
   familiarFields.disabled = false;
 }
 const googleForm = elemento<HTMLFormElement>('google-login-form');
