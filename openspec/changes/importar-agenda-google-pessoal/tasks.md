@@ -10,4 +10,7 @@
 - [x] 1.8 Preparar os roteiros separados de revalidação com PostgreSQL e consentimento com Chromium, com dados fictícios.
 - [x] 1.9 Provar em bancada a política adicional de inscrição única, identidade e revalidação com fontes simuladas, mantendo produção bloqueada.
 - [x] 1.10 Implementar a fonte administrada e a ligação local ao OAuth e ao aceite. Provar o contrato da rota com dublês, sem liberar alvos hospedados.
-- [ ] 1.11 Revisar o delta de forma independente e provar a migration, grants, RLS e concorrência em banco descartável, depois Edge/PG e Chromium HTTPS com dublê. Qualquer mudança de alvo ou publicação exige decisão separada.
+- [ ] 1.11 Concluir a validação local da inscrição restrita. A revisão estática liberou apenas as provas. Qualquer mudança de alvo ou publicação exige decisão separada.
+  - [x] 1.11.1 Preparar M1 no SQL oficial e exigir a marca de revogação concorrente no seletor. Documentar M2 e B1–B4 no roteiro de recuperação por avanço com piloto desligado, sem restaurar EXECUTE da original.
+  - [ ] 1.11.2 Em janela autorizada, provar no PostgreSQL descartável as duas ordens de M1, grants, RLS e a cadeia restaurada. Confirmar que a original segue fechada e a manutenção privada continua disponível.
+  - [ ] 1.11.3 Em repasses distintos, provar Edge/PG e Chromium HTTPS com dublê. Verificar perda de sessão no callback, troca de titular sem oferta e recuperação com inscrição revogada. Registrar resultados e submeter o delta a nova leitura antes de propor publicação.

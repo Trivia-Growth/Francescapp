@@ -220,10 +220,135 @@ begin
   end if;
   raise notice 'AGENDA_IMPORTACAO_CONCORRENCIA_OK';
 end $$;
+-- Drenar o resultado assíncrono da deduplicação antes de reutilizar B.
+select * from extensions.dblink_get_result('importacao_b') as r(resultado jsonb);
+select extensions.dblink_exec('importacao_b','RESET ROLE');
+select extensions.dblink_exec('importacao_a','SET ROLE ffcmapp_agenda_importacao_executor');
+select extensions.dblink_exec('importacao_a','SET statement_timeout = ''20s''');
+select extensions.dblink_exec('importacao_b','SET statement_timeout = ''20s''');
+
+-- A importa pela RPC com a sessão Auth da fixture. B administra somente a
+-- inscrição desse clone. O observador comprova a dependência entre os PIDs.
+create function pg_temp.provar_revogacao_importacao(
+  sessao uuid, inscricao uuid, geracao text, revogar_primeiro boolean
+) returns void language plpgsql as $$
+declare
+  titular constant uuid := '7f000000-0000-4000-8000-0000000000eb';
+  contexto jsonb := jsonb_build_object('origem','https://localhost:55467','inscricaoId',inscricao);
+  evento text := case when revogar_primeiro then 'revoga-antes' else 'grava-antes' end;
+  dados jsonb := contexto || jsonb_build_object('id',gen_random_uuid(),'geracao',geracao,
+    'evento',evento,'revisao','v1','tituloCifrado',jsonb_build_object('formato',1,'ciphertext','YQ'),
+    'inicio','2026-12-11T10:00:00Z','fim','2026-12-11T11:00:00Z',
+    'expira',extract(epoch from clock_timestamp() + interval '5 minutes') * 1000);
+  rpc constant text := 'select identidade.agenda_importacao_piloto(%L,%L,%L,%L)';
+  aceitar text := format(rpc,titular,sessao,'importar',dados);
+  revogar text := format('update identidade.agenda_importacao_inscricao set revogada_em=clock_timestamp()
+    where id=%L and revogada_em is null',inscricao);
+  pid_a integer;
+  pid_b integer;
+  aguardando integer;
+  bloqueador integer;
+  evidencia jsonb;
+  estado text;
+  limite timestamptz;
+begin
+  select pid into strict pid_a from extensions.dblink('importacao_a','select pg_backend_pid()') as r(pid integer);
+  select pid into strict pid_b from extensions.dblink('importacao_b','select pg_backend_pid()') as r(pid integer);
+  select resposta into strict evidencia from extensions.dblink('importacao_a',
+    format(rpc,titular,sessao,'evidencias',contexto)) as r(resposta jsonb);
+  if evidencia #>> '{conta,geracao}' is distinct from geracao
+    or evidencia #>> '{inscricao,inscricaoId}' is distinct from inscricao::text
+    or evidencia #>> '{sessao,sessaoId}' is distinct from sessao::text then
+    raise exception 'AGENDA_IMPORTACAO_SESSAO_INICIAL_INVALIDA';
+  end if;
+
+  perform extensions.dblink_exec('importacao_a','BEGIN ISOLATION LEVEL READ COMMITTED');
+  perform extensions.dblink_exec('importacao_b','BEGIN ISOLATION LEVEL READ COMMITTED');
+  if revogar_primeiro then
+    if extensions.dblink_exec('importacao_b',revogar) <> 'UPDATE 1' then
+      raise exception 'AGENDA_IMPORTACAO_REVOGACAO_AUSENTE';
+    end if;
+    aguardando := pid_a;
+    bloqueador := pid_b;
+    if extensions.dblink_send_query('importacao_a',aceitar) <> 1 then
+      raise exception 'AGENDA_IMPORTACAO_ACEITE_NAO_INICIOU';
+    end if;
+  else
+    perform * from extensions.dblink('importacao_a',aceitar) as r(resultado jsonb);
+    aguardando := pid_b;
+    bloqueador := pid_a;
+    if extensions.dblink_send_query('importacao_b',revogar) <> 1 then
+      raise exception 'AGENDA_IMPORTACAO_REVOGACAO_NAO_INICIOU';
+    end if;
+  end if;
+
+  limite := clock_timestamp() + interval '5 seconds';
+  while not (bloqueador = any(pg_blocking_pids(aguardando))) loop
+    if clock_timestamp() >= limite then
+      raise exception 'AGENDA_IMPORTACAO_ESPERA_AUSENTE: %',evento;
+    end if;
+    perform pg_sleep(0.01);
+  end loop;
+
+  if not revogar_primeiro then
+    perform extensions.dblink_exec('importacao_a','COMMIT');
+    select resposta into strict estado from extensions.dblink_get_result('importacao_b') as r(resposta text);
+    perform * from extensions.dblink_get_result('importacao_b') as r(resposta text);
+    if estado <> 'UPDATE 1' then raise exception 'AGENDA_IMPORTACAO_REVOGACAO_FALHOU'; end if;
+  end if;
+  perform extensions.dblink_exec('importacao_b','COMMIT');
+  if not exists (select 1 from identidade.agenda_importacao_inscricao i
+    where i.id=inscricao and i.revogada_em is not null) then
+    raise exception 'AGENDA_IMPORTACAO_REVOGACAO_NAO_EFETIVADA';
+  end if;
+
+  -- A recusa precisa vir da RPC, não de timeout, conflito ou ACL insuficiente.
+  begin
+    if revogar_primeiro then
+      perform * from extensions.dblink_get_result('importacao_a') as r(resultado jsonb);
+    else
+      -- Nova transação e evento inédito para não confundir a recusa com deduplicação.
+      perform * from extensions.dblink('importacao_a',format(rpc,titular,sessao,'importar',
+        dados || jsonb_build_object('id',gen_random_uuid(),'evento','apos-revogacao'))) as r(resultado jsonb);
+    end if;
+    raise exception 'AGENDA_IMPORTACAO_GRAVOU_APOS_REVOGACAO: %',evento;
+  exception when sqlstate '42501' then
+    if sqlerrm <> 'AGENDA_IMPORTACAO_RECUSADA' then raise; end if;
+  end;
+  if revogar_primeiro then
+    perform * from extensions.dblink_get_result('importacao_a') as r(resultado jsonb);
+    perform extensions.dblink_exec('importacao_a','ROLLBACK');
+  end if;
+  if (select count(*) from identidade.agenda_importacao_compromisso
+      where usuario_id=titular and evento_id='grava-antes') <> 1
+    or exists (select 1 from identidade.agenda_importacao_compromisso
+      where usuario_id=titular and evento_id in ('revoga-antes','apos-revogacao')) then
+    raise exception 'AGENDA_IMPORTACAO_RESULTADO_INCOERENTE: %',evento;
+  end if;
+end $$;
+
+select pg_temp.provar_revogacao_importacao('7f100000-0000-4000-8000-0000000000eb',
+  '7f300000-0000-4000-8000-0000000000eb','123',false);
+
+-- Segunda sessão legítima do titular. Outra inscrição e outra conta de prova,
+-- sem reabrir o ID revogado. Os dois backends enxergam a fixture já confirmada.
+insert into auth.sessions(id,user_id)
+  values ('7f100000-0000-4000-8000-0000000000ec','7f000000-0000-4000-8000-0000000000eb');
+insert into identidade.sessao(session_id,usuario_id,concessao_id,concessao_versao_admissao,metodo)
+  values ('7f100000-0000-4000-8000-0000000000ec','7f000000-0000-4000-8000-0000000000eb',
+    '7f200000-0000-4000-8000-0000000000eb',1,'google_workspace');
+delete from identidade.agenda_importacao_conta where usuario_id='7f000000-0000-4000-8000-0000000000eb';
+insert into identidade.agenda_importacao_inscricao(id,origem,usuario_id,concessao_id,subject)
+  values ('7f300000-0000-4000-8000-0000000000ec','https://localhost:55467','7f000000-0000-4000-8000-0000000000eb',
+    '7f200000-0000-4000-8000-0000000000eb','concorrente-2');
+insert into identidade.agenda_importacao_conta (usuario_id,subject,geracao,inscricao_id)
+  values ('7f000000-0000-4000-8000-0000000000eb','concorrente-2',124,'7f300000-0000-4000-8000-0000000000ec');
+select pg_temp.provar_revogacao_importacao('7f100000-0000-4000-8000-0000000000ec',
+  '7f300000-0000-4000-8000-0000000000ec','124',true);
 select extensions.dblink_disconnect('importacao_a');
 select extensions.dblink_disconnect('importacao_b');
+do $$ begin raise notice 'AGENDA_IMPORTACAO_REVOGACAO_CONCORRENTE_OK'; end $$;
 delete from identidade.agenda_importacao_compromisso where usuario_id = '7f000000-0000-4000-8000-0000000000eb';
-update identidade.agenda_importacao_inscricao set revogada_em=clock_timestamp() where id='7f300000-0000-4000-8000-0000000000eb';
 delete from identidade.agenda_importacao_conta where usuario_id = '7f000000-0000-4000-8000-0000000000eb';
 delete from identidade.sessao where usuario_id = '7f000000-0000-4000-8000-0000000000eb';
 delete from identidade.concessao_equipe where usuario_id = '7f000000-0000-4000-8000-0000000000eb';

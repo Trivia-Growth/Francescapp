@@ -2,6 +2,14 @@
 
 ## Retomada pelo item 62
 
+### 23/12/2026 — tarefa 1.11 em andamento
+
+A revisão independente de `aee61b52` sobre `163a1d5d` liberou provas locais. Base da worktree `19e58c55`. A preparação 1.11.1 acrescenta ao SQL oficial e ao seletor a marca `AGENDA_IMPORTACAO_REVOGACAO_CONCORRENTE_OK` para M1. O desenho registra M2 e B1–B4. Somente recuperação por avanço com `FFCM_AGENDA_IMPORTACAO_PILOTO` desligado, revogação definitiva da inscrição e RPC original sem EXECUTE pelo executor. Preservar a RPC restrita para listar, retirar e desconectar. Não restaurar a Edge anterior. A revogação isolada não apaga o refresh.
+
+Node 22.23.5 e Deno 2.9.8. Conferências estáticas de sintaxe shell, seleção por diff, ordem das migrations, OpenSpec estrito e diff sem erros. Nenhum SQL executado. Permanecem pendentes a prova efetiva das esperas e recusas, o ensaio de referência e as janelas independentes de Edge/PG e Chromium. Nenhuma publicação liberada.
+
+Próxima janela estimada em 4–6 minutos em série. Após conferir SHA limpo, capacidade, posse e trava livre, usar `FFCM_BANCO_PARALELO=1 pnpm run verificar:banco`. A seleção atual traz apenas `scripts/testar-agenda-importacao-producao-local.sh`. Esperar 1/1, zero falhas esperadas, sem pulo e exit 0. O mesmo comando chama automaticamente a etapa de `pnpm run verificar:base-producao` sob a trava. Não duplicar. Esperar inventário conferido, esquema restaurado, 149 arquivos (98 migrations acima de `20261128270000` e 51 provas), as cinco marcas da Agenda e saída zero. A reserva `20261223121700` do item 117 não está nesta árvore. A referência local não atesta o estado remoto. Preservar log e horários, verificar baixa dos clusters e liberação de `ffcm-banco` sem remover o contêiner compartilhado. Parar e reportar se falhar, faltar marca ou houver seleção diferente.
+
 ### 23/12/2026 — ligação restrita em bancada (1.10)
 
 Sobre `163a1d5d`, a rota usa inscrição administrada e revogável, state e comprovante vinculados e entrada transacional restrita. A migration local `20261223130000` fica acima da reserva `20261223121700` do item 117. Não há inscrição padrão, gestão no Portal ou liberação de produção. A instalação da nova RPC substitui o acesso do executor à anterior. A fixture fornece o subject conhecido do dublê, sem prova de identidade Google real.

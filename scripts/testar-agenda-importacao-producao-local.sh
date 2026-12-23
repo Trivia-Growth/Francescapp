@@ -17,3 +17,4 @@ printf '%s\n' "$saida" | grep -q AGENDA_IMPORTACAO_TITULAR_ESTADO_REVOGACAO_OK
 printf '%s\n' "$saida" | grep -q AGENDA_IMPORTACAO_CONCORRENCIA_OK
 printf '%s\n' "$saida" | grep -q AGENDA_IMPORTACAO_AUTH_NO_ACEITE_OK
 printf '%s\n' "$saida" | grep -q AGENDA_IMPORTACAO_INSCRICAO_UNICA_E_REVOGACAO_OK
+printf '%s\n' "$saida" | grep -q AGENDA_IMPORTACAO_REVOGACAO_CONCORRENTE_OK
