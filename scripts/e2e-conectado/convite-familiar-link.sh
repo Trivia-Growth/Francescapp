@@ -21,11 +21,27 @@ if [ "${1:-}" = --pedidos ]; then
   export FFCM_CONSULTA_PACIENTE_FAMILIAR=true FFCM_ACESSO_PACIENTE_ATIVADO=true
   export FFCM_BARREIRA_ACESSO_ATIVADA=true FFCM_CONSULTA_VINCULOS_ATIVA=true
 fi
+# Apenas o roteiro 117 produz o protocolo de diagnóstico. Nenhuma saída do serviço.
+marcar_pedido() {
+  if [ "$roteiro" = pedido-familiar ]; then
+    ponto=$1
+    printf 'PEDIDO_0_INFRA_ANTES_%s\n' "$ponto"
+  fi
+}
+falha_pedido() {
+  if [ "$1" != 0 ] && [ "$roteiro" = pedido-familiar ]; then
+    printf 'PEDIDO_0_INFRA_FALHOU_%s\n' "$ponto"
+  fi
+}
+marcar_pedido MIGRAR
+if [ "$roteiro" = pedido-familiar ]; then trap 'falha_pedido "$?"' EXIT; fi
 "$local/pilha-edge-local.sh" migrar
-eval "$("$local/pilha-edge-local.sh" ambiente)"
+ambiente=$("$local/pilha-edge-local.sh" ambiente)
+eval "$ambiente"
 export FFCM_SUPABASE_AUTH_SECRET_KEY="${FFCM_PROVA_SERVICE_ROLE_KEY:?chave local ausente}"
 export FFCM_E2E_AUTH_PORTA=$((55429 + desloc))
 export FFCM_APP_ORIGIN="http://localhost:${FFCM_SERVIDOR_LOCAL_PORTA:?porta do servidor local}"
+marcar_pedido BUILD
 pnpm run -s build:web
 log=$(mktemp)
 log_auth=$(mktemp)
@@ -33,6 +49,7 @@ servidor=
 auth_subiu=
 limpar() {
   status=$?
+  falha_pedido "$status"
   [ -z "$servidor" ] || kill "$servidor" 2>/dev/null || :
   if [ "$status" != 0 ] && [ "$roteiro" = convite-familiar-link ]; then
     tail -n 25 "$log" >&2
@@ -48,6 +65,7 @@ trap 'exit 143' TERM
 export FFCM_AUTH_ATIVADO=true FFCM_AUTH_INTERNO_ATIVADO=true FFCM_AUTH_FAMILIAR_ATIVADO=true
 export FFCM_CONVITE_FAMILIAR_ATIVO=true FFCM_CONVITE_FAMILIAR_LINK_ATIVO=true
 export FFCM_PACIENTES_ATIVADO=true FFCM_FAMILIAR_PACIENTES_ATIVO=true FFCM_CONSULTA_EQUIPE_ATIVA=true FFCM_ACESSOS_ATIVADOS=true
+marcar_pedido SERVICOS
 FFCM_PILHA_COFRE=pooler "$local/pilha.sh" servir api >"$log" 2>&1 9>&- &
 servidor=$!
 auth_subiu=sim
@@ -65,6 +83,7 @@ if [ "$roteiro" = pedido-familiar ]; then
   export FFCM_PROVA_API_BASE="$FFCM_PROVA_EDGE_BASE"
   # Não publicar erros brutos de Playwright, psql ou do servidor com link/corpo.
   unset DEBUG PWDEBUG
+  marcar_pedido RUNNER
   "$local/com-trava.sh" testes "$local/guarda-local.sh" \
     node --experimental-transform-types --no-warnings scripts/e2e-conectado/pedido-familiar.mjs 2>/dev/null || {
       status=$?

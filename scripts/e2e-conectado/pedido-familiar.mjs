@@ -55,7 +55,7 @@ const pendentes = () =>
   contar(`identidade.pedido_familiar where paciente_id='${P1}' and estado='pendente'`);
 const efeitos = () =>
   ['identidade.convite_familiar', 'cadastro.acesso_paciente', 'auth.users'].map(contar);
-const endereco = (n) => `pedido-117-${n}@example.test`;
+const endereco = (n) => `pedido-117-${largura}-${n}@example.test`;
 const status = (page, path, method = 'GET') =>
   page.waitForResponse(
     (r) => new URL(r.url()).pathname === path && r.request().method() === method,
@@ -63,8 +63,14 @@ const status = (page, path, method = 'GET') =>
   );
 let etapa = 'FIXTURE';
 let largura = 0;
+let assercao = 'INICIO';
+function passo(codigo) {
+  assercao = codigo;
+  console.log(`PEDIDO_${largura}_${etapa}_ANTES_${codigo}`);
+}
 function fase(nome) {
   etapa = nome;
+  passo('INICIO');
 }
 function ok() {
   console.log(`PEDIDO_${largura}_${etapa}_OK`);
@@ -126,21 +132,27 @@ async function pagina(browser, headers, modo = 'google') {
   return page;
 }
 async function abrir(p, familia, esperado = 200) {
+  passo(familia ? 'ABRIR_PORTAL' : 'ABRIR_FILA');
   const caminho = familia ? pedidos(P1) : fila;
-  const resposta = status(p, caminho);
-  if (p.url() === 'about:blank')
-    await p.goto(`${origem}/#paciente/${P1}/${familia ? 'dados' : 'acesso-familia'}`);
-  else await p.reload();
-  const r = await resposta;
+  const [r] = await Promise.all([
+    status(p, caminho),
+    p.url() === 'about:blank'
+      ? p.goto(`${origem}/#paciente/${P1}/${familia ? 'dados' : 'acesso-familia'}`)
+      : p.reload(),
+  ]);
+  passo('RESPOSTA_ABERTURA');
   assert.equal(r.status(), esperado);
   const area = familia ? cartao(p) : painel(p);
   if (esperado === 404) {
+    passo('CARTAO_AUSENTE');
     await expect(area).toHaveCount(0, prazo);
     await expect(p.getByText(/Não foi possível confirmar/)).toHaveCount(0);
     return;
   }
+  passo('CARTAO_VISIVEL');
   await expect(area).toBeVisible(prazo);
   await expect(area.getByText('Consultando pedidos…')).toHaveCount(0, prazo);
+  passo('LARGURA');
   assert.ok(await area.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
   assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   return (await r.json()).dados;
@@ -148,36 +160,46 @@ async function abrir(p, familia, esperado = 200) {
 async function pedir(p, email, codigo = 200) {
   const area = cartao(p);
   const campo = area.getByLabel('E-mail da pessoa');
+  passo('EMAIL');
   await campo.fill(email);
+  passo('FOCO');
   await campo.press('Tab');
   const enviar = area.getByRole('button', { name: 'Enviar pedido' });
   await expect(enviar).toBeFocused();
   assert.ok(await enviar.evaluate((el) => el.matches(':focus-visible')));
-  const resposta = status(p, pedidos(P1), 'POST');
-  await enviar.press('Enter');
-  const r = await resposta;
+  passo('ENVIAR');
+  const [r] = await Promise.all([status(p, pedidos(P1), 'POST'), enviar.press('Enter')]);
+  passo('RESPOSTA_PEDIDO');
   assert.equal(r.status(), codigo);
+  passo('SEM_ENDERECO');
   const corpo = await r.json();
   assert.ok(!JSON.stringify(corpo).includes('@'));
   assert.ok(!decodeURIComponent(p.url()).includes('@'));
   if (codigo === 429) {
+    passo('ALERTA_LIMITE');
     assert.equal(corpo.erro.codigo, 'limite_excedido');
     await expect(area.getByRole('alert')).toContainText('Limite de pedidos em análise atingido');
     return;
   }
+  passo('RECIBO_PRIVADO');
   await expect(area.getByText(/Só você vê este recibo/)).toBeVisible(prazo);
   await expect(campo).toHaveValue('');
   await expect(area).not.toContainText('@');
   return recibosSchema.parse(corpo.dados).itens;
 }
 async function decidir(p, email, acao) {
+  passo('ALVO_DECISAO');
   const item = linha(painel(p), email);
   await expect(item).toHaveCount(1);
-  const resposta = status(p, fila, 'POST');
-  await item.getByRole('button', { name: acao, exact: true }).click();
-  const r = await resposta;
+  passo('DECIDIR');
+  const [r] = await Promise.all([
+    status(p, fila, 'POST'),
+    item.getByRole('button', { name: acao, exact: true }).click(),
+  ]);
+  passo('RETORNO_DECISAO');
   assert.equal(r.status(), 200);
   assert.ok(!JSON.stringify(await r.json()).includes('/convite-familiar/'));
+  passo('CONFIRMACAO_DECISAO');
   await expect(
     painel(p).getByText(acao === 'Aprovar' ? /Pedido aprovado/ : /Nenhum aviso foi enviado/),
   ).toBeVisible(prazo);
@@ -185,18 +207,23 @@ async function decidir(p, email, acao) {
 }
 async function vetar(browser, h, recibo_id, substituto) {
   const p = await pagina(browser, h);
+  passo('PAPEL_EQUIPE');
   const retrato = await ler(h, '/api/meus-casos');
   assert.equal(retrato.status, 200);
   assert.equal(
     retrato.json.dados.casos.find((c) => c.paciente_id === P1)?.papel,
     substituto ? 'substituto' : undefined,
   );
+  passo('FICHA_NEGADA');
   await p.goto(`${origem}/#paciente/${P1}/acesso-familia`);
   await p.waitForLoadState('networkidle');
   if (substituto) await expect(p.locator('#acesso-familia-email')).toBeVisible(prazo);
+  passo('FILA_OCULTA');
   await expect(painel(p)).toHaveCount(0);
   await expect(convites(p)).toHaveCount(0);
-  for (const r of [await ler(h, fila), await gravar(h, fila, { acao: 'aprovar', recibo_id })]) {
+  for (const decidir of [false, true]) {
+    passo(decidir ? 'NEGAR_DECISAO' : 'NEGAR_LEITURA');
+    const r = decidir ? await gravar(h, fila, { acao: 'aprovar', recibo_id }) : await ler(h, fila);
     assert.equal(r.status, 403);
     assert.equal(r.json.erro.codigo, 'sem_permissao');
     assert.ok(!JSON.stringify(r.json).includes('@'));
@@ -204,26 +231,32 @@ async function vetar(browser, h, recibo_id, substituto) {
   await p.context().close();
 }
 async function copiar(admin, email) {
+  passo('EMITIR_LINK');
   await admin.bringToFront();
   await admin.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: origem });
   const item = linha(convites(admin), email);
   await item.getByRole('button', { name: 'Copiar link de convite', exact: true }).click();
+  passo('DIALOGO');
   const dialogo = admin.getByRole('dialog', { name: 'Link de convite pronto' });
   await expect(dialogo).toBeVisible(prazo);
   const exibido = await dialogo.getByLabel('Link de convite', { exact: true }).inputValue();
+  passo('COPIAR');
   await dialogo.getByRole('button', { name: 'Copiar link' }).click();
   await expect(dialogo.getByText(/Link copiado/)).toBeVisible();
+  passo('CLIPBOARD');
   const link = await admin.evaluate(async () => {
     const valor = await navigator.clipboard.readText();
     await navigator.clipboard.writeText('');
     return valor;
   });
+  passo('FORMATO_LINK');
   assert.equal(link, exibido);
   const url = new URL(link);
   assert.equal(url.origin, origem);
   assert.equal(url.pathname, '/convite-familiar/');
   assert.equal(url.search, '');
   assert.match(url.hash, /^#c=[A-Za-z0-9_-]{43}$/);
+  passo('FECHAR_DIALOGO');
   await dialogo.getByRole('button', { name: 'Pronto' }).click();
   await expect(dialogo).toBeHidden();
   await expect(item.getByText(/Link ativo, vale até/)).toBeVisible(prazo);
@@ -240,23 +273,32 @@ async function aceitar(browser, link, email, convite) {
       ),
       0,
     );
+  passo('ANTES_RESGATE');
   semVinculo();
-  const abrindo = status(entrada, resgate, 'POST');
-  await entrada.goto(link);
-  const resposta = await abrindo;
+  passo('RESGATAR');
+  const [resposta] = await Promise.all([status(entrada, resgate, 'POST'), entrada.goto(link)]);
+  passo('SEM_REFERENCIA');
   assert.equal(resposta.status(), 200);
   assert.equal(resposta.request().headers().referer, undefined);
   await expect.poll(() => new URL(entrada.url()).hash).toBe('');
   await expect(entrada.getByRole('heading', { name: 'Confirme seu convite' })).toBeVisible(prazo);
+  passo('ANTES_CONFIRMACAO');
   semVinculo();
+  passo('CONFIRMAR');
   await entrada.getByLabel('Crie sua senha').fill(senha);
-  const ativando = status(entrada, ativacao, 'POST');
-  await entrada.getByRole('button', { name: 'Confirmar convite' }).click();
-  assert.equal((await ativando).status(), 200);
+  const [ativando] = await Promise.all([
+    status(entrada, ativacao, 'POST'),
+    entrada.getByRole('button', { name: 'Confirmar convite' }).click(),
+  ]);
+  passo('ATIVAR');
+  assert.equal(ativando.status(), 200);
   await expect(entrada.getByText(/Senha definida/)).toBeVisible(prazo);
+  passo('ANTES_LOGIN');
   semVinculo();
+  passo('IR_LOGIN');
   await entrada.getByRole('link', { name: 'Ir para a entrada da família' }).click();
   await entrarPelaTela(entrada, email, senha, true);
+  passo('DESTINO');
   await expect(entrada).toHaveURL(`${origem}/#paciente/${P1}/dados`, prazo);
   await expect(cartao(entrada)).toBeVisible(prazo);
   const unico = () => {
@@ -272,6 +314,7 @@ async function aceitar(browser, link, email, convite) {
       1,
     );
   };
+  passo('VINCULO_UNICO');
   unico();
   const headers = await entrada.evaluate(() => ({
     'x-fluxo': sessionStorage.getItem('fluxo-familiar'),
@@ -281,17 +324,22 @@ async function aceitar(browser, link, email, convite) {
     [P1, 200],
     [P2, 403],
   ]) {
+    passo('AUDIENCIA_PORTAL');
     const r = await entrada.request.get(origem + portal(id), { headers });
     if (esperado === 200) assert.equal(r.status(), 200);
     else assert.ok([403, 404].includes(r.status()));
   }
   // Segunda entrada real, sem reapresentar o convite. A materialização permanece única.
+  passo('NOVA_ABA');
   const repetir = await pagina(browser);
   await repetir.goto(origem);
   await entrarPelaTela(repetir, email, senha, false);
+  passo('REABRIR_PORTAL');
   await repetir.goto(`${origem}/#paciente/${P1}/dados`);
   await expect(cartao(repetir).getByLabel('E-mail da pessoa')).toBeVisible(prazo);
+  passo('VINCULO_UNICO');
   unico();
+  passo('REUSO_NEGADO');
   const usado = await chamar('auth', resgate, {
     metodo: 'POST',
     headers: { Origin: origem },
@@ -304,29 +352,39 @@ async function aceitar(browser, link, email, convite) {
   return repetir;
 }
 async function entrarPelaTela(p, email, senha, veioDoConvite) {
+  passo(veioDoConvite ? 'LOGIN_CONVITE' : 'LOGIN_COMUM');
   const bloco = p.locator('#acesso-familiar');
   const resumo = bloco.locator('summary');
   await expect(resumo).toHaveText('Sou da família');
   await expect(resumo).toBeVisible(prazo);
   await expect(bloco).toHaveJSProperty('open', veioDoConvite);
   if (!veioDoConvite) await resumo.click();
+  passo('LOGIN_CAMPOS');
   const login = bloco.locator('#familiar-login-form');
   await login.getByLabel('Seu e-mail', { exact: true }).fill(email);
   await login.getByLabel('Sua senha', { exact: true }).fill(senha);
-  const autenticando = status(p, '/api/auth/familiar', 'POST');
-  await login.getByRole('button', { name: 'Entrar', exact: true }).click();
-  assert.equal((await autenticando).status(), 200);
+  passo('LOGIN_POST');
+  const [autenticando] = await Promise.all([
+    status(p, '/api/auth/familiar', 'POST'),
+    login.getByRole('button', { name: 'Entrar', exact: true }).click(),
+  ]);
+  assert.equal(autenticando.status(), 200);
   await expect(login).toBeHidden(prazo);
 }
 
 async function limites(a, b, hA, hB, novo, hAdmin) {
   fase('TETO_AUTOR');
+  passo('CINCO');
   for (let i = 1; i <= 5; i++) await pedir(a, endereco(i));
+  passo('LISTAR_AUTOR');
   const antes = (await ler(hA, pedidos(P1))).json.dados.itens;
   await pedir(a, endereco(6), 429);
+  passo('RECUPERAR_CAMPO');
   await cartao(a).getByRole('button', { name: 'Consultar novamente' }).click();
   await expect(cartao(a).getByLabel('E-mail da pessoa')).toHaveValue(endereco(6));
-  assert.deepEqual(await pedir(a, endereco(1)), antes);
+  const retomadaAutor = await pedir(a, endereco(1));
+  passo('RETOMAR_AUTOR');
+  assert.deepEqual(retomadaAutor, antes);
   assert.equal(pendentes(), 5);
   ok();
   fase('TETO_CASO');
@@ -336,6 +394,7 @@ async function limites(a, b, hA, hB, novo, hAdmin) {
     const conta = await criarSessaoFicticia(ambiente, n, { fluxo, metodoAuth: 'password' });
     autores.push({ 'x-fluxo': fluxo, 'x-sessao': sessao(n), cookie: conta.cabecalhoCookie });
   }
+  passo('PREENCHER_CASO');
   for (const [indice, h] of autores.entries()) {
     for (let i = 1; i <= 5; i++)
       assert.equal(
@@ -343,72 +402,118 @@ async function limites(a, b, hA, hB, novo, hAdmin) {
         200,
       );
   }
+  passo('VINTE');
   assert.equal(pendentes(), 20);
-  assert.deepEqual(await pedir(a, endereco(1)), antes);
+  const retomadaCaso = await pedir(a, endereco(1));
+  passo('RETOMAR_CASO');
+  assert.deepEqual(retomadaCaso, antes);
   await pedir(novo, endereco(21), 429);
+  passo('OUTRO_AUTOR');
   await cartao(novo).getByRole('button', { name: 'Consultar novamente' }).click();
   const adesao = await pedir(novo, endereco(1));
+  passo('PROTOCOLO_DISTINTO');
   assert.equal(adesao.length, 1);
   assert.ok(!antes.some((item) => item.id === adesao[0].id));
+  passo('VINTE');
   assert.equal(pendentes(), 20);
   await abrir(b, true);
+  passo('CINCO_VISIVEIS');
   await expect(cartao(b).getByText(/Em análise/)).toHaveCount(5);
   ok();
   fase('VAGA_SEQUENCIAL');
+  passo('LIBERAR');
   const filaCheia = await ler(hAdmin, fila);
   const alvo = filaCheia.json.dados.itens.find((item) => item.email === endereco(2));
   assert.equal(
     (await gravar(hAdmin, fila, { acao: 'recusar', recibo_id: alvo.recibo_id })).status,
     200,
   );
+  passo('DEZENOVE');
   assert.equal(pendentes(), 19);
   await pedir(a, endereco(21));
+  passo('VINTE');
   assert.equal(pendentes(), 20);
   ok();
 }
+async function desligado(browser, hA, hAdmin) {
+  fase('DESLIGADO');
+  const a = await pagina(browser, hA, 'familiar');
+  const admin = await pagina(browser, hAdmin);
+  passo('CHAVE_ORIGINAL');
+  assert.equal(
+    sql(
+      "select valor from identidade.configuracao_sistema where chave='ffcm.pedido_familiar.ativo'",
+    ),
+    'false',
+  );
+  await abrir(a, true, 404);
+  await abrir(admin, false, 404);
+  passo('POST_DESLIGADO');
+  assert.equal((await gravar(hA, pedidos(P1), { email: endereco('desligado') })).status, 404);
+  passo('FILA_VAZIA');
+  assert.equal(pendentes(), 0);
+  await a.context().close();
+  await admin.context().close();
+  ok();
+}
+
+// Mesmo lote descartável. Apenas a Administradora encerra as pendências desta
+// largura pela API normal. Não apagar histórico nem decidir pedidos alheios.
+async function encerrarFila(hAdmin) {
+  fase('ISOLAMENTO');
+  passo('LOTE_EXCLUSIVO');
+  const lista = await ler(hAdmin, fila);
+  assert.equal(lista.status, 200);
+  const esperados = new Set(Array.from({ length: 21 }, (_, i) => endereco(i + 1)));
+  esperados.delete(endereco(2));
+  assert.equal(lista.json.dados.itens.length, 20);
+  assert.deepEqual(new Set(lista.json.dados.itens.map((item) => item.email)), esperados);
+  const antes = efeitos();
+  passo('ENCERRAR_PENDENCIAS');
+  for (const { recibo_id } of lista.json.dados.itens) {
+    const r = await gravar(hAdmin, fila, { acao: 'recusar', recibo_id });
+    assert.equal(r.status, 200);
+  }
+  passo('CONFIRMAR_LIMPEZA');
+  assert.equal(pendentes(), 0);
+  passo('SEM_EFEITOS');
+  assert.deepEqual(efeitos(), antes);
+  ok();
+}
+
 async function roteiro(browser, hA, hB, hAdmin, hCm) {
+  fase('RECUSA');
+  passo('FILA_VAZIA');
+  assert.equal(pendentes(), 0);
   const a = await pagina(browser, hA, 'familiar');
   const b = await pagina(browser, hB, 'familiar');
   const admin = await pagina(browser, hAdmin);
-  if (largura === 390) {
-    fase('DESLIGADO');
-    assert.equal(
-      sql(
-        "select valor from identidade.configuracao_sistema where chave='ffcm.pedido_familiar.ativo'",
-      ),
-      'false',
-    );
-    await abrir(a, true, 404);
-    await abrir(admin, false, 404);
-    assert.equal((await gravar(hA, pedidos(P1), { email: endereco('desligado') })).status, 404);
-    assert.equal(pendentes(), 0);
-    sql(
-      "update identidade.configuracao_sistema set valor='true' where chave='ffcm.pedido_familiar.ativo'",
-    );
-    ok();
-  }
-  fase('RECUSA');
   await abrir(a, true);
-  const recusado = endereco(`recusa-${largura}`);
+  const recusado = endereco('recusa');
   const antes = efeitos();
   const enviado = await pedir(a, recusado);
   const registro = enviado.find((item) => item.estado === 'pendente');
   await abrir(admin, false);
   await decidir(admin, recusado, 'Recusar');
+  passo('SEM_EFEITOS');
   assert.deepEqual(efeitos(), antes);
+  passo('FILA_VAZIA');
   assert.equal(pendentes(), 0);
   await abrir(a, true);
+  passo('ESTADO_RECUSADO');
   await expect(linha(cartao(a), registro.id.slice(0, 8))).toContainText('Pedido recusado');
   ok();
   fase('RECIBOS_PRIVADOS');
-  const email = endereco(`aceite-${largura}`);
+  const email = endereco('aceite');
   const recibo = (itens) => itens.filter((i) => i.estado === 'pendente');
   const meus = recibo(await pedir(a, email.toUpperCase()));
+  passo('PRIMEIRO_RECIBO');
   assert.equal(meus.length, 1);
   const [primeiro] = meus;
   const inicial = await abrir(b, true);
   assert.equal(recibo(inicial.itens).length, 0);
   const outros = recibo(await pedir(b, email));
+  passo('SEGUNDO_RECIBO');
   assert.equal(outros.length, 1);
   assert.notEqual(outros[0].id, primeiro.id);
   assert.equal(pendentes(), 1);
@@ -417,12 +522,15 @@ async function roteiro(browser, hA, hB, hAdmin, hCm) {
     [b, hB, outros[0], primeiro],
   ]) {
     const resposta = await abrir(p, true);
+    passo('PRIVACIDADE_HTTP');
     assert.deepEqual(recibo(recibosSchema.parse(resposta).itens), [proprio]);
     assert.ok(!JSON.stringify(resposta).includes(alheio.id));
+    passo('PRIVACIDADE_TELA');
     await expect(cartao(p)).toContainText(proprio.id.slice(0, 8));
     await expect(cartao(p)).not.toContainText(alheio.id.slice(0, 8));
     await expect(cartao(p).getByRole('button', { name: 'Aprovar' })).toHaveCount(0);
     // A sessão dedicada pode ser barrada na autenticação da rota de equipe.
+    passo('FAMILIAR_SEM_FILA');
     const negada = await ler(h, fila);
     assert.ok([401, 403].includes(negada.status));
     assert.equal(
@@ -431,6 +539,7 @@ async function roteiro(browser, hA, hB, hAdmin, hCm) {
     );
     assert.equal(negada.json.dados, undefined);
   }
+  passo('OUTRO_CASO');
   assert.equal((await ler(hA, pedidos(P2))).status, 403);
   assert.equal((await gravar(hA, pedidos(P2), { email })).status, 403);
   const outro = await ler(hB, pedidos(P2));
@@ -440,21 +549,31 @@ async function roteiro(browser, hA, hB, hAdmin, hCm) {
   fase('ALCADAS');
   const cm = await pagina(browser, hCm);
   const lista = await abrir(cm, false);
+  passo('FILA_CM');
   assert.equal(lista.itens.length, 1);
   assert.equal(lista.itens[0].email, email);
   const { recibo_id } = lista.itens[0];
+  ok();
+  fase('SUBSTITUTO');
   await vetar(browser, await entrarEquipe(3), recibo_id, true);
+  ok();
+  fase('SEM_VINCULO');
   await vetar(browser, await entrarEquipe(0), recibo_id, false);
+  ok();
+  fase('APROVACAO_CM');
   assert.equal(pendentes(), 1);
   await decidir(cm, email, 'Aprovar');
   for (const p of [a, b]) {
     const dados = await abrir(p, true);
+    passo('ESTADO_APROVADO');
     const proprio = p === a ? primeiro : outros[0];
     assert.equal(dados.itens.find((i) => i.id === proprio.id)?.estado, 'aprovado');
     await expect(linha(cartao(p), proprio.id.slice(0, 8))).toContainText('Pedido aprovado');
   }
+  passo('CM_SEM_EMISSOR');
   await expect(convites(cm)).toHaveCount(0);
   await expect(cm.getByRole('button', { name: /copiar link|criar link/i })).toHaveCount(0);
+  passo('EMISSAO_NEGADA');
   const tentativa = await gravar(hCm, '/api/admin/convites-familiares', {
     paciente_id: P1,
     email: endereco('vedado'),
@@ -467,11 +586,13 @@ async function roteiro(browser, hA, hB, hAdmin, hCm) {
   });
   assert.equal(tentativa.status, 403);
   assert.deepEqual(efeitos(), [antes[0] + 1, antes[1], antes[2]]);
+  passo('CONVITE_SEM_LINK');
   const convite =
     sql(`select c.id from identidade.convite_familiar c join identidade.pedido_familiar p using(id)
  where c.paciente_id='${P1}' and c.acesso_autorizado_por='${pessoa(2)}' and p.estado='aprovado' and c.estado='pendente'`);
   assert.match(convite, /^[a-f0-9-]{36}$/);
   assert.equal(contar(`identidade.convite_familiar_link where convite_id='${convite}'`), 0);
+  passo('AUDITORIA_CM');
   assert.equal(
     contar(
       `auditoria.evento where tipo_objeto='pedido_familiar' and objeto_id='${convite}' and ator_usuario_id='${pessoa(2)}' and acao='pedido_familiar.aprovar' and resultado='permitido'`,
@@ -482,43 +603,67 @@ async function roteiro(browser, hA, hB, hAdmin, hCm) {
   ok();
   fase('COPIA_LOCAL');
   await abrir(admin, false);
+  passo('CONVITE_RECUSADO_AUSENTE');
   await expect(linha(convites(admin), recusado)).toHaveCount(0);
   const link = await copiar(admin, email);
+  passo('LINK_UNICO');
   assert.equal(contar(`identidade.convite_familiar_link where convite_id='${convite}'`), 1);
   await admin.context().close();
   ok();
   fase('ACEITE_UNICO');
   const novo = await aceitar(browser, link, email, convite);
+  passo('FILA_VAZIA');
   assert.equal(pendentes(), 0);
+  passo('AUDITORIA_MINIMA');
   assert.equal(
     contar(`auditoria.evento e where tipo_objeto='pedido_familiar' and position('@' in e::text)>0`),
     0,
   );
   ok();
-  if (largura === 1440) await limites(a, b, hA, hB, novo, hAdmin);
+  await limites(a, b, hA, hB, novo, hAdmin);
   await novo.context().close();
+  passo('SEM_EMAIL_URL');
   assert.ok(!vazou);
   await a.context().close();
   await b.context().close();
+  await encerrarFila(hAdmin);
 }
 
 let browser;
 try {
+  fase('FIXTURE');
   await preparar();
+  ok();
   fase('SESSOES');
+  passo('SESSAO_A');
   const hA = await entrarFamilia(familiaA);
+  passo('SESSAO_B');
   const hB = await entrarFamilia(familiaB);
+  passo('EQUIPE');
   const hAdmin = await entrarEquipe(1);
   const hCm = await entrarEquipe(2);
+  passo('CANAL_LINK');
   const canais = await ler(hAdmin, '/api/admin/convites-familiares');
   assert.deepEqual(canais.json.dados.canais, ['link']);
+  ok();
   fase('CHROMIUM');
   browser = await chromium.launch();
+  ok();
+  for (largura of [390, 1440]) await desligado(browser, hA, hAdmin);
+  largura = 0;
+  fase('HABILITAR');
+  sql(
+    "update identidade.configuracao_sistema set valor='true' where chave='ffcm.pedido_familiar.ativo'",
+  );
+  ok();
   for (largura of [390, 1440]) await roteiro(browser, hA, hB, hAdmin, hCm);
+  largura = 0;
+  fase('ENCERRAR');
+  await browser.close();
+  ok();
   console.log('PEDIDO_PORTAL_LINK_CONECTADO_OK');
 } catch {
-  console.log(`PEDIDO_${largura}_${etapa}_FALHOU`);
+  console.log(`PEDIDO_${largura}_${etapa}_FALHOU_${assercao}`);
   process.exitCode = 1;
-} finally {
-  await browser?.close();
+  await browser?.close().catch(() => {});
 }

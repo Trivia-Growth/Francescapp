@@ -1,7 +1,7 @@
 # Estado da fila de acesso familiar
 
 23/12/2026 · item 117 · base 19e58c55 · branch codex/117-pedido-acesso-familiar.
-Banco de 2.1b aprovado localmente em 26e6e3c64d5513666517b44f65b95b59e9066796. Prova de navegador preparada, sem execução ou ativação. Versão 20261223121700 livre no histórico e worktrees locais, acima da última 20261223111900. Confirmar novamente na composição. Decisões e3147 e e3205. A janela de banco foi devolvida. Aguardar novo repasse do Devinho para a pilha e o navegador.
+Banco de 2.1b aprovado localmente em 26e6e3c64d5513666517b44f65b95b59e9066796. Primeira janela de navegador reprovada em cfc76799, sem diagnóstico funcional. Coleta corrigida e validada com dublês, sem nova execução conectada ou ativação. Versão 20261223121700 livre no histórico e worktrees locais, acima da última 20261223111900. Confirmar novamente na composição. Decisões e3147 e e3205. A janela de banco foi devolvida. Aguardar novo repasse do Devinho para a pilha e o navegador.
 
 ## 2.1a · revisão e limites
 
@@ -32,23 +32,33 @@ Em 23/12, das 17:48:03 às 17:50:39 BRT, `FFCM_BANCO_PARALELO=1 FFCM_TRAVA_ESPER
 - Catálogo, acesso direto, reversão em vazio e guardas com dados, alçadas e revogação sequencial passaram. `PEDIDO_CM_LINK_ACEITE_AUDITORIA_OK` confirmou antes do aceite a ausência de vínculo, retorno exato com ok falso e mesmo request_id e evento negativo mínimo. Após aceite, um vínculo da conta no caso correto, repetição sem duplicata, link de uso único e auditoria.
 - `PEDIDO_TETOS_REPETICAO_LIBERACAO_ORFAO_OK` e `PEDIDO_DUPLICATA_RECUSA_APROVACAO_CONCORRENTES_OK` cobriram retomada e liberação sequencial, duplicata entre autores, decisões concorrentes e disputa da última vaga nos dois tetos.
 
-### Próxima janela · Portal e link local
+### Portal e link local · primeira janela
 
 Composição local 79a448b5, pais 1635e5d5 (preparação sobre 26e6e3c6) e d3ed5e982f941ffa949b842279273999b958f4c6 (#380). O delta de produto desde o banco é exclusivamente o da #380 em `.env.example`, `web/index.html`, `web/main.ts`, `web/public/convite-familiar/tela.js` e o teste `web/entrada-familiar-visivel.test.ts`. O build da prova espelha a entrada familiar ligada com `VITE_FFCM_AUTH_FAMILIAR_ATIVADO=true`, independente da chave do pedido que começa desligada. Conferir “Sou da família” aberto após convite e fechado em outro contexto, abrir e entrar novamente por “Seu e-mail” e “Sua senha”. Git confirmou igualdade contra 26e6e3c6 de todo `supabase/`, scripts de banco e fixtures de paridade. Recibo SQL preservado.
 
-Somente preparação. Biome focal, `node --check` nos dois módulos, `sh -n` no runner, OpenSpec estrito e diff-check. Sem build, pilha, banco, navegador ou selo nesta etapa. O modo padrão de convite continua independente.
+Em 23/12/2026, de 18:06:11 a 18:09:04 BRT, a chamada única de cfc76799657359221119e50d3b2827de07912eb1 chegou ao Chromium e terminou com exit 1. Slot 3 e vaga devolvidos às 18:09:09. Recibo preservado em `francescapp-revisoes-117-118/recibo-117-cfc76799-portal.md` na Home. O artefato de marcas estava vazio. Não se conhece a primeira asserção que falhou. Nenhum cenário conectado aprovado nem causa funcional estabelecida.
 
-Após repasse da Home do Devinho, confirmar HEAD limpo contendo 26e6e3c6 e d3ed5e98, Node 22.23.5, pnpm 9.15.9, Deno 2.9.8, CLI Supabase local, Docker e imagem PG 17.12, Chromium compatível já disponível, guardas locais e espaço temporário. Conferir duas amostras com carga até 12 e MemAvailable de pelo menos 6 GiB, um slot descartável com Supavisor e portas livres (inclusive Auth auxiliar 55429 + deslocamento), nenhuma pilha ou build concorrente neste checkout e uma vaga de Chromium sob ffcm-testes. Sem integrações reais nem caixa postal. Estimativa de 10–15 min com limpeza, incluindo 2–5 min de pilha e Edge, 1–3 min de build:web interno e 3–6 min de navegador em série. Comando único previsto:
+### Nova coleta · apenas validação inerte
+
+O adaptador Bash usa pipeline síncrono e lê os dois valores de PIPESTATUS imediatamente. O coletor aceita exclusivamente códigos fixos de etapa, largura e asserção, grava até a primeira falha, drena o restante e sincroniza o arquivo antes do retorno. O diretório privado em /tmp informado pelo adaptador contém `marcas` e `saidas`. Sem stderr bruto, URLs, capturas, contas ou dados de sessão. Em caso de falha, preservar ambos os arquivos e não repetir. Largura 0 indica infraestrutura ou etapa compartilhada.
+
+`scripts/local/guarda-local.sh bash scripts/e2e-conectado/pedido-familiar-prova-teste.sh` passou com Node 22.23.5, nove cenários e `COLETA_INERTE_OK`. Sucesso com última linha atrasada sem quebra, falha 23 registrada antes da secundária, ruído descartado e arquivo vazio 74, final incompleto 65, runner 17 mesmo com marca final, final ausente 65, falha declarada com runner zero 65, falha de escrita 74 e dupla falha 23/74 com resultado 23. Biome focal, sintaxe JS e shell, OpenSpec estrito e diff-check passaram. Comparação estática preservou os 11 literais SQL das chamadas do roteiro, fixture, produto e migrations. Sem nova pilha, banco, build, navegador ou selo.
+
+### Próxima janela única · aguardar repasse do Devinho
+
+Confirmar árvore limpa contendo cfc76799 e d3ed5e98, Node 22.23.5, pnpm 9.15.9, Deno 2.9.8, CLI Supabase 2.114.0, imagem oficial instalada, Chromium em cache, espaço e guardas. Conferir duas amostras com carga até 12 e MemAvailable de pelo menos 6 GiB e monitorar durante a prova. Exigir slot 3 e uma vaga ffcm-testes livres, zero sockets 55461–55480 incluindo Auth 55469 e nenhuma pilha ou build concorrente no checkout. Preservar ffcm-pg. Manter reserva de 10–15 min, com estimativa adicional de 1–3 min frente ao roteiro anterior para a segunda prova de teto, os contextos desligados e 40 recusas de encerramento em série. Mesmos recursos, uma pilha descartável com Supavisor, um build:web interno e um Chromium, mais um processo leve de coleta. Não há nova medição conectada.
+
+Executar somente o adaptador abaixo. Ele chama uma vez `pnpm run pilha rodar plano -- scripts/e2e-conectado/convite-familiar-link.sh --pedidos` com FFCM_PILHA_SLOT=3, FFCM_PILHA_SUPAVISOR=1 e FFCM_INTEGRACOES_REAIS_LOCAL=0. Não acrescentar filtros assíncronos.
 
 ```sh
-FFCM_PILHA_SUPAVISOR=1 pnpm run pilha rodar plano -- scripts/e2e-conectado/convite-familiar-link.sh --pedidos
+scripts/local/guarda-local.sh bash scripts/e2e-conectado/pedido-familiar-prova.sh
 ```
 
-1. Confirmar canal exclusivo de link. No celular (390 × 844, toque), com chave original desligada, esperar 404 nos dois painéis e na escrita, sem cartão nem pedido. Habilitar só no descarte. Repetir os passos 2 a 4 em desktop (1440 × 900), em contextos separados na mesma instância de Chromium. Verificar teclado, foco e largura.
+1. Confirmar apenas o canal de link. Antes de habilitar a chave no descarte, testar 404 na consulta da família, na fila e na escrita, sem cartão ou pedido, em 390 × 844 com toque e 1440 × 900. Fechar os contextos. Habilitar uma vez e executar os passos 2 a 5 em cada largura, com novos contextos e destinos fictícios exclusivos. Verificar teclado, foco e largura.
 2. Recusar como Administradora e conferir o protocolo recusado e contagens de contas, convites e acessos inalteradas. Dois familiares entram pelo Auth dedicado e indicam o mesmo destino com variação de caixa. Conferir uma pendência, protocolos diferentes, privacidade na tela e HTTP, ausência de endereço nos recibos e isolamento do segundo caso.
 3. Substituto vigente e profissional sem vínculo não veem a fila nem decidem pela API. CM titular aprova, ambos os autores veem seu próprio estado, há um convite e uma decisão auditada, nenhum link e nenhum vínculo novo. Exigir negativa à emissão direta pelo CM.
 4. Administradora reabre a tela e copia localmente. Comparar e limpar a área de transferência. Sem vínculo ao abrir ou definir senha. No primeiro login verificar vínculo único com conta, caso, acesso pré-autorizado e concedente certos, segundo caso negado, nova entrada sem duplicar e link usado recusado.
-5. Em desktop, preencher cinco pelo Portal e completar vinte pela API com familiares da fixture. Conferir 429 sem endereço, campo preservado e retomada privada nos tetos. Outro autor pode aderir ao pedido existente. Recusar um e preencher a vaga em sequência. Exigir exit 0 e `PEDIDO_PORTAL_LINK_CONECTADO_OK`. Guardar somente horário, exit e marcas fixas por etapa e largura, sem capturas, URLs, corpos, tokens ou registros brutos. Parar na primeira falha e confirmar baixa do slot e da trava.
+5. Em cada largura, preencher cinco pelo Portal e completar vinte pela API com familiares da fixture. Conferir 429 sem endereço, campo preservado e retomada privada nos tetos. Outro autor pode aderir ao pedido existente. Recusar um e preencher a vaga em sequência. Conferir o conjunto exato dos 20 destinos desta largura antes de encerrá-los pela API autenticada da Administradora. Conferir zero pendências antes e depois de cada rodada, sem apagar histórico nem reutilizar destinatário ou protocolo. Exigir os 13 resultados por largura, cinco compartilhados, `PEDIDO_PORTAL_LINK_CONECTADO_OK` e `runner=0 coletor=0 resultado=0`. Guardar somente horário, exit e marcas fixas por etapa e largura, sem capturas, URLs, corpos, tokens ou registros brutos. Parar na primeira falha e confirmar baixa do slot e da trava.
 
 ### Disputas de banco ainda pendentes e bloqueios
 
