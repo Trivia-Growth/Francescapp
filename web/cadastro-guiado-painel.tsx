@@ -79,10 +79,11 @@ const rotuloDoEstado: Record<EstadoPassoCadastro, string> = {
   indisponivel: 'Sem confirmação',
 };
 
-type LerProgresso = (sinal: AbortSignal, atualizar: boolean) => Promise<ProgressoCadastro>;
+type ProgressoDaVisita = ProgressoCadastro & { estadoRepasse?: 'pendente' | 'em_andamento' };
+type LerProgresso = (sinal: AbortSignal, atualizar: boolean) => Promise<ProgressoDaVisita>;
 type Leitura =
   | { estado: 'carregando' }
-  | { estado: 'pronta'; progresso: ProgressoCadastro }
+  | { estado: 'pronta'; progresso: ProgressoDaVisita }
   | { estado: 'erro'; erro: unknown };
 
 function usarProgresso(ler: LerProgresso, atualizar: boolean, aoRecusar: (erro: unknown) => void) {
@@ -143,7 +144,60 @@ function MedidorCadastro({ progresso }: { progresso: ProgressoCadastro }) {
   );
 }
 
-export function ResumoCadastroGuiado({ pacienteId, ler, aoRecusar }: PropsProgresso) {
+type EstadoRepasse = NonNullable<ProgressoDaVisita['estadoRepasse']>;
+type LerAtribuicao = (sinal: AbortSignal, estado: EstadoRepasse) => Promise<string | undefined>;
+
+function RepasseInicial({
+  estado,
+  ler,
+}: {
+  estado: EstadoRepasse;
+  ler: LerAtribuicao;
+}) {
+  const [instante, definirInstante] = useState<string>();
+  useEffect(() => {
+    const controle = new AbortController();
+    void ler(controle.signal, estado).then((valor) => {
+      if (!controle.signal.aborted) definirInstante(valor);
+    });
+    return () => controle.abort();
+  }, [ler, estado]);
+  if (!instante) return null;
+  const data = new Date(instante);
+  const minutos = Math.floor((Date.now() - data.getTime()) / 60000);
+  const tempo =
+    minutos < 1
+      ? 'menos de 1 min'
+      : minutos < 60
+        ? `${minutos} min`
+        : minutos < 1440
+          ? `${Math.floor(minutos / 60)} h`
+          : minutos < 2880
+            ? '1 dia'
+            : `${Math.floor(minutos / 1440)} dias`;
+  const hora = data.toLocaleString('pt-BR', {
+    dateStyle: 'short',
+    timeStyle: 'short',
+    timeZone: 'America/Sao_Paulo',
+  });
+  return (
+    <p className="m-0 min-w-0 wrap-anywhere text-meta">
+      Completar o cadastro do caso · {estado === 'pendente' ? 'Pendente' : 'Em andamento'} ·{' '}
+      Atribuída a você{' '}
+      <time dateTime={instante} title={hora}>
+        há {tempo}
+        <span className="sr-only"> ({hora}, horário de Brasília)</span>
+      </time>
+    </p>
+  );
+}
+
+export function ResumoCadastroGuiado({
+  pacienteId,
+  ler,
+  aoRecusar,
+  lerAtribuicao,
+}: PropsProgresso & { lerAtribuicao: LerAtribuicao }) {
   const { leitura, tentarNovamente } = usarProgresso(ler, true, aoRecusar);
   return (
     <section
@@ -165,6 +219,13 @@ export function ResumoCadastroGuiado({ pacienteId, ler, aoRecusar }: PropsProgre
       ) : (
         <>
           <MedidorCadastro progresso={leitura.progresso} />
+          {leitura.progresso.estadoRepasse ? (
+            <RepasseInicial
+              key={leitura.progresso.estadoRepasse}
+              estado={leitura.progresso.estadoRepasse}
+              ler={lerAtribuicao}
+            />
+          ) : null}
           {temLeituraIndisponivel(leitura.progresso) ? (
             <p className="m-0 text-meta">Parte do progresso está sem confirmação.</p>
           ) : null}

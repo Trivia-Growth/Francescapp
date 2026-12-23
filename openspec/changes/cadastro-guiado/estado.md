@@ -1,6 +1,24 @@
 # Estado — cadastro-guiado
 
-**Atualizado em:** 07/12/2026 · **Branch:** `claude/cadastro-guiado` · **Por:** Codex
+**Atualizado em:** 23/12/2026 · **Branch:** `codex/visao-repasse-inicial` · **Por:** Codex
+
+## Correção após revisão · 4.2
+
+A revisão de `bd174873` identificou que a primeira resposta de atribuição podia chegar depois de mudar a titularidade ou a tarefa. Agora somente uma candidata válida dispara quatro releituras paralelas pelas rotas existentes, independentes da retomada. Conferem titularidade, vínculo, estado da tarefa reservada e a mesma atribuição v1 com acesso e instante inicial. A revisão da sessão, a abertura da ficha, a identidade, o perfil e a seção precisam continuar vigentes. Leituras separadas não oferecem uma fotografia transacional nem atualização contínua.
+
+Com Node 22.23.5 e Deno 2.9.8 disponível, `scripts/local/com-vez-js.sh pnpm exec vitest run web/integracao-visao-acesso.test.ts` passou nos 42 cenários então presentes, incluindo BFF ligado e desligado, espera da confirmação, perda de titularidade com vínculo mantido, conclusão, reatribuição, revogação e outra ficha. O cenário adicional de troca de sessão e conta passou isolado no mesmo comando com `-t 'conta anterior'` (1 executado, 42 fora do filtro). A prova de retorno mede só pedidos posteriores à resposta retida. `pnpm run verificar:rapido`, OpenSpec estrito e `git diff --check` passaram.
+
+Próximo passo é a reconferência pelo mesmo revisor antes de liberar a prova conectada abaixo. Só foram usados dublês nesta correção. A decisão do manual segue aberta.
+
+## Visão do repasse inicial · 4.1
+
+Base `cfd92482`. A Visão relê titularidade, vínculo e tarefa reservada. Só a tarefa aberta consulta os responsáveis em segundo plano. A linha exige a atribuição vigente de versão 1 à própria conta com acesso e instante válido. O tempo é calculado na apresentação. A linha não altera progresso, retomada, resumo clínico ou avisos.
+
+`scripts/local/com-vez-js.sh pnpm exec vitest run web/cadastro-guiado.test.ts web/integracao-visao-acesso.test.ts` passou em 43 testes com dados fictícios, incluindo foco durante a leitura, resposta antiga, recusa isolada, tarefas encerradas, reatribuição e perda de acesso da conta. `pnpm exec openspec validate cadastro-guiado --strict`, `pnpm run verificar:rapido` e `git diff --check` passaram. Provas locais com transporte simulado, sem validação conectada nova.
+
+Próximo passo após revisão independente, em 390×844 e 1440×900, com BFF ligado e desligado, abrir Ana fictícia como CM titular Bia com repasse inicial de duas horas, conferir linha sob o medidor, data acessível, quebra sem rolagem horizontal, motivo e foco clínicos, navegar por teclado e retomar pelo mesmo link. Reabrir após marcar o aviso como lido (linha permanece), reatribuir ou encerrar (linha ausente) e revogar vínculo (acesso negado). Navegador, pilha, banco e ativação ficaram fora desta rodada. Decisão do manual em aberto.
+
+## Histórico de 07/12/2026 · `claude/cadastro-guiado`
 
 ## Onde está
 

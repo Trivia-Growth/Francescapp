@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { DocumentoCaso } from '../packages/contracts/src/documento-caso.js';
 import {
   PASSOS_CADASTRO,
+  atribuicaoInicialDoRepasse,
   progressoCadastro,
   roteiroConfiguradoDoGuia,
   secaoDoPassoCadastro,
@@ -206,4 +207,25 @@ it('exige o mínimo Quem encaminhou sem marca de esperado e conclui o passo quan
     }).passos.historia;
   expect(estado(true)).toBe('pendente');
   expect(estado(false)).toBe('concluido');
+});
+
+it('omite atribuição sem prova do repasse inicial vigente à própria conta', () => {
+  const inicial = {
+    tarefa_id: caso,
+    responsavel_usuario_id: 'cm',
+    versao: 1,
+    com_acesso: true,
+    atribuida_em: '2026-01-01T12:00:00Z',
+  };
+  expect(atribuicaoInicialDoRepasse([], caso, 'cm')).toBeUndefined();
+  for (const mudanca of [
+    { tarefa_id: 'outra' },
+    { responsavel_usuario_id: 'outra' },
+    { versao: 2 },
+    { com_acesso: false },
+    { atribuida_em: 'inválida' },
+    { atribuida_em: '2999-01-01T12:00:00Z' },
+  ]) {
+    expect(atribuicaoInicialDoRepasse([{ ...inicial, ...mudanca }], caso, 'cm')).toBeUndefined();
+  }
 });
