@@ -7,5 +7,7 @@
 - [x] 2.1a Preparar pós-condições, reversão, auditoria de negativas, limites e3205, ajustes de tela e provas SQL da revisão de 7445a3fc.
 - [x] 2.1b Executar matriz SQL local em 26e6e3c6 com catálogo, RLS, reversão, concorrência de decisões e última vaga, revogação sequencial, link e aceite.
 - [x] 2.1b.1 Preparar a prova conectada de Portal e convite local com fixtures e asserções para celular e desktop.
+- [x] 2.1b.1a Executar Portal e convite local em 19a9e208 nas duas larguras e registrar os limites da prova.
+- [x] 2.1b.1b Preparar as disputas SQL com a RPC de revogação e liberação nos dois tetos e conferir a seleção estática.
 - [ ] 2.1b.2 Provar separadamente revogação concorrente e disputa pela vaga em liberação. Revalidar o diff com revisão independente.
-- [ ] 2.1c Resolver o tratamento de pedidos sem autor vigente e realizar roteiro conectado antes da ativação.
+- [ ] 2.1c Resolver o tratamento de pedidos sem autor vigente e confirmar retenção antes da ativação.
