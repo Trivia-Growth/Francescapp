@@ -276,6 +276,14 @@ begin
    and exists(select 1 from identidade.recibo_familiar where id=recibo and vinculo_id=vinculo and pedido_id=pedido)
    and (exists(select 1 from identidade.convite_familiar where id=pedido))=(operacao='aprovar' and not revoga_primeiro),
    'histórico e convite na ordem confirmada');
+ if operacao='aprovar' and not revoga_primeiro then
+   perform pg_temp.pf_ok(exists(select 1 from identidade.convite_familiar c
+     join identidade.pedido_familiar p on p.id=c.id and p.paciente_id=c.paciente_id
+     where p.id=pedido and c.paciente_id=caso and c.estado='pendente'
+       and c.acesso_preautorizado_id=p.acesso_id and c.acesso_autorizado_por=pg_temp.pf_id('C')
+       and c.acesso_autorizado_em is not null and c.acesso_revogado_em is null),
+     'pré-autorização do CM preservada após revogação do autor');
+ end if;
  if operacao='pedir' then
    perform pg_temp.pf_ok((exists(select 1 from identidade.pedido_familiar where id=(extra->>'id')::uuid))=(not revoga_primeiro)
      and (revoga_primeiro or exists(select 1 from identidade.recibo_familiar where pedido_id=(extra->>'id')::uuid

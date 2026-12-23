@@ -1,7 +1,7 @@
 # Estado da fila de acesso familiar
 
 23/12/2026 · item 117 · base 19e58c55 · branch codex/117-pedido-acesso-familiar.
-Banco anterior aprovado em 26e6e3c64d5513666517b44f65b95b59e9066796 e Portal em 19a9e2086d58e93033d54eb21557ff62f1f58ccb com d3ed5e98 integrado. Decisões e3147 e e3205. Complemento de concorrência preparado, ainda sem execução ou revisão independente. Aguardar repasse da Home do Devinho para o selo. Sem ativação. Versão 20261223121700 acima da última 20261223111900 na composição.
+Banco anterior aprovado em 26e6e3c64d5513666517b44f65b95b59e9066796 e Portal em 19a9e2086d58e93033d54eb21557ff62f1f58ccb com d3ed5e98 integrado. Decisões e3147 e e3205. Ajuste da revisão de concorrência de 902e64d0 preparado. Aguardar reconferência e repasse da Home do Devinho para a focal. Sem ativação. Versão 20261223121700 acima da última 20261223111900 na composição.
 
 ## 2.1a · revisão e limites
 
@@ -75,6 +75,8 @@ scripts/local/guarda-local.sh bash scripts/e2e-conectado/pedido-familiar-prova.s
 5. Em cada largura, preencher cinco pelo Portal e completar vinte pela API com familiares da fixture. Conferir 429 sem endereço, campo preservado e retomada privada nos tetos. Outro autor pode aderir ao pedido existente. Recusar um e preencher a vaga em sequência. Conferir o conjunto exato dos 20 destinos desta largura antes de encerrá-los pela API autenticada da Administradora. Conferir zero pendências antes e depois de cada rodada, sem apagar histórico nem reutilizar destinatário ou protocolo. Exigir os 13 resultados por largura, cinco compartilhados, `PEDIDO_PORTAL_LINK_CONECTADO_OK` e `runner=0 coletor=0 resultado=0`. Guardar somente horário, exit e marcas fixas por etapa e largura, sem capturas, URLs, corpos, tokens ou registros brutos. Parar na primeira falha e confirmar baixa do slot e da trava.
 
 ### 2.1b.2 · candidato ao selo, sem execução do complemento
+
+O parecer independente `revisao-117-conc.md` sobre 902e64d0 identificou que a mera existência do convite admitia cancelamento. Após os dois commits, se a aprovação venceu, a matriz agora exige convite pendente no mesmo caso, com o acesso reservado pelo pedido, autorização datada do CM titular C e sem revogação. Continua exigindo ausência de vínculo materializado e, se a revogação venceu, ausência de qualquer convite para o pedido. Contagens, negativas e marcas preservadas. Passaram sob guarda a inspeção estrutural, seleção explícita e por diff, OpenSpec estrito e diff-check. Sem execução SQL. A focal ainda precisa confirmar as quatro marcas e exit 0 após reconferência.
 
 Em `supabase/tests/pedido_familiar_concorrencia_local.sql`, preservar por último o ensaio com commit de fixture. Após a marca anterior de duplicatas, decisões e última vaga, reutilizar pf1 e pf2 sob authenticated, claims e atestados fictícios. As novas transações usam READ COMMITTED. O teste exige o bloqueador esperado em `pg_blocking_pids` antes de confirmar ou desfazer. Não impõe travas artificiais nem identifica a espécie da trava.
 
