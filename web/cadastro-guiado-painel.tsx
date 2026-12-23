@@ -144,23 +144,24 @@ function MedidorCadastro({ progresso }: { progresso: ProgressoCadastro }) {
   );
 }
 
-type LerAtribuicao = (sinal: AbortSignal) => Promise<string | undefined>;
+type EstadoRepasse = NonNullable<ProgressoDaVisita['estadoRepasse']>;
+type LerAtribuicao = (sinal: AbortSignal, estado: EstadoRepasse) => Promise<string | undefined>;
 
 function RepasseInicial({
   estado,
   ler,
 }: {
-  estado: NonNullable<ProgressoDaVisita['estadoRepasse']>;
+  estado: EstadoRepasse;
   ler: LerAtribuicao;
 }) {
   const [instante, definirInstante] = useState<string>();
   useEffect(() => {
     const controle = new AbortController();
-    void ler(controle.signal).then((valor) => {
+    void ler(controle.signal, estado).then((valor) => {
       if (!controle.signal.aborted) definirInstante(valor);
     });
     return () => controle.abort();
-  }, [ler]);
+  }, [ler, estado]);
   if (!instante) return null;
   const data = new Date(instante);
   const minutos = Math.floor((Date.now() - data.getTime()) / 60000);
@@ -219,7 +220,11 @@ export function ResumoCadastroGuiado({
         <>
           <MedidorCadastro progresso={leitura.progresso} />
           {leitura.progresso.estadoRepasse ? (
-            <RepasseInicial estado={leitura.progresso.estadoRepasse} ler={lerAtribuicao} />
+            <RepasseInicial
+              key={leitura.progresso.estadoRepasse}
+              estado={leitura.progresso.estadoRepasse}
+              ler={lerAtribuicao}
+            />
           ) : null}
           {temLeituraIndisponivel(leitura.progresso) ? (
             <p className="m-0 text-meta">Parte do progresso está sem confirmação.</p>

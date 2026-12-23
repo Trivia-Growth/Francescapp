@@ -2732,14 +2732,21 @@ function secoesDaFicha(
               pelaTela('rede', () => rede.consultar(pacienteId, sinal), sinal),
           },
         };
+        const tarefasDaVisao =
+          atual.usuario.perfil === 'profissional'
+            ? (await import('./servico-tarefas-http.js')).criarServicoTarefasHttp(identidadeAtual)
+            : undefined;
         const visitaAtual = (sinal: AbortSignal) =>
           !sinal.aborted &&
+          revisaoVisao === revisao &&
           aberturaDaVisao === consultaFicha &&
           !visaoSuspensa &&
           fichaPaciente?.id === id &&
           ficha?.secaoAtual() === 'visao' &&
           sessao?.session_id === atual.session_id &&
           sessao.usuario.id === atual.usuario.id &&
+          sessao.usuario.perfil === 'profissional' &&
+          sessao.usuario.funcao === 'case_manager' &&
           assinaturaSessao(sessao) === assinaturaSessao(atual);
         const visao = {
           ...comandosEquipe,
@@ -2749,12 +2756,52 @@ function secoesDaFicha(
                 pacienteId: id,
                 key: aberturaDaVisao,
                 ler: lerProgressoDoGuia,
-                lerAtribuicao: async (sinal: AbortSignal) => {
-                  if (!visitaAtual(sinal)) return;
+                lerAtribuicao: async (sinal, estado) => {
+                  if (!tarefasDaVisao || !visitaAtual(sinal)) return;
                   try {
                     const { atribuicoes } = await api.consultarResponsaveisTarefas(id, sinal);
-                    if (visitaAtual(sinal))
-                      return atribuicaoInicialDoRepasse(atribuicoes, id, atual.usuario.id);
+                    const candidata = atribuicaoInicialDoRepasse(atribuicoes, id, atual.usuario.id);
+                    if (!candidata || !visitaAtual(sinal)) return;
+                    // A atribuição pode ter demorado. Confirme as fontes da mesma visita
+                    // sem reutilizar a prévia da tela ou bloquear a retomada do guia.
+                    const [vinculo, titular, tarefas, atualizacao] = await Promise.allSettled([
+                      api.confirmarVinculoPaciente(id, sinal),
+                      confirmarTitularDoGuia(sinal),
+                      tarefasDaVisao.consultarTarefas(id, sinal),
+                      api.consultarResponsaveisTarefas(id, sinal),
+                    ]);
+                    if (!visitaAtual(sinal)) return;
+                    if (vinculo.status === 'rejected' && exigeNovoAcesso(vinculo.reason)) {
+                      acessoPerdido(vinculo.reason);
+                      return;
+                    }
+                    for (const fonte of [titular, tarefas, atualizacao]) {
+                      if (
+                        fonte.status === 'rejected' &&
+                        exigeNovoAcesso(fonte.reason) &&
+                        !semPermissao(fonte.reason)
+                      ) {
+                        acessoPerdido(fonte.reason);
+                        return;
+                      }
+                    }
+                    if (
+                      vinculo.status !== 'fulfilled' ||
+                      titular.status !== 'fulfilled' ||
+                      tarefas.status !== 'fulfilled' ||
+                      atualizacao.status !== 'fulfilled'
+                    )
+                      return;
+                    const repasse = tarefas.value.find((registro) => registro.tarefa_id === id);
+                    if (
+                      repasse?.tarefa.estado === estado &&
+                      atribuicaoInicialDoRepasse(
+                        atualizacao.value.atribuicoes,
+                        id,
+                        atual.usuario.id,
+                      ) === candidata
+                    )
+                      return candidata;
                   } catch (erro) {
                     if (!visitaAtual(sinal) || !exigeNovoAcesso(erro)) return;
                     if (!semPermissao(erro)) {
@@ -2811,23 +2858,18 @@ function secoesDaFicha(
               consultarAnamnese: (id, sinal) =>
                 pelaTela('anamnese', () => api.consultarAnamnese(id, sinal), sinal),
             },
-            ...(atual.usuario.perfil === 'profissional'
-              ? await (async () => {
-                  const tarefas = (
-                    await import('./servico-tarefas-http.js')
-                  ).criarServicoTarefasHttp(identidadeAtual);
-                  return {
-                    tarefas: {
-                      ...tarefas,
-                      consultarTarefas: (pacienteId: string, sinal?: AbortSignal) =>
-                        pelaTela(
-                          'tarefas',
-                          () => tarefas.consultarTarefas(pacienteId, sinal),
-                          sinal,
-                        ),
-                    },
-                  };
-                })()
+            ...(tarefasDaVisao
+              ? {
+                  tarefas: {
+                    ...tarefasDaVisao,
+                    consultarTarefas: (pacienteId: string, sinal?: AbortSignal) =>
+                      pelaTela(
+                        'tarefas',
+                        () => tarefasDaVisao.consultarTarefas(pacienteId, sinal),
+                        sinal,
+                      ),
+                  },
+                }
               : {}),
             pendencias: {
               consultar: (id, sinal) =>

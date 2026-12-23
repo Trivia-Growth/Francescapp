@@ -15,3 +15,4 @@
 ## 4. Visão do repasse inicial
 
 - [x] 4.1 Mostrar o repasse inicial confirmado ao CM titular na Visão (FR-006 e FR-017), preservando FR-072, e verificar a apresentação e as recusas em testes focais locais.
+- [x] 4.2 Corrigir a confirmação tardia da tarefa 4.1 após revisão, com respostas postergadas e mudança de contexto em dublês. A reconferência independente e a prova conectada seguem pendentes.

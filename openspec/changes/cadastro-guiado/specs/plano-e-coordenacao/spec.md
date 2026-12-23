@@ -29,3 +29,8 @@ Na fase Inicial, o sistema SHALL entregar ao CM indicado e com vínculo vigente 
 
 - **WHEN** falta evidência atual, há recusa, instante inválido ou futuro, tarefa encerrada, outra conta, reatribuição ou resposta de outra visita, sessão ou caso
 - **THEN** a Visão SHALL omitir a linha, sem reter a atribuição, inferir conclusão ou alterar o tratamento de perda de acesso.
+
+#### Scenario: Mudança enquanto a atribuição está em trânsito
+
+- **WHEN** chega uma atribuição inicial candidata na Visão
+- **THEN** antes de exibir a linha, a Visão SHALL reconfirmar na mesma sessão e visita a titularidade, o vínculo, o mesmo estado aberto da tarefa reservada e a mesma atribuição inicial vigente com acesso. Qualquer divergência SHALL impedir a linha, inclusive perda de titularidade com vínculo mantido.

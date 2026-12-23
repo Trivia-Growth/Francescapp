@@ -1176,8 +1176,20 @@ it('continua navegável após revalidar a sessão e preserva a Visão após perd
   expect(painel().queryByRole('link', { name: 'Continuar cadastro' })).toBeNull();
 });
 
-function prepararRepasse(estado: string, responsaveis: () => Promise<Response> | Response) {
-  return prepararCadastroGuiado(`#paciente/${ana}/visao`, 'titular', (caminho) => {
+function prepararRepasse(
+  inicial: string,
+  responsaveis: () => Promise<Response> | Response,
+  opcoes: {
+    bff?: boolean;
+    papel?: () => 'titular' | 'atuo';
+    estado?: () => string;
+    fonte?: (caminho: string) => Response | undefined;
+  } = {},
+) {
+  return prepararCadastroGuiado(`#paciente/${ana}/visao`, opcoes.papel ?? 'titular', (caminho) => {
+    const resposta = opcoes.fonte?.(caminho) ?? (opcoes.bff ? responderTela(caminho) : undefined);
+    if (resposta) return resposta;
+    const estado = opcoes.estado?.() ?? inicial;
     if (caminho === `${base}/tarefas/responsaveis`) return responsaveis();
     if (caminho === `${base}/tarefas`)
       return envelope([
@@ -1209,36 +1221,54 @@ const atribuicao = {
 const respostaAtribuicao = (item = atribuicao) =>
   envelope({ pode_atribuir: true, atribuicoes: [item], contas: [] });
 
-it('mantém a retomada disponível e mostra o repasse pelo instante da atribuição inicial', async () => {
-  const resposta = adiarResposta();
-  const consultar = vi.fn(() => resposta.promessa);
-  prepararRepasse('em_andamento', consultar);
-  await montarCascaParaTeste();
-  const continuar = await vi.waitFor(() =>
-    painel().getByRole('link', { name: 'Continuar cadastro' }),
-  );
-  continuar.focus();
-  const resumo = painel().getByRole('region', { name: 'Cadastro do caso' });
-  expect(resumo.textContent).not.toContain('Atribuída');
-  resposta.responder(respostaAtribuicao());
-  await vi.waitFor(() =>
-    expect(resumo.textContent).toContain(
-      'Completar o cadastro do caso · Em andamento · Atribuída a você há 2 h',
-    ),
-  );
-  expect(consultar).toHaveBeenCalledTimes(1);
-  expect(resumo.querySelector('time')?.dateTime).toBe(atribuicao.atribuida_em);
-  expect(resumo.querySelector('time')?.textContent).toContain('horário de Brasília');
-  expect(resumo.textContent).not.toContain('Texto fictício');
-  expect(document.activeElement).toBe(continuar);
-});
+it.each([true, false])(
+  'mantém a retomada e só mostra o repasse reconfirmado (BFF %s)',
+  async (bff) => {
+    const resposta = adiarResposta();
+    const confirmacao = adiarResposta();
+    const consultar = vi
+      .fn()
+      .mockReturnValueOnce(resposta.promessa)
+      .mockReturnValueOnce(confirmacao.promessa);
+    const chamadas = prepararRepasse('em_andamento', consultar, { bff });
+    await montarCascaParaTeste();
+    const continuar = await vi.waitFor(() =>
+      painel().getByRole('link', { name: 'Continuar cadastro' }),
+    );
+    continuar.focus();
+    const resumo = painel().getByRole('region', { name: 'Cadastro do caso' });
+    expect(resumo.textContent).not.toContain('Atribuída');
+    const inicio = chamadas.length;
+    resposta.responder(respostaAtribuicao());
+    await vi.waitFor(() => expect(consultar).toHaveBeenCalledTimes(2));
+    expect(chamadas.slice(inicio).map(({ pathname }) => pathname)).toEqual(
+      expect.arrayContaining(['/api/meus-casos', `${base}/vinculo`, `${base}/tarefas`]),
+    );
+    expect(chamadas.some(({ pathname }) => pathname === `/api/telas/ficha/${ana}/blocos`)).toBe(
+      bff,
+    );
+    expect(resumo.textContent).not.toContain('Atribuída');
+    confirmacao.responder(respostaAtribuicao());
+    await vi.waitFor(() =>
+      expect(resumo.textContent).toContain(
+        'Completar o cadastro do caso · Em andamento · Atribuída a você há 2 h',
+      ),
+    );
+    expect(consultar).toHaveBeenCalledTimes(2);
+    expect(resumo.querySelector('time')?.dateTime).toBe(atribuicao.atribuida_em);
+    expect(resumo.querySelector('time')?.textContent).toContain('horário de Brasília');
+    expect(resumo.textContent).not.toContain('Texto fictício');
+    expect(document.activeElement).toBe(continuar);
+  },
+);
 
 it('descarta a atribuição tardia da visita anterior após sair e voltar à Visão', async () => {
   const resposta = adiarResposta();
+  const nova = adiarResposta();
   const consultar = vi
     .fn()
     .mockReturnValueOnce(resposta.promessa)
-    .mockImplementation(() => recusa());
+    .mockReturnValueOnce(nova.promessa);
   const chamadas = prepararRepasse('pendente', consultar);
   await montarCascaParaTeste();
   await vi.waitFor(() => expect(consultar).toHaveBeenCalledTimes(1));
@@ -1248,12 +1278,13 @@ it('descarta a atribuição tardia da visita anterior após sair e voltar à Vis
   );
   fireEvent.click(sair);
   await vi.waitFor(() => expect(consultar).toHaveBeenCalledTimes(2));
+  const inicio = chamadas.length;
   resposta.responder(respostaAtribuicao());
+  nova.responder(recusa());
   await vi.waitFor(() =>
-    expect(chamadas.filter(({ pathname }) => pathname.endsWith('/vinculo')).length).toBeGreaterThan(
-      2,
-    ),
+    expect(chamadas.slice(inicio).map(({ pathname }) => pathname)).toContain(`${base}/vinculo`),
   );
+  expect(consultar).toHaveBeenCalledTimes(2);
   expect(painel().getByRole('region', { name: 'Cadastro do caso' }).textContent).not.toContain(
     'Atribuída',
   );
@@ -1266,4 +1297,99 @@ it.each(['concluida', 'cancelada'])('não consulta atribuição da tarefa %s', a
   await montarCascaParaTeste();
   await vi.waitFor(() => expect(painel().getByRole('progressbar')).toHaveProperty('value', 1));
   expect(consultar).not.toHaveBeenCalled();
+});
+
+it.each(['titularidade', 'conclusão', 'reatribuição', 'revogação'])(
+  'descarta o repasse após mudança durante a consulta de responsáveis (%s)',
+  async (mudanca) => {
+    const resposta = adiarResposta();
+    let mudou = false;
+    const consultar = vi
+      .fn()
+      .mockReturnValueOnce(resposta.promessa)
+      .mockImplementation(() =>
+        respostaAtribuicao({ ...atribuicao, versao: mudanca === 'reatribuição' ? 2 : 1 }),
+      );
+    const chamadas = prepararRepasse('pendente', consultar, {
+      papel: () => (mudou && mudanca === 'titularidade' ? 'atuo' : 'titular'),
+      estado: () => (mudou && mudanca === 'conclusão' ? 'concluida' : 'pendente'),
+      fonte: (caminho) =>
+        mudou && mudanca === 'revogação' && caminho === `${base}/vinculo` ? recusa() : undefined,
+    });
+    await montarCascaParaTeste();
+    await vi.waitFor(() => expect(consultar).toHaveBeenCalledTimes(1));
+    const inicio = chamadas.length;
+    mudou = true;
+    resposta.responder(respostaAtribuicao());
+    await vi.waitFor(() => expect(consultar).toHaveBeenCalledTimes(2));
+    expect(chamadas.slice(inicio).map(({ pathname }) => pathname)).toEqual(
+      expect.arrayContaining(['/api/meus-casos', `${base}/vinculo`, `${base}/tarefas`]),
+    );
+    if (mudanca === 'revogação') {
+      await vi.waitFor(() => expect(location.hash).toBe('#carteira'));
+      expect(titulo()).toBeNull();
+      return;
+    }
+    expect(painel().getByRole('region', { name: 'Cadastro do caso' }).textContent).not.toContain(
+      'Atribuída',
+    );
+    expect(titulo()?.textContent).toBe('Ana fictícia');
+  },
+);
+
+it('não aplica a confirmação tardia a outra ficha', async () => {
+  const confirmacao = adiarResposta();
+  const consultar = vi
+    .fn()
+    .mockReturnValueOnce(respostaAtribuicao())
+    .mockReturnValueOnce(confirmacao.promessa);
+  prepararRepasse('pendente', consultar);
+  await montarCascaParaTeste();
+  await vi.waitFor(() => expect(consultar).toHaveBeenCalledTimes(2));
+  abrir(`#paciente/${bia}/visao`);
+  await ficha().findByRole('heading', { name: 'Bia fictícia' });
+  confirmacao.responder(respostaAtribuicao());
+  await ficha().findByRole('link', { name: 'Ver histórico completo' });
+  expect(location.hash).toBe(`#paciente/${bia}/visao`);
+  expect(painel().queryByText(/Atribuída a você/)).toBeNull();
+});
+
+it('descarta a resposta da conta anterior quando a sessão muda na mesma aba', async () => {
+  const resposta = adiarResposta();
+  const consultar = vi.fn(() => resposta.promessa);
+  let trocou = false;
+  const chamadas = prepararRepasse('pendente', consultar, {
+    fonte: (caminho) =>
+      trocou && caminho === '/api/sessao'
+        ? envelope({
+            session_id: '20000000-0000-4000-8000-000000000002',
+            usuario: {
+              id: ana,
+              perfil: 'profissional',
+              funcao: 'case_manager',
+              ativo: true,
+              versao: 1,
+            },
+            capacidades: [],
+          })
+        : undefined,
+  });
+  await montarCascaParaTeste();
+  await vi.waitFor(() => expect(consultar).toHaveBeenCalledTimes(1));
+  onTestFinished(() => {
+    Reflect.deleteProperty(document, 'hidden');
+  });
+  trocou = true;
+  const inicio = chamadas.length;
+  for (const valor of [true, false]) {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: valor });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }
+  await vi.waitFor(() => expect(document.getElementById('login-view')?.hidden).toBe(false));
+  expect(chamadas.slice(inicio).map(({ pathname }) => pathname)).toContain('/api/sessao');
+  resposta.responder(respostaAtribuicao());
+  await resposta.promessa;
+  expect(titulo()).toBeNull();
+  expect(document.body.textContent).not.toContain('Atribuída a você');
+  expect(consultar).toHaveBeenCalledTimes(1);
 });
