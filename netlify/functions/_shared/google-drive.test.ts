@@ -19,6 +19,61 @@ it('obtém bytes pelo endereço fixo sem seguir redirecionamento', async () => {
   expect(fetch.mock.calls[1]?.[1].redirect).toBe('error');
 });
 
+it('lê pelo ID devolvido os mesmos 88 bytes enviados na parte binária do multipart', async () => {
+  const { porta, fetch } = preparar({});
+  const arquivos = new Map<string, Uint8Array<ArrayBuffer>>();
+  fetch.mockReset().mockImplementation(async (endereco: string, opcoes: RequestInit) => {
+    const pedido = new Request(endereco, opcoes);
+    const url = new URL(pedido.url);
+    if (url.href === 'https://oauth2.googleapis.com/token')
+      return Response.json({ access_token: 'ficticio' });
+
+    if (
+      pedido.method === 'POST' &&
+      url.pathname === '/upload/drive/v3/files' &&
+      url.searchParams.get('uploadType') === 'multipart'
+    ) {
+      const limite = pedido.headers
+        .get('content-type')
+        ?.match(/^multipart\/related; boundary=(.+)$/)?.[1];
+      if (!limite) return new Response(null, { status: 400 });
+      const corpo = Buffer.from(await pedido.arrayBuffer());
+      const separador = Buffer.from(`\r\n--${limite}\r\n`);
+      const parte = corpo.indexOf(separador);
+      const cabecalho = parte + separador.length;
+      const fimCabecalho = corpo.indexOf('\r\n\r\n', cabecalho);
+      const fim = corpo.lastIndexOf(`\r\n--${limite}--\r\n`);
+      if (parte < 0 || fimCabecalho < cabecalho || fim <= fimCabecalho + 4)
+        return new Response(null, { status: 400 });
+      expect(corpo.toString('ascii', cabecalho, fimCabecalho)).toMatch(
+        /^content-type: application\/pdf$/i,
+      );
+      const id = 'arquivo-novo-ficticio';
+      arquivos.set(id, new Uint8Array(corpo.subarray(fimCabecalho + 4, fim)));
+      return Response.json({ id });
+    }
+
+    const id = url.pathname.match(/^\/drive\/v3\/files\/([^/]+)$/)?.[1];
+    if (pedido.method === 'GET' && id && url.searchParams.get('alt') === 'media') {
+      const bytes = arquivos.get(id);
+      if (bytes) return new Response(bytes);
+    }
+    return new Response(null, { status: 404 });
+  });
+
+  const originais = Uint8Array.from({ length: 88 }, (_, i) => (73 * i) % 256);
+  originais.set([0, 255, 13, 10, 13, 10, 128]);
+  const { file_id } = await porta.enviar({
+    nome: 'identificador-opaco',
+    tipo: 'application/pdf',
+    bytes: originais.slice(),
+    pastaRaiz: 'raiz-ficticia',
+  });
+  expect(file_id).toBe('arquivo-novo-ficticio');
+  expect(arquivos.get(file_id)?.byteLength).toBe(88);
+  expect(await porta.obter?.(file_id)).toEqual(originais);
+});
+
 it('interrompe stream acima do teto mesmo com Content-Length falso', async () => {
   const { porta, fetch } = preparar({});
   const cancelar = vi.fn();
