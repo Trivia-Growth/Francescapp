@@ -16,9 +16,26 @@ import { casarCaminho } from '../../../supabase/functions/_shared/edge/caminho-e
 import type { criarContextoAuthNativo } from './auth-nativo/cliente.ts';
 import { verificarTokenAcesso } from './auth-nativo/autenticacao-pedido.ts';
 
+// Indicação de interface, nunca autorização. A RPC de pedidos revalida
+// sessão, vínculo e chaves. Uma leitura lenta não pode consumir o prazo do feed.
+async function anunciarPedidos(consultar: () => Promise<boolean>) {
+  let limite: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      consultar(),
+      new Promise<false>((resolver) => {
+        limite = setTimeout(() => resolver(false), 500);
+      }),
+    ]);
+  } finally {
+    clearTimeout(limite);
+  }
+}
+
 export async function atenderPortalFamilia(
   request: Request,
   contexto: ReturnType<typeof criarContextoAuthNativo>,
+  pedidosDisponiveis?: () => Promise<boolean>,
 ): Promise<Response> {
   const requestId = crypto.randomUUID();
   const headers = {
@@ -82,6 +99,9 @@ export async function atenderPortalFamilia(
     'proximo_cursor' in resposta.data
       ? {
           ...resposta.data,
+          ...(!cursor && pedidosDisponiveis && (await anunciarPedidos(pedidosDisponiveis))
+            ? { pedidos_acesso_disponiveis: true }
+            : {}),
           proximo_cursor: resposta.data.proximo_cursor
             ? btoa(JSON.stringify(resposta.data.proximo_cursor))
             : null,

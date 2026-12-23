@@ -10,6 +10,8 @@ Um endereço por pedido, uma decisão, recibos por vínculo. Sem cadastro de ter
 
 Portal e Acesso da família → proxy → Edge com origem e sessão → RPC atestada, RLS forçada e papel sem login. A Edge usa o cofre existente e o UUID reservado ao futuro convite para cifrar o endereço e preparar os campos obrigatórios. O HMAC normalizado resolve duplicatas. A RPC compara o HMAC ao da conta autenticada para recusar o próprio endereço. Cada vínculo tem protocolo independente, distinto da chave da decisão. A fila apresenta um recibo vigente por pendência. A decisão referencia esse recibo, trava caso e pedido, revalida autor e alçada e insere convite pré-autorizado e auditoria na mesma transação. O índice do emissor protege contra criação concorrente.
 
+A primeira página autorizada do Portal pode indicar `pedidos_acesso_disponiveis: true` no contrato HTTP. A RPC do feed não muda. A Edge exige canal de link configurado e lê as duas chaves de servidor de pedido e link juntas, sem reutilizar o cache de 30 segundos. O feed já exige Portal ativo. A indicação é omitida em falha, ausência de chave ou espera superior a 500 ms. Esse limite local restringe a espera adicional do feed, sem cancelar a consulta de configuração já iniciada. O cliente carrega o cartão só com indicação positiva e escopo confirmado. Cada operação continua sujeita à autorização e aos interruptores da própria RPC. Antes de ligar a chave, conferir compatibilidade das versões do cliente que validam estritamente a resposta do feed.
+
 ## Risks / Trade-offs
 
 - Alto impacto de troca de caso ou substituto decidir. Exigir sessão nativa, alcance e titularidade atual após trava. Revogação seguida de reconcessão não recupera o recibo.

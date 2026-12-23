@@ -78,10 +78,17 @@ it.each(['aprovar', 'recusar'] as const)(
   },
 );
 it('fica indisponível sem o canal de convite configurado', async () => {
-  const resposta = await criarRotaPedidos({})(
-    new Request(`https://app.example.invalid/api/pacientes/${caso}/pedidos-acesso`),
-  );
-  expect(resposta.status).toBe(404);
+  const atender = criarRotaPedidos({});
+  for (const caminho of ['familiar/pacientes', 'pacientes']) {
+    for (const method of ['GET', 'POST']) {
+      const resposta = await atender(
+        new Request(`https://app.example.invalid/api/${caminho}/${caso}/pedidos-acesso`, {
+          method,
+        }),
+      );
+      expect(resposta.status).toBe(404);
+    }
+  }
 });
 
 it('a Administradora aprova pelo recibo sem receber link ou identidade do convite', async () => {

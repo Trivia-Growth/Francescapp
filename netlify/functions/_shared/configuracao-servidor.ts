@@ -218,6 +218,20 @@ export async function listaConfigurada(
   }
 }
 
+// A abertura do Portal não pode reutilizar uma ativação anterior, inclusive
+// quando o leitor falha. As duas chaves vêm da mesma leitura, sem o cache de 30 s.
+export async function pedidosFamiliaresAtivos(pool: ConexaoCofrePostgres): Promise<boolean> {
+  try {
+    const valores = await ler(pool);
+    return (
+      valores.get('ffcm.pedido_familiar.ativo')?.valor === true &&
+      valores.get('ffcm.convite_familiar.link_ativo')?.valor === true
+    );
+  } catch {
+    return false;
+  }
+}
+
 /** Decide um interruptor booleano. `padraoAmbiente` é o valor que a variável de ambiente já
  * dizia; ele vence sempre que o banco não traz a chave, não traz booleano, ou não responde. */
 export async function servicoAtivo(

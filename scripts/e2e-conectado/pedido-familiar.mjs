@@ -502,12 +502,29 @@ async function desligado(browser, hA, hAdmin) {
     ),
     'false',
   );
-  await abrir(a, true, 404);
+  passo('ABRIR_PORTAL');
+  let leituras = 0;
+  a.on('request', (req) => {
+    if (new URL(req.url()).pathname === pedidos(P1)) leituras++;
+  });
+  const [feed] = await Promise.all([
+    status(a, portal(P1)),
+    a.goto(`${origem}/#paciente/${P1}/dados`),
+  ]);
+  passo('RESPOSTA_ABERTURA');
+  assert.equal(feed.status(), 200);
+  assert.equal((await feed.json()).dados.pedidos_acesso_disponiveis, undefined);
+  await expect(a.locator('#portal-equipe')).toBeVisible(prazo);
+  passo('CARTAO_AUSENTE');
+  await expect(cartao(a)).toHaveCount(0);
+  await expect(a.getByText(/Não foi possível confirmar/)).toHaveCount(0);
+  assert.equal((await ler(hA, pedidos(P1))).status, 404);
   await abrir(admin, false, 404);
   passo('POST_DESLIGADO');
   assert.equal((await gravar(hA, pedidos(P1), { email: endereco('desligado') })).status, 404);
   passo('FILA_VAZIA');
   assert.equal(pendentes(), 0);
+  assert.equal(leituras, 0);
   await a.context().close();
   await admin.context().close();
   ok();

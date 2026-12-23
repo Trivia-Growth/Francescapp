@@ -3,6 +3,11 @@
 ### Requirement: Pedido familiar no próprio caso (FR-051, FR-052 e FR-053)
 O sistema SHALL aceitar o e-mail indicado por familiar com vínculo vigente, com recibo privativo e uma pendência por caso e endereço normalizado.
 
+#### Scenario: Restauração sem entrada de pedidos
+- **WHEN** a família restaura o Portal sem confirmação de disponibilidade dos pedidos
+- **THEN** o Portal preserva o foco e as leituras de feed e Plano, sem montar o cartão ou consultar recibos automaticamente
+- **AND** a indicação de disponibilidade não concede permissão para ler ou gravar pedidos
+
 #### Scenario: Dois familiares repetem o pedido
 - **WHEN** familiares vinculados indicam o mesmo endereço
 - **THEN** cada vínculo vê somente seu recibo e a equipe recebe uma pendência, sem aviso ou acesso automático

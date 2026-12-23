@@ -2118,6 +2118,12 @@ function VisaoComSituacao({
 
 type PropsPortal = ComponentProps<typeof import('./portal-familia.js').PortalFamilia>;
 
+const PedidosDoPortal = lazy(() =>
+  import('./pedidos-familiares.js').then(({ PedidosFamiliares }) => ({
+    default: PedidosFamiliares,
+  })),
+);
+
 function PortalComAudiencia({
   Tela,
   ...props
@@ -2313,7 +2319,6 @@ function secoesDaFicha(
             { EdicaoNomePreferencia },
             { EdicaoContatosFamilia },
             { CirculoFamiliar },
-            { PedidosFamiliares },
           ] = await Promise.all([
             import('./portal-familia.js'),
             import('./secao-dados-familiar.js'),
@@ -2321,7 +2326,6 @@ function secoesDaFicha(
             import('./cadastro-familia.js'),
             import('./contatos-familia.js'),
             import('./circulo-familiar.js'),
-            import('./pedidos-familiares.js'),
           ]);
           const escopoEdicao = JSON.stringify([assinaturaSessao(atual), paciente.id]);
           return createElement(PortalComAudiencia, {
@@ -2329,22 +2333,22 @@ function secoesDaFicha(
             pacienteId: paciente.id,
             pontos,
             acesso: portal,
-            circulo: createElement(
-              Fragment,
-              null,
-              createElement(PedidosFamiliares, {
-                key: `pedidos-${escopoEdicao}`,
-                pacienteId: paciente.id,
-                servico: api,
-                aoPerderAcesso: portal.aoPerderAcesso,
-              }),
-              createElement(CirculoFamiliar, {
+            pedidosAcesso: createElement(
+              Suspense,
+              { fallback: null },
+              createElement(PedidosDoPortal, {
                 key: escopoEdicao,
                 pacienteId: paciente.id,
                 servico: api,
                 aoPerderAcesso: portal.aoPerderAcesso,
               }),
             ),
+            circulo: createElement(CirculoFamiliar, {
+              key: escopoEdicao,
+              pacienteId: paciente.id,
+              servico: api,
+              aoPerderAcesso: portal.aoPerderAcesso,
+            }),
             // 2C-1 e 2C-2: a chave remonta os cartões na troca de sessão ou de caso (nada de texto
             // antigo). Cada cartão some sozinho com a sua função desligada.
             edicaoCadastro: createElement(

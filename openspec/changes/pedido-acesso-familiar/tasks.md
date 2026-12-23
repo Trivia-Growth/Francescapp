@@ -9,5 +9,6 @@
 - [x] 2.1b.1 Preparar a prova conectada de Portal e convite local com fixtures e asserções para celular e desktop.
 - [x] 2.1b.1a Executar Portal e convite local em 19a9e208 nas duas larguras e registrar os limites da prova.
 - [x] 2.1b.1b Preparar as disputas SQL com a RPC de revogação e liberação nos dois tetos e conferir a seleção estática.
-- [ ] 2.1b.2 Provar separadamente revogação concorrente e disputa pela vaga em liberação. Revalidar o diff com revisão independente.
+- [x] 2.1b.2 Provar revogação concorrente e liberação de vagas em 04ad4294 após reconferência independente.
+- [ ] 2.1b.3 Reconferir a correção do encaminhamento, paridade e montagem condicional e repetir a prova conectada e o selo em janelas autorizadas.
 - [ ] 2.1c Resolver o tratamento de pedidos sem autor vigente e confirmar retenção antes da ativação.
