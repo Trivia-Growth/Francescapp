@@ -1,5 +1,5 @@
 import { tabelaEncaminhamentoApi } from '../../netlify/functions/_shared/encaminhamento-api.ts';
-import { derivarSegredoDaRegra } from '../../supabase/functions/_shared/edge/assinatura-proxy.ts';
+import { derivarSegredoDoPadrao } from '../../supabase/functions/_shared/edge/assinatura-proxy.ts';
 import { casarCaminho } from '../../supabase/functions/_shared/edge/caminho-edge.ts';
 import { jws } from './sessao-ficticia.ts';
 
@@ -23,7 +23,7 @@ export async function assinarCaminhoLocal(
     .map((rota) => rota.padrao);
   const regra = casarCaminho(padroes, url.pathname);
   if (!regra) return null;
-  const chave = await derivarSegredoDaRegra(
+  const chave = await derivarSegredoDoPadrao(
     assinaturaMestra,
     funcaoPublicada(funcao),
     regra.padrao,
