@@ -1,3 +1,4 @@
+import { SignJWT, generateKeyPair } from 'jose';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import ambientes from '../../../config/ambientes.json' with { type: 'json' };
 import { assinarCaminhoLocal } from '../../../scripts/paridade-edge/assinatura-local.ts';
@@ -10,6 +11,11 @@ import { criarRotaAgendaGoogle } from './rota-agenda-google.ts';
 
 vi.mock('./auth-nativo/operacao-protegida.ts');
 vi.mock('./cofre-nativo.ts');
+
+const chaves = generateKeyPair('RS256');
+vi.mock('../../../supabase/functions/_shared/identidade/google-jwks.ts', () => ({
+  criarInfraGoogleJwks: () => ({ chaveDeVerificacao: async () => (await chaves).publicKey }),
+}));
 
 const origem = 'https://localhost:55467';
 const supabase = 'http://127.0.0.1:55461';
@@ -43,7 +49,30 @@ const sessao = {
   session_id: '5c5c3069-2ae4-4eed-a03f-8beb732c8071',
   usuario: { id: '313c8e5c-b72a-4777-bb76-3032c755ca43', perfil: 'profissional' },
 };
+const concessaoId = '4fc64621-2553-4e51-850e-e267f4470c38';
+const inscricaoId = 'c7168e99-ea80-4b10-b606-c09739d96707';
+const subject = 'titular-ficticio';
+const evidencias = {
+  inscricao: {
+    inscricaoId,
+    ativa: true,
+    origem,
+    usuarioId: sessao.usuario.id,
+    concessaoId,
+    subject,
+  },
+  sessao: {
+    sessaoId: sessao.session_id,
+    usuarioId: sessao.usuario.id,
+    concessaoId,
+    perfil: 'profissional',
+    vigente: true,
+    vinculada: true,
+  },
+  conta: { subject, geracao: '1' },
+};
 const autorizar = vi.mocked(autorizarOperacaoNativa);
+const cifrar = vi.fn(async () => itemPrivado.tituloCifrado);
 const decifrar = vi.fn(async () => 'Compromisso fictício');
 const rede = vi.fn<typeof fetch>();
 
@@ -54,9 +83,9 @@ beforeEach(() => {
   >);
   decifrar.mockReset();
   decifrar.mockResolvedValue('Compromisso fictício');
-  vi.mocked(carregarCofreNativo).mockResolvedValue({ cifra: { decifrar } } as unknown as Awaited<
-    ReturnType<typeof carregarCofreNativo>
-  >);
+  vi.mocked(carregarCofreNativo).mockResolvedValue({
+    cifra: { decifrar, cifrar },
+  } as unknown as Awaited<ReturnType<typeof carregarCofreNativo>>);
   rede.mockReset();
   rede.mockRejectedValue(new Error('Rede bloqueada no teste'));
   vi.stubGlobal('fetch', rede);
@@ -72,6 +101,7 @@ afterEach(() => {
 
 function preparar(
   opcoes: {
+    evidencias?: () => unknown;
     flag?: string | undefined;
     origem?: string;
     supabase?: string;
@@ -103,8 +133,9 @@ function preparar(
     FFCM_AGENDA_IMPORTACAO_PILOTO: Object.hasOwn(opcoes, 'flag') ? opcoes.flag : piloto,
     ...opcoes.ambiente,
   } satisfies FonteDeConfiguracao;
+  let estado: { selado: string; geracao: string } | null = null;
   const consulta = vi.fn(async (sql: string, args?: unknown[]) => {
-    if (sql.includes('agenda_importacao_comando')) {
+    if (sql.includes('agenda_importacao_piloto')) {
       if (opcoes.sessaoEncerrada)
         throw Object.assign(new Error('AGENDA_IMPORTACAO_SESSAO_ENCERRADA'), { code: '28000' });
       if (sql.includes('with leitura as materialized'))
@@ -112,6 +143,23 @@ function preparar(
           rows: [opcoes.ler?.() ?? { lista: { conectada: true, itens: [] }, geracao: '1' }],
         };
       const comando = args?.[2];
+      if (comando === 'evidencias')
+        return {
+          rows: [
+            {
+              resultado: opcoes.evidencias
+                ? opcoes.evidencias()
+                : { ...evidencias, inscricao: { ...evidencias.inscricao, origem: app } },
+            },
+          ],
+        };
+      if (comando === 'registrar')
+        estado = { selado: JSON.parse(String(args?.[3])).selado, geracao: '1' };
+      if (comando === 'consumir') {
+        const resultado = estado;
+        estado = null;
+        return { rows: [{ resultado }] };
+      }
       if (comando === 'credencial')
         return {
           rows: [
@@ -177,7 +225,7 @@ function preparar(
     consulta,
     configurar,
     abrirD8,
-    async chamar(rota: string, corpo?: object, assinado = true) {
+    async chamar(rota: string, corpo?: object, assinado = true, cookie?: string) {
       const url = new URL(rota, app);
       const headers = new Headers({
         origin: app,
@@ -185,6 +233,7 @@ function preparar(
         'x-sessao': sessao.session_id,
         'x-ffcm-agenda-importacao': '1',
       });
+      if (cookie) headers.set('cookie', cookie);
       if (assinado) {
         const assinatura = await assinarCaminhoLocal('agenda-google', url, mestra);
         if (!assinatura) throw new Error('Rota sem assinatura na fixture');
@@ -336,10 +385,10 @@ function prepararHospedada(ambiente: FonteDeConfiguracao = {}, opcoesD8 = {}) {
   });
 }
 
-it('libera somente o alvo hospedado declarado com D8 do mesmo ref e TLS', async () => {
+it('mantém a oferta de bancada fechada mesmo em alvo hospedado com D8 compatível', async () => {
   const { chamar } = prepararHospedada();
   expect(await (await chamar(caminho, lista)).json()).toEqual({
-    disponivel: true,
+    disponivel: false,
     conectada: true,
     itens: [],
   });
@@ -476,4 +525,161 @@ it('habilita a sessão fictícia e lê somente a agenda primária pelo dublê de
   expect(previa.status).toBe(200);
   expect(await previa.json()).toEqual({ itens: [] });
   expect(rede).toHaveBeenCalledTimes(2);
+});
+
+it('sem inscrição, mantém a lista local e impede início e prévia antes do Google', async () => {
+  const { chamar } = preparar({ evidencias: () => null });
+  expect(await (await chamar(caminho, lista)).json()).toMatchObject({
+    disponivel: false,
+    conectada: true,
+  });
+  expect((await chamar(conectar, {})).ok).toBe(false);
+  expect((await chamar(caminho, { acao: 'previa', ...ate })).ok).toBe(false);
+  expect(rede).not.toHaveBeenCalled();
+});
+
+it.each([
+  ['sessão expirada', { sessao: { ...evidencias.sessao, vigente: false } }],
+  ['concessão revogada', { sessao: { ...evidencias.sessao, vinculada: false } }],
+  ['outra concessão', { sessao: { ...evidencias.sessao, concessaoId: crypto.randomUUID() } }],
+  ['outro profissional', { sessao: { ...evidencias.sessao, usuarioId: crypto.randomUUID() } }],
+  ['outra origem', { inscricao: { ...evidencias.inscricao, origem: 'https://localhost:55427' } }],
+  ['subject ausente', { conta: { geracao: '1' } }],
+  ['outra conta', { conta: { ...evidencias.conta, subject: 'outro' } }],
+  ['inscrição revogada', { inscricao: { ...evidencias.inscricao, ativa: false } }],
+] as const)('impede início e prévia com %s antes da rede', async (_caso, divergencia) => {
+  const { chamar, consulta } = preparar({ evidencias: () => ({ ...evidencias, ...divergencia }) });
+  expect((await chamar(conectar, {})).status).toBe(403);
+  expect((await chamar(caminho, { acao: 'previa', ...ate })).status).toBe(403);
+  expect(consulta.mock.calls.some(([, args]) => args?.[2] === 'credencial')).toBe(false);
+  expect(rede).not.toHaveBeenCalled();
+});
+
+it.each([subject, 'outro-subject', undefined])(
+  'valida ID token e confronta subject no retorno OAuth (%s)',
+  async (sub) => {
+    const { chamar, consulta } = preparar({ evidencias: () => ({ ...evidencias, conta: null }) });
+    const inicio = await chamar(conectar, {});
+    const destino = new URL((await inicio.json()).url);
+    const cookie = inicio.headers.get('set-cookie')?.split(';')[0];
+    const idToken = await new SignJWT({
+      sub,
+      nonce: destino.searchParams.get('nonce'),
+      email: 'teste@example.test',
+      email_verified: true,
+    })
+      .setProtectedHeader({ alg: 'RS256' })
+      .setAudience('credencial-ficticia')
+      .setIssuer('https://accounts.google.com')
+      .setIssuedAt()
+      .setExpirationTime('5m')
+      .sign((await chaves).privateKey);
+    rede.mockResolvedValueOnce(
+      Response.json({
+        access_token: 'acesso-ficticio',
+        refresh_token: 'refresh-ficticio',
+        id_token: idToken,
+        scope: destino.searchParams.get('scope'),
+      }),
+    );
+    const resposta = await chamar(
+      `${callback}?code=ficticio&state=${destino.searchParams.get('state')}`,
+      undefined,
+      true,
+      cookie,
+    );
+    expect(resposta.status).toBe(303);
+    expect(resposta.headers.get('location')).toContain(
+      sub === subject ? 'agenda-importacao=conectada' : 'agenda-importacao=autorizar-novamente',
+    );
+    expect(rede).toHaveBeenCalledTimes(1);
+    expect(String(rede.mock.calls[0]?.[0])).toBe(`${stub}/google-oauth/token`);
+    const conexoes = consulta.mock.calls.filter(([, args]) => args?.[2] === 'conectar');
+    expect(conexoes).toHaveLength(sub === subject ? 1 : 0);
+    if (sub === subject)
+      expect(JSON.parse(String(conexoes[0]?.[1]?.[3]))).toMatchObject({
+        inscricaoId,
+        origem,
+        subject,
+        geracao: '1',
+      });
+  },
+);
+
+it.each(['mesma', 'substituída', 'revogada no refresh'] as const)(
+  'vincula a prévia ao aceite com inscrição %s',
+  async (caso) => {
+    let ativa: typeof evidencias | null = evidencias;
+    const { chamar, consulta } = preparar({ evidencias: () => ativa });
+    const evento = {
+      id: 'evento-ficticio',
+      status: 'confirmed',
+      etag: 'v1',
+      summary: 'Evento privado',
+      start: { dateTime: ate.inicio },
+      end: { dateTime: ate.fim },
+    };
+    let leituras = 0;
+    rede.mockImplementation(async (url) => {
+      const alvo = new URL(String(url));
+      expect(alvo.origin).toBe(stub);
+      if (alvo.pathname === '/google-oauth/token') {
+        if (leituras && caso === 'revogada no refresh') ativa = null;
+        return Response.json({ access_token: 'acesso-ficticio' });
+      }
+      leituras++;
+      return Response.json(leituras === 1 ? { accessRole: 'owner', items: [evento] } : evento);
+    });
+    const previa = await chamar(caminho, { acao: 'previa', ...ate });
+    expect(previa.status).toBe(200);
+    const { itens } = await previa.json();
+    if (caso === 'substituída')
+      ativa = {
+        ...evidencias,
+        inscricao: { ...evidencias.inscricao, inscricaoId: crypto.randomUUID() },
+      };
+    const resposta = await chamar(caminho, { acao: 'aceitar', comprovante: itens[0].comprovante });
+    expect(resposta.status).toBe(caso === 'mesma' ? 200 : caso === 'substituída' ? 409 : 503);
+    expect(leituras).toBe(caso === 'mesma' ? 2 : 1);
+    const escritas = consulta.mock.calls.filter(([, args]) => args?.[2] === 'importar');
+    expect(escritas).toHaveLength(caso === 'mesma' ? 1 : 0);
+    if (caso === 'mesma')
+      expect(JSON.parse(String(escritas[0]?.[1]?.[3]))).toMatchObject({
+        inscricaoId,
+        origem,
+        geracao: '1',
+        evento: evento.id,
+        tituloCifrado: itemPrivado.tituloCifrado,
+      });
+  },
+);
+
+it('retira e desconecta sob autorização local mesmo sem inscrição', async () => {
+  const { chamar } = preparar({ evidencias: () => null });
+  expect((await chamar(caminho, { acao: 'retirar', id: itemPrivado.id })).status).toBe(200);
+  expect((await chamar(caminho, { acao: 'desconectar' })).status).toBe(200);
+  expect(rede).not.toHaveBeenCalled();
+});
+
+it('responde 401 à expiração confirmada pela RPC antes da prévia', async () => {
+  const { chamar } = preparar({ sessaoEncerrada: true });
+  expect((await chamar(caminho, { acao: 'previa', ...ate })).status).toBe(401);
+  expect(rede).not.toHaveBeenCalled();
+});
+
+it('perde apenas a oferta se a inscrição mudar durante a listagem', async () => {
+  let ativa = true;
+  const { chamar } = preparar({
+    evidencias: () => (ativa ? evidencias : null),
+    aoLerOAuth: () => {
+      ativa = false;
+    },
+    ler: () => ({ lista: { conectada: true, itens: [itemPrivado] }, geracao: '1' }),
+  });
+  expect(await (await chamar(caminho, lista)).json()).toMatchObject({
+    disponivel: false,
+    conectada: true,
+    itens: [{ titulo: 'Compromisso fictício' }],
+  });
+  expect(rede).not.toHaveBeenCalled();
 });

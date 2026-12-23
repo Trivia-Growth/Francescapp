@@ -76,3 +76,36 @@ export async function autorizarPilotoLocal(
     return false;
   }
 }
+
+// O ID de inscrição é obtido exclusivamente da RPC interna. Na segunda
+// leitura da mesma operação ele deve continuar igual ao primeiro.
+export async function conferirInscricao(
+  fonte: FonteDeConfiguracao,
+  titular: { usuarioId: string; sessaoId: string },
+  operacao:
+    | { etapa: 'inicio' }
+    | { etapa: 'retorno'; subjectVerificado: string }
+    | { etapa: 'listar'; geracao: string | null }
+    | { etapa: 'previa' | 'aceitar' | 'conferir'; geracao?: string },
+  ler: () => Promise<unknown>,
+  anterior?: string,
+): Promise<string | null> {
+  const lido = evidencias.safeParse(await ler());
+  if (!lido.success) return null;
+  const { inscricao, conta } = lido.data;
+  const contexto = {
+    usuarioId: titular.usuarioId,
+    sessaoId: titular.sessaoId,
+    inscricaoId: anterior ?? inscricao.inscricaoId,
+  };
+  const ponto = pedido.safeParse({
+    ...contexto,
+    ...operacao,
+    ...(operacao.etapa === 'previa' || operacao.etapa === 'aceitar' || operacao.etapa === 'conferir'
+      ? { geracao: operacao.geracao ?? conta?.geracao }
+      : {}),
+  });
+  if (!ponto.success || !(await autorizarPilotoLocal(fonte, ponto.data, async () => lido.data)))
+    return null;
+  return contexto.inscricaoId;
+}

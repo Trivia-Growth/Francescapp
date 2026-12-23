@@ -25,6 +25,7 @@ import { criarInfraGoogleJwks } from '../../../supabase/functions/_shared/identi
 import { autorizarOperacaoNativa } from './auth-nativo/operacao-protegida.ts';
 import { criarCookieAgenda } from './agenda-google-cookie.ts';
 import { processarConexaoAgenda } from './agenda-google-conexao-handler.ts';
+import { conferirInscricao } from './agenda-google-importacao-restricao.ts';
 import { lerPilotoImportacaoAgenda } from './agenda-google-importacao-piloto.ts';
 import { derivarChavesAgendaGoogle } from './chaves-agenda-google.ts';
 import type { DependenciasNativas } from './configurar-dependencias-nativas.ts';
@@ -67,6 +68,7 @@ const credencial = z.object({
 });
 
 const selecao = z.object({
+  inscricaoId: z.uuid(),
   sessaoId: z.uuid(),
   usuarioId: z.uuid(),
   geracao: z.string(),
@@ -145,7 +147,7 @@ async function atenderImportacaoAgenda(
     return semPermissao();
 
   const piloto = lerPilotoImportacaoAgenda(fonte, origem);
-  const pilotoAtivo = () => piloto.estado === 'configurado';
+  const pilotoAtivo = () => piloto.estado === 'configurado' && piloto.local;
   const dependencias = () => {
     if (piloto.estado === 'incompativel') throw new Error();
     const deps = obterDependencias();
@@ -170,25 +172,43 @@ async function atenderImportacaoAgenda(
     identidade = { usuarioId: acesso.sessao.usuario.id, sessaoId: acesso.sessao.session_id };
   }
 
+  let inscricaoId: string | undefined;
   const executar = (identidade: Identidade, acao: string, dados: object = {}) =>
     transacaoEspelho(dependencias().pool, 'ffcmapp_agenda_importacao_executor', async (db) => {
       const result = await db.query(
-        'select identidade.agenda_importacao_comando($1::uuid,$2::uuid,$3::text,$4::jsonb) as resultado',
-        [identidade.usuarioId, identidade.sessaoId, acao, JSON.stringify(dados)],
+        'select identidade.agenda_importacao_piloto($1::uuid,$2::uuid,$3::text,$4::jsonb) as resultado',
+        [
+          identidade.usuarioId,
+          identidade.sessaoId,
+          acao,
+          JSON.stringify({ ...dados, origem, inscricaoId }),
+        ],
       );
       return result.rows[0]?.resultado;
     });
+
+  const conferir = async (titular: Identidade, ponto: Parameters<typeof conferirInscricao>[2]) => {
+    if (!pilotoAtivo()) return false;
+    const id = await conferirInscricao(
+      fonte,
+      titular,
+      ponto,
+      () => executar(titular, 'evidencias'),
+      inscricaoId,
+    );
+    if (!id) return false;
+    inscricaoId = id;
+    return true;
+  };
 
   const lerLista = (identidade: Identidade, periodo: { inicio: string; fim: string }) =>
     transacaoEspelho(dependencias().pool, 'ffcmapp_agenda_importacao_executor', async (db) => {
       // A mesma transação autoriza o titular e fixa a geração, sem devolver o refresh ao runtime.
       const resultado = await db.query(
         `with leitura as materialized (
-           select identidade.agenda_importacao_comando($1::uuid,$2::uuid,'listar',$3::jsonb) as lista
+           select identidade.agenda_importacao_piloto($1::uuid,$2::uuid,'lista_local',$3::jsonb) as dados
          )
-         select lista, case when (lista->>'conectada')::boolean then
-           identidade.agenda_importacao_comando($1::uuid,$2::uuid,'credencial','{}'::jsonb)->>'geracao'
-         end as geracao from leitura`,
+         select dados->'lista' as lista, dados->>'geracao' as geracao from leitura`,
         [identidade.usuarioId, identidade.sessaoId, JSON.stringify(periodo)],
       );
       const { lista, geracao } = leituraCifrada.parse(resultado.rows[0]);
@@ -222,33 +242,43 @@ async function atenderImportacaoAgenda(
       },
     };
   };
-  let entrada: PedidoImportacaoAgenda | undefined;
+  let entrada:
+    | Extract<PedidoImportacaoAgenda, { acao: 'previa' | 'aceitar' | 'conferir' }>
+    | undefined;
   if (url.pathname === caminho && identidade) {
     const validado = pedidoImportacaoAgendaSchema.safeParse(
       await lerJsonLimitado(request, 8192).catch(() => null),
     );
     if (!validado.success) return new Response(null, { status: 400, headers });
-    entrada = validado.data;
-    if ('inicio' in entrada) {
-      const intervalo = Date.parse(entrada.fim) - Date.parse(entrada.inicio);
+    const entradaLocal = validado.data;
+    if ('inicio' in entradaLocal) {
+      const intervalo = Date.parse(entradaLocal.fim) - Date.parse(entradaLocal.inicio);
       if (intervalo <= 0 || intervalo > 31 * 86_400_000)
         return new Response(null, { status: 400, headers });
     }
-    if (entrada.acao === 'desconectar') {
+    if (entradaLocal.acao === 'desconectar') {
       await executar(identidade, 'desconectar');
       return Response.json({ ok: true }, { headers });
     }
-    if (entrada.acao === 'retirar') {
-      await executar(identidade, 'retirar', entrada);
+    if (entradaLocal.acao === 'retirar') {
+      await executar(identidade, 'retirar', entradaLocal);
       return Response.json({ ok: true }, { headers });
     }
-    if (entrada.acao === 'listar') {
+    if (entradaLocal.acao === 'listar') {
       try {
-        const { lista, geracao, itensPorId } = await lerLista(identidade, entrada);
-        const disponivel =
-          pilotoAtivo() &&
+        const { lista, geracao, itensPorId } = await lerLista(identidade, entradaLocal);
+        const oferta = async () => {
+          try {
+            return await conferir(identidade, { etapa: 'listar', geracao });
+          } catch (erro) {
+            if (erro instanceof SessaoImportacaoAgendaEncerrada) throw erro;
+            return false;
+          }
+        };
+        const habilitada =
+          (await oferta()) &&
           (await carregarOAuth().then(
-            () => pilotoAtivo(),
+            () => true,
             () => false,
           ));
         const cifra = lista.itens.length ? await obterCifra() : undefined;
@@ -260,7 +290,8 @@ async function atenderImportacaoAgenda(
               })),
             )
           : [];
-        const atual = await lerLista(identidade, entrada);
+        const disponivel = habilitada && (await oferta());
+        const atual = await lerLista(identidade, entradaLocal);
         if (atual.geracao !== geracao || !isDeepStrictEqual(itensPorId, atual.itensPorId))
           return listaIndisponivel();
         return Response.json({ disponivel, conectada: lista.conectada, itens }, { headers });
@@ -269,8 +300,14 @@ async function atenderImportacaoAgenda(
         return listaIndisponivel();
       }
     }
+    entrada = entradaLocal;
   }
   if (!pilotoAtivo()) return indisponivel();
+  if (
+    identidade &&
+    !(await conferir(identidade, entrada ? { etapa: entrada.acao } : { etapa: 'inicio' }))
+  )
+    return semPermissao();
   const { oauth, textoChave } = await carregarOAuth();
   const chave = Uint8Array.from(atob(textoChave), (item) => item.charCodeAt(0));
   const chaves = await derivarChavesAgendaGoogle(chave);
@@ -289,7 +326,8 @@ async function atenderImportacaoAgenda(
           !pilotoAtivo()
         )
           return null;
-        return { usuarioId: atual.sessao.usuario.id, sessaoId: atual.sessao.session_id };
+        const titular = { usuarioId: atual.sessao.usuario.id, sessaoId: atual.sessao.session_id };
+        return (await conferir(titular, { etapa: 'inicio' })) ? titular : null;
       },
       validacao: (nonce) => ({
         audienciaEsperada: oauth.clientId,
@@ -310,6 +348,11 @@ async function atenderImportacaoAgenda(
         },
       }),
       async salvar(refresh, geracao, titular, subject) {
+        if (
+          !subject ||
+          !(await conferir(titular, { etapa: 'retorno', subjectVerificado: subject }))
+        )
+          throw new Error();
         await executar(titular, 'conectar', { refresh, geracao, subject });
       },
     });
@@ -318,21 +361,27 @@ async function atenderImportacaoAgenda(
   const conexao = credencial.parse(
     await executar(atual, 'credencial', entrada.acao === 'conferir' ? { id: entrada.id } : {}),
   );
-  const confirmarConexao = () =>
-    executar(atual, 'filtrar', { geracao: conexao.geracao, eventos: [] });
-  const carregarGoogle = async () => {
-    if (!pilotoAtivo()) throw new Error();
-    const acesso = await renovarAcessoAgenda(oauth, conexao.refresh);
-    await confirmarConexao();
-    if (!pilotoAtivo()) throw new Error();
-    return criarLeituraImportacaoAgenda(acesso);
+  const etapa = entrada.acao;
+  const confirmarConexao = async () => {
+    if (!(await conferir(atual, { etapa, geracao: conexao.geracao }))) throw new Error();
   };
-  const emitir = (dados: Omit<z.infer<typeof selecao>, keyof Identidade | 'geracao' | 'expira'>) =>
+  const carregarGoogle = async () => {
+    await confirmarConexao();
+    const acesso = await renovarAcessoAgenda(oauth, conexao.refresh);
+    return criarLeituraImportacaoAgenda(acesso, async (url, init) => {
+      await confirmarConexao();
+      return fetch(url, init);
+    });
+  };
+  const emitir = (
+    dados: Omit<z.infer<typeof selecao>, keyof Identidade | 'geracao' | 'expira' | 'inscricaoId'>,
+  ) =>
     new CompactEncrypt(
       new TextEncoder().encode(
         JSON.stringify({
           ...dados,
           ...atual,
+          inscricaoId,
           geracao: conexao.geracao,
           expira: Date.now() + 5 * 60_000,
         }),
@@ -358,6 +407,7 @@ async function atenderImportacaoAgenda(
       return new Response(null, { status: 400, headers });
     }
     if (
+      escolhido.inscricaoId !== inscricaoId ||
       escolhido.usuarioId !== atual.usuarioId ||
       escolhido.sessaoId !== atual.sessaoId ||
       escolhido.geracao !== conexao.geracao ||
@@ -418,6 +468,7 @@ async function atenderImportacaoAgenda(
           comprovante: await emitir({ evento: item.id, revisao: item.revisao, acao: 'importar' }),
         })),
     );
+    await confirmarConexao();
     return Response.json({ itens: previa }, { headers });
   }
 

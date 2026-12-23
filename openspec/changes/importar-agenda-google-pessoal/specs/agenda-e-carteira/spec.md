@@ -48,3 +48,11 @@ Na evolução de FR-023 e FR-025, o sistema SHALL oferecer ao titular importaç�
 
 - **WHEN** faltar evidência, mudar a sessão, inscrição, conta, geração ou concessão, ou o alvo não corresponder à bancada com dublê
 - **THEN** a política SHALL negar a operação de piloto, inclusive quando um rótulo ou e-mail sugerir que se trata de teste. A negativa de disponibilidade SHALL preservar a autorização normal e independente de listar itens privados locais, retirar e desconectar. A origem produtiva SHALL continuar bloqueada.
+
+#### Scenario: Inscrição administrada e troca durante a operação
+
+- **WHEN** o operador autorizado registrar a identidade previamente verificada do dublê na bancada
+- **THEN** o banco SHALL admitir no máximo uma inscrição ativa, vedar gestão pelo Portal e acesso direto por papéis comuns ou executor da rota. A revogação SHALL ser definitiva para aquele ID. O servidor SHALL preservar o bloqueio de alvos hospedados.
+
+- **WHEN** houver retorno OAuth ou aceite com inscrição substituída, concessão inválida ou conta incompatível
+- **THEN** a gravação SHALL ser recusada na própria transação. O estado OAuth e o comprovante de seleção SHALL vincular a inscrição original. A perda de inscrição não deverá conceder nem retirar direitos independentes de manutenção local.

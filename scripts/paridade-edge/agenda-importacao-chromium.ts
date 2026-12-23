@@ -404,7 +404,7 @@ export async function provarChromium({
         status: 200,
         fluxoEsperado: true,
         sessaoEsperada: true,
-        disponivel: true,
+        disponivel: false,
         conectada: false,
         quantidadeItens: 0,
       });
@@ -413,10 +413,10 @@ export async function provarChromium({
       etapa = 'troca-rota-agenda';
       await expect(tituloAgenda).toBeVisible();
       assert.ok(retornoEsperadoDaAgenda(new URL(pagina.url()), origem, null));
-      etapa = 'troca-controle-conectar';
+      etapa = 'troca-sem-inscricao';
       await expect(
         privados.getByRole('button', { name: 'Conectar Google Agenda para importar' }),
-      ).toBeVisible();
+      ).toHaveCount(0);
       etapa = 'troca-previa-descartada';
       await expect(listaPrevia).toHaveCount(0);
       etapa = 'troca-item-anterior-ausente';

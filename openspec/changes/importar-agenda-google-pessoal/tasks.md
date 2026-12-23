@@ -9,4 +9,5 @@
 - [x] 1.7 Vincular o piloto de loopback ao slot do runner antes do acesso a Auth/D8 e provar os pares dos quatro slots e as divergências com dublês.
 - [x] 1.8 Preparar os roteiros separados de revalidação com PostgreSQL e consentimento com Chromium, com dados fictícios.
 - [x] 1.9 Provar em bancada a política adicional de inscrição única, identidade e revalidação com fontes simuladas, mantendo produção bloqueada.
-- [ ] 1.10 Revisar fontes confiáveis, integração com OAuth e autorização transacional, isolamento e manutenção privada antes de ligar o piloto. Qualquer mudança de alvo ou publicação exige decisão separada.
+- [x] 1.10 Implementar a fonte administrada e a ligação local ao OAuth e ao aceite. Provar o contrato da rota com dublês, sem liberar alvos hospedados.
+- [ ] 1.11 Revisar o delta de forma independente e provar a migration, grants, RLS e concorrência em banco descartável, depois Edge/PG e Chromium HTTPS com dublê. Qualquer mudança de alvo ou publicação exige decisão separada.

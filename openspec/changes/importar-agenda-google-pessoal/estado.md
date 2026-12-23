@@ -2,6 +2,14 @@
 
 ## Retomada pelo item 62
 
+### 23/12/2026 — ligação restrita em bancada (1.10)
+
+Sobre `163a1d5d`, a rota usa inscrição administrada e revogável, state e comprovante vinculados e entrada transacional restrita. A migration local `20261223130000` fica acima da reserva `20261223121700` do item 117. Não há inscrição padrão, gestão no Portal ou liberação de produção. A instalação da nova RPC substitui o acesso do executor à anterior. A fixture fornece o subject conhecido do dublê, sem prova de identidade Google real.
+
+Na worktree com Node 22.23.5 e Deno 2.9.8, `scripts/local/com-vez-js.sh pnpm exec vitest run netlify/functions/_shared/agenda-google-importacao{,-restricao}.test.ts supabase/functions/_shared/agenda-google-importacao-{oauth,leitura}.test.ts` passou 79/79. Inclui retorno com assinatura fictícia e subject correto, trocado e ausente, sessão expirada, concessão divergente ou revogada, origem errada, troca de inscrição após prévia, perda de autorização no refresh antes do Calendar, aceite simulado e manutenção privada. Passaram tipos focais da importação com opções de netlify/tsconfig.json, Deno check da Edge agenda-google com --cached-only --frozen, Biome focal e verificação de ordem de 356 migrations. Nenhum serviço iniciado.
+
+Próximo passo 1.11. A migration e os roteiros preparados ainda não foram executados. Rever SQL, privilégios e fluxo da rota antes do PostgreSQL descartável, Edge/PG e Chromium. A evidência do #335 não comprova este delta. Sem push, publicação, credencial real ou alteração remota.
+
 ### 23/12/2026 — núcleo de restrição em bancada (1.9)
 
 O #335 entrou por squash em `cfd92482`. A base desta prova é `19e58c55`. A orientação atual é usar o ambiente existente sem provisionar outro. O bloqueio de produção permanece. A tarefa 1.9 cobre só a política simulada, sem integração à rota. A seção de 22/12 abaixo é histórica.

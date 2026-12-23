@@ -8,7 +8,7 @@ A fase 1 do item 38 espelha compromissos e escala no Google por calendários ins
 - Compromisso local privado, sem caso, com título aprovado, horários e origem Google.
 - Deduplicação transacional, exclusão de exportações e confirmação de alterações ou cancelamentos.
 - Desconexão encerra a leitura e invalida prévias. Os compromissos escolhidos continuam sob controle do titular.
-- No item 62, provar isoladamente a restrição adicional a uma inscrição fictícia confiável em bancada. Manter o alvo produtivo bloqueado e condicionar a ligação do piloto à revisão das fontes e da autorização.
+- No item 62, restringir o caminho da importação em bancada a uma inscrição fictícia única administrada no servidor. Manter alvos hospedados fechados e exigir revisão independente e prova conectada antes de qualquer mudança de alcance.
 
 ## Capabilities
 

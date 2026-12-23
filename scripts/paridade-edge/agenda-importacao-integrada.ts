@@ -128,6 +128,9 @@ try {
     segredoJwt: env('FFCM_PROVA_JWT_SECRET'),
   };
   sql(`update identidade.sessao set encerrada_em = null where session_id = '${sessao(4)}';`);
+  sql(`insert into identidade.agenda_importacao_inscricao(origem,usuario_id,concessao_id,subject)
+    select '${origem}',usuario_id,concessao_id,'google-pessoa-ficticia' from identidade.sessao
+    where session_id='${sessao(2)}' and usuario_id='${pessoa(2)}';`);
   if (modo === 'chromium') {
     const { provarChromium } = await import('./agenda-importacao-chromium.ts');
     const { observarProvedorPkce } = await import('./agenda-importacao-pkce-chromium.ts');
@@ -340,10 +343,12 @@ async function provarEdge(ambiente: { supabaseUrl: string; anon: string; segredo
   const semPapel = await configurarDependenciasEdge(fechado).pool.connect();
   try {
     await assert.rejects(
-      semPapel.query(
-        'select identidade.agenda_importacao_comando($1::uuid,$2::uuid,$3,$4::jsonb)',
-        [pessoa(2), sessao(2), 'listar', JSON.stringify(periodo)],
-      ),
+      semPapel.query('select identidade.agenda_importacao_piloto($1::uuid,$2::uuid,$3,$4::jsonb)', [
+        pessoa(2),
+        sessao(2),
+        'listar',
+        JSON.stringify(periodo),
+      ]),
       { code: '42501' },
     );
   } finally {
