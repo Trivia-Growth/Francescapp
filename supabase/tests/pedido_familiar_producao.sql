@@ -240,6 +240,7 @@ do $$
 declare
  caso uuid:='7f300000-0000-4000-8000-000000000001';
  destino uuid:=pg_temp.pf_id('D'); tentativa uuid:=gen_random_uuid();
+ req_antes_aceite uuid:=gen_random_uuid();
  h text:=identidade.email_auth_hmac_nativo(destino); e jsonb:=pg_temp.pf_dados(h);
  convite uuid:=(e->>'id')::uuid; acesso uuid:=(e->>'acesso_id')::uuid;
  r jsonb; t jsonb; base jsonb; vincular jsonb; digest text:=repeat('b',64);
@@ -298,10 +299,16 @@ begin
  perform pg_temp.pf_ok(r->>'convite_id'=convite::text,'resgate');
  perform pg_temp.tf_claims('D');
  set local role authenticated;
- r:=api.materializar_acesso_familiar_nativa(gen_random_uuid());
+ r:=api.materializar_acesso_familiar_nativa(req_antes_aceite);
  reset role;
- perform pg_temp.pf_ok(r->>'materializados'='0' and not exists(
-   select 1 from cadastro.acesso_paciente where usuario_id=destino),'sem vínculo antes do aceite');
+ perform pg_temp.pf_ok(not exists(select 1 from cadastro.acesso_paciente a
+   where a.usuario_id=destino or a.id=acesso),'vínculo criado antes do aceite');
+ perform pg_temp.pf_ok(r=jsonb_build_object('ok',false,'request_id',req_antes_aceite),
+   'retorno inesperado da materialização antes do aceite');
+ perform pg_temp.pf_ok(exists(select 1 from auditoria.evento ev where ev.request_id=req_antes_aceite
+   and ev.acao='materializar_acesso_familiar' and ev.tipo_objeto='convite_familiar'
+   and ev.ator_usuario_id=destino and ev.objeto_id is null and ev.resultado='negado'),
+   'negativa de materialização sem auditoria antes do aceite');
  t:=pg_temp.tf_assinar(base||jsonb_build_object('request_id',gen_random_uuid(),'tipo','password','email_hmac',h),
    'api.ativar_convite_familiar');
  set local role authenticated;

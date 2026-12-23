@@ -17,19 +17,18 @@ Corrigidos somente os delimitadores nas linhas 81, 126 e 129 de `pedido_familiar
 
 Os tetos dependem de `READ COMMITTED` para a contagem após as travas enxergar a inclusão vencedora. Não há guarda de isolamento e `REPEATABLE READ` pode conservar uma visão anterior. A revogação é coberta em sequência. Falta disputar a RPC real de revogação com inclusão e decisão do mesmo autor em duas sessões. Se a revogação vencer, esperar `sem_permissao` sem novo pedido ou convite. Também falta a disputa com decisão liberando vaga. A observação por `pg_blocking_pids` não identifica o tipo da trava.
 
-### Janela a pedir ao Devinho
+### 2.1b · primeira janela e correção da matriz
 
-Repasse obrigatório da Home do Devinho antes de banco, Chromium ou selo. Somente após liberação, neste worktree e com runtime do repositório, executar em série sob a trava ffcm-banco.
+Em 23/12/2026, sobre fe4a5fdafbaa6a86c6f695a2abb2e4eaba62b78d, a única execução de banco falhou na focal (58 s) e na base automática, exit 1. Trava devolvida às 16:55:08 BRT. O recibo `recibo-117-fe4a5fda-banco.md` registra catálogo, reversão vazia e guardas, tetos, retomada, alçadas, revogação sequencial e conflito alcançados. Primeiro erro em `pedido_familiar_producao.sql`, linhas 303–304, reportado no fim do bloco (336), “sem vínculo antes do aceite”.
 
-1. `pnpm run verificar:banco scripts/testar-pedido-familiar-producao-local.sh` cobre a matriz focal, regressão de #348/#375, reversão e concorrência ao fim. Reservar 5–10 min.
-2. `pnpm run verificar:base-producao` para restauração e todas as provas de referência. Reservar mais 10–20 min. A disputa com commit de fixtures é exclusiva do primeiro comando.
-3. Para isolar a reversão, `scripts/testar-pedido-familiar-producao-local.sh --reversao` repete duas vezes a reversão vazia e a reaplicação. Estimar 3–5 min se necessário. O rascunho está fora das migrations. Com pedidos ou recibos (P1172) ou convite vinculado (P1171), interromper e manter a entrada desligada. Preservar os dados e a auditoria.
+A asserção exigia zero antes do aceite. Sem convite ativado para D, a função de 20261219220002 registra negativa sem objeto e retorna exatamente `ok=false` e o mesmo `request_id`, sem `materializados`. O campo ausente tornava a comparação SQL nula mesmo sem vínculo. O log combinado não demonstrou qual era o estado do vínculo. A matriz agora verifica separadamente ausência de qualquer vínculo de D ou do ID reservado, resposta exata e auditoria da negativa. Mantém a ativação separada, uma materialização no caso pelo decisor correto e zero na repetição, como nas provas de convite.
 
-Estimativas sem medição, imagem já disponível, 2 vCPU, cerca de 2 GiB de RAM e 2 GiB de disco livres além do ambiente de ferramentas. Um ensaio descartável por vez com PostgreSQL 17.12 sem rede, até três conexões da prova com dblink por socket. O verificador também inicializa o contêiner auxiliar ffcm-pg. Sem pilha Supabase ou Chromium nessa janela.
+Correção conferida apenas estaticamente sob guarda local, com comparação do trecho pós-aceite contra fe4a5fda, delimitadores, seletor, sintaxe do runner, OpenSpec estrito e diff-check. Sem nova execução de banco.
 
-### Bloqueios separados
+### Próxima janela e bloqueios
 
-- Execução e revisão. A janela e o repasse ainda são necessários. Catálogo, travas, RLS, reversão e aceite aguardam execução. O diff atual aguarda nova revisão independente e o roteiro conectado requer uma janela própria. Nada ativado.
+- Após novo repasse da Home do Devinho, reservar 5–10 min para uma chamada de `FFCM_BANCO_PARALELO=1 FFCM_TRAVA_ESPERA=0 pnpm run verificar:banco scripts/testar-pedido-familiar-producao-local.sh`. A reversão integra a focal e o verificador chama a base automaticamente. Não chamar nenhuma delas separadamente.
+- A matriz corrigida, o aceite, o vínculo único, o uso único do link e a auditoria final do pedido ainda precisam de prova. A concorrência do item 117 não foi alcançada. Revisão do diff e roteiro conectado permanecem pendentes. Nada ativado.
 - Produto. Confirmar tratamento definitivo de pendência sem autor e retenção. Por ora ela ocupa vaga do caso e só reaparece com recibo vigente. A revogação do autor não cancela convite aprovado. O teto foi decidido e não está pendente.
 
 ## Evidência local da 1.1
