@@ -8,3 +8,5 @@
 - [x] 1.6 Vincular o transporte D8 ao alvo piloto e revalidar o resultado autorizado depois de ler a configuração e decifrar. Cobrir divergência, revogação e leitura autorizada com dublês.
 - [x] 1.7 Vincular o piloto de loopback ao slot do runner antes do acesso a Auth/D8 e provar os pares dos quatro slots e as divergências com dublês.
 - [x] 1.8 Preparar os roteiros separados de revalidação com PostgreSQL e consentimento com Chromium, com dados fictícios.
+- [x] 1.9 Provar em bancada a política adicional de inscrição única, identidade e revalidação com fontes simuladas, mantendo produção bloqueada.
+- [ ] 1.10 Revisar fontes confiáveis, integração com OAuth e autorização transacional, isolamento e manutenção privada antes de ligar o piloto. Qualquer mudança de alvo ou publicação exige decisão separada.

@@ -2,6 +2,14 @@
 
 ## Retomada pelo item 62
 
+### 23/12/2026 — núcleo de restrição em bancada (1.9)
+
+O #335 entrou por squash em `cfd92482`. A base desta prova é `19e58c55`. A orientação atual é usar o ambiente existente sem provisionar outro. O bloqueio de produção permanece. A tarefa 1.9 cobre só a política simulada, sem integração à rota. A seção de 22/12 abaixo é histórica.
+
+Em Node 22.23.5, `scripts/local/com-vez-js.sh pnpm exec vitest run netlify/functions/_shared/agenda-google-importacao-restricao.test.ts netlify/functions/_shared/agenda-google-importacao.test.ts` passou 55/55. São 13 testes novos de vínculo, alvo, disponibilidade, geração e revogação e 42 da rota existente, incluindo desconexão e leitura local. Biome dos dois arquivos, TypeScript focal sob o semáforo com opções de netlify/tsconfig.json e OpenSpec estrito passaram. Apenas simulação, sem banco conectado, build, Google ou publicação.
+
+Próximo passo 1.10. Faltam a fonte administrada da inscrição única, a prova atual da concessão e do subject da conta na geração, o vínculo com state e comprovante e a imposição atômica na conexão e no aceite. Revisar a integração e os controles negativos com banca independente antes de habilitar qualquer alvo. A prova não autoriza migration, novo acesso, cliente OAuth, configuração, mudança de bloqueio ou deploy.
+
 ### Composição local de 22/12/2026
 
 A tarefa 1.4 segue aberta. PR público em `879be244`, candidato preservado em `backup/pr335-74348891` e merge local de `6160a7c4` sobre `74348891`. Os únicos conflitos foram os imports de `web/api.ts` (união) e o cabeçalho do snapshot de autenticação (245 padrões, 510 pares, 165 chegam ao Auth). Configuração, proxy, Edge e contratos combinaram automaticamente. O merge preservou os arquivos do espelho e da importação do candidato, incluindo o consentimento separado, o isolamento por profissional e a suspensão do espelho.

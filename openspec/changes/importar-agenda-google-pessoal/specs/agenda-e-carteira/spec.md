@@ -38,3 +38,13 @@ Na evolução de FR-023 e FR-025, o sistema SHALL oferecer ao titular importaç�
 
 - **WHEN** um piloto local explícito aponta uma API, o D8, a origem ou o dublê para um destino fora do slot do runner, ou falta informação para confirmar esse slot
 - **THEN** o servidor SHALL recusar a operação antes de consultar Auth, PostgreSQL ou Google, inclusive em pedidos de lista privada ou desconexão.
+
+#### Scenario: Restrição adicional do piloto pessoal na bancada
+
+- **WHEN** o servidor avalia início, retorno, disponibilidade na lista, prévia, conferência ou aceite
+- **THEN** o piloto SHALL exigir uma única inscrição ativa de fonte confiável que fixe origem da bancada, profissional fictício, concessão e subject Google de teste. A autorização SHALL ser relida a cada decisão, com a sessão de origem, a concessão vigente e a mesma inscrição. No início sem conexão a identidade Google é a esperada, ainda sem autorização para ler eventos. O retorno SHALL exigir o subject verificado pelo OAuth e as leituras e o aceite SHALL exigir a conta vinculada na geração autorizada.
+
+#### Scenario: Inscrição revogada ou identidade divergente
+
+- **WHEN** faltar evidência, mudar a sessão, inscrição, conta, geração ou concessão, ou o alvo não corresponder à bancada com dublê
+- **THEN** a política SHALL negar a operação de piloto, inclusive quando um rótulo ou e-mail sugerir que se trata de teste. A negativa de disponibilidade SHALL preservar a autorização normal e independente de listar itens privados locais, retirar e desconectar. A origem produtiva SHALL continuar bloqueada.
