@@ -10,6 +10,14 @@ do $$ begin
  if current_database() <> 'postgres' or inet_server_port() <> 5432 then
   raise exception 'ALVO_LOCAL_OBRIGATORIO';
  end if;
+ -- O lote regras-atendimento deve fornecer as quatro chaves públicas e a negativa.
+ if (select count(*) from identidade.configuracao_sistema
+     where (exposicao = 'publica' and chave in (
+       'ffcm.regras.funcionamento', 'ffcm.regras.periodos', 'ffcm.regras.canais', 'ffcm.regras.diario'
+     )) or (exposicao = 'servidor' and chave = 'ffcm.prova.interruptor_fixture')) <> 5 then
+  raise exception 'REGRAS_CATALOGO_INCOMPLETO_OU_EXPOSICAO_INVALIDA';
+ end if;
+ raise notice 'REGRAS_CATALOGO_OK';
 end $$;
 
 -- Idempotente sem apagar: a trilha `auditoria.evento` é append-only e referencia o usuário.
@@ -47,9 +55,3 @@ do $$ declare migrador text := current_user; tinha boolean; begin
  perform set_config('role', migrador, true);
  if not tinha then execute format('revoke ffcmapp_atestado_vault_owner from %I granted by %I', migrador, migrador); end if;
 end $$;
-
--- Chave de exposição 'servidor' usada como negativa: não pode aparecer na resposta pública.
-insert into identidade.configuracao_sistema (id, chave, valor, tipo, rotulo, descricao, exposicao)
-values (gen_random_uuid(), 'ffcm.prova.interruptor_fixture', 'false'::jsonb, 'booleano',
-  'Interruptor fictício da prova', 'Só existe para provar que exposicao=servidor não vaza.', 'servidor')
- on conflict (chave) do nothing;

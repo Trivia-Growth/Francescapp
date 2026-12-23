@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import {
   type AndamentoCadastroRelatoPortal,
@@ -54,7 +54,11 @@ it('retoma em nova sessão e repete o envio com a mesma revisão após resposta 
   fireEvent.click(avancar);
 
   const campo = await screen.findByRole<HTMLTextAreaElement>('textbox', { name: 'Seu relato' });
-  expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Escreva seu relato' }));
+  await waitFor(() =>
+    expect(document.activeElement).toBe(
+      screen.getByRole('heading', { name: 'Escreva seu relato' }),
+    ),
+  );
   expect(screen.queryByText(dados.nome)).toBeNull();
   fireEvent.change(campo, { target: { value: texto } });
   fireEvent.click(screen.getByRole('button', { name: 'Salvar rascunho' }));
