@@ -17,6 +17,7 @@ if [ "${1:-}" = --pedidos ]; then
   case "$FFCM_PILHA_DIR" in */rodar.*/pilha) ;; *) exit 64 ;; esac
   roteiro=pedido-familiar
   umask 077
+  export VITE_FFCM_AUTH_FAMILIAR_ATIVADO=true
   export FFCM_CONSULTA_PACIENTE_FAMILIAR=true FFCM_ACESSO_PACIENTE_ATIVADO=true
   export FFCM_BARREIRA_ACESSO_ATIVADA=true FFCM_CONSULTA_VINCULOS_ATIVA=true
 fi

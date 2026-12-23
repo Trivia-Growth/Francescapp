@@ -256,10 +256,7 @@ async function aceitar(browser, link, email, convite) {
   await expect(entrada.getByText(/Senha definida/)).toBeVisible(prazo);
   semVinculo();
   await entrada.getByRole('link', { name: 'Ir para a entrada da família' }).click();
-  const login = entrada.locator('#familiar-login-form');
-  await login.getByLabel('E-mail').fill(email);
-  await login.getByLabel('Senha').fill(senha);
-  await login.getByRole('button', { name: 'Entrar', exact: true }).click();
+  await entrarPelaTela(entrada, email, senha, true);
   await expect(entrada).toHaveURL(`${origem}/#paciente/${P1}/dados`, prazo);
   await expect(cartao(entrada)).toBeVisible(prazo);
   const unico = () => {
@@ -289,8 +286,11 @@ async function aceitar(browser, link, email, convite) {
     else assert.ok([403, 404].includes(r.status()));
   }
   // Segunda entrada real, sem reapresentar o convite. A materialização permanece única.
-  const repetir = await gravarLogin(email, senha);
-  assert.equal(repetir.status, 200);
+  const repetir = await pagina(browser);
+  await repetir.goto(origem);
+  await entrarPelaTela(repetir, email, senha, false);
+  await repetir.goto(`${origem}/#paciente/${P1}/dados`);
+  await expect(cartao(repetir).getByLabel('E-mail da pessoa')).toBeVisible(prazo);
   unico();
   const usado = await chamar('auth', resgate, {
     metodo: 'POST',
@@ -301,22 +301,22 @@ async function aceitar(browser, link, email, convite) {
   assert.equal(usado.json.erro.codigo, 'sem_permissao');
   assert.equal(usado.json.dados, undefined);
   await entrada.context().close();
-  return repetir.headers;
+  return repetir;
 }
-async function gravarLogin(email, senha) {
-  const fluxo = randomBytes(16).toString('base64url');
-  const { resposta, status, json } = await chamar('auth', '/api/auth/familiar', {
-    metodo: 'POST',
-    headers: { Origin: origem, 'x-fluxo': fluxo },
-    corpo: { email, senha },
-  });
-  assert.equal(status, 200);
-  const cookie = resposta.headers
-    .getSetCookie()
-    .filter((c) => !/Max-Age=0/i.test(c))
-    .map((c) => c.split('; ')[0])
-    .join('; ');
-  return { status, headers: { cookie, 'x-sessao': json.dados.session_id, 'x-fluxo': fluxo } };
+async function entrarPelaTela(p, email, senha, veioDoConvite) {
+  const bloco = p.locator('#acesso-familiar');
+  const resumo = bloco.locator('summary');
+  await expect(resumo).toHaveText('Sou da família');
+  await expect(resumo).toBeVisible(prazo);
+  await expect(bloco).toHaveJSProperty('open', veioDoConvite);
+  if (!veioDoConvite) await resumo.click();
+  const login = bloco.locator('#familiar-login-form');
+  await login.getByLabel('Seu e-mail', { exact: true }).fill(email);
+  await login.getByLabel('Sua senha', { exact: true }).fill(senha);
+  const autenticando = status(p, '/api/auth/familiar', 'POST');
+  await login.getByRole('button', { name: 'Entrar', exact: true }).click();
+  assert.equal((await autenticando).status(), 200);
+  await expect(login).toBeHidden(prazo);
 }
 
 async function limites(a, b, hA, hB, novo, hAdmin) {
@@ -345,11 +345,11 @@ async function limites(a, b, hA, hB, novo, hAdmin) {
   }
   assert.equal(pendentes(), 20);
   assert.deepEqual(await pedir(a, endereco(1)), antes);
-  const bloqueado = await gravar(novo, pedidos(P1), { email: endereco(21) });
-  assert.equal(bloqueado.status, 429);
-  assert.equal(bloqueado.json.erro.codigo, 'limite_excedido');
-  assert.ok(!JSON.stringify(bloqueado.json).includes('@'));
-  assert.equal((await gravar(novo, pedidos(P1), { email: endereco(1) })).status, 200);
+  await pedir(novo, endereco(21), 429);
+  await cartao(novo).getByRole('button', { name: 'Consultar novamente' }).click();
+  const adesao = await pedir(novo, endereco(1));
+  assert.equal(adesao.length, 1);
+  assert.ok(!antes.some((item) => item.id === adesao[0].id));
   assert.equal(pendentes(), 20);
   await abrir(b, true);
   await expect(cartao(b).getByText(/Em análise/)).toHaveCount(5);
@@ -496,6 +496,7 @@ async function roteiro(browser, hA, hB, hAdmin, hCm) {
   );
   ok();
   if (largura === 1440) await limites(a, b, hA, hB, novo, hAdmin);
+  await novo.context().close();
   assert.ok(!vazou);
   await a.context().close();
   await b.context().close();
