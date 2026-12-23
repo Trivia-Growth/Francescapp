@@ -14,6 +14,7 @@ import {
 } from '../../../../supabase/functions/_shared/edge/assinatura-proxy.teste-apoio.ts';
 import { esquecerConfiguracaoServidor } from '../configuracao-servidor.ts';
 import { tabelaEncaminhamentoApi } from '../encaminhamento-api.ts';
+import { criarRotaAgendaGoogle } from '../rota-agenda-google.ts';
 
 /** Prova de paridade da autenticação por pedido (item 32, parte 1: ponto único).
  *
@@ -406,6 +407,40 @@ const linha = (r: Retrato) =>
     `etapas=[${r.etapas.join(',')}]`,
     ...r.chamadas.map((chamada) => `  > ${chamada}`),
   ].join('\n');
+
+it.each([
+  ['GET', origemFicticia],
+  ['PUT', origemFicticia],
+  ['PATCH', origemFicticia],
+  ['DELETE', origemFicticia],
+  ['POST', 'https://outro.exemplo.invalid'],
+])('importação recusa %s com Origin %s antes de I/O', async (method, origin) => {
+  const rede = vi.fn<typeof fetch>();
+  const configurar = vi.fn((): never => {
+    throw new Error('A guarda deve recusar antes de compor as dependências.');
+  });
+  const atender = criarRotaAgendaGoogle(fonte, configurar);
+  vi.stubGlobal('fetch', rede);
+  try {
+    const resposta = await atender(
+      new Request(`${origemFicticia}/api/agenda/google/importacao`, {
+        method,
+        headers: { origin },
+      }),
+    );
+    expect(resposta.status).toBe(403);
+    expect(resposta.headers.get('content-type')).toContain('application/json');
+    expect(resposta.headers.get('cache-control')).toBe('private, no-store');
+    expect(await resposta.json()).toEqual({
+      erro: { codigo: 'sem_permissao', mensagem: 'Operação não permitida.' },
+      request_id: expect.any(String),
+    });
+    expect(configurar).not.toHaveBeenCalled();
+    expect(rede).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
 
 it('cada rota da agregadora responde igual em cada cenário de credencial', async () => {
   const linhas: string[] = [];

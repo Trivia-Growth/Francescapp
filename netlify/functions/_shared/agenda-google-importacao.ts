@@ -1,0 +1,445 @@
+import { isDeepStrictEqual } from 'node:util';
+import { criarErroPublicoSemCampos } from '../../../packages/contracts/src/erros.ts';
+import { campoCifradoSchema } from '../../../packages/contracts/src/rpc.ts';
+import { carregarCofreNativo } from './cofre-nativo.ts';
+import {
+  listaImportacaoAgendaSchema,
+  pedidoImportacaoAgendaSchema,
+  type PedidoImportacaoAgenda,
+} from '../../../packages/contracts/src/agenda-google-importacao.ts';
+import { CompactEncrypt, compactDecrypt } from 'jose';
+import { z } from 'zod';
+import { criarExecutorCofrePostgres } from '../../../supabase/functions/_shared/cofre-vault-postgres.ts';
+import type { FonteDeConfiguracao } from '../../../supabase/functions/_shared/configuracao.ts';
+import { criarLeituraImportacaoAgenda } from '../../../supabase/functions/_shared/agenda-google-importacao-leitura.ts';
+import {
+  escopoImportacaoAgenda,
+  renovarAcessoAgenda,
+} from '../../../supabase/functions/_shared/agenda-google-oauth.ts';
+import { criarStateAgenda } from '../../../supabase/functions/_shared/agenda-google-state.ts';
+import {
+  SessaoImportacaoAgendaEncerrada,
+  transacaoEspelho,
+} from '../../../supabase/functions/_shared/agenda-espelho/postgres.ts';
+import { criarInfraGoogleJwks } from '../../../supabase/functions/_shared/identidade/google-jwks.ts';
+import { autorizarOperacaoNativa } from './auth-nativo/operacao-protegida.ts';
+import { criarCookieAgenda } from './agenda-google-cookie.ts';
+import { processarConexaoAgenda } from './agenda-google-conexao-handler.ts';
+import { lerPilotoImportacaoAgenda } from './agenda-google-importacao-piloto.ts';
+import { derivarChavesAgendaGoogle } from './chaves-agenda-google.ts';
+import type { DependenciasNativas } from './configurar-dependencias-nativas.ts';
+import { lerJsonLimitado } from './ler-json-ate-8-kib.ts';
+import { lerSegredoIntegracao } from './segredo-integracao.ts';
+
+const jwks = criarInfraGoogleJwks();
+const caminho = '/api/agenda/google/importacao';
+const callback = '/api/agenda/google/callback';
+const conectar = '/api/agenda/google/conectar';
+const headers = {
+  'Cache-Control': 'private, no-store',
+  'Referrer-Policy': 'no-referrer',
+  'X-Content-Type-Options': 'nosniff',
+};
+
+const listaCifrada = listaImportacaoAgendaSchema.omit({ disponivel: true }).extend({
+  itens: z.array(
+    listaImportacaoAgendaSchema.shape.itens.element
+      .omit({ titulo: true })
+      .extend({ tituloCifrado: campoCifradoSchema }),
+  ),
+});
+const geracaoAgenda = z.string().regex(/^\d{1,19}$/);
+const leituraCifrada = z.object({ lista: listaCifrada, geracao: geracaoAgenda.nullable() });
+const aad = (id: string) =>
+  ({
+    tabela: 'identidade.agenda_importacao_compromisso',
+    registro_id: id,
+    campo: 'titulo',
+    formato: 1,
+  }) as const;
+
+const credencial = z.object({
+  id: z.uuid().nullable(),
+  geracao: geracaoAgenda,
+  refresh: z.string().min(1).max(4096),
+  evento: z.string().nullable(),
+  revisaoLocal: z.string().nullable(),
+});
+
+const selecao = z.object({
+  sessaoId: z.uuid(),
+  usuarioId: z.uuid(),
+  geracao: z.string(),
+  evento: z.string(),
+  id: z.uuid().optional(),
+  acao: z.enum(['importar', 'atualizar', 'cancelar']),
+  revisao: z.string().optional(),
+  revisaoLocal: z.string().optional(),
+  expira: z.number(),
+});
+
+export function pedidoImportacaoAgenda(request: Request): boolean {
+  const url = new URL(request.url);
+  if (url.pathname === callback)
+    return url.searchParams.getAll('state').some((state) => state.startsWith('importar_'));
+  return (
+    url.pathname === caminho ||
+    (url.pathname === conectar && request.headers.has('x-ffcm-agenda-importacao'))
+  );
+}
+
+type Identidade = { usuarioId: string; sessaoId: string };
+const sessaoEncerrada = () =>
+  Response.json(criarErroPublicoSemCampos('nao_autenticado', crypto.randomUUID()), {
+    status: 401,
+    headers,
+  });
+const semPermissao = () =>
+  Response.json(criarErroPublicoSemCampos('sem_permissao', crypto.randomUUID()), {
+    status: 403,
+    headers,
+  });
+const indisponivel = () =>
+  Response.json(criarErroPublicoSemCampos('servico_indisponivel', crypto.randomUUID()), {
+    status: 503,
+    headers,
+  });
+const listaIndisponivel = () =>
+  Response.json({ disponivel: false, conectada: false, itens: [] }, { headers });
+
+type Dependencias = Omit<DependenciasNativas, 'fonte'>;
+
+export async function comporImportacaoAgenda(
+  request: Request,
+  fonte: FonteDeConfiguracao,
+  obterDependencias: () => Dependencias,
+  origem: string,
+): Promise<Response> {
+  try {
+    return await atenderImportacaoAgenda(request, fonte, obterDependencias, origem);
+  } catch (erro) {
+    if (erro instanceof SessaoImportacaoAgendaEncerrada) return sessaoEncerrada();
+    throw erro;
+  }
+}
+
+async function atenderImportacaoAgenda(
+  request: Request,
+  fonte: FonteDeConfiguracao,
+  obterDependencias: () => Dependencias,
+  origem: string,
+): Promise<Response> {
+  const url = new URL(request.url);
+  if (url.origin !== origem) return new Response(null, { status: 403, headers });
+  const retornoOAuth = url.pathname === callback;
+  if (
+    retornoOAuth
+      ? request.method !== 'GET'
+      : request.method !== 'POST' ||
+        url.search ||
+        request.headers.get('origin') !== origem ||
+        (url.pathname === conectar &&
+          (request.headers.get('x-ffcm-agenda-importacao') !== '1' ||
+            request.headers.has('x-ffcm-agenda-institucional')))
+  )
+    return semPermissao();
+
+  const piloto = lerPilotoImportacaoAgenda(fonte, origem);
+  const pilotoAtivo = () => piloto.estado === 'configurado';
+  const dependencias = () => {
+    if (piloto.estado === 'incompativel') throw new Error();
+    const deps = obterDependencias();
+    if (piloto.estado === 'configurado') {
+      const opcoes = deps.pool.options as Readonly<Record<string, unknown>>;
+      if (Object.entries(piloto.destino).some(([campo, valor]) => opcoes[campo] !== valor))
+        throw new Error();
+    }
+    return deps;
+  };
+
+  // Na fixture, até a consulta de sessão deve permanecer no slot declarado. Construir
+  // a conexão D8 aqui só confere as opções do conector e não abre o socket.
+  if (piloto.estado !== 'desligado' && piloto.local) dependencias();
+
+  let identidade: Identidade | undefined;
+  if (!retornoOAuth) {
+    const acesso = await autorizarOperacaoNativa(request, fonte);
+    if (acesso.estado === 'servico_indisponivel') return indisponivel();
+    if (acesso.estado !== 'autorizado') return sessaoEncerrada();
+    if (acesso.sessao.usuario.perfil !== 'profissional') return semPermissao();
+    identidade = { usuarioId: acesso.sessao.usuario.id, sessaoId: acesso.sessao.session_id };
+  }
+
+  const executar = (identidade: Identidade, acao: string, dados: object = {}) =>
+    transacaoEspelho(dependencias().pool, 'ffcmapp_agenda_importacao_executor', async (db) => {
+      const result = await db.query(
+        'select identidade.agenda_importacao_comando($1::uuid,$2::uuid,$3::text,$4::jsonb) as resultado',
+        [identidade.usuarioId, identidade.sessaoId, acao, JSON.stringify(dados)],
+      );
+      return result.rows[0]?.resultado;
+    });
+
+  const lerLista = (identidade: Identidade, periodo: { inicio: string; fim: string }) =>
+    transacaoEspelho(dependencias().pool, 'ffcmapp_agenda_importacao_executor', async (db) => {
+      // A mesma transação autoriza o titular e fixa a geração, sem devolver o refresh ao runtime.
+      const resultado = await db.query(
+        `with leitura as materialized (
+           select identidade.agenda_importacao_comando($1::uuid,$2::uuid,'listar',$3::jsonb) as lista
+         )
+         select lista, case when (lista->>'conectada')::boolean then
+           identidade.agenda_importacao_comando($1::uuid,$2::uuid,'credencial','{}'::jsonb)->>'geracao'
+         end as geracao from leitura`,
+        [identidade.usuarioId, identidade.sessaoId, JSON.stringify(periodo)],
+      );
+      const { lista, geracao } = leituraCifrada.parse(resultado.rows[0]);
+      if (lista.conectada !== (geracao !== null)) throw new Error();
+      return { lista, geracao, itensPorId: new Map(lista.itens.map((item) => [item.id, item])) };
+    });
+
+  const obterCifra = async () => {
+    const { pool, referencias, keyIdAtestado } = dependencias();
+    return (await carregarCofreNativo(pool, referencias, keyIdAtestado, request.signal)).cifra;
+  };
+  const carregarOAuth = async () => {
+    const { pool, referencias } = dependencias();
+    const [clientId, clientSecret, textoChave] = await Promise.all([
+      lerSegredoIntegracao(pool, 'ffcmapp.integracao.google_importacao_client_id'),
+      lerSegredoIntegracao(pool, 'ffcmapp.integracao.google_importacao_client_secret'),
+      criarExecutorCofrePostgres(pool).executar('identidade.ler_chave_cifra_vault', {
+        p_referencia: referencias.referenciaHmac,
+      }),
+    ]);
+    if (typeof textoChave !== 'string' || !/^[A-Za-z0-9+/]{43}=$/.test(textoChave))
+      throw new Error();
+    return {
+      textoChave,
+      oauth: {
+        clientId,
+        clientSecret,
+        redirectUri: `${origem}${callback}`,
+        escopos: [escopoImportacaoAgenda],
+        prefixoState: 'importar_' as const,
+      },
+    };
+  };
+  let entrada: PedidoImportacaoAgenda | undefined;
+  if (url.pathname === caminho && identidade) {
+    const validado = pedidoImportacaoAgendaSchema.safeParse(
+      await lerJsonLimitado(request, 8192).catch(() => null),
+    );
+    if (!validado.success) return new Response(null, { status: 400, headers });
+    entrada = validado.data;
+    if ('inicio' in entrada) {
+      const intervalo = Date.parse(entrada.fim) - Date.parse(entrada.inicio);
+      if (intervalo <= 0 || intervalo > 31 * 86_400_000)
+        return new Response(null, { status: 400, headers });
+    }
+    if (entrada.acao === 'desconectar') {
+      await executar(identidade, 'desconectar');
+      return Response.json({ ok: true }, { headers });
+    }
+    if (entrada.acao === 'retirar') {
+      await executar(identidade, 'retirar', entrada);
+      return Response.json({ ok: true }, { headers });
+    }
+    if (entrada.acao === 'listar') {
+      try {
+        const { lista, geracao, itensPorId } = await lerLista(identidade, entrada);
+        const disponivel =
+          pilotoAtivo() &&
+          (await carregarOAuth().then(
+            () => pilotoAtivo(),
+            () => false,
+          ));
+        const cifra = lista.itens.length ? await obterCifra() : undefined;
+        const itens = cifra
+          ? await Promise.all(
+              lista.itens.map(async ({ tituloCifrado, ...item }) => ({
+                ...item,
+                titulo: await cifra.decifrar(tituloCifrado, aad(item.id)),
+              })),
+            )
+          : [];
+        const atual = await lerLista(identidade, entrada);
+        if (atual.geracao !== geracao || !isDeepStrictEqual(itensPorId, atual.itensPorId))
+          return listaIndisponivel();
+        return Response.json({ disponivel, conectada: lista.conectada, itens }, { headers });
+      } catch (erro) {
+        if (erro instanceof SessaoImportacaoAgendaEncerrada) throw erro;
+        return listaIndisponivel();
+      }
+    }
+  }
+  if (!pilotoAtivo()) return indisponivel();
+  const { oauth, textoChave } = await carregarOAuth();
+  const chave = Uint8Array.from(atob(textoChave), (item) => item.charCodeAt(0));
+  const chaves = await derivarChavesAgendaGoogle(chave);
+  chave.fill(0);
+  if (!entrada || !identidade) {
+    return processarConexaoAgenda(request, {
+      origem,
+      retorno: '/#agenda',
+      oauth,
+      async autorizar(pedido) {
+        if (!retornoOAuth) return pilotoAtivo() ? (identidade ?? null) : null;
+        const atual = await autorizarOperacaoNativa(pedido, fonte);
+        if (
+          atual.estado !== 'autorizado' ||
+          atual.sessao.usuario.perfil !== 'profissional' ||
+          !pilotoAtivo()
+        )
+          return null;
+        return { usuarioId: atual.sessao.usuario.id, sessaoId: atual.sessao.session_id };
+      },
+      validacao: (nonce) => ({
+        audienciaEsperada: oauth.clientId,
+        dominioWorkspace: null,
+        nonceEsperado: nonce,
+        chaveDeVerificacao: jwks.chaveDeVerificacao,
+      }),
+      cookie: criarCookieAgenda(chaves.cookieImportacao, 'importacao'),
+      state: criarStateAgenda(chaves.stateImportacao, {
+        async registrar(dados) {
+          await executar(dados, 'registrar', dados);
+        },
+        async consumir(dados) {
+          return z
+            .object({ selado: z.string(), geracao: z.string() })
+            .nullable()
+            .parse(await executar(dados, 'consumir', dados));
+        },
+      }),
+      async salvar(refresh, geracao, titular, subject) {
+        await executar(titular, 'conectar', { refresh, geracao, subject });
+      },
+    });
+  }
+  const atual = identidade;
+  const conexao = credencial.parse(
+    await executar(atual, 'credencial', entrada.acao === 'conferir' ? { id: entrada.id } : {}),
+  );
+  const confirmarConexao = () =>
+    executar(atual, 'filtrar', { geracao: conexao.geracao, eventos: [] });
+  const carregarGoogle = async () => {
+    if (!pilotoAtivo()) throw new Error();
+    const acesso = await renovarAcessoAgenda(oauth, conexao.refresh);
+    await confirmarConexao();
+    if (!pilotoAtivo()) throw new Error();
+    return criarLeituraImportacaoAgenda(acesso);
+  };
+  const emitir = (dados: Omit<z.infer<typeof selecao>, keyof Identidade | 'geracao' | 'expira'>) =>
+    new CompactEncrypt(
+      new TextEncoder().encode(
+        JSON.stringify({
+          ...dados,
+          ...atual,
+          geracao: conexao.geracao,
+          expira: Date.now() + 5 * 60_000,
+        }),
+      ),
+    )
+      .setProtectedHeader({ alg: 'dir', enc: 'A256GCM', typ: 'ffcm-agenda-importacao-previa' })
+      .encrypt(chaves.previaImportacao);
+
+  if (entrada.acao === 'aceitar') {
+    let escolhido: z.infer<typeof selecao>;
+    try {
+      const { plaintext, protectedHeader } = await compactDecrypt(
+        entrada.comprovante,
+        chaves.previaImportacao,
+        {
+          keyManagementAlgorithms: ['dir'],
+          contentEncryptionAlgorithms: ['A256GCM'],
+        },
+      );
+      if (protectedHeader.typ !== 'ffcm-agenda-importacao-previa') throw new Error();
+      escolhido = selecao.parse(JSON.parse(new TextDecoder().decode(plaintext)));
+    } catch {
+      return new Response(null, { status: 400, headers });
+    }
+    if (
+      escolhido.usuarioId !== atual.usuarioId ||
+      escolhido.sessaoId !== atual.sessaoId ||
+      escolhido.geracao !== conexao.geracao ||
+      escolhido.expira <= Date.now()
+    )
+      return new Response(null, { status: 409, headers });
+    const google = await carregarGoogle();
+    const evento = await google.consultar(escolhido.evento);
+    if (
+      !evento ||
+      (evento.cancelado
+        ? escolhido.acao !== 'cancelar'
+        : escolhido.acao === 'cancelar' || evento.revisao !== escolhido.revisao)
+    )
+      return new Response(null, { status: 409, headers });
+    if (escolhido.expira <= Date.now()) return new Response(null, { status: 409, headers });
+    if (!pilotoAtivo()) return indisponivel();
+    if (evento.cancelado) {
+      await executar(atual, 'cancelar', escolhido);
+    } else {
+      const id = escolhido.acao === 'importar' ? crypto.randomUUID() : escolhido.id;
+      if (!id) throw new Error();
+      const cifra = await obterCifra();
+      const tituloCifrado = await cifra.cifrar(evento.titulo, aad(id));
+      if (!pilotoAtivo()) return indisponivel();
+      await executar(atual, escolhido.acao, {
+        ...escolhido,
+        id,
+        inicio: evento.inicio,
+        fim: evento.fim,
+        tituloCifrado,
+      });
+    }
+    return Response.json({ ok: true }, { headers });
+  }
+
+  const google = await carregarGoogle();
+  if (entrada.acao === 'previa') {
+    const itens = (await google.listar(entrada.inicio, entrada.fim)).filter(
+      (item) => !item.cancelado,
+    );
+    if (!pilotoAtivo()) return indisponivel();
+    const ids = new Set(
+      z.array(z.string()).parse(
+        await executar(atual, 'filtrar', {
+          geracao: conexao.geracao,
+          eventos: itens.map((item) => item.id),
+        }),
+      ),
+    );
+    const previa = await Promise.all(
+      itens
+        .filter((item) => ids.has(item.id))
+        .map(async (item) => ({
+          titulo: item.titulo,
+          inicio: item.inicio,
+          fim: item.fim,
+          comprovante: await emitir({ evento: item.id, revisao: item.revisao, acao: 'importar' }),
+        })),
+    );
+    return Response.json({ itens: previa }, { headers });
+  }
+
+  if (!conexao.id || !conexao.evento || !conexao.revisaoLocal) throw new Error();
+  const evento = await google.consultar(conexao.evento);
+  await confirmarConexao();
+  if (!pilotoAtivo()) return indisponivel();
+  if (!evento || (!evento.cancelado && evento.revisao === conexao.revisaoLocal))
+    return Response.json({ estado: evento ? 'igual' : 'indisponivel' }, { headers });
+  const acao = evento.cancelado ? 'cancelar' : 'atualizar';
+  return Response.json(
+    {
+      estado: acao,
+      ...(!evento.cancelado && { titulo: evento.titulo, inicio: evento.inicio, fim: evento.fim }),
+      comprovante: await emitir({
+        evento: evento.id,
+        id: conexao.id,
+        acao,
+        revisaoLocal: conexao.revisaoLocal,
+        revisao: !evento.cancelado ? evento.revisao : undefined,
+      }),
+    },
+    { headers },
+  );
+}

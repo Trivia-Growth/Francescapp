@@ -4,9 +4,19 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 const nomeCookieAgendaInstitucional = '__Host-ffcm-agenda-institucional';
 
 /** Cookie temporário, cifrado e limitado à origem HTTPS. Não contém token Google. */
-export function criarCookieAgenda(chave: Uint8Array, institucional = false) {
-  const formato = institucional ? /^espelho_[A-Za-z0-9_-]{43}$/ : /^[A-Za-z0-9_-]{43}$/;
-  const nome = institucional ? nomeCookieAgendaInstitucional : '__Host-ffcm-agenda';
+export function criarCookieAgenda(chave: Uint8Array, finalidade: boolean | 'importacao' = false) {
+  const formato =
+    finalidade === 'importacao'
+      ? /^importar_[A-Za-z0-9_-]{43}$/
+      : finalidade
+        ? /^espelho_[A-Za-z0-9_-]{43}$/
+        : /^[A-Za-z0-9_-]{43}$/;
+  const nome =
+    finalidade === 'importacao'
+      ? '__Host-ffcm-agenda-importacao'
+      : finalidade
+        ? nomeCookieAgendaInstitucional
+        : '__Host-ffcm-agenda';
   if (chave.length !== 32) throw new Error('Conexão indisponível.');
   const chaveInterna = new Uint8Array(chave);
   return {

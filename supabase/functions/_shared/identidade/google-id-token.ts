@@ -32,6 +32,14 @@ export type ConfiguracaoValidacaoIdTokenGoogle = Readonly<{
   chaveDeVerificacao: KeyInput | JWTVerifyGetKey;
 }>;
 
+export type ConfiguracaoIdTokenAgendaPessoal = Omit<
+  ConfiguracaoValidacaoIdTokenGoogle,
+  'dominioWorkspace'
+> &
+  Readonly<{ dominioWorkspace: null }>;
+
+type ConfiguracaoValidacao = ConfiguracaoValidacaoIdTokenGoogle | ConfiguracaoIdTokenAgendaPessoal;
+
 /** Prova criptográfica, não autorização e nem perfil da pessoa. */
 export type IdentidadeGoogleVerificada = Readonly<{
   subject: string;
@@ -73,20 +81,19 @@ function nonceValido(valor: unknown): valor is string {
   );
 }
 
-function configuracaoValida(
-  configuracao: unknown,
-): configuracao is ConfiguracaoValidacaoIdTokenGoogle {
+function configuracaoValida(configuracao: unknown): configuracao is ConfiguracaoValidacao {
   if (typeof configuracao !== 'object' || configuracao === null) {
     return false;
   }
 
-  const candidata = configuracao as Partial<ConfiguracaoValidacaoIdTokenGoogle>;
+  const candidata = configuracao as Partial<ConfiguracaoValidacao>;
   return (
     valorSemEspacos(candidata.audienciaEsperada, 512) &&
-    typeof candidata.dominioWorkspace === 'string' &&
-    candidata.dominioWorkspace.length <= 253 &&
-    candidata.dominioWorkspace === candidata.dominioWorkspace.toLowerCase() &&
-    dominioWorkspace.test(candidata.dominioWorkspace) &&
+    (candidata.dominioWorkspace === null ||
+      (typeof candidata.dominioWorkspace === 'string' &&
+        candidata.dominioWorkspace.length <= 253 &&
+        candidata.dominioWorkspace === candidata.dominioWorkspace.toLowerCase() &&
+        dominioWorkspace.test(candidata.dominioWorkspace))) &&
     nonceValido(candidata.nonceEsperado) &&
     candidata.chaveDeVerificacao !== null &&
     candidata.chaveDeVerificacao !== undefined
@@ -121,13 +128,13 @@ function emailValido(valor: unknown): valor is string {
 
 function identidadeDosClaims(
   claims: Readonly<Record<string, unknown>>,
-  configuracao: ConfiguracaoValidacaoIdTokenGoogle,
-): IdentidadeGoogleVerificada {
+  configuracao: ConfiguracaoValidacao,
+): Omit<IdentidadeGoogleVerificada, 'dominioWorkspace'> {
   if (
     !subjectValido(claims.sub) ||
     !emailValido(claims.email) ||
     claims.email_verified !== true ||
-    claims.hd !== configuracao.dominioWorkspace ||
+    (configuracao.dominioWorkspace !== null && claims.hd !== configuracao.dominioWorkspace) ||
     (claims.azp !== undefined && claims.azp !== configuracao.audienciaEsperada) ||
     // OIDC 3.1.3.7: rejeitar audiences adicionais não confiáveis.
     (Array.isArray(claims.aud) &&
@@ -147,7 +154,6 @@ function identidadeDosClaims(
   return Object.freeze({
     subject: claims.sub,
     email: claims.email,
-    dominioWorkspace: claims.hd,
   });
 }
 
@@ -155,10 +161,7 @@ function identidadeDosClaims(
  * Verifica somente a prova OIDC recebida. A concessão prévia, o consumo
  * atômico do desafio, a troca no Supabase e a admissão local são posteriores.
  */
-export async function validarIdTokenGoogle(
-  idToken: string,
-  configuracao: ConfiguracaoValidacaoIdTokenGoogle,
-): Promise<IdentidadeGoogleVerificada> {
+async function verificarIdTokenGoogle(idToken: string, configuracao: ConfiguracaoValidacao) {
   if (!configuracaoValida(configuracao)) {
     throw new ErroConfiguracaoValidacaoGoogleInvalida();
   }
@@ -174,7 +177,15 @@ export async function validarIdTokenGoogle(
       algorithms: [...algoritmosGooglePermitidos],
       issuer: [...issuersGooglePermitidos],
       audience: configuracao.audienciaEsperada,
-      requiredClaims: ['exp', 'iat', 'sub', 'nonce', 'email', 'email_verified', 'hd'],
+      requiredClaims: [
+        'exp',
+        'iat',
+        'sub',
+        'nonce',
+        'email',
+        'email_verified',
+        ...(configuracao.dominioWorkspace === null ? [] : ['hd']),
+      ],
     });
 
     return identidadeDosClaims(payload, configuracao);
@@ -193,4 +204,21 @@ export async function validarIdTokenGoogle(
       throw new ErroIdTokenGoogleInvalido();
     throw new Error('Validação Google indisponível.');
   }
+}
+
+export async function validarIdTokenGoogle(
+  idToken: string,
+  configuracao: ConfiguracaoValidacaoIdTokenGoogle,
+): Promise<IdentidadeGoogleVerificada> {
+  if (typeof configuracao?.dominioWorkspace !== 'string')
+    throw new ErroConfiguracaoValidacaoGoogleInvalida();
+  const identidade = await verificarIdTokenGoogle(idToken, configuracao);
+  return Object.freeze({ ...identidade, dominioWorkspace: configuracao.dominioWorkspace });
+}
+
+export function validarIdTokenAgendaPessoal(
+  idToken: string,
+  configuracao: ConfiguracaoIdTokenAgendaPessoal,
+) {
+  return verificarIdTokenGoogle(idToken, { ...configuracao, dominioWorkspace: null });
 }

@@ -1,3 +1,4 @@
+import type { ServicoImportacaoAgenda } from './agenda-importacao.js';
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type {
@@ -33,6 +34,10 @@ const Compromissos = {
     import('./compromissos-caso.js').then((m) => ({ default: m.BotaoNovoCompromisso })),
   ),
 };
+
+const Importacao = lazy(() =>
+  import('./agenda-importacao.js').then((m) => ({ default: m.AgendaImportacao })),
+);
 
 const fuso = 'America/Sao_Paulo';
 const formatoDia = new Intl.DateTimeFormat('sv-SE', { timeZone: fuso });
@@ -130,6 +135,8 @@ export function AgendaOperacao({
   ler,
   revalidacao,
   compromissos,
+  importacao,
+  sessaoId,
   usuarioId,
   sessaoEncerrada,
 }: {
@@ -137,6 +144,8 @@ export function AgendaOperacao({
   revalidacao: number;
   /** J5: ausente, a Agenda mostra só escala e turnos. */
   compromissos?: ServicoCompromissos;
+  importacao?: ServicoImportacaoAgenda;
+  sessaoId?: string;
   usuarioId?: string;
   /** 401: a sessão acabou (conta revogada, por exemplo). A casca leva ao login na hora, em
    *  vez de a Agenda oferecer "Tentar novamente" (item 35, A10). */
@@ -314,6 +323,17 @@ export function AgendaOperacao({
           ))}
         </fieldset>
       </header>
+      {importacao ? (
+        <Suspense fallback={null}>
+          <Importacao
+            key={`${sessaoId}:${inicio}:${fim}`}
+            inicio={inicio}
+            fim={fim}
+            servico={importacao}
+            sessaoEncerrada={sessaoEncerrada}
+          />
+        </Suspense>
+      ) : null}
       {compromissos ? (
         <Suspense fallback={null}>
           <Compromissos.Pedidos

@@ -6187,6 +6187,11 @@ function focarDestinoDaCasca(): void {
 
 let arvoreAgendaOperacao: ReturnType<typeof createRoot> | null = null;
 let revalidacaoAgendaOperacao = 0;
+const servicoImportacaoAgenda = {
+  operar: (entrada: Parameters<typeof api.operarImportacaoAgenda>[0], sinal: AbortSignal) =>
+    api.operarImportacaoAgenda(entrada, sinal),
+  conectar: (sinal: AbortSignal) => api.conectarAgendaImportacao(sinal),
+};
 const lerAgendaOperacao: typeof api.consultarAgendaOperacao = (filtros, sinal) =>
   api.consultarAgendaOperacao(filtros, sinal);
 // J5/J6: com o interruptor desligado a rota responde 404 e a Agenda segue só com turnos.
@@ -6244,6 +6249,9 @@ function mostrarAgendaOperacao(focarTitulo: boolean): void {
             ler: lerAgendaOperacao,
             revalidacao,
             compromissos: servicoCompromissos,
+            importacao:
+              sessao?.usuario.perfil === 'profissional' ? servicoImportacaoAgenda : undefined,
+            sessaoId: sessao?.session_id,
             usuarioId: sessao?.usuario.id,
             sessaoEncerrada: (erro: unknown) => void acessoPerdido(erro),
           }),
