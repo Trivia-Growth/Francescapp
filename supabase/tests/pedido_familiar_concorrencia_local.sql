@@ -148,6 +148,9 @@ end $$;
 
 -- Coordenador mantém a recusa aberta. pf1 espera a decisão e pf2 espera
 -- a decisão ou pf1. Os candidatos persistem fora do rollback da recusa.
+-- A decisão elimina o HMAC. Guardar na fixture apenas os IDs anteriores à disputa.
+create temp table liberacoes as select id, email_hmac=lpad('1',43,'0') as por_autor
+ from identidade.pedido_familiar where estado='pendente' and email_hmac in (lpad('1',43,'0'),lpad('16',43,'0'));
 create temp table candidatos as
  select i,gen_random_uuid() req,pg_temp.pf_dados(lpad(i::text,43,'0')) dados from generate_series(21,28) i;
 create function pg_temp.pf_vaga(inicio integer,por_autor boolean) returns void language plpgsql as $$
@@ -182,7 +185,7 @@ begin
        else resultado='negado' and objeto_id is null and paciente_id is null end)),'auditoria da vaga');
  end loop;
  perform pg_temp.pf_ok((select estado from identidade.pedido_familiar where paciente_id=caso
-     and email_hmac=lpad(case when por_autor then '1' else '16' end,43,'0'))=
+     and id=(select l.id from liberacoes l where l.por_autor=$2))=
        (case when confirmada then 'recusado' else 'pendente' end)
    and (select count(*) from identidade.pedido_familiar where paciente_id=caso and estado='pendente')=
        (case when por_autor then 19 else 20 end)
@@ -216,20 +219,23 @@ do $$ begin raise notice 'PEDIDO_VAGA_AUTOR_ROLLBACK_COMMIT_OK'; end $$;
 -- Manter sessão familiar válida em P2 mesmo sem P1. Confirmar a fixture
 -- antes das chamadas remotas. Cada disputa consome um vínculo diferente.
 begin;
-select pg_temp.pf_conceder('M'||i,'7f300000-0000-4000-8000-000000000002') from unnest(array[2,3,4,6]) i;
+select pg_temp.pf_conceder('M'||i,'7f300000-0000-4000-8000-000000000002') from unnest(array[2,3,4,5,6]) i;
 commit;
 create function pg_temp.pf_disputar_revogacao(rot text,operacao text,revoga_primeiro boolean) returns void language plpgsql as $$
 declare
  caso uuid:='7f300000-0000-4000-8000-000000000001'; outro uuid:='7f300000-0000-4000-8000-000000000002';
  vinculo uuid; recibo uuid; pedido uuid; extra jsonb; ator text; req uuid:=gen_random_uuid(); rev uuid:=gen_random_uuid();
  q_rev text; q_fila text; pid integer; primeiro jsonb; segundo jsonb; resposta jsonb; retirada jsonb;
- antes bigint; convidados bigint;
+ antes bigint; convidados bigint; baixados bigint; acesso uuid; pendencias uuid[];
 begin
- select a.id,r.id,p.id into strict vinculo,recibo,pedido from cadastro.acesso_paciente a
+ select a.id,r.id,p.id,p.acesso_id into strict vinculo,recibo,pedido,acesso from cadastro.acesso_paciente a
    join identidade.recibo_familiar r on r.vinculo_id=a.id join identidade.pedido_familiar p on p.id=r.pedido_id
    where a.paciente_id=caso and a.usuario_id=pg_temp.pf_id(rot) and a.revogada_em is null
      and p.estado='pendente' order by p.email_hmac limit 1;
  select count(*) into antes from identidade.recibo_familiar;
+ select count(*) into baixados from identidade.recibo_familiar where vinculo_id=vinculo;
+ select array_agg(p.id) into pendencias from identidade.pedido_familiar p
+   join identidade.recibo_familiar r on r.pedido_id=p.id where r.vinculo_id=vinculo and p.estado='pendente';
  select count(*) into convidados from identidade.convite_familiar;
  if operacao='pedir' then
    extra:=pg_temp.pf_dados(lpad(rot,43,'0'));
@@ -245,6 +251,12 @@ begin
  select r into strict primeiro from dblink('pf1',case when revoga_primeiro then q_rev else q_fila end) x(r jsonb);
  perform pg_temp.pf_ok(case when revoga_primeiro then primeiro->>'repeticao'='false' else primeiro?'itens' end,
    'primeira RPC da disputa de revogação');
+ if not revoga_primeiro and operacao='pedir' then
+   perform pg_temp.pf_ok(primeiro#>>'{itens,0,id}' is not null and exists(
+     select 1 from dblink('pf1',format('select api.pedido_familiar(%L::jsonb)',
+       pg_temp.tf_assinar(pg_temp.pf_entrada(caso,'recibos'),'pedido_familiar.recibos'))) x(dados jsonb)
+       where x.dados#>>'{itens,0,id}'=primeiro#>>'{itens,0,id}'),'protocolo privado antes da baixa');
+ end if;
  perform pg_temp.pf_enfileirar('pf2',case when revoga_primeiro then q_fila else q_rev end,array[pid]);
  perform dblink_exec('pf1','commit');
  segundo:=pg_temp.pf_concluir('pf2');
@@ -265,29 +277,30 @@ begin
      and ator_usuario_id=pg_temp.pf_id(ator) and ev.acao='pedido_familiar.'||operacao and resultado='permitido'
      and objeto_id=coalesce((extra->>'id')::uuid,pedido)),'operação anterior preservada');
  end if;
- perform pg_temp.pf_ok((select count(*) from identidade.recibo_familiar)=antes+
-     (case when operacao='pedir' and not revoga_primeiro then 1 else 0 end)
+ perform pg_temp.pf_ok((select count(*) from identidade.recibo_familiar)=antes-baixados
+   and not exists(select 1 from identidade.recibo_familiar where vinculo_id=vinculo)
+   and not exists(select 1 from identidade.pedido_familiar where id=any(pendencias))
    and (select count(*) from identidade.convite_familiar)=convidados+
      (case when operacao='aprovar' and not revoga_primeiro then 1 else 0 end)
-   and (select estado from identidade.pedido_familiar where id=pedido)=
-     (case when operacao='aprovar' and not revoga_primeiro then 'aprovado' else 'pendente' end)
-   and not exists(select 1 from cadastro.acesso_paciente a join identidade.pedido_familiar p on p.acesso_id=a.id
-     where p.id in (pedido,(extra->>'id')::uuid))
-   and exists(select 1 from identidade.recibo_familiar where id=recibo and vinculo_id=vinculo and pedido_id=pedido)
-   and (exists(select 1 from identidade.convite_familiar where id=pedido))=(operacao='aprovar' and not revoga_primeiro),
-   'histórico e convite na ordem confirmada');
+   and not exists(select 1 from cadastro.acesso_paciente where id in (acesso,(extra->>'acesso_id')::uuid))
+   and (exists(select 1 from identidade.convite_familiar where id=pedido))=(operacao='aprovar' and not revoga_primeiro)
+   and (select count(*) from auditoria.evento where objeto_id=any(pendencias) and paciente_id=caso
+     and acao='pedido_familiar.encerrar_sem_vinculo' and resultado='permitido')=cardinality(pendencias)-
+     (case when operacao='aprovar' and not revoga_primeiro then 1 else 0 end),
+   'baixa dos recibos, histórico e convite na ordem confirmada');
  if operacao='aprovar' and not revoga_primeiro then
    perform pg_temp.pf_ok(exists(select 1 from identidade.convite_familiar c
-     join identidade.pedido_familiar p on p.id=c.id and p.paciente_id=c.paciente_id
-     where p.id=pedido and c.paciente_id=caso and c.estado='pendente'
-       and c.acesso_preautorizado_id=p.acesso_id and c.acesso_autorizado_por=pg_temp.pf_id('C')
-       and c.acesso_autorizado_em is not null and c.acesso_revogado_em is null),
+     where c.id=pedido and c.paciente_id=caso and c.estado='pendente'
+       and c.acesso_preautorizado_id=acesso and c.acesso_autorizado_por=pg_temp.pf_id('C')
+       and c.acesso_autorizado_em is not null and c.acesso_revogado_em is null)
+     and not exists(select 1 from auditoria.evento where objeto_id=pedido and acao='pedido_familiar.encerrar_sem_vinculo'),
      'pré-autorização do CM preservada após revogação do autor');
  end if;
  if operacao='pedir' then
-   perform pg_temp.pf_ok((exists(select 1 from identidade.pedido_familiar where id=(extra->>'id')::uuid))=(not revoga_primeiro)
-     and (revoga_primeiro or exists(select 1 from identidade.recibo_familiar where pedido_id=(extra->>'id')::uuid
-       and vinculo_id=vinculo and protocolo::text=resposta#>>'{itens,0,id}')),'inclusão somente antes da revogação');
+   perform pg_temp.pf_ok(not exists(select 1 from identidade.pedido_familiar where id=(extra->>'id')::uuid)
+     and (select count(*) from auditoria.evento where objeto_id=(extra->>'id')::uuid and paciente_id=caso
+       and acao='pedido_familiar.encerrar_sem_vinculo' and resultado='permitido')=
+       (case when revoga_primeiro then 0 else 1 end),'inclusão anterior encerrada, obsoleta nunca criada');
  end if;
  perform pg_temp.pf_ok(pg_temp.pf_rpc(rot,outro,'recibos')?'itens'
    and pg_temp.pf_rpc(rot,caso,'recibos')='{"erro":{"codigo":"sem_permissao"}}'::jsonb
@@ -300,5 +313,74 @@ select pg_temp.pf_disputar_revogacao('M4','pedir',false);
 do $$ begin raise notice 'PEDIDO_REVOGACAO_INCLUSAO_DUAS_ORDENS_OK'; end $$;
 select pg_temp.pf_disputar_revogacao('M3','aprovar',true);
 select pg_temp.pf_disputar_revogacao('M2','aprovar',false);
-select dblink_disconnect('pf1'),dblink_disconnect('pf2');
+
 do $$ begin raise notice 'PEDIDO_REVOGACAO_DECISAO_DUAS_ORDENS_OK'; end $$;
+
+-- Uma adesão concorrente ao mesmo endereço aguarda a revogação de M5.
+-- Se houver rollback, M6 adere ao original. No commit cria outro pedido.
+select pg_temp.pf_conceder('M6','7f300000-0000-4000-8000-000000000001');
+create function pg_temp.pf_reentrada(confirmar boolean) returns void language plpgsql as $$
+declare
+ caso uuid:='7f300000-0000-4000-8000-000000000001';
+ vinculo uuid; original uuid; anterior uuid; pid integer; resposta jsonb; q text;
+ h text:=repeat('j',43); e jsonb:=pg_temp.pf_dados(h);
+begin
+ select p.id,r.vinculo_id,r.protocolo into strict original,vinculo,anterior
+   from identidade.pedido_familiar p join identidade.recibo_familiar r on r.pedido_id=p.id
+   where p.paciente_id=caso and p.email_hmac=h and p.estado='pendente';
+ select n into strict pid from dblink('pf1','select pg_backend_pid()') x(n integer);
+ q:=pg_temp.pf_preparar('pf1','A','revogar',jsonb_build_object('acesso_id',vinculo),gen_random_uuid());
+ select r into strict resposta from dblink('pf1',q) x(r jsonb);
+ perform pg_temp.pf_ok(resposta->>'repeticao'='false','revogação antes da reentrada');
+ perform pg_temp.pf_enfileirar('pf2',pg_temp.pf_preparar('pf2','M6','pedir',e,gen_random_uuid()),array[pid]);
+ perform dblink_exec('pf1',case when confirmar then 'commit' else 'rollback' end);
+ resposta:=pg_temp.pf_concluir('pf2');
+ perform pg_temp.pf_ok(resposta#>>'{itens,0,id}'<>anterior::text
+   and exists(select 1 from identidade.recibo_familiar r join identidade.pedido_familiar p on p.id=r.pedido_id
+     where r.protocolo::text=resposta#>>'{itens,0,id}' and p.email_hmac=h and p.paciente_id=caso
+       and p.id=case when confirmar then (e->>'id')::uuid else original end)
+   and (select count(*) from auditoria.evento where objeto_id=original and acao='pedido_familiar.encerrar_sem_vinculo')
+     =case when confirmar then 1 else 0 end
+   and (exists(select 1 from identidade.recibo_familiar where protocolo=anterior))=(not confirmar),
+   'adesão após rollback ou nova pendência após commit');
+end $$;
+select pg_temp.pf_reentrada(false);
+-- Restaurar M5 como único autor, sem recuperar o recibo de M6.
+select pg_temp.pf_revogar('M6','7f300000-0000-4000-8000-000000000001');
+select pg_temp.pf_conceder('M6','7f300000-0000-4000-8000-000000000001');
+select pg_temp.pf_reentrada(true);
+do $$ begin raise notice 'PEDIDO_REENTRADA_ROLLBACK_COMMIT_OK'; end $$;
+-- Duas baixas legítimas do mesmo pedido. A primeira mantém o outro
+-- protocolo. Só a segunda pode encerrar, sem decisão ou convite.
+select pg_temp.pf_conceder('M5','7f300000-0000-4000-8000-000000000001');
+select pg_temp.pf_ok(pg_temp.pf_rpc('M5','7f300000-0000-4000-8000-000000000001','pedir',
+  pg_temp.pf_dados(repeat('j',43)))?'itens','segundo autor antes das duas baixas');
+do $$
+declare caso uuid:='7f300000-0000-4000-8000-000000000001'; alvo uuid;
+ v1 uuid; v2 uuid; pid integer; q text; resposta jsonb;
+begin
+ select id into strict alvo from identidade.pedido_familiar where paciente_id=caso and email_hmac=repeat('j',43);
+ select r.vinculo_id into strict v1 from identidade.recibo_familiar r join cadastro.acesso_paciente a on a.id=r.vinculo_id
+   where r.pedido_id=alvo and a.usuario_id=pg_temp.pf_id('M5');
+ select vinculo_id into strict v2 from identidade.recibo_familiar where pedido_id=alvo and vinculo_id<>v1;
+ select n into strict pid from dblink('pf1','select pg_backend_pid()') x(n integer);
+ q:=pg_temp.pf_preparar('pf1','A','revogar',jsonb_build_object('acesso_id',v1),gen_random_uuid());
+ select r into strict resposta from dblink('pf1',q) x(r jsonb);
+ perform pg_temp.pf_ok(resposta->>'repeticao'='false','primeira baixa');
+ perform pg_temp.pf_enfileirar('pf2',pg_temp.pf_preparar('pf2','A','revogar',
+   jsonb_build_object('acesso_id',v2),gen_random_uuid()),array[pid]);
+ perform dblink_exec('pf1','commit');
+ perform pg_temp.pf_ok((select count(*) from identidade.recibo_familiar where pedido_id=alvo)=1
+   and exists(select 1 from identidade.recibo_familiar where pedido_id=alvo and vinculo_id=v2)
+   and not exists(select 1 from auditoria.evento where objeto_id=alvo and acao='pedido_familiar.encerrar_sem_vinculo'),
+   'autor sobrevivente até a segunda confirmação');
+ resposta:=pg_temp.pf_concluir('pf2');
+ perform pg_temp.pf_ok(resposta->>'repeticao'='false'
+   and not exists(select 1 from identidade.pedido_familiar where id=alvo)
+   and not exists(select 1 from identidade.recibo_familiar where pedido_id=alvo)
+   and not exists(select 1 from identidade.convite_familiar where id=alvo)
+   and (select count(*) from auditoria.evento where objeto_id=alvo and paciente_id=caso
+     and acao='pedido_familiar.encerrar_sem_vinculo' and resultado='permitido')=1,'última baixa única');
+ raise notice 'PEDIDO_DUAS_BAIXAS_UM_ENCERRAMENTO_OK';
+end $$;
+select dblink_disconnect('pf1'),dblink_disconnect('pf2');

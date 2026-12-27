@@ -9,15 +9,21 @@ values (gen_random_uuid(),'ffcm.pedido_familiar.ativo','false','booleano','Pedid
 create table identidade.pedido_familiar (
   id uuid primary key,
   paciente_id uuid not null references cadastro.paciente(id),
-  email_hmac text not null check (email_hmac ~ '^[A-Za-z0-9_-]{43}$'),
-  email_cifrado jsonb not null check (operacao.envelope_cifrado_valido(email_cifrado) is true),
-  motivo_cifrado jsonb not null check (operacao.envelope_cifrado_valido(motivo_cifrado) is true),
-  motivo_acesso jsonb not null check (operacao.envelope_cifrado_valido(motivo_acesso) is true),
-  acesso_id uuid not null unique,
-  digest_entrada text not null,
-  digest_autorizacao text not null,
+  email_hmac text check (email_hmac ~ '^[A-Za-z0-9_-]{43}$'),
+  email_cifrado jsonb,
+  motivo_cifrado jsonb,
+  motivo_acesso jsonb,
+  acesso_id uuid unique,
+  digest_entrada text,
+  digest_autorizacao text,
   estado text not null default 'pendente' check (estado in ('pendente','aprovado','recusado')),
-  criado_em timestamptz not null default clock_timestamp()
+  criado_em timestamptz default clock_timestamp(),
+  constraint pedido_retencao check (case when estado='pendente' then
+    num_nulls(email_hmac,email_cifrado,motivo_cifrado,motivo_acesso,acesso_id,digest_entrada,digest_autorizacao,criado_em)=0
+    and operacao.envelope_cifrado_valido(email_cifrado) is true
+    and operacao.envelope_cifrado_valido(motivo_cifrado) is true
+    and operacao.envelope_cifrado_valido(motivo_acesso) is true
+  else num_nonnulls(email_hmac,email_cifrado,motivo_cifrado,motivo_acesso,acesso_id,digest_entrada,digest_autorizacao,criado_em)=0 end)
 );
 create unique index pedido_familiar_pendente on identidade.pedido_familiar(paciente_id,email_hmac)
   where estado = 'pendente';
@@ -35,6 +41,91 @@ alter table identidade.pedido_familiar force row level security;
 alter table identidade.recibo_familiar enable row level security;
 alter table identidade.recibo_familiar force row level security;
 revoke all on identidade.pedido_familiar, identidade.recibo_familiar from public,anon,authenticated,service_role;
+
+-- A RPC continua tendo UPDATE somente de estado. A data do protocolo pertence ao recibo.
+create function identidade.pedido_minimizar_decisao() returns trigger
+language plpgsql security invoker set search_path='' as $$
+declare ator uuid:=auth_privado.uid();
+begin
+  -- Só a transição para aprovado transfere a pré-autorização. A política
+  -- compara com OLD ainda visível. Um conflito desfaz a transição inteira.
+  if new.estado='aprovado' then
+    insert into identidade.convite_familiar(id,paciente_id,email_hmac,email_cifrado,motivo_cifrado,
+      digest_entrada,criado_por_usuario_id,acesso_preautorizado_id,acesso_autorizado_por,
+      acesso_autorizado_em,motivo_acesso_cifrado,digest_autorizacao)
+    values (old.id,old.paciente_id,old.email_hmac,old.email_cifrado,old.motivo_cifrado,
+      old.digest_entrada,ator,old.acesso_id,ator,clock_timestamp(),old.motivo_acesso,old.digest_autorizacao);
+    if not found then raise exception 'PEDIDO_CONVITE_NAO_GRAVADO'; end if;
+  end if;
+  new.email_hmac:=null;
+  new.email_cifrado:=null;
+  new.motivo_cifrado:=null;
+  new.motivo_acesso:=null;
+  new.acesso_id:=null;
+  new.digest_entrada:=null;
+  new.digest_autorizacao:=null;
+  new.criado_em:=null;
+  return new;
+end $$;
+create trigger pedido_minimizar before update of estado on identidade.pedido_familiar
+  for each row when (old.estado='pendente' and new.estado<>'pendente')
+  execute function identidade.pedido_minimizar_decisao();
+revoke all on function identidade.pedido_minimizar_decisao() from public,anon,authenticated,service_role;
+
+-- A revogação canônica já detém caso e vínculo. Não tomar a trava de autor
+-- depois do caso. Este papel não lê endereço, protocolo, convite ou credenciais.
+create role ffcmapp_pedido_baixa_owner nologin nosuperuser nocreatedb nocreaterole noinherit nobypassrls;
+grant ffcmapp_pedido_baixa_owner to current_user with inherit false, set true granted by current_user;
+grant usage,create on schema identidade to ffcmapp_pedido_baixa_owner;
+grant usage on schema auditoria to ffcmapp_pedido_baixa_owner;
+grant select(pedido_id,vinculo_id),delete on identidade.recibo_familiar to ffcmapp_pedido_baixa_owner;
+grant select(id,paciente_id,estado),delete on identidade.pedido_familiar to ffcmapp_pedido_baixa_owner;
+grant insert(id,ator_usuario_id,acao,tipo_objeto,objeto_id,paciente_id,resultado,request_id)
+  on auditoria.evento to ffcmapp_pedido_baixa_owner;
+create policy baixa_recibo_ler on identidade.recibo_familiar for select to ffcmapp_pedido_baixa_owner using (true);
+create policy baixa_recibo on identidade.recibo_familiar for delete to ffcmapp_pedido_baixa_owner
+  using (pg_trigger_depth()>0);
+create policy baixa_pedido_ler on identidade.pedido_familiar for select to ffcmapp_pedido_baixa_owner using (true);
+create policy baixa_pedido on identidade.pedido_familiar for delete to ffcmapp_pedido_baixa_owner
+  using (pg_trigger_depth()>0 and not exists(select 1 from identidade.recibo_familiar r where r.pedido_id=pedido_familiar.id));
+create policy baixa_auditoria on auditoria.evento for insert to ffcmapp_pedido_baixa_owner
+  with check (pg_trigger_depth()>0 and tipo_objeto='pedido_familiar' and acao='pedido_familiar.encerrar_sem_vinculo'
+    and resultado='permitido' and paciente_id is not null and objeto_id is not null and ator_usuario_id is not null);
+
+create function identidade.pedido_baixar_vinculo() returns trigger
+language plpgsql security definer set search_path='' set row_security=on as $$
+declare alvo uuid; anterior text;
+begin
+  if tg_table_schema<>'cadastro' or tg_table_name<>'acesso_paciente' or tg_op<>'UPDATE' then
+    raise exception 'PEDIDO_ORIGEM_INVALIDA';
+  end if;
+  if not exists(select 1 from identidade.recibo_familiar where vinculo_id=old.id) then return null; end if;
+  -- Também serializa baixas internas concorrentes sem uma trava por recibo histórico.
+  perform pg_advisory_xact_lock(hashtextextended('ffcm.baixa_pedido:'||old.paciente_id::text,0));
+  for alvo in select r.pedido_id from identidade.recibo_familiar r
+      where r.vinculo_id=old.id order by r.pedido_id loop
+    delete from identidade.recibo_familiar where pedido_id=alvo and vinculo_id=old.id;
+    if not found then raise exception 'PEDIDO_RECIBO_NAO_BAIXADO'; end if;
+    if exists(select 1 from identidade.recibo_familiar where pedido_id=alvo) then continue; end if;
+    delete from identidade.pedido_familiar p where p.id=alvo and p.paciente_id=old.paciente_id
+      returning p.estado into anterior;
+    if not found then raise exception 'PEDIDO_NAO_BAIXADO'; end if;
+    if anterior='pendente' then
+      insert into auditoria.evento(id,ator_usuario_id,acao,tipo_objeto,objeto_id,paciente_id,resultado,request_id)
+        values(gen_random_uuid(),new.revogado_por_usuario_id,'pedido_familiar.encerrar_sem_vinculo',
+          'pedido_familiar',alvo,old.paciente_id,'permitido',gen_random_uuid());
+      if not found then raise exception 'AUDITORIA_NAO_INSERIDA'; end if;
+    end if;
+  end loop;
+  return null;
+end $$;
+create trigger pedido_baixar after update of revogada_em on cadastro.acesso_paciente
+  for each row when (old.revogada_em is null and new.revogada_em is not null)
+  execute function identidade.pedido_baixar_vinculo();
+revoke all on function identidade.pedido_baixar_vinculo() from public,anon,authenticated,service_role;
+alter function identidade.pedido_baixar_vinculo() owner to ffcmapp_pedido_baixa_owner;
+revoke create on schema identidade from ffcmapp_pedido_baixa_owner;
+revoke ffcmapp_pedido_baixa_owner from current_user granted by current_user;
 
 create role ffcmapp_pedido_familiar_owner nologin nosuperuser nocreatedb nocreaterole noinherit nobypassrls;
 grant ffcmapp_pedido_familiar_owner to current_user with inherit false, set true granted by current_user;
@@ -125,12 +216,16 @@ create policy recibo_inserir on identidade.recibo_familiar for insert to ffcmapp
   with check (exists (select 1 from cadastro.acesso_paciente a where a.id = vinculo_id
     and a.usuario_id = (select auth_privado.uid())));
 create policy pedido_convite on identidade.convite_familiar for insert to ffcmapp_pedido_familiar_owner
-  with check (criado_por_usuario_id = (select auth_privado.uid()) and acesso_autorizado_por = criado_por_usuario_id
+  with check (pg_trigger_depth()=1 and criado_por_usuario_id = (select auth_privado.uid()) and acesso_autorizado_por = criado_por_usuario_id
     and cadastro.gere_caso(criado_por_usuario_id,paciente_id)
     and exists (select 1 from identidade.pedido_familiar p where p.id = convite_familiar.id
-      and p.estado = 'aprovado' and p.paciente_id = convite_familiar.paciente_id
+      and p.estado = 'pendente' and p.paciente_id = convite_familiar.paciente_id
       and p.email_hmac = convite_familiar.email_hmac and p.email_cifrado = convite_familiar.email_cifrado
-      and p.acesso_id = convite_familiar.acesso_preautorizado_id));
+      and p.acesso_id = convite_familiar.acesso_preautorizado_id
+      and p.motivo_cifrado = convite_familiar.motivo_cifrado
+      and p.motivo_acesso = convite_familiar.motivo_acesso_cifrado
+      and p.digest_entrada = convite_familiar.digest_entrada
+      and p.digest_autorizacao = convite_familiar.digest_autorizacao));
 create policy pedido_auditoria on auditoria.evento for insert to ffcmapp_pedido_familiar_owner
   with check (ator_usuario_id = (select auth_privado.uid()) and tipo_objeto = 'pedido_familiar'
     and acao in ('pedido_familiar.aprovar','pedido_familiar.recusar','pedido_familiar.pedir',
@@ -297,13 +392,6 @@ begin
       update identidade.pedido_familiar set estado = case when acao = 'aprovar' then 'aprovado' else 'recusado' end
         where id = pedido.id and estado = 'pendente';
       if not found then negativa := 'conflito_versao'; exit operar; end if;
-      if acao = 'aprovar' then
-        insert into identidade.convite_familiar(id,paciente_id,email_hmac,email_cifrado,motivo_cifrado,
-          digest_entrada,criado_por_usuario_id,acesso_preautorizado_id,acesso_autorizado_por,
-          acesso_autorizado_em,motivo_acesso_cifrado,digest_autorizacao)
-        values (pedido.id,paciente,pedido.email_hmac,pedido.email_cifrado,pedido.motivo_cifrado,
-          pedido.digest_entrada,ator,pedido.acesso_id,ator,clock_timestamp(),pedido.motivo_acesso,pedido.digest_autorizacao);
-      end if;
     end if;
 
     if familia then
@@ -351,11 +439,38 @@ revoke ffcmapp_pedido_familiar_owner from current_user granted by current_user;
 do $catalogo$
 declare
   dono regrole := 'ffcmapp_pedido_familiar_owner'::regrole;
+  baixa regrole := 'ffcmapp_pedido_baixa_owner'::regrole;
+  limpar regprocedure := 'identidade.pedido_baixar_vinculo()'::regprocedure;
+  minimizar regprocedure := 'identidade.pedido_minimizar_decisao()'::regprocedure;
   rpc regprocedure := 'api.pedido_familiar(jsonb)'::regprocedure;
   t regclass;
   papel regrole;
   trava record;
 begin
+  if not exists (select 1 from pg_roles where oid=baixa and not
+      (rolcanlogin or rolsuper or rolbypassrls or rolcreaterole or rolcreatedb or rolinherit or rolreplication))
+    or exists (select 1 from pg_auth_members where member=baixa
+      or (roleid=baixa and (grantor=current_user::regrole or set_option or inherit_option)))
+    or exists (select 1 from pg_namespace where nspname !~ '^pg_(toast_)?temp_' and has_schema_privilege(baixa,oid,'CREATE'))
+    or has_database_privilege(baixa,current_database(),'CREATE')
+    or not exists (select 1 from pg_proc where oid=limpar and proowner=baixa and prosecdef
+      and proconfig @> array['search_path=""','row_security=on'])
+    or not exists (select 1 from pg_proc where oid=minimizar and not prosecdef and proconfig @> array['search_path=""'])
+    or exists (select 1 from pg_proc p cross join lateral aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a
+      where p.oid in (limpar,minimizar) and a.grantee<>p.proowner)
+    or not exists (select 1 from pg_trigger where tgrelid='cadastro.acesso_paciente'::regclass and tgfoid=limpar
+      and tgname='pedido_baixar' and tgenabled='O' and tgtype=17)
+    or not exists (select 1 from pg_trigger where tgrelid='identidade.pedido_familiar'::regclass and tgfoid=minimizar
+      and tgname='pedido_minimizar' and tgenabled='O' and tgtype=19)
+    or has_any_column_privilege(baixa,'identidade.convite_familiar','SELECT,INSERT,UPDATE')
+    or has_table_privilege(baixa,'identidade.convite_familiar','DELETE,TRUNCATE,TRIGGER')
+    or has_any_column_privilege(baixa,'auditoria.evento','SELECT,UPDATE')
+    or has_table_privilege(baixa,'auditoria.evento','INSERT,DELETE,TRUNCATE,TRIGGER')
+    or exists (select 1 from pg_attribute a where a.attrelid='auditoria.evento'::regclass and a.attnum>0 and not a.attisdropped
+      and has_column_privilege(baixa,a.attrelid,a.attnum,'INSERT') is distinct from
+        (a.attname in ('id','ator_usuario_id','acao','tipo_objeto','objeto_id','paciente_id','resultado','request_id'))) then
+    raise exception 'PEDIDO_BAIXA_INSEGURA';
+  end if;
   if not exists (select 1 from pg_roles where oid=dono and not
       (rolcanlogin or rolsuper or rolbypassrls or rolcreaterole or rolcreatedb or rolinherit or rolreplication))
     or exists (select 1 from pg_auth_members where member=dono
@@ -376,6 +491,14 @@ begin
     raise exception 'PEDIDO_RPC_INSEGURA';
   end if;
   foreach t in array array['identidade.pedido_familiar'::regclass,'identidade.recibo_familiar'::regclass] loop
+    if not has_table_privilege(baixa,t,'DELETE') or has_table_privilege(baixa,t,'SELECT,TRUNCATE,TRIGGER')
+      or has_any_column_privilege(baixa,t,'INSERT,UPDATE,REFERENCES')
+      or exists(select 1 from pg_attribute a where a.attrelid=t and a.attnum>0 and not a.attisdropped
+        and has_column_privilege(baixa,t,a.attnum,'SELECT') is distinct from
+          (case when t='identidade.pedido_familiar'::regclass then a.attname in ('id','paciente_id','estado')
+            else a.attname in ('pedido_id','vinculo_id') end)) then
+      raise exception 'PEDIDO_BAIXA_GRANT_INVALIDO: %',t;
+    end if;
     if not exists (select 1 from pg_class where oid=t and relrowsecurity and relforcerowsecurity)
       or not has_table_privilege(dono,t,'SELECT') or not has_table_privilege(dono,t,'INSERT')
       or has_table_privilege(dono,t,'UPDATE,DELETE,TRUNCATE,TRIGGER,REFERENCES')

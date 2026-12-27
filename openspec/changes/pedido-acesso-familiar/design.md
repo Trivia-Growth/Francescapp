@@ -4,7 +4,7 @@ A listagem de pré-autorizações do convite atual já alimenta a ação adminis
 
 ## Goals / Non-Goals
 
-Um endereço por pedido, uma decisão, recibos por vínculo. Sem cadastro de terceiros, aviso, retenção nova ou emissão automática.
+Um endereço por pedido, uma decisão, recibos por vínculo. Sem cadastro de terceiros, aviso ou emissão automática.
 
 ## Decisions
 
@@ -27,6 +27,16 @@ Aditiva 20261223121700, com interruptor de servidor `ffcm.pedido_familiar.ativo`
 
 Na inclusão, depois de conferir o vínculo inicial, a RPC serializa o autor entre casos por trava transacional sobre o UUID e trava a linha do caso para atualização antes da sessão familiar e do vínculo. As decisões já travam o mesmo caso. No isolamento padrão READ COMMITTED a leitura seguinte vê a transação vencedora. As chaves únicas continuam valendo. Não há promoção de trava compartilhada. A retomada do mesmo recibo dispensa contagem. Cada novo recibo consome uma das cinco vagas do familiar somadas nos vínculos vigentes. Só a nova pendência consome uma das vinte vagas do caso. Ambos os tetos retornam o mesmo erro 429. As decisões liberam vagas, sem carência. O limite visual de 25 recibos permanece. Ao repetir, o protocolo retomado entra na resposta mesmo se for mais antigo.
 
-O pedido sem autor vigente segue pendente e conta no teto do caso, mas sai da fila e não pode ser decidido. A reconcessão não restaura o protocolo. Outra solicitação vigente para o endereço pode gerar novo recibo na mesma pendência. A perda de vínculo depois da aprovação não cancela a pré-autorização. O recibo informa a decisão, não o acesso atual. A Administradora faz a revisão humana final ao emitir o link. A listagem alerta sobre a possível origem familiar em geral, sem indicar origem por linha ou ampliar a leitura da fila. Continuam em aberto o tratamento definitivo de pedidos sem autor e a retenção.
+### Encerramento e retenção (e3473)
+
+O vínculo vigente é a concessão original com `revogada_em` nula. Inativação de conta sem revogação não equivale à baixa do vínculo. A revalidação de atividade e perfil na fila e na decisão continua obrigatória.
+
+A revogação canônica trava caso e vínculo. Na transição para revogado, um gatilho remove os recibos daquele vínculo mesmo com a entrada desligada. A baixa serializa pelo caso em uma chave própria, sem voltar à trava do autor. Em READ COMMITTED, depois de aguardar, lê os recibos remanescentes. Havendo outro vínculo, preserva a pendência. Sem recibos, exclui o pedido. Apenas se ainda estava pendente, grava em `auditoria.evento` a ação `pedido_familiar.encerrar_sem_vinculo`, que codifica o motivo, com caso, identificador do pedido, ator da revogação, resultado e campos técnicos obrigatórios. A transação desfaz também a baixa se a auditoria falhar. Reentrada posterior ganha identificadores novos. Uma reconcessão não recupera recibos.
+
+Na transição para aprovado ou recusado, o gatilho com privilégios do chamador limpa endereço, HMAC, motivos, digests, identificador reservado do acesso e data original. A restrição de tabela rejeita retenção residual. Apenas na aprovação o gatilho primeiro copia os valores da linha travada ao convite individual, sob RLS e correspondência integral. Conflito desfaz a transição. O estado, caso e chave interna permanecem para os recibos dos vínculos vigentes, que mantêm protocolo, data e chaves relacionais. A última baixa elimina também esse restante sem reclassificar a decisão. O convite aprovado é independente. O preflight de reversão identifica sua origem pela auditoria mesmo depois da exclusão do pedido.
+
+O papel sem login da baixa não tem leitura do destino, dos protocolos ou do convite. Só o gatilho da tabela canônica executa a função privilegiada. A RPC não recebe DELETE nem novas colunas de UPDATE. O descarte é lógico nas tabelas ativas e não altera a política de backups da plataforma.
+
+A Administradora faz a revisão humana final ao emitir o link. A listagem alerta sobre a possível origem familiar em geral, sem indicar origem por linha ou ampliar a leitura da fila.
 
 Após a validação da sessão, negativas de negócio gravam ator, operação, resultado e request, sem alvo, caso, endereço ou digest. Em conflito, a subtransação desfaz a decisão antes do evento negativo. Falhas anteriores à validação e chaves desligadas não geram evento de pedido. O rascunho de reversão só admite esquema vazio e entrada desligada no ensaio descartável. Se houver dados, manter a chave desligada e preservar esquema, trilha, recibos e convites.

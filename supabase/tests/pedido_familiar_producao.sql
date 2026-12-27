@@ -82,7 +82,7 @@ do $$
 declare
  caso uuid:='7f300000-0000-4000-8000-000000000001';
  outro uuid:='7f300000-0000-4000-8000-000000000002';
- r jsonb; anterior jsonb; decisao jsonb;
+ r jsonb; anterior jsonb; decisao jsonb; antigo uuid; protocolo_antigo uuid;
 begin
  perform pg_temp.pf_conceder('M',outro);
  perform pg_temp.pf_conceder('M5',outro);
@@ -110,10 +110,30 @@ begin
  perform pg_temp.pf_ok(pg_temp.pf_pedir('M',22)?'itens','repor após aprovação');
  perform pg_temp.pf_ok((select count(*) from identidade.pedido_familiar where paciente_id=caso
    and estado='pendente')=20,'apenas abertas');
- -- Sem autor vigente, continua pendente. Não devolver o recibo antigo após reconcessão.
+ -- No teto do caso, a saída do último autor libera as cinco vagas já no commit.
+ perform pg_temp.pf_revogar('M3',caso);
+ perform pg_temp.pf_ok((select count(*) from identidade.pedido_familiar where paciente_id=caso
+   and estado='pendente')=15 and (select count(*) from auditoria.evento where paciente_id=caso
+   and acao='pedido_familiar.encerrar_sem_vinculo' and resultado='permitido')=5,'baixa das cinco vagas');
+ perform pg_temp.pf_conceder('M3',caso);
+ perform pg_temp.pf_preencher('M3',11,15);
+ perform pg_temp.pf_ok(pg_temp.pf_pedir('M3',24,outro)#>>'{erro,codigo}'='sem_permissao'
+   and pg_temp.pf_pedir('M5',24)#>>'{erro,codigo}'='limite_excedido','teto recomposto e caso isolado');
+ -- A limpeza independe da chave de entrada. Reconcessão nunca recupera o protocolo.
+ select p.id,r1.protocolo into strict antigo,protocolo_antigo from identidade.pedido_familiar p
+   join identidade.recibo_familiar r1 on r1.pedido_id=p.id where p.paciente_id=outro;
  r:=pg_temp.pf_rpc('A',outro,'fila');
  decisao:=jsonb_build_object('recibo_id',r#>>'{itens,0,recibo_id}');
+ update identidade.configuracao_sistema set valor='false' where chave='ffcm.pedido_familiar.ativo';
  perform pg_temp.pf_revogar('M5',outro);
+ perform pg_temp.pf_ok(not exists(select 1 from identidade.pedido_familiar where id=antigo)
+   and not exists(select 1 from identidade.recibo_familiar where pedido_id=antigo)
+   and not exists(select 1 from identidade.convite_familiar where id=antigo)
+   and (select count(*) from auditoria.evento where objeto_id=antigo and paciente_id=outro
+     and ator_usuario_id=pg_temp.pf_id('A') and tipo_objeto='pedido_familiar'
+     and acao='pedido_familiar.encerrar_sem_vinculo' and resultado='permitido' and motivo_cifrado is null)=1,
+     'somente auditoria de encerramento');
+ update identidade.configuracao_sistema set valor='true' where chave='ffcm.pedido_familiar.ativo';
  perform pg_temp.pf_ok(pg_temp.pf_rpc('A',outro,'fila')->'itens'='[]'::jsonb
    and pg_temp.pf_negado(pg_temp.pf_rpc('A',outro,'aprovar',decisao)),'último autor revogado');
  perform pg_temp.pf_conceder('M5',outro);
@@ -121,10 +141,35 @@ begin
  perform pg_temp.pf_ok(pg_temp.pf_pedir('M5',21,outro)?'itens','novo recibo');
  r:=pg_temp.pf_rpc('A',outro,'fila');
  perform pg_temp.pf_ok(r#>>'{itens,0,recibo_id}'<>decisao->>'recibo_id'
-   and (select count(*) from identidade.pedido_familiar where paciente_id=outro)=1,'mesma pendência, outro recibo');
+   and (select count(*) from identidade.pedido_familiar where paciente_id=outro)=1
+   and exists(select 1 from identidade.pedido_familiar p join identidade.recibo_familiar rr on rr.pedido_id=p.id
+     where p.paciente_id=outro and p.id<>antigo and rr.protocolo<>protocolo_antigo and p.estado='pendente'),
+     'pedido e protocolo novos');
+ raise notice 'PEDIDO_ULTIMO_VINCULO_REENTRADA_OK';
  raise notice 'PEDIDO_TETOS_REPETICAO_LIBERACAO_ORFAO_OK';
 end $$;
 rollback to limites;
+
+-- Um convite independente ainda impede rollback depois da baixa do último recibo.
+savepoint guarda_sem_recibo;
+do $$
+declare caso uuid:='7f300000-0000-4000-8000-000000000001'; fila jsonb;
+begin
+ perform pg_temp.pf_ok(pg_temp.pf_pedir('M',31)?'itens','preparar guarda');
+ fila:=pg_temp.pf_rpc('A',caso,'fila');
+ perform pg_temp.pf_ok(pg_temp.pf_rpc('A',caso,'aprovar',
+   jsonb_build_object('recibo_id',fila#>>'{itens,0,recibo_id}'))?'itens','aprovar antes da guarda');
+ perform pg_temp.pf_revogar('M',caso);
+ perform pg_temp.pf_ok(not exists(select 1 from identidade.pedido_familiar)
+   and not exists(select 1 from identidade.recibo_familiar),'nenhum dado operacional');
+ begin
+   perform pg_temp.pedido_guarda_reversao();
+   raise exception 'REVERSAO_COM_CONVITE_SEM_RECIBO';
+ exception when sqlstate 'P1171' then null;
+ end;
+ raise notice 'PEDIDO_GUARDA_CONVITE_SEM_RECIBO_OK';
+end $$;
+rollback to guarda_sem_recibo;
 
 do $$
 declare
@@ -152,6 +197,24 @@ begin
    perform pg_temp.pedido_guarda_reversao();
    raise exception 'REVERSAO_COM_PEDIDO';
  exception when sqlstate 'P1172' then null;
+ end;
+ -- Mesmo o papel interno não pode excluir fora da revogação ou preparar
+ -- convite com os dados corretos fora da transição para aprovado.
+ set local role ffcmapp_pedido_baixa_owner;
+ delete from identidade.recibo_familiar;
+ if found then raise exception 'BAIXA_FORA_DO_GATILHO'; end if;
+ reset role;
+ perform pg_temp.tf_claims('A');
+ begin
+   set local role ffcmapp_pedido_familiar_owner;
+   insert into identidade.convite_familiar(id,paciente_id,email_hmac,email_cifrado,motivo_cifrado,
+     digest_entrada,criado_por_usuario_id,acesso_preautorizado_id,acesso_autorizado_por,
+     acesso_autorizado_em,motivo_acesso_cifrado,digest_autorizacao)
+   select id,paciente_id,email_hmac,email_cifrado,motivo_cifrado,digest_entrada,auth_privado.uid(),
+     acesso_id,auth_privado.uid(),clock_timestamp(),motivo_acesso,digest_autorizacao
+     from identidade.pedido_familiar where id=(e->>'id')::uuid;
+   raise exception 'CONVITE_FORA_DA_DECISAO';
+ exception when insufficient_privilege then reset role;
  end;
  perform pg_temp.pf_ok(pg_temp.pf_rpc('M',caso,'pedir',pg_temp.pf_dados(repeat('x',43)))=r,'repetição F1');
  r2:=pg_temp.pf_rpc('M2',caso,'pedir',pg_temp.pf_dados(repeat('x',43)));
@@ -198,6 +261,11 @@ begin
  perform pg_temp.pf_revogar('M',caso);
  perform pg_temp.pf_ok(pg_temp.pf_negado(pg_temp.pf_rpc('M',caso,'pedir',pg_temp.pf_dados(repeat('m',43))))
    and pg_temp.pf_negado(pg_temp.pf_rpc('A',caso,'aprovar',decisao)),'revogação autor');
+ perform pg_temp.pf_ok(exists(select 1 from identidade.pedido_familiar p where p.id=(e->>'id')::uuid
+   and p.estado='pendente' and p.email_hmac=e->>'email_hmac')
+   and (select count(*) from identidade.recibo_familiar where pedido_id=(e->>'id')::uuid)=1
+   and not exists(select 1 from auditoria.evento where objeto_id=(e->>'id')::uuid
+     and acao='pedido_familiar.encerrar_sem_vinculo'),'segundo autor mantém a pendência');
  perform pg_temp.pf_conceder('M',caso);
  perform pg_temp.pf_ok(pg_temp.pf_negado(pg_temp.pf_rpc('A',caso,'aprovar',decisao))
    and pg_temp.pf_rpc('M',caso,'recibos')->'itens'='[]'::jsonb,'reconcessão não recupera recibo');
@@ -209,6 +277,9 @@ begin
  perform pg_temp.pf_ok(r->'itens'='[]'::jsonb and (select count(*) from auth.users)=ncontas
    and (select count(*) from cadastro.acesso_paciente)=nacessos and not exists(select 1 from identidade.convite_familiar)
    and pg_temp.pf_rpc('M2',caso,'recibos')#>>'{itens,0,estado}'='recusado','recusa sem efeitos');
+ perform pg_temp.pf_ok((select jsonb_strip_nulls(to_jsonb(p)) from identidade.pedido_familiar p
+    where p.id=(e->>'id')::uuid)=jsonb_build_object('id',e->>'id','paciente_id',caso,'estado','recusado'),
+    'recusa sem endereço ou derivados');
  raise notice 'PEDIDO_RECIBOS_ALCADAS_REVOGACAO_RECUSA_OK';
 
  -- Convite administrativo prévio: preservar a linha inteira, sem marcar o pedido aprovado.
@@ -251,8 +322,17 @@ begin
  perform pg_temp.pf_ok(r->'itens'='[]'::jsonb and exists(select 1 from identidade.convite_familiar c where c.id=convite
    and c.paciente_id=caso and c.acesso_preautorizado_id=acesso and c.acesso_autorizado_por=pg_temp.pf_id('C'))
    and not exists(select 1 from cadastro.acesso_paciente where usuario_id=destino),'aprovação sem vínculo');
- -- Comportamento vigente: perder o autor não cancela o convite aprovado.
+ perform pg_temp.pf_ok((select jsonb_strip_nulls(to_jsonb(p)) from identidade.pedido_familiar p where p.id=convite)
+   =jsonb_build_object('id',convite,'paciente_id',caso,'estado','aprovado')
+   and pg_temp.pf_rpc('M',caso,'recibos')#>>'{itens,0,estado}'='aprovado','aprovação minimizada');
+ -- Perder o autor não cancela o convite aprovado.
  perform pg_temp.pf_revogar('M',caso);
+ perform pg_temp.pf_ok(not exists(select 1 from identidade.pedido_familiar where id=convite)
+   and not exists(select 1 from identidade.recibo_familiar where pedido_id=convite)
+   and not exists(select 1 from auditoria.evento where objeto_id=convite and acao='pedido_familiar.encerrar_sem_vinculo')
+   and exists(select 1 from identidade.convite_familiar c where c.id=convite and c.acesso_preautorizado_id=acesso
+     and c.email_hmac=h and c.email_cifrado=e->'email_cifrado' and c.estado='pendente'),'convite independente');
+ raise notice 'PEDIDO_RETENCAO_MINIMA_OK';
  base:=jsonb_build_object('convite_id',convite,'tentativa_id',tentativa);
  perform pg_temp.tf_claims('C');
  t:=pg_temp.tf_assinar(base||jsonb_build_object('request_id',gen_random_uuid(),'acao','reservar'),'api.reenvio_familiar');

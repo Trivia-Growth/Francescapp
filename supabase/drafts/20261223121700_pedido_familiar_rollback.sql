@@ -13,7 +13,12 @@ begin
     or to_regprocedure('api.pedido_familiar(jsonb)') is null
     or not exists (select 1 from pg_proc where oid='api.pedido_familiar(jsonb)'::regprocedure
         and proowner='ffcmapp_pedido_familiar_owner'::regrole)
-    or exists (select 1 from pg_auth_members where roleid='ffcmapp_pedido_familiar_owner'::regrole
+    or not exists(select 1 from pg_trigger where tgrelid='cadastro.acesso_paciente'::regclass
+      and tgname='pedido_baixar' and tgfoid='identidade.pedido_baixar_vinculo()'::regprocedure)
+    or not exists(select 1 from pg_proc where oid='identidade.pedido_baixar_vinculo()'::regprocedure
+      and proowner='ffcmapp_pedido_baixa_owner'::regrole)
+    or exists (select 1 from pg_auth_members where roleid in
+      ('ffcmapp_pedido_familiar_owner'::regrole,'ffcmapp_pedido_baixa_owner'::regrole)
       and (set_option or inherit_option or grantor=current_user::regrole)) then
     raise exception 'PEDIDO_PREFLIGHT_INVALIDO';
   end if;
@@ -21,6 +26,8 @@ begin
     where chave='ffcm.pedido_familiar.ativo' and valor='false'::jsonb for update;
   if not found then raise exception 'PEDIDO_CHAVE_NAO_DESLIGADA'; end if;
 end $$;
+-- Bloquear primeiro a origem do gatilho, antes das tabelas de destino.
+lock table cadastro.acesso_paciente in access exclusive mode;
 lock table identidade.pedido_familiar, identidade.recibo_familiar in access exclusive mode;
 \ir 20261223121700_pedido_familiar_guarda.sql
 select pg_temp.pedido_guarda_reversao();
@@ -30,6 +37,18 @@ set local role ffcmapp_pedido_familiar_owner;
 drop function api.pedido_familiar(jsonb);
 reset role;
 revoke ffcmapp_pedido_familiar_owner from current_user granted by current_user;
+
+drop trigger pedido_baixar on cadastro.acesso_paciente;
+drop trigger pedido_minimizar on identidade.pedido_familiar;
+drop function identidade.pedido_minimizar_decisao();
+grant ffcmapp_pedido_baixa_owner to current_user with inherit false, set true granted by current_user;
+set local role ffcmapp_pedido_baixa_owner;
+drop function identidade.pedido_baixar_vinculo();
+reset role;
+revoke ffcmapp_pedido_baixa_owner from current_user granted by current_user;
+drop policy baixa_auditoria on auditoria.evento;
+revoke all on auditoria.evento from ffcmapp_pedido_baixa_owner;
+revoke all on schema auditoria,identidade from ffcmapp_pedido_baixa_owner;
 
 drop policy pedido_auditoria on auditoria.evento;
 drop policy pedido_convite on identidade.convite_familiar;
@@ -84,12 +103,17 @@ revoke all on public.usuario,cadastro.paciente,cadastro.acompanhamento_caso,cada
   identidade.convite_familiar,identidade.configuracao_sistema,auditoria.evento from ffcmapp_pedido_familiar_owner;
 revoke all on schema api,public,cadastro,auditoria,identidade,auth_privado,bloqueios_auth,operacao
   from ffcmapp_pedido_familiar_owner;
+drop role ffcmapp_pedido_baixa_owner;
 drop role ffcmapp_pedido_familiar_owner;
 do $$
 begin
   if to_regprocedure('api.pedido_familiar(jsonb)') is not null
     or to_regclass('identidade.pedido_familiar') is not null or to_regclass('identidade.recibo_familiar') is not null
     or to_regrole('ffcmapp_pedido_familiar_owner') is not null
+    or to_regrole('ffcmapp_pedido_baixa_owner') is not null
+    or to_regprocedure('identidade.pedido_baixar_vinculo()') is not null
+    or to_regprocedure('identidade.pedido_minimizar_decisao()') is not null
+    or exists(select 1 from pg_trigger where tgrelid='cadastro.acesso_paciente'::regclass and tgname='pedido_baixar')
     or exists (select 1 from identidade.configuracao_sistema where chave='ffcm.pedido_familiar.ativo')
     or to_regprocedure('api.convite_familiar_link_privado(jsonb)') is null
     or to_regprocedure('api.materializar_acesso_familiar_nativa(uuid)') is null then

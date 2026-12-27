@@ -325,7 +325,7 @@ async function aceitar(browser, link, email, convite) {
   const semVinculo = () =>
     assert.equal(
       contar(
-        `cadastro.acesso_paciente a where a.id=(select acesso_id from identidade.pedido_familiar where id='${convite}') or a.usuario_id in (select id from auth.users where email='${email}')`,
+        `cadastro.acesso_paciente a where a.id=(select acesso_preautorizado_id from identidade.convite_familiar where id='${convite}') or a.usuario_id in (select id from auth.users where email='${email}')`,
       ),
       0,
     );
@@ -662,7 +662,9 @@ async function roteiro(browser, hA, hB, hAdmin, hCm) {
   passo('CONVITE_SEM_LINK');
   const convite =
     sql(`select c.id from identidade.convite_familiar c join identidade.pedido_familiar p using(id)
- where c.paciente_id='${P1}' and c.acesso_autorizado_por='${pessoa(2)}' and p.estado='aprovado' and c.estado='pendente'`);
+ where c.paciente_id='${P1}' and c.acesso_autorizado_por='${pessoa(2)}' and p.estado='aprovado' and c.estado='pendente'
+ and c.acesso_preautorizado_id is not null and p.acesso_id is null and p.email_hmac is null and p.email_cifrado is null
+ and p.motivo_cifrado is null and p.motivo_acesso is null and p.digest_entrada is null and p.digest_autorizacao is null`);
   assert.match(convite, /^[a-f0-9-]{36}$/);
   assert.equal(contar(`identidade.convite_familiar_link where convite_id='${convite}'`), 0);
   passo('AUDITORIA_CM');

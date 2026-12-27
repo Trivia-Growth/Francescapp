@@ -1,7 +1,15 @@
 # Estado da fila de acesso familiar
 
-23/12/2026 · item 117 · base 19e58c55 · branch codex/117-pedido-acesso-familiar.
-Banco anterior aprovado em 26e6e3c64d5513666517b44f65b95b59e9066796 e Portal em 19a9e2086d58e93033d54eb21557ff62f1f58ccb com d3ed5e98 integrado. Decisões e3147 e e3205. Banco de concorrência aprovado em 04ad4294. Selo desse SHA reprovado. Correção local em reconferência, sem novo selo. Aguardar repasse da Home do Devinho para Portal e selo. Sem ativação. Versão 20261223121700 acima da última 20261223111900 na composição.
+27/12/2026 · item 117 · PR #381 em draft, branch codex/117-pedido-acesso-familiar. Base remota conferida d3ed5e98. Alteração local sobre a5140ce1, sem publicação ou ativação.
+
+## 2.1c · decisão e3473 implementada localmente
+
+- A baixa de vínculo elimina seu recibo. O último encerra a pendência, libera vaga e deixa apenas a trilha mínima. Outra indicação abre pedido novo. A decisão conserva somente o estado necessário ao recibo e suas chaves, sem endereço ou derivados. O convite aprovado continua independente e só há vínculo no aceite. Migration local 20261223121700 ainda desligada por padrão.
+- Evidência histórica de 23/12 em a5140ce1. Portal 390 e 1440 com 32 marcas, selo exato com 2.037 Vitest e 374 Playwright aprovados, ativação local com 3.695 Vitest, 63 Node e 374 Playwright aprovados, banco 196/197 com dívida esperada em 20261124160000 e quatro pulos de pilha/Deno. Os recibos da Home são desse SHA. Não validam esta migration. O roteiro conectado agora obtém o acesso reservado no convite e exige limpeza da linha aprovada.
+- Sob guarda, 38 testes em três arquivos passaram com com-vez-js (pedido-familiar da Edge, pedidos-familiares da web e compor-pacientes-nativo). Passaram verificar:rapido, node --check do roteiro e COLETA_INERTE_OK. O seletor apontou apenas testar-pedido-familiar-producao-local.sh. Passaram OpenSpec estrito e diff-check. Inspeção de 30 pares de delimitadores, blocos e contrapartes de reversão nos cinco SQL alterados, sem parser PostgreSQL ou execução das asserções.
+- Bloqueio de validação. Sob nova reserva, após revisão independente, executar `FFCM_BANCO_PARALELO=1 FFCM_TRAVA_ESPERA=0 pnpm run verificar:banco scripts/testar-pedido-familiar-producao-local.sh` (5–10 min, base automática). Exigir 1/1, reversão e reaplicação, marcas anteriores e PEDIDO_ULTIMO_VINCULO_REENTRADA_OK, PEDIDO_GUARDA_CONVITE_SEM_RECIBO_OK, PEDIDO_RETENCAO_MINIMA_OK, PEDIDO_REENTRADA_ROLLBACK_COMMIT_OK e PEDIDO_DUAS_BAIXAS_UM_ENCERRAMENTO_OK. Depois, prova conectada nas duas larguras (10–15 min) e novo selo (30–45 min) conforme comandos abaixo. Revalidar ativação e banco completo em janelas próprias e conferir os pulos obrigatórios. Nada disso executado nesta rodada.
+
+## Registros anteriores
 
 ## 2.1a · revisão e limites
 
@@ -94,7 +102,6 @@ Em 23/12, das 18:58:35 às 19:21:40 BRT, `FFCM_BANCO_PARALELO=1 pnpm run verific
 - Verificação local sob guarda e semáforo JS. Passaram 25 testes de paridade e encaminhamento, 68 de encaminhamento, composição, abertura antecipada, cartão e Edge e 45 de composição, entrada nativa e falha de configuração. Rodadas com sobreposição. As seis falhas da abertura passaram com as expectativas originais. Também passaram `pnpm run verificar:rapido`, OpenSpec estrito, `node --check` do roteiro e `git diff --check`.
 - O recibo do Portal de 19a9e208 vale para a versão anterior. A prova conectada agora espera o feed renderizado com entrada desligada, sem cartão nem pedido automático, e exige 404 diretamente na leitura, fila e escrita. O roteiro ativo permanece nas duas larguras. Não houve nova execução de navegador, banco, build ou selo nesta correção.
 - Após revisão e repasse da Home, reservar 10–15 min para `scripts/local/guarda-local.sh bash scripts/e2e-conectado/pedido-familiar-prova.sh` com slot 3, Supavisor, um build interno e uma vaga Chromium. Exigir as 32 marcas OK, incluindo `PEDIDO_PORTAL_LINK_CONECTADO_OK`, e os três exits zero. Em nova janela de 30–45 min, executar uma vez `FFCM_BANCO_PARALELO=1 pnpm run verificar:pr` e conferir exit 0 e selo igual ao HEAD. O seletor inclui a focal e a base automática. Sem banco avulso.
-- Produto. Confirmar tratamento definitivo de pendência sem autor e retenção. Por ora ela ocupa vaga do caso e só reaparece com recibo vigente. A revogação do autor não cancela convite aprovado. O teto foi decidido e não está pendente.
 
 ## Evidência local da 1.1
 

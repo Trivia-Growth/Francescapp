@@ -36,3 +36,18 @@ O sistema SHALL aceitar o e-mail indicado por familiar com vínculo vigente, com
 #### Scenario: Decisão libera vagas
 - **WHEN** a equipe aprova ou recusa o pedido
 - **THEN** a pendência deixa de contar para o caso e para cada autor, sem carência após recusa nem mudança da validade do convite
+
+#### Scenario: Perda do último vínculo (e3473)
+- **WHEN** o vínculo de um solicitante é revogado
+- **THEN** o sistema SHALL excluir os recibos desse vínculo na mesma transação e preservar pedidos compartilhados enquanto outro autor mantiver vínculo vigente
+- **AND** ao perder o último vínculo, mesmo com a entrada desligada, excluir a pendência, liberar a vaga e registrar somente a auditoria mínima do encerramento por falta de vínculo, sem endereço, derivados ou material de autorização
+
+#### Scenario: Reentrada concorrente
+- **WHEN** outro familiar indica o mesmo endereço enquanto a última revogação aguarda confirmação
+- **THEN** a confirmação da revogação determina um pedido novo com protocolo próprio e o rollback permite aderir à pendência original
+- **AND** reconceder o vínculo não devolve o protocolo antigo nem permite decidir pelo recibo revogado
+
+#### Scenario: Retenção após aprovação ou recusa
+- **WHEN** uma decisão é confirmada
+- **THEN** o sistema SHALL retirar do pedido os dados do destino e da autorização, mantendo apenas o estado e os metadados necessários aos recibos privados enquanto houver vínculo
+- **AND** a última revogação elimina esses registros sem alterar a decisão auditada ou o convite aprovado e o vínculo do destinatário continua condicionado ao aceite
