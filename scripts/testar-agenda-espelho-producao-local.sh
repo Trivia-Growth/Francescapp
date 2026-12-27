@@ -8,6 +8,7 @@ maxima=$(cat supabase/referencia/producao/versao-maxima.txt)
 # supabase/migrations/20261217100000_agenda_google_espelho.sql
 # supabase/migrations/20261217100100_agenda_google_espelho_oauth.sql
 # supabase/migrations/20261217100200_agenda_google_espelho_cron.sql
+# supabase/migrations/20261223210000_agenda_exclusao_piloto.sql
 # shellcheck disable=SC2046
 set -- $(ls supabase/migrations/*.sql | awk -F/ -v m="$maxima" 'substr($NF,1,14) > m') \
   supabase/tests/agenda_espelho_producao.sql

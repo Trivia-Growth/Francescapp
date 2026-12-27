@@ -68,3 +68,10 @@ Na evolução de FR-023 e FR-025, o sistema SHALL oferecer ao titular importaç�
 
 - **WHEN** a inscrição exigir uma revisão de implantação e a seleção trouxer outra revisão de evento
 - **THEN** o servidor SHALL comparar apenas `revisaoDeploy` ao alvo e recusar a versão ausente ou divergente. Na criação e atualização autorizadas SHALL persistir a revisão do evento intacta e preservar a comparação de `revisaoLocal` na atualização.
+
+#### Scenario: Exclusão institucional durante o teste e a limpeza (e3477)
+
+- **WHEN** o operador confirmar a conta profissional fictícia dedicada, a concessão vigente e a inscrição administrada exata, sem histórico de casos ou trabalho material a reconciliar
+- **THEN** o espelho SHALL retirar somente esse titular da seleção e da fila, inclusive após gatilhos, cron, retomada, troca de concessão ou revogação do piloto. A exclusão SHALL sobreviver à limpeza sem apagar a conta ou abrir a oferta hospedada.
+- **WHEN** houver despacho concorrente, suspensão, limpeza ou mutação incerta
+- **THEN** a exclusão SHALL aguardar a decisão em curso e recusar qualquer resíduo, preservando suspensão e limpeza. Os demais profissionais SHALL conservar a elegibilidade normal.

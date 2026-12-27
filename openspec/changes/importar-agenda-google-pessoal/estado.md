@@ -2,6 +2,12 @@
 
 ## Retomada pelo item 62
 
+### 27/12/2026 — 1.12.2 preparada para revisão
+
+Decisão e3477 de Lucas limitada à conta fictícia durante teste e limpeza. Reserva local 20261223210000 após 20261223203000 e as versões 117/118 conferidas. Preservados 2f4fe485 (M2, corte) e e06d3dd1 (Drive). Sem nova prova conectada. Oferta hospedada fechada.
+
+Node 22.23.5, Deno 2.9.8 offline, 18/18 focais do despacho e política hospedada sob guarda. O seletor indica espelho e importação. SQL preparado, sem execução. Após revisão reservar 5 a 8 minutos para FFCM_BANCO_PARALELO=1 pnpm run verificar:banco, 2/2 e base automática, exigindo também AGENDA_IMPORTACAO_EXCLUSAO_DURAVEL_OK e AGENDA_IMPORTACAO_DESPACHO_CONCORRENTE_OK. A segunda prova exige espera observável pelo despacho em dblink. Revalidar M2 e despacho com dublê em janela posterior. Nenhuma liberação hospedada ou retirada da exclusão nesta etapa.
+
 ### 23/12/2026 — 1.13, plano válido e M2 preparados
 
 Em `63beab2d`, verificar:banco serial passou 1/1, dez marcas no seletor, nove na base, 99 migrations e 51 provas, exit 0. O plano anterior usava sessão ausente, portanto essa evidência não confirma a nova contraprova positiva. O produto e as migrations permanecem idênticos. Ao expandir as duas novas inclusões de sessão e retirar o comentário de cabeçalho, agenda_importacao_producao.sql coincide byte a byte com a versão ensaiada.
