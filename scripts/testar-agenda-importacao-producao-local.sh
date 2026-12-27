@@ -29,3 +29,5 @@ printf '%s\n' "$saida" | grep -q AGENDA_IMPORTACAO_REVISOES_OK
 printf '%s\n' "$saida" | grep -q AGENDA_IMPORTACAO_FONTES_CONCORRENTES_OK
 printf '%s\n' "$saida" | grep -q AGENDA_IMPORTACAO_EXCLUSAO_DURAVEL_OK
 printf '%s\n' "$saida" | grep -q AGENDA_IMPORTACAO_DESPACHO_CONCORRENTE_OK
+printf '%s\n' "$saida" | grep -q AGENDA_IMPORTACAO_DIARIO_PRIMEIRO_OK
+printf '%s\n' "$saida" | grep -q AGENDA_IMPORTACAO_EXCLUSAO_PRIMEIRO_OK

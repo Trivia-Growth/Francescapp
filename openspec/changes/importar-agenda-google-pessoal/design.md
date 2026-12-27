@@ -159,3 +159,14 @@ A fila é a fronteira do despacho. Sob a mesma linha FOR UPDATE de proximo, admi
 O diário grava por outra conexão enquanto o despacho segura a linha. Nunca pedir essa linha ao diário. A exclusão trava primeiro a fila, depois a chave transacional do diário por titular, e relê resíduos. A reserva e a retirada de ACL usam apenas essa chave e rejeitam o titular isolado. Validar READ COMMITTED nos pools e drenar transações de versões anteriores antes de qualquer corte. Não extrapolar para snapshots antigos, alterações de Auth/domínio após a consulta, filiações de pools reais ou conta já materializada. Se houver resíduos, encerrar a tentativa e deixar o caminho institucional concluir a reconciliação.
 
 Revogar por revogar_teste e seguir M2 com a exclusão mantida. A limpeza privada não reabre elegibilidade e não apaga o usuário. Nenhuma liberação automática ou troca de titular. Qualquer retirada da exclusão exige decisão e revisão por avanço após a limpeza. A interface de prova hospedada continua devolvendo NULL. Antes de conectá-la faltam a revisão independente, o ensaio das duas suítes, a confirmação transacional desse trio em cada operação e a prova no despacho com pools locais. A migração isolada não habilita o piloto.
+
+#### Ensaio da exclusão após o parecer de 27/12
+
+No clone, confirmar a fila do titular antes de iniciar as disputas. A opera a inscrição e B assume localmente o executor do espelho em transações READ COMMITTED separadas. O terceiro backend confere os PIDs e os efeitos após commit.
+
+1. B reserva a intenção fictícia. Exigir A bloqueada por B na chave advisory. Após o commit de B, A deve recusar com 42501 AGENDA_PILOTO_NAO_ISOLAVEL. Desfazer a inscrição e conferir a intenção intacta antes de retirar apenas essa tentativa não iniciada.
+2. Em nova transação B chama apenas proximo como executor. Exigir descansar do titular sem agenda e B em pg_blocking_pids(A). Após liberar B, manter a exclusão de A sem commit para a disputa inversa.
+3. B tenta reservar pelo diário. Exigir espera advisory por A e, após o commit de A, 42501 AGENDA_PILOTO_SEM_DESPACHO. Conferir de fora a inscrição ativa, a fila isolada e o diário vazio. Em outro commit, revogar a inscrição via RPC e reler a baixa e a trilha.
+4. Reaproveitar a revogação concorrente da concessão original. Confirmar outra concessão vinculada ao mesmo titular e reprocessar a seleção. Exigir a marca do trio original sem pendência e outro profissional elegível entregue ao executor. Desfazer a fixture de controle e limitar a baixa às linhas próprias. A trilha imutável termina no descarte do clone.
+
+Este ensaio não cobre a limpeza privada M2, os pools de serviço ou a ativação hospedada. Revalidar separadamente lista, retirada, desconexão, negativa alheia e permanência da exclusão após a limpeza.

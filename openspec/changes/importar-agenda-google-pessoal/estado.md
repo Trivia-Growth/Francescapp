@@ -2,6 +2,12 @@
 
 ## Retomada pelo item 62
 
+### 27/12/2026 — 1.12.2 em reconferência após revisao-agenda-exclusao
+
+Sobre 1f5b7672, só prova SQL, exigências do runner de importação e OpenSpec. A preparação da fila tem commit independente. A espera atribuída ao despacho depende agora de proximo sob executor. A matriz exige as duas ordens do diário, releitura externa após isolamento e baixa em commits distintos e outra concessão vigente antes da marca de durabilidade. Produto, migration 20261223210000, Drive e M2 preservados.
+
+Somente conferência estática de shell, seleção, marcas, OpenSpec estrito e diff. SQL ainda sem execução. Após revisão reservar 5 a 8 minutos para `FFCM_BANCO_PARALELO=1 pnpm run verificar:banco` em série, 2/2 e exit 0, base automática com 100 migrations e 51 provas. Exigir 14 marcas da importação no seletor, 13 na base sem CORTE_OID, sete do espelho nos dois. Às marcas DESPACHO_CONCORRENTE e EXCLUSAO_DURAVEL somam-se AGENDA_IMPORTACAO_DIARIO_PRIMEIRO_OK e AGENDA_IMPORTACAO_EXCLUSAO_PRIMEIRO_OK. M2 com a limpeza privada e despacho pelos pools ficam para janela posterior. Oferta hospedada fechada.
+
 ### 27/12/2026 — 1.12.2 preparada para revisão
 
 Decisão e3477 de Lucas limitada à conta fictícia durante teste e limpeza. Reserva local 20261223210000 após 20261223203000 e as versões 117/118 conferidas. Preservados 2f4fe485 (M2, corte) e e06d3dd1 (Drive). Sem nova prova conectada. Oferta hospedada fechada.

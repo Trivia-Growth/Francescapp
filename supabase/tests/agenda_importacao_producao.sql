@@ -40,9 +40,15 @@ begin
     or not has_function_privilege(operador,revogar,'EXECUTE')
     or exists (select 1 from pg_roles where rolname=operador and (rolcanlogin or rolbypassrls))
     then raise exception 'AGENDA_FONTE_RLS'; end if;
-  foreach papel in array array['anon','authenticated','service_role','ffcmapp_agenda_importacao_executor','ffcmapp_vault_login',operador] loop
+  if has_schema_privilege('ffcmapp_agenda_espelho_owner','operacao','CREATE')
+    or has_schema_privilege('ffcmapp_agenda_espelho_owner','identidade','CREATE')
+    or has_schema_privilege('ffcmapp_agenda_importacao_owner','identidade','CREATE')
+    then raise exception 'AGENDA_PILOTO_CREATE_RESIDUAL'; end if;
+  foreach papel in array array['anon','authenticated','service_role','ffcmapp_agenda_importacao_executor','ffcmapp_vault_login',
+      'ffcmapp_agenda_espelho_executor','ffcmapp_agenda_espelho_oauth_executor',operador] loop
     if papel<>operador and (pg_has_role(papel,operador,'MEMBER') or pg_has_role(papel,operador,'SET')
-      or pg_has_role(papel,'ffcmapp_agenda_importacao_owner','SET'))
+      or pg_has_role(papel,'ffcmapp_agenda_importacao_owner','SET')
+      or pg_has_role(papel,'ffcmapp_agenda_espelho_owner','SET'))
       then raise exception 'AGENDA_FONTE_FILIACAO'; end if;
     if has_any_column_privilege(papel,'identidade.agenda_importacao_trilha','SELECT,INSERT,UPDATE,REFERENCES')
       or has_any_column_privilege(papel,'identidade.agenda_importacao_inscricao','SELECT,INSERT,UPDATE,REFERENCES')
@@ -282,7 +288,6 @@ begin
   update operacao.agenda_espelho_profissional set pendente_em='-infinity' where usuario_id=outro;
   if operacao.agenda_espelho_proximo()->>'usuario' is distinct from outro::text
     then raise exception 'AGENDA_PILOTO_OUTRO_DESPACHO'; end if;
-  raise notice 'AGENDA_IMPORTACAO_EXCLUSAO_DURAVEL_OK';
   if (select count(*) from identidade.agenda_importacao_trilha t where inscricao_id=registro
       and t.operador=session_user::regrole::oid and instante is not null
       and (to_jsonb(t)-array['inscricao_id','acao','operador','instante','motivo'])='{}'::jsonb
@@ -650,6 +655,24 @@ insert into auth.identities(provider_id,user_id,identity_data,provider)
   values ('importacao-concorrente','7f000000-0000-4000-8000-0000000000eb',
     '{"sub":"importacao-concorrente","email":"importacao-concorrente@example.test","email_verified":true,"custom_claims":{"hd":"example.test"}}','google');
 
+-- Apenas a linha da fixture. O preparo termina antes das transações concorrentes.
+begin;
+select operacao.agenda_espelho_enfileirar('7f000000-0000-4000-8000-0000000000eb');
+update operacao.agenda_espelho_profissional set pendente_em='-infinity'
+  where usuario_id='7f000000-0000-4000-8000-0000000000eb';
+commit;
+
+create function pg_temp.esperar_piloto(espera int,dono int,diario boolean)
+returns void language plpgsql as $$
+declare limite timestamptz := clock_timestamp()+interval '5 seconds';
+begin
+  while not (dono=any(pg_blocking_pids(espera))) or (diario and not exists
+      (select from pg_locks where pid=espera and not granted and locktype='advisory')) loop
+    if clock_timestamp()>=limite then raise exception 'AGENDA_PILOTO_SEM_ESPERA'; end if;
+    perform pg_sleep(0.01);
+  end loop;
+end $$;
+
 do $$
 declare
   u constant uuid := '7f000000-0000-4000-8000-0000000000eb';
@@ -658,34 +681,104 @@ declare
     'select identidade.agenda_importacao_inscrever_teste(%L,%L,%L,%L,%L)',
     u,c,'https://agenda.example.test',repeat('z',20),'isolado_v1');
   a int; b int; fonte text; alterar text; limite timestamptz; inscricao uuid;
+  trabalho jsonb;
+  tentativa_ficticia constant uuid := gen_random_uuid();
+  reservar constant text := format('select operacao.agenda_espelho_reservar(%L,%L,%L)',
+    u,tentativa_ficticia,'{"acao":"criar_agenda"}');
+  iniciar constant text := 'begin isolation level read committed';
+  executor constant text := 'set local role ffcmapp_agenda_espelho_executor';
 begin
   perform extensions.dblink_exec('importacao_a','set role ffcmapp_agenda_importacao_operador');
   perform extensions.dblink_exec('importacao_b','reset role');
   select pid into strict a from extensions.dblink('importacao_a','select pg_backend_pid()') as r(pid int);
   select pid into strict b from extensions.dblink('importacao_b','select pg_backend_pid()') as r(pid int);
-  -- O despacho B já tomou a linha. A só pode concluir após a liberação.
-  perform extensions.dblink_exec('importacao_a','begin');
+  if a=b or pg_backend_pid() in (a,b) then raise exception 'AGENDA_PILOTO_BACKENDS'; end if;
+
+  -- Diário primeiro. B só detém a chave do diário e confirma a intenção antes da releitura.
+  perform extensions.dblink_exec('importacao_b',iniciar);
+  perform extensions.dblink_exec('importacao_b',executor);
+  perform * from extensions.dblink('importacao_b',reservar) as r(v text);
+  perform extensions.dblink_exec('importacao_a',iniciar);
   select id into strict inscricao from extensions.dblink('importacao_a',inscrever) as r(id uuid);
-  perform extensions.dblink_exec('importacao_b','begin');
-  perform extensions.dblink_exec('importacao_b','update operacao.agenda_espelho_profissional set pendente_em=null');
-  perform * from extensions.dblink('importacao_b',format('select operacao.agenda_espelho_enfileirar(%L)',u)) as r(v text);
-  if (select tarefa->>'usuario' from extensions.dblink('importacao_b',
-      'select operacao.agenda_espelho_proximo()') as r(tarefa jsonb)) is distinct from u::text
-    then raise exception 'AGENDA_PILOTO_DESPACHO_AUSENTE'; end if;
+  if extensions.dblink_send_query('importacao_a',format(
+      'select identidade.agenda_importacao_isolar_teste(%L,%L,%L)',u,c,inscricao)) <> 1
+    then raise exception 'AGENDA_PILOTO_ENVIO_DIARIO'; end if;
+  perform pg_temp.esperar_piloto(a,b,true);
+  perform extensions.dblink_exec('importacao_b','commit');
+  begin
+    perform * from extensions.dblink_get_result('importacao_a') as r(v text);
+    raise exception 'AGENDA_PILOTO_IGNOROU_DIARIO';
+  exception when sqlstate '42501' then
+    if sqlerrm <> 'AGENDA_PILOTO_NAO_ISOLAVEL' then raise; end if;
+  end;
+  perform * from extensions.dblink_get_result('importacao_a') as r(v text);
+  perform extensions.dblink_exec('importacao_a','rollback');
+  if exists (select from identidade.agenda_importacao_inscricao where id=inscricao)
+    or not exists (select from operacao.agenda_espelho_profissional where usuario_id=u
+      and piloto_inscricao is null and pendente_em is not null)
+    or not exists (select from operacao.agenda_espelho_mutacao where usuario_id=u and tentativa=tentativa_ficticia)
+    then raise exception 'AGENDA_PILOTO_ROLLBACK_DIARIO'; end if;
+  -- Autocommit independente. Somente a intenção sintética nunca iniciada desta prova.
+  if extensions.dblink_exec('importacao_b',format(
+      'delete from operacao.agenda_espelho_mutacao where usuario_id=%L and tentativa=%L and iniciada_em is null',
+      u,tentativa_ficticia)) <> 'DELETE 1' then raise exception 'AGENDA_PILOTO_BAIXA_DIARIO'; end if;
+  raise notice 'AGENDA_IMPORTACAO_DIARIO_PRIMEIRO_OK';
+
+  -- Nesta transação B só toca a fila por proximo(). Sem FOR UPDATE, A não aguardaria B.
+  perform extensions.dblink_exec('importacao_b',iniciar);
+  perform extensions.dblink_exec('importacao_b',executor);
+  select tarefa into strict trabalho from extensions.dblink('importacao_b',
+    'select operacao.agenda_espelho_proximo()') as r(tarefa jsonb);
+  if trabalho is distinct from jsonb_build_object('usuario',u,'agenda',null,'acao','descansar')
+    then raise exception 'AGENDA_PILOTO_DESPACHO_INESPERADO'; end if;
+  perform extensions.dblink_exec('importacao_a',iniciar);
+  select id into strict inscricao from extensions.dblink('importacao_a',inscrever) as r(id uuid);
   if extensions.dblink_send_query('importacao_a',format(
       'select identidade.agenda_importacao_isolar_teste(%L,%L,%L)',u,c,inscricao)) <> 1
     then raise exception 'AGENDA_PILOTO_ENVIO'; end if;
-  limite := clock_timestamp()+interval '5 seconds';
-  while not (b=any(pg_blocking_pids(a))) loop
-    if clock_timestamp()>=limite then raise exception 'AGENDA_PILOTO_SEM_ESPERA'; end if;
-    perform pg_sleep(0.01);
-  end loop;
-  perform extensions.dblink_exec('importacao_b','rollback');
+  perform pg_temp.esperar_piloto(a,b,false);
+  perform extensions.dblink_exec('importacao_b','commit');
   perform * from extensions.dblink_get_result('importacao_a') as r(v text);
   if not found then raise exception 'AGENDA_PILOTO_NAO_CONCLUIU'; end if;
   perform * from extensions.dblink_get_result('importacao_a') as r(v text);
-  perform extensions.dblink_exec('importacao_a','rollback');
+
+  -- A já isolou, ainda sem commit. B inicia outra transação como diário.
+  perform extensions.dblink_exec('importacao_b',iniciar);
+  perform extensions.dblink_exec('importacao_b',executor);
+  if extensions.dblink_send_query('importacao_b',reservar) <> 1
+    then raise exception 'AGENDA_PILOTO_ENVIO_RESERVA'; end if;
+  perform pg_temp.esperar_piloto(b,a,true);
+  perform extensions.dblink_exec('importacao_a','commit');
+  begin
+    perform * from extensions.dblink_get_result('importacao_b') as r(v text);
+    raise exception 'AGENDA_PILOTO_DIARIO_APOS_EXCLUSAO';
+  exception when sqlstate '42501' then
+    if sqlerrm <> 'AGENDA_PILOTO_SEM_DESPACHO' then raise; end if;
+  end;
+  perform * from extensions.dblink_get_result('importacao_b') as r(v text);
+  perform extensions.dblink_exec('importacao_b','rollback');
+  -- Terceiro backend, sem ler estado não confirmado de A ou B.
+  if not exists (select from operacao.agenda_espelho_profissional p
+      join identidade.agenda_importacao_inscricao i on i.id=p.piloto_inscricao
+      where p.usuario_id=u and p.piloto_concessao=c and i.id=inscricao and i.revogada_em is null
+        and p.pendente_em is null and i.usuario_id=u and i.concessao_id=c)
+    or exists (select from operacao.agenda_espelho_mutacao where usuario_id=u)
+    or exists (select from operacao.agenda_espelho_concessoes where usuario_id=u)
+    then raise exception 'AGENDA_PILOTO_COMMIT_AUSENTE'; end if;
   raise notice 'AGENDA_IMPORTACAO_DESPACHO_CONCORRENTE_OK';
+  raise notice 'AGENDA_IMPORTACAO_EXCLUSAO_PRIMEIRO_OK';
+
+  perform extensions.dblink_exec('importacao_a',iniciar);
+  perform * from extensions.dblink('importacao_a',format(
+    'select identidade.agenda_importacao_revogar_teste(%L,%L)',inscricao,'encerramento')) as r(v text);
+  perform extensions.dblink_exec('importacao_a','commit');
+  if not exists (select from identidade.agenda_importacao_inscricao i
+      join identidade.agenda_importacao_trilha t on t.inscricao_id=i.id and t.acao='revogar'
+      join operacao.agenda_espelho_profissional p on p.piloto_inscricao=i.id
+      where i.id=inscricao and i.revogada_em is not null and t.motivo='encerramento'
+        and p.usuario_id=u and p.piloto_concessao=c and p.pendente_em is null)
+    then raise exception 'AGENDA_PILOTO_BAIXA_NAO_PERSISTIU'; end if;
+
   foreach fonte in array array['auth','dominio','concessao'] loop
     -- Controle positivo em A antes de cada disputa, sem conservar a inscrição.
     perform extensions.dblink_exec('importacao_a','begin');
@@ -727,6 +820,61 @@ begin
   end loop;
   raise notice 'AGENDA_IMPORTACAO_FONTES_CONCORRENTES_OK';
 end $$;
+-- A última disputa revogou a concessão original em B. Nova concessão efetiva,
+-- mesmo titular e subject. O gatilho roda no commit anterior à contraprova.
+begin;
+insert into identidade.concessao_equipe(id,email_cifrado,email_hmac,perfil,metodo,estado,
+    usuario_id,subject_google,motivo_cifrado,criada_em,vinculada_em)
+  select '7f200000-0000-4000-8000-0000000000ed',email_cifrado,email_hmac,perfil,metodo,'vinculada',
+    usuario_id,subject_google,motivo_cifrado,now(),now()
+  from identidade.concessao_equipe where id='7f200000-0000-4000-8000-0000000000eb'
+    and usuario_id='7f000000-0000-4000-8000-0000000000eb' and estado='revogada';
+commit;
+
+-- Segundo profissional e reprocessamento ficam restritos à subprova descartada.
+begin;
+do $$
+declare
+  u constant uuid := '7f000000-0000-4000-8000-0000000000eb';
+  anterior constant uuid := '7f200000-0000-4000-8000-0000000000eb';
+  nova constant uuid := '7f200000-0000-4000-8000-0000000000ed';
+  outro constant uuid := gen_random_uuid();
+  trabalho jsonb;
+begin
+  if not exists (select from identidade.concessao_equipe c join public.usuario p on p.id=c.usuario_id
+      where c.id=nova and c.usuario_id=u and c.estado='vinculada' and c.perfil='profissional'
+        and p.ativo and p.perfil=c.perfil and c.metodo='google_workspace')
+    then raise exception 'AGENDA_PILOTO_SEM_NOVA_CONCESSAO'; end if;
+  insert into auth.users(id,email,aud,role)
+    values(outro,'controle-espelho@example.test','authenticated','authenticated');
+  insert into public.usuario(id,perfil) values(outro,'profissional');
+  insert into identidade.concessao_equipe(id,email_cifrado,email_hmac,perfil,metodo,estado,
+      usuario_id,subject_google,motivo_cifrado,criada_em,vinculada_em)
+    select gen_random_uuid(),email_cifrado,md5(outro::text),perfil,metodo,'vinculada',
+      outro,'controle-'||outro::text,motivo_cifrado,now(),now()
+    from identidade.concessao_equipe where id=nova;
+  perform operacao.agenda_espelho_iniciar();
+  perform operacao.agenda_espelho_enfileirar(u,true);
+  if not exists (select from operacao.agenda_espelho_profissional p
+      join identidade.agenda_importacao_inscricao i on i.id=p.piloto_inscricao
+      where p.usuario_id=u and p.piloto_concessao=anterior and p.pendente_em is null
+        and not p.suspender and p.agenda_id is null and i.usuario_id=u and i.concessao_id=anterior
+        and i.revogada_em is not null and i.alvo_ref is not null)
+    or exists (select from operacao.agenda_espelho_concessoes where usuario_id=u)
+    or exists (select from operacao.agenda_espelho_mutacao where usuario_id=u)
+    or not exists (select from operacao.agenda_espelho_concessoes where usuario_id=outro)
+    then raise exception 'AGENDA_PILOTO_RETOMADA_APOS_COMMIT'; end if;
+  update operacao.agenda_espelho_profissional set pendente_em='-infinity'
+    where usuario_id=outro and pendente_em is not null;
+  if not found then raise exception 'AGENDA_PILOTO_CONTROLE_FORA_DA_FILA'; end if;
+  set local role ffcmapp_agenda_espelho_executor;
+  trabalho := operacao.agenda_espelho_proximo();
+  if trabalho is distinct from jsonb_build_object('usuario',outro,'agenda',null,'acao','descansar')
+    then raise exception 'AGENDA_PILOTO_OUTRO_NAO_SELECIONADO'; end if;
+  raise notice 'AGENDA_IMPORTACAO_EXCLUSAO_DURAVEL_OK';
+end $$;
+rollback;
+
 update identidade.configuracao_auth_nativo set dominio_workspace=a.dominio_workspace,
   google_unico_oauth_confirmado=a.google_unico_oauth_confirmado from agenda_config_antes a;
 delete from identidade.configuracao_auth_nativo where not exists (select from agenda_config_antes);
@@ -737,3 +885,8 @@ do $$ begin raise notice 'AGENDA_IMPORTACAO_REVOGACAO_CONCORRENTE_OK'; end $$;
 delete from identidade.agenda_importacao_compromisso where usuario_id = '7f000000-0000-4000-8000-0000000000eb';
 delete from identidade.agenda_importacao_conta where usuario_id = '7f000000-0000-4000-8000-0000000000eb';
 \ir agenda_importacao_baixar_sessao.sql
+-- Só após as provas e a baixa da fixture. A trilha imutável termina com o clone.
+delete from operacao.agenda_espelho_profissional
+  where usuario_id='7f000000-0000-4000-8000-0000000000eb'
+    and piloto_concessao='7f200000-0000-4000-8000-0000000000eb'
+    and piloto_inscricao is not null and pendente_em is null;
