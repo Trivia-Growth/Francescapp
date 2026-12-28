@@ -1,5 +1,4 @@
-import { criarRotaAgendaGoogle } from '../../../netlify/functions/_shared/rota-agenda-google.ts';
-import { criarFuncaoEdge } from '../_shared/edge/funcao-edge.ts';
+import { criarRotaAgendaGoogleNaEdge } from '../../../netlify/functions/_shared/rota-agenda-google.ts';
 import { lerAmbienteDoIsolate } from '../_shared/edge/ambiente-isolate.ts';
 import { configurarDependenciasEdge } from '../_shared/edge/dependencias-edge.ts';
 
@@ -27,16 +26,8 @@ export const caminhos = [
 ] as const;
 
 const fonte = lerAmbienteDoIsolate();
-const rota = criarRotaAgendaGoogle(fonte, configurarDependenciasEdge);
-
-const atenderApi = criarFuncaoEdge(
-  {
-    nome,
-    caminhos,
-    atender: (request) => rota(request),
-  },
-  fonte,
-);
+// O alvo e a regra de Auth exigem decisões próprias. A publicação não fornece essa seleção.
+const atenderApi = criarRotaAgendaGoogleNaEdge(fonte, configurarDependenciasEdge, caminhos);
 
 // Caminho do Cron, autenticado por sua própria chave. As rotas /api continuam assinadas
 // pela Netlify e não encaminham para o despachante.

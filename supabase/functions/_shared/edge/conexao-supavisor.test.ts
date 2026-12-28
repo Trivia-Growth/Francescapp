@@ -11,7 +11,7 @@ class ClientePg extends EventEmitter {
   end = vi.fn(async () => {});
   query = vi.fn(async (_sql: string) => ({ rows: [] }));
 
-  constructor() {
+  constructor(readonly opcoes: import('pg').ClientConfig) {
     super();
     ClientePg.atual = this;
     this.socket.on('close', (erro: Error) => this.emit('error', erro));
@@ -88,8 +88,26 @@ describe('queda da conexão Supavisor', () => {
 });
 
 describe('guardas da conexão Edge', () => {
-  it('aceita o pooler hospedado com TLS', () => {
-    expect(() => configurarDependenciasEdge(fonte)).not.toThrow();
+  it('atesta o destino e TLS usados pelo mesmo conector D8', async () => {
+    const { pool } = configurarDependenciasEdge(fonte);
+    expect(pool.options).toMatchObject({
+      host: configuracao.host,
+      port: configuracao.porta,
+      user: configuracao.usuario,
+      database: configuracao.banco,
+      tlsComCa: true,
+    });
+    expect(pool.options).not.toHaveProperty('password');
+    expect(pool.options).not.toHaveProperty('ssl');
+    const cliente = await pool.connect();
+    expect(ClientePg.atual.opcoes).toMatchObject({
+      host: configuracao.host,
+      port: configuracao.porta,
+      user: configuracao.usuario,
+      database: configuracao.banco,
+      ssl: { ca, rejectUnauthorized: true },
+    });
+    await cliente.release();
   });
 
   it.each([

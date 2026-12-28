@@ -2,6 +2,12 @@
 
 ## Retomada pelo item 62
 
+### 28/12/2026 — composição local hospedada preparada
+
+Sobre `f6cc87b6`, ingressos assinados da Edge dedicada são conferidos pela URL original. O caminho hospedado usa alvo, identidade efetiva e TLS do conector por pedido antes de consultar Auth. A releitura da inscrição ocorre antes e depois de consumir o state pessoal, e o subject do ID token só é exigido após a troca com PKCE. A seleção de abertura e a regra de concorrência de Auth/domínio continuam pendentes do dono. A composição publicada permanece sem seleção, com oferta fechada. Nenhum DDL ou grant mudou.
+
+As focais de importação, política hospedada e conector Supavisor e as regressões de borda aguardam a liberação após a carga dos casos da Edilaine (162, fase 2), assim como o typecheck. Reaproveitar o SQL de `2fb6519d` se a ordem e os insumos continuarem iguais. O M2 conectado de `f6cc87b6` teve saídas zero, quatro e sete marcas, com devolução de ambos os clones. Recibo `/tmp/agenda62-m2marca-f6cc87b6.XXFDNPJZ/recibo.md`. Se a revisão confirmar impacto no caminho conectado, repetir só M2 sob o roteiro abaixo, um clone por modo afetado e em série. A troca da borda dedicada é compartilhada pelos dois modos. Esperar quatro marcas e negativa exata sem marca, sete marcas com o espelho e as duas devoluções completas. O callback hospedado tem provas com dublês e permanece fechado para uso conectado.
+
 ### 28/12/2026 — SQL aprovado, M2 com marca preparado
 
 Recibo SQL de `2fb6519d` em `/tmp/agenda62-fonte-2fb6519d.fL9CLbcb/recibo.md`. Rodada serial única de 11h41min06 a 11h48min15 BRT, exit 0, focais 2/2 e base restaurada com 101 migrations e 51 provas. Marcas 17/7 nos focais e 16/7 na base, com inventários conferidos. OIDs, donos e ACLs da estável e da fonte iguais antes/depois do DDL no mesmo clone focal. Clones baixados, `ffcm-pg` preservado e travas devolvidas.

@@ -1,3 +1,4 @@
+import { SessaoImportacaoAgendaEncerrada } from '../../../supabase/functions/_shared/agenda-espelho/postgres.ts';
 import type { criarCookieAgenda } from './agenda-google-cookie.ts';
 import {
   ErroRefreshGoogleAusente,
@@ -16,6 +17,7 @@ type State = ReturnType<typeof criarStateAgenda>;
 type Portas = Readonly<{
   autorizar(request: Request): Promise<Identidade | null>;
   state: State;
+  conferirAposState?(request: Request, identidade: Identidade): Promise<boolean>;
   cookie: ReturnType<typeof criarCookieAgenda>;
   oauth: ConfiguracaoOAuthAgenda;
   validacao(nonce: string): ConfiguracaoValidacaoIdTokenGoogle | ConfiguracaoIdTokenAgendaPessoal;
@@ -110,6 +112,8 @@ export async function processarConexaoAgenda(request: Request, portas: Portas): 
       usuarioId: identidade.usuarioId,
       sessaoId: identidade.sessaoId,
     });
+    if (portas.conferirAposState && !(await portas.conferirAposState(pedidoAutorizado, identidade)))
+      return indisponivel();
     stateConsumido = true;
     if (erroDeConsentimento)
       return redirecionar(erros[0] === 'access_denied' ? 'cancelada' : 'autorizar-novamente');
@@ -148,6 +152,7 @@ export async function processarConexaoAgenda(request: Request, portas: Portas): 
     await portas.salvar(tokens.refreshToken, desafio.geracao, atual, tokens.subject);
     return redirecionar(importacao ? 'conectada' : undefined);
   } catch (erro) {
+    if (portas.conferirAposState && erro instanceof SessaoImportacaoAgendaEncerrada) throw erro;
     if (erro instanceof ErroRefreshGoogleAusente || (importacao && stateConsumido))
       return redirecionar('autorizar-novamente');
     return indisponivel();

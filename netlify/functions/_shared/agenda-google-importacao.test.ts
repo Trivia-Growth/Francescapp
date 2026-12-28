@@ -4,10 +4,14 @@ import ambientes from '../../../config/ambientes.json' with { type: 'json' };
 import { assinarCaminhoLocal } from '../../../scripts/paridade-edge/assinatura-local.ts';
 import type { ClienteCofrePostgres } from '../../../supabase/functions/_shared/cofre-vault-postgres.ts';
 import type { FonteDeConfiguracao } from '../../../supabase/functions/_shared/configuracao.ts';
-import { criarFuncaoEdge } from '../../../supabase/functions/_shared/edge/funcao-edge.ts';
+import {
+  assinarComoNetlify,
+  segredoProxyFicticio,
+} from '../../../supabase/functions/_shared/edge/assinatura-proxy.teste-apoio.ts';
 import { autorizarOperacaoNativa } from './auth-nativo/operacao-protegida.ts';
 import { carregarCofreNativo } from './cofre-nativo.ts';
-import { criarRotaAgendaGoogle } from './rota-agenda-google.ts';
+import type { SelecaoImportacaoHospedada } from './agenda-google-importacao-hospedada.ts';
+import { criarRotaAgendaGoogleNaEdge } from './rota-agenda-google.ts';
 
 vi.mock('./auth-nativo/operacao-protegida.ts');
 vi.mock('./cofre-nativo.ts');
@@ -83,6 +87,7 @@ beforeEach(() => {
   >);
   decifrar.mockReset();
   decifrar.mockResolvedValue('Compromisso fictício');
+  vi.mocked(carregarCofreNativo).mockClear();
   vi.mocked(carregarCofreNativo).mockResolvedValue({
     cifra: { decifrar, cifrar },
   } as unknown as Awaited<ReturnType<typeof carregarCofreNativo>>);
@@ -115,6 +120,10 @@ function preparar(
       geracao: string | null;
     };
     aoLerOAuth?: () => void;
+    aoConsumir?: () => void;
+    selecao?: SelecaoImportacaoHospedada;
+    ingresso?: string;
+    assinaturaLegada?: boolean;
   } = {},
 ) {
   const app = opcoes.origem ?? origem;
@@ -133,7 +142,7 @@ function preparar(
     FFCM_AGENDA_IMPORTACAO_PILOTO: Object.hasOwn(opcoes, 'flag') ? opcoes.flag : piloto,
     ...opcoes.ambiente,
   } satisfies FonteDeConfiguracao;
-  let estado: { selado: string; geracao: string } | null = null;
+  let estado: { selado: string; geracao: string; inscricaoId: string } | null = null;
   const consulta = vi.fn(async (sql: string, args?: unknown[]) => {
     if (sql.includes('agenda_importacao_piloto')) {
       if (opcoes.sessaoEncerrada)
@@ -153,12 +162,18 @@ function preparar(
             },
           ],
         };
-      if (comando === 'registrar')
-        estado = { selado: JSON.parse(String(args?.[3])).selado, geracao: '1' };
+      if (comando === 'registrar') {
+        const dados = JSON.parse(String(args?.[3]));
+        estado = { selado: dados.selado, geracao: '1', inscricaoId: dados.inscricaoId };
+      }
       if (comando === 'consumir') {
-        const resultado = estado;
+        const dados = JSON.parse(String(args?.[3]));
+        if (!estado || dados.inscricaoId !== estado.inscricaoId)
+          return { rows: [{ resultado: null }] };
+        const { selado, geracao } = estado;
         estado = null;
-        return { rows: [{ resultado }] };
+        opcoes.aoConsumir?.();
+        return { rows: [{ resultado: { selado, geracao } }] };
       }
       if (comando === 'credencial')
         return {
@@ -213,13 +228,11 @@ function preparar(
       keyIdAtestado: 'fixture',
     };
   });
-  const atender = criarFuncaoEdge(
-    {
-      nome: 'agenda-google',
-      caminhos: [caminho, conectar, callback],
-      atender: criarRotaAgendaGoogle(fonte, configurar),
-    },
+  const atender = criarRotaAgendaGoogleNaEdge(
     fonte,
+    configurar,
+    [caminho, conectar, callback],
+    opcoes.selecao,
   );
   return {
     consulta,
@@ -235,16 +248,27 @@ function preparar(
       });
       if (cookie) headers.set('cookie', cookie);
       if (assinado) {
-        const assinatura = await assinarCaminhoLocal('agenda-google', url, mestra);
+        const assinatura = opcoes.ingresso
+          ? await assinarComoNetlify(
+              { site_url: app },
+              {
+                regra: { funcao: 'agenda-google', padrao: url.pathname },
+                legada: opcoes.assinaturaLegada ?? false,
+              },
+            )
+          : await assinarCaminhoLocal('agenda-google', url, mestra);
         if (!assinatura) throw new Error('Rota sem assinatura na fixture');
         headers.set('x-nf-sign', assinatura);
       }
       return atender(
-        new Request(`${supabase}/agenda-google${url.pathname}${url.search}`, {
-          method: corpo ? 'POST' : 'GET',
-          body: corpo && JSON.stringify(corpo),
-          headers,
-        }),
+        new Request(
+          `${opcoes.ingresso ?? `${supabase}/agenda-google`}${url.pathname}${url.search}`,
+          {
+            method: corpo ? 'POST' : 'GET',
+            body: corpo && JSON.stringify(corpo),
+            headers,
+          },
+        ),
       );
     },
   };
@@ -681,5 +705,230 @@ it('perde apenas a oferta se a inscrição mudar durante a listagem', async () =
     conectada: true,
     itens: [{ titulo: 'Compromisso fictício' }],
   });
+  expect(rede).not.toHaveBeenCalled();
+});
+
+const alvoHospedadoFicticio = {
+  origem: origemPiloto,
+  ref: refPiloto,
+  revisaoDeploy: 'revisao-ficticia',
+  hostPooler,
+};
+const trio = { usuarioId: sessao.usuario.id, concessaoId, inscricaoId };
+const provaHospedada = {
+  ref: refPiloto,
+  revisaoDeploy: alvoHospedadoFicticio.revisaoDeploy,
+  rpc: 'agenda_importacao_piloto',
+  originalExecutavel: false,
+  inscricoesAtivas: 1,
+  titular: { ...evidencias, inscricao: { ...evidencias.inscricao, origem: origemPiloto } },
+  identidadeDedicada: { ...trio, subjectVerificado: subject, exclusivaParaTeste: true },
+  exclusaoEspelho: {
+    ...trio,
+    selecao: true,
+    fila: true,
+    gatilhos: true,
+    cron: true,
+    retomada: true,
+  },
+};
+
+function prepararComIngressoHospedado(opcoes: NonNullable<Parameters<typeof preparar>[0]> = {}) {
+  return preparar({
+    origem: origemPiloto,
+    supabase: supabasePiloto,
+    flag: undefined,
+    evidencias: () => provaHospedada,
+    selecao: { alvo: alvoHospedadoFicticio, conferirAuth: async () => true },
+    ingresso: `${supabasePiloto}/functions/v1/agenda-google`,
+    ...opcoes,
+    opcoesD8: { tlsComCa: true, ...opcoes.opcoesD8 },
+    ambiente: {
+      ...fonteHospedada,
+      FFCM_PILHA_SLOT: undefined,
+      FFCM_INTEGRACOES_STUB_URL: undefined,
+      FFCM_PROXY_ASSINATURA_MESTRA: segredoProxyFicticio,
+      FFCM_AGENDA_IMPORTACAO_HOSPEDADA: 'true',
+      DENO_DEPLOYMENT_ID: alvoHospedadoFicticio.revisaoDeploy,
+      ...opcoes.ambiente,
+    },
+  });
+}
+
+const alvosIncompativeis = [
+  { ingresso: 'https://outro.example.test/functions/v1/agenda-google' },
+  { ingresso: `${supabasePiloto}/agenda-google` },
+  { ambiente: { FFCM_APP_ORIGIN: 'https://preview.example.test' } },
+  { ambiente: { SUPABASE_URL: 'https://outro.example.test' } },
+  { ambiente: { FFCM_SUPABASE_URL: 'https://outro.example.test' } },
+  { ambiente: { DENO_DEPLOYMENT_ID: 'revisao-anterior' } },
+  { ambiente: { FFCM_INTEGRACOES_REAIS_LOCAL: '0' } },
+  { ambiente: { FFCM_VAULT_DB_CA: 'invalida' } },
+  { opcoesD8: { host: 'outro.pooler.supabase.com' } },
+  { opcoesD8: { port: 5432 } },
+  { opcoesD8: { user: 'postgres' } },
+  { opcoesD8: { database: 'outro' } },
+  { opcoesD8: { tlsComCa: false } },
+] satisfies NonNullable<Parameters<typeof preparar>[0]>[];
+
+it.each(alvosIncompativeis)('alvo hospedado incompatível recusa sem I/O (%j)', async (opcoes) => {
+  const { chamar, abrirD8, consulta } = prepararComIngressoHospedado(opcoes);
+  for (const [rota, pedido] of [
+    [conectar, {}],
+    [caminho, lista],
+    [caminho, { acao: 'desconectar' }],
+  ] as const)
+    expect([404, 503]).toContain((await chamar(rota, pedido)).status);
+  expect(autorizar).not.toHaveBeenCalled();
+  expect(abrirD8).not.toHaveBeenCalled();
+  expect(consulta).not.toHaveBeenCalled();
+  expect(carregarCofreNativo).not.toHaveBeenCalled();
+  expect(rede).not.toHaveBeenCalled();
+});
+
+it.each([
+  { selecao: undefined },
+  { selecao: { alvo: alvoHospedadoFicticio } },
+  { ambiente: { FFCM_AGENDA_IMPORTACAO_HOSPEDADA: undefined } },
+  { assinaturaLegada: true },
+] satisfies NonNullable<Parameters<typeof preparar>[0]>[])(
+  'fecha a oferta hospedada e mantém manutenção (%j)',
+  async (opcoes) => {
+    const { chamar, consulta } = prepararComIngressoHospedado(opcoes);
+    const resposta = await chamar(caminho, lista);
+    expect(await resposta.json()).toEqual({ disponivel: false, conectada: true, itens: [] });
+    expect(resposta.headers.get('cache-control')).toBe('private, no-store');
+    expect((await chamar(conectar, {})).status).toBe(503);
+    expect((await chamar(caminho, { acao: 'retirar', id: itemPrivado.id })).status).toBe(200);
+    expect((await chamar(caminho, { acao: 'desconectar' })).status).toBe(200);
+    expect(consulta.mock.calls.some(([, args]) => args?.[2] === 'evidencias')).toBe(false);
+    expect(rede).not.toHaveBeenCalled();
+  },
+);
+
+it('confere e reutiliza um só conector no pedido, com evidências por READ COMMITTED', async () => {
+  const { chamar, configurar, consulta } = prepararComIngressoHospedado();
+  const resposta = await chamar(caminho, lista);
+  expect(await resposta.json()).toEqual({ disponivel: true, conectada: true, itens: [] });
+  expect(configurar).toHaveBeenCalledTimes(1);
+  const provas = consulta.mock.calls.filter(([, args]) => args?.[2] === 'evidencias');
+  expect(provas).toHaveLength(2);
+  expect(
+    consulta.mock.calls.filter(([sql]) => sql === 'BEGIN ISOLATION LEVEL READ COMMITTED'),
+  ).toHaveLength(2);
+  expect(JSON.parse(String(provas[0]?.[1]?.[3]))).toEqual({
+    origem: origemPiloto,
+    ref: refPiloto,
+    revisaoDeploy: alvoHospedadoFicticio.revisaoDeploy,
+  });
+  expect(JSON.parse(String(provas[1]?.[1]?.[3])).inscricaoId).toBe(inscricaoId);
+  expect(autorizar.mock.calls[0]?.[0].headers.has('x-nf-sign')).toBe(false);
+  expect(rede).not.toHaveBeenCalled();
+});
+
+it('preserva o 401 se a sessão encerrar na leitura de evidências hospedada', async () => {
+  const { chamar } = prepararComIngressoHospedado({
+    evidencias: () => {
+      throw Object.assign(new Error('AGENDA_IMPORTACAO_SESSAO_ENCERRADA'), { code: '28000' });
+    },
+  });
+  expect((await chamar(caminho, lista)).status).toBe(401);
+  expect(rede).not.toHaveBeenCalled();
+});
+
+it.each([
+  'cancelado',
+  'sessao perdida',
+  'inscricao perdida',
+  'PKCE e subject',
+  'subject alheio',
+] as const)('separa o ingresso do callback, o consumo do state e o retorno (%s)', async (caso) => {
+  let ativa = true;
+  const { chamar, consulta } = prepararComIngressoHospedado({
+    evidencias: () =>
+      ativa ? { ...provaHospedada, titular: { ...provaHospedada.titular, conta: null } } : null,
+    aoConsumir() {
+      if (caso === 'sessao perdida') autorizar.mockResolvedValue({ estado: 'nao_autenticado' });
+      if (caso === 'inscricao perdida') ativa = false;
+    },
+  });
+  const inicio = await chamar(conectar, {});
+  expect(inicio.status).toBe(200);
+  const url = new URL((await inicio.json()).url);
+  const cookie = inicio.headers.get('set-cookie')?.split(';')[0];
+  const state = url.searchParams.get('state');
+  expect(state).toMatch(/^importar_[\w-]{43}$/);
+  const troca = caso === 'PKCE e subject' || caso === 'subject alheio';
+  if (troca) {
+    const idToken = await new SignJWT({
+      sub: caso === 'subject alheio' ? 'outro-subject' : subject,
+      nonce: url.searchParams.get('nonce'),
+      email: 'teste@example.test',
+      email_verified: true,
+    })
+      .setProtectedHeader({ alg: 'RS256' })
+      .setAudience('credencial-ficticia')
+      .setIssuer('https://accounts.google.com')
+      .setIssuedAt()
+      .setExpirationTime('5m')
+      .sign((await chaves).privateKey);
+    rede.mockResolvedValueOnce(
+      Response.json({
+        access_token: 'acesso-ficticio',
+        refresh_token: 'refresh-ficticio',
+        id_token: idToken,
+        scope: url.searchParams.get('scope'),
+      }),
+    );
+  }
+  const query = caso === 'cancelado' ? 'error=access_denied' : 'code=ficticio';
+  const resposta = await chamar(`${callback}?${query}&state=${state}`, undefined, true, cookie);
+  if (caso === 'sessao perdida') expect(resposta.status).toBe(401);
+  else if (caso === 'inscricao perdida') expect(resposta.status).toBe(503);
+  else expect(resposta.status).toBe(303);
+  expect(rede).toHaveBeenCalledTimes(troca ? 1 : 0);
+  if (troca) {
+    const dados = new URLSearchParams(String(rede.mock.calls[0]?.[1]?.body));
+    expect(dados.get('code_verifier')).toMatch(/^[\w-]{43}$/);
+    const desafio = Buffer.from(
+      await crypto.subtle.digest(
+        'SHA-256',
+        new TextEncoder().encode(dados.get('code_verifier') ?? ''),
+      ),
+    ).toString('base64url');
+    expect(desafio).toBe(url.searchParams.get('code_challenge'));
+  }
+  const conexoes = consulta.mock.calls.filter(([, args]) => args?.[2] === 'conectar');
+  expect(conexoes).toHaveLength(caso === 'PKCE e subject' ? 1 : 0);
+  const consumo = consulta.mock.calls.find(([, args]) => args?.[2] === 'consumir');
+  expect(JSON.parse(String(consumo?.[1]?.[3]))).toMatchObject({
+    inscricaoId,
+    origem: origemPiloto,
+    ref: refPiloto,
+    revisaoDeploy: alvoHospedadoFicticio.revisaoDeploy,
+  });
+  if (caso === 'cancelado') {
+    expect(resposta.headers.get('location')).toContain('agenda-importacao=cancelada');
+    expect(
+      (await chamar(`${callback}?${query}&state=${state}`, undefined, true, cookie)).status,
+    ).toBe(503);
+    expect(rede).not.toHaveBeenCalled();
+  }
+});
+
+it('recusa callback pessoal sem state, duplicado ou trocado sem cair no legado', async () => {
+  const { chamar, consulta } = prepararComIngressoHospedado();
+  const inicio = await chamar(conectar, {});
+  const cookie = inicio.headers.get('set-cookie')?.split(';')[0];
+  expect(cookie).toMatch(/^__Host-ffcm-agenda-importacao=/);
+  const state = new URL((await inicio.json()).url).searchParams.get('state');
+  consulta.mockClear();
+  for (const query of [
+    '?code=ficticio',
+    `?code=ficticio&state=${state}&state=${'a'.repeat(43)}`,
+    `?code=ficticio&state=${'a'.repeat(43)}`,
+  ])
+    expect((await chamar(callback + query, undefined, true, cookie)).status).toBe(503);
+  expect(consulta).not.toHaveBeenCalled();
   expect(rede).not.toHaveBeenCalled();
 });

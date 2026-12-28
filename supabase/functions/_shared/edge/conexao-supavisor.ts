@@ -92,6 +92,7 @@ export function criarConexaoSupavisor(configuracao: ConfiguracaoSupavisor): Cone
   const { host, porta, banco, usuario, senha, certificadoCa } = configuracao;
 
   const options = { connectionTimeoutMillis: 5_000, query_timeout: 15_000 };
+  const ssl = certificadoCa ? { ca: certificadoCa, rejectUnauthorized: true as const } : false;
 
   async function connect(): Promise<ClienteCofrePostgres> {
     const cliente = new pg.Client({
@@ -100,7 +101,7 @@ export function criarConexaoSupavisor(configuracao: ConfiguracaoSupavisor): Cone
       database: banco,
       user: usuario,
       password: senha,
-      ssl: certificadoCa ? { ca: certificadoCa, rejectUnauthorized: true } : false,
+      ssl,
       ...options,
     });
     let quebrado = false;
@@ -124,7 +125,14 @@ export function criarConexaoSupavisor(configuracao: ConfiguracaoSupavisor): Cone
 
   return Object.freeze({
     // Destino sem senha: identifica o banco para caches por destino (cofre-nativo.ts).
-    options: Object.freeze({ ...options, host, port: porta, database: banco, user: usuario }),
+    options: Object.freeze({
+      ...options,
+      host,
+      port: porta,
+      database: banco,
+      user: usuario,
+      tlsComCa: ssl !== false && ssl.rejectUnauthorized && Boolean(ssl.ca),
+    }),
     connect,
     async executarAutorizado<Linha extends pg.QueryResultRow>(
       entrada: ConsultaAutorizada,

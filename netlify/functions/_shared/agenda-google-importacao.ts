@@ -23,8 +23,13 @@ import {
 } from '../../../supabase/functions/_shared/agenda-espelho/postgres.ts';
 import { criarInfraGoogleJwks } from '../../../supabase/functions/_shared/identidade/google-jwks.ts';
 import { autorizarOperacaoNativa } from './auth-nativo/operacao-protegida.ts';
-import { criarCookieAgenda } from './agenda-google-cookie.ts';
+import { criarCookieAgenda, temCookieDeAgenda } from './agenda-google-cookie.ts';
 import { processarConexaoAgenda } from './agenda-google-conexao-handler.ts';
+import {
+  conferirInscricaoHospedada,
+  destinoD8Confere,
+  type ContextoImportacaoHospedada,
+} from './agenda-google-importacao-hospedada.ts';
 import { conferirInscricao } from './agenda-google-importacao-restricao.ts';
 import { lerPilotoImportacaoAgenda } from './agenda-google-importacao-piloto.ts';
 import { derivarChavesAgendaGoogle } from './chaves-agenda-google.ts';
@@ -82,8 +87,18 @@ const selecao = z.object({
 
 export function pedidoImportacaoAgenda(request: Request): boolean {
   const url = new URL(request.url);
-  if (url.pathname === callback)
-    return url.searchParams.getAll('state').some((state) => state.startsWith('importar_'));
+  if (url.pathname === callback) {
+    const states = url.searchParams.getAll('state');
+    if (states.some((state) => state.startsWith('importar_'))) return true;
+    const cookie = request.headers.get('cookie') ?? '';
+    if (!temCookieDeAgenda(cookie, 'pessoal')) return false;
+    // Um cookie pessoal retém callbacks malformados, sem interceptar outro fluxo identificado.
+    const [state = ''] = states;
+    const institucional =
+      /^espelho_[\w-]{43}$/.test(state) && temCookieDeAgenda(cookie, 'institucional');
+    const legado = /^[\w-]{43}$/.test(state) && temCookieDeAgenda(cookie, 'legado');
+    return states.length !== 1 || (!institucional && !legado);
+  }
   return (
     url.pathname === caminho ||
     (url.pathname === conectar && request.headers.has('x-ffcm-agenda-importacao'))
@@ -116,9 +131,10 @@ export async function comporImportacaoAgenda(
   fonte: FonteDeConfiguracao,
   obterDependencias: () => Dependencias,
   origem: string,
+  hospedada?: ContextoImportacaoHospedada,
 ): Promise<Response> {
   try {
-    return await atenderImportacaoAgenda(request, fonte, obterDependencias, origem);
+    return await atenderImportacaoAgenda(request, fonte, obterDependencias, origem, hospedada);
   } catch (erro) {
     if (erro instanceof SessaoImportacaoAgendaEncerrada) return sessaoEncerrada();
     throw erro;
@@ -130,24 +146,39 @@ async function atenderImportacaoAgenda(
   fonte: FonteDeConfiguracao,
   obterDependencias: () => Dependencias,
   origem: string,
+  hospedada?: ContextoImportacaoHospedada,
 ): Promise<Response> {
   const url = new URL(request.url);
   if (url.origin !== origem) return new Response(null, { status: 403, headers });
   const retornoOAuth = url.pathname === callback;
+  if (request.headers.has('x-ffcm-agenda-institucional')) return semPermissao();
   if (
     retornoOAuth
       ? request.method !== 'GET'
       : request.method !== 'POST' ||
         url.search ||
         request.headers.get('origin') !== origem ||
-        (url.pathname === conectar &&
-          (request.headers.get('x-ffcm-agenda-importacao') !== '1' ||
-            request.headers.has('x-ffcm-agenda-institucional')))
+        (url.pathname === conectar && request.headers.get('x-ffcm-agenda-importacao') !== '1')
   )
     return semPermissao();
 
+  if (
+    retornoOAuth &&
+    (url.searchParams.getAll('state').length !== 1 ||
+      !/^importar_[\w-]{43}$/.test(url.searchParams.get('state') ?? ''))
+  )
+    return indisponivel();
+  if (hospedada?.estado === 'incompativel') return indisponivel();
+  const administrada = hospedada;
   const piloto = lerPilotoImportacaoAgenda(fonte, origem);
-  const pilotoAtivo = () => piloto.estado === 'configurado' && piloto.local;
+  const pilotoAtivo = () =>
+    administrada
+      ? Boolean(
+          fonte.FFCM_AGENDA_IMPORTACAO_HOSPEDADA === 'true' &&
+            administrada.ingresso &&
+            administrada.conferirAuth,
+        )
+      : piloto.estado === 'configurado' && piloto.local;
   const dependencias = () => {
     if (piloto.estado === 'incompativel') throw new Error();
     const deps = obterDependencias();
@@ -159,8 +190,10 @@ async function atenderImportacaoAgenda(
     return deps;
   };
 
-  // Na fixture, até a consulta de sessão deve permanecer no slot declarado. Construir
-  // a conexão D8 aqui só confere as opções do conector e não abre o socket.
+  // O alvo hospedado e o slot da fixture são conferidos antes mesmo da consulta de sessão.
+  // A dependência por pedido é reutilizada nas transações e sua construção não abre o socket.
+  if (administrada && !destinoD8Confere(administrada.alvo, dependencias().pool.options))
+    return indisponivel();
   if (piloto.estado !== 'desligado' && piloto.local) dependencias();
 
   let identidade: Identidade | undefined;
@@ -173,29 +206,34 @@ async function atenderImportacaoAgenda(
   }
 
   let inscricaoId: string | undefined;
-  const executar = (identidade: Identidade, acao: string, dados: object = {}) =>
-    transacaoEspelho(dependencias().pool, 'ffcmapp_agenda_importacao_executor', async (db) => {
-      const result = await db.query(
-        'select identidade.agenda_importacao_piloto($1::uuid,$2::uuid,$3::text,$4::jsonb) as resultado',
-        [
-          identidade.usuarioId,
-          identidade.sessaoId,
-          acao,
-          JSON.stringify({ ...dados, origem, inscricaoId }),
-        ],
-      );
-      return result.rows[0]?.resultado;
-    });
+  const executar = (identidade: Identidade, acao: string, dados: object = {}) => {
+    const alvo = acao === 'retirar' || acao === 'desconectar' ? undefined : administrada?.alvo;
+    const destino = alvo && { ref: alvo.ref, revisaoDeploy: alvo.revisaoDeploy };
+    return transacaoEspelho(
+      dependencias().pool,
+      'ffcmapp_agenda_importacao_executor',
+      async (db) => {
+        const result = await db.query(
+          'select identidade.agenda_importacao_piloto($1::uuid,$2::uuid,$3::text,$4::jsonb) as resultado',
+          [
+            identidade.usuarioId,
+            identidade.sessaoId,
+            acao,
+            JSON.stringify({ ...dados, ...destino, origem: alvo?.origem ?? origem, inscricaoId }),
+          ],
+        );
+        return result.rows[0]?.resultado;
+      },
+      alvo ? 'read committed' : undefined,
+    );
+  };
 
   const conferir = async (titular: Identidade, ponto: Parameters<typeof conferirInscricao>[2]) => {
     if (!pilotoAtivo()) return false;
-    const id = await conferirInscricao(
-      fonte,
-      titular,
-      ponto,
-      () => executar(titular, 'evidencias'),
-      inscricaoId,
-    );
+    const ler = () => executar(titular, 'evidencias');
+    const id = administrada
+      ? await conferirInscricaoHospedada(administrada, titular, ponto, ler, inscricaoId)
+      : await conferirInscricao(fonte, titular, ponto, ler, inscricaoId);
     if (!id) return false;
     inscricaoId = id;
     return true;
@@ -313,22 +351,31 @@ async function atenderImportacaoAgenda(
   const chaves = await derivarChavesAgendaGoogle(chave);
   chave.fill(0);
   if (!entrada || !identidade) {
+    const autorizarRetorno = async (pedido: Request) => {
+      const atual = await autorizarOperacaoNativa(pedido, fonte);
+      if (administrada && atual.estado !== 'autorizado' && atual.estado !== 'servico_indisponivel')
+        throw new SessaoImportacaoAgendaEncerrada();
+      if (atual.estado !== 'autorizado' || atual.sessao.usuario.perfil !== 'profissional')
+        return null;
+      const titular = { usuarioId: atual.sessao.usuario.id, sessaoId: atual.sessao.session_id };
+      return (await conferir(titular, { etapa: administrada ? 'callback' : 'inicio' }))
+        ? titular
+        : null;
+    };
     return processarConexaoAgenda(request, {
       origem,
       retorno: '/#agenda',
       oauth,
       async autorizar(pedido) {
         if (!retornoOAuth) return pilotoAtivo() ? (identidade ?? null) : null;
-        const atual = await autorizarOperacaoNativa(pedido, fonte);
-        if (
-          atual.estado !== 'autorizado' ||
-          atual.sessao.usuario.perfil !== 'profissional' ||
-          !pilotoAtivo()
-        )
-          return null;
-        const titular = { usuarioId: atual.sessao.usuario.id, sessaoId: atual.sessao.session_id };
-        return (await conferir(titular, { etapa: 'inicio' })) ? titular : null;
+        return autorizarRetorno(pedido);
       },
+      ...(administrada && {
+        async conferirAposState(pedido: Request, titular: Identidade) {
+          const atual = await autorizarRetorno(pedido);
+          return atual?.usuarioId === titular.usuarioId && atual.sessaoId === titular.sessaoId;
+        },
+      }),
       validacao: (nonce) => ({
         audienciaEsperada: oauth.clientId,
         dominioWorkspace: null,
@@ -426,6 +473,7 @@ async function atenderImportacaoAgenda(
     if (escolhido.expira <= Date.now()) return new Response(null, { status: 409, headers });
     if (!pilotoAtivo()) return indisponivel();
     if (evento.cancelado) {
+      if (administrada) await confirmarConexao();
       await executar(atual, 'cancelar', escolhido);
     } else {
       const id = escolhido.acao === 'importar' ? crypto.randomUUID() : escolhido.id;
@@ -433,6 +481,7 @@ async function atenderImportacaoAgenda(
       const cifra = await obterCifra();
       const tituloCifrado = await cifra.cifrar(evento.titulo, aad(id));
       if (!pilotoAtivo()) return indisponivel();
+      if (administrada) await confirmarConexao();
       await executar(atual, escolhido.acao, {
         ...escolhido,
         id,

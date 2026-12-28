@@ -5,9 +5,12 @@ import {
   origemFicticia,
 } from '../../../supabase/functions/_shared/edge/assinatura-proxy.teste-apoio.ts';
 import {
-  autorizarImportacaoHospedada,
+  conferirInscricaoHospedada,
+  destinoD8Confere,
+  prepararImportacaoHospedada,
   revisoesEscritaHospedada,
 } from './agenda-google-importacao-hospedada.ts';
+import type { OperacaoImportacao } from './agenda-google-importacao-restricao.ts';
 
 const origem = origemFicticia;
 const ref = 'z'.repeat(20);
@@ -19,6 +22,7 @@ const destinoEfetivo = {
   port: 6543,
   user: `ffcmapp_vault_login.${ref}`,
   database: 'postgres',
+  tlsComCa: true,
 };
 const fonte = {
   ...fonteComSegredoProxy,
@@ -75,7 +79,12 @@ const lista = { ...contexto, etapa: 'listar', geracao: '1' } as const;
 const aceite = { ...lista, etapa: 'aceitar' } as const;
 
 async function pedido(etapa: string, carga = {}, legada = false) {
-  const acao = etapa === 'inicio' ? 'conectar' : etapa === 'retorno' ? 'callback' : 'importacao';
+  const acao =
+    etapa === 'inicio'
+      ? 'conectar'
+      : ['retorno', 'callback'].includes(etapa)
+        ? 'callback'
+        : 'importacao';
   const padrao = `/api/agenda/google/${acao}`;
   const regra = { funcao: 'agenda-google', padrao };
   const headers = new Headers({
@@ -88,6 +97,38 @@ async function pedido(etapa: string, carga = {}, legada = false) {
     method: query ? 'GET' : 'POST',
     headers,
   });
+}
+
+async function autorizarImportacaoHospedada(
+  ambiente: import('../../../supabase/functions/_shared/configuracao.ts').FonteDeConfiguracao,
+  req: Request,
+  ponto: OperacaoImportacao & { usuarioId: string; sessaoId: string; inscricaoId?: string },
+  fonteInterna?: {
+    alvo: typeof alvo;
+    destinoEfetivo: typeof destinoEfetivo;
+    ler: () => Promise<unknown>;
+  },
+) {
+  if (!fonteInterna || ambiente.FFCM_AGENDA_IMPORTACAO_HOSPEDADA !== 'true') return false;
+  const ingresso = await prepararImportacaoHospedada(ambiente, req, {
+    alvo: fonteInterna.alvo,
+    conferirAuth: async () => true,
+  });
+  if (
+    ingresso.estado !== 'validado' ||
+    !destinoD8Confere(ingresso.alvo, fonteInterna.destinoEfetivo)
+  )
+    return false;
+  const { usuarioId, sessaoId, inscricaoId, ...operacao } = ponto;
+  return Boolean(
+    await conferirInscricaoHospedada(
+      ingresso,
+      { usuarioId, sessaoId },
+      operacao,
+      fonteInterna.ler,
+      inscricaoId,
+    ),
+  );
 }
 
 it('fecha antes da leitura administrativa se faltar autoridade, destino ou proxy atual', async () => {
@@ -142,6 +183,7 @@ it('fecha antes da leitura administrativa se faltar autoridade, destino ou proxy
 it.each([
   inicio,
   retorno,
+  { ...contexto, etapa: 'callback' } as const,
   lista,
   { ...lista, etapa: 'previa' } as const,
   { ...lista, etapa: 'conferir' } as const,
@@ -244,6 +286,23 @@ it('a primeira conexão depende de identidade prévia, sem autorizar Calendar ou
   expect(await autorizarImportacaoHospedada(fonte, req, inicio, servidor)).toBe(false);
   ler.mockRejectedValueOnce(new Error('Fonte indisponível'));
   expect(await autorizarImportacaoHospedada(fonte, req, inicio, servidor)).toBe(false);
+});
+
+it('resolve a inscrição na primeira leitura e exige a mesma após o state', async () => {
+  const ingresso = await prepararImportacaoHospedada(fonte, await pedido('callback'), {
+    alvo,
+    conferirAuth: async () => true,
+  });
+  if (ingresso.estado !== 'validado') throw new Error('Ingresso de teste inválido');
+  const ler = vi.fn(async () => registro);
+  const pessoa = { usuarioId, sessaoId };
+  const operacao = { etapa: 'callback' } as const;
+  expect(await conferirInscricaoHospedada(ingresso, pessoa, operacao, ler)).toBe(inscricaoId);
+  expect(ler).toHaveBeenCalledTimes(1);
+  expect(
+    await conferirInscricaoHospedada(ingresso, pessoa, operacao, ler, crypto.randomUUID()),
+  ).toBeNull();
+  expect(ler).toHaveBeenCalledTimes(2);
 });
 
 it('separa a revisão do destino das versões originais na criação e atualização', () => {

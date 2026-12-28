@@ -1,3 +1,4 @@
+import type { ContextoImportacaoHospedada } from './agenda-google-importacao-hospedada.ts';
 import { comporImportacaoAgenda, pedidoImportacaoAgenda } from './agenda-google-importacao.ts';
 import { retirarVinculoAgenda } from './agenda-google-retirar-vinculo-handler.ts';
 import { criarIntencaoDesconexao } from './agenda-google-desconexao-intencao.ts';
@@ -41,6 +42,7 @@ export async function comporAgendaGoogle(
   fonte: FonteDeConfiguracao,
   compartilhadas?: Omit<DependenciasNativas, 'fonte'>,
   configurar: (fonte: FonteDeConfiguracao) => DependenciasNativas = configurarDependenciasNativas,
+  hospedada?: ContextoImportacaoHospedada,
 ): Promise<Response> {
   let dependencias = compartilhadas;
   const obterDependencias = () => {
@@ -50,7 +52,7 @@ export async function comporAgendaGoogle(
   try {
     const origem = carregarConfiguracaoAuthNativo(fonte).origem;
     if (pedidoImportacaoAgenda(request))
-      return await comporImportacaoAgenda(request, fonte, obterDependencias, origem);
+      return await comporImportacaoAgenda(request, fonte, obterDependencias, origem, hospedada);
     const deps = obterDependencias();
     const institucional = pedidoAgendaInstitucional(request);
     if (institucional && new URL(request.url).pathname === '/api/agenda/google/conexao')

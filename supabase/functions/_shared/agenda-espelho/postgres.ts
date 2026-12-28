@@ -11,11 +11,12 @@ export async function transacaoEspelho<T>(
   pool: ConexaoCofrePostgres,
   papel: Papel,
   executar: (cliente: ClienteCofrePostgres) => Promise<T>,
+  isolamento?: 'read committed',
 ): Promise<T> {
   const cliente = await pool.connect();
   let descartar = true;
   try {
-    await cliente.query('BEGIN');
+    await cliente.query(isolamento ? 'BEGIN ISOLATION LEVEL READ COMMITTED' : 'BEGIN');
     await cliente.query("SET LOCAL statement_timeout = '4s'");
     await cliente.query("SET LOCAL idle_in_transaction_session_timeout = '25s'");
     await cliente.query(`SET LOCAL ROLE ${papel}`);

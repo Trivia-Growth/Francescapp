@@ -25,7 +25,7 @@ export const evidenciasImportacao = z.strictObject({
 
 const contexto = { usuarioId: z.uuid(), sessaoId: z.uuid(), inscricaoId: z.uuid() };
 export const etapaImportacao = z.discriminatedUnion('etapa', [
-  z.strictObject({ ...contexto, etapa: z.literal('inicio') }),
+  z.strictObject({ ...contexto, etapa: z.enum(['inicio', 'callback']) }),
   z.strictObject({ ...contexto, etapa: z.literal('listar'), geracao: geracao.nullable() }),
   z.strictObject({ ...contexto, etapa: z.literal('retorno'), subjectVerificado: subject }),
   z.strictObject({ ...contexto, etapa: z.enum(['previa', 'conferir', 'aceitar']), geracao }),
@@ -73,6 +73,7 @@ export function conferirTitular(
 
   switch (ponto.etapa) {
     case 'inicio':
+    case 'callback':
       return true;
     case 'listar':
       return (conta?.geracao ?? null) === ponto.geracao;
@@ -85,35 +86,41 @@ export function conferirTitular(
   }
 }
 
-// O ID de inscrição é obtido exclusivamente da RPC interna. Na segunda
-// leitura da mesma operação ele deve continuar igual ao primeiro.
+export type OperacaoImportacao =
+  | { etapa: 'inicio' | 'callback' }
+  | { etapa: 'retorno'; subjectVerificado: string }
+  | { etapa: 'listar'; geracao: string | null }
+  | { etapa: 'previa' | 'aceitar' | 'conferir'; geracao?: string };
+
+export function prepararEtapaImportacao(
+  titular: { usuarioId: string; sessaoId: string },
+  operacao: OperacaoImportacao,
+  dados: z.infer<typeof evidenciasImportacao>,
+  anterior?: string,
+) {
+  const ponto = etapaImportacao.safeParse({
+    usuarioId: titular.usuarioId,
+    sessaoId: titular.sessaoId,
+    inscricaoId: anterior ?? dados.inscricao.inscricaoId,
+    ...operacao,
+    ...(operacao.etapa === 'previa' || operacao.etapa === 'aceitar' || operacao.etapa === 'conferir'
+      ? { geracao: operacao.geracao ?? dados.conta?.geracao }
+      : {}),
+  });
+  return ponto.success ? ponto.data : null;
+}
+
+// A releitura da operação exige o mesmo ID que a primeira resposta da RPC.
 export async function conferirInscricao(
   fonte: FonteDeConfiguracao,
   titular: { usuarioId: string; sessaoId: string },
-  operacao:
-    | { etapa: 'inicio' }
-    | { etapa: 'retorno'; subjectVerificado: string }
-    | { etapa: 'listar'; geracao: string | null }
-    | { etapa: 'previa' | 'aceitar' | 'conferir'; geracao?: string },
+  operacao: OperacaoImportacao,
   ler: () => Promise<unknown>,
   anterior?: string,
 ): Promise<string | null> {
   const lido = evidenciasImportacao.safeParse(await ler());
   if (!lido.success) return null;
-  const { inscricao, conta } = lido.data;
-  const contexto = {
-    usuarioId: titular.usuarioId,
-    sessaoId: titular.sessaoId,
-    inscricaoId: anterior ?? inscricao.inscricaoId,
-  };
-  const ponto = etapaImportacao.safeParse({
-    ...contexto,
-    ...operacao,
-    ...(operacao.etapa === 'previa' || operacao.etapa === 'aceitar' || operacao.etapa === 'conferir'
-      ? { geracao: operacao.geracao ?? conta?.geracao }
-      : {}),
-  });
-  if (!ponto.success || !(await autorizarPilotoLocal(fonte, ponto.data, async () => lido.data)))
-    return null;
-  return contexto.inscricaoId;
+  const ponto = prepararEtapaImportacao(titular, operacao, lido.data, anterior);
+  if (!ponto || !(await autorizarPilotoLocal(fonte, ponto, async () => lido.data))) return null;
+  return ponto.inscricaoId;
 }

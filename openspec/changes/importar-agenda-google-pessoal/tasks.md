@@ -22,6 +22,7 @@
     - [x] Separar revisões no contrato e preparar contraprovas de persistência, OID, RLS e concorrência no clone.
     - [ ] Executar a nova matriz após revisão. Exigir também CORTE_OID no seletor e REVISOES, RLS_ISOLADA e FONTES_CONCORRENTES nas duas passagens.
   - [ ] 1.12.5 Revisar a leitura do trio exato sob trava na migration incremental. Validar no clone a base sem inscrição, o trio fictício sob a RPC estável, grants/RLS, a releitura após espera e a manutenção. Executar as duas suítes focais e a base restaurada. Submeter separadamente a adaptação do M2 com marca, mantendo a oferta hospedada fechada.
+  - [ ] 1.12.6 Revisar e verificar a borda e a composição local hospedada com dublês, oferta fechada, negativas de alvo sem I/O, callback em duas etapas e manutenção. Aguardar a bancada autorizada.
 - [ ] 1.13 Somente com liberação própria, validar o corte incremental e M2 em clone e submeter os artefatos, pré-condições e autorizações da janela descrita no desenho. A indicação do ambiente não autoriza publicação.
   - [x] Preparar o plano com sessão válida e o modo m2 fechado no clone, sem alterações de produto.
   - [ ] Janela A — confirmar a manutenção positiva no PREPARE reaproveitado e a recusa direta do OID antigo.

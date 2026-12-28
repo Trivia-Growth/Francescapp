@@ -1,10 +1,12 @@
 import { z } from 'zod';
 import type { FonteDeConfiguracao } from '../../../supabase/functions/_shared/configuracao.ts';
+import { SessaoImportacaoAgendaEncerrada } from '../../../supabase/functions/_shared/agenda-espelho/postgres.ts';
 import { conferirAssinaturaProxy } from '../../../supabase/functions/_shared/edge/assinatura-proxy.ts';
 import {
   conferirTitular,
-  etapaImportacao,
   evidenciasImportacao,
+  prepararEtapaImportacao,
+  type OperacaoImportacao,
 } from './agenda-google-importacao-restricao.ts';
 
 // Alvo fixado na composição revisada, nunca derivado do pedido ou da própria flag.
@@ -49,91 +51,149 @@ const prova = z.strictObject({
   }),
 });
 
-type FonteAdministrada = Readonly<{
-  alvo: z.infer<typeof alvoSchema>;
-  destinoEfetivo: Readonly<{ host: string; port: number; user: string; database: string }>;
-  ler: () => Promise<unknown>;
+export type AlvoImportacaoHospedada = Readonly<z.infer<typeof alvoSchema>>;
+
+type Titular = Readonly<{ usuarioId: string; sessaoId: string }>;
+
+export type SelecaoImportacaoHospedada = Readonly<{
+  alvo: AlvoImportacaoHospedada;
+  // Porta de composição. Nenhum chamador publicado fornece uma regra de Auth.
+  conferirAuth?: (titular: Titular) => Promise<boolean>;
 }>;
 
-// Exclusivamente no servidor, antes de remover x-nf-sign. Operação vem da sessão,
-// state/comprovante e verificação do ID token. Não recebe evidência do navegador.
-export async function autorizarImportacaoHospedada(
+const atestado = Symbol('ingresso de importação');
+type Ingresso = Readonly<{
+  [atestado]: true;
+  acao: 'conectar' | 'callback' | 'importacao';
+}>;
+
+export type ContextoImportacaoHospedada =
+  | { readonly estado: 'incompativel' }
+  | Readonly<{
+      estado: 'validado';
+      alvo: AlvoImportacaoHospedada;
+      ingresso: Ingresso | null;
+      conferirAuth: SelecaoImportacaoHospedada['conferirAuth'];
+    }>;
+
+// Na borda, após a assinatura comum e ainda com a URL original. Sem ler o corpo.
+export async function prepararImportacaoHospedada(
   fonte: FonteDeConfiguracao,
   request: Request,
-  operacao: z.infer<typeof etapaImportacao>,
-  administrada?: FonteAdministrada,
-): Promise<boolean> {
-  if (!administrada || fonte.FFCM_AGENDA_IMPORTACAO_HOSPEDADA !== 'true') return false;
+  selecao: SelecaoImportacaoHospedada,
+): Promise<ContextoImportacaoHospedada> {
+  const parse = alvoSchema.safeParse(selecao.alvo);
+  if (!parse.success) return { estado: 'incompativel' };
+  const alvo = Object.freeze(parse.data);
+  const { origem, ref, hostPooler, revisaoDeploy } = alvo;
+  const api = `https://${ref}.supabase.co`;
+  const url = new URL(request.url);
+  const prefixo = '/functions/v1/agenda-google/api/agenda/google/';
+  if (
+    origem.endsWith('.localhost') ||
+    origem.includes('--') ||
+    url.origin !== api ||
+    url.username ||
+    url.password ||
+    url.hash ||
+    !url.pathname.startsWith(prefixo) ||
+    fonte.FFCM_APP_ORIGIN !== origem ||
+    fonte.SUPABASE_URL !== api ||
+    fonte.FFCM_SUPABASE_URL !== api ||
+    fonte.DENO_DEPLOYMENT_ID !== revisaoDeploy ||
+    fonte.FFCM_PILHA_SLOT ||
+    fonte.FFCM_INTEGRACOES_STUB_URL ||
+    fonte.FFCM_INTEGRACOES_REAIS_LOCAL ||
+    fonte.FFCM_INTEGRACOES_SIMULADAS ||
+    fonte.FFCM_AGENDA_IMPORTACAO_PILOTO ||
+    fonte.FFCM_VAULT_DB_HOST !== hostPooler ||
+    fonte.FFCM_VAULT_DB_PORT !== '6543' ||
+    fonte.FFCM_VAULT_DB_NAME !== 'postgres' ||
+    fonte.FFCM_VAULT_DB_USER !== `ffcmapp_vault_login.${ref}` ||
+    !/^-----BEGIN CERTIFICATE-----\s+[A-Za-z0-9+/=\s]+-----END CERTIFICATE-----\s*$/.test(
+      fonte.FFCM_VAULT_DB_CA ?? '',
+    )
+  )
+    return { estado: 'incompativel' };
+
+  const acao = url.pathname.slice(prefixo.length);
+  if (acao !== 'conectar' && acao !== 'callback' && acao !== 'importacao')
+    return { estado: 'incompativel' };
+
+  const pessoal =
+    !request.headers.has('x-ffcm-agenda-institucional') &&
+    (acao !== 'conectar' || request.headers.get('x-ffcm-agenda-importacao') === '1') &&
+    (acao === 'callback'
+      ? request.method === 'GET' &&
+        /^importar_[\w-]{43}$/.test(url.searchParams.get('state') ?? '') &&
+        url.searchParams.getAll('state').length === 1
+      : request.method === 'POST' && !url.search && request.headers.get('origin') === origem);
+  const assinado =
+    pessoal &&
+    (await conferirAssinaturaProxy(request, fonte, {
+      funcao: 'agenda-google',
+      padrao: `/api/agenda/google/${acao}`,
+      origem,
+      somentePrefixo: true,
+    })) === 'valida';
+
+  return Object.freeze({
+    estado: 'validado',
+    alvo,
+    ingresso: assinado ? Object.freeze({ [atestado]: true as const, acao }) : null,
+    conferirAuth: selecao.conferirAuth,
+  });
+}
+
+export function destinoD8Confere(alvo: AlvoImportacaoHospedada, opcoes: unknown): boolean {
+  const d8 = opcoes as Readonly<Record<string, unknown>> | undefined;
+  return (
+    d8 !== undefined &&
+    d8.host === alvo.hostPooler &&
+    d8.port === 6543 &&
+    d8.database === 'postgres' &&
+    d8.user === `ffcmapp_vault_login.${alvo.ref}` &&
+    d8.tlsComCa === true
+  );
+}
+
+export async function conferirInscricaoHospedada(
+  contexto: Extract<ContextoImportacaoHospedada, { estado: 'validado' }>,
+  titular: Titular,
+  operacao: OperacaoImportacao,
+  ler: () => Promise<unknown>,
+  anterior?: string,
+): Promise<string | null> {
+  const { alvo, ingresso, conferirAuth } = contexto;
+  const acao =
+    operacao.etapa === 'inicio'
+      ? 'conectar'
+      : operacao.etapa === 'callback' || operacao.etapa === 'retorno'
+        ? 'callback'
+        : 'importacao';
+  if (!ingresso?.[atestado] || ingresso.acao !== acao || !conferirAuth) return null;
   try {
-    const { origem, ref, hostPooler, revisaoDeploy } = alvoSchema.parse(administrada.alvo);
-    if (origem.endsWith('.localhost') || origem.includes('--')) return false;
-    const api = `https://${ref}.supabase.co`;
-    const d8 = administrada.destinoEfetivo;
-    if (
-      new URL(origem).origin !== origem ||
-      fonte.FFCM_APP_ORIGIN !== origem ||
-      fonte.SUPABASE_URL !== api ||
-      fonte.FFCM_SUPABASE_URL !== api ||
-      fonte.DENO_DEPLOYMENT_ID !== revisaoDeploy ||
-      fonte.FFCM_PILHA_SLOT ||
-      fonte.FFCM_INTEGRACOES_STUB_URL ||
-      fonte.FFCM_INTEGRACOES_REAIS_LOCAL ||
-      fonte.FFCM_INTEGRACOES_SIMULADAS ||
-      fonte.FFCM_AGENDA_IMPORTACAO_PILOTO ||
-      fonte.FFCM_VAULT_DB_HOST !== hostPooler ||
-      d8.host !== hostPooler ||
-      fonte.FFCM_VAULT_DB_PORT !== '6543' ||
-      d8.port !== 6543 ||
-      fonte.FFCM_VAULT_DB_NAME !== 'postgres' ||
-      d8.database !== 'postgres' ||
-      fonte.FFCM_VAULT_DB_USER !== `ffcmapp_vault_login.${ref}` ||
-      d8.user !== fonte.FFCM_VAULT_DB_USER ||
-      !/^-----BEGIN CERTIFICATE-----\s+[A-Za-z0-9+/=\s]+-----END CERTIFICATE-----\s*$/.test(
-        fonte.FFCM_VAULT_DB_CA ?? '',
-      )
-    )
-      return false;
-
-    const ponto = etapaImportacao.parse(operacao);
-    const funcao = 'agenda-google';
-    const acao =
-      ponto.etapa === 'inicio' ? 'conectar' : ponto.etapa === 'retorno' ? 'callback' : 'importacao';
-    const padrao = `/api/agenda/google/${acao}`;
-    const url = new URL(request.url);
-    if (
-      url.origin !== api ||
-      url.pathname !== `/functions/v1/${funcao}${padrao}` ||
-      request.headers.has('x-ffcm-agenda-institucional') ||
-      (acao === 'conectar' && request.headers.get('x-ffcm-agenda-importacao') !== '1') ||
-      (acao === 'callback'
-        ? request.method !== 'GET' ||
-          !/^importar_[\w-]{43}$/.test(url.searchParams.get('state') ?? '') ||
-          url.searchParams.getAll('state').length !== 1
-        : request.method !== 'POST' || url.search || request.headers.get('origin') !== origem) ||
-      (await conferirAssinaturaProxy(request, fonte, {
-        funcao,
-        padrao,
-        origem,
-        somentePrefixo: true,
-      })) !== 'valida'
-    )
-      return false;
-
-    const atual = prova.parse(await administrada.ler());
+    if (!(await conferirAuth(titular))) return null;
+    const atual = prova.parse(await ler());
     const { inscricao } = atual.titular;
-    return (
-      atual.ref === ref &&
-      atual.revisaoDeploy === revisaoDeploy &&
-      [atual.identidadeDedicada, atual.exclusaoEspelho].every(
+    const ponto = prepararEtapaImportacao(titular, operacao, atual.titular, anterior);
+    if (
+      !ponto ||
+      atual.ref !== alvo.ref ||
+      atual.revisaoDeploy !== alvo.revisaoDeploy ||
+      ![atual.identidadeDedicada, atual.exclusaoEspelho].every(
         (registro) =>
           registro.inscricaoId === inscricao.inscricaoId &&
           registro.usuarioId === inscricao.usuarioId &&
           registro.concessaoId === inscricao.concessaoId,
-      ) &&
-      atual.identidadeDedicada.subjectVerificado === inscricao.subject &&
-      conferirTitular(origem, ponto, atual.titular)
-    );
-  } catch {
-    return false;
+      ) ||
+      atual.identidadeDedicada.subjectVerificado !== inscricao.subject ||
+      !conferirTitular(alvo.origem, ponto, atual.titular)
+    )
+      return null;
+    return ponto.inscricaoId;
+  } catch (erro) {
+    if (erro instanceof SessaoImportacaoAgendaEncerrada) throw erro;
+    return null;
   }
 }

@@ -21,25 +21,27 @@ import { CABECALHO_VERSAO_MINIMA_FRONT, VERSAO_MINIMA_FRONT } from './versao-min
  * continua inteira em `netlify/functions/_shared` e `packages/`; nenhuma regra de negócio
  * entra aqui (D3). */
 
-export type DefinicaoDeFuncaoEdge = Readonly<{
+export type DefinicaoDeFuncaoEdge<Ingresso = undefined> = Readonly<{
   /** Nome publicado da função; é o prefixo que o sufixo de caminho remove. */
   nome: string;
   /** Os mesmos padrões hoje declarados em `export const config = { path: [...] }`. */
   caminhos: readonly string[];
-  atender(request: Request, contexto: ContextoDeAtendimentoEdge): Promise<Response>;
+  prepararIngresso?(original: Request): Promise<Ingresso>;
+  atender(request: Request, contexto: ContextoDeAtendimentoEdge<Ingresso>): Promise<Response>;
 }>;
 
 /** O que a borda entrega ao atendimento depois de casar o caminho e conferir a assinatura.
  * `padrao` é o padrão que casou: a agregadora `api` (design E11) escolhe o domínio por ele. */
-export type ContextoDeAtendimentoEdge = Readonly<{
+export type ContextoDeAtendimentoEdge<Ingresso = undefined> = Readonly<{
   fonte: FonteDeConfiguracao;
   caminho: string;
   padrao: string;
   parametros: Readonly<Record<string, string>>;
+  ingresso?: Ingresso;
 }>;
 
-export function criarFuncaoEdge(
-  definicao: DefinicaoDeFuncaoEdge,
+export function criarFuncaoEdge<Ingresso = undefined>(
+  definicao: DefinicaoDeFuncaoEdge<Ingresso>,
   fonte: FonteDeConfiguracao = lerAmbienteDoIsolate(),
 ): (request: Request) => Promise<Response> {
   const modo = modoServerTiming(fonte.FFCM_SERVER_TIMING);
@@ -98,15 +100,17 @@ export function criarFuncaoEdge(
     if (assinatura === 'sem_segredo') return respostaDeErroEdge('servico_indisponivel');
     if (assinatura === 'invalida') return respostaDeErroEdge('nao_encontrado');
     medido.assinado = true;
-    const pedido = reconstruirRequisicao(request, definicao.nome, origem);
-    if (pedido === null) return respostaDeErroEdge('nao_encontrado');
-    pedido.headers.delete(cabecalhoAssinaturaProxy);
     try {
+      const ingresso = definicao.prepararIngresso && (await definicao.prepararIngresso(request));
+      const pedido = reconstruirRequisicao(request, definicao.nome, origem);
+      if (pedido === null) return respostaDeErroEdge('nao_encontrado');
+      pedido.headers.delete(cabecalhoAssinaturaProxy);
       return await definicao.atender(pedido, {
         fonte,
         caminho,
         padrao: casado.padrao,
         parametros: casado.parametros,
+        ...(ingresso === undefined ? {} : { ingresso }),
       });
     } catch {
       // A composição já traduz os seus próprios erros. Isto é a última rede: nenhuma causa,

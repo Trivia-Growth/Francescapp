@@ -1,7 +1,17 @@
 import { CompactEncrypt, compactDecrypt } from 'jose';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const nomeCookieAgendaInstitucional = '__Host-ffcm-agenda-institucional';
+const nomesCookieAgenda = {
+  pessoal: '__Host-ffcm-agenda-importacao',
+  institucional: '__Host-ffcm-agenda-institucional',
+  legado: '__Host-ffcm-agenda',
+} as const;
+
+export function temCookieDeAgenda(cookie: string, tipo: keyof typeof nomesCookieAgenda): boolean {
+  return cookie
+    .split(';')
+    .some((item) => item.trimStart().startsWith(`${nomesCookieAgenda[tipo]}=`));
+}
 
 /** Cookie temporário, cifrado e limitado à origem HTTPS. Não contém token Google. */
 export function criarCookieAgenda(chave: Uint8Array, finalidade: boolean | 'importacao' = false) {
@@ -12,11 +22,9 @@ export function criarCookieAgenda(chave: Uint8Array, finalidade: boolean | 'impo
         ? /^espelho_[A-Za-z0-9_-]{43}$/
         : /^[A-Za-z0-9_-]{43}$/;
   const nome =
-    finalidade === 'importacao'
-      ? '__Host-ffcm-agenda-importacao'
-      : finalidade
-        ? nomeCookieAgendaInstitucional
-        : '__Host-ffcm-agenda';
+    nomesCookieAgenda[
+      finalidade === 'importacao' ? 'pessoal' : finalidade ? 'institucional' : 'legado'
+    ];
   if (chave.length !== 32) throw new Error('Conexão indisponível.');
   const chaveInterna = new Uint8Array(chave);
   return {
