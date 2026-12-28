@@ -142,6 +142,7 @@ const SECOES_CONHECIDAS = new Set([
   'escala-turnos',
   'cadastro',
   'equipe',
+  'gestao-caso',
   'exportacao',
   'acesso-familia',
   'dados',

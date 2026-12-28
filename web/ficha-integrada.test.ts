@@ -117,6 +117,31 @@ it('abre a ficha pela lista, atualiza o fragmento e volta com foco na linha', as
   expect(el('crumb-paciente').hidden).toBe(true);
 });
 
+it('avisa a recusa de Complexidade e responsável sem sair de Tarefas', async () => {
+  const tarefas = `#paciente/${A}/tarefas`;
+  window.history.replaceState(null, '', `/${tarefas}`);
+  preparar('profissional', [], (caminho) => {
+    if (caminho === `/api/pacientes/${A}/vinculo`) return envelope({ paciente_id: A });
+    if (caminho === '/api/meus-casos')
+      return envelope({
+        casos: [{ paciente_id: A, paciente_nome: pacientes[0]?.nome, papel: 'atuo' }],
+        motivos_disponiveis: false,
+        revisao_disponivel: false,
+      });
+    return undefined;
+  });
+  await montarCascaParaTeste();
+  await vi.waitFor(() => expect(painel()).toContain('Tarefa de Helena'));
+  expect(window.location.hash).toBe(tarefas);
+
+  window.location.hash = `#paciente/${A}/gestao-caso`;
+
+  await vi.waitFor(() => expect(window.location.hash).toBe(tarefas));
+  expect(el('workspace-feedback').textContent).toBe('Você não tem acesso a esta seção.');
+  expect(painel()).toContain('Tarefa de Helena');
+  expect(document.querySelector('#ficha-aba-gestao-caso')).toBeNull();
+});
+
 it('não deixa resíduo do paciente anterior ao abrir outro', async () => {
   preparar('profissional', []);
   await montarCascaParaTeste();
@@ -252,11 +277,7 @@ it.each([
       'Plano de crise',
       'Execução e relatórios',
       'Escala de turnos',
-      'Cadastro',
-      'Complexidade e responsável',
-      'Equipe com acesso',
       'Exportação',
-      'Acesso da família',
       'Encaminhamentos',
       'Orientações',
       'Rotina e recursos',
@@ -283,12 +304,21 @@ it.each([
       const mais = document.querySelector('#ficha-mais-secoes');
       if (!(mais instanceof HTMLDetailsElement)) throw new Error('Menu Mais ausente');
       mais.open = true;
-      within(mais).getByRole('button', { name: 'Complexidade e responsável' }).click();
-      await vi.waitFor(() =>
-        expect(mais.querySelector('summary')?.textContent).toBe(
-          'Mais · Complexidade e responsável',
-        ),
-      );
+      within(mais).getByRole('button', { name: 'Configuração do caso' }).click();
+      await vi.waitFor(() => {
+        const configuracao = within(el('ficha-view')).getByRole('navigation', {
+          name: 'Configuração do caso',
+        });
+        expect(
+          [...configuracao.querySelectorAll('button[id]')].map((aba) => aba.textContent),
+        ).toEqual([
+          'Cadastro',
+          'Equipe com acesso',
+          'Acesso da família',
+          'Complexidade e responsável',
+        ]);
+        expect(el('ficha-aba-cadastro').getAttribute('aria-current')).toBe('true');
+      });
     }
   },
 );

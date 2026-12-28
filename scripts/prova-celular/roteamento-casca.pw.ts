@@ -1266,7 +1266,7 @@ for (const { largura, origem } of [
       const ficha = page.locator('#ficha-view');
       const titulo = ficha.getByRole('heading', { level: 2, name: pacientes.itens[0].nome });
       const diario = ficha.getByRole('tab', { name: 'Diário' });
-      const plano = ficha.getByRole('tab', { name: 'Plano de cuidado' });
+      const plano = ficha.locator('#ficha-aba-plano');
       const atividade = ficha.locator('#ficha-painel textarea').first();
       const rascunho = 'Rascunho fictício ainda em edição';
       await atividade.fill(rascunho);
@@ -1304,7 +1304,9 @@ for (const { largura, origem } of [
       await ativar('Plano de cuidado');
       await descarte.getByRole('button', { name: 'Sair e descartar' }).press('Enter');
       await expect(page).toHaveURL(/\/plano$/);
-      await expect(plano).toHaveAttribute('aria-selected', 'true');
+      const marcadorAtivo =
+        (await plano.getAttribute('role')) === 'tab' ? 'aria-selected' : 'aria-current';
+      await expect(plano).toHaveAttribute(marcadorAtivo, 'true');
       await expect(ficha.getByText('Carregando plano de cuidado…')).toBeVisible();
       const tituloPlano = ficha.getByRole('heading', { name: 'Plano de cuidado', exact: true });
       await expect(tituloPlano).toHaveCount(0);
@@ -1379,11 +1381,12 @@ for (const papel of ['atuo', 'titular', 'substituto'] as const) {
     // A seção vive só no "Mais" da Ficha (item 34, problema 8), com um nome só.
     const mais = page.locator('#ficha-mais-secoes');
     await mais.locator('summary').click();
-    const destino = mais.getByRole('button', { name: 'Relatório à família', exact: true });
+    const destino = mais.locator('#ficha-aba-relatorio-mensal');
     if (papel === 'atuo') {
       await expect(destino).toHaveCount(0);
       expect(consultas).toBe(0);
     } else {
+      await mais.getByRole('button', { name: 'Documentos e relatórios' }).click();
       await expect(destino).toBeVisible();
     }
     await page.getByRole('button', { name: 'Abrir menu', exact: true }).click();

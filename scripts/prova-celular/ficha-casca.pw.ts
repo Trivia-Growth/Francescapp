@@ -3,6 +3,8 @@ import { envelope, id } from '../../web/fixtures/comum.js';
 import { responder } from '../../web/fixtures/despachante.js';
 import { PACIENTE_IDS, sessaoAdministrador } from '../../web/fixtures/sessao.js';
 
+import { abrirAbaDaFicha } from './navegacao-ficha.js';
+
 test.use({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
 
 test('documento continua baixando enquanto um novo anexo atualiza a lista', async ({ page }) => {
@@ -132,7 +134,7 @@ for (const secao of ['anamnese', 'diario', 'documentos']) {
     try {
       await modulo;
       await expect(painel.locator(`[data-secao="${secao}"]`)).toHaveAttribute('aria-busy', 'true');
-      await page.locator('#ficha-aba-plano').click();
+      await abrirAbaDaFicha(page, 'plano');
       await expect(painel.locator('[data-secao]')).toHaveAttribute('data-secao', 'plano');
     } finally {
       liberarModulo();
@@ -143,7 +145,8 @@ for (const secao of ['anamnese', 'diario', 'documentos']) {
     }, `/web/${moduloDaSecao}.tsx`);
     await expect(painel.locator('[data-secao]')).toHaveCount(1);
     await expect(painel.locator('[data-secao]')).toHaveAttribute('data-secao', 'plano');
-    await expect(page.locator('#ficha-aba-plano')).toHaveAttribute('aria-selected', 'true');
+    await expect(painel).toHaveAccessibleName('Plano de cuidado');
+    await expect(page).toHaveURL(/\/plano$/);
     await expect(page.getByRole('button', { name: 'Mais', exact: true })).toBeVisible();
     expect(leiturasDaSecao).toBe(0);
   });
@@ -279,7 +282,7 @@ test('Tarefas abre em leitura quando o servidor recusa escrita', async ({ page }
   ).toBeVisible();
   await expect(painel.getByText('Nenhuma tarefa neste caso.')).toBeVisible();
   await expect(painel.getByText('Nova tarefa')).toHaveCount(0);
-  await page.locator('#ficha-aba-plano').click();
+  await abrirAbaDaFicha(page, 'plano');
   await expect(painel.locator('[data-secao]')).toHaveAttribute('data-secao', 'plano');
 });
 
@@ -428,7 +431,10 @@ test('Voltar fecha a confirmação de revogação junto com a seção', async ({
   const linha = page.locator(`[data-paciente-id="${PACIENTE_IDS[0]}"]`);
   await linha.click();
   await page.locator('#ficha-mais-secoes > summary').click();
-  await page.getByRole('button', { name: 'Equipe com acesso', exact: true }).click();
+  await page.getByRole('button', { name: 'Configuração do caso', exact: true }).click();
+  const configuracao = page.getByRole('navigation', { name: 'Configuração do caso' });
+  await configuracao.getByRole('button', { expanded: false }).click();
+  await configuracao.getByRole('button', { name: 'Equipe com acesso', exact: true }).click();
   await expect(page).toHaveURL(/\/equipe$/);
   await page
     .getByRole('button', { name: /^Selecionar para revogação:/ })

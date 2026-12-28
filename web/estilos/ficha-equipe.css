@@ -187,64 +187,80 @@ body:has(#ficha-view:not([hidden]) .ficha-equipe-cabecalho) #titulo-casca:not(:f
 
 .ficha-equipe-navegacao {
   position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  display: flex;
   align-items: center;
   gap: var(--espaco-1);
   min-width: 0;
   border-bottom: 1px solid var(--color-sistema-divisor);
 }
 
-/* Uma faixa só: no celular ela rola de lado; a borda esmaecida mostra que há mais abas, e a
-   folga no fim deixa a última aba sair de baixo do esmaecido. */
-.ficha-equipe-abas {
+.ficha-equipe-abas,
+.ficha-equipe-medidas {
   display: flex;
+  align-items: center;
   gap: var(--espaco-1);
+}
+
+.ficha-equipe-abas .ficha-equipe-aba,
+.ficha-equipe-medidas .ficha-equipe-aba {
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.ficha-equipe-abas {
+  flex: 1;
   min-width: 0;
-  padding: var(--espaco-1);
-  overflow-x: auto;
-  scrollbar-width: thin;
 }
 
-@container (max-width: 63.99rem) {
-  .ficha-equipe-abas {
-    padding-inline-end: var(--espaco-6);
-    mask-image: linear-gradient(to right, #000 calc(100% - var(--espaco-6)), transparent);
-    scroll-padding-inline: var(--espaco-2) var(--espaco-6);
-  }
+.ficha-equipe-regua {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: 0;
+  block-size: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
 }
 
-/* "Mais": menu que se abre sobre o conteúdo, alinhado à direita da faixa. */
-.ficha-equipe-indice > summary[data-ativo] {
-  background: var(--color-sistema-acao);
-  color: var(--color-sistema-superficie);
+.ficha-equipe-medidas {
+  width: max-content;
 }
 
-.ficha-equipe-indice[open] > .ficha-equipe-grupos {
+.ficha-equipe-medidas > *,
+.ficha-equipe-indice {
+  flex: none;
+}
+
+.ficha-equipe-resumo {
+  white-space: nowrap;
+}
+
+.ficha-equipe-indice[open] > summary,
+.ficha-equipe-indice > summary[data-ativo],
+.ficha-equipe-grupos .ficha-equipe-entrada-configuracao {
+  background: var(--color-sistema-hoje);
+  color: var(--color-sistema-acao);
+}
+
+.ficha-equipe-grupos {
   position: absolute;
   inset-inline-end: 0;
   inset-block-start: 100%;
   z-index: 20;
-  width: min(100%, 44rem);
-  max-height: min(70vh, 36rem);
+  width: min(100%, 18rem);
+  max-height: min(60vh, 22rem);
   overflow-y: auto;
+  overscroll-behavior: contain;
   border: 1px solid var(--color-sistema-divisor);
   border-radius: var(--radius-card);
+  padding: var(--espaco-1);
   background: var(--color-sistema-superficie);
   box-shadow: var(--sombra-cartao);
-}
-
-.ficha-equipe-dica {
-  margin: 0 0 var(--espaco-1);
-  padding-inline: var(--espaco-3);
-  color: var(--color-sistema-texto-secundario);
-  font-size: var(--texto-1);
 }
 
 .ficha-equipe-aba {
   border-radius: var(--radius-field);
   border-bottom-width: 0;
-  text-wrap: nowrap;
 }
 
 .ficha-equipe-aba[aria-selected="true"],
@@ -253,33 +269,93 @@ body:has(#ficha-view:not([hidden]) .ficha-equipe-cabecalho) #titulo-casca:not(:f
   color: var(--color-sistema-superficie);
 }
 
-.ficha-equipe-grupos {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
-  gap: var(--espaco-3);
-  padding: var(--espaco-3);
+.ficha-equipe-grupos button,
+.ficha-equipe-subnav button {
+  display: flex;
+  width: 100%;
+  justify-content: start;
+  text-align: start;
 }
 
-.ficha-equipe-grupos fieldset {
-  border: 0;
-  margin: 0;
-  padding: 0;
-  min-width: 0;
-}
-
-.ficha-equipe-grupos legend {
-  margin: 0;
-  padding-inline: var(--espaco-3);
-  color: var(--color-sistema-texto-secundario);
-  font-size: var(--texto-1);
+.ficha-equipe-grupos .ficha-equipe-grupo,
+.ficha-equipe-grupos .ficha-equipe-entrada-configuracao,
+.ficha-equipe-subnav > button {
+  justify-content: space-between;
   font-weight: 600;
 }
 
-.ficha-equipe-grupos button {
-  display: flex;
-  width: 100%;
-  white-space: normal;
-  text-wrap: wrap;
+.ficha-equipe-entrada-configuracao {
+  margin-block-end: var(--espaco-1);
+}
+
+.ficha-equipe-destinos {
+  margin-inline-start: var(--espaco-3);
+  padding-inline-start: var(--espaco-1);
+  border-inline-start: 1px solid var(--color-sistema-divisor);
+}
+
+.ficha-equipe-configuracao {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  margin-block-start: var(--espaco-3);
+  border: 1px solid var(--color-sistema-divisor);
+  border-radius: var(--radius-card);
+  background: var(--color-sistema-superficie);
+}
+
+.ficha-equipe-configuracao > #ficha-painel {
+  padding: var(--espaco-3);
+  margin: 0;
+}
+
+.ficha-equipe-subnav {
+  min-width: 0;
+  padding: var(--espaco-2);
+  border-block-end: 1px solid var(--color-sistema-divisor);
+  background: var(--color-sistema-hoje);
+  border-radius: inherit;
+}
+
+.ficha-equipe-subnav h2 {
+  display: none;
+}
+
+.ficha-equipe-subnav small {
+  display: block;
+  color: var(--color-sistema-texto-secundario);
+}
+
+.ficha-equipe-subnav > button[aria-expanded="false"] + .ficha-equipe-configuracao-secoes {
+  display: none;
+}
+
+@container (min-width: 48rem) {
+  .ficha-equipe-configuracao {
+    grid-template-columns: minmax(11rem, 23%) minmax(0, 1fr);
+  }
+
+  .ficha-equipe-subnav {
+    border-block-end: 0;
+    border-inline-end: 1px solid var(--color-sistema-divisor);
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
+  }
+
+  .ficha-equipe-subnav h2 {
+    display: block;
+    margin: var(--espaco-2) var(--espaco-3);
+    font-size: var(--texto-1);
+    font-weight: 700;
+  }
+
+  .ficha-equipe-subnav > button {
+    display: none;
+  }
+
+  .ficha-equipe-subnav > button[aria-expanded="false"] + .ficha-equipe-configuracao-secoes {
+    display: block;
+  }
 }
 
 @container (min-width: 48rem) {
@@ -327,32 +403,6 @@ body:has(#ficha-view:not([hidden]) .ficha-equipe-cabecalho) #titulo-casca:not(:f
   #ficha-painel {
     padding-block-start: var(--espaco-2);
   }
-}
-
-.ficha-equipe-indice {
-  max-inline-size: 14rem;
-}
-
-/* No celular, "Mais · <seção>" não pode engolir a faixa: corta com reticências (o nome
-   completo continua no texto do controle, lido por leitor de tela). */
-@container (max-width: 63.99rem) {
-  .ficha-equipe-indice {
-    max-inline-size: 9.5rem;
-  }
-
-  .ficha-equipe-indice > summary > span {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-}
-
-.ficha-equipe-indice summary {
-  max-inline-size: 100%;
-  justify-content: start;
-  text-align: left;
-  overflow-wrap: anywhere;
 }
 
 @container (min-width: 64rem) {

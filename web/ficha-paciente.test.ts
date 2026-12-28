@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
+import userEvent from '@testing-library/user-event';
 import { createElement, createRef, useLayoutEffect, useState } from 'react';
-import { fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 import { secaoInicialDaFicha, TelaFicha } from './ficha.js';
 import type { Ficha } from './ficha-paciente.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -359,59 +360,59 @@ it('sem lista de primárias a equipe navega só pela faixa de abas, sem "Mais"',
   expect(aba('anamnese').getAttribute('role')).toBe('tab');
 });
 
-// Item 34, problema 8: uma navegação só. Cada seção aparece num único controle — aba fixa ou
-// item de "Mais" agrupado por tarefa, com dica —, e "Mais" fecha como um menu.
-it('cada seção da equipe tem um único caminho: aba fixa ou "Mais" agrupado', async () => {
-  const ids = ['visao', 'diario', 'tarefas', 'rede', 'relatorio-mensal', 'cadastro'];
+it('organiza Mais em grupos exclusivos e abre somente a configuração permitida', async () => {
+  const usuario = userEvent.setup();
+  const ids = ['visao', 'diario', 'tarefas', 'rede', 'relatorio-mensal', 'equipe', 'gestao-caso'];
   abrir(
     ids.map((id) => secao(id).definicao),
     { primarias: ['visao', 'diario', 'tarefas'] },
   );
-  for (const id of ids) expect(document.querySelectorAll(`#ficha-aba-${id}`)).toHaveLength(1);
-  expect(document.querySelectorAll('button[aria-controls="ficha-painel"]')).toHaveLength(
-    ids.length,
-  );
   const mais = document.querySelector('#ficha-mais-secoes') as HTMLDetailsElement;
-  const grupos = [...mais.querySelectorAll('fieldset')].map((grupo) => [
-    grupo.querySelector('legend')?.textContent,
-    [...grupo.querySelectorAll('button')].map((botao) => botao.id.replace('ficha-aba-', '')),
-  ]);
-  expect(grupos).toEqual([
-    ['Plano e contexto', ['rede']],
-    ['Documentos e relatórios', ['relatorio-mensal']],
-    ['Gestão do caso', ['cadastro']],
-  ]);
-  expect(mais.querySelectorAll('fieldset p')).toHaveLength(3);
   const resumo = mais.querySelector('summary') as HTMLElement;
-  expect(resumo.textContent).toBe('Mais');
+  const botao = (rotulo: string) =>
+    [...mais.querySelectorAll('button')].find(
+      (item) => item.textContent === rotulo,
+    ) as HTMLButtonElement;
 
-  mais.open = true;
-  mais.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  await usuario.click(resumo);
+  expect(mais.querySelector('button')?.textContent).toBe('Configuração do caso');
+  expect(document.querySelector('.ficha-equipe-subnav')).toBeNull();
+  await usuario.click(botao('Saúde e contexto'));
+  expect(aba('rede').parentElement?.hidden).toBe(false);
+  await usuario.click(botao('Documentos e relatórios'));
+  expect(aba('rede').parentElement?.hidden).toBe(true);
+  expect(aba('relatorio-mensal').parentElement?.hidden).toBe(false);
+  await usuario.keyboard('{Escape}');
   expect(mais.open).toBe(false);
   expect(document.activeElement).toBe(resumo);
 
-  mais.open = true;
+  await usuario.click(resumo);
   document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
   expect(mais.open).toBe(false);
 
-  mais.open = true;
-  aba('cadastro').click();
-  await vi.waitFor(() => expect(resumo.textContent).toBe('Mais · CADASTRO'));
+  await usuario.click(resumo);
+  await usuario.click(botao('Configuração do caso'));
+  expect(aba('equipe').getAttribute('aria-current')).toBe('true');
+  expect(document.getElementById('ficha-aba-cadastro')).toBeNull();
   expect(mais.open).toBe(false);
   expect(resumo.hasAttribute('data-ativo')).toBe(true);
+  expect(document.activeElement).toBe(document.getElementById('ficha-painel'));
+  await usuario.click(aba('gestao-caso'));
+  expect(aba('gestao-caso').getAttribute('aria-current')).toBe('true');
 
-  // Revisão independente: toque num diálogo (ex.: confirmar descarte) não fecha "Mais";
-  // escolher de novo a seção aberta fecha; foco que sai do menu aberto o fecha.
-  mais.open = true;
+  // O diálogo de descarte usa o foco original ao cancelar.
+  await usuario.click(resumo);
   const dialogo = document.body.appendChild(document.createElement('div'));
   dialogo.setAttribute('role', 'dialog');
   dialogo.dispatchEvent(new Event('pointerdown', { bubbles: true }));
   expect(mais.open).toBe(true);
   dialogo.remove();
-  aba('cadastro').click();
-  await vi.waitFor(() => expect(mais.open).toBe(false));
-  mais.open = true;
-  aba('rede').focus();
+  await usuario.click(botao('Configuração do caso'));
+  expect(aba('gestao-caso').getAttribute('aria-current')).toBe('true');
+  expect(mais.open).toBe(false);
+
+  await usuario.click(resumo);
+  botao('Saúde e contexto').focus();
   document.getElementById('ficha-painel')?.focus();
   expect(mais.open).toBe(false);
 });
@@ -454,11 +455,11 @@ it('abre o painel da equipe por link direto com o índice recolhido e a seção 
   });
   const mais = document.querySelector('#ficha-mais-secoes') as HTMLDetailsElement;
   expect(mais.open).toBe(false);
-  expect(mais.querySelector('summary')?.textContent).toBe('Mais · REDE');
+  expect(mais.querySelector('summary')?.hasAttribute('data-ativo')).toBe(true);
   expect(aba('rede').getAttribute('aria-current')).toBe('true');
   ficha.selecionar('visao');
   expect(mais.open).toBe(false);
-  expect(mais.querySelector('summary')?.textContent).toBe('Mais');
+  expect(mais.querySelector('summary')?.hasAttribute('data-ativo')).toBe(false);
   expect(aba('rede').getAttribute('aria-current')).toBe('false');
 });
 
@@ -506,13 +507,65 @@ it('traz a aba atual para a área visível da faixa de abas ao abrir e ao trocar
     const { ficha } = abrir([secao('visao').definicao, secao('cadastro').definicao], {
       secaoInicial: 'cadastro',
     });
-    expect(rolar.mock.contexts.at(-1)).toBe(document.getElementById('ficha-aba-cadastro'));
+    expect(rolar).not.toHaveBeenCalled();
     rolar.mockClear();
     ficha.selecionar('visao');
     expect(rolar.mock.contexts.at(-1)).toBe(document.getElementById('ficha-aba-visao'));
     expect(rolar).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' });
   } finally {
     Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
+  }
+});
+
+it('devolve o foco a Mais se a aba focada for recolhida ao reduzir a largura', async () => {
+  let largura = 450;
+  const observadores: Array<() => void> = [];
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(atualizar: () => void) {
+        observadores.push(atualizar);
+      }
+      observe() {}
+      disconnect() {}
+    },
+  );
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => largura);
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    if (this.parentElement?.classList.contains('ficha-equipe-medidas')) {
+      const indice = [...this.parentElement.children].indexOf(this);
+      return new DOMRect(indice * 100, 0, 100, 44);
+    }
+    return new DOMRect();
+  });
+  try {
+    const { ficha, aoSelecionar } = abrir(
+      ['visao', 'diario', 'tarefas', 'rede'].map((id) => secao(id).definicao),
+      { primarias: ['visao', 'diario', 'tarefas'], secaoInicial: 'tarefas' },
+    );
+    aba('tarefas').focus();
+    expect(document.activeElement).toBe(aba('tarefas'));
+    largura = 310;
+    expect(raiz.querySelector('.ficha-equipe-navegacao')?.clientWidth).toBe(310);
+    expect(
+      raiz.querySelector('.ficha-equipe-medidas > :nth-child(3)')?.getBoundingClientRect().right,
+    ).toBe(300);
+    expect(observadores).not.toHaveLength(0);
+    await act(async () => {
+      for (const redimensionar of observadores) redimensionar();
+    });
+
+    const mais = document.querySelector('#ficha-mais-secoes');
+    expect(mais?.contains(aba('tarefas'))).toBe(true);
+    expect(document.activeElement?.tagName).toBe('SUMMARY');
+    expect(document.activeElement?.closest('details')?.id).toBe('ficha-mais-secoes');
+    expect(mais?.hasAttribute('open')).toBe(false);
+    expect(ficha.secaoAtual()).toBe('tarefas');
+    expect(aoSelecionar).toHaveBeenCalledExactlyOnceWith('tarefas');
+  } finally {
+    vi.unstubAllGlobals();
   }
 });
 
@@ -529,19 +582,37 @@ it('mantém entrada por Tab nas abas primárias com seção secundária ativa', 
   expect(document.activeElement).toBe(aba('plano'));
 });
 
-it('o cabeçalho da equipe oferece somente intenções confirmadas com destino utilizável', () => {
-  const aoAbrirDestino = vi.fn();
-  abrir([secao('visao').definicao, secao('diario').definicao], {
-    acoesEquipe: ['registrar-evolucao', 'anexar-documento'],
-    aoAbrirDestino,
-  });
-
-  const acoes = raiz.querySelector('.ficha-equipe-acoes');
-  const botoes = Array.from(acoes?.querySelectorAll('button') ?? []);
-  expect(botoes.map((botao) => botao.textContent)).toEqual(['Registrar evolução']);
-  botoes[0]?.click();
-  expect(aoAbrirDestino).toHaveBeenCalledExactlyOnceWith('registrar-evolucao');
-});
+it.each([
+  { secoes: ['visao', 'diario', 'documentos'], agenda: true },
+  { secoes: ['visao', 'diario'], agenda: false },
+  { secoes: ['visao'], agenda: true },
+])(
+  'o cabeçalho só oferece comandos com destino utilizável ($secoes)',
+  async ({ secoes, agenda }) => {
+    const usuario = userEvent.setup();
+    const aoAbrirDestino = vi.fn();
+    abrir(
+      secoes.map((id) => secao(id).definicao),
+      {
+        acoesEquipe: agenda
+          ? ['registrar-evolucao', 'anexar-documento', 'agendar-compromisso']
+          : ['registrar-evolucao', 'anexar-documento'],
+        aoAbrirDestino,
+      },
+    );
+    const esperados = [
+      ...(secoes.includes('diario') ? [['Registrar evolução', 'registrar-evolucao']] : []),
+      ...(secoes.includes('documentos') ? [['Anexar documento', 'anexar-documento']] : []),
+      ...(agenda ? [['Verificar disponibilidade para agendar', 'agendar-compromisso']] : []),
+    ];
+    const botoes = [
+      ...raiz.querySelectorAll<HTMLButtonElement>('.ficha-equipe-acoes-amplas button'),
+    ];
+    expect(botoes.map((botao) => botao.textContent)).toEqual(esperados.map(([rotulo]) => rotulo));
+    for (const botao of botoes) await usuario.click(botao);
+    expect(aoAbrirDestino.mock.calls).toEqual(esperados.map(([, acao]) => [acao]));
+  },
+);
 
 it('uma Ficha de leitura mantém Plano e Diário no índice sem anunciar escrita', () => {
   abrir(['visao', 'diario', 'plano', 'documentos'].map((id) => secao(id).definicao));

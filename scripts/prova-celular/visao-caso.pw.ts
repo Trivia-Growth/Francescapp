@@ -6,11 +6,15 @@ import { criarErroPublicoSemCampos, statusErroHttp } from '../../packages/contra
 import type { BlocosFicha, NomeBlocoSobDemanda } from '../../packages/contracts/src/tela-ficha.js';
 import type { z } from 'zod';
 import type { registroObjetivoPlanoSchema } from '../../packages/contracts/src/plano-http.js';
+import type { RegistroTarefaCuidado } from '../../packages/contracts/src/tarefa-cuidado.js';
 import { envelope, id } from '../../web/fixtures/comum.js';
 import { responder } from '../../web/fixtures/despachante.js';
 import { pacientes, sessaoAdministrador } from '../../web/fixtures/sessao.js';
+import { abrirAbaDaFicha } from './navegacao-ficha.js';
 
 const [preenchido, novo, outro] = pacientes.itens;
+if (!preenchido || !novo || !outro) throw new Error('A prova precisa de três casos fictícios.');
+
 const motivo = 'A família procurou apoio para organizar a rotina após a volta às aulas.';
 const foco = 'Combinar com a família e a escola uma rotina para a chegada.';
 const motivoLegado = 'O primeiro encontro registrou a necessidade de apoio na chegada à escola.';
@@ -87,6 +91,15 @@ const objetivosVigentes = [
   objetivo('Objetivo já alcançado', 'atingido', 1),
   objetivo(focoPlano, 'em andamento', 2),
 ];
+const tarefa = (ordem: number, descricao: string, prazo: string): RegistroTarefaCuidado => ({
+  tarefa_id: id(73, ordem),
+  versao: 1,
+  ator_usuario_id: id(10, 1),
+  data: instante,
+  tarefa: { descricao, prazo, prioridade: 'media', estado: 'pendente' },
+});
+const tarefaProxima = tarefa(1, 'Confirmar retorno da escola', '2026-12-11');
+const tarefasAbertas = [tarefa(2, 'Revisar o roteiro da equipe', '2026-12-18'), tarefaProxima];
 type Leitura<T> = { estado: 'ok'; dados: T } | { estado: 'sem_permissao' | 'erro' };
 const lido = <T>(dados: T) => ({ estado: 'ok' as const, dados });
 type SessaoFixture = 'cm' | 'profissional' | 'administrador' | 'familia';
@@ -94,6 +107,7 @@ type OpcoesFixture = {
   bff?: boolean;
   anamnese?: () => Leitura<Anamnese | null>;
   plano?: () => Leitura<Objetivo[]>;
+  tarefas?: () => Leitura<RegistroTarefaCuidado[]>;
 };
 
 let servidor: ViteDevServer;
@@ -144,12 +158,25 @@ async function preparar(
   const lerPlano = () =>
     opcoes.plano?.() ??
     lido(perfil === 'profissional' && caso === preenchido ? objetivosVigentes : []);
+  const lerTarefas = () => opcoes.tarefas?.() ?? lido([]);
   const pendencias = {
     paciente_id: caso.id,
-    estado: 'informacao_insuficiente',
+    estado: opcoes.tarefas ? 'atencao_operacional' : 'informacao_insuficiente',
     acordo: null,
     ultima_atualizacao_em: null,
-    pendencias: [],
+    pendencias: opcoes.tarefas
+      ? [
+          {
+            tipo: 'encaminhamento_sem_retorno',
+            chave_origem: 'retorno-escola',
+            motivo: 'A escola ainda não confirmou o retorno.',
+            desde: data,
+            estado: 'aberta',
+            atribuido_usuario_id: null,
+            tratada_em: null,
+          },
+        ]
+      : [],
     perfil_escrita_acordo: false,
   };
   const etapa = {
@@ -269,9 +296,11 @@ async function preparar(
           case 'rede':
             blocos.rede = { estado: 'indisponivel' };
             break;
-          case 'tarefas':
-            blocos.tarefas = { estado: 'ok', dados: [] };
+          case 'tarefas': {
+            const registro = lerTarefas();
+            blocos.tarefas = registro.estado === 'ok' ? registro : { estado: registro.estado };
             break;
+          }
           case 'documentos':
             blocos.documentos = { estado: 'ok', dados: [] };
             break;
@@ -291,7 +320,8 @@ async function preparar(
     if (caminho === `${detalhe}/documentos`) return ok({ documentos: [] });
     if (caminho === `${detalhe}/plano`)
       return ler(lerPlano(), (itens) => ({ itens, proximo_cursor: null }));
-    if (caminho === `${detalhe}/tarefas`) return ok([]);
+    if (caminho === `${detalhe}/tarefas/disponibilidade`) return ok({ escrita_disponivel: false });
+    if (caminho === `${detalhe}/tarefas`) return ler(lerTarefas());
     if (caminho === `/api/casos/${caso.id}/etapa`) return ok(etapa);
     if (caminho === `/api/casos/${caso.id}/andamento`) return ok(andamento);
     if (caminho === `${detalhe}/linha-tempo`) return ok(historico);
@@ -355,6 +385,11 @@ for (const largura of [390, 1440]) {
       const continuar = page.getByRole('link', { name: 'Continuar cadastro' });
       await expect(continuar).toBeInViewport({ ratio: 1 });
       await expect(
+        page.locator('.visao-caso-abertura').getByRole('link', {
+          name: 'Continuar cadastro',
+        }),
+      ).toBeVisible();
+      await expect(
         page.getByText('A equipe ainda não registrou a história do cuidado.'),
       ).toBeVisible();
       const abertura = page.locator('.visao-caso-abertura');
@@ -388,7 +423,21 @@ for (const largura of [390, 1440]) {
       await expect(page.getByText(foco)).toHaveCount(0);
       await expect(page.getByText(focoPlano)).toHaveCount(0);
       await expect(page.getByRole('link', { name: 'Continuar cadastro' })).toHaveCount(0);
+      await expect(page.getByRole('heading', { name: 'Próximos passos' })).toHaveCount(0);
+      await expect(page.getByRole('link', { name: 'Ver tarefas' })).toHaveCount(0);
       await capturar(page, `visao-admin-${largura}`);
+
+      const tarefas = page.locator('#ficha-aba-tarefas');
+      await expect(tarefas).toHaveCount(1);
+      if ((await tarefas.getAttribute('role')) !== 'tab') {
+        const mais = page.locator('#ficha-mais-secoes');
+        await mais.locator(':scope > summary').click();
+        await mais.getByRole('button', { name: 'Seções da ficha', exact: true }).click();
+      }
+      await expect(tarefas).toHaveAccessibleName('Tarefas');
+      await tarefas.click();
+      await expect(page).toHaveURL(/\/tarefas$/);
+      await expect(page.getByRole('heading', { name: 'Tarefas da equipe' })).toBeVisible();
     });
 
     test('nega ficha de outro caso e mantém a Anamnese fora do portal da família', async ({
@@ -410,6 +459,124 @@ for (const largura of [390, 1440]) {
     });
   });
 }
+
+for (const { largura, persona, bff } of [
+  { largura: 390, persona: 'profissional', bff: false },
+  { largura: 390, persona: 'cm', bff: true },
+  { largura: 1440, persona: 'profissional', bff: true },
+] as const) {
+  test.describe(`Próximos passos para ${persona} a ${largura} px`, () => {
+    test.use({
+      viewport: { width: largura, height: largura === 390 ? 844 : 900 },
+      hasTouch: largura === 390,
+    });
+
+    test('aproxima o primeiro prazo das pendências e permite ir e voltar', async ({ page }) => {
+      const { consultas, agregados } = await preparar(page, preenchido, persona, {
+        bff,
+        tarefas: () => lido(tarefasAbertas),
+      });
+      const pendencias = page.locator('[data-bloco="pendencias"]');
+      const tarefas = page.locator('[data-bloco="tarefas"]');
+      await expect(pendencias.getByText(/A escola ainda não confirmou o retorno/)).toBeVisible();
+      await expect(page.locator('[data-bloco="pendencias"] + [data-bloco="tarefas"]')).toHaveCount(
+        1,
+      );
+      await expect(page.locator('[data-bloco="tarefas"] + .visao-caso-etapa')).toHaveCount(1);
+      await expect(page.getByRole('heading', { name: 'Etapa atual' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Andamento do plano' })).toBeVisible();
+
+      const ordem = await page
+        .locator(
+          '.visao-caso :is([data-bloco="anamnese"], [data-bloco="pendencias"], [data-bloco="tarefas"], .visao-caso-etapa, [data-bloco="historico"])',
+        )
+        .evaluateAll((blocos) =>
+          blocos.map((bloco) => {
+            const { top, left } = bloco.getBoundingClientRect();
+            return { top, left, nome: bloco.getAttribute('data-bloco') ?? 'etapa' };
+          }),
+        );
+      expect(ordem.map(({ nome }) => nome)).toEqual([
+        'anamnese',
+        'pendencias',
+        'tarefas',
+        'etapa',
+        'historico',
+      ]);
+      const visual = [...ordem].sort((a, b) => a.top - b.top || a.left - b.left);
+      expect(visual.map(({ nome }) => nome)).toEqual(ordem.map(({ nome }) => nome));
+      if (largura === 1440) {
+        const sobras = await page.locator('.visao-caso-contexto').evaluate((contexto) => {
+          const bordaDireita = contexto.getBoundingClientRect().right;
+          const fimDeCadaLinha = new Map<number, number>();
+          for (const cartao of contexto.children) {
+            const { top, right } = cartao.getBoundingClientRect();
+            fimDeCadaLinha.set(top, right);
+          }
+          return Array.from(fimDeCadaLinha.values(), (direita) => Math.abs(bordaDireita - direita));
+        });
+        expect(Math.max(...sobras)).toBeLessThan(2);
+      }
+
+      await tarefas.scrollIntoViewIfNeeded();
+      await expect(tarefas.getByRole('listitem').first()).toContainText(
+        tarefaProxima.tarefa.descricao,
+      );
+      await expect(tarefas.getByRole('listitem').first().locator('time')).toHaveAttribute(
+        'datetime',
+        tarefaProxima.tarefa.prazo,
+      );
+      expect(agregados.filter((nome) => nome === 'tarefas')).toHaveLength(bff ? 1 : 0);
+      if (persona === 'profissional') {
+        expect(
+          consultas.filter((caminho) => caminho === `/api/pacientes/${preenchido.id}/tarefas`),
+        ).toHaveLength(bff ? 0 : 1);
+      }
+
+      const destino = tarefas.getByRole('link', { name: 'Ver tarefas' });
+      if (largura === 390) await destino.tap();
+      else await destino.click();
+      await expect(page).toHaveURL(/\/tarefas$/);
+      await expect(
+        page.getByRole('heading', { name: tarefaProxima.tarefa.descricao }),
+      ).toBeVisible();
+      await page.getByRole('tab', { name: 'Visão do caso' }).click();
+      await expect(page).toHaveURL(/\/visao$/);
+      await expect(destino).toBeVisible();
+    });
+  });
+}
+
+test('mostra nova tentativa para erro e omite a prévia após recusa da seção Tarefas', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  let resposta: Leitura<RegistroTarefaCuidado[]> = { estado: 'erro' };
+  const { consultas } = await preparar(page, preenchido, 'profissional', {
+    tarefas: () => resposta,
+  });
+  const tarefas = page.locator('[data-bloco="tarefas"]');
+  await tarefas.scrollIntoViewIfNeeded();
+  await expect(tarefas.getByRole('alert')).toContainText('Este bloco não foi carregado.');
+  await expect(tarefas.getByText(/Nenhuma tarefa/)).toHaveCount(0);
+  resposta = lido(tarefasAbertas);
+  await tarefas.getByRole('button', { name: 'Tentar novamente' }).click();
+  await expect(tarefas.getByText(tarefaProxima.tarefa.descricao)).toBeVisible();
+
+  resposta = { estado: 'sem_permissao' };
+  const caminho = `/api/pacientes/${preenchido.id}/tarefas`;
+  const pedidosAntes = consultas.filter((pedido) => pedido === caminho).length;
+  await page.evaluate((hash) => {
+    window.location.hash = hash;
+  }, `#paciente/${preenchido.id}/tarefas`);
+  await expect(page.getByText(/Esta área não está liberada para o seu acesso/)).toBeVisible();
+  expect(consultas.filter((pedido) => pedido === caminho)).toHaveLength(pedidosAntes + 1);
+  await expect(page.getByRole('heading', { name: tarefaProxima.tarefa.descricao })).toHaveCount(0);
+  await page.getByRole('tab', { name: 'Visão do caso' }).click();
+  await expect(page.getByRole('heading', { name: 'Pendências e próxima revisão' })).toBeVisible();
+  await expect(tarefas).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Ver tarefas' })).toHaveCount(0);
+});
 
 for (const bff of [false, true]) {
   test(`usa um Plano por leitura e revalida a prévia com BFF ${bff ? 'ligado' : 'desligado'}`, async ({
@@ -440,8 +607,10 @@ for (const bff of [false, true]) {
     expect(pedidosPlano()).toBe(bff ? 0 : 1);
 
     const voltarAVisao = async () => {
-      await page.getByRole('tab', { name: 'Diário', exact: true }).click();
-      await page.getByRole('tab', { name: 'Visão do caso' }).click();
+      await abrirAbaDaFicha(page, 'diario');
+      await expect(page).toHaveURL(/\/diario$/);
+      await abrirAbaDaFicha(page, 'visao');
+      await expect(page).toHaveURL(/\/visao$/);
     };
     respostaPlano = { estado: 'erro' };
     await voltarAVisao();
