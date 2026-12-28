@@ -1,7 +1,17 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { configurarDependenciasEdge } from '../../supabase/functions/_shared/edge/dependencias-edge.ts';
-import { iniciarStubIntegracoes } from '../local/stub-integracoes.ts';
+import { iniciarStubIntegracoes, type OpcoesStub } from '../local/stub-integracoes.ts';
+import { chaveDespacho, prepararCronLocal } from './agenda-espelho-cron-local.ts';
+import { iniciarStubEspelho } from './agenda-espelho-stub-local.ts';
+import {
+  conferirTitularAntesDeIsolar,
+  lerExclusao,
+  observarDiario,
+  provarDespacho,
+  trocarConcessaoTitular,
+} from './agenda-piloto-espelho.ts';
 import { abrirListaNaFixture } from './agenda-importacao-revalidacao.ts';
 import { assinarCaminhoLocal } from './assinatura-local.ts';
 import { criarSessaoFicticia } from './sessao-ficticia.ts';
@@ -17,13 +27,22 @@ const edge = env('FFCM_PROVA_EDGE_BASE');
 const projeto = env('FFCM_PILHA_PROJETO');
 const slot = Number(env('FFCM_PILHA_SLOT'));
 const modo = process.argv[2];
-assert.ok(modo === 'edge' || modo === 'chromium' || modo === 'm2');
+const comEspelho = modo === 'm2-espelho';
+const manutencao = modo === 'm2' || comEspelho;
+assert.ok(modo === 'edge' || modo === 'chromium' || manutencao);
 for (const url of [supabaseUrl, edge]) assert.match(url, /^http:\/\/127\.0\.0\.1:554\d{2}$/);
 assert.match(projeto, /^ffcmapp(?:-[a-z0-9]+)*$/);
 const porta = Number(new URL(supabaseUrl).port);
 assert.ok(Number.isInteger(slot) && slot >= 1 && slot <= 4);
 assert.equal(porta, 55421 + (slot - 1) * 20);
 assert.equal(edge, `http://127.0.0.1:${porta + 5}`);
+if (manutencao) {
+  assert.equal(slot, 3);
+  assert.match(projeto, /^ffcmapp-(?:[a-z0-9]+-)+s3$/);
+  assert.equal(env('FFCM_INTEGRACOES_REAIS_LOCAL'), '0');
+  assert.equal(env('FFCM_PILHA_SUPAVISOR'), '1');
+  assert.ok(!process.env.FFCM_AGENDA_IMPORTACAO_HOSPEDADA);
+}
 const origem = `https://localhost:${porta + 6}`;
 const sql = (input: string) =>
   execFileSync(
@@ -65,7 +84,10 @@ const eventoParaRetirar = { ...evento, id: 'retiradaficticia', summary: 'Retirad
 let incluirRetirada = false;
 let quandoLerTerceiro: (() => Promise<void>) | undefined;
 let proximoSubjectDivergente = false;
-const stub = await iniciarStubIntegracoes({
+const stubEspelho = comEspelho
+  ? await iniciarStubEspelho(porta + 7, (acao, marca) => observarDiario(sql, acao, marca))
+  : undefined;
+const opcoesImportacao: OpcoesStub = {
   // Somente o próximo ID token de importação muda. O dublê usa a chave normal, o nonce do pedido e o mesmo e-mail.
   subjectAgendaImportacao:
     modo === 'chromium'
@@ -105,12 +127,14 @@ const stub = await iniciarStubIntegracoes({
       ],
     };
   },
-});
+};
+const stub = stubEspelho ?? (await iniciarStubIntegracoes(opcoesImportacao));
 const ajustesD8 = {
   FFCM_APP_ORIGIN: origem,
   SUPABASE_URL: supabaseUrl,
-  FFCM_AGENDA_IMPORTACAO_PILOTO:
-    modo === 'm2' ? '' : JSON.stringify({ ativo: true, origem, ref: 'local' }),
+  FFCM_AGENDA_IMPORTACAO_PILOTO: manutencao
+    ? ''
+    : JSON.stringify({ ativo: true, origem, ref: 'local' }),
   FFCM_INTEGRACOES_STUB_URL: stub.url,
   FFCM_INTEGRACOES_REAIS_LOCAL: '0',
   FFCM_VAULT_DB_HOST: '127.0.0.1',
@@ -119,23 +143,32 @@ const ajustesD8 = {
   FFCM_VAULT_DB_CA: '',
 };
 try {
-  if (modo === 'm2') {
-    assert.equal(slot, 3);
-    assert.match(projeto, /^ffcmapp-.*-s3$/);
-    assert.equal(env('FFCM_INTEGRACOES_REAIS_LOCAL'), '0');
-    assert.equal(env('FFCM_PILHA_SUPAVISOR'), '1');
-    assert.ok(!process.env.FFCM_AGENDA_IMPORTACAO_HOSPEDADA);
-  } else
+  if (!manutencao)
     sql(
       "select vault.create_secret('cliente-importacao-ficticio.apps.googleusercontent.com','ffcmapp.integracao.google_importacao_client_id','fixture local fictícia');" +
         "select vault.create_secret('segredo-importacao-ficticio','ffcmapp.integracao.google_importacao_client_secret','fixture local fictícia');",
     );
-  if (modo === 'edge' || modo === 'm2')
+  if (comEspelho) {
+    assert.equal(sql('show transaction_isolation'), 'read committed');
+    assert.equal(
+      sql(`select not exists(select from vault.secrets where name in
+      ('ffcmapp.integracao.google_importacao_client_id','ffcmapp.integracao.google_importacao_client_secret'))`),
+      't',
+    );
+    prepararCronLocal(sql);
+    sql(readFileSync('scripts/paridade-edge/agenda-piloto-titular.sql', 'utf8'));
+    conferirTitularAntesDeIsolar(sql);
+    sql(readFileSync('scripts/e2e-conectado/agenda.sql', 'utf8'));
+    sql(`update identidade.configuracao_sistema set valor='false' where chave in
+      ('ffcm.agenda_google.ativa','ffcm.agenda_google.espelho_ativo');`);
+  }
+  if (modo === 'edge' || manutencao)
     execFileSync(
       'scripts/local/pilha-edge-local.sh',
       [
         'servir',
         'agenda-google',
+        ...(comEspelho ? [`FFCM_AGENDA_ESPELHO_DESPACHO_CHAVE=${chaveDespacho}`] : []),
         ...Object.entries(ajustesD8).map(([nome, valor]) => `${nome}=${valor}`),
       ],
       { stdio: 'ignore' },
@@ -146,7 +179,7 @@ try {
     segredoJwt: env('FFCM_PROVA_JWT_SECRET'),
   };
   sql(`update identidade.sessao set encerrada_em = null where session_id = '${sessao(4)}';`);
-  if (modo !== 'm2')
+  if (!manutencao)
     sql(`insert into identidade.agenda_importacao_inscricao(origem,usuario_id,concessao_id,subject)
     select '${origem}',usuario_id,concessao_id,'google-pessoa-ficticia' from identidade.sessao
     where session_id='${sessao(2)}' and usuario_id='${pessoa(2)}';`);
@@ -202,7 +235,8 @@ try {
 }
 
 async function provarEdge(ambiente: { supabaseUrl: string; anon: string; segredoJwt: string }) {
-  const titular = await criarSessaoFicticia(ambiente, 2);
+  const numeroTitular = comEspelho ? 0 : 2;
+  const titular = await criarSessaoFicticia(ambiente, numeroTitular);
   const outro = await criarSessaoFicticia(ambiente, 4);
   const admin = await criarSessaoFicticia(ambiente, 1);
   const chamar = async (caminho: string, headers: HeadersInit, corpo?: object) => {
@@ -222,19 +256,26 @@ async function provarEdge(ambiente: { supabaseUrl: string; anon: string; segredo
       method: corpo ? 'POST' : 'GET',
       headers: pedido,
       redirect: 'manual',
+      signal: comEspelho ? AbortSignal.timeout(35_000) : undefined,
       body: corpo ? JSON.stringify(corpo) : undefined,
     });
   };
   const cabecalhos = (n: 1 | 2 | 4) => ({
     cookie:
       n === 2 ? titular.cabecalhoCookie : n === 4 ? outro.cabecalhoCookie : admin.cabecalhoCookie,
-    'x-sessao': sessao(n),
+    'x-sessao': sessao(n === 2 ? numeroTitular : n),
   });
   const operar = (dados: object, n: 1 | 2 | 4 = 2) =>
     chamar('/api/agenda/google/importacao', cabecalhos(n), dados);
-  if (modo === 'm2') {
+  if (manutencao) {
     const { provarRecuperacao } = await import('./agenda-importacao-m2.ts');
-    return provarRecuperacao({
+    let xmin = '';
+    const inscricao = await provarRecuperacao({
+      conferirIsolamento: comEspelho
+        ? (id) => {
+            xmin = lerExclusao(sql, id, false);
+          }
+        : undefined,
       sql,
       operar,
       periodo,
@@ -247,6 +288,57 @@ async function provarEdge(ambiente: { supabaseUrl: string; anon: string; segredo
         ),
       chamadas: () => stub.chamadas.length,
     });
+    if (!stubEspelho) return;
+    assert.ok(inscricao && xmin);
+    const verificarTitular = () =>
+      assert.equal(lerExclusao(sql, inscricao, true), xmin, 'fila original de T preservada');
+    verificarTitular();
+    trocarConcessaoTitular(sql);
+    verificarTitular();
+    console.log('AGENDA_PILOTO_EXCLUSAO_APOS_LIMPEZA_OK');
+    const consentir = async () => {
+      const headers = { ...cabecalhos(1), 'x-ffcm-agenda-institucional': '1' };
+      const conectar = '/api/agenda/google/conectar';
+      const status = () => chamar('/api/agenda/google/conexao', headers);
+      assert.equal((await chamar(conectar, headers, {})).status, 503);
+      const desligado = await status();
+      assert.equal(desligado.status, 200);
+      assert.equal((await desligado.json()).conectada, false);
+      sql(
+        "update identidade.configuracao_sistema set valor='true' where chave='ffcm.agenda_google.espelho_ativo';",
+      );
+      assert.equal(
+        (await chamar(conectar, { ...cabecalhos(4), 'x-ffcm-agenda-institucional': '1' }, {}))
+          .status,
+        401,
+      );
+      const inicio = await chamar(conectar, headers, {});
+      assert.equal(inicio.status, 200);
+      const { url } = await inicio.json();
+      assert.equal(new URL(url).origin, stub.url);
+      const autorizacao = await fetch(url, {
+        redirect: 'manual',
+        signal: AbortSignal.timeout(5_000),
+      });
+      assert.equal(autorizacao.status, 302);
+      const retorno = new URL(autorizacao.headers.get('location') ?? '');
+      assert.ok(retorno.origin === origem && retorno.pathname === '/api/agenda/google/callback');
+      const cookieOAuth = inicio.headers.get('set-cookie')?.split(';')[0];
+      assert.ok(cookieOAuth);
+      assert.equal(
+        (
+          await chamar(retorno.pathname + retorno.search, {
+            cookie: `${admin.cabecalhoCookie}; ${cookieOAuth}`,
+          })
+        ).status,
+        303,
+      );
+      const conectado = await status();
+      assert.equal(conectado.status, 200);
+      assert.equal((await conectado.json()).conectada, true);
+    };
+    await provarDespacho({ sql, edge, stub: stubEspelho, ajustesD8, verificarTitular, consentir });
+    return;
   }
   const chamadasAntesAdmin = stub.chamadas.length;
   assert.equal((await operar({ acao: 'listar', ...periodo }, 1)).status, 403);

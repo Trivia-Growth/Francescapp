@@ -2,6 +2,11 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { iniciarStubIntegracoes } from '../local/stub-integracoes.ts';
+import {
+  chaveDespacho,
+  dispararCronLocal,
+  prepararCronLocal,
+} from './agenda-espelho-cron-local.ts';
 import { assinarCaminhoLocal } from './assinatura-local.ts';
 import { criarSessaoFicticia } from './sessao-ficticia.ts';
 import { pessoa, sessao } from './tipos.ts';
@@ -18,7 +23,6 @@ for (const url of [supabaseUrl, edge]) assert.match(url, /^http:\/\/127\.0\.0\.1
 assert.match(projeto, /^ffcmapp(?:-[a-z0-9]+)*$/);
 const porta = Number(new URL(supabaseUrl).port);
 const origem = `https://localhost:${String(porta + 6)}`;
-const chaveDespacho = 'chave-ficticia-espelho-cron-integrado-2026';
 const banco = `supabase_db_${projeto}`;
 const sql = (input: string) =>
   execFileSync(
@@ -55,17 +59,7 @@ try {
   sql(
     "update identidade.configuracao_sistema set valor='false' where chave='ffcm.agenda_google.ativa';",
   );
-  assert.equal(
-    sql(
-      "select count(*) from cron.job where jobname='ffcm-agenda-google-espelho' and command='select operacao.agenda_espelho_disparar()' and active;",
-    ),
-    '1',
-  );
-  sql(
-    "select cron.unschedule('ffcm-agenda-google-espelho');" +
-      "select vault.create_secret('https://agenda-ficticia.example.test/functions/v1/agenda-google/espelho-envio','ffcmapp.agenda_espelho.despacho_url','fixture local fictícia');" +
-      "select vault.create_secret('chave-ficticia-espelho-cron-integrado-2026','ffcmapp.agenda_espelho.despacho_chave','fixture local fictícia');",
-  );
+  prepararCronLocal(sql);
   execFileSync(
     'scripts/local/pilha-edge-local.sh',
     [
@@ -183,29 +177,10 @@ try {
   assert.equal((await finalizar(await iniciar())).status, 303, 'consentimento integrado');
   assert.equal((await (await status()).json()).conectada, true);
 
-  // A transação prova a entrega gerada pelo pg_net e a desfaz antes de fazer commit no PostgreSQL.
-  // A ponte local repassa método, headers e corpo ao runtime Deno, sem resolver o hostname fictício.
-  const disparar = async () => {
-    const preparado = JSON.parse(
-      sql(
-        'begin; select operacao.agenda_espelho_disparar(); ' +
-          "select json_build_object('method',q.method,'url',q.url,'headers',q.headers,'body',convert_from(q.body,'UTF8')) " +
-          'from net.http_request_queue q where q.id=(select requisicao from operacao.agenda_espelho_despacho); rollback;',
-      ),
-    ) as { method: string; url: string; headers: Record<string, string>; body: string };
-    assert.equal(
-      preparado.url,
-      'https://agenda-ficticia.example.test/functions/v1/agenda-google/espelho-envio',
-    );
-    return await fetch(edge + new URL(preparado.url).pathname, {
-      method: preparado.method,
-      headers: preparado.headers,
-      body: preparado.body,
-    });
-  };
+  const disparar = () => dispararCronLocal(sql, edge);
   const revogar = `update public.usuario set ativo=false where id='${pessoa(2)}';`;
   sql(revogar);
-  assert.equal((await disparar()).status, 200);
+  assert.equal((await disparar())?.status, 200);
   const resultado = await (await status()).json();
   assert.equal(resultado.despacho, 'ok');
   assert.equal(resultado.pendentes, 0);
@@ -213,7 +188,7 @@ try {
   sql(
     `update public.usuario set ativo=true where id='${pessoa(2)}';${revogar}select vault.update_secret(id,'refresh-ficticio-invalido',name,description,null) from vault.secrets where name='ffcmapp.agenda_espelho.refresh';`,
   );
-  assert.equal((await disparar()).status, 503);
+  assert.equal((await disparar())?.status, 503);
   const falha = await (await status()).json();
   assert.equal(falha.despacho, 'refresh_falhou');
   assert.equal(falha.pendentes, 1);

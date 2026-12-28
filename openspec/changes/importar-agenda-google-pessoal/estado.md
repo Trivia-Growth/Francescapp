@@ -2,6 +2,22 @@
 
 ## Retomada pelo item 62
 
+### 28/12/2026 — runner da exclusão após M2 e do despacho preparado localmente
+
+Sobre `83fd0a14`, modo `m2-espelho` com fixture dedicada (T, pessoa 0) e releitura do trio e do `xmin` em conexões independentes. Inscrição e isolamento no mesmo commit, baixa auditada em outro, limpeza privada do titular e da conta fictícia de C0 (pessoa 4), troca da concessão e retomada com fila de T intacta. C+ (pessoa 2) usa o vínculo fictício existente, calendário e ACL verificáveis no dublê. C0 deve descansar, C− (pessoa 5) fica inelegível. A ponte lê o pedido do cron, reverte a fila pg_net antes do envio e encaminha à Edge local. O dublê exige intenção iniciada de C+ já visível e fila ainda travada durante a mutação. O segundo disparo retira apenas a ACL de C+, depois de revogar seu acesso fictício. O modo M2 segue disponível.
+
+Checagens locais entre 10h11 e 10h15 BRT em Node 22.23.5. Passaram os dois focais inertes da ponte cron, tipos e Biome focais, sintaxe shell, OpenSpec estrito e diff-check. As guardas recusaram a execução sem pilha (75) e alvo fora de loopback (77). `pnpm run verificar:rapido` saiu 1, com lint, typecheck e 358 migrations aprovados. O verificador de ambiente apontou `FFCM_AGENDA_IMPORTACAO_HOSPEDADA` e `FFCM_INTEGRACOES_SIMULADAS` ausentes do catálogo e do exemplo, já referenciadas no commit-base. Configuração fora deste recorte. Seletor estático indica as duas suítes da Agenda. As migrations, referência, provas SQL e seletores de banco são idênticos a `83fd0a14`. Reaproveitar recibos desse conjunto se disponíveis, com saída 0, 2/2, 100 migrations e 51 provas na base automática, 14 marcas da importação no seletor (13 na base sem OID) e sete do espelho em ambos. Nenhum recibo desse conjunto foi conferido nesta rodada.
+
+Próximo passo é revisão independente e janela de 8–12 minutos pelo coordenador, após duas amostras de capacidade e conferência de slot 3 livre, trava, contêineres e zero sockets em 55461–55480. Usar Node 22.23.5, Deno 2.9.8 com adaptador `DENO` offline (`--cached-only --frozen` no `run`) e egress bloqueado onde disponível. Se o slot ou fixture recusarem, registrar a saída e interromper. O runner exige lote Plano descartável do worktree, rótulo do contêiner na migração e API/banco/Supavisor/Edge/dublê do slot (55461/55462/55465/55466/55468).
+
+```sh
+FFCM_PILHA_SLOT=3 FFCM_PILHA_SUPAVISOR=1 FFCM_INTEGRACOES_REAIS_LOCAL=0 \
+  scripts/local/guarda-local.sh pnpm run pilha rodar plano -- \
+  scripts/paridade-edge/agenda-importacao-integrada.sh m2-espelho
+```
+
+Exigir saída zero com as quatro marcas M2 (`AGENDA_M2_OFERTA_FECHADA_OK`, `AGENDA_M2_REVOGACAO_AUDITADA_OK`, `AGENDA_M2_POOLS_E_RPCS_OK`, `AGENDA_M2_MANUTENCAO_PRIVADA_SEM_REFRESH_OK`) e `AGENDA_PILOTO_EXCLUSAO_APOS_LIMPEZA_OK` e `AGENDA_PILOTO_DESPACHO_POOLS_OK`. Registrar SHA, horários, projeto/slot, migrations, isolamento e papéis, contagens e estados por pseudônimo, além da baixa do projeto próprio, sockets, trava e temporários. A execução conectada permanece pendente, inclusive confirmação da fixture e instrumentação de diário/fila. A ponte deixa pendente a entrega assíncrona pg_net. Google real, fonte transacional hospedada, filiações/renovação física dos pools remotos, snapshots antigos e mudanças de Auth/domínio posteriores à leitura seguem fora da evidência. Ofertas privadas fechadas e 1.12.2/1.13 abertas.
+
 ### 27/12/2026 — 1.12.2 em reconferência após revisao-agenda-exclusao
 
 Sobre 1f5b7672, só prova SQL, exigências do runner de importação e OpenSpec. A preparação da fila tem commit independente. A espera atribuída ao despacho depende agora de proximo sob executor. A matriz exige as duas ordens do diário, releitura externa após isolamento e baixa em commits distintos e outra concessão vigente antes da marca de durabilidade. Produto, migration 20261223210000, Drive e M2 preservados.
