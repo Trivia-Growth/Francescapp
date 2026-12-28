@@ -2,6 +2,12 @@
 
 ## Retomada pelo item 62
 
+### 28/12/2026 — adaptador de reentrega local preparado para revisão
+
+O adaptador em `scripts/paridade-edge/agenda-reentrega.sh` fixa o artefato em `b616c64cffa241000b71075279ca44674a5eb080` e confere o TAR contra o manifesto e a árvore do candidato. A prova usa um clone, migrations aplicadas e anotadas uma vez, dois processos filhos Deno, callback a frio, intervalo com conexão recusada no mesmo endereço, comparação de snapshots e sondas no cliente D8 sentinela e num novo. Após as comparações, exige retirada e desconexão próprias e comprova a devolução. O retorno legítimo legado fica coberto pelo focal do candidato, pois a flag legada fica fechada neste ensaio.
+
+Na janela futura, com o pacote privado do roteiro já produzido, usar `scripts/paridade-edge/agenda-reentrega.sh executar "$diretorio_recibo_agenda"` no checkout limpo do adaptador. O lançador já reserva o slot 3 e chama `pilha rodar plano` uma vez. O digest pertence ao candidato fixado acima, e o SHA do adaptador acompanha o recibo. A janela estimada continua em 10–12 minutos. Os seis unitários passaram, assim como Biome, a checagem de tipos focal, a sintaxe dos wrappers, o Deno em cache congelado e a validação OpenSpec estrita. Revisão independente e ensaio conectado pendentes. Reentrega no provedor hospedado, Auth remoto e entrega assíncrona `pg_net` ficam fora do ensaio.
+
 ### 28/12/2026 — classificação do callback antes das dependências
 
 Sobre `68a8000c`, um callback com marcador pessoal ou sem finalidade inequívoca é recusado sem construir dependências. A seleção de outra finalidade exige método, state único e cookie correspondente bem formado. A autenticação criptográfica do cookie continua no handler da finalidade selecionada. O controle de compatibilidade usa assinatura legada, cookies simultâneos e um único state válido. As regressões também cobrem marcador sem cookie, cookie malformado, mistura e alvo incompatível.

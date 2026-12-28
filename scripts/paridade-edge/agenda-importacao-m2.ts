@@ -70,7 +70,11 @@ export async function conferirFonteAntesDaBaixa(
 }
 
 // Apenas estado anterior fictício. Nenhum aceite ou consentimento hospedado.
-async function preparar({ sql, ajustesD8, conferirIsolamento }: Prova) {
+async function preparar({
+  sql,
+  ajustesD8,
+  conferirIsolamento,
+}: Pick<Prova, 'sql' | 'ajustesD8' | 'conferirIsolamento'>) {
   const n = conferirIsolamento ? 0 : 2;
   const u = pessoa(n);
   const { pool, referencias, keyIdAtestado } = configurarDependenciasEdge({
@@ -335,3 +339,5 @@ export async function provarRecuperacao(prova: Prova) {
   console.log('AGENDA_M2_MANUTENCAO_PRIVADA_SEM_REFRESH_OK');
   return trio?.inscricaoId;
 }
+
+export { preparar as prepararFixtureM2, revogar as revogarFixtureM2, id as itemFixtureM2 };
