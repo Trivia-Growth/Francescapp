@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import userEvent from '@testing-library/user-event';
 import { createElement, createRef, useLayoutEffect, useState } from 'react';
-import { fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 import { secaoInicialDaFicha, TelaFicha } from './ficha.js';
 import type { Ficha } from './ficha-paciente.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -514,6 +514,58 @@ it('traz a aba atual para a área visível da faixa de abas ao abrir e ao trocar
     expect(rolar).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' });
   } finally {
     Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
+  }
+});
+
+it('devolve o foco a Mais se a aba focada for recolhida ao reduzir a largura', async () => {
+  let largura = 450;
+  const observadores: Array<() => void> = [];
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(atualizar: () => void) {
+        observadores.push(atualizar);
+      }
+      observe() {}
+      disconnect() {}
+    },
+  );
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => largura);
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    if (this.parentElement?.classList.contains('ficha-equipe-medidas')) {
+      const indice = [...this.parentElement.children].indexOf(this);
+      return new DOMRect(indice * 100, 0, 100, 44);
+    }
+    return new DOMRect();
+  });
+  try {
+    const { ficha, aoSelecionar } = abrir(
+      ['visao', 'diario', 'tarefas', 'rede'].map((id) => secao(id).definicao),
+      { primarias: ['visao', 'diario', 'tarefas'], secaoInicial: 'tarefas' },
+    );
+    aba('tarefas').focus();
+    expect(document.activeElement).toBe(aba('tarefas'));
+    largura = 310;
+    expect(raiz.querySelector('.ficha-equipe-navegacao')?.clientWidth).toBe(310);
+    expect(
+      raiz.querySelector('.ficha-equipe-medidas > :nth-child(3)')?.getBoundingClientRect().right,
+    ).toBe(300);
+    expect(observadores).not.toHaveLength(0);
+    await act(async () => {
+      for (const redimensionar of observadores) redimensionar();
+    });
+
+    const mais = document.querySelector('#ficha-mais-secoes');
+    expect(mais?.contains(aba('tarefas'))).toBe(true);
+    expect(document.activeElement?.tagName).toBe('SUMMARY');
+    expect(document.activeElement?.closest('details')?.id).toBe('ficha-mais-secoes');
+    expect(mais?.hasAttribute('open')).toBe(false);
+    expect(ficha.secaoAtual()).toBe('tarefas');
+    expect(aoSelecionar).toHaveBeenCalledExactlyOnceWith('tarefas');
+  } finally {
+    vi.unstubAllGlobals();
   }
 });
 

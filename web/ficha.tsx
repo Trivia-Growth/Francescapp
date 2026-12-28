@@ -126,6 +126,7 @@ export function TelaFicha({
   const painel = useRef<HTMLDivElement>(null);
   const navegacao = useRef<HTMLDivElement>(null);
   const medidas = useRef<HTMLDivElement>(null);
+  const focoAoRecolher = useRef<Element | null>(null);
   const seletorConfiguracao = useRef<HTMLButtonElement>(null);
   const mais = useRef<HTMLDetailsElement>(null);
   const botoes = useRef(new Map<string, HTMLButtonElement>()).current;
@@ -175,9 +176,13 @@ export function TelaFicha({
       const largura =
         faixa.clientWidth - (precisaDeMais ? botaoMais.getBoundingClientRect().width + gap : 0);
       const primeiraSemEspaco = finais.findIndex((fim) => fim > largura);
-      definirLimiteAbas(
-        primeiraSemEspaco < 0 ? Number.POSITIVE_INFINITY : Math.max(1, primeiraSemEspaco),
-      );
+      const limite =
+        primeiraSemEspaco < 0 ? Number.POSITIVE_INFINITY : Math.max(1, primeiraSemEspaco);
+      const foco = document.activeElement;
+      if (foco && Array.from(faixa.querySelectorAll('[role="tab"]')).indexOf(foco) >= limite) {
+        focoAoRecolher.current = foco;
+      }
+      definirLimiteAbas(limite);
     };
     atualizar();
     const observar = new ResizeObserver(atualizar);
@@ -185,6 +190,14 @@ export function TelaFicha({
     observar.observe(regua);
     return () => observar.disconnect();
   }, [equipe]);
+
+  useLayoutEffect(() => {
+    const foco = focoAoRecolher.current;
+    focoAoRecolher.current = null;
+    if (foco && !foco.isConnected && document.activeElement === document.body) {
+      mais.current?.querySelector('summary')?.focus({ preventScroll: true });
+    }
+  });
 
   const atalhosEquipe = (Object.keys(acoesCabecalho) as (keyof typeof acoesCabecalho)[]).filter(
     (acao) => {
@@ -647,6 +660,7 @@ export function TelaFicha({
       </header>
       {estruturaPortal ? <div ref={avisosPortal} data-portal-avisos /> : null}
       <div
+        ref={navegacao}
         className={noGuia ? 'hidden' : equipe ? 'ficha-equipe-navegacao' : undefined}
         data-portal-indice={estruturaPortal || undefined}
       >

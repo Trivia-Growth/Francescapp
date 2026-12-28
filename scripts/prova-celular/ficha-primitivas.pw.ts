@@ -35,6 +35,56 @@ test.afterAll(async () => {
 const caso = PACIENTE_IDS[0];
 const detalhe = `/api/pacientes/${caso}`;
 
+// Respostas de leitura dos módulos reais. Rotas novas ou esquecidas continuam a receber 404.
+const paginaVazia = { itens: [], proximo_cursor: null };
+const leiturasDaFicha = new Map<string, unknown>([
+  ['/api/diario/disponibilidade', { disponivel: true, areas: ['Acompanhamento'], modelos: [] }],
+  ['/api/documentos/disponibilidade', { disponivel: true, categorias: ['Laudo'] }],
+  ['/api/anamnese/historico/disponibilidade', { disponivel: false, roteiro: [] }],
+  ['/api/vinculo-familia', { itens: [] }],
+  [
+    `/api/complexidade-caso/${caso}`,
+    {
+      versao: 1,
+      nivel: 'moderada',
+      justificativa: 'Classificação fictícia.',
+      registrada_em: '2026-12-01T12:00:00Z',
+      editavel: true,
+    },
+  ],
+  [
+    `/api/relatorios-mensais/${caso}`,
+    {
+      pode_gerar: true,
+      competencia_atual: '2026-12-01',
+      relatorios: [],
+    },
+  ],
+  [`${detalhe}/linha-tempo`, { ...paginaVazia, paciente_id: caso, papel: 'colaborador' }],
+  [`${detalhe}/diario`, []],
+  [`${detalhe}/saude`, { versao: 1, registros: [] }],
+  [`${detalhe}/plano-crise`, null],
+  [`${detalhe}/orientacoes`, []],
+  [`${detalhe}/encaminhamentos`, []],
+  [`${detalhe}/contexto-cuidado`, { versao: 1, conteudo: [] }],
+  [`${detalhe}/rede-cuidado`, { versao: 1, conteudo: [] }],
+  [`${detalhe}/circulo`, paginaVazia],
+  [`${detalhe}/ficha-plantao/pendencias`, { pendencias: [] }],
+  [`${detalhe}/tarefas/disponibilidade`, { escrita_disponivel: false }],
+  [
+    `${detalhe}/turnos/escala`,
+    { ...paginaVazia, pode_gerir: false, profissionais: [], identidades: [] },
+  ],
+  [`${detalhe}/turnos/atual`, null],
+  [`${detalhe}/turnos/ultimo`, null],
+  [`${detalhe}/execucao-turno/catalogo`, []],
+  [`${detalhe}/execucao-turno/consentimento`, null],
+  [`${detalhe}/execucao-turno`, paginaVazia],
+  [`${detalhe}/alteracoes-familia`, { itens: [] }],
+  [`${detalhe}/contatos-familia/alteracoes`, { itens: [] }],
+  [`${detalhe}/exportacoes`, { paciente_id: caso, exportacoes: [] }],
+]);
+
 async function preparar(pagina: Page, perfil: 'profissional' | 'familia' | 'administrador') {
   const modo = perfil === 'familia' ? 'familiar' : 'tecnica';
   await pagina.addInitScript(
@@ -63,6 +113,20 @@ async function preparar(pagina: Page, perfil: 'profissional' | 'familia' | 'admi
             perfil === 'administrador' ? ['administrar_cadastro', 'administrar_concessoes'] : [],
         }),
       });
+    if (url.pathname === detalhe && perfil === 'administrador') {
+      const { id, nome, nome_preferencia, versao } = pacientes.itens[0];
+      return rota.fulfill({
+        json: envelope({
+          id,
+          nome,
+          nome_preferencia,
+          versao,
+          data_nascimento: null,
+          contatos: [],
+          acompanhamento: [],
+        }),
+      });
+    }
     if (url.pathname === detalhe || url.pathname === `/api/familiar/pacientes/${caso}`)
       return rota.fulfill({
         json: envelope({ ...pacientes.itens[0], data_nascimento: null, contatos: [] }),
@@ -96,6 +160,8 @@ async function preparar(pagina: Page, perfil: 'profissional' | 'familia' | 'admi
     if (url.pathname === `${detalhe}/documentos`)
       return rota.fulfill({ json: envelope({ documentos: [] }) });
     if (url.pathname === `${detalhe}/anamnese`) return rota.fulfill({ json: envelope(null) });
+    if (rota.request().method() === 'GET' && leiturasDaFicha.has(url.pathname))
+      return rota.fulfill({ json: envelope(leiturasDaFicha.get(url.pathname)) });
     const resposta = responder(url.href);
     return resposta
       ? rota.fulfill({ json: resposta })
@@ -164,6 +230,45 @@ test('moldura da ficha exibe as seções completas a 320 px e mantém a navegaç
   await expect(linha).toBeFocused();
 });
 
+const marcadoresDeConteudo: Readonly<Record<string, string | RegExp>> = {
+  visao: 'Frequência a combinar',
+  anamnese: 'Anamnese de coordenação',
+  diario: 'Ainda não há registros no diário deste caso.',
+  plano: 'Nenhum objetivo nesta página.',
+  pendencias: 'Nenhuma pendência neste caso.',
+  tarefas: 'Nenhuma tarefa neste caso.',
+  documentos: 'Nenhum documento anexado a este caso ainda.',
+  'linha-tempo': 'Nada registrado neste caso ainda.',
+  saude: 'Nenhum registro de saúde. Adicione o primeiro abaixo.',
+  crise: 'Nenhum plano de crise registrado ainda.',
+  encaminhamentos: 'Encaminhamentos',
+  orientacoes: 'Nenhuma orientação registrada.',
+  contexto: 'Nenhum elemento registrado ainda.',
+  rede: 'Nenhuma pessoa registrada ainda.',
+  'escala-turnos': 'Nenhum turno previsto registrado neste caso.',
+  'meu-turno': 'Você não tem turno aberto neste caso.',
+  cadastro: 'Confira o cadastro para começar a editar.',
+  equipe: 'Vínculos consultados.',
+  'acesso-familia': 'Nenhuma conta da família acompanha este caso ainda.',
+  'gestao-caso': 'Nível atual: Moderada',
+  'execucao-cuidado': /^Catálogo consultado\./,
+  'relatorio-mensal': /^Ainda não há relatório de /,
+  exportacao: 'Nenhuma exportação registrada neste caso.',
+};
+
+async function conferirConteudo(painel: Locator, secao: string) {
+  const texto = marcadoresDeConteudo[secao];
+  if (!texto) throw new Error(`A seção ${secao} precisa de um marcador de conteúdo pronto.`);
+  const conteudo = painel.locator(`[data-secao="${secao}"]`);
+  await expect(
+    conteudo.getByText(texto, { exact: typeof texto === 'string' }).first(),
+  ).toBeVisible();
+  await expect(conteudo).not.toHaveAttribute('aria-busy', 'true');
+  await expect(
+    conteudo.getByText('Não foi possível abrir esta seção.', { exact: true }),
+  ).toHaveCount(0);
+}
+
 // Regressão de 40d579ad, agora partindo de Tarefas. Na base o destino é direto;
 // na v2 há um disclosure. As asserções são as mesmas para as duas versões.
 test.describe('Atalho de Tarefas no WebKit', () => {
@@ -175,7 +280,7 @@ test.describe('Atalho de Tarefas no WebKit', () => {
       await preparar(page, 'profissional');
       await page.goto(`${origem}/#paciente/${caso}/tarefas`);
       const painel = page.locator('#ficha-painel');
-      await expect(painel.locator('[data-secao]')).toHaveAttribute('data-secao', 'tarefas');
+      await conferirConteudo(painel, 'tarefas');
       const mais = page.locator('#ficha-mais-secoes');
       const ativar = (alvo: Locator) => (largura === 390 ? alvo.tap() : alvo.click());
       await ativar(mais.locator(':scope > summary'));
@@ -187,7 +292,7 @@ test.describe('Atalho de Tarefas no WebKit', () => {
       await ativar(rede);
 
       await expect(page).toHaveURL(/\/rede$/);
-      await expect(painel.locator('[data-secao]')).toHaveAttribute('data-secao', 'rede');
+      await conferirConteudo(painel, 'rede');
       await expect(mais).not.toHaveAttribute('open');
       await expect(painel).toHaveAccessibleName('Rede de cuidado');
       await expect(painel).toBeFocused();
@@ -240,7 +345,7 @@ for (const largura of [390, 1440]) {
           : ([...destinosComuns, ['meu-turno', 'Meu turno']] as const);
       const conferir = async (id: string, rotulo: string) => {
         await expect(page).toHaveURL((url) => url.hash === `${caminho}/${id}`);
-        await expect(painel.locator('[data-secao]')).toHaveAttribute('data-secao', id);
+        await conferirConteudo(painel, id);
         await expect(painel).toHaveAccessibleName(rotulo);
         await expect(mais).not.toHaveAttribute('open');
         await expect(aba(id)).toHaveCount(1);
@@ -321,6 +426,30 @@ for (const largura of [390, 1440]) {
     });
   }
 }
+
+test('redimensionar de 1440 para 390 devolve a Mais o foco da aba recolhida', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 844 });
+  await preparar(page, 'profissional');
+  await page.goto(`${origem}/#paciente/${caso}/tarefas`);
+  const painel = page.locator('#ficha-painel');
+  await conferirConteudo(painel, 'tarefas');
+  const mais = page.locator('#ficha-mais-secoes');
+  const resumo = mais.locator(':scope > summary');
+  const tarefas = page.getByRole('tab', { name: 'Tarefas', exact: true });
+  await tarefas.focus();
+  await expect(tarefas).toBeFocused();
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  await expect(mais.locator('#ficha-mais-abas #ficha-aba-tarefas')).toHaveCount(1);
+  await expect(resumo).toBeFocused();
+  await expect(mais).not.toHaveAttribute('open');
+  await expect(page).toHaveURL(/\/tarefas$/);
+  await resumo.press('Enter');
+  await mais.getByRole('button', { name: 'Seções da ficha', exact: true }).press('Enter');
+  await mais.getByRole('button', { name: 'Tarefas', exact: true }).press('Enter');
+  await expect(painel).toBeFocused();
+  await conferirConteudo(painel, 'tarefas');
+});
 
 for (const largura of [320, 390, 768, 820, 1024, 1440]) {
   test(`Mais abre Rede de cuidado por teclado a ${largura} px`, async ({ page }) => {
