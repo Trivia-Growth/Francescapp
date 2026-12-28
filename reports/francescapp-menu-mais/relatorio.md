@@ -88,3 +88,36 @@ Após liberar uma única vaga, o mesmo roteiro local `/tmp/ffcm-menu-mais-174-pr
 Biome e `git diff --check` passaram. Os 66 focais da ficha e Execução passaram sob o semáforo. A coleta estática do Playwright encontrou 33 casos nos dois arquivos, 19 da ficha e 14 da Visão.
 
 A revisão de isolamento retirou o timeout do invólucro da etapa. A matriz aguarda os prazos próprios de navegação, ações e asserções e fecha a página no `finally`, antes de criar a seguinte. O controle com falha fictícia abre “Mais”, injeta um erro e exige que a página anterior esteja fechada, que a próxima abra no mesmo hash com o menu recolhido, que Rede abra corretamente e que o erro inicial permaneça no agregado. O roteiro exige o filtro da Visão e inclui esse controle ao executar o candidato nos dois navegadores, sob a mesma admissão da comparação com a base. A cópia preparada em `/tmp/ffcm-174-webkit.wReqCa` foi preservada.
+
+## Resultado da janela da matriz isolada
+
+A composição testada foi `76499caffb3e3c580cac9780c9605be4fa3b6ac2`. O slot 3 foi reservado uma vez, com um trabalhador, Vite local e dados fictícios. A janela executou base, Chromium, WebKit, Visão e controle de isolamento, sem retry.
+
+```sh
+exec 8>>"${XDG_RUNTIME_DIR:-/tmp}/ffcm-testes-3.lock"
+flock -n 8
+. scripts/local/memoria-local.sh
+memoria_ok
+FFCM_174_WEBKIT_ISOLADO=/tmp/ffcm-174-webkit.wReqCa \
+  FFCM_TRAVA_DETIDA_TESTES=1 FFCM_TESTES_SLOT=3 \
+  scripts/local/com-trava.sh testes bash /tmp/ffcm-menu-mais-174-provar.4hNaHh.sh \
+  76499caffb3e3c580cac9780c9605be4fa3b6ac2 \
+  'mantém a ficha administrativa sem os trechos da Anamnese recusada|aproxima o primeiro prazo das pendências e permite ir e voltar'
+```
+
+### Gestos naturais
+
+A abertura de Rede a partir de Tarefas passou por clique a 1440 e toque a 390 na base WebKit e no candidato em Chromium e WebKit. Na base, nestes gestos o foco do resumo foi ao botão de Rede antes do clique e permaneceu dentro de “Mais”. O fechamento prematuro não se reproduziu naturalmente neste host.
+
+### Controle causal com transferência de foco durante o clique
+
+Na base WebKit, o foco caiu no painel de Tarefas, “Mais” fechou antes de soltar o botão do mouse, Rede não recebeu clique confiável e o hash continuou em Tarefas. No candidato, nos dois motores, o ancestral dentro de “Mais” recebeu o foco, o menu ficou aberto durante o gesto, Rede recebeu o clique confiável e o hash passou a Rede. O painel correto abriu, recebeu foco e o menu fechou após a escolha. O estado registrado nos três anexos `foco-e-clique-em-rede` distingue essa prova causal do teste de gesto natural.
+
+### Matriz e Visão
+
+Cada navegador aprovou 13 de 17 casos do candidato. Passaram o controle de isolamento com falha injetada, os dois gestos naturais, o controle causal, o retorno de foco ao redimensionar, os dois cenários por teclado, a recusa de Cadastro para família e os cinco casos da Visão. As quatro matrizes de cada navegador correram até o fim e agregaram os erros abaixo. Pendências passou.
+
+- **Orientações, nos dois perfis e nas duas larguras.** A seção aberta mostrou “Nenhuma orientação registrada nesta prévia.”, mas a expectativa pedia “Nenhuma orientação registrada.”.
+- **Sete endereços restritos do profissional, nas duas larguras.** Com Tarefas já aberta, o app preservou essa seção e restaurou seu hash ao recusar o destino. A asserção esperava a Visão, que corresponde à abertura inicial por endereço. A comparação parou no hash de cada recusa antes das asserções seguintes.
+
+O resultado do launcher foi 1 pelas matrizes. JSONs, logs de foco, anexos e traces estão em `test-results/menu-mais-174.GFRCpB/`. A cópia isolada `/tmp/ffcm-174-webkit.wReqCa` foi removida após o encerramento do runner.
