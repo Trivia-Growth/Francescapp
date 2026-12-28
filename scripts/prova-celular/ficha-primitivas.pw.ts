@@ -16,7 +16,8 @@ test.use({
   reducedMotion: 'reduce',
 });
 
-test.beforeAll(async () => {
+test.beforeAll('aquece o Vite com a Carteira e a ficha', async ({ browser }) => {
+  test.setTimeout(180_000);
   servidor = await createServer({
     root: resolve('web'),
     configFile: resolve('web/vite.config.ts'),
@@ -26,6 +27,19 @@ test.beforeAll(async () => {
   const endereco = servidor.httpServer?.address();
   if (!endereco || typeof endereco === 'string') throw new Error('Vite sem porta local.');
   origem = `http://127.0.0.1:${endereco.port}`;
+
+  // A primeira carga compila dependências do Vite e os módulos sob demanda da ficha.
+  const aquecimento = await browser.newPage({ serviceWorkers: 'block' });
+  try {
+    await preparar(aquecimento, 'profissional');
+    await aquecimento.goto(`${origem}/#carteira`, { timeout: 90_000 });
+    await aquecimento.locator(`[data-paciente-id="${caso}"]`).click({ timeout: 45_000 });
+    await expect(aquecimento.locator('#ficha-painel [data-secao="visao"]')).toBeVisible({
+      timeout: 30_000,
+    });
+  } finally {
+    await aquecimento.close();
+  }
 });
 
 test.afterAll(async () => {
@@ -178,8 +192,9 @@ async function preparar(pagina: Page, perfil: 'profissional' | 'familia' | 'admi
 test('moldura da ficha exibe as seções completas a 320 px e mantém a navegação por teclado', async ({
   page,
 }) => {
+  test.setTimeout(120_000);
   await preparar(page, 'profissional');
-  await page.goto(`${origem}/#carteira`);
+  await page.goto(`${origem}/#carteira`, { timeout: 90_000 });
   const linha = page.locator(`[data-paciente-id="${caso}"]`);
   await linha.click();
 
