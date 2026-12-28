@@ -116,8 +116,13 @@
   }
 
   .visao-caso-contexto {
+    display: flex;
+    flex-wrap: wrap;
     align-items: start;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  }
+
+  .visao-caso-contexto > * {
+    flex: 1 1 18rem;
   }
 
   .visao-caso-conteudo[data-duas-colunas="true"] {
@@ -142,11 +147,6 @@
 }
 
 @container (min-width: 64rem) {
-  .visao-caso-contexto {
-    display: flex;
-    flex-wrap: wrap;
-  }
-
   .visao-caso-contexto > .visao-caso-regiao {
     flex: 1 1 16rem;
   }

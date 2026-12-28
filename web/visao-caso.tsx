@@ -649,7 +649,7 @@ export function TelaVisaoCaso({
   const temAbertura = anamnese || objetivos;
   const comum = { pacienteId: paciente.id, aoPerderAcesso, guardadas, confirmarVinculoFonte };
 
-  const temContexto = pendencias || etapaEAndamento || situacao;
+  const temContexto = pendencias || tarefas || etapaEAndamento || situacao;
   const temPrincipal = linhaTempo || objetivos;
   const relatos = fontes.relatos ? (
     <Bloco
@@ -696,7 +696,7 @@ export function TelaVisaoCaso({
       </p>
     </MolduraBloco>
   );
-  const temApoio = rede || documentos || tarefas;
+  const temApoio = rede || documentos || (tarefas && diarioDisponivel);
 
   return (
     <div className="visao-caso">
@@ -812,6 +812,50 @@ export function TelaVisaoCaso({
                   ...(sinal.ultima_atualizacao_em
                     ? { atualizadoEm: sinal.ultima_atualizacao_em }
                     : {}),
+                };
+              }}
+            />
+          )}
+          {tarefas === undefined ? null : (
+            <Bloco<RegistroTarefa[]>
+              {...comum}
+              id="tarefas"
+              titulo="Próximos passos"
+              origem={{ secao: 'tarefas', rotulo: 'Tarefas', acao: 'Ver tarefas' }}
+              consultar={(sinal) => tarefas.consultarTarefas(paciente.id, sinal)}
+              desenhar={(registros) => {
+                const abertas = registros
+                  .filter(
+                    ({ tarefa }) =>
+                      tarefa.estado === 'pendente' || tarefa.estado === 'em_andamento',
+                  )
+                  .sort((a, b) => a.tarefa.prazo.localeCompare(b.tarefa.prazo));
+                const recente = maisRecente(registros.map((registro) => registro.data));
+                return {
+                  conteudo: abertas.length ? (
+                    <ul className="visao-caso-lista">
+                      {abertas.slice(0, LIMITE_TAREFAS).map(({ tarefa_id, tarefa }) => (
+                        <li key={tarefa_id}>
+                          <strong>{tarefa.descricao}</strong>
+                          <span className="text-meta text-sistema-texto-secundario">
+                            {tarefa.responsavel ? `${tarefa.responsavel} · ` : ''}Prazo:{' '}
+                            <time dateTime={tarefa.prazo}>{dataCivil(tarefa.prazo)}</time>
+                          </span>
+                          <MarcaEstado tom="suave" className="justify-self-start">
+                            {tarefa.estado === 'pendente' ? 'Pendente' : 'Em andamento'}
+                          </MarcaEstado>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <EstadoVazio titulo="Nenhuma tarefa em aberto." />
+                  ),
+                  ...(abertas.length > LIMITE_TAREFAS
+                    ? {
+                        aviso: `Há mais ${abertas.length - LIMITE_TAREFAS} tarefas na seção Tarefas.`,
+                      }
+                    : {}),
+                  ...(recente ? { atualizadoEm: recente } : {}),
                 };
               }}
             />
@@ -1085,50 +1129,6 @@ export function TelaVisaoCaso({
                   }}
                 />
               ) : null}
-              {tarefas === undefined ? null : (
-                <Bloco<RegistroTarefa[]>
-                  {...comum}
-                  id="tarefas"
-                  titulo="Próximos passos"
-                  origem={{ secao: 'tarefas', rotulo: 'Tarefas', acao: 'Ver tarefas' }}
-                  consultar={(sinal) => tarefas.consultarTarefas(paciente.id, sinal)}
-                  desenhar={(registros) => {
-                    const abertas = registros
-                      .filter(
-                        ({ tarefa }) =>
-                          tarefa.estado === 'pendente' || tarefa.estado === 'em_andamento',
-                      )
-                      .sort((a, b) => a.tarefa.prazo.localeCompare(b.tarefa.prazo));
-                    const recente = maisRecente(registros.map((registro) => registro.data));
-                    return {
-                      conteudo: abertas.length ? (
-                        <ul className="visao-caso-lista">
-                          {abertas.slice(0, LIMITE_TAREFAS).map(({ tarefa_id, tarefa }) => (
-                            <li key={tarefa_id}>
-                              <strong>{tarefa.descricao}</strong>
-                              <span className="text-meta text-sistema-texto-secundario">
-                                {tarefa.responsavel ? `${tarefa.responsavel} · ` : ''}Prazo:{' '}
-                                <time dateTime={tarefa.prazo}>{dataCivil(tarefa.prazo)}</time>
-                              </span>
-                              <MarcaEstado tom="suave" className="justify-self-start">
-                                {tarefa.estado === 'pendente' ? 'Pendente' : 'Em andamento'}
-                              </MarcaEstado>
-                            </li>
-                          ))}
-                        </ul>
-                      ) : (
-                        <EstadoVazio titulo="Nenhuma tarefa em aberto." />
-                      ),
-                      ...(abertas.length > LIMITE_TAREFAS
-                        ? {
-                            aviso: `Há mais ${abertas.length - LIMITE_TAREFAS} tarefas na seção Tarefas.`,
-                          }
-                        : {}),
-                      ...(recente ? { atualizadoEm: recente } : {}),
-                    };
-                  }}
-                />
-              )}
               {diarioDisponivel ? relatos : null}
             </div>
           ) : null}

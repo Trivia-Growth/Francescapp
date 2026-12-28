@@ -197,6 +197,7 @@ it('cada bloco com origem oferece link para a seção correspondente na ficha', 
   expect(bloco('objetivos').querySelector('a')?.getAttribute('href')).toBe(hashFicha(id, 'plano'));
   expect(bloco('objetivos').querySelector('a')?.textContent).toBe('Ver plano completo');
   expect(bloco('tarefas').querySelector('a')?.getAttribute('href')).toBe(hashFicha(id, 'tarefas'));
+  expect(bloco('tarefas').querySelector('a')?.textContent).toBe('Ver tarefas');
   expect(bloco('anamnese').querySelector('a')?.getAttribute('href')).toBe(
     hashFicha(id, 'anamnese'),
   );
@@ -293,6 +294,8 @@ it('não mostra título nem contagem de bloco que o perfil não lê', async () =
   montarVisaoCaso(raiz, paciente, fontes({ tarefas: undefined, anamnese: undefined }), () => false);
   await vi.waitFor(() => expect(bloco('objetivos').textContent).toContain('Caminhar'));
   expect(raiz.textContent).not.toContain('Tarefas');
+  expect(raiz.textContent).not.toContain('Próximos passos');
+  expect(raiz.textContent).not.toContain('Ver tarefas');
   expect(raiz.textContent).not.toContain('Ligar para a família');
   expect(raiz.textContent).not.toContain('Anamnese');
   expect(bloco('tarefas')).toBeNull();
@@ -336,6 +339,7 @@ it('ao perder o acesso remove o conteúdo e aciona o fluxo de nova entrada', asy
   );
   await vi.waitFor(() => expect(acessoPerdido).toHaveBeenCalledTimes(1));
   expect(raiz.textContent).toBe('');
+  expect(bloco('tarefas')).toBeNull();
   await aguardar();
   expect(raiz.textContent).toBe('');
 });
@@ -588,9 +592,14 @@ it('na volta, cada bloco mostra o que já leu enquanto relê', async () => {
   const guardado = new Map<string, unknown>();
   const lidos: string[] = [];
   const guardadas = {
-    ler: async <T>(recurso: readonly string[], consultar: () => Promise<T>) => {
+    ler: async <T>(
+      recurso: readonly string[],
+      consultar: (sinal: AbortSignal) => Promise<T>,
+      _gcTime?: number,
+      sinal = new AbortController().signal,
+    ) => {
       lidos.push(recurso.join('/'));
-      const dados = await consultar();
+      const dados = await consultar(sinal);
       guardado.set(recurso.join('/'), dados);
       return dados;
     },
@@ -651,10 +660,21 @@ it('monta Etapas uma vez e entrega as prévias autorizadas sem esperar pelo hist
     createElement(TelaVisaoCaso, {
       paciente,
       acessoPerdido: () => false,
+      cadastroGuiado: createElement('a', { href: '#cadastro' }, 'Continuar cadastro'),
       etapaEAndamento: createElement('section', null, 'Etapa e andamento'),
       acoesEquipe: ['novo-objetivo'],
       aoAbrirDestino,
       fontes: fontes({
+        pendencias: {
+          consultar: async () => ({
+            paciente_id: id,
+            estado: 'em_dia',
+            acordo: null,
+            ultima_atualizacao_em: null,
+            pendencias: [],
+            perfil_escrita_acordo: false,
+          }),
+        },
         linhaTempo: { consultar: consultarHistorico },
         rede: {
           consultar: async () => ({
@@ -692,6 +712,11 @@ it('monta Etapas uma vez e entrega as prévias autorizadas sem esperar pelo hist
     expect(bloco('objetivos').querySelector('button')?.textContent).toBe('Novo objetivo');
   });
   expect(bloco('historico').querySelector('[aria-busy="true"]')).not.toBeNull();
+  expect(bloco('pendencias').nextElementSibling).toBe(bloco('tarefas'));
+  expect(bloco('tarefas').nextElementSibling).toBe(raiz.querySelector('.visao-caso-etapa'));
+  expect(raiz.textContent).toMatch(
+    /Continuar cadastro.*História do cuidado.*Pendências e próxima revisão.*Próximos passos.*Etapa e andamento.*Linha do tempo do acompanhamento/s,
+  );
   expect(raiz.textContent?.match(/Etapa e andamento/g)).toHaveLength(1);
   expect(raiz.textContent).not.toContain('Contato interno de teste');
   expect(raiz.textContent).not.toContain('Observação interna de teste');
@@ -804,7 +829,8 @@ it.each([false, true])('bloco abaixo da dobra aguarda a vista (guardado: %s)', a
         acessoPerdido: () => false,
         guardadas: {
           lido: <T>(recurso: readonly string[]) => leituras.get(recurso.join('/')) as T | undefined,
-          ler: async (_recurso, consultar) => consultar(),
+          ler: async (_recurso, consultar, _gcTime, sinal) =>
+            consultar(sinal ?? new AbortController().signal),
         },
       }),
       { container: raiz },
@@ -889,7 +915,9 @@ describe('bloco que a rolagem pulou', () => {
         configurable: true,
         writable: true,
       });
-      onTestFinished(() => Reflect.deleteProperty(window, 'onscrollend'));
+      onTestFinished(() => {
+        Reflect.deleteProperty(window, 'onscrollend');
+      });
     }
     const consultarTarefas = vi.fn(async () => [tarefa('Ligar para a família', 'pendente')]);
     montarVisaoCaso(raiz, paciente, fontes({ tarefas: { consultarTarefas } }), () => false);
@@ -919,7 +947,9 @@ describe('bloco que a rolagem pulou', () => {
         configurable: true,
         writable: true,
       });
-      onTestFinished(() => Reflect.deleteProperty(window, 'onscrollend'));
+      onTestFinished(() => {
+        Reflect.deleteProperty(window, 'onscrollend');
+      });
     }
     const consultarTarefas = vi.fn(async () => [tarefa('Ligar para a família', 'pendente')]);
     montarVisaoCaso(raiz, paciente, fontes({ tarefas: { consultarTarefas } }), () => false);
