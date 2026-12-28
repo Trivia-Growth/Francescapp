@@ -1,5 +1,5 @@
 import { resolve } from 'node:path';
-import { expect, type Locator, type Page, test } from '@playwright/test';
+import { type BrowserContext, expect, type Locator, type Page, test } from '@playwright/test';
 import { createServer, type ViteDevServer } from 'vite';
 import { envelope } from '../../web/fixtures/comum.js';
 import { responder } from '../../web/fixtures/despachante.js';
@@ -393,56 +393,105 @@ const destinosRestritos = [
   ['exportacao', 'Exportação'],
 ] as const;
 
+function criarVerificadorDaMatriz(
+  contexto: BrowserContext,
+  perfil: 'administrador' | 'profissional',
+  largura: number,
+) {
+  const falhas: string[] = [];
+  const caminho = `#paciente/${caso}`;
+
+  async function controles(page: Page) {
+    page.setDefaultTimeout(3500);
+    page.setDefaultNavigationTimeout(7000);
+    await page.setViewportSize({ width: largura, height: 844 });
+    await preparar(page, perfil);
+    const ficha = page.locator('#ficha-view');
+    const mais = ficha.locator('#ficha-mais-secoes');
+    const painel = ficha.locator('#ficha-painel');
+    const subnav = ficha.getByRole('navigation', { name: 'Configuração do caso' });
+    const aba = (id: string) => ficha.locator(`#ficha-aba-${id}`);
+    const conferir = async (id: string, rotulo: string) => {
+      await expect(page).toHaveURL((url) => url.hash === `${caminho}/${id}`);
+      await conferirConteudo(painel, id);
+      await expect(painel).toHaveAccessibleName(rotulo);
+      await expect(mais).not.toHaveAttribute('open');
+      await expect(aba(id)).toHaveCount(1);
+      const marcador =
+        (await aba(id).getAttribute('role')) === 'tab' ? 'aria-selected' : 'aria-current';
+      await expect(aba(id)).toHaveAttribute(marcador, 'true');
+    };
+    return { page, mais, painel, subnav, aba, conferir };
+  }
+
+  type Controles = Awaited<ReturnType<typeof controles>>;
+  async function verificar(
+    rotulo: string,
+    acao: (etapa: Controles) => Promise<void>,
+    inicio = `${caminho}/tarefas`,
+  ) {
+    const page = await contexto.newPage();
+    try {
+      // Os prazos de navegação, ações e asserções falham na própria operação aguardada.
+      // Um prazo em test.step deixaria a função da etapa anterior continuar no navegador.
+      await test.step(rotulo, async () => {
+        const etapa = await controles(page);
+        await page.goto(`${origem}/${inicio}`);
+        if (inicio === `${caminho}/tarefas`) await etapa.conferir('tarefas', 'Tarefas');
+        await acao(etapa);
+      });
+    } catch (erro) {
+      falhas.push(`${rotulo}: ${erro instanceof Error ? erro.message : String(erro)}`);
+    } finally {
+      await page.close();
+    }
+  }
+
+  return { verificar, falhas, caminho };
+}
+
+test('matriz isola um erro com Mais aberto e mantém a falha agregada', async ({ context }) => {
+  const { verificar, falhas } = criarVerificadorDaMatriz(context, 'profissional', 390);
+  let paginaAnterior: Page | undefined;
+  let confirmouRede = false;
+  await verificar('Falha injetada com Mais aberto', async ({ page, mais }) => {
+    paginaAnterior = page;
+    await mais.locator(':scope > summary').click();
+    await expect(mais).toHaveAttribute('open', '');
+    throw new Error('Falha fictícia depois de abrir Mais.');
+  });
+  await verificar('Rede depois da falha', async ({ page, mais, aba, conferir }) => {
+    expect(paginaAnterior?.isClosed()).toBe(true);
+    expect(page).not.toBe(paginaAnterior);
+    await expect(mais).not.toHaveAttribute('open');
+    await mais.locator(':scope > summary').click();
+    await mais.getByRole('button', { name: 'Saúde e contexto', exact: true }).click();
+    await aba('rede').click();
+    await conferir('rede', 'Rede de cuidado');
+    confirmouRede = true;
+  });
+  expect(confirmouRede).toBe(true);
+  expect(falhas).toEqual(['Falha injetada com Mais aberto: Falha fictícia depois de abrir Mais.']);
+});
+
 for (const largura of [390, 1440]) {
   for (const perfil of ['administrador', 'profissional'] as const) {
-    test(`atalhos permitidos e negados da ficha de ${perfil} a ${largura} px`, async ({ page }) => {
+    test(`atalhos permitidos e negados da ficha de ${perfil} a ${largura} px`, async ({
+      context,
+    }) => {
       test.setTimeout(240_000);
-      page.setDefaultTimeout(3500);
-      await page.setViewportSize({ width: largura, height: 844 });
-      await preparar(page, perfil);
-      const caminho = `#paciente/${caso}`;
-      await page.goto(`${origem}/${caminho}/tarefas`);
-      const ficha = page.locator('#ficha-view');
-      const mais = ficha.locator('#ficha-mais-secoes');
-      const painel = ficha.locator('#ficha-painel');
-      const subnav = ficha.getByRole('navigation', { name: 'Configuração do caso' });
-      const aba = (id: string) => ficha.locator(`#ficha-aba-${id}`);
+      const { verificar, falhas, caminho } = criarVerificadorDaMatriz(context, perfil, largura);
       const destinos =
         perfil === 'administrador'
           ? [...destinosComuns, ...destinosRestritos]
           : ([...destinosComuns, ['meu-turno', 'Meu turno']] as const);
-      const conferir = async (id: string, rotulo: string) => {
-        await expect(page).toHaveURL((url) => url.hash === `${caminho}/${id}`);
-        await conferirConteudo(painel, id);
-        await expect(painel).toHaveAccessibleName(rotulo);
-        await expect(mais).not.toHaveAttribute('open');
-        await expect(aba(id)).toHaveCount(1);
-        const marcador =
-          (await aba(id).getAttribute('role')) === 'tab' ? 'aria-selected' : 'aria-current';
-        await expect(aba(id)).toHaveAttribute(marcador, 'true');
-      };
-      await conferir('tarefas', 'Tarefas');
-
-      const falhas: string[] = [];
-      const verificar = async (rotulo: string, acao: () => Promise<void>) => {
-        try {
-          await test.step(rotulo, acao, { timeout: 8000 });
-        } catch (erro) {
-          falhas.push(`${rotulo}: ${erro instanceof Error ? erro.message : String(erro)}`);
-        }
-      };
-      await verificar('Posição do controle Tarefas conforme a largura', async () => {
+      await verificar('Posição do controle Tarefas conforme a largura', async ({ mais }) => {
         const recolhidas = mais.locator('#ficha-mais-abas #ficha-aba-tarefas');
         await expect(recolhidas).toHaveCount(largura === 390 ? 1 : 0);
       });
-      const voltarATarefas = async () => {
-        await page.goto(`${origem}/${caminho}/tarefas`);
-        await conferir('tarefas', 'Tarefas');
-      };
 
       for (const [id, rotulo] of destinos) {
-        await verificar(rotulo, async () => {
-          await voltarATarefas();
+        await verificar(rotulo, async ({ aba, mais, subnav, painel, conferir }) => {
           const destino = aba(id);
           if (destinosRestritos.slice(0, 4).some(([secao]) => secao === id)) {
             await mais.locator(':scope > summary').click();
@@ -469,32 +518,33 @@ for (const largura of [390, 1440]) {
         });
       }
 
-      await verificar('Retorno a Tarefas pelo índice', async () => {
-        await voltarATarefas();
+      await verificar('Retorno a Tarefas pelo índice', async ({ page, aba, conferir }) => {
         await aba('visao').click();
         await conferir('visao', 'Visão do caso');
         await abrirAbaDaFicha(page, 'tarefas');
         await conferir('tarefas', 'Tarefas');
       });
 
-      await verificar('Histórico e retorno de foco na Carteira', async () => {
-        // Abertura pela Carteira cria a entrada. Trocas dentro da ficha mantêm essa entrada.
-        await page.goto(`${origem}/#carteira`);
-        const linha = page.locator(`[data-paciente-id="${caso}"]`);
-        await linha.click();
-        await abrirAbaDaFicha(page, 'tarefas');
-        await conferir('tarefas', 'Tarefas');
-        await page.goBack();
-        await expect(page).toHaveURL(/#carteira$/);
-        await expect(linha).toBeFocused();
-        await page.goForward();
-        await conferir('tarefas', 'Tarefas');
-      });
+      // Abertura pela Carteira cria a entrada. Trocas dentro da ficha mantêm essa entrada.
+      await verificar(
+        'Histórico e retorno de foco na Carteira',
+        async ({ page, conferir }) => {
+          const linha = page.locator(`[data-paciente-id="${caso}"]`);
+          await linha.click();
+          await abrirAbaDaFicha(page, 'tarefas');
+          await conferir('tarefas', 'Tarefas');
+          await page.goBack();
+          await expect(page).toHaveURL(/#carteira$/);
+          await expect(linha).toBeFocused();
+          await page.goForward();
+          await conferir('tarefas', 'Tarefas');
+        },
+        '#carteira',
+      );
 
       if (perfil === 'profissional') {
         for (const [id, rotulo] of destinosRestritos) {
-          await verificar(`Recusa de ${rotulo}`, async () => {
-            await voltarATarefas();
+          await verificar(`Recusa de ${rotulo}`, async ({ page, aba, subnav }) => {
             await expect(subnav).toHaveCount(0);
             await expect(aba(id)).toHaveCount(0);
             await page.goto(`${origem}/${caminho}/${id}`);
@@ -507,8 +557,7 @@ for (const largura of [390, 1440]) {
         }
       }
 
-      await verificar('Largura da ficha', async () => {
-        await voltarATarefas();
+      await verificar('Largura da ficha', async ({ page }) => {
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(largura);
       });
       expect(falhas, 'Todos os destinos e controles da matriz devem passar.').toEqual([]);
