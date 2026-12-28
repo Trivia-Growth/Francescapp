@@ -8,6 +8,7 @@ maxima=$(cat supabase/referencia/producao/versao-maxima.txt)
 # supabase/migrations/20261223130000_agenda_importacao_piloto.sql
 # supabase/migrations/20261223203000_agenda_importacao_administrada.sql
 # supabase/migrations/20261223210000_agenda_exclusao_piloto.sql
+# supabase/migrations/20261228110000_agenda_fonte_exclusao_piloto.sql
 # shellcheck disable=SC2046
 set -- $(ls supabase/migrations/*.sql | awk -F/ -v m="$maxima" 'substr($NF,1,14) > m {
   print ($NF == "20261223203000_agenda_importacao_administrada.sql" ? "supabase/tests/agenda_importacao_corte.sql" : $0)
@@ -31,3 +32,6 @@ printf '%s\n' "$saida" | grep -q AGENDA_IMPORTACAO_EXCLUSAO_DURAVEL_OK
 printf '%s\n' "$saida" | grep -q AGENDA_IMPORTACAO_DESPACHO_CONCORRENTE_OK
 printf '%s\n' "$saida" | grep -q AGENDA_IMPORTACAO_DIARIO_PRIMEIRO_OK
 printf '%s\n' "$saida" | grep -q AGENDA_IMPORTACAO_EXCLUSAO_PRIMEIRO_OK
+printf '%s\n' "$saida" | grep -q AGENDA_IMPORTACAO_BASE_SEM_INSCRICAO_OK
+printf '%s\n' "$saida" | grep -q AGENDA_IMPORTACAO_FONTE_TRIO_OK
+printf '%s\n' "$saida" | grep -q AGENDA_IMPORTACAO_FONTE_TRAVAS_OK

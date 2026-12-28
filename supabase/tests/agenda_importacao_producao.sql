@@ -18,22 +18,59 @@ do $$ begin
 end $$;
 reset session authorization;
 
--- A fonte administrada ainda não tem provedor de exclusão. Não simular uma aprovação em SQL.
+-- A fonte administrada só abre para a inscrição fictícia com marca durável nesta fixture.
 do $$
 <<origem_teste>>
 declare
-  u uuid; sid uuid; concessao uuid; outro uuid; registro uuid; papel text; comando text;
+  u uuid; sid uuid; concessao uuid; outro uuid; sid_outro uuid; registro uuid; papel text; comando text;
   origem text := 'https://agenda.example.test';
   alvo text := repeat('z',20);
   revisao text := 'isolado_v1';
-  dados jsonb;
+  dados jsonb; prova jsonb; exclusao jsonb; versao_fila xid; uso_operacao boolean;
+  hash_fixture constant text := repeat('a',64);
   operador text := 'ffcmapp_agenda_importacao_operador';
+  dono_importacao constant text := 'ffcmapp_agenda_importacao_owner';
+  dono_espelho constant text := 'ffcmapp_agenda_espelho_owner';
+  fonte_exclusao constant regprocedure := 'identidade.agenda_importacao_exclusao_espelho(uuid,uuid,uuid)';
+  conferir_exclusao constant regprocedure := 'identidade.agenda_espelho_conferir_exclusao_piloto(uuid,uuid,uuid)';
+  entrada_estavel constant regprocedure := 'identidade.agenda_importacao_piloto(uuid,uuid,text,jsonb)';
   inscrever text := 'identidade.agenda_importacao_inscrever_teste(uuid,uuid,text,text,text)';
   revogar text := 'identidade.agenda_importacao_revogar_teste(uuid,text)';
 begin
   select id,tf.sid into u,sid from tf_ator tf where rotulo='S';
-  select id into outro from tf_ator where rotulo='P';
+  select id,tf.sid into outro,sid_outro from tf_ator tf where rotulo='P';
   select concessao_id into concessao from identidade.sessao where session_id=sid;
+  if exists (select from identidade.agenda_importacao_inscricao where revogada_em is null)
+    or exists (select from operacao.agenda_espelho_profissional where piloto_inscricao is not null)
+    then raise exception 'AGENDA_FONTE_BASE_PREINSCRITA'; end if;
+  dados := jsonb_build_object('origem',origem,'ref',alvo,'revisaoDeploy',revisao,'inscricaoId',gen_random_uuid(),
+    'exclusaoEspelho',true);
+  set local role ffcmapp_agenda_importacao_executor;
+  foreach comando in array array['evidencias','registrar','credencial','importar'] loop
+    begin
+      perform identidade.agenda_importacao_piloto(u,sid,comando,dados);
+      raise exception 'AGENDA_FONTE_BASE_ABERTA: %',comando;
+    exception when insufficient_privilege then
+      if sqlerrm <> 'AGENDA_IMPORTACAO_FONTE_RECUSADA' then raise; end if;
+    end;
+  end loop;
+  reset role;
+  if exists (select from identidade.agenda_importacao_state where usuario_id=u)
+    or exists (select from identidade.agenda_importacao_conta where usuario_id=u)
+    or exists (select from identidade.agenda_importacao_compromisso where usuario_id=u)
+    or exists (select from operacao.agenda_espelho_profissional where usuario_id=u and piloto_inscricao is not null)
+    then raise exception 'AGENDA_FONTE_BASE_RESIDUO'; end if;
+  raise notice 'AGENDA_IMPORTACAO_BASE_SEM_INSCRICAO_OK';
+
+  if not exists (select from pg_proc where oid=entrada_estavel and proowner=dono_importacao::regrole and prosecdef)
+    or not exists (select from pg_proc where oid=fonte_exclusao and proowner=dono_importacao::regrole and not prosecdef)
+    or not exists (select from pg_proc where oid=conferir_exclusao and proowner=dono_espelho::regrole and prosecdef)
+    or not has_function_privilege(dono_importacao,conferir_exclusao,'EXECUTE')
+    or exists (select from pg_roles where rolname in (dono_importacao,dono_espelho) and (rolcanlogin or rolbypassrls))
+    or not exists (select from pg_class where oid='operacao.agenda_espelho_profissional'::regclass
+      and relrowsecurity and relforcerowsecurity)
+    or has_any_column_privilege(dono_importacao,'operacao.agenda_espelho_profissional','SELECT,INSERT,UPDATE,REFERENCES')
+    then raise exception 'AGENDA_FONTE_LEITURA_FRONTEIRA'; end if;
   if (select count(*) from pg_class where oid in ('identidade.agenda_importacao_inscricao'::regclass,
       'identidade.agenda_importacao_trilha'::regclass) and relrowsecurity and relforcerowsecurity) <> 2
     or not has_function_privilege(operador,inscrever,'EXECUTE')
@@ -56,6 +93,12 @@ begin
     if has_function_privilege(papel,'identidade.agenda_espelho_isolar_piloto(uuid,uuid,uuid)','EXECUTE')
       or has_function_privilege(papel,'identidade.agenda_importacao_isolar_teste(uuid,uuid,uuid)','EXECUTE') <> (papel=operador)
       then raise exception 'AGENDA_PILOTO_GRANTS'; end if;
+    if has_function_privilege(papel,fonte_exclusao,'EXECUTE')
+      or has_function_privilege(papel,conferir_exclusao,'EXECUTE')
+      or has_function_privilege(papel,entrada_estavel,'EXECUTE') <> (papel='ffcmapp_agenda_importacao_executor')
+      or has_any_column_privilege(papel,'operacao.agenda_espelho_profissional','SELECT,INSERT,UPDATE,REFERENCES')
+      or has_table_privilege(papel,'operacao.agenda_espelho_profissional','DELETE,TRUNCATE,TRIGGER')
+      then raise exception 'AGENDA_FONTE_LEITURA_GRANTS: %',papel; end if;
     if has_table_privilege(papel,'identidade.agenda_importacao_trilha','SELECT,INSERT,UPDATE,DELETE,TRUNCATE')
       or has_table_privilege(papel,'identidade.agenda_importacao_inscricao','SELECT,INSERT,UPDATE,DELETE,TRUNCATE')
       or has_function_privilege(papel,'identidade.agenda_importacao_piloto_interno(uuid,uuid,text,jsonb)','EXECUTE')
@@ -88,14 +131,19 @@ begin
       and i.origem=origem_teste.origem and alvo_ref=alvo and i.revisao=origem_teste.revisao)
     then raise exception 'AGENDA_FONTE_IDENTIDADE'; end if;
   -- ACL temporária na subtransação. Desfazer antes das demais provas.
+  uso_operacao := has_schema_privilege('ffcmapp_agenda_importacao_executor','operacao','USAGE');
   begin
     grant select,insert on identidade.agenda_importacao_trilha to ffcmapp_agenda_importacao_executor;
     grant select,update (revogada_em) on identidade.agenda_importacao_inscricao to ffcmapp_agenda_importacao_executor;
+    grant usage on schema operacao to ffcmapp_agenda_importacao_executor;
+    grant select on operacao.agenda_espelho_profissional to ffcmapp_agenda_importacao_executor;
     set local role ffcmapp_agenda_importacao_executor;
     if not row_security_active('identidade.agenda_importacao_trilha')
       or not row_security_active('identidade.agenda_importacao_inscricao')
+      or not row_security_active('operacao.agenda_espelho_profissional')
       or exists (select from identidade.agenda_importacao_trilha)
       or exists (select from identidade.agenda_importacao_inscricao)
+      or exists (select from operacao.agenda_espelho_profissional)
       then raise exception 'AGENDA_RLS_LEITURA'; end if;
     update identidade.agenda_importacao_inscricao set revogada_em=clock_timestamp() where id=registro;
     if found then raise exception 'AGENDA_RLS_REVOGACAO'; end if;
@@ -110,6 +158,8 @@ begin
   exception when sqlstate 'P6201' then null; end;
   if has_table_privilege('ffcmapp_agenda_importacao_executor','identidade.agenda_importacao_trilha','SELECT,INSERT')
     or has_any_column_privilege('ffcmapp_agenda_importacao_executor','identidade.agenda_importacao_inscricao','SELECT,UPDATE')
+    or has_any_column_privilege('ffcmapp_agenda_importacao_executor','operacao.agenda_espelho_profissional','SELECT')
+    or has_schema_privilege('ffcmapp_agenda_importacao_executor','operacao','USAGE') is distinct from uso_operacao
     then raise exception 'AGENDA_RLS_ACL_RESIDUAL'; end if;
   raise notice 'AGENDA_IMPORTACAO_RLS_ISOLADA_OK';
   dados := jsonb_build_object('origem',origem,'ref',alvo,'revisaoDeploy',revisao,'revisao','evento-v1','revisaoLocal','evento-v0','inscricaoId',registro,
@@ -246,11 +296,48 @@ begin
   end;
   set local role ffcmapp_agenda_importacao_executor;
   begin
-    perform identidade.agenda_importacao_piloto(u,sid,'evidencias',dados);
-    raise exception 'AGENDA_PILOTO_HOSPEDADO';
-  exception when insufficient_privilege then
-    if sqlerrm <> 'AGENDA_IMPORTACAO_SEM_EXCLUSAO' then raise; end if;
+    perform identidade.agenda_espelho_conferir_exclusao_piloto(u,concessao,registro);
+    raise exception 'AGENDA_FONTE_LEITURA_DIRETA';
+  exception when insufficient_privilege then null; end;
+  reset role;
+  select xmin into strict versao_fila from operacao.agenda_espelho_profissional where usuario_id=u;
+  exclusao := jsonb_build_object('usuarioId',u,'concessaoId',concessao,'inscricaoId',registro,
+    'selecao',true,'fila',true,'gatilhos',true,'cron',true,'retomada',true);
+  set local role ffcmapp_agenda_importacao_owner;
+  if identidade.agenda_importacao_exclusao_espelho(u,concessao,registro) is distinct from exclusao
+    or identidade.agenda_importacao_exclusao_espelho(outro,concessao,registro) is not null
+    or identidade.agenda_importacao_exclusao_espelho(u,gen_random_uuid(),registro) is not null
+    or identidade.agenda_importacao_exclusao_espelho(u,concessao,gen_random_uuid()) is not null then
+    raise exception 'AGENDA_FONTE_TRIO_DIVERGENTE';
+  end if;
+  set local role ffcmapp_agenda_importacao_executor;
+  prova := identidade.agenda_importacao_piloto(u,sid,'evidencias',dados-'exclusaoEspelho');
+  if prova->'exclusaoEspelho' is distinct from exclusao
+    or prova #>> '{titular,sessao,sessaoId}' is distinct from sid::text
+    or prova->>'ref' is distinct from alvo or prova->>'revisaoDeploy' is distinct from revisao then
+    raise exception 'AGENDA_FONTE_EVIDENCIA_DIVERGENTE';
+  end if;
+  begin
+    perform identidade.agenda_importacao_piloto(u,sid_outro,'evidencias',dados);
+    raise exception 'AGENDA_FONTE_SESSAO_ALHEIA';
+  exception when invalid_authorization_specification then
+    if sqlerrm <> 'AGENDA_IMPORTACAO_SESSAO_ENCERRADA' then raise; end if;
   end;
+  dados := (dados-'exclusaoEspelho') || jsonb_build_object('hash',hash_fixture,'selado','state-ficticio');
+  begin
+    perform identidade.agenda_importacao_piloto(u,sid,'registrar',dados || jsonb_build_object('inscricaoId',gen_random_uuid()));
+    raise exception 'AGENDA_FONTE_COMANDO_INSCRICAO_ALHEIA';
+  exception when insufficient_privilege then
+    if sqlerrm <> 'AGENDA_IMPORTACAO_RECUSADA' then raise; end if;
+  end;
+  perform identidade.agenda_importacao_piloto(u,sid,'registrar',dados);
+  reset role;
+  if not exists (select from identidade.agenda_importacao_state
+      where usuario_id=u and sessao_id=sid and inscricao_id=registro and hash=hash_fixture)
+    or (select xmin from operacao.agenda_espelho_profissional where usuario_id=u) is distinct from versao_fila then
+    raise exception 'AGENDA_FONTE_COMANDO_OU_FILA';
+  end if;
+  raise notice 'AGENDA_IMPORTACAO_FONTE_TRIO_OK';
   set local role ffcmapp_agenda_importacao_operador;
   begin
     perform identidade.agenda_importacao_revogar_teste(registro,'motivo-livre-nao-permitido');
@@ -275,6 +362,7 @@ begin
   exception when insufficient_privilege then null; end;
   perform identidade.agenda_importacao_piloto(u,sid,'lista_local',
     '{"inicio":"2026-12-11T00:00:00Z","fim":"2026-12-12T00:00:00Z"}');
+  perform identidade.agenda_importacao_piloto(u,sid,'desconectar',null);
   reset role;
   -- Retomada após revogar. O gatilho de concessão tenta suspender a fila.
   update identidade.concessao_equipe set email_cifrado=email_cifrado where id=concessao;
@@ -660,6 +748,8 @@ begin;
 select operacao.agenda_espelho_enfileirar('7f000000-0000-4000-8000-0000000000eb');
 update operacao.agenda_espelho_profissional set pendente_em='-infinity'
   where usuario_id='7f000000-0000-4000-8000-0000000000eb';
+-- Encerrar o estado privado da prova anterior, ligado a uma inscrição de loopback baixada.
+delete from identidade.agenda_importacao_conta where usuario_id='7f000000-0000-4000-8000-0000000000eb';
 commit;
 
 create function pg_temp.esperar_piloto(espera int,dono int,diario boolean)
@@ -677,16 +767,19 @@ do $$
 declare
   u constant uuid := '7f000000-0000-4000-8000-0000000000eb';
   c constant uuid := '7f200000-0000-4000-8000-0000000000eb';
+  s constant uuid := '7f100000-0000-4000-8000-0000000000eb';
   inscrever constant text := format(
     'select identidade.agenda_importacao_inscrever_teste(%L,%L,%L,%L,%L)',
     u,c,'https://agenda.example.test',repeat('z',20),'isolado_v1');
   a int; b int; fonte text; alterar text; limite timestamptz; inscricao uuid;
-  trabalho jsonb;
+  trabalho jsonb; prova jsonb; consulta text; versao_fila xid;
   tentativa_ficticia constant uuid := gen_random_uuid();
+  residuo_ficticio constant uuid := gen_random_uuid();
   reservar constant text := format('select operacao.agenda_espelho_reservar(%L,%L,%L)',
     u,tentativa_ficticia,'{"acao":"criar_agenda"}');
   iniciar constant text := 'begin isolation level read committed';
   executor constant text := 'set local role ffcmapp_agenda_espelho_executor';
+  executor_importacao constant text := 'set local role ffcmapp_agenda_importacao_executor';
 begin
   perform extensions.dblink_exec('importacao_a','set role ffcmapp_agenda_importacao_operador');
   perform extensions.dblink_exec('importacao_b','reset role');
@@ -767,6 +860,79 @@ begin
     then raise exception 'AGENDA_PILOTO_COMMIT_AUSENTE'; end if;
   raise notice 'AGENDA_IMPORTACAO_DESPACHO_CONCORRENTE_OK';
   raise notice 'AGENDA_IMPORTACAO_EXCLUSAO_PRIMEIRO_OK';
+
+  consulta := format('select identidade.agenda_importacao_piloto(%L,%L,%L,%L)',
+    u,s,'evidencias',jsonb_build_object('origem','https://agenda.example.test','ref',repeat('z',20),
+      'revisaoDeploy','isolado_v1'));
+  select xmin into strict versao_fila from operacao.agenda_espelho_profissional where usuario_id=u;
+  -- Fila primeiro: B só trava a linha. Depois da leitura, A precisa manter a
+  -- mesma linha travada até o commit, inclusive contra o upsert de retomada.
+  perform extensions.dblink_exec('importacao_b',iniciar);
+  perform * from extensions.dblink('importacao_b',format(
+    'select usuario_id from operacao.agenda_espelho_profissional where usuario_id=%L for update',u)) as r(id uuid);
+  perform extensions.dblink_exec('importacao_a',iniciar);
+  perform extensions.dblink_exec('importacao_a',executor_importacao);
+  if extensions.dblink_send_query('importacao_a',consulta) <> 1 then raise exception 'AGENDA_FONTE_ENVIO_FILA'; end if;
+  perform pg_temp.esperar_piloto(a,b,false);
+  perform extensions.dblink_exec('importacao_b','rollback');
+  select resposta into strict prova from extensions.dblink_get_result('importacao_a') as r(resposta jsonb);
+  perform * from extensions.dblink_get_result('importacao_a') as r(resposta jsonb);
+  if prova #>> '{exclusaoEspelho,inscricaoId}' is distinct from inscricao::text then
+    raise exception 'AGENDA_FONTE_TRIO_APOS_COMMIT';
+  end if;
+  perform extensions.dblink_exec('importacao_b',iniciar);
+  if extensions.dblink_send_query('importacao_b',format('select operacao.agenda_espelho_enfileirar(%L,true)',u)) <> 1 then
+    raise exception 'AGENDA_FONTE_ENVIO_RETOMADA';
+  end if;
+  perform pg_temp.esperar_piloto(b,a,false);
+  perform extensions.dblink_exec('importacao_a','commit');
+  perform * from extensions.dblink_get_result('importacao_b') as r(v text);
+  perform * from extensions.dblink_get_result('importacao_b') as r(v text);
+  perform extensions.dblink_exec('importacao_b','rollback');
+
+  -- B mantém só a chave do diário. Enquanto A espera, o observador confirma
+  -- que A já trava a fila. B confirma um resíduo sintético do clone durante
+  -- a espera, que deve aparecer no novo snapshot da fonte.
+  perform extensions.dblink_exec('importacao_b',iniciar);
+  perform * from extensions.dblink('importacao_b',format(
+    'select pg_advisory_xact_lock(hashtextextended(%L,0))','agenda.diario.'||u::text)) as r(v text);
+  perform extensions.dblink_exec('importacao_a',iniciar);
+  perform extensions.dblink_exec('importacao_a',executor_importacao);
+  if extensions.dblink_send_query('importacao_a',consulta) <> 1 then raise exception 'AGENDA_FONTE_ENVIO_RELEITURA'; end if;
+  perform pg_temp.esperar_piloto(a,b,true);
+  begin
+    perform from operacao.agenda_espelho_profissional where usuario_id=u for update nowait;
+    raise exception 'AGENDA_FONTE_ORDEM_FILA_DIARIO';
+  exception when lock_not_available then null; end;
+  if extensions.dblink_exec('importacao_b',format(
+      'insert into operacao.agenda_espelho_criacao_abandonada(usuario_id,tentativa) values (%L,%L)',
+      u,residuo_ficticio)) <> 'INSERT 0 1' then raise exception 'AGENDA_FONTE_RESIDUO_AUSENTE'; end if;
+  perform extensions.dblink_exec('importacao_b','commit');
+  begin
+    perform * from extensions.dblink_get_result('importacao_a') as r(resposta jsonb);
+    raise exception 'AGENDA_FONTE_SEM_RELEITURA';
+  exception when insufficient_privilege then
+    if sqlerrm <> 'AGENDA_IMPORTACAO_SEM_EXCLUSAO' then raise; end if;
+  end;
+  perform * from extensions.dblink_get_result('importacao_a') as r(resposta jsonb);
+  perform extensions.dblink_exec('importacao_a','rollback');
+  if extensions.dblink_exec('importacao_b',format(
+      'delete from operacao.agenda_espelho_criacao_abandonada where usuario_id=%L and tentativa=%L',
+      u,residuo_ficticio)) <> 'DELETE 1' then raise exception 'AGENDA_FONTE_RESIDUO_NAO_LIMPO'; end if;
+
+  perform extensions.dblink_exec('importacao_a','begin isolation level repeatable read');
+  perform extensions.dblink_exec('importacao_a',executor_importacao);
+  begin
+    perform * from extensions.dblink('importacao_a',consulta) as r(resposta jsonb);
+    raise exception 'AGENDA_FONTE_ISOLAMENTO_ACEITO';
+  exception when insufficient_privilege then
+    if sqlerrm <> 'AGENDA_PILOTO_ISOLAMENTO' then raise; end if;
+  end;
+  perform extensions.dblink_exec('importacao_a','rollback');
+  if (select xmin from operacao.agenda_espelho_profissional where usuario_id=u) is distinct from versao_fila then
+    raise exception 'AGENDA_FONTE_ALTEROU_FILA';
+  end if;
+  raise notice 'AGENDA_IMPORTACAO_FONTE_TRAVAS_OK';
 
   perform extensions.dblink_exec('importacao_a',iniciar);
   perform * from extensions.dblink('importacao_a',format(

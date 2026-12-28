@@ -2,6 +2,14 @@
 
 ## Retomada pelo item 62
 
+### 28/12/2026 — fonte de exclusão preparada para revisão local
+
+Base `93477593` sobre `d3ed5e98`. A migration `20261228110000_agenda_fonte_exclusao_piloto.sql` liga apenas a fonte privada ao trio da fila. READ COMMITTED, fila → diário e releitura de resíduos. A RPC estável preserva o contrato e a manutenção. A prova positiva usa apenas fixture no clone. Uma inscrição válida com o trio isolado muda o comportamento da RPC mesmo com a oferta da Edge desligada. O alvo persistente fica sem inscrição hospedada ativa até decisão de corte.
+
+Recibos anteriores conferidos. SQL 2/2 em `83fd0a14` e M2/espelho 6/6 em `93477593`. Validação do delta em Node 22.23.5: passaram a sintaxe shell, diff-check, OpenSpec estrito, verificador de ambiente, ordem de 359 migrations, cinco focais inertes do verificador de migrations e 12 focais inertes da ponte cron e da política hospedada. O seletor estático apontou importação e espelho. A execução de SQL e pilha deste delta continua pendente.
+
+Próximo passo é revisão independente do diff em relação a `93477593`, seguida de janela local autorizada em série. Executar `FFCM_BANCO_PARALELO=1 scripts/local/guarda-local.sh pnpm run verificar:banco scripts/testar-agenda-espelho-producao-local.sh scripts/testar-agenda-importacao-producao-local.sh` e conferir a base automática. Exigir `AGENDA_IMPORTACAO_BASE_SEM_INSCRICAO_OK`, `AGENDA_IMPORTACAO_FONTE_TRIO_OK` e `AGENDA_IMPORTACAO_FONTE_TRAVAS_OK` além das marcas anteriores. O runner de importação terá 17 marcas no focal e 16 na base, e o espelho mantém sete. O ajuste do M2 conectado proposto no desenho depende de revisão própria. Auth, oferta, composição hospedada e inscrição persistente continuam fora da etapa. Gate local do pedido familiar segue em sua frente.
+
 ### 28/12/2026 — runner da exclusão após M2 e do despacho preparado localmente
 
 Sobre `83fd0a14`, modo `m2-espelho` com fixture dedicada (T, pessoa 0) e releitura do trio e do `xmin` em conexões independentes. Inscrição e isolamento no mesmo commit, baixa auditada em outro, limpeza privada do titular e da conta fictícia de C0 (pessoa 4), troca da concessão e retomada com fila de T intacta. C+ (pessoa 2) usa o vínculo fictício existente, calendário e ACL verificáveis no dublê. C0 deve descansar, C− (pessoa 5) fica inelegível. A ponte lê o pedido do cron, reverte a fila pg_net antes do envio e encaminha à Edge local. O dublê exige intenção iniciada de C+ já visível e fila ainda travada durante a mutação. O segundo disparo retira apenas a ACL de C+, depois de revogar seu acesso fictício. O modo M2 segue disponível.
