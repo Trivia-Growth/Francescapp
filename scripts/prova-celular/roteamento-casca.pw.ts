@@ -1304,10 +1304,9 @@ for (const { largura, origem } of [
       await ativar('Plano de cuidado');
       await descarte.getByRole('button', { name: 'Sair e descartar' }).press('Enter');
       await expect(page).toHaveURL(/\/plano$/);
-      await expect(plano).toHaveAttribute(
-        largura === 390 ? 'aria-current' : 'aria-selected',
-        'true',
-      );
+      const marcadorAtivo =
+        (await plano.getAttribute('role')) === 'tab' ? 'aria-selected' : 'aria-current';
+      await expect(plano).toHaveAttribute(marcadorAtivo, 'true');
       await expect(ficha.getByText('Carregando plano de cuidado…')).toBeVisible();
       const tituloPlano = ficha.getByRole('heading', { name: 'Plano de cuidado', exact: true });
       await expect(tituloPlano).toHaveCount(0);

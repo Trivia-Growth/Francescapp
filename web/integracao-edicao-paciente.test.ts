@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
+import { within } from '@testing-library/dom';
 import { afterEach, expect, it, vi } from 'vitest';
 
 const id = '10000000-0000-4000-8000-000000000001';
@@ -14,6 +15,15 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.resetModules();
 });
+
+function abrirMaisDaFicha() {
+  const mais = document.querySelector<HTMLDetailsElement>('#ficha-mais-secoes');
+  const resumo = mais?.querySelector('summary');
+  if (!mais || !resumo) throw new Error('Menu Mais da ficha indisponível.');
+  resumo.click();
+  expect(mais.open).toBe(true);
+  return within(mais);
+}
 
 it('não oferece edição enquanto as rotas de paciente não estão disponíveis', async () => {
   window.history.replaceState(null, '', '#carteira');
@@ -39,7 +49,8 @@ it('não oferece edição enquanto as rotas de paciente não estão disponíveis
   desmontarCampos = (await import('./main.js')).desmontarCamposDeCadastro;
   await vi.waitFor(() => expect(document.querySelector('button[data-paciente-id]')).not.toBeNull());
   document.querySelector<HTMLButtonElement>('button[data-paciente-id]')?.click();
-  document.getElementById('ficha-aba-cadastro')?.click();
+  abrirMaisDaFicha().getByRole('button', { name: 'Configuração do caso', exact: true }).click();
+  await vi.waitFor(() => expect(window.location.hash).toBe(`#paciente/${id}/cadastro`));
   await vi.waitFor(() =>
     expect(document.getElementById('ficha-painel')?.textContent).toContain(
       'A edição do cadastro ainda não está disponível neste ambiente.',
@@ -83,9 +94,15 @@ it.each([
       expect(document.querySelector('button[data-paciente-id]')).not.toBeNull(),
     );
     document.querySelector<HTMLButtonElement>('button[data-paciente-id]')?.click();
-    expect(Boolean(document.getElementById('ficha-aba-cadastro'))).toBe(visivel);
+    const configuracao = abrirMaisDaFicha().queryByRole('button', {
+      name: 'Configuração do caso',
+      exact: true,
+    });
     if (visivel) {
-      document.getElementById('ficha-aba-cadastro')?.click();
+      if (!configuracao)
+        throw new Error('Configuração do caso indisponível para a administradora.');
+      configuracao.click();
+      await vi.waitFor(() => expect(window.location.hash).toBe(`#paciente/${id}/cadastro`));
       await vi.waitFor(() =>
         expect(document.getElementById('ficha-painel')?.textContent).toContain(
           'Contatos cadastrados',
@@ -94,6 +111,9 @@ it.each([
       expect(document.getElementById('ficha-painel')?.textContent).not.toContain(
         'A edição do cadastro ainda não está disponível neste ambiente.',
       );
+    } else {
+      expect(configuracao).toBeNull();
+      expect(document.getElementById('ficha-aba-cadastro')).toBeNull();
     }
   },
 );

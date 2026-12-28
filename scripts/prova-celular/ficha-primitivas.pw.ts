@@ -220,13 +220,31 @@ test('moldura da ficha exibe as seções completas a 320 px e mantém a navegaç
   expect(axe.toleradas).toEqual([]);
 
   const visao = faixa.getByRole('tab', { name: 'Visão do caso' });
-  const anamnese = faixa.getByRole('tab', { name: 'Anamnese' });
+  const anamnese = ficha.locator('#ficha-aba-anamnese');
+  await expect(anamnese).toHaveCount(1);
+  const anamneseNaFaixa = (await anamnese.getAttribute('role')) === 'tab';
   await visao.focus();
   await visao.press('ArrowRight');
-  await expect(anamnese).toBeFocused();
+  if (anamneseNaFaixa) {
+    await expect(anamnese).toBeFocused();
+  } else {
+    // Quando só Visão cabe, a seta mantém o foco nela e o restante segue no grupo de seções.
+    await expect(faixa.getByRole('tab')).toHaveCount(1);
+    await expect(visao).toBeFocused();
+    await expect(mais.locator('#ficha-mais-abas #ficha-aba-anamnese')).toHaveCount(1);
+    await expect(mais).not.toHaveAttribute('open');
+    await mais.locator(':scope > summary').press('Enter');
+    await mais.getByRole('button', { name: 'Seções da ficha', exact: true }).press('Enter');
+    await page.keyboard.press('Tab');
+    await expect(anamnese).toBeFocused();
+  }
   await expect(visao).toHaveAttribute('aria-selected', 'true');
   await anamnese.press('Enter');
-  await expect(anamnese).toHaveAttribute('aria-selected', 'true');
+  await expect(anamnese).toHaveAttribute(
+    anamneseNaFaixa ? 'aria-selected' : 'aria-current',
+    'true',
+  );
+  await expect(mais).not.toHaveAttribute('open');
   await expect(page.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', 'ficha-aba-anamnese');
   await expect(page).toHaveURL(/\/anamnese$/);
 

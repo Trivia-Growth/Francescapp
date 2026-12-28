@@ -10,6 +10,7 @@ import type { RegistroTarefaCuidado } from '../../packages/contracts/src/tarefa-
 import { envelope, id } from '../../web/fixtures/comum.js';
 import { responder } from '../../web/fixtures/despachante.js';
 import { pacientes, sessaoAdministrador } from '../../web/fixtures/sessao.js';
+import { abrirAbaDaFicha } from './navegacao-ficha.js';
 
 const [preenchido, novo, outro] = pacientes.itens;
 if (!preenchido || !novo || !outro) throw new Error('A prova precisa de três casos fictícios.');
@@ -606,8 +607,10 @@ for (const bff of [false, true]) {
     expect(pedidosPlano()).toBe(bff ? 0 : 1);
 
     const voltarAVisao = async () => {
-      await page.getByRole('tab', { name: 'Diário', exact: true }).click();
-      await page.getByRole('tab', { name: 'Visão do caso' }).click();
+      await abrirAbaDaFicha(page, 'diario');
+      await expect(page).toHaveURL(/\/diario$/);
+      await abrirAbaDaFicha(page, 'visao');
+      await expect(page).toHaveURL(/\/visao$/);
     };
     respostaPlano = { estado: 'erro' };
     await voltarAVisao();
