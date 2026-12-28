@@ -76,3 +76,13 @@ Passaram também o foco em “Mais” ao redimensionar de 1440 para 390, a sequ�
 As oito falhas da matriz ocorreram em Pendências para os dois perfis, as duas larguras e os dois motores. O hash de Pendências abriu e o painel mostrou o conteúdo pronto “Falta combinar a frequência de atualização do caso.”, correspondente ao estado fictício `informacao_insuficiente`. O teste aguardava “Nenhuma pendência neste caso.”, que corresponde a outro estado. Os destinos posteriores, a matriz de recusa de acesso por perfil e o histórico dessa matriz ficaram sem verificação nesta execução.
 
 Os JSONs, logs de foco, contextos e traces estão na worktree sob `test-results/menu-mais-174.6YlEKk/`. A execução saiu com código 1. Os arquivos de produto voltaram ao SHA da composição e a cópia isolada do WebKit em `/tmp/ffcm-174-webkit.nZ6HPs` foi removida ao fim.
+
+## Preparação da próxima janela única
+
+O marcador da matriz para Pendências agora é “Falta combinar a frequência de atualização do caso.”, que corresponde à resposta fictícia `informacao_insuficiente` observada nos oito contextos de erro. O código de produto da composição anterior permanece igual. Cada destino permitido ou negado, a volta para Tarefas e a passagem pelo histórico passa a ter seu próprio passo com limite de tempo. Os passos seguintes executam mesmo quando há uma falha intermediária, e o resultado final exige a lista de falhas vazia.
+
+A comparação mantém os dois gestos naturais. Acrescenta um controle causal a 1440 em que a prova transfere o foco de forma controlada entre pressionar e soltar o botão do mouse. A base precisa registrar foco no painel de Tarefas, menu fechado, nenhum clique confiável entregue a Rede e hash ainda em Tarefas. O candidato precisa registrar foco no ancestral do menu, menu aberto até soltar o mouse, clique confiável entregue ao botão e navegação para Rede com fechamento e foco de painel. O relatório Playwright anexa o estado registrado. Essa prova isola o efeito da transferência de foco, enquanto os dois gestos naturais mostram o comportamento observado do navegador sem intervenção.
+
+Após liberar uma única vaga, o mesmo roteiro local `/tmp/ffcm-menu-mais-174-provar.4hNaHh.sh` espera o SHA aprovado e o diretório da nova cópia isolada em `FFCM_174_WEBKIT_ISOLADO`. Na mesma execução, compara os três casos do WebKit na base, valida a assinatura da falha no controle causal, testa o candidato em Chromium e WebKit a 390 e 1440 e roda o filtro da Visão registrado acima. A cópia da janela anterior foi removida. Nenhum navegador foi aberto para preparar este commit.
+
+Biome e `git diff --check` passaram. Os 66 focais da ficha e Execução passaram sob o semáforo. A coleta estática do Playwright encontrou 32 casos nos dois arquivos, 18 da ficha e 14 da Visão.
