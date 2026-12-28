@@ -26,6 +26,7 @@
     "origemECookie": ["FFCM_ALLOWED_ORIGINS", "FFCM_APP_ORIGIN", "FFCM_COOKIE_SEALING_KEY"],
     "exclusivasEdge": [
       "FFCM_AGENDA_IMPORTACAO_PILOTO",
+      "FFCM_AGENDA_IMPORTACAO_HOSPEDADA",
       "FFCM_PROXY_ASSINATURA_MESTRA",
       "FFCM_CONVITE_FAMILIAR_LINK_HORAS",
       "FFCM_AUTH_OTP_VALIDADE_SEGUNDOS",
@@ -112,9 +113,10 @@
     ],
     "somentePilhaLocal": [
       "FFCM_INTEGRACOES_REAIS_LOCAL",
+      "FFCM_INTEGRACOES_SIMULADAS",
       "FFCM_INTEGRACOES_STUB_URL",
       "FFCM_PILHA_SLOT"
     ]
   },
-  "$comentarioSomentePilhaLocal": "somentePilhaLocal: lidas por supabase/functions/_shared/integracao-url.ts só quando FFCM_SUPABASE_URL é loopback; production e deploy-preview NÃO as declaram (se declararem, são ignoradas)."
+  "$comentarioSomentePilhaLocal": "somentePilhaLocal reúne os controles de loopback de integracao-url.ts e da pilha. FFCM_INTEGRACOES_SIMULADAS=1 ativa a cerca do servidor local. Qualquer valor preenchido nessa variável veta a decisão de importação hospedada. Production e deploy-preview deixam essas variáveis ausentes."
 }
