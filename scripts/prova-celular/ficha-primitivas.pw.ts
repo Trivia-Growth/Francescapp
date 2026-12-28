@@ -160,6 +160,11 @@ async function preparar(pagina: Page, perfil: 'profissional' | 'familia' | 'admi
     if (url.pathname === `${detalhe}/documentos`)
       return rota.fulfill({ json: envelope({ documentos: [] }) });
     if (url.pathname === `${detalhe}/anamnese`) return rota.fulfill({ json: envelope(null) });
+    if (
+      rota.request().method() === 'POST' &&
+      url.pathname === `${detalhe}/execucao-turno/reconciliar`
+    )
+      return rota.fulfill({ json: envelope({ epoca: 1, resultado_pendente: null }) });
     if (rota.request().method() === 'GET' && leiturasDaFicha.has(url.pathname))
       return rota.fulfill({ json: envelope(leiturasDaFicha.get(url.pathname)) });
     const resposta = responder(url.href);

@@ -43,3 +43,7 @@ A instalação única de `pnpm exec playwright install webkit` baixou WebKit 27.
 - A matriz e a regressão exigem conteúdo pronto dos módulos reais, com respostas fictícias explícitas para as leituras, hash, painel rotulado e seleção. Um painel vazio, ocupado ou em falha de montagem não satisfaz o teste.
 - O roteiro da janela usa um trabalhador sob a mesma vaga para comparar Tarefas → Rede na base e no candidato em WebKit e registrar a sequência de foco e gesto. Depois executa a matriz nos dois motores. A reprodução por gesto e a prova visual seguem pendentes da nova revisão e da liberação da janela. A coleta do Playwright encontrou 17 casos sem abrir navegador.
 - A rodada posterior à correção passou 57/57 em `web/ficha-paciente.test.ts`, `web/ficha-integrada.test.ts` e `web/ficha-familia-diario.test.ts` sob o semáforo, com `--no-file-parallelism --testTimeout=15000`. O Biome focal e o `git diff --check` também passaram.
+
+## Fixture de Execução e relatórios após a revisão de `36fc5dbf`
+
+O dublê agora responde ao POST de reconciliação do caso fictício com a época inicial e sem recibo pendente. Essa resposta precede a leitura do catálogo e permite que o módulo emita “Catálogo consultado”. Os 66 focais da ficha e de `web/turno-execucao.test.ts` passaram sob o semáforo com `--no-file-parallelism --testTimeout=15000`. Biome e `git diff --check` passaram e o Playwright coletou 17 casos, sem abrir navegador. A matriz em navegador ainda aguarda liberação.
