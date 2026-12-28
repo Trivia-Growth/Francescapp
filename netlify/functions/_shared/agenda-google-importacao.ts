@@ -23,7 +23,7 @@ import {
 } from '../../../supabase/functions/_shared/agenda-espelho/postgres.ts';
 import { criarInfraGoogleJwks } from '../../../supabase/functions/_shared/identidade/google-jwks.ts';
 import { autorizarOperacaoNativa } from './auth-nativo/operacao-protegida.ts';
-import { criarCookieAgenda, temCookieDeAgenda } from './agenda-google-cookie.ts';
+import { cookieAgendaBemFormado, criarCookieAgenda } from './agenda-google-cookie.ts';
 import { processarConexaoAgenda } from './agenda-google-conexao-handler.ts';
 import {
   conferirInscricaoHospedada,
@@ -89,15 +89,30 @@ export function pedidoImportacaoAgenda(request: Request): boolean {
   const url = new URL(request.url);
   if (url.pathname === callback) {
     const states = url.searchParams.getAll('state');
-    if (states.some((state) => state.startsWith('importar_'))) return true;
+    if (
+      request.method !== 'GET' ||
+      request.headers.has('x-ffcm-agenda-importacao') ||
+      states.length !== 1
+    )
+      return true;
+
+    // Só encaminhar aos outros fluxos quando state, cookie e finalidade forem coerentes.
     const cookie = request.headers.get('cookie') ?? '';
-    if (!temCookieDeAgenda(cookie, 'pessoal')) return false;
-    // Um cookie pessoal retém callbacks malformados, sem interceptar outro fluxo identificado.
     const [state = ''] = states;
-    const institucional =
-      /^espelho_[\w-]{43}$/.test(state) && temCookieDeAgenda(cookie, 'institucional');
-    const legado = /^[\w-]{43}$/.test(state) && temCookieDeAgenda(cookie, 'legado');
-    return states.length !== 1 || (!institucional && !legado);
+    if (/^espelho_[\w-]{43}$/.test(state)) {
+      const finalidade = request.headers.get('x-ffcm-agenda-institucional');
+      return (
+        (finalidade !== null && finalidade !== '1') ||
+        !cookieAgendaBemFormado(cookie, 'institucional')
+      );
+    }
+    return (
+      request.headers.has('x-ffcm-agenda-institucional') ||
+      state.startsWith('importar_') ||
+      state.startsWith('espelho_') ||
+      !/^[\w-]{43}$/.test(state) ||
+      !cookieAgendaBemFormado(cookie, 'legado')
+    );
   }
   return (
     url.pathname === caminho ||
@@ -164,8 +179,10 @@ async function atenderImportacaoAgenda(
 
   if (
     retornoOAuth &&
-    (url.searchParams.getAll('state').length !== 1 ||
-      !/^importar_[\w-]{43}$/.test(url.searchParams.get('state') ?? ''))
+    (request.headers.has('x-ffcm-agenda-importacao') ||
+      url.searchParams.getAll('state').length !== 1 ||
+      !/^importar_[\w-]{43}$/.test(url.searchParams.get('state') ?? '') ||
+      !cookieAgendaBemFormado(request.headers.get('cookie') ?? '', 'pessoal'))
   )
     return indisponivel();
   if (hospedada?.estado === 'incompativel') return indisponivel();

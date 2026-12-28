@@ -2,6 +2,12 @@
 
 ## Retomada pelo item 62
 
+### 28/12/2026 — classificação do callback antes das dependências
+
+Sobre `68a8000c`, um callback com marcador pessoal ou sem finalidade inequívoca é recusado sem construir dependências. A seleção de outra finalidade exige método, state único e cookie correspondente bem formado. A autenticação criptográfica do cookie continua no handler da finalidade selecionada. O controle de compatibilidade usa assinatura legada, cookies simultâneos e um único state válido. As regressões também cobrem marcador sem cookie, cookie malformado, mistura e alvo incompatível.
+
+Biome, OpenSpec estrito e diff-check passaram. Focais, typecheck e M2 aguardam a bancada dos casos da Edilaine (162). Depois das focais e do typecheck, repetir apenas os dois modos M2 em clones descartáveis seriais, conforme a revisão da composição e o roteiro abaixo. Os insumos de SQL permanecem iguais.
+
 ### 28/12/2026 — composição local hospedada preparada
 
 Sobre `f6cc87b6`, ingressos assinados da Edge dedicada são conferidos pela URL original. O caminho hospedado usa alvo, identidade efetiva e TLS do conector por pedido antes de consultar Auth. A releitura da inscrição ocorre antes e depois de consumir o state pessoal, e o subject do ID token só é exigido após a troca com PKCE. A seleção de abertura e a regra de concorrência de Auth/domínio continuam pendentes do dono. A composição publicada permanece sem seleção, com oferta fechada. Nenhum DDL ou grant mudou.

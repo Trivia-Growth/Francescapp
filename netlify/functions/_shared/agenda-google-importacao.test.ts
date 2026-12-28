@@ -8,6 +8,9 @@ import {
   assinarComoNetlify,
   segredoProxyFicticio,
 } from '../../../supabase/functions/_shared/edge/assinatura-proxy.teste-apoio.ts';
+import { criarCookieAgenda } from './agenda-google-cookie.ts';
+import { derivarChavesAgendaGoogle } from './chaves-agenda-google.ts';
+import { esquecerConfiguracaoServidor } from './configuracao-servidor.ts';
 import { autorizarOperacaoNativa } from './auth-nativo/operacao-protegida.ts';
 import { carregarCofreNativo } from './cofre-nativo.ts';
 import type { SelecaoImportacaoHospedada } from './agenda-google-importacao-hospedada.ts';
@@ -81,6 +84,7 @@ const decifrar = vi.fn(async () => 'Compromisso fictício');
 const rede = vi.fn<typeof fetch>();
 
 beforeEach(() => {
+  esquecerConfiguracaoServidor();
   autorizar.mockReset();
   autorizar.mockResolvedValue({ estado: 'autorizado', sessao } as Awaited<
     ReturnType<typeof autorizarOperacaoNativa>
@@ -124,6 +128,7 @@ function preparar(
     selecao?: SelecaoImportacaoHospedada;
     ingresso?: string;
     assinaturaLegada?: boolean;
+    catalogoLegado?: boolean;
   } = {},
 ) {
   const app = opcoes.origem ?? origem;
@@ -192,6 +197,22 @@ function preparar(
       if (comando === 'filtrar') return { rows: [{ resultado: ['evento-ficticio'] }] };
       return { rows: [{ resultado: null }] };
     }
+    if (opcoes.catalogoLegado && sql.includes('ler_configuracao_sistema_publica')) {
+      return {
+        rows: [
+          {
+            configuracao: {
+              'ffcm.agenda_google.ativa': { tipo: 'booleano', valor: true, versao: 1 },
+              'ffcm.agenda_google.dominio_workspace': {
+                tipo: 'texto',
+                valor: 'equipe.example.test',
+                versao: 1,
+              },
+            },
+          },
+        ],
+      };
+    }
     if (sql.includes('ler_segredo_integracao_vault')) {
       opcoes.aoLerOAuth?.();
       return { rows: [{ segredo: opcoes.semOAuth ? null : 'credencial-ficticia' }] };
@@ -238,13 +259,20 @@ function preparar(
     consulta,
     configurar,
     abrirD8,
-    async chamar(rota: string, corpo?: object, assinado = true, cookie?: string) {
+    async chamar(
+      rota: string,
+      corpo?: object,
+      assinado = true,
+      cookie?: string,
+      adicionais?: Readonly<Record<string, string>>,
+    ) {
       const url = new URL(rota, app);
       const headers = new Headers({
         origin: app,
         'content-type': 'application/json',
         'x-sessao': sessao.session_id,
-        'x-ffcm-agenda-importacao': '1',
+        ...(url.pathname === callback ? {} : { 'x-ffcm-agenda-importacao': '1' }),
+        ...adicionais,
       });
       if (cookie) headers.set('cookie', cookie);
       if (assinado) {
@@ -932,3 +960,84 @@ it('recusa callback pessoal sem state, duplicado ou trocado sem cair no legado',
   expect(consulta).not.toHaveBeenCalled();
   expect(rede).not.toHaveBeenCalled();
 });
+
+it.each([undefined, 'revisao-incompativel'])(
+  'recusa callback pessoal ou sem finalidade inequívoca antes de I/O (%s)',
+  async (revisao) => {
+    const { chamar, configurar, abrirD8, consulta } = prepararComIngressoHospedado(
+      revisao ? { ambiente: { DENO_DEPLOYMENT_ID: revisao } } : {},
+    );
+    const statePessoal = `importar_${'p'.repeat(43)}`;
+    const stateLegado = 'l'.repeat(43);
+    const pessoal = { 'x-ffcm-agenda-importacao': '1' };
+    const misto = { ...pessoal, 'x-ffcm-agenda-institucional': '1' };
+    const stateEspelho = `espelho_${'e'.repeat(43)}`;
+    for (const [query, cookie, adicionais, status] of [
+      ['', undefined, pessoal, 503],
+      ['&state=invalido', undefined, pessoal, 503],
+      [`&state=${stateLegado}`, undefined, undefined, 503],
+      [`&state=${stateLegado}`, '__Host-ffcm-agenda=ilegivel', undefined, 503],
+      ['', undefined, undefined, 503],
+      [`&state=${statePessoal}`, undefined, undefined, 503],
+      [`&state=${statePessoal}`, '__Host-ffcm-agenda-importacao=ilegivel', undefined, 503],
+      [`&state=${stateEspelho}&state=${statePessoal}`, undefined, undefined, 503],
+      [`&state=${stateEspelho}`, undefined, misto, 403],
+    ] as const) {
+      const resposta = await chamar(
+        `${callback}?code=ficticio${query}`,
+        undefined,
+        true,
+        cookie,
+        adicionais,
+      );
+      expect(resposta.status).toBe(status);
+      expect(resposta.headers.get('cache-control')).toBe('private, no-store');
+    }
+    expect(configurar).not.toHaveBeenCalled();
+    expect(autorizar).not.toHaveBeenCalled();
+    expect(abrirD8).not.toHaveBeenCalled();
+    expect(consulta).not.toHaveBeenCalled();
+    expect(carregarCofreNativo).not.toHaveBeenCalled();
+    expect(rede).not.toHaveBeenCalled();
+  },
+);
+
+it.each([false, true])(
+  'a assinatura legada admite o callback da finalidade indicada por state e cookie (institucional=%s)',
+  async (institucional) => {
+    const { chamar, configurar } = prepararComIngressoHospedado({
+      assinaturaLegada: true,
+      catalogoLegado: true,
+    });
+    autorizar.mockResolvedValue({ estado: 'nao_autenticado' });
+    const chavesFixture = await derivarChavesAgendaGoogle(new Uint8Array(32).fill(7));
+    const state = `${institucional ? 'espelho_' : ''}${'v'.repeat(43)}`;
+    const outraSessao = crypto.randomUUID();
+    const cookie = await criarCookieAgenda(
+      institucional ? chavesFixture.cookieEspelho : chavesFixture.cookie,
+      institucional,
+    ).emitir(state, outraSessao, null);
+    const cookiePessoal = await criarCookieAgenda(
+      chavesFixture.cookieImportacao,
+      'importacao',
+    ).emitir(`importar_${'p'.repeat(43)}`, sessao.session_id, null);
+    const coexistentes = `${cookie.split(';')[0]}; ${cookiePessoal.split(';')[0]}`;
+    const rota = `${callback}?code=ficticio&state=${state}`;
+
+    expect(
+      (
+        await chamar(rota, undefined, true, coexistentes, {
+          'x-ffcm-agenda-importacao': '1',
+        })
+      ).status,
+    ).toBe(503);
+    expect(configurar).not.toHaveBeenCalled();
+    expect(autorizar).not.toHaveBeenCalled();
+
+    expect((await chamar(rota, undefined, true, coexistentes)).status).toBe(401);
+    expect(configurar).toHaveBeenCalledOnce();
+    expect(autorizar).toHaveBeenCalledOnce();
+    expect(autorizar.mock.calls[0]?.[0].headers.get('x-sessao')).toBe(outraSessao);
+    expect(rede).not.toHaveBeenCalled();
+  },
+);
