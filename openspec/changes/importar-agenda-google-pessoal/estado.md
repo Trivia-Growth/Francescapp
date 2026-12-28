@@ -2,6 +2,12 @@
 
 ## Retomada pelo item 62
 
+### 28/12/2026 — contraprovas da fonte preparadas após revisão
+
+Sobre `dbdc7201`, a matriz agora observa o bloqueador nas duas ordens do vínculo fictício pelo gatilho e na reserva do diário após a fonte. Confere commit e releitura do vínculo, recusa por resíduo ou `SEM_DESPACHO` conforme o caso e limpeza limitada à fixture. O inventário pós-DDL exige ACL exata, filiações efetivas e grants de tabela/coluna de todo o recorte privado do espelho. O dono do espelho lê a fila conhecida sob RLS antes da negativa sob executor. A comparação imediatamente antes/depois do novo DDL precisa do mesmo clone, conforme 1.12.5. A checagem da referência continua antes das migrations.
+
+Validação estática em Node 22.23.5: diff-check, sintaxe dos dois wrappers, OpenSpec estrito, ordem de 359 migrations e igualdade das 16 marcas da prova SQL. O seletor do delta isolado aponta a importação. Reconferir o delta e usar a chamada explícita das duas suítes abaixo somente na janela autorizada. Aceite pendente: saída zero, 2/2 focais, inventário e restauração registrados nos três clones, 101 migrations e 51 provas na base, 17 marcas no seletor de importação e 16 na base (corte anterior apenas no focal) e sete do espelho em ambos. `FONTE_TRAVAS` e `RLS_ISOLADA` só são emitidas após os novos controles. Sem banco ou M2 nesta rodada.
+
 ### 28/12/2026 — fonte de exclusão preparada para revisão local
 
 Base `93477593` sobre `d3ed5e98`. A migration `20261228110000_agenda_fonte_exclusao_piloto.sql` liga apenas a fonte privada ao trio da fila. READ COMMITTED, fila → diário e releitura de resíduos. A RPC estável preserva o contrato e a manutenção. A prova positiva usa apenas fixture no clone. Uma inscrição válida com o trio isolado muda o comportamento da RPC mesmo com a oferta da Edge desligada. O alvo persistente fica sem inscrição hospedada ativa até decisão de corte.

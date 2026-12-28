@@ -34,6 +34,7 @@ declare
   fonte_exclusao constant regprocedure := 'identidade.agenda_importacao_exclusao_espelho(uuid,uuid,uuid)';
   conferir_exclusao constant regprocedure := 'identidade.agenda_espelho_conferir_exclusao_piloto(uuid,uuid,uuid)';
   entrada_estavel constant regprocedure := 'identidade.agenda_importacao_piloto(uuid,uuid,text,jsonb)';
+  objeto_espelho regclass;
   inscrever text := 'identidade.agenda_importacao_inscrever_teste(uuid,uuid,text,text,text)';
   revogar text := 'identidade.agenda_importacao_revogar_teste(uuid,text)';
 begin
@@ -66,11 +67,34 @@ begin
     or not exists (select from pg_proc where oid=fonte_exclusao and proowner=dono_importacao::regrole and not prosecdef)
     or not exists (select from pg_proc where oid=conferir_exclusao and proowner=dono_espelho::regrole and prosecdef)
     or not has_function_privilege(dono_importacao,conferir_exclusao,'EXECUTE')
-    or exists (select from pg_roles where rolname in (dono_importacao,dono_espelho) and (rolcanlogin or rolbypassrls))
+    or exists (select from pg_roles where rolname in (dono_importacao,dono_espelho)
+      and (rolcanlogin or rolinherit or rolbypassrls or rolsuper or rolcreaterole or rolcreatedb or rolreplication))
     or not exists (select from pg_class where oid='operacao.agenda_espelho_profissional'::regclass
       and relrowsecurity and relforcerowsecurity)
-    or has_any_column_privilege(dono_importacao,'operacao.agenda_espelho_profissional','SELECT,INSERT,UPDATE,REFERENCES')
     then raise exception 'AGENDA_FONTE_LEITURA_FRONTEIRA'; end if;
+  -- A ACL do helper contém o dono e um único EXECUTE sem delegação.
+  if (select count(*)=2
+      and count(*) filter (where acl.grantee=dono_importacao::regrole)=1
+      and bool_and(acl.grantor=p.proowner and acl.grantee in (p.proowner,dono_importacao::regrole)
+        and acl.privilege_type='EXECUTE' and not acl.is_grantable)
+    from pg_proc p cross join lateral aclexplode(p.proacl) acl where p.oid=conferir_exclusao) is not true
+    then raise exception 'AGENDA_FONTE_LEITURA_ACL'; end if;
+  -- A complementação local pode ter filiações administrativas. Nenhum dono
+  -- integra outro papel e nenhum membro de aplicação herda ou assume um dono.
+  if exists (select from pg_auth_members m join pg_roles membro on membro.oid=m.member
+      where m.member in (dono_importacao::regrole,dono_espelho::regrole)
+        or (m.roleid in (dono_importacao::regrole,dono_espelho::regrole)
+          and membro.rolname not in ('postgres','supabase_admin')))
+    then raise exception 'AGENDA_FONTE_LEITURA_FILIACAO_DONOS'; end if;
+  foreach objeto_espelho in array array[
+    'operacao.agenda_espelho_profissional','operacao.agenda_espelho_item','operacao.agenda_espelho_limpeza',
+    'operacao.agenda_espelho_mutacao','operacao.agenda_espelho_retirada_acl','operacao.agenda_espelho_criacao_abandonada',
+    'operacao.agenda_espelho_despacho','operacao.agenda_espelho_concessoes','operacao.agenda_espelho_origens',
+    'identidade.agenda_espelho_state','identidade.agenda_espelho_conta']::regclass[] loop
+    if has_table_privilege(dono_importacao,objeto_espelho,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN')
+      or has_any_column_privilege(dono_importacao,objeto_espelho,'SELECT,INSERT,UPDATE,REFERENCES')
+      then raise exception 'AGENDA_FONTE_LEITURA_DONO_GRANT: %',objeto_espelho; end if;
+  end loop;
   if (select count(*) from pg_class where oid in ('identidade.agenda_importacao_inscricao'::regclass,
       'identidade.agenda_importacao_trilha'::regclass) and relrowsecurity and relforcerowsecurity) <> 2
     or not has_function_privilege(operador,inscrever,'EXECUTE')
@@ -83,9 +107,10 @@ begin
     then raise exception 'AGENDA_PILOTO_CREATE_RESIDUAL'; end if;
   foreach papel in array array['anon','authenticated','service_role','ffcmapp_agenda_importacao_executor','ffcmapp_vault_login',
       'ffcmapp_agenda_espelho_executor','ffcmapp_agenda_espelho_oauth_executor',operador] loop
-    if papel<>operador and (pg_has_role(papel,operador,'MEMBER') or pg_has_role(papel,operador,'SET')
-      or pg_has_role(papel,'ffcmapp_agenda_importacao_owner','SET')
-      or pg_has_role(papel,'ffcmapp_agenda_espelho_owner','SET'))
+    if exists (select from unnest(array['MEMBER','USAGE','SET']) as modo(privilegio)
+      where (papel<>operador and pg_has_role(papel,operador,modo.privilegio))
+        or pg_has_role(papel,dono_importacao,modo.privilegio)
+        or pg_has_role(papel,dono_espelho,modo.privilegio))
       then raise exception 'AGENDA_FONTE_FILIACAO'; end if;
     if has_any_column_privilege(papel,'identidade.agenda_importacao_trilha','SELECT,INSERT,UPDATE,REFERENCES')
       or has_any_column_privilege(papel,'identidade.agenda_importacao_inscricao','SELECT,INSERT,UPDATE,REFERENCES')
@@ -130,6 +155,13 @@ begin
     where i.id=registro and usuario_id=u and concessao_id=concessao and subject='g-'||u::text
       and i.origem=origem_teste.origem and alvo_ref=alvo and i.revisao=origem_teste.revisao)
     then raise exception 'AGENDA_FONTE_IDENTIDADE'; end if;
+  -- Usar a mesma fila nas duas leituras: P existe para o dono sob FORCE RLS.
+  perform operacao.agenda_espelho_iniciar();
+  set local role ffcmapp_agenda_espelho_owner;
+  if not row_security_active('operacao.agenda_espelho_profissional')
+    or not exists (select from operacao.agenda_espelho_profissional where usuario_id=outro and pendente_em is not null)
+    then raise exception 'AGENDA_RLS_CONTROLE_DONO'; end if;
+  reset role;
   -- ACL temporária na subtransação. Desfazer antes das demais provas.
   uso_operacao := has_schema_privilege('ffcmapp_agenda_importacao_executor','operacao','USAGE');
   begin
@@ -226,7 +258,6 @@ begin
   exception when invalid_authorization_specification then null; end;
   -- S é o profissional fictício dedicado sem caso. P permanece elegível.
   reset role;
-  perform operacao.agenda_espelho_iniciar();
   if not exists (select from operacao.agenda_espelho_profissional where usuario_id=u and pendente_em is not null)
     then raise exception 'AGENDA_PILOTO_FILA_AUSENTE'; end if;
   set local role ffcmapp_agenda_importacao_executor;
@@ -745,6 +776,14 @@ insert into auth.identities(provider_id,user_id,identity_data,provider)
 
 -- Apenas a linha da fixture. O preparo termina antes das transações concorrentes.
 begin;
+-- Paciente e lote exclusivos do clone. O vínculo em disputa é criado com os gatilhos ativos.
+insert into operacao.lote_teste(id,identificacao,responsavel_usuario_id)
+  values ('7f500000-0000-4000-8000-0000000000eb','agenda-vinculo-fonte','7f000000-0000-4000-8000-0000000000eb');
+insert into operacao.configuracao_lote_teste(lote_teste_id) values ('7f500000-0000-4000-8000-0000000000eb');
+insert into cadastro.paciente(id,nome_cifrado,criado_por_usuario_id)
+  select '7f400000-0000-4000-8000-0000000000eb',motivo_cifrado,usuario_id
+  from identidade.concessao_equipe where id='7f200000-0000-4000-8000-0000000000eb';
+delete from operacao.configuracao_lote_teste where lote_teste_id='7f500000-0000-4000-8000-0000000000eb';
 select operacao.agenda_espelho_enfileirar('7f000000-0000-4000-8000-0000000000eb');
 update operacao.agenda_espelho_profissional set pendente_em='-infinity'
   where usuario_id='7f000000-0000-4000-8000-0000000000eb';
@@ -768,11 +807,18 @@ declare
   u constant uuid := '7f000000-0000-4000-8000-0000000000eb';
   c constant uuid := '7f200000-0000-4000-8000-0000000000eb';
   s constant uuid := '7f100000-0000-4000-8000-0000000000eb';
+  paciente_ficticio constant uuid := '7f400000-0000-4000-8000-0000000000eb';
+  lote_ficticio constant uuid := '7f500000-0000-4000-8000-0000000000eb';
+  vinculo_ficticio constant uuid := gen_random_uuid();
+  vincular constant text := format(
+    'insert into cadastro.acesso_paciente(id,paciente_id,usuario_id,concedido_por_usuario_id,motivo_concessao_cifrado)
+       select %L,%L,%L,%L,motivo_cifrado from identidade.concessao_equipe where id=%L returning id',
+    vinculo_ficticio,paciente_ficticio,u,u,c);
   inscrever constant text := format(
     'select identidade.agenda_importacao_inscrever_teste(%L,%L,%L,%L,%L)',
     u,c,'https://agenda.example.test',repeat('z',20),'isolado_v1');
   a int; b int; fonte text; alterar text; limite timestamptz; inscricao uuid;
-  trabalho jsonb; prova jsonb; consulta text; versao_fila xid;
+  trabalho jsonb; prova jsonb; consulta text; versao_fila xid; fonte_primeiro boolean; vinculo_retornado uuid;
   tentativa_ficticia constant uuid := gen_random_uuid();
   residuo_ficticio constant uuid := gen_random_uuid();
   reservar constant text := format('select operacao.agenda_espelho_reservar(%L,%L,%L)',
@@ -920,6 +966,88 @@ begin
       'delete from operacao.agenda_espelho_criacao_abandonada where usuario_id=%L and tentativa=%L',
       u,residuo_ficticio)) <> 'DELETE 1' then raise exception 'AGENDA_FONTE_RESIDUO_NAO_LIMPO'; end if;
 
+  -- Vínculo primeiro: o INSERT com gatilho trava a fila, confirma e torna a
+  -- decisão inválida. Fonte primeiro: o mesmo INSERT aguarda A; só depois
+  -- confirma, e uma nova chamada autenticada deve perceber o vínculo.
+  foreach fonte_primeiro in array array[false,true] loop
+    perform extensions.dblink_exec('importacao_a',iniciar);
+    perform extensions.dblink_exec('importacao_a',executor_importacao);
+    perform extensions.dblink_exec('importacao_b',iniciar);
+    if fonte_primeiro then
+      select resposta into strict prova from extensions.dblink('importacao_a',consulta) as r(resposta jsonb);
+      if prova #>> '{exclusaoEspelho,inscricaoId}' is distinct from inscricao::text then
+        raise exception 'AGENDA_FONTE_VINCULO_CONTROLE';
+      end if;
+      if extensions.dblink_send_query('importacao_b',vincular) <> 1 then raise exception 'AGENDA_FONTE_ENVIO_VINCULO'; end if;
+      perform pg_temp.esperar_piloto(b,a,false);
+      perform extensions.dblink_exec('importacao_a','commit');
+      select id into strict vinculo_retornado from extensions.dblink_get_result('importacao_b') as r(id uuid);
+      perform * from extensions.dblink_get_result('importacao_b') as r(id uuid);
+    else
+      select id into strict vinculo_retornado from extensions.dblink('importacao_b',vincular) as r(id uuid);
+      if extensions.dblink_send_query('importacao_a',consulta) <> 1 then raise exception 'AGENDA_VINCULO_ENVIO_FONTE'; end if;
+      perform pg_temp.esperar_piloto(a,b,false);
+    end if;
+    if vinculo_retornado is distinct from vinculo_ficticio
+      or exists (select from cadastro.acesso_paciente where id=vinculo_ficticio) then
+      raise exception 'AGENDA_FONTE_VINCULO_ANTES_DO_COMMIT';
+    end if;
+    perform extensions.dblink_exec('importacao_b','commit');
+    if not exists (select from cadastro.acesso_paciente where id=vinculo_ficticio
+      and usuario_id=u and paciente_id=paciente_ficticio and revogada_em is null) then
+      raise exception 'AGENDA_FONTE_VINCULO_NAO_CONFIRMADO';
+    end if;
+    if fonte_primeiro then
+      perform extensions.dblink_exec('importacao_a',iniciar);
+      perform extensions.dblink_exec('importacao_a',executor_importacao);
+    end if;
+    begin
+      if fonte_primeiro then
+        perform * from extensions.dblink('importacao_a',consulta) as r(resposta jsonb);
+      else
+        perform * from extensions.dblink_get_result('importacao_a') as r(resposta jsonb);
+      end if;
+      raise exception 'AGENDA_FONTE_COM_VINCULO: fonte_primeiro=%',fonte_primeiro;
+    exception when insufficient_privilege then
+      if sqlerrm <> 'AGENDA_IMPORTACAO_SEM_EXCLUSAO' then raise; end if;
+    end;
+    if not fonte_primeiro then
+      perform * from extensions.dblink_get_result('importacao_a') as r(resposta jsonb);
+    end if;
+    perform extensions.dblink_exec('importacao_a','rollback');
+    if extensions.dblink_exec('importacao_b',format(
+        'delete from cadastro.acesso_paciente where id=%L and usuario_id=%L and paciente_id=%L',
+        vinculo_ficticio,u,paciente_ficticio)) <> 'DELETE 1' then raise exception 'AGENDA_FONTE_VINCULO_NAO_LIMPO'; end if;
+    if exists (select from cadastro.acesso_paciente where id=vinculo_ficticio)
+      or exists (select from operacao.agenda_espelho_limpeza where usuario_id=u and paciente_id=paciente_ficticio) then
+      raise exception 'AGENDA_FONTE_VINCULO_RESIDUAL';
+    end if;
+  end loop;
+
+  -- Fonte primeiro: o executor institucional só tenta reservar no diário,
+  -- aguarda a advisory da fonte e recusa depois que A confirma.
+  perform extensions.dblink_exec('importacao_a',iniciar);
+  perform extensions.dblink_exec('importacao_a',executor_importacao);
+  select resposta into strict prova from extensions.dblink('importacao_a',consulta) as r(resposta jsonb);
+  if prova #>> '{exclusaoEspelho,inscricaoId}' is distinct from inscricao::text then
+    raise exception 'AGENDA_FONTE_DIARIO_CONTROLE';
+  end if;
+  perform extensions.dblink_exec('importacao_b',iniciar);
+  perform extensions.dblink_exec('importacao_b',executor);
+  if extensions.dblink_send_query('importacao_b',reservar) <> 1 then raise exception 'AGENDA_FONTE_ENVIO_RESERVA'; end if;
+  perform pg_temp.esperar_piloto(b,a,true);
+  perform extensions.dblink_exec('importacao_a','commit');
+  begin
+    perform * from extensions.dblink_get_result('importacao_b') as r(v text);
+    raise exception 'AGENDA_FONTE_DIARIO_ACEITO';
+  exception when insufficient_privilege then
+    if sqlerrm <> 'AGENDA_PILOTO_SEM_DESPACHO' then raise; end if;
+  end;
+  perform * from extensions.dblink_get_result('importacao_b') as r(v text);
+  perform extensions.dblink_exec('importacao_b','rollback');
+  if exists (select from operacao.agenda_espelho_mutacao where usuario_id=u or tentativa=tentativa_ficticia)
+    then raise exception 'AGENDA_FONTE_DIARIO_RESIDUAL'; end if;
+
   perform extensions.dblink_exec('importacao_a','begin isolation level repeatable read');
   perform extensions.dblink_exec('importacao_a',executor_importacao);
   begin
@@ -932,6 +1060,12 @@ begin
   if (select xmin from operacao.agenda_espelho_profissional where usuario_id=u) is distinct from versao_fila then
     raise exception 'AGENDA_FONTE_ALTEROU_FILA';
   end if;
+  delete from cadastro.paciente where id=paciente_ficticio and lote_teste_id=lote_ficticio
+    and criado_por_usuario_id=u;
+  if not found then raise exception 'AGENDA_FONTE_PACIENTE_NAO_LIMPO'; end if;
+  delete from operacao.lote_teste where id=lote_ficticio and identificacao='agenda-vinculo-fonte'
+    and responsavel_usuario_id=u;
+  if not found then raise exception 'AGENDA_FONTE_LOTE_NAO_LIMPO'; end if;
   raise notice 'AGENDA_IMPORTACAO_FONTE_TRAVAS_OK';
 
   perform extensions.dblink_exec('importacao_a',iniciar);
