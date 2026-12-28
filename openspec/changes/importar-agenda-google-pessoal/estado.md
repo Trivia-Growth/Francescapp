@@ -2,6 +2,12 @@
 
 ## Retomada pelo item 62
 
+### 28/12/2026 — contraprovas de reentrega após revisão do adaptador
+
+As sondas locais exigem código público do callback, state válido com cookie ausente ou de outra finalidade e controle positivo de conexões a Auth e Supavisor no mesmo trace. A fixture de consentimento institucional recebe apenas configuração OAuth fictícia com ambas as ofertas fechadas. A Administradora deve obter o diagnóstico institucional e a recusa do handler, e a RPC deve devolver `42501 CONSENTIMENTO_ESPELHO_RECUSADO` sob o executor após o controle positivo de autorização. O snapshot inclui fingerprints por registro da inscrição baixada, do refresh e das contas e compromissos privados. Após a retirada e desconexão, só as mudanças autorizadas do titular são aceitas. O recibo de devolução exige registro do clone antes da subida, remoção do diretório e fim dos PIDs e do grupo registrados.
+
+Passaram 13 unitários, a checagem de tipos focal, Biome, sintaxe dos wrappers, OpenSpec estrito e diff-check. Em cópias temporárias, remover as guardas de envelope do consentimento, do trace positivo, da preservação do refresh alheio e do registro obrigatório de baixa fez as quatro contraprovas falharem. A revisão estática independente e a execução conectada seguem pendentes. A janela continua estimada em 10–12 minutos. O atestado do cache Deno efetivo e das imagens usadas segue como observação do parecer fora deste ajuste. O artefato continua fixado em `b616c64c`.
+
 ### 28/12/2026 — adaptador de reentrega local preparado para revisão
 
 O adaptador em `scripts/paridade-edge/agenda-reentrega.sh` fixa o artefato em `b616c64cffa241000b71075279ca44674a5eb080` e confere o TAR contra o manifesto e a árvore do candidato. A prova usa um clone, migrations aplicadas e anotadas uma vez, dois processos filhos Deno, callback a frio, intervalo com conexão recusada no mesmo endereço, comparação de snapshots e sondas no cliente D8 sentinela e num novo. Após as comparações, exige retirada e desconexão próprias e comprova a devolução. O retorno legítimo legado fica coberto pelo focal do candidato, pois a flag legada fica fechada neste ensaio.

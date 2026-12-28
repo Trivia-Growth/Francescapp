@@ -39,6 +39,8 @@ case "$1" in
     case "$endpoint" in unix:///*) test -S "${endpoint#unix://}" ;; *) exit 77 ;; esac
     test ! -e "$recibo/recibo-em-curso"
     test ! -e "$recibo/janela.jsonl"
+    test ! -e "$recibo/clone-registrado"
+    test ! -e "$recibo/devolucao-completa"
     grep -xEq '[0-9a-f]{64}  agenda-google\.tar' "$recibo/agenda-google.tar.sha256"
     test "$(wc -l < "$recibo/agenda-google.tar.sha256")" = 1
     (cd "$recibo" && sha256sum --strict -c agenda-google.tar.sha256)
@@ -70,6 +72,7 @@ case "$1" in
     if grep -Eq 'ffcmapp.*-s3([[:space:]]|$)' "$recibo/inventario-antes"; then exit 75; fi
     : > "$recibo/recibo-em-curso"
     export FFCM_PILHA_EDGE_SCRIPT="$raiz/scripts/paridade-edge/agenda-reentrega-pilha.sh"
+    export FFCM_AGENDA_REENTREGA_RECIBO="$recibo"
     status=0
     scripts/local/guarda-local.sh pnpm run pilha rodar plano -- \
       "$script" filho "$recibo" > "$recibo/execucao.log" 2>&1 || status=$?
@@ -86,21 +89,29 @@ case "$1" in
       test -z "$sockets" || return 1
       inventario > "$recibo/inventario-depois" || return 1
       cmp -s "$recibo/inventario-antes" "$recibo/inventario-depois" || return 1
-      if [ -s "$recibo/diretorio-clone" ]; then
-        local temporario
-        temporario=$(cat "$recibo/diretorio-clone") || return 1
-        test ! -e "$temporario" || return 1
-      fi
+      "$FFCM_PILHA_EDGE_SCRIPT" conferir-devolucao "$recibo" || return 1
       date -Ins > "$recibo/devolucao-completa"
     }
-    if ! devolver; then echo 'Recibo recusado: devolução divergente' >&2; exit 1; fi
+    if ! devolver; then
+      if [ ! -s "$recibo/clone-registrado" ]; then
+        date -Ins > "$recibo/devolucao-sem-registro-do-clone"
+      else
+        date -Ins > "$recibo/devolucao-com-registro-incompleta"
+      fi
+      echo 'Recibo recusado: devolução sem comprovação' >&2
+      exit 1
+    fi
     exit "$status"
     ;;
   filho)
     test "${FFCM_TRAVA_DETIDA_PILHA_3:-}" = 1
     test -n "${FFCM_PILHA_DIR:-}"
     test -n "${FFCM_PILHA_PROJETO:-}"
-    printf '%s\n' "$TMPDIR" > "$recibo/diretorio-clone"
+    test "$recibo" = "${FFCM_AGENDA_REENTREGA_RECIBO:-}"
+    test -s "$recibo/clone-registrado"
+    test -f "$recibo/subida-concluida"
+    test "$(ps -o pgid= -p "$$" | tr -d ' ')" = "$$"
+    (set -C; printf '%s\n' "$$" > "$recibo/grupo-clone")
     exportacoes=$(scripts/local/pilha-edge-local.sh ambiente)
     eval "$exportacoes"
     exec scripts/local/guarda-local.sh node --experimental-transform-types --no-warnings \

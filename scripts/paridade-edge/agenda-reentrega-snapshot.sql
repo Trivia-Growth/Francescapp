@@ -46,12 +46,21 @@ select jsonb_build_object(
   'filaConhecida',(select count(*) from operacao.agenda_espelho_profissional
     where usuario_id='10000000-0000-4000-8000-000000000002' and pendente_em is not null),
   'privado',jsonb_build_object(
-    'compromissos',(select encode(sha256(convert_to(coalesce(string_agg(to_jsonb(c)::text||c.xmin::text,chr(10) order by id),''),'UTF8')),'hex')
+    'compromissos',(select coalesce(jsonb_object_agg(c.id,jsonb_build_object(
+      'linha',encode(sha256(convert_to(jsonb_build_array(to_jsonb(c),c.xmin::text)::text,'UTF8')),'hex'),
+      'camposPreservados',encode(sha256(convert_to((to_jsonb(c) - array['cancelado','titulo_cifrado','inicio','fim','atualizado_em'])::text,'UTF8')),'hex'),
+      'retirado',c.cancelado and c.titulo_cifrado is null and c.inicio is null and c.fim is null
+    )),'{}'::jsonb)
       from identidade.agenda_importacao_compromisso c),
-    'contas',(select encode(sha256(convert_to(coalesce(string_agg(to_jsonb(c)::text||c.xmin::text,chr(10) order by usuario_id),''),'UTF8')),'hex')
+    'contas',(select coalesce(jsonb_object_agg(c.usuario_id,
+      encode(sha256(convert_to(jsonb_build_array(to_jsonb(c),c.xmin::text)::text,'UTF8')),'hex')),'{}'::jsonb)
       from identidade.agenda_importacao_conta c),
-    'refresh',(select exists(select from vault.secrets
-      where name='ffcmapp.agenda_importacao.refresh.10000000-0000-4000-8000-000000000000'))
+    'inscricoes',(select coalesce(jsonb_object_agg(i.id,
+      encode(sha256(convert_to(jsonb_build_array(to_jsonb(i),i.xmin::text)::text,'UTF8')),'hex')),'{}'::jsonb)
+      from identidade.agenda_importacao_inscricao i),
+    'refresh',(select coalesce(jsonb_object_agg(split_part(s.name,'.',4),
+      encode(sha256(convert_to(jsonb_build_array(s.id,s.updated_at,s.xmin::text)::text,'UTF8')),'hex')),'{}'::jsonb)
+      from vault.secrets s where starts_with(s.name,'ffcmapp.agenda_importacao.refresh.'))
   ),
   'marca',(select jsonb_build_object('usuarioId',f.usuario_id,'concessaoId',f.piloto_concessao,
      'inscricaoId',f.piloto_inscricao,'xmin',f.xmin::text,'baixada',i.revogada_em is not null)

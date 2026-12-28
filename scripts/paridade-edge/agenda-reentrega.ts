@@ -23,8 +23,10 @@ import {
 } from './agenda-reentrega-artefato.ts';
 import {
   aplicarManifesto,
+  conferirGuardaConsentimento,
   conferirExecutor,
   conferirSnapshot,
+  conferirSnapshotFinal,
   lerSnapshot,
 } from './agenda-reentrega-banco.ts';
 import {
@@ -34,6 +36,13 @@ import {
   ouvintesEdge,
   supervisionarEdge,
 } from './agenda-reentrega-runtime.ts';
+import {
+  callbacksFrios,
+  conferirCallback,
+  conferirConsentimentoInstitucional,
+  conferirEstadoInstitucional,
+  conferirTraceAgenda,
+} from './agenda-reentrega-sondas.ts';
 
 const api = 'http://127.0.0.1:55461';
 const origem = 'https://localhost:55467';
@@ -102,15 +111,6 @@ function clienteD8() {
 function idsDaLista(dados: { itens: { id: string }[]; disponivel: boolean; conectada: boolean }) {
   assert.equal(dados.disponivel, false);
   return dados.itens.map(({ id }) => id).sort();
-}
-
-function conexoes(registro: string) {
-  const chamadas = registro.split('\n').filter((linha) => linha.includes('sa_family=AF_INET'));
-  assert.ok(
-    chamadas.every((linha) => /sin_addr=inet_addr\("127\.0\.0\.1"\)/.test(linha)),
-    'destino inesperado no trace Deno',
-  );
-  return chamadas.length;
 }
 
 async function executar(recibo: string) {
@@ -227,12 +227,30 @@ async function executar(recibo: string) {
       select cron.unschedule(jobid) from cron.job where jobname='ffcm-agenda-google-espelho' and active;
       update identidade.configuracao_sistema set valor='false'
         where chave in ('ffcm.agenda_google.ativa','ffcm.agenda_google.espelho_ativo');
+      insert into identidade.configuracao_sistema(id,chave,valor,tipo,rotulo,exposicao)
+        values (gen_random_uuid(),'ffcm.agenda_google.dominio_workspace','"example.test"',
+          'texto','Domínio da fixture local','servidor')
+        on conflict (chave) do update set valor=excluded.valor;
+      insert into identidade.referencias_integracao_vault(referencia,formato) values
+        ('ffcmapp.integracao.google_calendar_client_id','token'),
+        ('ffcmapp.integracao.google_calendar_client_secret','token')
+        on conflict (referencia) do update set ativa=true;
+      select vault.create_secret(valor,nome,'fixture local fictícia')
+        from (values
+          ('cliente-ficticio.apps.googleusercontent.com','ffcmapp.integracao.google_calendar_client_id'),
+          ('segredo-ficticio-do-cliente','ffcmapp.integracao.google_calendar_client_secret')
+        ) f(valor,nome)
+        where not exists (select from vault.secrets s where s.name=f.nome);
       select operacao.agenda_espelho_enfileirar('${pessoa(2)}',false);
       insert into identidade.agenda_importacao_compromisso
         (id,usuario_id,subject,evento_id,revisao,titulo_cifrado,inicio,fim)
       select '${outroItem}',usuario_id,subject,'retido','v1',convert_from(decode('${hex}','hex'),'utf8')::jsonb,
         inicio,fim from identidade.agenda_importacao_compromisso where id='${itemFixtureM2}';
       commit;`);
+    conferirGuardaConsentimento(sql);
+    registrar({
+      guardaConsentimento: '42501 CONSENTIMENTO_ESPELHO_RECUSADO, RPC com Administradora admitida',
+    });
 
     const auth = {
       supabaseUrl: api,
@@ -304,20 +322,12 @@ async function executar(recibo: string) {
     }
 
     async function sondarFrio(trace: string) {
-      for (const [path, headers, status] of [
-        [callback, { 'x-ffcm-agenda-importacao': '1' }, 503],
-        [`${callback}?state=importar_invalido`, {}, 503],
-        [`${callback}?state=legado&state=importar_invalido`, {}, 503],
-        [callback, { 'x-ffcm-agenda-importacao': '1', 'x-ffcm-agenda-institucional': '1' }, 403],
-      ] as const) {
-        const resposta = await pedido(path, { headers });
-        assert.equal(resposta.status, status);
-        assert.equal(resposta.headers.get('cache-control'), 'private, no-store');
-        await resposta.body?.cancel();
+      for (const [path, headers, status] of callbacksFrios) {
+        await conferirCallback(await pedido(path, { headers }), status);
       }
-      assert.equal(conexoes(readFileSync(trace, 'utf8')), 0, 'callback frio abriu conexão IP');
+      const destinos = conferirTraceAgenda(readFileSync(trace, 'utf8'), 'fria');
       assert.equal(base.chamadas.length, 0, 'callback frio acionou o dublê');
-      registrar({ callbackFrio: { negativas: 4, conexoesIp: 0, chamadasDuble: 0 } });
+      registrar({ callbackFrio: { negativas: callbacksFrios.length, destinos, chamadasDuble: 0 } });
     }
 
     async function listar(n: 0 | 2 | 4) {
@@ -330,13 +340,14 @@ async function executar(recibo: string) {
       return resposta.status;
     }
 
-    async function sondar() {
+    async function sondar(trace: string) {
       const lista = await listar(0);
       assert.equal(lista.status, 200);
       assert.equal(lista.headers.get('cache-control'), 'private, no-store');
       const dados = await lista.json();
       assert.deepEqual(idsDaLista(dados), [itemFixtureM2, outroItem]);
       assert.equal(dados.conectada, true);
+      conferirTraceAgenda(readFileSync(trace, 'utf8'), 'positiva');
       const outra = await listar(2);
       assert.equal(outra.status, 200);
       assert.deepEqual(idsDaLista(await outra.json()), []);
@@ -345,10 +356,16 @@ async function executar(recibo: string) {
         await status(pedido(rota, { n: 2, dados: { acao: 'retirar', id: itemFixtureM2 } })),
         503,
       );
-      assert.equal(
-        await status(
-          pedido(conectar, { n: 1, dados: {}, headers: { 'x-ffcm-agenda-institucional': '1' } }),
-        ),
+      const headers = { 'x-ffcm-agenda-institucional': '1' };
+      await conferirEstadoInstitucional(
+        await pedido('/api/agenda/google/conexao', { n: 1, headers }),
+      );
+      await conferirConsentimentoInstitucional(
+        await pedido(conectar, { n: 2, dados: {}, headers }),
+        401,
+      );
+      await conferirConsentimentoInstitucional(
+        await pedido(conectar, { n: 1, dados: {}, headers }),
         503,
       );
       assert.equal(
@@ -418,15 +435,24 @@ async function executar(recibo: string) {
         },
       });
       await sondarFrio(trace);
-      await sondar();
-      registrar({ fase, conexoesLoopback: conexoes(readFileSync(trace, 'utf8')) });
+      await sondar(trace);
+      registrar({
+        fase,
+        conexoesLoopback: conferirTraceAgenda(readFileSync(trace, 'utf8'), 'positiva'),
+      });
       return processo;
     }
 
     const antes = lerSnapshot(sql, banco.id);
     conferirSnapshot(antes, trio.inscricaoId);
     assert.equal(antes.flags['ffcm.agenda_google.ativa'], false);
-    assert.equal(antes.privado.refresh, true);
+    for (const id of [pessoa(0), pessoa(4)]) {
+      assert.ok(
+        antes.privado.contas[id] && antes.privado.refresh[id],
+        'fixture privada incompleta',
+      );
+    }
+    assert.ok(antes.privado.inscricoes[trio.inscricaoId], 'inscrição baixada ausente do snapshot');
     registrar({ snapshotAntes: antes });
     const a = await iniciar('A');
     antigo = clienteD8();
@@ -466,14 +492,7 @@ async function executar(recibo: string) {
     assert.equal(lerExclusao(sql, trio.inscricaoId, true), antes.marca.xmin);
     const fim = lerSnapshot(sql, banco.id);
     registrar({ snapshotFinal: fim });
-    const { privado, ...institucionalFinal } = fim;
-    const { privado: _privadoAnterior, ...institucionalAntes } = antes;
-    assert.deepEqual(
-      institucionalFinal,
-      institucionalAntes,
-      'escritas privadas alteraram o snapshot institucional ou ACL',
-    );
-    assert.equal(privado.refresh, false);
+    conferirSnapshotFinal(antes, fim, pessoa(0), itemFixtureM2);
     assert.equal(base.chamadas.length, 0);
     registrar({
       reentrega: 'controles concluídos',

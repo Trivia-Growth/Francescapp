@@ -52,6 +52,7 @@ export function aplicarManifesto(sql: SqlLocal, registrar: (dados: unknown) => v
 
 type Funcao = { assinatura: string; executor: boolean; login: boolean };
 type Tabela = { objeto: string; executor: boolean; colunas_executor: boolean };
+type Compromisso = { linha: string; camposPreservados: string; retirado: boolean };
 export type Snapshot = {
   banco: string;
   postmaster: string;
@@ -67,7 +68,12 @@ export type Snapshot = {
     xmin: string;
     baixada: boolean;
   };
-  privado: { compromissos: string; contas: string; refresh: boolean };
+  privado: {
+    compromissos: Record<string, Compromisso>;
+    contas: Record<string, string>;
+    refresh: Record<string, string>;
+    inscricoes: Record<string, string>;
+  };
   flags: Record<string, unknown>;
   funcoes: Funcao[];
   tabelas: Tabela[];
@@ -108,6 +114,51 @@ export function conferirSnapshot(snapshot: Snapshot, inscricao: string) {
     const tabela = snapshot.tabelas.find((linha) => linha.objeto === objeto);
     assert.ok(tabela && !tabela.executor && !tabela.colunas_executor, `acesso direto em ${objeto}`);
   }
+}
+
+export function conferirSnapshotFinal(
+  antes: Snapshot,
+  fim: Snapshot,
+  titular: string,
+  item: string,
+) {
+  const { privado: anterior, ...base } = antes;
+  const { privado: atual, ...preservado } = fim;
+  assert.deepEqual(preservado, base, 'escritas privadas alteraram o snapshot institucional ou ACL');
+
+  const { [titular]: conta, ...outrasContas } = anterior.contas;
+  const { [titular]: refresh, ...outrosRefresh } = anterior.refresh;
+  const { [item]: compromisso, ...outrosItens } = anterior.compromissos;
+  const { [item]: retirado, ...itensAtuais } = atual.compromissos;
+  assert.ok(conta && refresh && compromisso, 'fixture privada original ausente');
+  assert.equal(compromisso.retirado, false);
+  assert.ok(retirado?.retirado, 'item deve permanecer com conteúdo privado retirado');
+  assert.equal(
+    retirado.camposPreservados,
+    compromisso.camposPreservados,
+    'metadados do item mudaram',
+  );
+  assert.deepEqual(atual.contas, outrasContas, 'só a conta titular pode ser removida');
+  assert.deepEqual(atual.refresh, outrosRefresh, 'só o refresh titular pode ser removido');
+  assert.deepEqual(atual.inscricoes, anterior.inscricoes, 'inscrição privada mudou');
+  assert.deepEqual(itensAtuais, outrosItens, 'compromisso fora da retirada mudou');
+}
+
+export function conferirGuardaConsentimento(sql: SqlLocal) {
+  sql(`begin;
+    set local role ffcmapp_agenda_espelho_oauth_executor;
+    do $$ begin
+      if (identidade.agenda_espelho_status('${pessoa(1)}','${sessao(1)}')->>'conectada') is distinct from 'false' then
+        raise exception 'controle positivo de Administradora indisponível';
+      end if;
+      begin
+        perform identidade.agenda_espelho_registrar_state('${pessoa(1)}','${sessao(1)}',repeat('a',64),'fixture');
+        raise exception 'consentimento institucional aceito com oferta fechada';
+      exception when sqlstate '42501' then
+        if sqlerrm <> 'CONSENTIMENTO_ESPELHO_RECUSADO' then raise; end if;
+      end;
+    end $$;
+    rollback;`);
 }
 
 export async function conferirExecutor(cliente: pg.Client, item: string, periodo: object) {
