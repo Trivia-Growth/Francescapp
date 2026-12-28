@@ -17,7 +17,7 @@ O diff de produto abrange `web/ficha.tsx`, seu CSS e o texto do manual. Os teste
 
 O commit `40d579adc27d8728404db027ddab046990dd8e17` identifica que, no WebKit, o foco pode sair do resumo de “Mais” durante a sequência do gesto e o `onBlur` recolhe o menu antes de o botão receber o clique. O contêiner do menu recebe `tabIndex={-1}` para oferecer um destino de foco interno sem criar uma parada de Tab. A v2 preserva esse ajuste e reaproveita a ideia da regressão anterior, fazendo o mesmo clique ou toque a partir do painel Tarefas. O ensaio anterior fica preservado em sua worktree. A reprodução nesta worktree aguarda a prova abaixo.
 
-## Prova de navegador pendente
+## Roteiro da prova de navegador
 
 Somente Vite local e fixtures fictícias do repositório. Rodar com a vaga liberada sob `scripts/local/com-trava.sh ffcm-testes`, um trabalhador. O arquivo `scripts/prova-celular/ficha-primitivas.pw.ts` contém os casos.
 
@@ -47,3 +47,32 @@ A instalação única de `pnpm exec playwright install webkit` baixou WebKit 27.
 ## Fixture de Execução e relatórios após a revisão de `36fc5dbf`
 
 O dublê agora responde ao POST de reconciliação do caso fictício com a época inicial e sem recibo pendente. Essa resposta precede a leitura do catálogo e permite que o módulo emita “Catálogo consultado”. Os 66 focais da ficha e de `web/turno-execucao.test.ts` passaram sob o semáforo com `--no-file-parallelism --testTimeout=15000`. Biome e `git diff --check` passaram e o Playwright coletou 17 casos, sem abrir navegador. A matriz em navegador ainda aguarda liberação.
+
+## Resultado da janela de navegador no slot 3
+
+Em 28/12/2026, a janela da composição testou `34e7501d9ef46bfc8886d5fcd3b0a6e7e7832092` sobre `d3ed5e98`. A composição preserva `c29e9592` e aplica o delta da Visão de `56b253a6` e `b7c73121`. A execução usou um trabalhador, dados fictícios e Vite local. Nenhuma prova foi repetida.
+
+```sh
+exec 8>>"${XDG_RUNTIME_DIR:-/tmp}/ffcm-testes-3.lock"
+flock -n 8
+. scripts/local/memoria-local.sh
+memoria_ok
+FFCM_TRAVA_DETIDA_TESTES=1 FFCM_TESTES_SLOT=3 scripts/local/com-trava.sh testes \
+  bash /tmp/ffcm-menu-mais-174-provar.4hNaHh.sh \
+  34e7501d9ef46bfc8886d5fcd3b0a6e7e7832092 \
+  'mantém a ficha administrativa sem os trechos da Anamnese recusada|aproxima o primeiro prazo das pendências e permite ir e voltar'
+```
+
+| Etapa | Passaram | Falharam |
+| --- | ---: | ---: |
+| Base WebKit 27.2, Tarefas → Rede | 2 | 0 |
+| Composição Chromium | 11 | 4 |
+| Composição WebKit 27.2 | 11 | 4 |
+
+A abertura de Rede de cuidado a partir de Tarefas passou por clique a 1440 e por toque a 390 em ambos os motores no candidato. Na base WebKit, as duas ações também passaram. Nos eventos registrados, o foco do resumo foi diretamente para `ficha-aba-rede` antes do clique e “Mais” continuou aberto até selecionar o destino. A comparação confirma que os gestos funcionaram neste host e não reproduz o fechamento prematuro relatado. A causa identificada em `40d579ad` continua sem reprodução independente nesta janela.
+
+Passaram também o foco em “Mais” ao redimensionar de 1440 para 390, a sequência de teclado e Esc nas duas larguras, a recusa do Cadastro para a família e os cinco cenários selecionados da Visão. Estes incluem a Administradora abrir Tarefas pelas abas ou pelo menu e os próximos passos por perfil.
+
+As oito falhas da matriz ocorreram em Pendências para os dois perfis, as duas larguras e os dois motores. O hash de Pendências abriu e o painel mostrou o conteúdo pronto “Falta combinar a frequência de atualização do caso.”, correspondente ao estado fictício `informacao_insuficiente`. O teste aguardava “Nenhuma pendência neste caso.”, que corresponde a outro estado. Os destinos posteriores, a matriz de recusa de acesso por perfil e o histórico dessa matriz ficaram sem verificação nesta execução.
+
+Os JSONs, logs de foco, contextos e traces estão na worktree sob `test-results/menu-mais-174.6YlEKk/`. A execução saiu com código 1. Os arquivos de produto voltaram ao SHA da composição e a cópia isolada do WebKit em `/tmp/ffcm-174-webkit.nZ6HPs` foi removida ao fim.
