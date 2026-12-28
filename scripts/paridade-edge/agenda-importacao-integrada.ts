@@ -337,7 +337,15 @@ async function provarEdge(ambiente: { supabaseUrl: string; anon: string; segredo
       assert.equal(conectado.status, 200);
       assert.equal((await conectado.json()).conectada, true);
     };
-    await provarDespacho({ sql, edge, stub: stubEspelho, ajustesD8, verificarTitular, consentir });
+    await provarDespacho({
+      sql,
+      edge,
+      stub: stubEspelho,
+      ajustesD8,
+      inscricaoTitular: inscricao,
+      verificarTitular,
+      consentir,
+    });
     return;
   }
   const chamadasAntesAdmin = stub.chamadas.length;

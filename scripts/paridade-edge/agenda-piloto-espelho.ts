@@ -129,7 +129,7 @@ export function observarDiario(sql: SqlLocal, acao: string, marca?: string) {
   );
 }
 
-async function provarBarreiraDoPool(senha: string) {
+async function provarBarreiraDoPool(senha: string, inscricaoTitular: string) {
   const pool = new pg.Pool({
     host: '127.0.0.1',
     port: 55465,
@@ -165,18 +165,35 @@ async function provarBarreiraDoPool(senha: string) {
           await assert.rejects(cliente.query(`set local role ${papel}`), { code: '42501' });
         });
       }
-      await transacao(async () => {
-        const r = await cliente.query(`select current_user as papel, session_user as login,
-          to_regnamespace('identidade') is not null as identidade`);
-        assert.deepEqual(r.rows[0], { papel: login, login, identidade: true });
-        await assert.rejects(
-          cliente.query(
-            'select identidade.agenda_importacao_isolar_teste($1::uuid,$2::uuid,$3::uuid)',
-            [titular, concessaoTitular, novaConcessao],
-          ),
-          { code: '42501' },
-        );
-      });
+      for (const papel of [login, executor]) {
+        await transacao(async () => {
+          if (papel === executor) await cliente.query(`set local role ${executor}`);
+          // Consultar por OID permite verificar EXECUTE mesmo sem USAGE no schema.
+          const r = await cliente.query(`select current_user as papel, session_user as login,
+            has_schema_privilege(current_user, n.oid, 'USAGE') as uso_schema,
+            has_function_privilege(current_user, p.oid, 'EXECUTE') as executavel
+            from pg_catalog.pg_proc p join pg_catalog.pg_namespace n on n.oid=p.pronamespace
+            where n.nspname='identidade' and p.proname='agenda_importacao_isolar_teste'
+              and pg_catalog.oidvectortypes(p.proargtypes)='uuid, uuid, uuid'`);
+          assert.equal(r.rowCount, 1, 'assinatura exata da RPC de isolamento');
+          const acl = r.rows[0];
+          assert.equal(acl.papel, papel);
+          assert.equal(acl.login, login);
+          assert.equal(acl.executavel, false, 'RPC de isolamento sem EXECUTE para o runtime');
+          await assert.rejects(
+            cliente.query(
+              'select identidade.agenda_importacao_isolar_teste($1::uuid,$2::uuid,$3::uuid)',
+              [titular, concessaoTitular, inscricaoTitular],
+            ),
+            {
+              code: '42501',
+              message: acl.uso_schema
+                ? 'permission denied for function agenda_importacao_isolar_teste'
+                : 'permission denied for schema identidade',
+            },
+          );
+        });
+      }
       for (const registrar of [
         "select operacao.agenda_espelho_reservar($1::uuid,gen_random_uuid(),jsonb_build_object('acao','criar_agenda'))",
         'select operacao.agenda_espelho_iniciar_retirada_acl($1::uuid,gen_random_uuid())',
@@ -207,6 +224,7 @@ type ProvaEspelho = {
   edge: string;
   stub: Awaited<ReturnType<typeof iniciarStubEspelho>>;
   ajustesD8: Record<string, string>;
+  inscricaoTitular: string;
   verificarTitular: () => void;
   consentir: () => Promise<void>;
 };
@@ -216,6 +234,7 @@ export async function provarDespacho({
   edge,
   stub,
   ajustesD8,
+  inscricaoTitular,
   verificarTitular,
   consentir,
 }: ProvaEspelho) {
@@ -251,7 +270,7 @@ export async function provarDespacho({
   sql(`update identidade.concessao_equipe set email_cifrado=convert_from(decode('${hex}','hex'),'UTF8')::jsonb
     where id='${concessaoControle}' and usuario_id='${controle}';`);
   assert.ok(process.env.FFCM_VAULT_DB_PASSWORD);
-  await provarBarreiraDoPool(process.env.FFCM_VAULT_DB_PASSWORD);
+  await provarBarreiraDoPool(process.env.FFCM_VAULT_DB_PASSWORD, inscricaoTitular);
   await consentir();
   verificarTitular();
 
