@@ -550,7 +550,8 @@ export function TelaFicha({
               />
             </summary>
             {equipe ? (
-              <div className="ficha-equipe-grupos">
+              /* O WebKit foca o ancestral antes do clique por toque ou mouse. -1 evita uma parada de Tab. */
+              <div className="ficha-equipe-grupos" tabIndex={-1}>
                 {gruposSecoes.map(({ rotulo, dica, ids }) => {
                   const destinos = destinosIndice.filter(({ id }) => ids.includes(id));
                   return destinos.length ? (
