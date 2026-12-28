@@ -2,6 +2,12 @@
 
 ## Retomada pelo item 62
 
+### 28/12/2026 — isolamento da subida além da sessão Linux
+
+A subida usa um escopo transitório e exclusivo no cgroup v2 do usuário. O adaptador atesta o cgroup antes de executar o Supabase CLI, interrompe o escopo a partir da baixa e exige ausência de processos mesmo se eles criaram outra sessão. A guarda de admissão exige o gerenciador de usuário do systemd. O adaptador confirma o projeto vazio antes de subir, só seleciona recursos com o rótulo exato de projeto e confere também o workdir dos contêineres. Registra IDs antes da remoção e confere que desapareceram. Para esta execução, o runner delega a baixa ao adaptador e propaga a falha se a posse for recusada. [Rótulos do Supabase CLI 3.4.0](https://github.com/supabase/cli/blob/ac6b3b6b68d76e1a70d5f9b0073fea7524b80374/apps/cli/src/command-internal/docker-ids.ts)
+
+A contraprova inerte falhou em `62e1eb41`, que aprovava a devolução com um descendente vivo em outro SID. Passaram os 36 testes de Agenda e slots com processos inertes e dublês, a checagem de tipos focal, Biome, a sintaxe dos scripts, OpenSpec estrito e diff-check. A janela conectada e a revisão estática seguem pendentes. O ensaio continua limitado ao artefato `b616c64c` e a duração de 10–12 minutos segue como estimativa.
+
 ### 28/12/2026 — baixa da sessão de subida interrompida
 
 O adaptador publica a sessão própria da subida antes de chamar o script da pilha. A baixa cancela um início ainda pendente, sinaliza apenas os grupos da sessão registrada e espera o fim dos processos. O recibo final exige essa sessão encerrada, além da remoção do diretório, dos processos da sonda, dos sockets e da igualdade dos inventários.

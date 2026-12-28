@@ -24,7 +24,8 @@ case "$1" in
     git diff --quiet "$candidato" HEAD -- supabase/migrations supabase/tests \
       supabase/referencia supabase/config.toml scripts/local scripts/paridade-edge/plano.sql \
       scripts/paridade-edge/agenda-piloto-titular.sql package.json pnpm-lock.yaml pnpm-workspace.yaml \
-      netlify/functions supabase/functions config packages
+      netlify/functions supabase/functions config packages \
+      ':(exclude)scripts/local/pilha.sh' ':(exclude)scripts/local/test-pilha-slots.mjs'
     saida=0
     scripts/local/guarda-local.sh scripts/local/com-trava.sh pilha-3 "$script" sob-trava "$recibo" || saida=$?
     flock -n "$lock" true
@@ -34,6 +35,8 @@ case "$1" in
   sob-trava)
     test "${FFCM_TRAVA_DETIDA_PILHA_3:-}" = 1
     test -z "${DOCKER_HOST:-}${DOCKER_CONTEXT:-}"
+    test "$(stat -fc %T /sys/fs/cgroup)" = cgroup2fs
+    systemctl --user show --property=Version --value >/dev/null
     test "$(docker context show)" = rootless
     endpoint=$(docker context inspect --format '{{.Endpoints.docker.Host}}')
     case "$endpoint" in unix:///*) test -S "${endpoint#unix://}" ;; *) exit 77 ;; esac
@@ -41,6 +44,9 @@ case "$1" in
     test ! -e "$recibo/janela.jsonl"
     test ! -e "$recibo/clone-registrado"
     test ! -e "$recibo/devolucao-completa"
+    test ! -e "$recibo/subida-escopo-atestado"
+    test ! -e "$recibo/projeto-sem-recursos"
+    test ! -e "$recibo/recursos-na-baixa"
     grep -xEq '[0-9a-f]{64}  agenda-google\.tar' "$recibo/agenda-google.tar.sha256"
     test "$(wc -l < "$recibo/agenda-google.tar.sha256")" = 1
     (cd "$recibo" && sha256sum --strict -c agenda-google.tar.sha256)
@@ -72,7 +78,7 @@ case "$1" in
     if grep -Eq 'ffcmapp.*-s3([[:space:]]|$)' "$recibo/inventario-antes"; then exit 75; fi
     : > "$recibo/recibo-em-curso"
     export FFCM_PILHA_EDGE_SCRIPT="$raiz/scripts/paridade-edge/agenda-reentrega-pilha.sh"
-    export FFCM_AGENDA_REENTREGA_RECIBO="$recibo"
+    export FFCM_AGENDA_REENTREGA_RECIBO="$recibo" FFCM_PILHA_BAIXA_DELEGADA=1
     status=0
     scripts/local/guarda-local.sh pnpm run pilha rodar plano -- \
       "$script" filho "$recibo" > "$recibo/execucao.log" 2>&1 || status=$?
@@ -90,6 +96,7 @@ case "$1" in
       test -z "$sockets" || return 1
       inventario > "$recibo/inventario-depois" || return 1
       cmp -s "$recibo/inventario-antes" "$recibo/inventario-depois" || return 1
+      "$FFCM_PILHA_EDGE_SCRIPT" conferir-recursos "$recibo" || return 1
       date -Ins > "$recibo/devolucao-completa"
     }
     if ! devolver; then

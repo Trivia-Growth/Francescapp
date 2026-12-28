@@ -140,6 +140,26 @@ test('rodar com a VM livre usa o slot 1, entrega o ambiente e limpa tudo no fim'
   assert.match(chamadas(), /subir slot=1 projeto=ffcmapp[\s\S]*parar slot=1/);
 });
 
+test('baixa delegada propaga a falha sem tentar a remoção alternativa pelo projeto', () => {
+  const delegado = join(falso, 'delegado.sh');
+  executavel(
+    delegado,
+    `if [ "$1" = parar ]; then
+      echo 'parar delegado recusou a posse' >> "${falso}/chamadas"
+      exit 19
+    fi
+    exec "${falso}/edge.sh" "$@"`,
+  );
+  const resultado = rodar(['rodar', 'plano', '--', 'true'], {
+    FFCM_PILHA_SLOT: '3',
+    FFCM_PILHA_EDGE_SCRIPT: delegado,
+    FFCM_PILHA_BAIXA_DELEGADA: '1',
+  });
+  assert.equal(resultado.status, 1, resultado.stderr);
+  assert.match(chamadas(), /parar delegado recusou a posse/);
+  assert.doesNotMatch(chamadas(), /supabase stop/);
+});
+
 test('slot 1 travado por outra frente: o próximo sobe no slot 2, com projeto e portas próprios', async () => {
   const soltar = await segurar('pilha');
   try {

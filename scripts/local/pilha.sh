@@ -26,7 +26,7 @@ set -eu
 local_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 raiz=$(CDPATH= cd -- "$local_dir/../.." && pwd)
 runtime=${XDG_RUNTIME_DIR:-/tmp}
-# Ponto de troca só para as contraprovas (scripts/local/test-pilha-slots.mjs).
+# Adaptadores delimitados e contraprovas de posse (scripts/local/test-pilha-slots.mjs).
 edge=${FFCM_PILHA_EDGE_SCRIPT:-$local_dir/pilha-edge-local.sh}
 maximo=${FFCM_PILHAS_MAX:-3}
 case "$maximo" in [1-4]) ;; *) echo "pilha: FFCM_PILHAS_MAX vai de 1 a 4 (20 portas por slot na faixa 554xx)." >&2; exit 64 ;; esac
@@ -244,10 +244,15 @@ case "$modo" in
       # O `rodar` está vivo: o grupo do comando (setsid) ainda é dele, Deno com nohup junto.
       # Sem `--`: o kill do dash recusa `kill -TERM -- -<pgid>` ("Illegal number") e o grupo ficava vivo.
       [ -z "$filho" ] || kill -TERM "-$filho" 2>/dev/null || :
-      "$edge" parar >/dev/null 2>&1 || :
-      # Subida que falhou no meio pode ter deixado contêineres sem config no diretório.
-      if de_pe "$slot"; then
-        "$local_dir/guarda-local.sh" supabase stop --project-id "$FFCM_PILHA_PROJETO" --no-backup >/dev/null 2>&1 || :
+      if [ "${FFCM_PILHA_BAIXA_DELEGADA:-0}" = 1 ] && [ "$edge" != "$local_dir/pilha-edge-local.sh" ]; then
+        # O adaptador declara e valida a posse dos recursos antes de removê-los.
+        "$edge" parar || { [ "$status" -ne 0 ] || status=1; }
+      else
+        "$edge" parar >/dev/null 2>&1 || :
+        # Subida que falhou no meio pode ter deixado contêineres sem config no diretório.
+        if de_pe "$slot"; then
+          "$local_dir/guarda-local.sh" supabase stop --project-id "$FFCM_PILHA_PROJETO" --no-backup >/dev/null 2>&1 || :
+        fi
       fi
       rm -f -- "$(dono_de "$slot")"
       rm -rf -- "$TMPDIR"
