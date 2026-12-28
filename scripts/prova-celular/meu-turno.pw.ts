@@ -13,6 +13,7 @@ import { envelope, id } from '../../web/fixtures/comum.js';
 import { responder } from '../../web/fixtures/despachante.js';
 import { pacientes, sessaoAdministrador } from '../../web/fixtures/sessao.js';
 import { conferirAxe } from './axe.js';
+import { abrirAbaDaFicha } from './navegacao-ficha.js';
 
 const caso = pacientes.itens[0];
 const usuario = sessaoAdministrador.usuario.id;
@@ -261,10 +262,7 @@ async function abrirPelaCarteira(page: Page) {
   await page.locator(`[data-paciente-id="${caso.id}"]`).click();
   const ficha = page.locator('#ficha-view');
   await expect(ficha.locator('#ficha-title')).toHaveText(caso.nome);
-  await ficha
-    .getByRole('tablist', { name: 'Seções da ficha' })
-    .getByRole('tab', { name: 'Meu turno', exact: true })
-    .press('Enter');
+  await abrirAbaDaFicha(page, 'meu-turno');
   await expect(page).toHaveURL(new RegExp(`${rotaTurno}$`));
 }
 
@@ -855,7 +853,7 @@ test('Administrador não abre turno próprio pelo link direto', async ({ page })
   await expect(page.locator('#ficha-title')).toHaveText(caso.nome);
   await expect(page).not.toHaveURL(new RegExp(`${rotaTurno}$`));
   await expect(painel(page)).toHaveCount(0);
-  await expect(page.getByRole('tab', { name: 'Meu turno' })).toHaveCount(0);
+  await expect(page.locator('#ficha-aba-meu-turno')).toHaveCount(0);
   expect(turnosConsultados(pedidos)).toEqual([]);
 });
 

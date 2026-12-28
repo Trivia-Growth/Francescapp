@@ -82,7 +82,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
           'Seu dia, Agenda, Casos, Administração ou Mais, conforme o perfil. Use Buscar no Francescato quando disponível.',
         passos: [
           'Clique no nome da pessoa em Casos para entrar na ficha. Confira o cabeçalho antes de registrar qualquer informação.',
-          'Abra a aba desejada. Em Mais da ficha, procure Acompanhamento, Plano e contexto, Trabalho e plantão, Documentos e relatórios ou Gestão do caso.',
+          'Abra a aba desejada. No celular, as abas que não cabem ficam em Mais › Seções da ficha. Em Mais, você também pode abrir Configuração do caso ou expandir um grupo de seções.',
           'Na busca, digite o nome ou termo conhecido. Verifique caso, tipo de resultado e seção antes de selecionar.',
           'Abra Avisos pelo sino. Leia a atualização e confira na ficha ou na agenda o item a que ela se refere.',
           'Em uma conta da equipe, abra Conta › Minha foto. No celular, encontre Conta em Mais. Use Escolher foto ou Escolher outra foto e depois Salvar foto. Use Remover foto se preferir ficar sem imagem.',
@@ -369,7 +369,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
           'A Administradora com permissão de administrar cadastro atualiza o nome, os contatos, a situação do acompanhamento e quem acompanha o caso.',
         quando:
           'Quando houver mudança confirmada de contato, nome de preferência, situação ou profissional responsável.',
-        caminho: 'Casos › abra o caso › Mais › Gestão do caso › Cadastro.',
+        caminho: 'Casos › abra o caso › Mais › Configuração do caso › Cadastro.',
         passos: [
           'Identifique a pessoa e confira os dados atuais e o motivo da alteração.',
           'A Administradora edita os campos que a sua conta oferece. Se a alteração envolver situação, siga as confirmações que a tela pedir.',
@@ -398,7 +398,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         quando:
           'Na chegada do caso ou ao mudar familiar, cuidador, profissional de referência ou contato de emergência.',
         caminho:
-          'Casos › abra o caso › Rede de cuidado. Confira Mais › Plano e contexto se a aba estiver recolhida.',
+          'Casos › abra o caso › Rede de cuidado. Confira Mais › Saúde e contexto se a aba estiver recolhida.',
         passos: [
           'Veja se a pessoa já aparece na rede. Compare o nome, a relação e o contato.',
           'Se puder editar, registre a pessoa e o papel correspondente. Use a identificação necessária para o cuidado.',
@@ -760,7 +760,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         resumo: 'Reúne combinados, sinais e contatos do plano de crise para a equipe autorizada.',
         quando: 'Em revisões de planejamento e ao consultar a conduta registrada para o caso.',
         caminho:
-          'Casos › caso › Mais › Plano e contexto › Plano de crise, quando habilitado para o caso e o perfil.',
+          'Casos › caso › Mais › Saúde e contexto › Plano de crise, quando habilitado para o caso e o perfil.',
         passos: [
           'Confira se o caso está correto e leia a situação do plano.',
           'Se tiver alçada, revise sinais, ações, contatos e demais campos conforme o padrão da organização.',
@@ -1002,7 +1002,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         resumo: 'Identifica a equipe vinculada a um caso e o contexto de suas atribuições.',
         quando:
           'Ao planejar cobertura, repassar uma tarefa ou conferir quem ainda precisa de acesso.',
-        caminho: 'Casos › caso › Mais › Gestão do caso › Equipe com acesso.',
+        caminho: 'Casos › caso › Mais › Configuração do caso › Equipe com acesso.',
         passos: [
           'Confira o nome do caso e compare a equipe vinculada com as pessoas que executam o cuidado.',
           'Identifique o Case Manager de referência e os profissionais responsáveis. Use os comandos oferecidos para os ajustes que seu perfil permite.',
@@ -1032,7 +1032,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         quando:
           'Quando alguém da família precisa acompanhar o cuidado no app, ou quando o acesso precisa ser atualizado.',
         caminho:
-          'Conta: Administração › Pessoas e acessos › Acessos. Vínculo: Casos › caso › Mais › Gestão do caso › Acesso da família.',
+          'Conta: Administração › Pessoas e acessos › Acessos. Vínculo: Casos › caso › Mais › Configuração do caso › Acesso da família.',
         passos: [
           'Se a opção estiver disponível em Acesso da família, a Administradora confere o caso, informa o e-mail da pessoa da família, marca a autorização e escolhe Autorizar e criar link de convite.',
           'Confira a validade e use Copiar link antes de fechar a janela. Envie o link pessoal pelo canal combinado somente à pessoa convidada. Quem tiver o link poderá usá-lo.',

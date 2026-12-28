@@ -159,6 +159,7 @@ async function execucaoNoIndiceDaFicha(page: Page) {
   const resumo = indice.locator('summary');
   await expect(resumo).toHaveAccessibleName('Mais');
   await resumo.click();
+  await indice.getByRole('button', { name: 'Trabalho e plantão' }).click();
   return indice.getByRole('button', { name: 'Execução e relatórios', exact: true });
 }
 

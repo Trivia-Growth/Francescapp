@@ -57,3 +57,9 @@ As tarefas 1.1 a 1.4 estão concluídas e o PR #310 foi ativado com `scripts/pr-
 - **`pnpm run verificar:banco --todos`**: saída 0. Três suítes aparecem como PULADAS porque exigem a pilha Supabase ou o Deno: `testar-conexao-supavisor-local.sh`, `testar-conexao-supavisor-pooler-local.sh` e `testar-regras-atendimento-supabase-local.sh`. Ficam registradas como bloqueio, não como aprovação. Nenhuma toca esta mudança, que não tem migration nem altera banco. A falha esperada da cadeia de migrations segue a dívida já registrada em `docs/processo/divida-cadeia-migrations.md`.
 - **Autorização pela interface:** os casos positivos e negativos estão na prova conectada acima. O profissional não vê Cadastro, Equipe com acesso nem Relatório à família, e o Cadastro aberto pelo endereço é recusado.
 
+
+## Item 174 do LittleDev
+
+A v2 de “Mais” está na branch local `codex/menu-mais-174`, sobre `d3ed5e98`. Configuração do caso abre a seção de configuração atual ou a primeira disponível. Suas seções ficam na lateral e, no celular, em um seletor recolhível. As abas que não cabem ficam no grupo “Seções da ficha” e os demais grupos abrem um de cada vez. O ajuste de foco interno do WebKit vem de `40d579ad`.
+
+A revisão estática e a prova em navegador estão pendentes. O WebKit foi baixado no cache de usuário, mas o Playwright apontou três dependências de sistema ausentes. O relatório registra os cenários, a evidência focal e a pendência para conclusão da prova. [Relatório](../../../reports/francescapp-menu-mais/relatorio.md)

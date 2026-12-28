@@ -44,34 +44,18 @@ const acoesCabecalho = {
   },
 } as const;
 
-/** Grupos de "Mais" na ficha da equipe: só as seções fora das abas fixas, cada uma num lugar.
- * A dica diz para que serve o grupo, para quem procura sem saber o nome da seção. */
+const idsConfiguracao = ['cadastro', 'equipe', 'acesso-familia', 'gestao-caso'];
 const gruposSecoes = [
   {
     rotulo: 'Acompanhamento',
-    dica: 'Orientações dadas e encaminhamentos feitos.',
     ids: ['visao', 'linha-tempo', 'diario', 'pendencias', 'orientacoes', 'encaminhamentos'],
   },
-  {
-    rotulo: 'Plano e contexto',
-    dica: 'História, saúde, crise e quem apoia a pessoa.',
-    ids: ['plano', 'anamnese', 'saude', 'crise', 'contexto', 'rede'],
-  },
+  { rotulo: 'Saúde e contexto', ids: ['plano', 'anamnese', 'saude', 'crise', 'contexto', 'rede'] },
   {
     rotulo: 'Trabalho e plantão',
-    dica: 'Turnos, escala e o que foi feito no cuidado.',
     ids: ['tarefas', 'meu-turno', 'execucao-cuidado', 'escala-turnos'],
   },
-  {
-    rotulo: 'Documentos e relatórios',
-    dica: 'Relatório à família e cópia dos dados do caso.',
-    ids: ['documentos', 'relatorio-mensal', 'exportacao'],
-  },
-  {
-    rotulo: 'Gestão do caso',
-    dica: 'Cadastro, quem tem acesso e responsáveis.',
-    ids: ['cadastro', 'equipe', 'acesso-familia', 'gestao-caso'],
-  },
+  { rotulo: 'Documentos e relatórios', ids: ['documentos', 'relatorio-mensal', 'exportacao'] },
 ];
 
 // Remover a tradução local quando main.ts puder fornecer o rótulo novo (#341 e #335).
@@ -121,6 +105,9 @@ export function TelaFicha({
 }: OpcoesFicha & { comando: Ref<Ficha> }) {
   const [selecionada, definirSelecionada] = useState('');
   const [abaFocavel, definirAbaFocavel] = useState('');
+  const [limiteAbas, definirLimiteAbas] = useState(Number.POSITIVE_INFINITY);
+  const [grupoAberto, definirGrupoAberto] = useState<string>();
+  const [configuracaoAberta, definirConfiguracaoAberta] = useState(false);
   const [conteudo, definirConteudo] = useState<Conteudo | null>(null);
   const estado = useRef<EstadoFicha>({
     ativa: true,
@@ -137,6 +124,9 @@ export function TelaFicha({
   const etiquetasPortal = useRef<HTMLDivElement>(null);
   const estruturaPortal = secoes.some((secao) => secao.id === selecionada && secao.portalFamiliar);
   const painel = useRef<HTMLDivElement>(null);
+  const navegacao = useRef<HTMLDivElement>(null);
+  const medidas = useRef<HTMLDivElement>(null);
+  const seletorConfiguracao = useRef<HTMLButtonElement>(null);
   const mais = useRef<HTMLDetailsElement>(null);
   const botoes = useRef(new Map<string, HTMLButtonElement>()).current;
   const porId = new Map(secoes.map((secao) => [secao.id, secao]));
@@ -148,8 +138,54 @@ export function TelaFicha({
   const secoesDoIndice = secoes.filter(
     (secao) => !secao.guiaCadastro && (!secao.destinoPortal || secao.id === selecionada),
   );
-  const grupoPrimario = primariosEncontrados.length ? primariosEncontrados : secoesDoIndice;
-  const secundarias = secoesDoIndice.filter((secao) => !grupoPrimario.includes(secao));
+  const configuracoes = equipe
+    ? idsConfiguracao.flatMap((id) => {
+        const secao = secoesDoIndice.find((item) => item.id === id);
+        return secao ? [secao] : [];
+      })
+    : [];
+  const configuracaoAtual = configuracoes.find(({ id }) => id === selecionada);
+  const entradaConfiguracao = configuracaoAtual ?? configuracoes[0];
+  const primariasCandidatas = (
+    primariosEncontrados.length ? primariosEncontrados : secoesDoIndice
+  ).filter((secao) => !configuracoes.includes(secao));
+  const grupoPrimario = equipe ? primariasCandidatas.slice(0, limiteAbas) : primariasCandidatas;
+  const recolhidas = equipe ? primariasCandidatas.slice(limiteAbas) : [];
+  const secundarias = secoesDoIndice.filter(
+    (secao) => !primariasCandidatas.includes(secao) && !configuracoes.includes(secao),
+  );
+  const temMais = Boolean(entradaConfiguracao || secundarias.length || recolhidas.length);
+
+  // Mede as mesmas abas e o botão Mais com o CSS e a fonte em uso, inclusive após redimensionar.
+  useLayoutEffect(() => {
+    if (!equipe) return;
+    const faixa = navegacao.current;
+    const regua = medidas.current;
+    if (!faixa || !regua || typeof ResizeObserver === 'undefined') return;
+    const atualizar = () => {
+      if (!faixa.clientWidth) return;
+      const botaoMais = regua.lastElementChild;
+      const abas = Array.from(regua.children).slice(0, -1);
+      if (!botaoMais || !abas.length) return;
+      const inicio = regua.getBoundingClientRect().left;
+      const finais = abas.map((aba) => aba.getBoundingClientRect().right - inicio);
+      const precisaDeMais =
+        botaoMais.hasAttribute('data-necessario') || (finais.at(-1) ?? 0) > faixa.clientWidth;
+      const gap = Number.parseFloat(getComputedStyle(faixa).columnGap) || 0;
+      const largura =
+        faixa.clientWidth - (precisaDeMais ? botaoMais.getBoundingClientRect().width + gap : 0);
+      const primeiraSemEspaco = finais.findIndex((fim) => fim > largura);
+      definirLimiteAbas(
+        primeiraSemEspaco < 0 ? Number.POSITIVE_INFINITY : Math.max(1, primeiraSemEspaco),
+      );
+    };
+    atualizar();
+    const observar = new ResizeObserver(atualizar);
+    observar.observe(faixa);
+    observar.observe(regua);
+    return () => observar.disconnect();
+  }, [equipe]);
+
   const atalhosEquipe = (Object.keys(acoesCabecalho) as (keyof typeof acoesCabecalho)[]).filter(
     (acao) => {
       const secao = acoesCabecalho[acao].secao;
@@ -235,12 +271,14 @@ export function TelaFicha({
     if (!estado.ativa || estado.geracao !== origem) return false;
     descartar();
     estado.atual = secao;
-    const secundaria = secundarias.includes(secao);
+    const secundaria = !grupoPrimario.includes(secao);
+    definirConfiguracaoAberta(false);
     flushSync(() => {
       definirSelecionada(id);
       definirAbaFocavel(secundaria ? (grupoPrimario[0]?.id ?? '') : id);
     });
     if (mais.current) mais.current.open = secundaria && !equipe;
+    if (equipe) definirGrupoAberto(undefined);
     if (!secundaria || !equipe)
       botoes.get(id)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
     montarConteudo(secao);
@@ -276,6 +314,7 @@ export function TelaFicha({
     if (evento.key !== 'Escape' || !indice?.open) return;
     evento.preventDefault();
     indice.open = false;
+    definirGrupoAberto(undefined);
     indice.querySelector('summary')?.focus();
   }
 
@@ -331,38 +370,34 @@ export function TelaFicha({
     }
   }
 
-  function aba(secao: SecaoFicha, secundaria: boolean) {
-    const ativa = selecionada === secao.id;
-    return (
-      <button
-        type="button"
-        key={secao.id}
-        id={`ficha-aba-${secao.id}`}
-        className={juntar(classeAbaFicha, equipe && 'ficha-equipe-aba')}
-        aria-controls="ficha-painel"
-        role={secundaria ? undefined : 'tab'}
-        aria-current={secundaria ? ativa : undefined}
-        aria-selected={secundaria ? undefined : ativa}
-        tabIndex={secundaria ? undefined : abaFocavel === secao.id ? 0 : -1}
-        ref={(botao) => {
-          if (botao) botoes.set(secao.id, botao);
-          else botoes.delete(secao.id);
-        }}
-        onClick={() =>
-          void selecionar(secao.id).then((mudou) => {
-            if (mudou && equipe && secundaria) {
-              // Também quando a seção escolhida já era a aberta: "Mais" fecha com a escolha.
-              if (mais.current) mais.current.open = false;
-              painel.current?.focus();
-            } else if (!mudou && estado.atual) {
-              const atual = botoes.get(estado.atual.id);
-              const escondido =
-                equipe && atual && mais.current?.contains(atual) && !mais.current.open;
-              (escondido ? mais.current?.querySelector('summary') : atual)?.focus();
-            }
-          })
+  function escolher(id: string, secundario: boolean) {
+    void selecionar(id).then((mudou) => {
+      if (mudou && equipe && secundario) {
+        if (mais.current) mais.current.open = false;
+        definirGrupoAberto(undefined);
+        definirConfiguracaoAberta(false);
+        painel.current?.focus();
+      } else if (!mudou && estado.atual) {
+        const atual = botoes.get(estado.atual.id);
+        const ocultoNoMenu = atual?.closest('details:not([open]), [hidden]');
+        const seletor = seletorConfiguracao.current;
+        const ocultoNaConfiguracao =
+          seletor && !configuracaoAberta && getComputedStyle(seletor).display !== 'none';
+        if (equipe && (ocultoNoMenu || ocultoNaConfiguracao)) {
+          (configuracaoAtual
+            ? seletorConfiguracao.current
+            : mais.current?.querySelector('summary')
+          )?.focus();
+        } else {
+          atual?.focus();
         }
-      >
+      }
+    });
+  }
+
+  function rotuloAba(secao: SecaoFicha) {
+    return (
+      <>
         {rotuloDaSecao(secao)}
         {disponivel(secao) ? null : (
           <>
@@ -370,16 +405,56 @@ export function TelaFicha({
             <MarcaEstado tom="suave">em breve</MarcaEstado>
           </>
         )}
+      </>
+    );
+  }
+
+  const abaVisivel =
+    grupoPrimario.find(({ id }) => id === abaFocavel) ??
+    grupoPrimario.find(({ id }) => id === selecionada) ??
+    grupoPrimario[0];
+  const classeAba = juntar(classeAbaFicha, equipe && 'ficha-equipe-aba');
+  const classeResumo = classesBotao({
+    peso: 'discreto',
+    className: 'my-sistema-1 list-none [&::-webkit-details-marker]:hidden',
+  });
+  function aba(secao: SecaoFicha, secundaria: boolean) {
+    const ativa = selecionada === secao.id;
+    return (
+      <button
+        type="button"
+        key={secao.id}
+        id={`ficha-aba-${secao.id}`}
+        className={classeAba}
+        aria-controls="ficha-painel"
+        role={secundaria ? undefined : 'tab'}
+        aria-current={secundaria ? ativa : undefined}
+        aria-selected={secundaria ? undefined : ativa}
+        tabIndex={secundaria ? undefined : abaVisivel === secao ? 0 : -1}
+        ref={(botao) => {
+          if (botao) botoes.set(secao.id, botao);
+          else botoes.delete(secao.id);
+        }}
+        onClick={() => escolher(secao.id, secundaria)}
+      >
+        {rotuloAba(secao)}
       </button>
     );
   }
 
-  const secaoAtual = porId.get(selecionada);
-  const destinosIndice = secundarias;
-  const maisAtivo = equipe && secaoAtual !== undefined && secundarias.includes(secaoAtual);
-  const outrosDestinos = destinosIndice.filter(
+  const maisAtivo = equipe && !!selecionada && !grupoPrimario.some(({ id }) => id === selecionada);
+  const outrosDestinos = secundarias.filter(
     ({ id }) => !gruposSecoes.some((grupo) => grupo.ids.includes(id)),
   );
+  const grupos = [
+    { id: 'abas', rotulo: 'Seções da ficha', destinos: recolhidas },
+    ...gruposSecoes.map(({ rotulo, ids }, indice) => ({
+      id: `grupo-${indice}`,
+      rotulo,
+      destinos: secundarias.filter(({ id }) => ids.includes(id)),
+    })),
+    { id: 'outras', rotulo: 'Outras seções', destinos: outrosDestinos },
+  ];
 
   function voltar() {
     void (async () => {
@@ -400,6 +475,72 @@ export function TelaFicha({
       <ArrowLeft aria-hidden="true" size={16} />
       {equipe ? 'Voltar aos casos' : estruturaPortal ? 'Voltar' : 'Voltar para a lista'}
     </Botao>
+  );
+
+  const painelDaSecao = (
+    <div
+      ref={painel}
+      className="min-w-0 pt-sistema-5 pb-sistema-2 focus-visible:[outline-offset:var(--recuo-foco)] lateral:pt-sistema-6"
+      id="ficha-painel"
+      role={noGuia ? 'region' : 'tabpanel'}
+      tabIndex={0}
+      aria-label={noGuia ? 'Cadastro guiado' : undefined}
+      aria-labelledby={!noGuia && selecionada ? `ficha-aba-${selecionada}` : undefined}
+    >
+      {conteudo ? (
+        <div
+          key={conteudo.geracao}
+          className="min-w-0 animate-[mov-entrada-troca_var(--mov-troca)_var(--curva-entrada)]"
+          data-secao={conteudo.secao.id}
+          aria-busy={conteudo.fase === 'carregando' || undefined}
+        >
+          {conteudo.fase === 'falha' ? (
+            equipe ? (
+              <EstadoErro
+                titulo="Não foi possível abrir esta seção."
+                acao={
+                  <Botao peso="secundario" aoAtivar={() => montarConteudo(conteudo.secao)}>
+                    Tentar novamente
+                  </Botao>
+                }
+              />
+            ) : (
+              <p className="text-sistema-erro">
+                Não foi possível abrir esta seção. Tente novamente.
+              </p>
+            )
+          ) : conteudo.tela ? (
+            <LimiteErroPainel
+              aoFalhar={() => {
+                if (estado.geracao === conteudo.geracao) {
+                  estado.geracao += 1;
+                  estado.pendente = false;
+                }
+              }}
+              aoTentarNovamente={() => {
+                if (estado.atual?.id !== conteudo.secao.id) return;
+                descartar();
+                montarConteudo(conteudo.secao);
+              }}
+            >
+              {conteudo.tela}
+            </LimiteErroPainel>
+          ) : disponivel(conteudo.secao) ? (
+            equipe ? (
+              <Esqueleto ocupado />
+            ) : null
+          ) : (
+            <>
+              <h2>{rotuloDaSecao(conteudo.secao)}: em breve</h2>
+              <p>
+                Esta seção ainda não está disponível nesta versão. Nada foi registrado nem enviado
+                aqui.
+              </p>
+            </>
+          )}
+        </div>
+      ) : null}
+    </div>
   );
 
   return (
@@ -522,7 +663,24 @@ export function TelaFicha({
         >
           {grupoPrimario.map((secao) => aba(secao, false))}
         </div>
-        {destinosIndice.length ? (
+        {equipe ? (
+          <div className="ficha-equipe-regua" aria-hidden="true">
+            <div className="ficha-equipe-medidas" ref={medidas}>
+              {primariasCandidatas.map((secao) => (
+                <span key={secao.id} className={classeAba}>
+                  {rotuloAba(secao)}
+                </span>
+              ))}
+              <span
+                className={`ficha-equipe-resumo ${classeResumo}`}
+                data-necessario={Boolean(entradaConfiguracao || secundarias.length) || undefined}
+              >
+                Mais <ChevronDown aria-hidden="true" size={16} />
+              </span>
+            </div>
+          </div>
+        ) : null}
+        {temMais ? (
           <details
             id="ficha-mais-secoes"
             className={
@@ -531,18 +689,19 @@ export function TelaFicha({
             ref={mais}
             onKeyDown={equipe ? fecharMaisComEsc : undefined}
             onBlur={equipe ? fecharMaisAoSairFoco : undefined}
+            onToggle={
+              equipe
+                ? (evento) => {
+                    if (!evento.currentTarget.open) definirGrupoAberto(undefined);
+                  }
+                : undefined
+            }
           >
             <summary
               data-ativo={maisAtivo || undefined}
-              className={classesBotao({
-                peso: 'discreto',
-                className: 'my-sistema-1 list-none [&::-webkit-details-marker]:hidden',
-              })}
+              className={juntar(classeResumo, equipe && 'ficha-equipe-resumo')}
             >
-              <span>
-                {equipe ? 'Mais' : 'Mais seções'}
-                {maisAtivo && secaoAtual ? ` · ${rotuloDaSecao(secaoAtual)}` : null}
-              </span>
+              {equipe ? 'Mais' : 'Mais seções'}
               <ChevronDown
                 aria-hidden="true"
                 size={16}
@@ -550,23 +709,49 @@ export function TelaFicha({
               />
             </summary>
             {equipe ? (
-              <div className="ficha-equipe-grupos">
-                {gruposSecoes.map(({ rotulo, dica, ids }) => {
-                  const destinos = destinosIndice.filter(({ id }) => ids.includes(id));
-                  return destinos.length ? (
-                    <fieldset key={rotulo}>
-                      <legend>{rotulo}</legend>
-                      <p className="ficha-equipe-dica">{dica}</p>
-                      {destinos.map((secao) => aba(secao, true))}
-                    </fieldset>
-                  ) : null;
-                })}
-                {outrosDestinos.length ? (
-                  <fieldset>
-                    <legend>Outras seções</legend>
-                    {outrosDestinos.map((secao) => aba(secao, true))}
-                  </fieldset>
+              // No WebKit, o ancestral recebe foco no toque ou clique. -1 mantém o foco dentro de Mais sem parada de Tab.
+              <div className="ficha-equipe-grupos" tabIndex={-1}>
+                {entradaConfiguracao ? (
+                  <button
+                    type="button"
+                    className={`${classeAba} ficha-equipe-entrada-configuracao`}
+                    aria-controls="ficha-painel"
+                    onClick={() => escolher(entradaConfiguracao.id, true)}
+                  >
+                    Configuração do caso
+                    <ChevronDown size={16} aria-hidden="true" className="-rotate-90" />
+                  </button>
                 ) : null}
+                {grupos
+                  .filter(({ destinos }) => destinos.length)
+                  .map(({ id, rotulo, destinos }) => {
+                    const aberto = grupoAberto === id;
+                    return (
+                      <div key={id}>
+                        <button
+                          type="button"
+                          className={`${classeAba} ficha-equipe-grupo`}
+                          aria-expanded={aberto}
+                          aria-controls={`ficha-mais-${id}`}
+                          onClick={() => definirGrupoAberto(aberto ? undefined : id)}
+                        >
+                          {rotulo}
+                          <ChevronDown
+                            size={16}
+                            aria-hidden="true"
+                            className={aberto ? 'rotate-180' : undefined}
+                          />
+                        </button>
+                        <div
+                          id={`ficha-mais-${id}`}
+                          className="ficha-equipe-destinos"
+                          hidden={!aberto}
+                        >
+                          {destinos.map((secao) => aba(secao, true))}
+                        </div>
+                      </div>
+                    );
+                  })}
               </div>
             ) : (
               <div className="flex min-w-0 flex-wrap gap-x-sistema-1 pb-sistema-3">
@@ -576,69 +761,47 @@ export function TelaFicha({
           </details>
         ) : null}
       </div>
-      <div
-        ref={painel}
-        className="min-w-0 pt-sistema-5 pb-sistema-2 focus-visible:[outline-offset:var(--recuo-foco)] lateral:pt-sistema-6"
-        id="ficha-painel"
-        role={noGuia ? 'region' : 'tabpanel'}
-        tabIndex={0}
-        aria-label={noGuia ? 'Cadastro guiado' : undefined}
-        aria-labelledby={!noGuia && selecionada ? `ficha-aba-${selecionada}` : undefined}
-      >
-        {conteudo ? (
-          <div
-            key={conteudo.geracao}
-            className="min-w-0 animate-[mov-entrada-troca_var(--mov-troca)_var(--curva-entrada)]"
-            data-secao={conteudo.secao.id}
-            aria-busy={conteudo.fase === 'carregando' || undefined}
+      {configuracaoAtual ? (
+        <div className="ficha-equipe-configuracao">
+          <nav
+            className="ficha-equipe-subnav"
+            aria-label="Configuração do caso"
+            onKeyDown={(evento) => {
+              if (evento.key === 'Escape' && configuracaoAberta) {
+                evento.preventDefault();
+                definirConfiguracaoAberta(false);
+                seletorConfiguracao.current?.focus();
+              }
+            }}
           >
-            {conteudo.fase === 'falha' ? (
-              equipe ? (
-                <EstadoErro
-                  titulo="Não foi possível abrir esta seção."
-                  acao={
-                    <Botao peso="secundario" aoAtivar={() => montarConteudo(conteudo.secao)}>
-                      Tentar novamente
-                    </Botao>
-                  }
-                />
-              ) : (
-                <p className="text-sistema-erro">
-                  Não foi possível abrir esta seção. Tente novamente.
-                </p>
-              )
-            ) : conteudo.tela ? (
-              <LimiteErroPainel
-                aoFalhar={() => {
-                  if (estado.geracao === conteudo.geracao) {
-                    estado.geracao += 1;
-                    estado.pendente = false;
-                  }
-                }}
-                aoTentarNovamente={() => {
-                  if (estado.atual?.id !== conteudo.secao.id) return;
-                  descartar();
-                  montarConteudo(conteudo.secao);
-                }}
-              >
-                {conteudo.tela}
-              </LimiteErroPainel>
-            ) : disponivel(conteudo.secao) ? (
-              equipe ? (
-                <Esqueleto ocupado />
-              ) : null
-            ) : (
-              <>
-                <h2>{rotuloDaSecao(conteudo.secao)}: em breve</h2>
-                <p>
-                  Esta seção ainda não está disponível nesta versão. Nada foi registrado nem enviado
-                  aqui.
-                </p>
-              </>
-            )}
-          </div>
-        ) : null}
-      </div>
+            <h2>Configuração do caso</h2>
+            <button
+              type="button"
+              ref={seletorConfiguracao}
+              className={classeAba}
+              aria-expanded={configuracaoAberta}
+              aria-controls="ficha-configuracao-secoes"
+              onClick={() => definirConfiguracaoAberta(!configuracaoAberta)}
+            >
+              <span>
+                <small>Configuração do caso</small>
+                {rotuloDaSecao(configuracaoAtual)}
+              </span>
+              <ChevronDown
+                size={16}
+                aria-hidden="true"
+                className={configuracaoAberta ? 'rotate-180' : undefined}
+              />
+            </button>
+            <div id="ficha-configuracao-secoes" className="ficha-equipe-configuracao-secoes">
+              {configuracoes.map((secao) => aba(secao, true))}
+            </div>
+          </nav>
+          {painelDaSecao}
+        </div>
+      ) : (
+        painelDaSecao
+      )}
     </>
   );
 }

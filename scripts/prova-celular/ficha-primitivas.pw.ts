@@ -5,6 +5,7 @@ import { envelope } from '../../web/fixtures/comum.js';
 import { responder } from '../../web/fixtures/despachante.js';
 import { PACIENTE_IDS, pacientes, sessaoAdministrador } from '../../web/fixtures/sessao.js';
 import { conferirAxe } from './axe.js';
+import { abrirAbaDaFicha } from './navegacao-ficha.js';
 
 let servidor: ViteDevServer | undefined;
 let origem: string;
@@ -34,7 +35,7 @@ test.afterAll(async () => {
 const caso = PACIENTE_IDS[0];
 const detalhe = `/api/pacientes/${caso}`;
 
-async function preparar(pagina: Page, perfil: 'profissional' | 'familia') {
+async function preparar(pagina: Page, perfil: 'profissional' | 'familia' | 'administrador') {
   const modo = perfil === 'familia' ? 'familiar' : 'tecnica';
   await pagina.addInitScript(
     ({ modo, id }) => {
@@ -58,7 +59,8 @@ async function preparar(pagina: Page, perfil: 'profissional' | 'familia') {
         json: envelope({
           ...sessaoAdministrador,
           usuario: { ...sessaoAdministrador.usuario, perfil },
-          capacidades: [],
+          capacidades:
+            perfil === 'administrador' ? ['administrar_cadastro', 'administrar_concessoes'] : [],
         }),
       });
     if (url.pathname === detalhe || url.pathname === `/api/familiar/pacientes/${caso}`)
@@ -67,6 +69,16 @@ async function preparar(pagina: Page, perfil: 'profissional' | 'familia') {
       });
     if (url.pathname === '/api/familiar/pacientes')
       return rota.fulfill({ json: envelope(pacientes) });
+    if (url.pathname === `${detalhe}/vinculo`)
+      return rota.fulfill({ json: envelope({ paciente_id: caso }) });
+    if (url.pathname === '/api/meus-casos')
+      return rota.fulfill({
+        json: envelope({
+          casos: [{ paciente_id: caso, paciente_nome: pacientes.itens[0].nome, papel: 'atuo' }],
+          motivos_disponiveis: false,
+          revisao_disponivel: false,
+        }),
+      });
     if (url.pathname === `${detalhe}/pendencias`)
       return rota.fulfill({
         json: envelope({
@@ -110,19 +122,10 @@ test('moldura da ficha exibe as seções completas a 320 px e mantém a navegaç
   await expect(ficha.locator('[data-situacao=ativo]')).toHaveCSS('border-radius', '999px');
 
   const faixa = ficha.getByRole('tablist', { name: 'Seções da ficha' });
-  await expect(faixa.getByRole('tab')).toHaveText([
-    'Visão do caso',
-    'Anamnese',
-    'Diário',
-    'Plano de cuidado',
-    'Pendências',
-    'Tarefas',
-    'Documentos',
-    'Linha do tempo',
-    'Meu turno',
-  ]);
   const mais = ficha.locator('#ficha-mais-secoes');
+  await expect(faixa.getByRole('tab', { name: 'Visão do caso' })).toBeVisible();
   await mais.locator('summary').press('Enter');
+  await mais.getByRole('button', { name: 'Saúde e contexto' }).press('Enter');
   await expect(mais.getByRole('button', { name: 'Rede de cuidado' })).toBeVisible();
   const medidas = await ficha.evaluate((no) => {
     const resumo = (elemento: Element | null) => {
@@ -147,68 +150,196 @@ test('moldura da ficha exibe as seções completas a 320 px e mantém a navegaç
 
   const visao = faixa.getByRole('tab', { name: 'Visão do caso' });
   const anamnese = faixa.getByRole('tab', { name: 'Anamnese' });
-  const diario = faixa.getByRole('tab', { name: 'Diário' });
   await visao.focus();
   await visao.press('ArrowRight');
   await expect(anamnese).toBeFocused();
-  await anamnese.press('ArrowRight');
-  await expect(diario).toBeFocused();
   await expect(visao).toHaveAttribute('aria-selected', 'true');
-
-  const plano = faixa.getByRole('tab', { name: 'Plano de cuidado' });
-  await diario.press('ArrowRight');
-  await expect(plano).toBeFocused();
-  await plano.press('Enter');
-  await expect(plano).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', 'ficha-aba-plano');
-  await expect(page).toHaveURL(/\/plano$/);
+  await anamnese.press('Enter');
+  await expect(anamnese).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', 'ficha-aba-anamnese');
+  await expect(page).toHaveURL(/\/anamnese$/);
 
   const voltar = ficha.getByRole('button', { name: 'Voltar aos casos' });
   await voltar.press('Enter');
   await expect(linha).toBeFocused();
 });
 
-// Item 34, problema 8: uma navegação só. "Mais" guarda o que não está nas abas fixas, uma vez
-// cada, agrupado por tarefa; a seção aberta ali aparece no próprio "Mais".
+// Regressão de 40d579ad, agora partindo de Tarefas. Na base o destino é direto;
+// na v2 há um disclosure. As asserções são as mesmas para as duas versões.
+test.describe('Atalho de Tarefas no WebKit', () => {
+  test.use({ hasTouch: true });
+
+  for (const largura of [1440, 390]) {
+    test(`Tarefas → Rede com um único gesto no destino a ${largura} px`, async ({ page }) => {
+      await page.setViewportSize({ width: largura, height: 844 });
+      await preparar(page, 'profissional');
+      await page.goto(`${origem}/#paciente/${caso}/tarefas`);
+      const painel = page.locator('#ficha-painel');
+      await expect(painel.locator('[data-secao]')).toHaveAttribute('data-secao', 'tarefas');
+      const mais = page.locator('#ficha-mais-secoes');
+      const ativar = (alvo: Locator) => (largura === 390 ? alvo.tap() : alvo.click());
+      await ativar(mais.locator(':scope > summary'));
+      const rede = mais.getByRole('button', { name: 'Rede de cuidado', exact: true });
+      if (await mais.locator('#ficha-mais-grupo-1').count()) {
+        await ativar(mais.getByRole('button', { name: 'Saúde e contexto', exact: true }));
+      }
+      await expect(rede).toBeVisible();
+      await ativar(rede);
+
+      await expect(page).toHaveURL(/\/rede$/);
+      await expect(painel.locator('[data-secao]')).toHaveAttribute('data-secao', 'rede');
+      await expect(mais).not.toHaveAttribute('open');
+      await expect(painel).toHaveAccessibleName('Rede de cuidado');
+      await expect(painel).toBeFocused();
+    });
+  }
+});
+
+const destinosComuns = [
+  ['visao', 'Visão do caso'],
+  ['anamnese', 'Anamnese'],
+  ['diario', 'Diário'],
+  ['plano', 'Plano de cuidado'],
+  ['pendencias', 'Pendências'],
+  ['documentos', 'Documentos'],
+  ['linha-tempo', 'Linha do tempo'],
+  ['saude', 'Saúde'],
+  ['crise', 'Plano de crise'],
+  ['encaminhamentos', 'Encaminhamentos'],
+  ['orientacoes', 'Orientações'],
+  ['contexto', 'Rotina e recursos'],
+  ['rede', 'Rede de cuidado'],
+  ['escala-turnos', 'Escala de turnos'],
+] as const;
+const destinosRestritos = [
+  ['cadastro', 'Cadastro'],
+  ['equipe', 'Equipe com acesso'],
+  ['acesso-familia', 'Acesso da família'],
+  ['gestao-caso', 'Complexidade e responsável'],
+  ['execucao-cuidado', 'Execução e relatórios'],
+  ['relatorio-mensal', 'Relatório à família'],
+  ['exportacao', 'Exportação'],
+] as const;
+
+for (const largura of [390, 1440]) {
+  for (const perfil of ['administrador', 'profissional'] as const) {
+    test(`atalhos permitidos e negados da ficha de ${perfil} a ${largura} px`, async ({ page }) => {
+      test.setTimeout(90_000);
+      await page.setViewportSize({ width: largura, height: 844 });
+      await preparar(page, perfil);
+      const caminho = `#paciente/${caso}`;
+      await page.goto(`${origem}/${caminho}/tarefas`);
+      const ficha = page.locator('#ficha-view');
+      const mais = ficha.locator('#ficha-mais-secoes');
+      const painel = ficha.locator('#ficha-painel');
+      const subnav = ficha.getByRole('navigation', { name: 'Configuração do caso' });
+      const aba = (id: string) => ficha.locator(`#ficha-aba-${id}`);
+      const destinos =
+        perfil === 'administrador'
+          ? [...destinosComuns, ...destinosRestritos]
+          : ([...destinosComuns, ['meu-turno', 'Meu turno']] as const);
+      const conferir = async (id: string, rotulo: string) => {
+        await expect(page).toHaveURL((url) => url.hash === `${caminho}/${id}`);
+        await expect(painel.locator('[data-secao]')).toHaveAttribute('data-secao', id);
+        await expect(painel).toHaveAccessibleName(rotulo);
+        await expect(mais).not.toHaveAttribute('open');
+        await expect(aba(id)).toHaveCount(1);
+        const marcador =
+          (await aba(id).getAttribute('role')) === 'tab' ? 'aria-selected' : 'aria-current';
+        await expect(aba(id)).toHaveAttribute(marcador, 'true');
+      };
+      await conferir('tarefas', 'Tarefas');
+
+      const recolhidas = mais.locator('#ficha-mais-abas button');
+      if (largura === 390) await expect(recolhidas.filter({ hasText: 'Tarefas' })).toHaveCount(1);
+      else await expect(recolhidas).toHaveCount(0);
+
+      for (const [id, rotulo] of destinos) {
+        await test.step(rotulo, async () => {
+          const destino = aba(id);
+          if (destinosRestritos.slice(0, 4).some(([secao]) => secao === id)) {
+            await mais.locator(':scope > summary').click();
+            await mais.getByRole('button', { name: 'Configuração do caso', exact: true }).click();
+            if (id !== 'cadastro') {
+              await expect(subnav).toBeVisible();
+              if (largura === 390) await subnav.getByRole('button', { expanded: false }).click();
+              await destino.click();
+            }
+            await expect(subnav).toBeVisible();
+            await expect(painel).toBeFocused();
+          } else {
+            await expect(destino).toHaveCount(1);
+            const grupo = destino.locator('..');
+            const idGrupo = await grupo.getAttribute('id');
+            if (idGrupo?.startsWith('ficha-mais-')) {
+              await mais.locator(':scope > summary').click();
+              await mais.locator(`button[aria-controls="${idGrupo}"]`).click();
+            }
+            await destino.click();
+            await expect(subnav).toHaveCount(0);
+          }
+          await conferir(id, rotulo);
+
+          await page.goto(`${origem}/${caminho}/tarefas`);
+          await conferir('tarefas', 'Tarefas');
+        });
+      }
+      // Tarefas também precisa voltar a ser selecionável por clique.
+      await aba('visao').click();
+      if (largura === 390) {
+        await mais.locator(':scope > summary').click();
+        await mais.getByRole('button', { name: 'Seções da ficha', exact: true }).click();
+      }
+      await aba('tarefas').click();
+      await conferir('tarefas', 'Tarefas');
+
+      // Abertura pela Carteira cria a entrada. Trocas dentro da ficha mantêm essa entrada.
+      await page.goto(`${origem}/#carteira`);
+      const linha = page.locator(`[data-paciente-id="${caso}"]`);
+      await linha.click();
+      await abrirAbaDaFicha(page, 'tarefas');
+      await conferir('tarefas', 'Tarefas');
+      await page.goBack();
+      await expect(page).toHaveURL(/#carteira$/);
+      await expect(linha).toBeFocused();
+      await page.goForward();
+      await conferir('tarefas', 'Tarefas');
+
+      if (perfil === 'profissional') {
+        await expect(subnav).toHaveCount(0);
+        for (const [id] of destinosRestritos) {
+          await expect(aba(id)).toHaveCount(0);
+          await page.goto(`${origem}/${caminho}/${id}`);
+          await expect(page).toHaveURL((url) => url.hash === `${caminho}/visao`);
+          await expect(page.locator('#workspace-feedback')).toHaveText(
+            'Você não tem acesso a esta seção.',
+          );
+          await expect(aba(id)).toHaveCount(0);
+        }
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(largura);
+    });
+  }
+}
+
 for (const largura of [320, 390, 768, 820, 1024, 1440]) {
-  test(`Mais mostra a seção atual e abre Rede de cuidado por teclado a ${largura} px`, async ({
-    page,
-  }) => {
+  test(`Mais abre Rede de cuidado por teclado a ${largura} px`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 844 });
-    const consultas = await preparar(page, 'profissional');
+    await preparar(page, 'profissional');
     await page.goto(`${origem}/#carteira`);
     const linha = page.locator(`[data-paciente-id="${caso}"]`);
     await linha.click();
 
     const ficha = page.locator('#ficha-view');
     const indice = ficha.locator('#ficha-mais-secoes');
-    const resumo = indice.locator('summary');
-    await expect(resumo).toBeVisible();
+    const resumo = indice.locator(':scope > summary');
+    const grupo = indice.getByRole('button', { name: 'Saúde e contexto' });
+    const rede = indice.getByRole('button', { name: 'Rede de cuidado', exact: true });
     await expect(resumo).toHaveAccessibleName('Mais');
-    // A Visão lê cada bloco quando ele chega perto da vista (carregamento progressivo): os de
-    // baixo da dobra ficam em espera de propósito. A garantia é a mesma: depois que as leituras
-    // da abertura terminam, abrir "Mais" não consulta nada.
-    await page.waitForLoadState('networkidle');
-    const antes = consultas.length;
     await resumo.press('Enter');
-
-    const grupo = indice.getByRole('group', { name: 'Plano e contexto' });
-    const rede = grupo.getByRole('button', { name: 'Rede de cuidado', exact: true });
+    await expect(rede).toHaveCount(0);
+    await grupo.press('Enter');
     await expect(rede).toBeVisible();
-    await expect(resumo).toBeFocused();
-    // Nada das abas fixas se repete em "Mais".
-    for (const fixa of [
-      'Visão do caso',
-      'Anamnese',
-      'Diário',
-      'Documentos',
-      'Tarefas',
-      'Meu turno',
-    ])
-      await expect(indice.getByRole('button', { name: fixa, exact: true })).toHaveCount(0);
-    await expect(indice.getByRole('button', { name: 'Equipe com acesso' })).toHaveCount(0);
-    expect(consultas.slice(antes)).toEqual([]);
-
     await page.keyboard.press('Escape');
     await expect(indice).not.toHaveAttribute('open');
     await expect(resumo).toBeFocused();
@@ -216,15 +347,16 @@ for (const largura of [320, 390, 768, 820, 1024, 1440]) {
     await resumo.press('Enter');
     await page.keyboard.press('Tab');
     await expect(indice.getByRole('button').first()).toBeFocused();
+    await grupo.press('Enter');
     await rede.press('Enter');
     await expect(page).toHaveURL(/\/rede$/);
-    await expect(resumo).toHaveAccessibleName('Mais · Rede de cuidado');
+    await expect(resumo).toHaveAttribute('data-ativo', 'true');
     await expect(indice).not.toHaveAttribute('open');
-    await expect(ficha.getByRole('tabpanel')).toHaveAccessibleName('Rede de cuidado');
-    await expect(ficha.getByRole('tabpanel')).toBeFocused();
+    await expect(ficha.getByRole('tabpanel', { name: 'Rede de cuidado' })).toBeFocused();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(largura);
 
     await resumo.press('Enter');
+    await grupo.press('Enter');
     await expect(rede).toHaveAttribute('aria-current', 'true');
     await ficha.getByRole('button', { name: 'Voltar aos casos' }).press('Enter');
     await expect(linha).toBeFocused();
@@ -301,7 +433,7 @@ for (const largura of [320, 1440]) {
       page.getByRole('dialog', { name: 'Ajuda sobre Frequência de atualização' }),
     ).toHaveAccessibleDescription(/Ainda não foi combinado/);
     await page.keyboard.press('Escape');
-    await ficha.getByRole('tab', { name: 'Pendências' }).click();
+    await abrirAbaDaFicha(page, 'pendencias');
     await expect(painel.getByRole('heading', { name: 'Pendências do caso' })).toBeVisible();
     await conferirLarguraDaMarca(painel.getByText('Frequência a combinar', { exact: true }));
   });

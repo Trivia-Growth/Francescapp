@@ -252,11 +252,7 @@ it.each([
       'Plano de crise',
       'Execução e relatórios',
       'Escala de turnos',
-      'Cadastro',
-      'Complexidade e responsável',
-      'Equipe com acesso',
       'Exportação',
-      'Acesso da família',
       'Encaminhamentos',
       'Orientações',
       'Rotina e recursos',
@@ -283,12 +279,21 @@ it.each([
       const mais = document.querySelector('#ficha-mais-secoes');
       if (!(mais instanceof HTMLDetailsElement)) throw new Error('Menu Mais ausente');
       mais.open = true;
-      within(mais).getByRole('button', { name: 'Complexidade e responsável' }).click();
-      await vi.waitFor(() =>
-        expect(mais.querySelector('summary')?.textContent).toBe(
-          'Mais · Complexidade e responsável',
-        ),
-      );
+      within(mais).getByRole('button', { name: 'Configuração do caso' }).click();
+      await vi.waitFor(() => {
+        const configuracao = within(el('ficha-view')).getByRole('navigation', {
+          name: 'Configuração do caso',
+        });
+        expect(
+          [...configuracao.querySelectorAll('button[id]')].map((aba) => aba.textContent),
+        ).toEqual([
+          'Cadastro',
+          'Equipe com acesso',
+          'Acesso da família',
+          'Complexidade e responsável',
+        ]);
+        expect(el('ficha-aba-cadastro').getAttribute('aria-current')).toBe('true');
+      });
     }
   },
 );
