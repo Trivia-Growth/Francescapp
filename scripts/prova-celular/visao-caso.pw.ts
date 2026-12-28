@@ -422,10 +422,21 @@ for (const largura of [390, 1440]) {
       await expect(page.getByText(foco)).toHaveCount(0);
       await expect(page.getByText(focoPlano)).toHaveCount(0);
       await expect(page.getByRole('link', { name: 'Continuar cadastro' })).toHaveCount(0);
-      await expect(page.getByRole('tab', { name: 'Tarefas', exact: true })).toBeAttached();
       await expect(page.getByRole('heading', { name: 'Próximos passos' })).toHaveCount(0);
       await expect(page.getByRole('link', { name: 'Ver tarefas' })).toHaveCount(0);
       await capturar(page, `visao-admin-${largura}`);
+
+      const tarefas = page.locator('#ficha-aba-tarefas');
+      await expect(tarefas).toHaveCount(1);
+      if ((await tarefas.getAttribute('role')) !== 'tab') {
+        const mais = page.locator('#ficha-mais-secoes');
+        await mais.locator(':scope > summary').click();
+        await mais.getByRole('button', { name: 'Seções da ficha', exact: true }).click();
+      }
+      await expect(tarefas).toHaveAccessibleName('Tarefas');
+      await tarefas.click();
+      await expect(page).toHaveURL(/\/tarefas$/);
+      await expect(page.getByRole('heading', { name: 'Tarefas da equipe' })).toBeVisible();
     });
 
     test('nega ficha de outro caso e mantém a Anamnese fora do portal da família', async ({
