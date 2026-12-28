@@ -121,3 +121,13 @@ Cada navegador aprovou 13 de 17 casos do candidato. Passaram o controle de isola
 - **Sete endereços restritos do profissional, nas duas larguras.** Com Tarefas já aberta, o app preservou essa seção e restaurou seu hash ao recusar o destino. A asserção esperava a Visão, que corresponde à abertura inicial por endereço. A comparação parou no hash de cada recusa antes das asserções seguintes.
 
 O resultado do launcher foi 1 pelas matrizes. JSONs, logs de foco, anexos e traces estão em `test-results/menu-mais-174.GFRCpB/`. A cópia isolada `/tmp/ffcm-174-webkit.wReqCa` foi removida após o encerramento do runner.
+
+## Aviso da recusa de Complexidade e responsável
+
+Os oito traces da janela confirmaram que Orientações carregou a mensagem “Nenhuma orientação registrada nesta prévia.”. Nos quatro cenários do perfil profissional, as sete recusas restauraram o hash de Tarefas. Seis mostraram o aviso esperado. A tentativa de abrir `gestao-caso` manteve Tarefas, mas ficou silenciosa nos dois motores e nas duas larguras.
+
+A correção registra `gestao-caso` como seção conhecida em `web/ficha-paciente.ts`, o que habilita o aviso já usado pelas outras recusas. O fluxo continua escolhendo as seções conforme o acesso vigente. A auditoria dos 25 IDs literais montados em `secoesDaFicha` encontrou apenas `gestao-caso` ausente da lista. As rotas geradas do cadastro guiado já são reconhecidas por `secaoDoCadastroGuiado`; o ID de objetivo retornado dentro da seção de contexto identifica um registro e não é uma seção da ficha.
+
+A regressão de integração abre Tarefas como profissional que só atua no caso, tenta o hash de Complexidade e responsável e exige o aviso, o retorno ao hash de Tarefas, a tarefa ainda em tela e a ausência do controle restrito. Em `0e59550a`, o comando focal falhou somente no aviso vazio. A matriz passou a verificar o texto real de Orientações e a exigir Tarefas, aviso e ausência do controle vedado após cada recusa.
+
+No candidato, 67/67 focais passaram em `web/ficha-paciente.test.ts`, `web/ficha-integrada.test.ts`, `web/ficha-familia-diario.test.ts` e `web/turno-execucao.test.ts`, sob o semáforo com `--no-file-parallelism --testTimeout=15000`. Biome nos três arquivos de código alterados, `pnpm run typecheck:web` sob o semáforo e `git diff --check` passaram. O Playwright coletou os quatro cenários da matriz com `--list`. Nenhum navegador foi aberto.

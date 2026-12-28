@@ -117,6 +117,31 @@ it('abre a ficha pela lista, atualiza o fragmento e volta com foco na linha', as
   expect(el('crumb-paciente').hidden).toBe(true);
 });
 
+it('avisa a recusa de Complexidade e responsável sem sair de Tarefas', async () => {
+  const tarefas = `#paciente/${A}/tarefas`;
+  window.history.replaceState(null, '', `/${tarefas}`);
+  preparar('profissional', [], (caminho) => {
+    if (caminho === `/api/pacientes/${A}/vinculo`) return envelope({ paciente_id: A });
+    if (caminho === '/api/meus-casos')
+      return envelope({
+        casos: [{ paciente_id: A, paciente_nome: pacientes[0]?.nome, papel: 'atuo' }],
+        motivos_disponiveis: false,
+        revisao_disponivel: false,
+      });
+    return undefined;
+  });
+  await montarCascaParaTeste();
+  await vi.waitFor(() => expect(painel()).toContain('Tarefa de Helena'));
+  expect(window.location.hash).toBe(tarefas);
+
+  window.location.hash = `#paciente/${A}/gestao-caso`;
+
+  await vi.waitFor(() => expect(window.location.hash).toBe(tarefas));
+  expect(el('workspace-feedback').textContent).toBe('Você não tem acesso a esta seção.');
+  expect(painel()).toContain('Tarefa de Helena');
+  expect(document.querySelector('#ficha-aba-gestao-caso')).toBeNull();
+});
+
 it('não deixa resíduo do paciente anterior ao abrir outro', async () => {
   preparar('profissional', []);
   await montarCascaParaTeste();

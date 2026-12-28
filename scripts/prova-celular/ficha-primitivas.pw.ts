@@ -247,7 +247,7 @@ const marcadoresDeConteudo: Readonly<Record<string, string | RegExp>> = {
   saude: 'Nenhum registro de saúde. Adicione o primeiro abaixo.',
   crise: 'Nenhum plano de crise registrado ainda.',
   encaminhamentos: 'Encaminhamentos',
-  orientacoes: 'Nenhuma orientação registrada.',
+  orientacoes: 'Nenhuma orientação registrada nesta prévia.',
   contexto: 'Nenhum elemento registrado ainda.',
   rede: 'Nenhuma pessoa registrada ainda.',
   'escala-turnos': 'Nenhum turno previsto registrado neste caso.',
@@ -544,11 +544,11 @@ for (const largura of [390, 1440]) {
 
       if (perfil === 'profissional') {
         for (const [id, rotulo] of destinosRestritos) {
-          await verificar(`Recusa de ${rotulo}`, async ({ page, aba, subnav }) => {
+          await verificar(`Recusa de ${rotulo}`, async ({ page, aba, subnav, conferir }) => {
             await expect(subnav).toHaveCount(0);
             await expect(aba(id)).toHaveCount(0);
             await page.goto(`${origem}/${caminho}/${id}`);
-            await expect(page).toHaveURL((url) => url.hash === `${caminho}/visao`);
+            await conferir('tarefas', 'Tarefas');
             await expect(page.locator('#workspace-feedback')).toHaveText(
               'Você não tem acesso a esta seção.',
             );
