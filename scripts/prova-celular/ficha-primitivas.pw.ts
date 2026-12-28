@@ -168,6 +168,30 @@ test('moldura da ficha exibe as seções completas a 320 px e mantém a navegaç
   await expect(linha).toBeFocused();
 });
 
+// No WebKit, o foco pode sair do resumo antes de o botão receber o clique.
+// O teste por teclado não reproduz essa sequência. Rode também com --browser=webkit.
+test.describe('Escolha em Mais da ficha', () => {
+  test.use({ hasTouch: true });
+
+  for (const gesto of ['clique', 'toque'] as const) {
+    test(`abre Rede de cuidado com um único ${gesto}`, async ({ page }) => {
+      await page.setViewportSize({ width: gesto === 'toque' ? 390 : 1440, height: 844 });
+      await preparar(page, 'profissional');
+      await page.goto(`${origem}/#carteira`);
+      await page.locator(`[data-paciente-id="${caso}"]`).click();
+
+      const mais = page.locator('#ficha-mais-secoes');
+      const ativar = (alvo: Locator) => (gesto === 'toque' ? alvo.tap() : alvo.click());
+      await ativar(mais.locator('summary'));
+      await ativar(mais.getByRole('button', { name: 'Rede de cuidado', exact: true }));
+
+      await expect(page).toHaveURL(/\/rede$/);
+      await expect(mais).not.toHaveAttribute('open');
+      await expect(page.getByRole('tabpanel', { name: 'Rede de cuidado' })).toBeFocused();
+    });
+  }
+});
+
 // Item 34, problema 8: uma navegação só. "Mais" guarda o que não está nas abas fixas, uma vez
 // cada, agrupado por tarefa; a seção aberta ali aparece no próprio "Mais".
 for (const largura of [320, 390, 768, 820, 1024, 1440]) {
