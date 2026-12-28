@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { isDeepStrictEqual } from 'node:util';
 import pg from 'pg';
 import { carregarCofreNativo } from '../../netlify/functions/_shared/cofre-nativo.ts';
 import { configurarDependenciasEdge } from '../../supabase/functions/_shared/edge/dependencias-edge.ts';
@@ -17,6 +18,56 @@ type Prova = {
 const id = '70000000-0000-4000-8000-000000000062';
 const titulo = 'Manutenção fictícia';
 const origem = 'https://agenda.example.test';
+const ref = 'z'.repeat(20);
+const revisaoDeploy = 'm2_1';
+
+type InscricaoIsolada = Readonly<{ usuarioId: string; concessaoId: string; inscricaoId: string }>;
+
+export async function conferirFonteAntesDaBaixa(
+  consultar: (acao: 'credencial' | 'evidencias') => Promise<unknown>,
+  trio?: InscricaoIsolada,
+) {
+  if (!trio) {
+    await assert.rejects(consultar('credencial'), {
+      code: '42501',
+      message: 'AGENDA_IMPORTACAO_SEM_EXCLUSAO',
+    });
+    return;
+  }
+
+  const subject = `google-${trio.usuarioId}`;
+  const esperado = {
+    ref,
+    revisaoDeploy,
+    rpc: 'agenda_importacao_piloto',
+    originalExecutavel: false,
+    inscricoesAtivas: 1,
+    titular: {
+      inscricao: { ...trio, ativa: true, origem, subject },
+      sessao: {
+        usuarioId: trio.usuarioId,
+        concessaoId: trio.concessaoId,
+        sessaoId: sessao(0),
+        perfil: 'profissional',
+        vigente: true,
+        vinculada: true,
+      },
+      conta: { subject, geracao: '1' },
+    },
+    exclusaoEspelho: {
+      ...trio,
+      selecao: true,
+      fila: true,
+      gatilhos: true,
+      cron: true,
+      retomada: true,
+    },
+    identidadeDedicada: { ...trio, subjectVerificado: subject, exclusivaParaTeste: true },
+  };
+  // O caso com marca prova somente evidências, sem obter o refresh da conta.
+  const evidencia = await consultar('evidencias');
+  assert.ok(isDeepStrictEqual(evidencia, esperado), 'evidências da inscrição isolada divergentes');
+}
 
 // Apenas estado anterior fictício. Nenhum aceite ou consentimento hospedado.
 async function preparar({ sql, ajustesD8, conferirIsolamento }: Prova) {
@@ -38,7 +89,7 @@ async function preparar({ sql, ajustesD8, conferirIsolamento }: Prova) {
     select concessao_id as concessao from identidade.sessao
       where usuario_id='${u}' and session_id='${sessao(n)}' \\gset
     set local role ffcmapp_agenda_importacao_operador;
-    select identidade.agenda_importacao_inscrever_teste('${u}',:'concessao','${origem}',repeat('z',20),'m2_1') as inscricao \\gset
+    select identidade.agenda_importacao_inscrever_teste('${u}',:'concessao','${origem}','${ref}','${revisaoDeploy}') as inscricao \\gset
     ${conferirIsolamento ? `select identidade.agenda_importacao_isolar_teste('${u}',:'concessao',:'inscricao') as isolou \\gset` : ''}
     reset role;`;
   const semear = `insert into identidade.agenda_importacao_conta(usuario_id,subject,geracao,inscricao_id)
@@ -55,8 +106,12 @@ async function preparar({ sql, ajustesD8, conferirIsolamento }: Prova) {
     sql(inscricaoSql + semear);
     return;
   }
-  const inscricao = sql(`${inscricaoSql} commit; select :'inscricao';`);
+  const [inscricao, concessao] = sql(
+    `${inscricaoSql} commit; select :'inscricao', :'concessao';`,
+  ).split('|');
+  assert.ok(inscricao && concessao, 'trio da inscrição fictícia ausente no preparo');
   assert.match(inscricao, /^[a-f0-9-]{36}$/);
+  assert.match(concessao, /^[a-f0-9-]{36}$/);
   conferirIsolamento(inscricao);
   sql(`begin;
     \\set inscricao '${inscricao}'
@@ -66,15 +121,15 @@ async function preparar({ sql, ajustesD8, conferirIsolamento }: Prova) {
       perform identidade.agenda_importacao_token('${pessoa(4)}','gravar',gen_random_uuid()::text);
     end $$;
     ${semear}`);
-  return inscricao;
+  return { usuarioId: u, concessaoId: concessao, inscricaoId: inscricao };
 }
 
 // O ID fica no psql. Uma nova conexão confere o commit e a trilha na mesma transação da baixa.
 function revogar(sql: Prova['sql'], u: string) {
   sql(`begin;
     select id as inscricao from identidade.agenda_importacao_inscricao
-      where usuario_id='${u}' and origem='${origem}' and alvo_ref=repeat('z',20)
-        and revisao='m2_1' and revogada_em is null for update \\gset
+      where usuario_id='${u}' and origem='${origem}' and alvo_ref='${ref}'
+        and revisao='${revisaoDeploy}' and revogada_em is null for update \\gset
     set local role ffcmapp_agenda_importacao_operador;
     select identidade.agenda_importacao_revogar_teste(:'inscricao','interrupcao');
     commit;`);
@@ -94,7 +149,7 @@ function revogar(sql: Prova['sql'], u: string) {
 }
 
 // Pool apenas do cliente da prova. A Edge usa uma conexão por operação ao Supavisor.
-async function comPool(prova: Prova, anterior: boolean) {
+async function comPool(prova: Prova, anterior: boolean, trio?: InscricaoIsolada) {
   const n = prova.conferirIsolamento ? 0 : 2;
   const u = pessoa(n);
   const pool = new pg.Pool({
@@ -132,8 +187,11 @@ async function comPool(prova: Prova, anterior: boolean) {
             'identidade.agenda_importacao_${rpc}(uuid,uuid,text,jsonb)','EXECUTE') as permitido`,
         );
         assert.equal(acl.rows[0]?.permitido, rpc === 'piloto');
-        const resultado = await cliente.query(
-          `select jsonb_array_length(identidade.agenda_importacao_${rpc}($1::uuid,$2::uuid,$3::text,$4::jsonb) #> '{lista,itens}') as total`,
+        const chamada = `identidade.agenda_importacao_${rpc}($1::uuid,$2::uuid,$3::text,$4::jsonb)`;
+        const projecao =
+          acao === 'evidencias' ? chamada : `jsonb_array_length(${chamada} #> '{lista,itens}')`;
+        const resultado = await cliente.query<{ resultado: unknown }>(
+          `select ${projecao} as resultado`,
           [
             usuario,
             sid,
@@ -142,12 +200,12 @@ async function comPool(prova: Prova, anterior: boolean) {
               ...prova.periodo,
               id,
               origem,
-              ref: 'z'.repeat(20),
-              revisaoDeploy: 'm2_1',
+              ref,
+              revisaoDeploy,
             }),
           ],
         );
-        return resultado.rows[0]?.total;
+        return resultado.rows[0]?.resultado;
       } finally {
         // Inclusive no caso de uma negativa falhar e tentar escrever.
         await cliente.query('ROLLBACK');
@@ -156,10 +214,8 @@ async function comPool(prova: Prova, anterior: boolean) {
     try {
       assert.equal(await chamar('piloto', 'lista_local'), 1);
       if (anterior) {
-        await assert.rejects(chamar('piloto', 'credencial'), {
-          code: '42501',
-          message: 'AGENDA_IMPORTACAO_SEM_EXCLUSAO',
-        });
+        await conferirFonteAntesDaBaixa((acao) => chamar('piloto', acao), trio);
+        if (trio) console.log('AGENDA_M2_FONTE_COM_MARCA_OK');
         revogar(prova.sql, u);
       }
       for (const rpc of ['comando', 'piloto_interno'] as const) {
@@ -177,7 +233,14 @@ async function comPool(prova: Prova, anterior: boolean) {
           code: '42501',
           message: 'AGENDA_IMPORTACAO_RECUSADA',
         });
-      for (const acao of ['registrar', 'conectar', 'credencial', 'importar', 'atualizar']) {
+      for (const acao of [
+        'evidencias',
+        'registrar',
+        'conectar',
+        'credencial',
+        'importar',
+        'atualizar',
+      ]) {
         await assert.rejects(chamar('piloto', acao), {
           code: '42501',
           message: 'AGENDA_IMPORTACAO_FONTE_RECUSADA',
@@ -228,12 +291,13 @@ export async function provarRecuperacao(prova: Prova) {
     assert.equal(prova.chamadas(), 0);
   };
   assert.equal(refresh(), 'f');
-  const inscricao = await preparar(prova);
+  const trio = await preparar(prova);
+  assert.equal(Boolean(trio), Boolean(prova.conferirIsolamento));
   assert.equal(refresh(), 't');
   await lista(2, 1, true);
   await fechado();
   console.log('AGENDA_M2_OFERTA_FECHADA_OK');
-  await comPool(prova, true);
+  await comPool(prova, true, trio);
   await comPool(prova, false);
   console.log('AGENDA_M2_POOLS_E_RPCS_OK');
   await fechado();
@@ -269,5 +333,5 @@ export async function provarRecuperacao(prova: Prova) {
   );
   await fechado();
   console.log('AGENDA_M2_MANUTENCAO_PRIVADA_SEM_REFRESH_OK');
-  return inscricao;
+  return trio?.inscricaoId;
 }

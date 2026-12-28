@@ -2,6 +2,26 @@
 
 ## Retomada pelo item 62
 
+### 28/12/2026 — SQL aprovado, M2 com marca preparado
+
+Recibo SQL de `2fb6519d` em `/tmp/agenda62-fonte-2fb6519d.fL9CLbcb/recibo.md`. Rodada serial única de 11h41min06 a 11h48min15 BRT, exit 0, focais 2/2 e base restaurada com 101 migrations e 51 provas. Marcas 17/7 nos focais e 16/7 na base, com inventários conferidos. OIDs, donos e ACLs da estável e da fonte iguais antes/depois do DDL no mesmo clone focal. Clones baixados, `ffcm-pg` preservado e travas devolvidas.
+
+O M2 com marca consulta `evidencias` no primeiro cliente do Supavisor, antes da baixa. Exige inscrição ativa, trio preparado e as cinco garantias. `m2` sem marca continua exigindo `SEM_EXCLUSAO`. Após a baixa, ambos os clientes verificam a recusa de `evidencias` e das demais ações protegidas e preservam a manutenção. Nenhuma janela conectada foi executada para este delta.
+
+Modo seco em Node 22.23.5 com sockets e HTTP bloqueados: `M2_SECO_OK` confirmou a negativa exata no modo sem marca, somente `evidencias` com marca e nove contraprovas (três campos do trio, cinco garantias e inscrição inativa). Importação inerte, sintaxe Node/shell, Biome focal, OpenSpec estrito e diff-check passaram. Sem uso das vagas de JS/testes.
+
+Próxima janela, após revisão e autorização local: usar Node 22.23.5 e Deno 2.9.8 offline com egress limitado ao loopback. Confirmar capacidade, trava, dono, contêineres e portas 55461–55480 livres. Executar no checkout limpo:
+
+```sh
+FFCM_PILHA_FORCAR=0 FFCM_PILHA_SLOT=3 FFCM_PILHA_SUPAVISOR=1 FFCM_INTEGRACOES_REAIS_LOCAL=0 \
+  scripts/local/guarda-local.sh pnpm run pilha rodar plano -- \
+  scripts/paridade-edge/agenda-importacao-integrada.sh m2-espelho
+```
+
+Exigir exit 0 e sete marcas: `AGENDA_M2_OFERTA_FECHADA_OK`, `AGENDA_M2_FONTE_COM_MARCA_OK`, `AGENDA_M2_REVOGACAO_AUDITADA_OK`, `AGENDA_M2_POOLS_E_RPCS_OK`, `AGENDA_M2_MANUTENCAO_PRIVADA_SEM_REFRESH_OK`, `AGENDA_PILOTO_EXCLUSAO_APOS_LIMPEZA_OK` e `AGENDA_PILOTO_DESPACHO_POOLS_OK`. Antes da fase institucional, exigir 503 nas ações de oferta, manutenção positiva e zero chamadas ao dublê. Na fase institucional, exigir exclusão de T preservada, criação e compartilhamento de C+ e retirada seletiva da ACL na baixa, C0 sem materialização e C− fora da fila. Registrar saída e devolução do slot. Para a contraprova conectada sem marca, executar o mesmo comando com `m2` em outra pilha descartável, em série, e exigir as quatro marcas M2 anteriores e a recusa `42501 AGENDA_IMPORTACAO_SEM_EXCLUSAO` antes da baixa.
+
+A ponte entrega à Edge local somente o envelope cuja fila pg_net foi revertida. Entrega assíncrona real do pg_net, pools remotos, Auth e oferta hospedada continuam fora da evidência.
+
 ### 28/12/2026 — contraprovas da fonte preparadas após revisão
 
 Sobre `dbdc7201`, a matriz agora observa o bloqueador nas duas ordens do vínculo fictício pelo gatilho e na reserva do diário após a fonte. Confere commit e releitura do vínculo, recusa por resíduo ou `SEM_DESPACHO` conforme o caso e limpeza limitada à fixture. O inventário pós-DDL exige ACL exata, filiações efetivas e grants de tabela/coluna de todo o recorte privado do espelho. O dono do espelho lê a fila conhecida sob RLS antes da negativa sob executor. A comparação imediatamente antes/depois do novo DDL precisa do mesmo clone, conforme 1.12.5. A checagem da referência continua antes das migrations.
