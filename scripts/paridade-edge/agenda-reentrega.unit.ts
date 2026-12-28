@@ -324,6 +324,12 @@ test('devolução recusa clone sem registro, diretório restante ou processo sem
   mkdirSync(clone);
   assert.notEqual(verificar(), 0, 'falha após criar o diretório deve conferir a remoção');
   rmSync(clone, { recursive: true });
+  assert.notEqual(
+    verificar(),
+    0,
+    'há registro do clone, mas a sessão de subida não foi comprovada',
+  );
+  writeFileSync(join(dir, 'subida-sessao'), '9999996 1\n');
   registrar(process.pid);
   assert.notEqual(verificar(), 0, 'PID do runner permanece mesmo sem listener');
   registrar(9999998);
@@ -353,7 +359,12 @@ test('a primeira operação de subida já encontra o registro do clone mesmo se 
   copyFileSync(origem, wrapper);
   writeFileSync(
     join(raiz, 'scripts/local/pilha-edge-local.sh'),
-    '#!/bin/sh\ntest -s "$FFCM_AGENDA_REENTREGA_RECIBO/clone-registrado" || exit 19\nexit 17\n',
+    `#!/bin/sh
+    test -s "$FFCM_AGENDA_REENTREGA_RECIBO/clone-registrado" || exit 19
+    read -r sessao inicio < "$FFCM_AGENDA_REENTREGA_RECIBO/subida-sessao" || exit 20
+    test "$sessao" = "$$" || exit 21
+    exit 17
+    `,
     { mode: 0o700 },
   );
   const resultado = spawnSync(
@@ -382,7 +393,89 @@ test('a primeira operação de subida já encontra o registro do clone mesmo se 
     },
   );
   assert.equal(resultado.status, 17, resultado.stderr.toString());
-  assert.equal(readFileSync(join(recibo, 'clone-registrado'), 'utf8').split('\n')[0], temp);
+  const [diretorio, , , wrapperPid] = readFileSync(join(recibo, 'clone-registrado'), 'utf8').split(
+    '\n',
+  );
+  assert.equal(diretorio, temp);
+  const [sessao] = readFileSync(join(recibo, 'subida-sessao'), 'utf8').split(' ');
+  assert.notEqual(sessao, wrapperPid);
+});
+
+test('devolução recusa um descendente de subida ainda vivo após a saída do líder', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'agenda-subida-interrompida.'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const script = fileURLToPath(new URL('./agenda-reentrega-pilha.sh', import.meta.url));
+  const verificar = () => spawnSync('sh', [script, 'conferir-devolucao', dir]).status;
+  // O líder termina com falha. O filho fica na sessão, sem listener e sem usar os descritores do pai.
+  const resultado = spawnSync(
+    'setsid',
+    [
+      '--wait',
+      'sh',
+      '-c',
+      `
+    sleep 20 </dev/null >/dev/null 2>&1 &
+    printf '%s %s ' "$$" "$!"
+    awk '{print $22}' "/proc/$$/stat"
+    exit 17
+  `,
+    ],
+    { encoding: 'utf8', timeout: 3_000 },
+  );
+  const [sessaoSubida, descendente, inicio] = resultado.stdout.trim().split(' ');
+  assert.match(sessaoSubida ?? '', /^[1-9]\d*$/);
+  t.after(() => {
+    try {
+      process.kill(-Number(sessaoSubida), 'SIGKILL');
+    } catch (erro) {
+      if (!erro || typeof erro !== 'object' || !('code' in erro) || erro.code !== 'ESRCH')
+        throw erro;
+    }
+  });
+  assert.equal(resultado.status, 17);
+  assert.equal(
+    execFileSync('ps', ['-o', 'sid=', '-p', descendente ?? ''], { encoding: 'utf8' }).trim(),
+    sessaoSubida,
+  );
+  const temp = join(dir, 'rodar.12345678');
+  writeFileSync(join(dir, 'clone-registrado'), `${temp}\nffcmapp-unidade-s3\n9999998\n9999999\n`);
+  writeFileSync(join(dir, 'subida-sessao'), `${sessaoSubida} ${inicio}\n`);
+  assert.notEqual(
+    verificar(),
+    0,
+    'sessão de subida ainda tem descendente apesar da saída do líder',
+  );
+
+  // Sem config, a baixa da sessão precisa terminar antes mesmo de tentar parar o clone.
+  const baixa = spawnSync(
+    'sh',
+    [
+      '-c',
+      `
+    printf '%s\n' "$TMPDIR" "$FFCM_PILHA_PROJETO" "$$" 9999999 > "$FFCM_AGENDA_REENTREGA_RECIBO/clone-registrado"
+    sh "$1" parar
+    status=$?
+    exit "$status"
+  `,
+      'sh',
+      script,
+    ],
+    {
+      env: {
+        ...process.env,
+        TMPDIR: temp,
+        FFCM_TRAVA_DETIDA_PILHA_3: '1',
+        FFCM_PILHA_SLOT: '3',
+        FFCM_PILHA_FORCAR: '0',
+        FFCM_PILHA_PROJETO: 'ffcmapp-unidade-s3',
+        FFCM_PILHA_DIR: join(temp, 'pilha'),
+        FFCM_AGENDA_REENTREGA_RECIBO: dir,
+      },
+      timeout: 5_000,
+    },
+  );
+  assert.equal(baixa.status, 1, 'sem config a baixa termina após encerrar a sessão');
+  assert.equal(verificar(), 0, 'recibo só é aceito após a saída da sessão de subida');
 });
 
 test('o sentinela usa a estável, exige erro específico e devolve todas as transações', async () => {

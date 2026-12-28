@@ -79,6 +79,7 @@ case "$1" in
     printf '%s\n' "$status" > "$recibo/saida-runner"
     devolver() {
       test ! -e "$runtime/ffcm-pilha-3.dono" || return 1
+      "$FFCM_PILHA_EDGE_SCRIPT" conferir-devolucao "$recibo" || return 1
       local sockets
       for ((i=0; i<24; i++)); do
         sockets=$(ss -Hantu '( sport >= :55461 and sport <= :55480 )') || return 1
@@ -89,7 +90,6 @@ case "$1" in
       test -z "$sockets" || return 1
       inventario > "$recibo/inventario-depois" || return 1
       cmp -s "$recibo/inventario-antes" "$recibo/inventario-depois" || return 1
-      "$FFCM_PILHA_EDGE_SCRIPT" conferir-devolucao "$recibo" || return 1
       date -Ins > "$recibo/devolucao-completa"
     }
     if ! devolver; then

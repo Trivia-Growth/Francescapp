@@ -2,6 +2,12 @@
 
 ## Retomada pelo item 62
 
+### 28/12/2026 — baixa da sessão de subida interrompida
+
+O adaptador publica a sessão própria da subida antes de chamar o script da pilha. A baixa cancela um início ainda pendente, sinaliza apenas os grupos da sessão registrada e espera o fim dos processos. O recibo final exige essa sessão encerrada, além da remoção do diretório, dos processos da sonda, dos sockets e da igualdade dos inventários.
+
+A contraprova com um descendente fictício sem socket reproduziu a aprovação indevida em `a66f6cc9`. O adaptador corrigido recusa enquanto o descendente estiver vivo e aceita após a baixa. Passaram 14 unitários, TypeScript focal, Biome, sintaxe dos wrappers, OpenSpec estrito e diff-check. Nenhuma pilha ou Docker foi executada. Revisão estática e janela conectada de 10–12 minutos estimados seguem pendentes.
+
 ### 28/12/2026 — contraprovas de reentrega após revisão do adaptador
 
 As sondas locais exigem código público do callback, state válido com cookie ausente ou de outra finalidade e controle positivo de conexões a Auth e Supavisor no mesmo trace. A fixture de consentimento institucional recebe apenas configuração OAuth fictícia com ambas as ofertas fechadas. A Administradora deve obter o diagnóstico institucional e a recusa do handler, e a RPC deve devolver `42501 CONSENTIMENTO_ESPELHO_RECUSADO` sob o executor após o controle positivo de autorização. O snapshot inclui fingerprints por registro da inscrição baixada, do refresh e das contas e compromissos privados. Após a retirada e desconexão, só as mudanças autorizadas do titular são aceitas. O recibo de devolução exige registro do clone antes da subida, remoção do diretório e fim dos PIDs e do grupo registrados.
