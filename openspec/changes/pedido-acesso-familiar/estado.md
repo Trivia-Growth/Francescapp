@@ -1,13 +1,20 @@
 # Estado da fila de acesso familiar
 
-27/12/2026 · item 117 · PR #381 em draft, branch codex/117-pedido-acesso-familiar. Base remota conferida d3ed5e98. Alteração local sobre a5140ce1, sem publicação ou ativação.
+28/12/2026 · item 117 · PR #381 em draft, branch codex/117-pedido-acesso-familiar. Base d3ed5e98. Correção local da reversão sobre d9caa947, pendente de revisão e ensaio.
 
 ## 2.1c · decisão e3473 implementada localmente
 
 - A baixa de vínculo elimina seu recibo. O último encerra a pendência, libera vaga e deixa apenas a trilha mínima. Outra indicação abre pedido novo. A decisão conserva somente o estado necessário ao recibo e suas chaves, sem endereço ou derivados. O convite aprovado continua independente e só há vínculo no aceite. Migration local 20261223121700 ainda desligada por padrão.
 - Evidência histórica de 23/12 em a5140ce1. Portal 390 e 1440 com 32 marcas, selo exato com 2.037 Vitest e 374 Playwright aprovados, ativação local com 3.695 Vitest, 63 Node e 374 Playwright aprovados, banco 196/197 com dívida esperada em 20261124160000 e quatro pulos de pilha/Deno. Os recibos da Home são desse SHA. Não validam esta migration. O roteiro conectado agora obtém o acesso reservado no convite e exige limpeza da linha aprovada.
 - Sob guarda, 38 testes em três arquivos passaram com com-vez-js (pedido-familiar da Edge, pedidos-familiares da web e compor-pacientes-nativo). Passaram verificar:rapido, node --check do roteiro e COLETA_INERTE_OK. O seletor apontou apenas testar-pedido-familiar-producao-local.sh. Passaram OpenSpec estrito e diff-check. Inspeção de 30 pares de delimitadores, blocos e contrapartes de reversão nos cinco SQL alterados, sem parser PostgreSQL ou execução das asserções.
-- Bloqueio de validação. Sob nova reserva, após revisão independente, executar `FFCM_BANCO_PARALELO=1 FFCM_TRAVA_ESPERA=0 pnpm run verificar:banco scripts/testar-pedido-familiar-producao-local.sh` (5–10 min, base automática). Exigir 1/1, reversão e reaplicação, marcas anteriores e PEDIDO_ULTIMO_VINCULO_REENTRADA_OK, PEDIDO_GUARDA_CONVITE_SEM_RECIBO_OK, PEDIDO_RETENCAO_MINIMA_OK, PEDIDO_REENTRADA_ROLLBACK_COMMIT_OK e PEDIDO_DUAS_BAIXAS_UM_ENCERRAMENTO_OK. Depois, prova conectada nas duas larguras (10–15 min) e novo selo (30–45 min) conforme comandos abaixo. Revalidar ativação e banco completo em janelas próprias e conferir os pulos obrigatórios. Nada disso executado nesta rodada.
+
+### 2.1c.1 · correção da reversão e próximo ensaio
+
+- A focal e a base de referência falharam na reversão porque a policy `baixa_pedido` em `pedido_familiar` consulta `recibo_familiar`. A reversão agora remove a policy antes da tabela de recibos. A chave estrangeira mantém a remoção de `recibo_familiar` antes de `pedido_familiar`.
+- Às 09:39 BRT, passaram com exit 0 a inspeção estática da ordem e do escopo do SQL, `sh -n` do runner focal, a seleção exclusiva da focal a partir do diff de rollback, `pnpm exec openspec validate pedido-acesso-familiar --strict` e `git diff --check`. A inspeção confirmou que subida, guarda, runner e provas são idênticos aos de `d9caa947`.
+- A revisão independente deve partir do diff de `d9caa947` até o commit da correção, conferir as duas dependências na migration `20261223121700` e verificar a preservação integral da subida, das guardas pré-DDL e das provas. `pedido_familiar_reversao_producao.sql` já executa duas reversões e reaplicações com `ON_ERROR_STOP`.
+- Com janela reservada, rodar uma vez `FFCM_BANCO_PARALELO=1 FFCM_TRAVA_ESPERA=0 pnpm run verificar:banco scripts/testar-pedido-familiar-producao-local.sh`. A focal usa a base local descartável e executa reversão/reaplicação, matriz de catálogo, RLS e guardas com dados e, por último, concorrência com sessões `READ COMMITTED`. Exigir exit 0, focal 1/1 e base automática aprovada com `PEDIDO_REVERSAO_REAPLICACAO_OK`. Conferir na matriz as disputas de liberação de vaga, revogação, reentrada e duas baixas com encerramento único. Registrar SHA, horários e resultados e devolver a bancada. O runner resume o sucesso da focal e imprime as marcas da base automática.
+- Banco, Docker, navegador e build ficaram fora desta rodada. Após a focal e a base, seguem a prova conectada nas duas larguras, o selo e os gates de ativação previstos na tarefa 2.1c.1.
 
 ## Registros anteriores
 

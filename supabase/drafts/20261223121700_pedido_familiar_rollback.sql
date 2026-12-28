@@ -60,6 +60,8 @@ drop policy pedido_conta_trava on public.usuario;
 drop policy pedido_conta on public.usuario;
 drop policy pedido_config on identidade.configuracao_sistema;
 drop policy pedido_situacao on cadastro.acompanhamento_caso;
+-- A policy consulta recibo_familiar. A FK do recibo exige remover o recibo antes do pedido.
+drop policy baixa_pedido on identidade.pedido_familiar;
 drop table identidade.recibo_familiar;
 drop table identidade.pedido_familiar;
 delete from identidade.configuracao_sistema where chave='ffcm.pedido_familiar.ativo';
