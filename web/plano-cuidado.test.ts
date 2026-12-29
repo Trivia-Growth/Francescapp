@@ -1068,3 +1068,154 @@ it('não usa a ordem do catálogo nem a área para decidir um plano ambíguo', (
   expect(planoIndividual({ area: meta.area }, [classificacao])).toBe('PFI');
   expect(planoIndividual(meta, [classificacao])).toBe('PTI');
 });
+
+it.each(['resumo', 'modelo', 'pendência'])(
+  'montagem por %s respeita a conferência e o rascunho',
+  async (origem) => {
+    const raiz = document.createElement('div');
+    document.body.append(raiz);
+    const ciclo = {
+      consultar: vi.fn().mockResolvedValue({ epoca: 1, reserva: null, resultado_pendente: null }),
+      encerrar: vi.fn().mockResolvedValue('vazia'),
+      reconhecer: vi.fn(),
+      liberar: vi.fn(),
+      criar: vi.fn(),
+    };
+    const itens = [
+      {
+        ...atual,
+        objetivo: {
+          ...objetivo,
+          descricao: 'Registrar a leitura',
+          observacaoProgresso: 'minutos · Valor atual na fonte: 3',
+        },
+      },
+    ];
+    const revisarObjetivo = vi.fn().mockResolvedValue(undefined);
+    if (origem === 'pendência')
+      ciclo.consultar.mockResolvedValueOnce({
+        epoca: 1,
+        reserva: null,
+        resultado_pendente: {
+          paciente_id: 'outro',
+          reserva_id: 'reserva',
+          resultado: 'confirmada',
+          objetivo_id: 'outro-objetivo',
+        },
+      });
+    const modelo = {
+      id: 'um',
+      nome: 'Rotina de leitura',
+      revisado: true,
+      arquivado: false,
+      versao: 1,
+      objetivos: [
+        {
+          descricao: 'Treinar leitura',
+          area: 'Rotina',
+          indicador: 'Minutos',
+          situacaoInicial: 'Ponto de partida',
+        },
+      ],
+      tarefas: [],
+    };
+    const api = {
+      consultarRevisaoPlano: vi.fn().mockResolvedValue({
+        intervalo_dias: 30,
+        proxima_revisao: '2027-02-11',
+        pode_registrar: true,
+        estado: 'em_dia',
+      }),
+      consultarProgressoObjetivos: vi.fn().mockResolvedValue({ objetivos: [] }),
+      listarModelosPlano: vi.fn().mockResolvedValue([modelo]),
+      rascunharModeloPlano: vi.fn().mockResolvedValue(modelo),
+      consultarEtapaDaEquipe: vi.fn().mockResolvedValue({ etapa: null }),
+    };
+    const tela = render(
+      createElement(TelaPlanoCuidado, {
+        pacienteId: 'paciente',
+        servico: {
+          ciclo,
+          consultarObjetivos: vi.fn().mockResolvedValue({ itens, proximo_cursor: null }),
+          consultarHistorico: vi.fn(),
+          revisarObjetivo,
+        },
+        alteracaoPendente: vi.fn(),
+        acessoPerdido: vi.fn(),
+        nomeDoUsuario: () => undefined,
+        ehFamilia: false,
+        modelos: { api: api as unknown as import('./api.js').ClienteFFCM, comporTarefa: vi.fn() },
+      }),
+      { container: raiz },
+    );
+    try {
+      const botao = (nome: string) =>
+        [...raiz.querySelectorAll('button')].find((b) => b.textContent === nome);
+      await vi.waitFor(() => expect(botao('Montar ou ajustar o plano')).toBeTruthy());
+      expect(botao('Continuar')).toBeUndefined();
+      if (origem === 'modelo') {
+        await vi.waitFor(() => expect(botao('Aplicar modelo')).toBeTruthy());
+        botao('Aplicar modelo')?.click();
+        await vi.waitFor(() => expect(botao('Rascunhar')).toBeTruthy());
+        botao('Rascunhar')?.click();
+        await vi.waitFor(() => expect(botao('Editar objetivo')).toBeTruthy());
+        botao('Editar objetivo')?.click();
+      } else {
+        botao('Montar ou ajustar o plano')?.click();
+      }
+      if (origem === 'pendência') {
+        await vi.waitFor(() => expect(raiz.textContent).toContain('é de outro caso'));
+        expect(raiz.querySelector('.editor-objetivo')).toBeNull();
+        expect(ciclo.reconhecer).not.toHaveBeenCalled();
+        expect(ciclo.encerrar).not.toHaveBeenCalled();
+        expect(ciclo.criar).not.toHaveBeenCalled();
+        return;
+      }
+
+      await vi.waitFor(() =>
+        expect(raiz.querySelector('.editor-objetivo h3')?.textContent).toBe('Novo objetivo'),
+      );
+      expect(document.activeElement).toBe(raiz.querySelector('.editor-objetivo h3'));
+      expect(ciclo.consultar).toHaveBeenCalledTimes(2);
+      expect(ciclo.encerrar).toHaveBeenCalledOnce();
+      expect(ciclo.liberar).toHaveBeenCalledOnce();
+      if (origem === 'modelo') {
+        expect(raiz.querySelector<HTMLTextAreaElement>('textarea[name="descricao"]')?.value).toBe(
+          'Treinar leitura',
+        );
+        expect(raiz.querySelector<HTMLInputElement>('input[name="area"]')?.value).toBe('Rotina');
+      }
+      expect(ciclo.criar).not.toHaveBeenCalled();
+      expect(botao('Revisar')?.disabled).toBe(true);
+      botao('Cancelar')?.click();
+      botao('Revisar')?.click();
+      await vi.waitFor(() =>
+        expect(raiz.querySelector('.editor-objetivo h3')?.textContent).toBe('Revisar objetivo'),
+      );
+      expect(document.activeElement).toBe(raiz.querySelector('.editor-objetivo h3'));
+      const valor = raiz.querySelector<HTMLInputElement>('input[name="valorAtual"]');
+      const motivo = raiz.querySelector<HTMLTextAreaElement>('textarea[name="motivo"]');
+      if (!valor || !motivo) throw new Error('Medida ausente.');
+      expect(valor.value).toBe('3');
+      valor.value = '4';
+      motivo.value = 'Nova observação registrada';
+      raiz.querySelector<HTMLFormElement>('.editor-objetivo')?.requestSubmit();
+      await vi.waitFor(() =>
+        expect(revisarObjetivo).toHaveBeenCalledWith(
+          'paciente',
+          'objetivo',
+          1,
+          expect.objectContaining({
+            objetivo: {
+              ...itens[0]?.objetivo,
+              observacaoProgresso: 'minutos · Valor atual informado: 4',
+            },
+          }),
+        ),
+      );
+    } finally {
+      tela.unmount();
+      raiz.remove();
+    }
+  },
+);

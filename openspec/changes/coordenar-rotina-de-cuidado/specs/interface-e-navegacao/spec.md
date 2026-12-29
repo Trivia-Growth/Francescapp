@@ -217,3 +217,21 @@ A consulta do caso SHALL agrupar informação relacionada em superfícies discre
 #### Scenario: Localizar pessoas, prazos e registros
 - **WHEN** uma pessoa autorizada consulta os contatos, preferências, acessos ou Diário do caso
 - **THEN** identifica a pessoa, o prazo ou o registro pelo respectivo grupo, sem perder autoria, alertas, audiência nem ações permitidas
+
+### Requirement: Jornada da equipe e da família no plano
+A equipe SHALL conseguir montar objetivos e iniciar tarefas sem perder a edição, com revisão do responsável, do prazo e do status.
+
+#### Scenario: Executar e acompanhar uma meta
+- **WHEN** o profissional inicia a montagem e a verificação de escrita permite criar
+- **THEN** abre o editor e cada objetivo salvo permite propor uma tarefa no caso
+- **AND** a tarefa tem situação, prazo, anotações e atribuição conforme a autorização da conta
+
+#### Scenario: Consultar o plano no Portal
+- **WHEN** a família abre o relatório
+- **THEN** só constam objetivos compartilhados com o caso, sem notas internas ou históricos privados
+- **AND** a equipe pode preparar uma mensagem semanal manual sem publicar dados ao copiar
+
+#### Scenario: Acessar pessoas e permissões
+- **WHEN** a Administração acessa a central de pessoas
+- **THEN** encontra equipe, contas, delegação financeira e habilitação de crise, respeitadas as capacidades de cada conta
+- **AND** confirmações breves deixam de ocupar a área de trabalho, sem omitir a verificação ou o erro

@@ -3171,12 +3171,13 @@ function secoesDaFicha(
           modelos: {
             api,
             mostrarEquipe: administraConcessoes || podeGerir,
-            comporTarefa: (descricao, tarefaId, confirmada, cancelar) =>
+            comporTarefa: (descricao, tarefaId, confirmada, cancelar, titulo) =>
               comporSecaoTarefas(aberto.pacienteId, pendente, acessoPerdido, {
                 descricao,
                 tarefaId,
                 confirmada,
                 cancelar,
+                ...(titulo ? { titulo } : {}),
               }),
           },
           nomeDoUsuario: autoriaNaFicha,

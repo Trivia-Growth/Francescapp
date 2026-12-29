@@ -1,3 +1,5 @@
+import { RelatorioPlanoFamilia } from './relatorio-plano-familia.js';
+import { TarefaDoObjetivo } from './tarefa-do-objetivo.js';
 import { PanoramaPlano, campoInformado, indicadorDoPlano } from './panorama-plano.js';
 import {
   areasPorPlano,
@@ -49,7 +51,16 @@ import type { ObjetivoSugerido } from '../packages/contracts/src/modelos-plano.j
 import { AplicarModeloPlano } from './aplicar-modelo-plano.js';
 import { RevisaoPlanoAssincrona } from './revisao-plano-assincrona.js';
 import { LoaderCircle } from 'lucide-react';
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useImperativeHandle,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { flushSync } from 'react-dom';
 import {
   objetivoSchema,
@@ -616,7 +627,8 @@ function HistoricoObjetivo({
 /* --- O formulário único (criar OU revisar) — só um pode estar aberto por vez. --- */
 
 type SugestaoObjetivo = { sugestao: ObjetivoSugerido; confirmada: () => void };
-type AlvoObjetivo = 'novo' | ObjetivoAtual | SugestaoObjetivo;
+type CriacaoObjetivo = 'novo' | SugestaoObjetivo;
+type AlvoObjetivo = CriacaoObjetivo | ObjetivoAtual;
 
 type FaseFormulario = 'editando' | 'enviando' | 'incerto' | 'conflito';
 
@@ -664,8 +676,13 @@ function FormularioObjetivo({
   const id = useId();
   const titulo = useRef<HTMLHeadingElement>(null);
   const campoArea = useRef<HTMLInputElement>(null);
+  const observacaoAnterior = atual?.objetivo.observacaoProgresso ?? sugestao?.indicador ?? '';
+  const progresso = indicadorDoPlano(observacaoAnterior);
   useLayoutEffect(() => {
-    if (focarAoAbrir) titulo.current?.focus();
+    if (focarAoAbrir) {
+      titulo.current?.focus({ preventScroll: true });
+      titulo.current?.scrollIntoView?.({ block: 'start' });
+    }
   }, [focarAoAbrir]);
   const { bloqueios, ativos } = useMemo(
     () => prepararExtras(atual?.objetivo.camposExtras ?? {}, catalogo),
@@ -737,6 +754,9 @@ function FormularioObjetivo({
         ] as const
       ).filter(([, valor]) => valor !== ''),
     );
+    const indicador = valorDe(formulario, 'observacaoProgresso').trim();
+    const observado = valorDe(formulario, 'valorAtual').trim();
+    const manterOrigem = progresso.observado === observado && progresso.indicador === indicador;
     const validado = objetivoSchema.safeParse({
       ...(Object.keys(camposExtras).length ? { camposExtras } : {}),
       ...(Object.keys(medida).length ? { medida } : {}),
@@ -748,7 +768,11 @@ function FormularioObjetivo({
       area: valorDe(formulario, 'area'),
       responsavel: valorDe(formulario, 'responsavel'),
       situacaoInicial: valorDe(formulario, 'situacaoInicial'),
-      observacaoProgresso: valorDe(formulario, 'observacaoProgresso'),
+      observacaoProgresso: manterOrigem
+        ? observacaoAnterior
+        : indicador && observado
+          ? `${indicador} · Valor atual informado: ${observado}`
+          : indicador,
       dataRevisao: valorDe(formulario, 'dataRevisao'),
       estado: valorDe(formulario, 'estado'),
     });
@@ -756,7 +780,29 @@ function FormularioObjetivo({
     const audiencia =
       !somenteInterno && valorDe(formulario, 'visibilidade') === 'publica' ? 'publica' : 'interna';
     if (!validado.success || (atual && !motivo)) {
-      definirAviso('Preencha os campos obrigatórios e confira as datas.');
+      const nome = validado.success ? 'motivo' : validado.error.issues[0]?.path.join('.');
+      const campos: Record<string, [string, string]> = {
+        descricao: ['descricao', 'Objetivo'],
+        area: ['area', 'Área'],
+        responsavel: ['responsavel', 'Responsável'],
+        situacaoInicial: ['situacaoInicial', 'Situação inicial'],
+        observacaoProgresso: ['observacaoProgresso', 'Como observar o progresso'],
+        dataRevisao: ['dataRevisao', 'Data de revisão'],
+        'medida.prazo': ['medidaPrazo', 'Prazo do resultado'],
+        'medida.resultadoEsperado': ['medidaResultadoEsperado', 'Resultado esperado'],
+        motivo: ['motivo', 'Motivo da revisão'],
+      };
+      const campo = nome && campos[nome];
+      definirAviso(
+        campo
+          ? `Confira o campo “${campo[1]}” antes de salvar.`
+          : 'Preencha os campos obrigatórios e confira as datas.',
+      );
+      const controle = campo && formulario.elements.namedItem(campo[0]);
+      if (controle instanceof HTMLElement) {
+        controle.focus({ preventScroll: true });
+        controle.scrollIntoView?.({ block: 'center' });
+      }
       return;
     }
     flushSync(() => {
@@ -860,15 +906,13 @@ function FormularioObjetivo({
     <Formulario
       aoEnviar={enviar}
       noValidate
-      className="m-0 grid max-w-none min-w-0 gap-sistema-4 rounded-superficie bg-sistema-superficie p-sistema-4 shadow-cartao lateral:p-sistema-5"
+      className="editor-objetivo m-0 grid max-w-none min-w-0 gap-sistema-4 rounded-superficie bg-sistema-superficie p-sistema-4 shadow-cartao lateral:p-sistema-5"
     >
       <h3 ref={titulo} tabIndex={-1} className={`${classeTituloObjetivo} scroll-mt-28`}>
         {atual ? 'Revisar objetivo' : 'Novo objetivo'}
       </h3>
       <fieldset disabled={camposTravados} className={camposObjetivo}>
-        <legend className="mb-sistema-3 p-0 text-controle">
-          O que queremos mudar e quem vai acompanhar?
-        </legend>
+        <legend className="mb-sistema-3 p-0 text-controle">1 · Objetivo e responsável</legend>
         <CampoObjetivo
           rotulo="Objetivo"
           placeholder="Caminhar até o jardim com apoio"
@@ -952,11 +996,14 @@ function FormularioObjetivo({
         </div>
         <CampoObjetivo
           rotulo="Responsável"
-          placeholder="Lara Martins"
+          placeholder="Nome ou função de quem acompanha"
           name="responsavel"
           defaultValue={atual?.objetivo.responsavel}
           onInput={onDirty}
         />
+      </fieldset>
+      <fieldset disabled={camposTravados} className={camposObjetivo}>
+        <legend className="mb-sistema-3 p-0 text-controle">2 · Como acompanhar o resultado</legend>
         <CampoObjetivo
           rotulo="Situação inicial"
           placeholder="Caminha 5 minutos com apoio"
@@ -965,12 +1012,24 @@ function FormularioObjetivo({
           defaultValue={atual?.objetivo.situacaoInicial ?? sugestao?.situacaoInicial}
           onInput={onDirty}
         />
+        <p className="m-0 text-meta text-sistema-texto-secundario">
+          Defina um indicador que a equipe possa comparar entre revisões, como tempo, quantidade ou
+          frequência.
+        </p>
         <CampoObjetivo
           rotulo="Como observar o progresso"
           placeholder="Registrar o tempo de caminhada"
           area
           name="observacaoProgresso"
-          defaultValue={atual?.objetivo.observacaoProgresso ?? sugestao?.indicador}
+          defaultValue={progresso.indicador}
+          onInput={onDirty}
+        />
+        <CampoObjetivo
+          rotulo="Valor atual observado (opcional)"
+          placeholder="Última medida disponível, na mesma unidade"
+          name="valorAtual"
+          required={false}
+          defaultValue={progresso.observado}
           onInput={onDirty}
         />
         <CampoData
@@ -982,6 +1041,34 @@ function FormularioObjetivo({
           defaultValue={atual?.objetivo.dataRevisao}
           onInput={onDirty}
         />
+        <fieldset className={camposObjetivo}>
+          <legend className="mb-sistema-1 p-0 text-controle">Medida do resultado (opcional)</legend>
+          <p className="m-0 text-corpo text-sistema-texto-secundario">
+            Qual resultado vai mostrar que o objetivo foi alcançado? O prazo é a data esperada para
+            esse resultado. A data de revisão indica quando avaliar o progresso.
+          </p>
+          <CampoObjetivo
+            rotulo="Resultado esperado"
+            placeholder="ex.: 10 minutos com apoio"
+            name="medidaResultadoEsperado"
+            required={false}
+            defaultValue={
+              atual?.objetivo.medida?.resultadoEsperado ?? sugestao?.medida?.resultadoEsperado
+            }
+            onInput={onDirty}
+          />
+          <CampoData
+            id={`${id}-prazo-medida`}
+            rotulo="Prazo do resultado"
+            placeholder="ex.: dd/mm/aaaa"
+            name="medidaPrazo"
+            defaultValue={atual?.objetivo.medida?.prazo}
+            onInput={onDirty}
+          />
+        </fieldset>
+      </fieldset>
+      <fieldset disabled={camposTravados} className={camposObjetivo}>
+        <legend className="mb-sistema-3 p-0 text-controle">3 · Situação e acesso</legend>
         <SelecaoObjetivo
           rotulo="Estado"
           name="estado"
@@ -1008,31 +1095,7 @@ function FormularioObjetivo({
             ),
           )}
         </SelecaoObjetivo>
-        <fieldset className={camposObjetivo}>
-          <legend className="mb-sistema-1 p-0 text-controle">Medida do resultado (opcional)</legend>
-          <p className="m-0 text-corpo text-sistema-texto-secundario">
-            Qual resultado vai mostrar que o objetivo foi alcançado? O prazo é a data esperada para
-            esse resultado. A data de revisão indica quando avaliar o progresso.
-          </p>
-          <CampoObjetivo
-            rotulo="Resultado esperado"
-            placeholder="ex.: 10 minutos com apoio"
-            name="medidaResultadoEsperado"
-            required={false}
-            defaultValue={
-              atual?.objetivo.medida?.resultadoEsperado ?? sugestao?.medida?.resultadoEsperado
-            }
-            onInput={onDirty}
-          />
-          <CampoData
-            id={`${id}-prazo-medida`}
-            rotulo="Prazo do resultado"
-            placeholder="ex.: dd/mm/aaaa"
-            name="medidaPrazo"
-            defaultValue={atual?.objetivo.medida?.prazo}
-            onInput={onDirty}
-          />
-        </fieldset>
+
         {demaisCampos.length || bloqueios.length ? (
           <CamposExtras bloqueios={bloqueios} ativos={demaisCampos} onDirty={onDirty} />
         ) : null}
@@ -1147,7 +1210,11 @@ function DadosObjetivo({
         </div>
         {observado ? (
           <div>
-            <dt>Última medida informada na origem</dt>
+            <dt>
+              {objetivo.observacaoProgresso.includes(' · Valor atual informado: ')
+                ? 'Valor atual observado'
+                : 'Última medida informada na origem'}
+            </dt>
             <dd>
               {observado} {indicador}
             </dd>
@@ -1214,7 +1281,11 @@ function ItemObjetivo({
   onAbrir,
   aoCompartilhar,
   compartilhamentoOcupado,
+  acaoTarefa,
+  tarefaAberta,
 }: {
+  acaoTarefa?: ReactElement;
+  tarefaAberta: boolean;
   oculto: boolean;
   pacienteId: string;
   registro: ObjetivoAtual;
@@ -1311,7 +1382,7 @@ function ItemObjetivo({
           <Botao
             className="m-0 justify-self-start"
             peso="secundario"
-            disabled={aprovando || aprovado}
+            disabled={aprovando || aprovado || tarefaAberta}
             aria-busy={aprovando || undefined}
             aoAtivar={aprovar}
           >
@@ -1348,11 +1419,13 @@ function ItemObjetivo({
         <Botao
           className="m-0 min-w-0 whitespace-normal max-intermediaria:px-sistema-2"
           peso="discreto"
+          disabled={tarefaAberta}
           aoAtivar={onAbrir}
         >
           Revisar objetivo
         </Botao>
       </HistoricoObjetivo>
+      {acaoTarefa}
     </article>
   );
 }
@@ -1362,6 +1435,7 @@ function ItemObjetivo({
 type FaseBarreira = 'inicial' | 'pendente-mesmo' | 'pendente-outro';
 
 function BarreiraPlano({
+  direta,
   ciclo,
   pacienteId,
   descartarAcesso,
@@ -1370,7 +1444,10 @@ function BarreiraPlano({
   definirOcupado,
   aoLiberar,
   aoResolverModelo,
+  iniciar,
 }: {
+  direta: boolean;
+  iniciar: React.Ref<(alvo: CriacaoObjetivo) => boolean>;
   ciclo: ReturnType<typeof criarCicloPlano>;
   pacienteId: string;
   descartarAcesso: (erro: unknown) => boolean;
@@ -1379,64 +1456,86 @@ function BarreiraPlano({
    *  páginas também precisam saber se a conferência está em curso, não só este botão. */
   ocupado: boolean;
   definirOcupado: (valor: boolean) => void;
-  aoLiberar: () => void;
+  aoLiberar: (alvo?: CriacaoObjetivo) => void;
   aoResolverModelo: (reservaId: string, confirmada: boolean) => void;
 }) {
+  const [iniciada, sinalizarInicio] = useState(false);
   const [fase, definirFase] = useState<FaseBarreira>('inicial');
   const [aviso, definirAviso] = useState(
     'Quer adicionar um objetivo? Selecione Continuar para verificar se há algum envio pendente e liberar a criação.',
   );
   const reconhecidoRef = useRef(false);
+  const painel = useRef<HTMLDivElement>(null);
 
-  const concluirSemPendencia = useCallback(() => {
-    ciclo.liberar();
-    aoLiberar();
-  }, [ciclo, aoLiberar]);
+  const concluirSemPendencia = useCallback(
+    (alvo?: CriacaoObjetivo) => {
+      ciclo.liberar();
+      aoLiberar(alvo);
+    },
+    [ciclo, aoLiberar],
+  );
 
-  const conferirPrimeiraVez = useCallback(() => {
-    flushSync(() => {
-      definirOcupado(true);
-      definirAviso('Conferindo…');
-    });
-    (async () => {
-      let situacao = await ciclo.consultar();
-      if (!situacao.resultado_pendente) {
-        await ciclo.encerrar();
-        situacao = await ciclo.consultar();
-      }
-      if (situacao.resultado_pendente) {
-        if (situacao.resultado_pendente.paciente_id.toLowerCase() !== pacienteId.toLowerCase()) {
+  const conferirPrimeiraVez = useCallback(
+    (alvo?: CriacaoObjetivo) => {
+      flushSync(() => {
+        definirOcupado(true);
+        sinalizarInicio(true);
+        definirAviso('Conferindo se há um objetivo enviado antes…');
+      });
+      (async () => {
+        let situacao = await ciclo.consultar();
+        if (!situacao.resultado_pendente) {
+          await ciclo.encerrar();
+          situacao = await ciclo.consultar();
+        }
+        if (situacao.resultado_pendente) {
+          if (situacao.resultado_pendente.paciente_id.toLowerCase() !== pacienteId.toLowerCase()) {
+            flushSync(() => {
+              definirAviso(
+                'O envio aguardando resposta é de outro caso. Abra o plano desse caso para conferir antes de continuar aqui.',
+              );
+              definirFase('pendente-outro');
+              definirOcupado(false);
+            });
+            return;
+          }
+          const { resultado, reserva_id } = situacao.resultado_pendente;
+          aoResolverModelo(reserva_id, resultado === 'confirmada');
           flushSync(() => {
             definirAviso(
-              'O envio aguardando resposta é de outro caso. Abra o plano desse caso para conferir antes de continuar aqui.',
+              resultado === 'confirmada'
+                ? 'O objetivo enviado antes foi salvo. Confira-o na lista abaixo.'
+                : 'O objetivo enviado antes não foi salvo.',
             );
-            definirFase('pendente-outro');
+            definirFase('pendente-mesmo');
             definirOcupado(false);
           });
           return;
         }
-        const { resultado, reserva_id } = situacao.resultado_pendente;
-        aoResolverModelo(reserva_id, resultado === 'confirmada');
+        concluirSemPendencia(alvo);
+      })().catch((erro: unknown) => {
+        if (descartarAcesso(erro)) return;
         flushSync(() => {
-          definirAviso(
-            resultado === 'confirmada'
-              ? 'O objetivo enviado antes foi salvo. Confira-o na lista abaixo.'
-              : 'O objetivo enviado antes não foi salvo.',
-          );
-          definirFase('pendente-mesmo');
+          definirAviso('Não foi possível conferir agora. Tente novamente.');
           definirOcupado(false);
         });
-        return;
-      }
-      concluirSemPendencia();
-    })().catch((erro: unknown) => {
-      if (descartarAcesso(erro)) return;
-      flushSync(() => {
-        definirAviso('Não foi possível conferir agora. Tente novamente.');
-        definirOcupado(false);
       });
-    });
-  }, [ciclo, pacienteId, descartarAcesso, concluirSemPendencia, definirOcupado, aoResolverModelo]);
+    },
+    [ciclo, pacienteId, descartarAcesso, concluirSemPendencia, definirOcupado, aoResolverModelo],
+  );
+
+  // Uma pendência nunca é reconhecida pelo atalho de criação.
+  useImperativeHandle(
+    iniciar,
+    () => (alvo) => {
+      const podeIniciar = fase === 'inicial' && !ocupado && !formAberto;
+      if (podeIniciar) conferirPrimeiraVez(alvo);
+      painel.current?.focus({ preventScroll: true });
+      painel.current?.scrollIntoView?.({ block: 'start' });
+      return podeIniciar;
+    },
+    [fase, ocupado, formAberto, conferirPrimeiraVez],
+  );
 
   const reconhecerPendente = useCallback(() => {
     flushSync(() => definirOcupado(true));
@@ -1460,8 +1559,13 @@ function BarreiraPlano({
       });
   }, [ciclo, descartarAcesso, concluirSemPendencia, definirOcupado]);
 
+  if (direta && !iniciada) return null;
   return (
-    <div className="grid min-w-0 gap-3 rounded-cartao border border-borda p-4">
+    <div
+      ref={painel}
+      tabIndex={-1}
+      className="grid min-w-0 scroll-mt-28 gap-3 rounded-cartao border border-borda p-4"
+    >
       {/* biome-ignore lint/a11y/useSemanticElements: `role="status"` é o gancho que as provas e os leitores de tela procuram. */}
       <p role="status" className="m-0 text-(length:--texto-1) text-texto-suave">
         {aviso}
@@ -1477,7 +1581,7 @@ function BarreiraPlano({
           hidden={fase === 'pendente-outro'}
           disabled={formAberto || ocupado}
           aria-busy={ocupado || undefined}
-          aoAtivar={fase === 'pendente-mesmo' ? reconhecerPendente : conferirPrimeiraVez}
+          aoAtivar={fase === 'pendente-mesmo' ? reconhecerPendente : () => conferirPrimeiraVez()}
         >
           Continuar
           {ocupado ? <Indicador /> : null}
@@ -1521,6 +1625,7 @@ export function TelaPlanoCuidado({
       tarefaId: string,
       confirmada: () => void,
       cancelar: () => void,
+      titulo?: string,
     ) => Promise<ReactElement>;
   };
 }) {
@@ -1528,7 +1633,7 @@ export function TelaPlanoCuidado({
   const [descartada, definirDescartada] = useState(false);
   const [fase, definirFase] = useState<Fase>({ fase: 'carregando' });
   const [catalogo, definirCatalogo] = useState<CampoExtraCatalogo[]>([]);
-  const montagem = useRef<HTMLHeadingElement>(null);
+  const iniciarBarreira = useRef<(alvo: CriacaoObjetivo) => boolean>(null);
   const [visao, selecionarVisao] = useState<VisaoPlano>('todos');
   const [criacaoIncerta, definirCriacaoIncerta] = useState(true);
   const [bloqueada, definirBloqueada] = useState(false);
@@ -1548,7 +1653,9 @@ export function TelaPlanoCuidado({
     definirPodeAplicar(permitido);
     if (!permitido) definirTarefaAberta(false);
   }, []);
-  const intencaoCriacao = useRef(abrirCriacao ? pacienteId : null);
+  const intencaoCriacao = useRef<{ pacienteId: string; alvo: CriacaoObjetivo } | null>(
+    abrirCriacao ? { pacienteId, alvo: 'novo' } : null,
+  );
   const focarAoAbrir = useRef(false);
   const reservaModelo = useRef<{ id: string; confirmada: () => void } | undefined>(undefined);
   const resolverModelo = useCallback((reservaId: string, confirmada: boolean) => {
@@ -1788,14 +1895,28 @@ export function TelaPlanoCuidado({
   );
 
   useEffect(() => {
-    if (intencaoCriacao.current !== pacienteId || fase.fase !== 'pronta' || descartada) return;
-    if (tentarAbrir('novo', true)) intencaoCriacao.current = null;
-  }, [pacienteId, fase.fase, descartada, tentarAbrir]);
+    const pedido = intencaoCriacao.current;
+    if (pedido?.pacienteId !== pacienteId || fase.fase !== 'pronta' || descartada) return;
+    if (criacaoIncerta && iniciarBarreira.current) {
+      let vigente = true;
+      queueMicrotask(() => {
+        if (vigente && intencaoCriacao.current === pedido) {
+          intencaoCriacao.current = null;
+          iniciarBarreira.current?.(pedido.alvo);
+        }
+      });
+      return () => {
+        vigente = false;
+      };
+    }
+    if (tentarAbrir(pedido.alvo, true)) intencaoCriacao.current = null;
+  }, [pacienteId, fase.fase, descartada, tentarAbrir, criacaoIncerta]);
 
   // A paginação NÃO confere `bloqueada` — ela trava escrita, não leitura — só formulário
   // aberto, conferência em curso e gravação, como na versão imperativa.
   function avancarPagina() {
     if (
+      tarefaAberta ||
       formAberto !== null ||
       ocupadoBarreira ||
       gravando ||
@@ -1808,7 +1929,8 @@ export function TelaPlanoCuidado({
   }
 
   function voltarPagina() {
-    if (formAberto !== null || ocupadoBarreira || gravando || alterandoPublicacao) return;
+    if (tarefaAberta || formAberto !== null || ocupadoBarreira || gravando || alterandoPublicacao)
+      return;
     consultar(cursoresAnterioresRef.current.pop());
   }
 
@@ -1839,18 +1961,22 @@ export function TelaPlanoCuidado({
     consultar();
   }, [consultar]);
 
-  const aoLiberarBarreira = useCallback(() => {
-    reservaModelo.current = undefined;
-    flushSync(() => {
-      definirCriacaoIncerta(false);
-      definirBloqueada(false);
-      // `ocupadoBarreira` foi levantado para o pai (`tentarAbrir`/paginação também
-      // precisam dele) — ao contrário da versão com estado só local, ele NÃO some
-      // sozinho quando `BarreiraPlano` desmonta por `criacaoIncerta` virar falso.
-      definirOcupadoBarreira(false);
-    });
-    consultar();
-  }, [consultar]);
+  const aoLiberarBarreira = useCallback(
+    (alvo?: CriacaoObjetivo) => {
+      reservaModelo.current = undefined;
+      flushSync(() => {
+        definirCriacaoIncerta(false);
+        definirBloqueada(false);
+        // `ocupadoBarreira` foi levantado para o pai (`tentarAbrir`/paginação também
+        // precisam dele) — ao contrário da versão com estado só local, ele NÃO some
+        // sozinho quando `BarreiraPlano` desmonta por `criacaoIncerta` virar falso.
+        definirOcupadoBarreira(false);
+      });
+      if (alvo) intencaoCriacao.current = { pacienteId, alvo };
+      consultar();
+    },
+    [consultar, pacienteId],
+  );
 
   const itens = fase.fase === 'pronta' ? fase.pagina.itens : [];
   const objetivos =
@@ -1859,6 +1985,14 @@ export function TelaPlanoCuidado({
       : itens.filter(({ objetivo }) => planoIndividual(objetivo, catalogo) === visao);
 
   const visiveis = objetivos === itens ? null : new Set(objetivos);
+
+  const acaoOcupada =
+    formAberto !== null || gravando || alterandoPublicacao || ocupadoBarreira || tarefaAberta;
+  function montarObjetivo(alvo: CriacaoObjetivo, peloModelo = false) {
+    if (ehFamilia || acaoOcupada || bloqueada) return false;
+    if (criacaoIncerta) return iniciarBarreira.current?.(alvo) ?? false;
+    return tentarAbrir(alvo, peloModelo);
+  }
 
   function comModelos(conteudo: ReactElement) {
     return (
@@ -1870,13 +2004,17 @@ export function TelaPlanoCuidado({
             visao={visao}
             selecionar={selecionarVisao}
             parcial={Boolean(fase.cursorAtual || fase.pagina.proximo_cursor)}
-            bloqueado={
-              formAberto !== null ||
-              gravando ||
-              alterandoPublicacao ||
-              ocupadoBarreira ||
-              tarefaAberta
-            }
+            bloqueado={acaoOcupada}
+          />
+        ) : null}
+        {fase.fase === 'pronta' ? (
+          <RelatorioPlanoFamilia
+            itens={itens}
+            parcial={Boolean(fase.cursorAtual || fase.pagina.proximo_cursor)}
+            familia={ehFamilia}
+            pacienteId={pacienteId}
+            servico={servico}
+            perder={acessoPerdido}
           />
         ) : null}
         {modelos && !ehFamilia && fase.fase === 'pronta' ? (
@@ -1885,10 +2023,9 @@ export function TelaPlanoCuidado({
             api={modelos.api}
             pacienteId={pacienteId}
             mostrarEquipe={modelos.mostrarEquipe}
-            abrirMontagem={() => {
-              montagem.current?.focus({ preventScroll: true });
-              montagem.current?.scrollIntoView({ block: 'start' });
-            }}
+            abrirMontagem={() => montarObjetivo('novo')}
+            ocupado={acaoOcupada || bloqueada}
+            revisar={(item) => tentarAbrir(item)}
             itens={objetivos}
             visao={visao}
             catalogo={catalogo}
@@ -1908,9 +2045,9 @@ export function TelaPlanoCuidado({
           <AplicarModeloPlano
             api={modelos.api}
             pacienteId={pacienteId}
-            objetivoAberto={formAberto !== null || !!reservaModelo.current}
+            objetivoAberto={acaoOcupada || !!reservaModelo.current || bloqueada}
             abrirObjetivo={(sugestao, confirmada) =>
-              fase.fase === 'pronta' && tentarAbrir({ sugestao, confirmada }, true)
+              fase.fase === 'pronta' && montarObjetivo({ sugestao, confirmada }, true)
             }
             aoAlterarTarefa={definirTarefaAberta}
             comporTarefa={modelos.comporTarefa}
@@ -1964,8 +2101,6 @@ export function TelaPlanoCuidado({
   if (visao === '') vazio = 'Todos os objetivos desta página já têm plano.';
   if (visao === 'PTI' || visao === 'PFI') vazio = `Nenhum objetivo do ${visao} nesta página.`;
 
-  const publicacaoOcupada =
-    alterandoPublicacao || formAberto !== null || gravando || ocupadoBarreira;
   const servicoComumItem = {
     aprovarObjetivo: servico.aprovarObjetivo,
     consultarObjetivos: servico.consultarObjetivos,
@@ -1979,7 +2114,7 @@ export function TelaPlanoCuidado({
 
   return comModelos(
     <section className="grid min-w-0 gap-sistema-4 lateral:gap-sistema-5">
-      <h2 ref={montagem} tabIndex={-1} className="m-0 scroll-mt-24 font-sans text-secao">
+      <h2 className="m-0 scroll-mt-24 font-sans text-secao">
         {modelos && !ehFamilia ? 'Objetivos e responsáveis' : 'Plano de cuidado'}
       </h2>
       <p className="m-0 max-w-texto text-corpo text-sistema-texto-secundario">
@@ -1990,10 +2125,12 @@ export function TelaPlanoCuidado({
 
       {criacaoIncerta && !ehFamilia ? (
         <BarreiraPlano
+          direta={Boolean(modelos) && !bloqueada}
           ciclo={servico.ciclo}
+          iniciar={iniciarBarreira}
           pacienteId={pacienteId}
           descartarAcesso={descartarAcesso}
-          formAberto={formAberto !== null}
+          formAberto={formAberto !== null || tarefaAberta || alterandoPublicacao}
           ocupado={ocupadoBarreira}
           definirOcupado={definirOcupadoBarreira}
           aoLiberar={aoLiberarBarreira}
@@ -2017,7 +2154,7 @@ export function TelaPlanoCuidado({
         <Botao
           peso="secundario"
           className="m-0 justify-self-start"
-          disabled={publicacaoOcupada}
+          disabled={acaoOcupada}
           aoAtivar={() => void alterarPublicacao()}
         >
           Preparar primeiro compartilhamento
@@ -2030,7 +2167,7 @@ export function TelaPlanoCuidado({
         <Botao
           peso="secundario"
           className="m-0 justify-self-start"
-          disabled={publicacaoOcupada}
+          disabled={acaoOcupada}
           aoAtivar={() =>
             void comPedidoPublicacao((signal) => revalidarPublicacao(fase.cursorAtual, signal))
           }
@@ -2044,8 +2181,8 @@ export function TelaPlanoCuidado({
           <Botao
             className="m-0 justify-self-start"
             peso="principal"
-            disabled={criacaoIncerta || tarefaAberta}
-            aoAtivar={() => tentarAbrir('novo')}
+            disabled={(!modelos && criacaoIncerta) || acaoOcupada || bloqueada}
+            aoAtivar={() => montarObjetivo('novo')}
           >
             Adicionar objetivo
           </Botao>
@@ -2108,6 +2245,18 @@ export function TelaPlanoCuidado({
               servico={servicoComumItem}
               descartarAcesso={descartarAcesso}
               onAbrir={() => tentarAbrir(registro)}
+              tarefaAberta={tarefaAberta}
+              acaoTarefa={
+                modelos ? (
+                  <TarefaDoObjetivo
+                    registro={registro}
+                    catalogo={catalogo}
+                    compor={modelos.comporTarefa}
+                    aoAlterar={definirTarefaAberta}
+                    bloqueado={acaoOcupada || bloqueada}
+                  />
+                ) : undefined
+              }
               aoCompartilhar={
                 primeiroPlano?.estado === 'preparando' &&
                 primeiroPlano.pode_publicar &&
@@ -2115,7 +2264,7 @@ export function TelaPlanoCuidado({
                   ? () => void alterarPublicacao(registro)
                   : undefined
               }
-              compartilhamentoOcupado={publicacaoOcupada}
+              compartilhamentoOcupado={acaoOcupada}
             />
           ),
         )}

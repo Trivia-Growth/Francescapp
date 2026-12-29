@@ -45,7 +45,6 @@ import { MarcaEstado } from './componentes/ui/marca-estado.js';
 import { LoaderCircle } from 'lucide-react';
 import { Botao } from './componentes/ui/botao.js';
 import { CampoData } from './componentes/ui/campo-data.js';
-import { Campo } from './componentes/ui/campo.js';
 import { Esqueleto } from './componentes/ui/esqueleto.js';
 import { EstadoVazio } from './componentes/ui/estado-vazio.js';
 import { SelecaoAprimorada } from './componentes/ui/selecao-aprimorada.js';
@@ -129,10 +128,11 @@ function AtribuirResponsavel({
           definirStatus(falha ?? 'Responsável atribuído.');
         });
       }}
-      className="m-0 grid min-w-0 gap-sistema-2"
+      className="m-0 flex min-w-0 flex-wrap items-end gap-sistema-2"
     >
       <SelecaoAprimorada
         id={id}
+        classeEnvelope="min-w-0 flex-1 basis-56"
         rotulo="Responsável (conta da equipe)"
         value={escolhido}
         disabled={travado || ocupado}
@@ -157,7 +157,10 @@ function AtribuirResponsavel({
         </Botao>
       </div>
       {/* biome-ignore lint/a11y/useSemanticElements: idem. */}
-      <p role="status" className="m-0 text-(length:--texto-1) text-texto-suave">
+      <p
+        role="status"
+        className="m-0 basis-full text-(length:--texto-1) text-texto-suave empty:hidden"
+      >
         {status}
       </p>
     </Formulario>
@@ -222,6 +225,7 @@ function FormularioTarefa({
   status,
   onDirty,
   aoMudarStatus,
+  contas,
   onValidado,
   onConsultarNovamente,
 }: {
@@ -242,7 +246,8 @@ function FormularioTarefa({
    *  escrita aqui porque só o formulário sabe se descrição/prazo/prioridade
    *  estão preenchidos. */
   aoMudarStatus: (texto: string) => void;
-  onValidado: (tarefa: TarefaCuidado) => void;
+  contas?: ResponsaveisTarefas['contas'];
+  onValidado: (tarefa: TarefaCuidado, contaId?: string) => void;
   onConsultarNovamente: () => void;
 }) {
   function enviar(formulario: HTMLFormElement) {
@@ -254,18 +259,22 @@ function FormularioTarefa({
       aoMudarStatus('Preencha descrição, prazo e prioridade.');
       return;
     }
+    const justificativaLimpa = valorDe(formulario, 'justificativa').trim();
     if (!mostrarEstado) {
-      onValidado({
-        descricao,
-        prazo,
-        prioridade: prioridade as TarefaCuidado['prioridade'],
-        estado: 'pendente',
-      });
+      onValidado(
+        {
+          descricao,
+          prazo,
+          prioridade: prioridade as TarefaCuidado['prioridade'],
+          estado: 'pendente',
+          ...(justificativaLimpa ? { justificativa: justificativaLimpa } : {}),
+        },
+        valorDe(formulario, 'conta'),
+      );
       return;
     }
     const estado = valorDe(formulario, 'estado');
     const acaoLimpa = valorDe(formulario, 'acaoRealizada').trim();
-    const justificativaLimpa = valorDe(formulario, 'justificativa').trim();
     if (estado === 'concluida' && !acaoLimpa && !justificativaLimpa) {
       aoMudarStatus('Informe a ação realizada ou a justificativa para concluir.');
       return;
@@ -286,48 +295,72 @@ function FormularioTarefa({
     <Formulario
       aoEnviar={enviar}
       noValidate={validarNativo ? undefined : true}
-      className="m-0 grid min-w-0 gap-sistema-4"
+      className="@container m-0 grid min-w-0 gap-sistema-3"
     >
       <fieldset
         disabled={travado && !recuperacaoAtiva}
         className="m-0 grid min-w-0 gap-sistema-3 border-0 p-0"
       >
         <legend className="mb-sistema-3 p-0 wrap-anywhere text-controle">{titulo}</legend>
-        <Campo
-          id={`${idForm}-descricao`}
-          name="descricao"
-          rotulo="Descrição"
-          placeholder="Confirmar o horário da próxima consulta"
-          required
-          maxLength={4000}
-          readOnly={recuperacaoAtiva}
-          defaultValue={valoresIniciais.descricao}
-          onInput={onDirty}
-        />
-        <CampoData
-          id={`${idForm}-prazo`}
-          name="prazo"
-          rotulo="Prazo"
-          placeholder="ex.: dd/mm/aaaa"
-          required
-          readOnly={recuperacaoAtiva}
-          defaultValue={valoresIniciais.prazo}
-          onInput={onDirty}
-        />
-        <SelecaoAprimorada
-          id={`${idForm}-prioridade`}
-          name="prioridade"
-          rotulo="Prioridade"
-          disabled={travado || recuperacaoAtiva}
-          defaultValue={valoresIniciais.prioridade}
-          onChange={onDirty}
-        >
-          {Object.entries(PRIORIDADES).map(([valor, texto]) => (
-            <option key={valor} value={valor}>
-              {texto}
-            </option>
-          ))}
-        </SelecaoAprimorada>
+        <div className="grid min-w-0 gap-sistema-3 @3xl:grid-cols-2">
+          <AreaTexto
+            linhas={3}
+            id={`${idForm}-descricao`}
+            name="descricao"
+            rotulo="Descrição"
+            placeholder="Confirmar o horário da próxima consulta"
+            required
+            maxLength={4000}
+            readOnly={recuperacaoAtiva}
+            defaultValue={valoresIniciais.descricao}
+            onInput={onDirty}
+          />
+          <div className="grid min-w-0 gap-sistema-3 @md:grid-cols-2">
+            <CampoData
+              id={`${idForm}-prazo`}
+              name="prazo"
+              rotulo="Prazo"
+              placeholder="ex.: dd/mm/aaaa"
+              required
+              readOnly={recuperacaoAtiva}
+              defaultValue={valoresIniciais.prazo}
+              onInput={onDirty}
+            />
+            <SelecaoAprimorada
+              id={`${idForm}-prioridade`}
+              name="prioridade"
+              rotulo="Prioridade"
+              disabled={travado || recuperacaoAtiva}
+              defaultValue={valoresIniciais.prioridade}
+              onChange={onDirty}
+            >
+              {Object.entries(PRIORIDADES).map(([valor, texto]) => (
+                <option key={valor} value={valor}>
+                  {texto}
+                </option>
+              ))}
+            </SelecaoAprimorada>
+          </div>
+        </div>
+        {!mostrarEstado && contas?.some((conta) => conta.elegivel) ? (
+          <SelecaoAprimorada
+            id={`${idForm}-conta`}
+            name="conta"
+            rotulo="Responsável"
+            defaultValue=""
+            disabled={travado || recuperacaoAtiva}
+            onChange={onDirty}
+          >
+            <option value="">Atribuir depois</option>
+            {contas
+              .filter((conta) => conta.elegivel)
+              .map((conta) => (
+                <option key={conta.id} value={conta.id}>
+                  {nomeConta(conta, contas)}
+                </option>
+              ))}
+          </SelecaoAprimorada>
+        ) : null}
         {mostrarEstado ? (
           <>
             <SelecaoAprimorada
@@ -348,24 +381,26 @@ function FormularioTarefa({
               id={`${idForm}-acao-realizada`}
               name="acaoRealizada"
               rotulo="Ação realizada"
+              linhas={2}
               placeholder="Confirmei a consulta para quinta às 14h"
               maxLength={4000}
               readOnly={recuperacaoAtiva}
               defaultValue={valoresIniciais.acaoRealizada ?? ''}
               onInput={onDirty}
             />
-            <AreaTexto
-              id={`${idForm}-justificativa`}
-              name="justificativa"
-              rotulo="Justificativa"
-              placeholder="A consulta precisou ser remarcada"
-              maxLength={4000}
-              readOnly={recuperacaoAtiva}
-              defaultValue={valoresIniciais.justificativa ?? ''}
-              onInput={onDirty}
-            />
           </>
         ) : null}
+        <AreaTexto
+          id={`${idForm}-justificativa`}
+          name="justificativa"
+          rotulo="Justificativa e anotações"
+          linhas={2}
+          placeholder="A consulta precisou ser remarcada"
+          maxLength={4000}
+          readOnly={recuperacaoAtiva}
+          defaultValue={valoresIniciais.justificativa ?? ''}
+          onInput={onDirty}
+        />
       </fieldset>
       <div className="flex flex-wrap items-center gap-3">
         <Botao
@@ -499,6 +534,7 @@ type Fase =
 /** Consulta vinculada ao paciente; o servidor determina o acesso. */
 export type TarefaSugerida = {
   descricao: string;
+  titulo?: string;
   tarefaId: string;
   confirmada: () => void;
   cancelar: () => void;
@@ -529,6 +565,7 @@ export function TelaTarefasCuidado({
   const [filtroEstado, definirFiltroEstado] = useState('');
   const [filtroPrioridade, definirFiltroPrioridade] = useState('');
   const [responsaveis, definirResponsaveis] = useState<ResponsaveisTarefas | null>(null);
+  const [avisoAtribuicao, definirAvisoAtribuicao] = useState('');
   const [responsaveisFalharam, definirResponsaveisFalharam] = useState(false);
 
   const servicoAtual = useRef(servico);
@@ -566,7 +603,7 @@ export function TelaTarefasCuidado({
     definirResponsaveis(null);
     definirResponsaveisFalharam(false);
     const porta = servicoAtual.current.responsaveis;
-    if (porta && !sugestao)
+    if (porta && (!sugestao || sugestao.titulo))
       porta.consultar(pacienteId).then(
         (dados) => {
           if (valida) flushSync(() => definirResponsaveis(dados));
@@ -673,6 +710,7 @@ export function TelaTarefasCuidado({
       chamar: () => Promise<void>,
       mensagemEmCurso: string,
       modo: 'criar' | 'editar',
+      atribuicaoInicial?: AtribuirTarefa,
     ) => {
       if (!(await permitirAtualizacao(idForm))) return;
       flushSync(() => {
@@ -681,11 +719,25 @@ export function TelaTarefasCuidado({
         avisarPendente.current(true);
         definirStatusDoForm(idForm, mensagemEmCurso);
       });
+      const portaContas = servicoAtual.current.responsaveis;
       try {
         await chamar();
+        // A criação já foi confirmada. Uma falha da atribuição não pode repetir esse envio.
+        let avisoConta = '';
+        if (atribuicaoInicial && portaContas) {
+          try {
+            await portaContas.atribuir(pacienteId, atribuicaoInicial);
+          } catch (erro) {
+            if (descartarAcesso(erro)) return;
+            avisoConta =
+              'Tarefa criada. Não foi possível confirmar o responsável. Confira a atribuição em Tarefas.';
+          }
+        }
+        definirAvisoAtribuicao(avisoConta);
         formulariosAlteradosRef.current.clear();
         avisarPendente.current(false);
         if (sugestao) {
+          if (avisoConta) return;
           sugestao.confirmada();
           return;
         }
@@ -723,12 +775,12 @@ export function TelaTarefasCuidado({
         });
       }
     },
-    [permitirAtualizacao, descartarAcesso, definirStatusDoForm, sugestao],
+    [permitirAtualizacao, descartarAcesso, definirStatusDoForm, sugestao, pacienteId],
   );
 
   const cabecalho = sugestao ? (
     <div className="flex flex-wrap items-center justify-between gap-sistema-2">
-      <h4 className="m-0 text-item">Tarefa do modelo</h4>
+      <h4 className="m-0 text-item">{sugestao.titulo ?? 'Tarefa do modelo'}</h4>
       <Botao
         peso="discreto"
         disabled={
@@ -756,6 +808,18 @@ export function TelaTarefasCuidado({
   );
 
   if (descartada) return null;
+
+  if (sugestao && avisoAtribuicao)
+    return (
+      <div className={classeCartao}>
+        <p role="alert" className="mt-0 text-corpo">
+          {avisoAtribuicao}
+        </p>
+        <Botao peso="principal" aoAtivar={sugestao.confirmada}>
+          Voltar ao plano
+        </Botao>
+      </div>
+    );
 
   if (fase.fase === 'carregando')
     return (
@@ -823,11 +887,19 @@ export function TelaTarefasCuidado({
         </p>
       ) : null}
 
+      {avisoAtribuicao ? (
+        <p
+          role="alert"
+          className="m-0 rounded-superficie bg-sistema-fundo-aviso p-sistema-3 text-sistema-aviso"
+        >
+          {avisoAtribuicao}
+        </p>
+      ) : null}
       {servico.criarTarefa && !bloqueada ? (
         <div className={classeCartao}>
           <FormularioTarefa
             idForm="criar"
-            titulo="Nova tarefa"
+            titulo="Nova tarefa · Pendente"
             rotuloSalvar="Criar tarefa"
             mostrarEstado={false}
             validarNativo
@@ -843,7 +915,8 @@ export function TelaTarefasCuidado({
             status={statusPorForm.criar ?? ''}
             onDirty={() => marcarAlterado('criar')}
             aoMudarStatus={(texto) => definirStatusDoForm('criar', texto)}
-            onValidado={(tarefa) => {
+            contas={responsaveis?.pode_atribuir ? responsaveis.contas : undefined}
+            onValidado={(tarefa, contaId) => {
               const criar = servicoAtual.current.criarTarefa;
               if (!criar) return;
               const tarefaId = sugestao?.tarefaId ?? crypto.randomUUID();
@@ -855,6 +928,9 @@ export function TelaTarefasCuidado({
                 () => criar(pacienteId, tarefaId, chave, tarefa),
                 'Criando tarefa…',
                 'criar',
+                contaId
+                  ? { tarefa_id: tarefaId, versao: 0, responsavel_usuario_id: contaId }
+                  : undefined,
               );
             }}
             onConsultarNovamente={consultarNovamente}
@@ -866,7 +942,10 @@ export function TelaTarefasCuidado({
         <EstadoVazio titulo="Nenhuma tarefa neste caso." />
       ) : (
         <>
-          <div className="flex flex-wrap gap-4">
+          <div className="flex min-w-0 flex-wrap items-center gap-sistema-3">
+            <h3 className="m-0 mr-auto text-item">
+              Acompanhamento ({visiveis} de {registros.length})
+            </h3>
             <SelecaoAprimorada
               id="tarefas-filtro-estado"
               rotulo="Filtrar por estado"
@@ -911,20 +990,57 @@ export function TelaTarefasCuidado({
                 hidden={!corresponde(registro)}
                 className={`grid gap-sistema-2 wrap-anywhere ${classeCartao}`}
               >
-                <p className="m-0 text-meta text-sistema-texto-secundario">Qual é a tarefa?</p>
-                <h3 className="m-0 wrap-anywhere text-item">
-                  {rotuloExibicao(registro.tarefa.descricao)}
-                </h3>
-                <MarcaEstado tom="contorno" className="justify-self-start">
-                  {`Estado: ${ESTADOS[registro.tarefa.estado]}`}
-                </MarcaEstado>
-                <p className="m-0">{`Responsável: ${rotuloResponsavel(registro, responsaveis)}`}</p>
+                <div className="flex min-w-0 flex-wrap items-center justify-between gap-sistema-2">
+                  <h3 className="m-0 whitespace-pre-line wrap-anywhere text-item">
+                    {rotuloExibicao(registro.tarefa.descricao)}
+                  </h3>
+                  <MarcaEstado
+                    tom={
+                      registro.tarefa.estado === 'pendente'
+                        ? 'aguardando'
+                        : registro.tarefa.estado === 'em_andamento'
+                          ? 'padrao'
+                          : 'contorno'
+                    }
+                  >
+                    {`Estado: ${ESTADOS[registro.tarefa.estado]}`}
+                  </MarcaEstado>
+                </div>
+                <div className="flex min-w-0 flex-wrap gap-x-sistema-4 gap-y-sistema-1 text-controle">
+                  <p className="m-0">{`Responsável: ${rotuloResponsavel(registro, responsaveis)}`}</p>
+                  <p className="m-0">{`Prazo: ${prazoCivil(registro.tarefa.prazo)}`}</p>
+                  <p className="m-0">{`Prioridade: ${PRIORIDADES[registro.tarefa.prioridade]}`}</p>
+                </div>
+                <p className="m-0 text-meta text-sistema-texto-secundario">
+                  Atualização de{' '}
+                  <time dateTime={registro.data}>
+                    {new Date(registro.data).toLocaleString('pt-BR', {
+                      dateStyle: 'short',
+                      timeStyle: 'short',
+                    })}
+                  </time>{' '}
+                  · Versão {registro.versao}
+                </p>
+                {registro.tarefa.acaoRealizada ? (
+                  <p className="m-0 whitespace-pre-wrap text-corpo">
+                    <strong>Ação realizada</strong>
+                    <br />
+                    {registro.tarefa.acaoRealizada}
+                  </p>
+                ) : null}
+                {registro.tarefa.justificativa ? (
+                  <p className="m-0 whitespace-pre-wrap text-corpo">
+                    <strong>Justificativa e anotações</strong>
+                    <br />
+                    {registro.tarefa.justificativa}
+                  </p>
+                ) : null}
                 {!sugestao && responsaveis?.pode_atribuir ? (
                   <AtribuirResponsavel
-                    key={`${registro.tarefa_id}:${
+                    key={
                       responsaveis.atribuicoes.find((item) => item.tarefa_id === registro.tarefa_id)
                         ?.versao ?? 0
-                    }`}
+                    }
                     registro={registro}
                     responsaveis={responsaveis}
                     travado={enviando !== null || recuperacaoFormId !== null}
@@ -933,59 +1049,56 @@ export function TelaTarefasCuidado({
                     }
                   />
                 ) : null}
-                <p className="m-0">{`Prazo: ${prazoCivil(registro.tarefa.prazo)}`}</p>
-                <p className="m-0">{`Prioridade: ${PRIORIDADES[registro.tarefa.prioridade]}`}</p>
-                {registro.tarefa.acaoRealizada ? (
-                  <p className="m-0">{`O que foi feito? ${registro.tarefa.acaoRealizada}`}</p>
-                ) : null}
-                {registro.tarefa.justificativa ? (
-                  <p className="m-0">{`Justificativa: ${registro.tarefa.justificativa}`}</p>
-                ) : null}
                 {!sugestao && servico.atualizarTarefa && !bloqueada ? (
-                  <FormularioTarefa
-                    idForm={registro.tarefa_id}
-                    titulo={`Editar tarefa: ${rotuloExibicao(registro.tarefa.descricao)}`}
-                    rotuloSalvar="Salvar tarefa"
-                    mostrarEstado
-                    validarNativo={false}
-                    valoresIniciais={{
-                      descricao: registro.tarefa.descricao,
-                      ...(registro.tarefa.responsavel
-                        ? { responsavel: registro.tarefa.responsavel }
-                        : {}),
-                      prazo: registro.tarefa.prazo,
-                      prioridade: registro.tarefa.prioridade,
-                      estado: registro.tarefa.estado,
-                      acaoRealizada: registro.tarefa.acaoRealizada ?? '',
-                      justificativa: registro.tarefa.justificativa ?? '',
-                    }}
-                    travado={enviando !== null}
-                    meuEnvio={enviando === registro.tarefa_id}
-                    recuperacaoAtiva={recuperacaoFormId !== null}
-                    mostrarRecuperarAqui={recuperacaoFormId === registro.tarefa_id}
-                    status={statusPorForm[registro.tarefa_id] ?? ''}
-                    onDirty={() => marcarAlterado(registro.tarefa_id)}
-                    aoMudarStatus={(texto) => definirStatusDoForm(registro.tarefa_id, texto)}
-                    onValidado={(tarefa) => {
-                      const atualizar = servicoAtual.current.atualizarTarefa;
-                      if (!atualizar) return;
-                      void salvar(
-                        registro.tarefa_id,
-                        tarefa,
-                        () =>
-                          atualizar(
-                            pacienteId,
-                            registro.tarefa_id,
-                            registro.versao,
-                            crypto.randomUUID(),
-                            tarefa,
-                          ),
-                        'Salvando atualização…',
-                        'editar',
-                      );
-                    }}
-                    onConsultarNovamente={consultarNovamente}
-                  />
+                  <details className="min-w-0 border-t border-sistema-divisor pt-sistema-2">
+                    <summary className="w-fit cursor-pointer py-sistema-2 text-controle text-sistema-acao">
+                      Editar tarefa e anotar andamento
+                    </summary>
+                    <FormularioTarefa
+                      idForm={registro.tarefa_id}
+                      titulo={`Editar tarefa: ${rotuloExibicao(registro.tarefa.descricao)}`}
+                      rotuloSalvar="Salvar tarefa"
+                      mostrarEstado
+                      validarNativo={false}
+                      valoresIniciais={{
+                        descricao: registro.tarefa.descricao,
+                        ...(registro.tarefa.responsavel
+                          ? { responsavel: registro.tarefa.responsavel }
+                          : {}),
+                        prazo: registro.tarefa.prazo,
+                        prioridade: registro.tarefa.prioridade,
+                        estado: registro.tarefa.estado,
+                        acaoRealizada: registro.tarefa.acaoRealizada ?? '',
+                        justificativa: registro.tarefa.justificativa ?? '',
+                      }}
+                      travado={enviando !== null}
+                      meuEnvio={enviando === registro.tarefa_id}
+                      recuperacaoAtiva={recuperacaoFormId !== null}
+                      mostrarRecuperarAqui={recuperacaoFormId === registro.tarefa_id}
+                      status={statusPorForm[registro.tarefa_id] ?? ''}
+                      onDirty={() => marcarAlterado(registro.tarefa_id)}
+                      aoMudarStatus={(texto) => definirStatusDoForm(registro.tarefa_id, texto)}
+                      onValidado={(tarefa) => {
+                        const atualizar = servicoAtual.current.atualizarTarefa;
+                        if (!atualizar) return;
+                        void salvar(
+                          registro.tarefa_id,
+                          tarefa,
+                          () =>
+                            atualizar(
+                              pacienteId,
+                              registro.tarefa_id,
+                              registro.versao,
+                              crypto.randomUUID(),
+                              tarefa,
+                            ),
+                          'Salvando atualização…',
+                          'editar',
+                        );
+                      }}
+                      onConsultarNovamente={consultarNovamente}
+                    />
+                  </details>
                 ) : null}
               </article>
             ))}

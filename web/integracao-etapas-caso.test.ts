@@ -431,17 +431,28 @@ it('o atalho do Plano usa o caso aberto, espera a barreira e foca um único edit
     await within(document.body).findByRole('button', { name: 'Abrir ficha de Ana exemplo' })
   ).click();
   (await ficha().findByRole('button', { name: 'Novo objetivo na Visão' })).click();
-  const conferir = await ficha().findByRole('button', { name: 'Continuar' });
+  await vi.waitFor(() => expect(consultas).toBe(1));
   expect(location.hash).toBe(`#paciente/${ana}/plano`);
-  expect(chamadas().filter(({ init }) => init.method === 'POST')).toHaveLength(0);
   const editor = { name: 'Novo objetivo', level: 3 };
   expect(ficha().queryByRole('heading', editor)).toBeNull();
-  conferir.click();
-  await vi.waitFor(() => expect(consultas).toBe(1));
-  expect(ficha().queryByRole('heading', editor)).toBeNull();
+  expect(
+    chamadas()
+      .filter(({ init }) => init.method === 'POST')
+      .map(({ url }) => url.pathname),
+  ).toEqual(['/api/plano/reserva/consultar']);
   verificacao.responder(envelope(estadoSeguro));
   const titulo = await ficha().findByRole('heading', editor);
   expect(document.activeElement).toBe(titulo);
+  expect(ficha().getAllByRole('heading', editor)).toHaveLength(1);
+  expect(
+    chamadas()
+      .filter(({ init }) => init.method === 'POST')
+      .map(({ url }) => url.pathname),
+  ).toEqual([
+    '/api/plano/reserva/consultar',
+    '/api/plano/reserva/encerrar',
+    '/api/plano/reserva/consultar',
+  ]);
   expect(
     chamadas().filter(({ init, url }) => init.method === 'POST' && url.pathname === plano),
   ).toHaveLength(0);

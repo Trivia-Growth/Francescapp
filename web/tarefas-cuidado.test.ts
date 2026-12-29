@@ -33,8 +33,8 @@ it.each([401, 403])('remove rascunho antes de informar perda de acesso %s', asyn
     acessoPerdido,
   );
   await vi.waitFor(() => expect(raiz.querySelector('form')).not.toBeNull());
-  const inputs = raiz.querySelectorAll('form input');
-  const [descricao, prazo] = inputs;
+  const descricao = raiz.querySelector<HTMLTextAreaElement>('form textarea[name="descricao"]');
+  const prazo = raiz.querySelector<HTMLInputElement>('form input[name="prazo"]');
   if (!descricao || !prazo) throw new Error('Campos ausentes');
   descricao.value = 'Dado fictício';
   prazo.value = '2026-12-01';
@@ -104,8 +104,9 @@ it('depois de salvar, volta liberado com "Tarefa salva." sem pedir conferência'
     vi.fn(),
   );
   await vi.waitFor(() => expect(raiz.querySelector('form')).not.toBeNull());
-  const [descricao, prazo] = raiz.querySelectorAll('form input');
-  if (!(descricao instanceof HTMLInputElement) || !(prazo instanceof HTMLInputElement))
+  const descricao = raiz.querySelector<HTMLTextAreaElement>('form textarea[name="descricao"]');
+  const prazo = raiz.querySelector<HTMLInputElement>('form input[name="prazo"]');
+  if (!(descricao instanceof HTMLTextAreaElement) || !(prazo instanceof HTMLInputElement))
     throw new Error('Campos ausentes');
   descricao.value = 'Ligar para a escola fictícia';
   prazo.value = '2026-12-10';

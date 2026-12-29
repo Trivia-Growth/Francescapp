@@ -25,7 +25,7 @@ export function campoInformado(valor: string) {
 
 /** A anotação de importação indica um valor observado, não uma avaliação na escala de progresso. */
 export function indicadorDoPlano(observacao: string) {
-  const partes = /^(.+) · Valor atual na fonte: (.+)$/u.exec(observacao);
+  const partes = /^(.+) · Valor atual (?:na fonte|informado): (.+)$/su.exec(observacao);
   return { indicador: partes?.[1] ?? observacao, observado: partes?.[2] };
 }
 
@@ -38,6 +38,8 @@ export function PanoramaPlano({
   visao = 'todos',
   catalogo = [],
   abrirMontagem,
+  revisar,
+  ocupado,
   perder,
 }: {
   api: Pick<ClienteFFCM, 'consultarEtapaDaEquipe'>;
@@ -48,6 +50,8 @@ export function PanoramaPlano({
   visao?: VisaoPlano;
   catalogo?: readonly CampoExtraCatalogo[];
   abrirMontagem?: () => void;
+  revisar?: (item: ObjetivoAtual) => void;
+  ocupado?: boolean;
   perder: (erro: unknown) => void;
 }) {
   const [etapa, definir] = useState<Etapa | 'erro'>();
@@ -95,11 +99,14 @@ export function PanoramaPlano({
       </div>
       {abrirMontagem ? (
         <div>
-          <Botao peso="secundario" aoAtivar={abrirMontagem}>
+          <Botao peso="principal" disabled={ocupado} aoAtivar={abrirMontagem}>
             {itens.length || parcial || visao !== 'todos'
               ? 'Montar ou ajustar o plano'
               : 'Montar o primeiro objetivo'}
           </Botao>
+          <p className="m-0 mt-sistema-2 text-meta text-sistema-texto-secundario">
+            Crie um objetivo ou escolha “Revisar” na lista para atualizar uma meta já combinada.
+          </p>
         </div>
       ) : null}
       <dl className="panorama-decisoes">
@@ -167,6 +174,8 @@ export function PanoramaPlano({
         <RevisoesPorArea
           key={JSON.stringify(abertos.map((item) => [item.objetivo_id, item.versao]))}
           abertos={abertos}
+          revisar={revisar}
+          ocupado={ocupado}
           campos={visao === 'PTI' || visao === 'PFI' ? campos : []}
           parcial={parcial}
         />
@@ -176,19 +185,24 @@ export function PanoramaPlano({
 }
 
 function RevisoesPorArea({
+  revisar,
+  ocupado,
   abertos,
   parcial,
   campos,
 }: {
+  revisar?: (item: ObjetivoAtual) => void;
+  ocupado?: boolean;
   abertos: ObjetivoAtual[];
   parcial: boolean;
   campos: readonly { nome: string; ids: string[] }[];
 }) {
   const [filtro, filtrar] = useState('');
-  const marcos = abertos.map(({ objetivo, objetivo_id }) => ({
-    objetivo,
-    id: objetivo_id,
-    area: campoInformado(objetivo.area),
+  const marcos = abertos.map((registro) => ({
+    registro,
+    objetivo: registro.objetivo,
+    id: registro.objetivo_id,
+    area: campoInformado(registro.objetivo.area),
   }));
   const areas = [...new Set(marcos.map(({ area }) => area))].sort((a, b) =>
     a.localeCompare(b, 'pt-BR'),
@@ -217,11 +231,11 @@ function RevisoesPorArea({
         ) : null}
       </div>
       <p className="m-0 text-meta text-sistema-texto-secundario">
-        Selecione o objetivo para ver os detalhes e usar “Revisar objetivo”.
+        Selecione o objetivo para ver os marcos, o responsável e as ações disponíveis.
       </p>
       <ol>
-        {visiveis.map(({ objetivo: o, id, area }) => (
-          <li key={id}>
+        {visiveis.map(({ registro, objetivo: o, id, area }) => (
+          <li key={id} className={revisar ? 'marco-editavel' : undefined}>
             <button
               type="button"
               onClick={() => {
@@ -239,6 +253,9 @@ function RevisoesPorArea({
                   {area || 'Sem área informada'} ·{' '}
                   {campoInformado(o.responsavel) || 'Responsável a definir'}
                 </small>
+                {o.medida?.resultadoEsperado ? (
+                  <small className="text-meta">Meta · {o.medida.resultadoEsperado}</small>
+                ) : null}
                 {campos.map((campo) => (
                   <small className="text-meta" key={campo.nome}>
                     {campo.nome === 'Com que frequência?' ? 'Frequência' : 'Intervenção'} ·{' '}
@@ -253,6 +270,17 @@ function RevisoesPorArea({
                 {o.estado} <span aria-hidden="true">›</span>
               </span>
             </button>
+            {revisar ? (
+              <Botao
+                peso="secundario"
+                tamanho="linha"
+                rotuloLeitura={`Revisar · ${rotuloExibicao(o.descricao)}`}
+                disabled={ocupado}
+                aoAtivar={() => revisar(registro)}
+              >
+                Revisar
+              </Botao>
+            ) : null}
           </li>
         ))}
       </ol>

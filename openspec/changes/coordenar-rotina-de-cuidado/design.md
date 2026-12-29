@@ -56,3 +56,7 @@ Depois do ensaio, o solicitante pediu quebras visuais discretas para reduzir o c
 ## 29/12 · Quanto mostrar de cada vez
 
 Uma entrevista longa começa com a primeira seção e mantém os demais títulos identificáveis. Abrir um tema, comparar todas as respostas e entrar em edição são escolhas distintas. Recolher seções não altera o prontuário. Rótulos curtos separam os prazos e cada contato, conta ou registro do Diário mantém identidade e ação juntos. Agrupar os campos do formulário preserva a ordem do teclado e os metadados de origem. Manter alertas, autoria, audiência e decisões que alteram acesso sempre identificáveis.
+
+## 29/12 · Da meta ao trabalho da equipe
+
+A montagem conduz ao formulário após a verificação de escrita. A criação de tarefa iniciada numa meta reaproveita o fluxo de tarefas do caso. A descrição sugerida preserva o contexto sem inventar uma relação de banco inexistente. A atribuição de conta é uma segunda operação e admite recuperação sem recriar a tarefa. O relatório da família usa apenas objetivos de visibilidade pública na consulta autorizada, sem anotações de tarefas. Uma prévia de trabalho da equipe não dá acesso à família. O WhatsApp recebe texto editado manualmente, sem dados extraídos do prontuário e sem envio automático. A central de pessoas reúne destinos sem conceder privilégios adicionais. Na transição, dados protegidos ficam indisponíveis até a confirmação e falhas continuam explícitas.
