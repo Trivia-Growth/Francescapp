@@ -42,11 +42,11 @@ it('abrir e fechar sem avaliar não cria respostas', async () => {
 it('salva apenas escolhas e notas explícitas e reabre a avaliação com a fonte e a data', async () => {
   const { salvarAnamnese, container, unmount } = montar();
   await abrir();
-  fireEvent.click(screen.getByLabelText('Alimentação · Apoio pontual'));
+  fireEvent.click(screen.getByLabelText('Alimentação · Parcial'));
   fireEvent.change(screen.getByLabelText('Autonomia em Vestuário'), {
-    target: { value: 'Desconhecido' },
+    target: { value: 'Intensivo' },
   });
-  fireEvent.click(screen.getByLabelText('Deslocamento · Não se aplica'));
+  fireEvent.click(screen.getByLabelText('Deslocamento · Não avaliado'));
   fireEvent.change(screen.getByLabelText('Observações · Vestuário'), {
     target: { value: 'Confirmar na visita' },
   });
@@ -67,15 +67,15 @@ it('salva apenas escolhas e notas explícitas e reabre a avaliação com a fonte
       id: 'Avaliação de autonomia',
       camposEsperados: [],
       respostas: [
-        { campo: 'Alimentação', estado: 'informado', valor: 'Apoio pontual', ...origem },
-        { campo: 'Vestuário', estado: 'desconhecido', ...origem },
+        { campo: 'Alimentação', estado: 'informado', valor: 'Parcial', ...origem },
+        { campo: 'Vestuário', estado: 'informado', valor: 'Intensivo', ...origem },
         {
           campo: 'Observações · Vestuário',
           estado: 'informado',
           valor: 'Confirmar na visita',
           ...origem,
         },
-        { campo: 'Deslocamento', estado: 'nao_se_aplica', ...origem },
+        { campo: 'Deslocamento', estado: 'informado', valor: 'Não avaliado', ...origem },
       ],
     },
   ]);
@@ -86,7 +86,7 @@ it('salva apenas escolhas e notas explícitas e reabre a avaliação com a fonte
     await screen.findByRole('button', { name: 'Editar esta seção · Avaliação de autonomia' }),
   );
   expect(
-    ((await screen.findByLabelText('Alimentação · Apoio pontual')) as HTMLInputElement).checked,
+    ((await screen.findByLabelText('Alimentação · Parcial')) as HTMLInputElement).checked,
   ).toBe(true);
   expect((screen.getByLabelText('Observações · Vestuário') as HTMLTextAreaElement).value).toBe(
     'Confirmar na visita',
@@ -290,8 +290,8 @@ it('consulta por atividade, preserva nota isolada e só navega ao plano sem alte
     'Apoio frequente',
     'Desconhecido',
     'Não se aplica',
-    'Não avaliadoObservações · Confirmar na visita',
-    'Não avaliado',
+    'Sem respostaDescrição observável · Confirmar na visita',
+    'Sem resposta',
   ]);
   expect(leitura.textContent).toContain('Visita domiciliar · 01/12/2026');
   fireEvent.click(screen.getByRole('button', { name: 'Ver avaliação de autonomia' }));
@@ -337,4 +337,130 @@ it('abre a matriz vazia direto da consulta sem alterar a versão salva', async (
   expect(screen.getByRole('table').querySelector('input:checked')).toBeNull();
   expect(alteracaoPendente).not.toHaveBeenCalledWith(true);
   expect(salvarAnamnese).not.toHaveBeenCalled();
+});
+
+it('preserva escolhas anteriores na revisão sem convertê-las para os quatro níveis atuais', async () => {
+  const { salvarAnamnese } = montar(avaliacao);
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Editar esta seção · Avaliação de autonomia' }),
+  );
+  expect((screen.getByLabelText('Autonomia em Alimentação') as HTMLSelectElement).value).toBe(
+    'Apoio frequente',
+  );
+  expect((screen.getByLabelText('Autonomia em Higiene pessoal') as HTMLSelectElement).value).toBe(
+    'Desconhecido',
+  );
+  expect((screen.getByLabelText('Autonomia em Vestuário') as HTMLSelectElement).value).toBe(
+    'Não se aplica',
+  );
+  fireEvent.click(screen.getByLabelText('Alimentação · Intensivo'));
+  fireEvent.click(screen.getByText('Restaurar avaliação salva'));
+  salvar();
+  await waitFor(() => expect(salvarAnamnese.mock.calls[0]?.[1].secoes).toEqual(avaliacao.secoes));
+});
+
+it('mantém fonte, datas civis e acompanhamento da atividade, incluindo nota sem escolha', async () => {
+  const { container, salvarAnamnese, unmount } = montar();
+  await abrir();
+  const acao = 'Alimentação';
+  fireEvent.click(screen.getByLabelText(`${acao} · Não avaliado`));
+  fireEvent.change(screen.getByLabelText('Fonte da avaliação'), {
+    target: { value: origem.fonte },
+  });
+  const campos = [
+    ['Observações', 'Usou a colher'],
+    ['Contexto', 'Na cozinha\ncom a família'],
+    ['Responsável', 'Equipe'],
+    ['Meta', 'Usar o garfo\nsem derrubar a comida'],
+    ['Prazo da meta', '2027-02-10'],
+    ['Data de reavaliação', '2027-01-04'],
+  ] as const;
+  function escrever(nome: string, valor: string) {
+    const item = container.querySelector(`[name="${nome}"]`);
+    if (!item) throw new Error(`Campo ausente: ${nome}`);
+    fireEvent.change(item, { target: { value: valor } });
+  }
+  escrever('autonomia-data', origem.data);
+  for (const [campo, valor] of campos) escrever(`${campo} · ${acao}`, valor);
+  escrever('Contexto · Deslocamento', 'Na rua');
+  salvar();
+  await waitFor(() => expect(salvarAnamnese).toHaveBeenCalledOnce());
+  const secoes = salvarAnamnese.mock.calls[0]?.[1].secoes;
+  expect(secoes?.[0]?.respostas).toEqual([
+    { campo: acao, estado: 'informado', valor: 'Não avaliado', ...origem },
+    ...campos.map(([campo, valor]) => ({
+      campo: `${campo} · ${acao}`,
+      valor,
+      estado: 'informado',
+      ...origem,
+    })),
+    { campo: 'Contexto · Deslocamento', estado: 'informado', valor: 'Na rua', ...origem },
+  ]);
+  if (!secoes) throw new Error('Sem respostas');
+  unmount();
+  const reaberta = montar({ versao: 2, secoes });
+  const leitura = await screen.findByRole('region', { name: 'Respostas salvas' });
+  expect(leitura.textContent).toContain('Não avaliado');
+  expect(leitura.textContent).toContain('Prazo da meta · 10/02/2027');
+  expect(leitura.textContent).toContain('Data de reavaliação · 04/01/2027');
+  expect(leitura.textContent).toContain('Sem respostaContexto · Na rua');
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Editar esta seção · Avaliação de autonomia' }),
+  );
+  salvar();
+  await waitFor(() => expect(reaberta.salvarAnamnese.mock.calls[0]?.[1].secoes).toEqual(secoes));
+});
+
+it('reabre o detalhe com a data incompleta e bloqueia envio sem apagar o rascunho', async () => {
+  const { salvarAnamnese, container } = montar();
+  await abrir();
+  const data = container.querySelector<HTMLInputElement>('.autonomia-datas [data-valor-visivel]');
+  if (!data) throw new Error('Prazo ausente');
+  fireEvent.change(data, { target: { value: '15' } });
+  salvar();
+  expect(salvarAnamnese).not.toHaveBeenCalled();
+  expect(document.activeElement).toBe(data);
+  expect(data.closest('details')?.open).toBe(true);
+  expect(data.value).toContain('15');
+  expect(screen.getByText(/Complete a data da atividade/)).toBeTruthy();
+});
+
+it('oferece Desconhecido e Não se aplica fora dos níveis e mantém os dois estados no envio', async () => {
+  const { salvarAnamnese, container } = montar();
+  const tabela = await abrir();
+  expect([...tabela.querySelectorAll('th[scope="colgroup"]')].map((no) => no.textContent)).toEqual([
+    'Nível de apoio',
+    'Outros estados',
+  ]);
+  expect(
+    [...tabela.querySelectorAll('th[scope="col"]')].slice(2).map((no) => no.textContent),
+  ).toEqual([
+    'Independente',
+    'Parcial',
+    'Intensivo',
+    'Não avaliado',
+    'Desconhecido',
+    'Não se aplica',
+  ]);
+  const lista = screen.getByLabelText('Autonomia em Vestuário') as HTMLSelectElement;
+  expect(
+    [...lista.querySelectorAll('optgroup[label="Outros estados"] option')].map(
+      (opcao) => opcao.value,
+    ),
+  ).toEqual(['Desconhecido', 'Não se aplica']);
+  fireEvent.click(screen.getByLabelText('Alimentação · Desconhecido'));
+  fireEvent.change(lista, { target: { value: 'Não se aplica' } });
+  fireEvent.change(screen.getByLabelText('Fonte da avaliação'), {
+    target: { value: origem.fonte },
+  });
+  const data = container.querySelector('input[name="autonomia-data"]');
+  if (!data) throw new Error('Data ausente');
+  fireEvent.change(data, { target: { value: origem.data } });
+  salvar();
+  await waitFor(() =>
+    expect(salvarAnamnese.mock.calls[0]?.[1].secoes[0]?.respostas).toEqual([
+      { campo: 'Alimentação', estado: 'desconhecido', ...origem },
+      { campo: 'Vestuário', estado: 'nao_se_aplica', ...origem },
+    ]),
+  );
 });

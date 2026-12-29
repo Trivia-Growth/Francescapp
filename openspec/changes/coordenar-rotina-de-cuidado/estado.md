@@ -163,3 +163,7 @@ Amostra neutra em PDF enviada ao Drive pela equipe, versão única. Os bytes coi
 ## Etapa 34 · 29/12
 
 Agenda institucional recebeu apenas o papel OAuth SET sem herança e sem administração. Consulta pela Administração 200, desconectada, pela CM 401. Espelho continua desligado. Círculo migrado, Edge api v70 verificada, chave ativada. Consulta de relação fictícia na família, CM, profissional e Administração. Acesso familiar e profissional a outro caso 403 sem registros. A Administração mantém acesso amplo por decisão expressa. Manual e Círculo 15/15. Próximo passo é validar no lote web.
+
+## Etapa 36 · 29/12
+
+Quatro níveis explícitos e dois estados adicionais. A ausência de resposta fica separada. A seção guarda descrição, contexto, responsável, meta, prazo e reavaliação. Fonte e data comuns em cada resposta. Revisão corrigiu quebras de linha e largura do rótulo em tela estreita. Validação local da ida e volta, foco em data incompleta e legados. Vitest 127/127 no recorte de oito arquivos. Próxima etapa é a consulta de evoluções.

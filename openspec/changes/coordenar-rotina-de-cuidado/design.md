@@ -42,3 +42,9 @@ Usar as respostas opcionais da seção existente, com procedência e histórico.
 ### Consulta de evolução no Diário
 
 Mostrar uma consulta interna por período usando somente as evoluções profissionais já autorizadas e atuais do Diário. Não consultar outras fontes nem gerar novas marcas de leitura. A data é a do atendimento. Diferenciar esta consulta dos relatórios autorizados à família e de uma execução de plantão. O Círculo familiar mantém a autoria disponível à equipe sob demanda e explica que registrar uma pessoa não concede acesso.
+
+### Relato por link
+
+O relato por link permanece em memória até o envio textual. Orientar sobre o progresso e avisar ao tentar sair com respostas em curso, sem prometer recuperação. Informante, data de recebimento e versão referem-se ao envio inteiro. A revisão do CM é uma operação distinta da resposta familiar.
+
+A reconferência da conta institucional alcança também a leitura do corpo da resposta. O redirecionamento ao Google requer uma ação ainda ativa na mesma tela e sessão. A consulta de estado não cria consentimento ou evento.

@@ -65,6 +65,7 @@ import {
   LeituraAutonomia,
   MatrizAutonomia,
   lerAutonomia,
+  dataIncompletaAutonomia,
   reconheceAutonomia,
   secaoAutonomia,
 } from './autonomia-anamnese.js';
@@ -889,6 +890,18 @@ export function TelaAnamnese({
       agrupadas.set(entrada.secao, secao);
     }
     if (permiteAutonomia) {
+      const dataPendente = dataIncompletaAutonomia(formulario);
+      if (dataPendente) {
+        definirAviso('Complete a data da atividade no formato dia, mês e ano ou limpe o campo.');
+        for (const grupo of formulario.querySelectorAll(
+          'details.autonomia, details.autonomia details',
+        )) {
+          if (grupo instanceof HTMLDetailsElement && grupo.contains(dataPendente))
+            grupo.open = true;
+        }
+        dataPendente.focus();
+        return;
+      }
       const avaliacao = lerAutonomia(formulario);
       if (avaliacao || autonomia) {
         if (
@@ -906,7 +919,9 @@ export function TelaAnamnese({
           const detalhes = formulario.querySelector('details.autonomia');
           if (detalhes instanceof HTMLDetailsElement) {
             detalhes.open = true;
-            detalhes.querySelector<HTMLInputElement>('input[name="autonomia-fonte"]')?.focus();
+            detalhes
+              .querySelector<HTMLTextAreaElement>('textarea[name="autonomia-fonte"]')
+              ?.focus();
           }
           return;
         }

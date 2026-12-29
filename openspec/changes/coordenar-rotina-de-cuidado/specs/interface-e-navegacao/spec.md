@@ -182,3 +182,19 @@ O Diário da equipe SHALL agrupar evoluções vigentes por período com base na 
 #### Scenario: Equipe consulta evoluções do período
 - **WHEN** a equipe solicita a síntese com o Diário já aberto e atualizado
 - **THEN** a consulta exclui contatos e relatos familiares, identifica os registros vigentes e não publica, exporta ou cria conclusões sem fonte
+
+### Requirement: Progresso no link externo
+
+A página externa SHALL indicar o progresso do preenchimento sem gravar rascunhos no dispositivo.
+
+#### Scenario: Preenchimento interrompido
+- **WHEN** o informante tenta fechar ou recarregar com respostas ainda não enviadas
+- **THEN** o navegador é solicitado a confirmar a saída quando suportado, sem persistir dados ou o endereço de acesso
+
+### Requirement: Continuidade da conta institucional
+
+A Agenda SHALL descartar respostas de conexão que já não pertencem à sessão ou tela iniciadora.
+
+#### Scenario: Administradora deixa a configuração durante uma conexão
+- **WHEN** o retorno do Google chega depois que a pessoa saiu da tela ou trocou de sessão
+- **THEN** a interface não inicia o redirecionamento tardio
