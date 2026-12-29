@@ -1,11 +1,4 @@
-import {
-  ArrowRight,
-  BellRing,
-  CalendarClock,
-  CalendarCog,
-  ChevronRight,
-  FolderHeart,
-} from 'lucide-react';
+import { ArrowRight, CalendarClock, CalendarCog, ChevronRight, FolderHeart } from 'lucide-react';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import {
   type MeuCaso,
@@ -88,7 +81,7 @@ function Atencao({ caso, disponivel }: { caso: MeuCaso; disponivel: boolean }) {
   if (!disponivel || caso.motivos === undefined)
     return <small className="meus-casos-sem-dado">Regra de atenção indisponível</small>;
   if (!caso.motivos.length)
-    return <span className="meus-casos-em-dia">Sem pendência de atenção</span>;
+    return <span className="meus-casos-em-dia">Sem alertas de acompanhamento</span>;
   return (
     <ul className="meus-casos-motivos" aria-label={`Motivos de atenção de ${caso.paciente_nome}`}>
       {caso.motivos.map(({ motivo, desde }) => (
@@ -134,7 +127,8 @@ function Revisao({ caso, disponivel }: { caso: MeuCaso; disponivel: boolean }) {
           href={hashFicha(caso.paciente_id, 'preferencias')}
           data-paciente-id={caso.paciente_id}
         >
-          <CalendarCog size={15} aria-hidden="true" /> Combinar intervalo de revisão
+          <CalendarCog size={15} aria-hidden="true" />
+          {revisao ? 'Ajustar intervalo' : 'Combinar intervalo de revisão'}
           <span className="sr-only"> de {caso.paciente_nome}</span>
         </a>
       ) : null}
@@ -215,7 +209,10 @@ function Lista({
   rotulo: string;
 }) {
   return (
-    <div className="meus-casos-tabela">
+    <div
+      className="meus-casos-tabela"
+      data-atencao={casos.some((caso) => caso.motivos?.length) || undefined}
+    >
       <div className="meus-casos-cabecalho" aria-hidden="true">
         <span>Caso</span>
         <span>Atenção</span>
@@ -336,20 +333,20 @@ export function PainelMeusCasos({
       ) : null}
       {dados ? (
         <>
-          <p className="francescato-escopo meus-casos-resumo">
-            {responsaveis.length ? (
-              <>
-                <BellRing size={15} aria-hidden="true" />
-                {!regraCompleta
-                  ? 'A regra de atenção ainda não está disponível: a ordem não indica prioridade.'
-                  : emAtencao
-                    ? `${emAtencao} de ${responsaveis.length} ${responsaveis.length === 1 ? 'caso' : 'casos'} ${emAtencao === 1 ? 'pede' : 'pedem'} atenção.`
-                    : 'Nenhum caso sob sua responsabilidade pede atenção agora.'}
-              </>
-            ) : (
-              'Nenhum caso sob sua responsabilidade agora. Os casos chegam quando a coordenação define você como responsável.'
-            )}
-          </p>
+          {!responsaveis.length ? (
+            <p className="francescato-escopo">
+              Nenhum caso sob sua responsabilidade agora. Os casos chegam quando a coordenação
+              define você como responsável.
+            </p>
+          ) : !regraCompleta ? (
+            <p className="francescato-escopo">
+              A regra de atenção ainda não está disponível: a ordem não indica prioridade.
+            </p>
+          ) : emAtencao ? (
+            <p className="meus-casos-resumo">
+              {emAtencao === 1 ? '1 caso pede atenção' : `${emAtencao} casos pedem atenção`}
+            </p>
+          ) : null}
           {responsaveis.length ? (
             regraCompleta ? (
               <>
@@ -373,7 +370,7 @@ export function PainelMeusCasos({
               <Lista casos={responsaveis} dados={dados} rotulo="Casos sob sua responsabilidade" />
             )
           ) : null}
-          {dados.motivos_disponiveis && responsaveis.length ? (
+          {dados.motivos_disponiveis && emAtencao ? (
             <p className="francescato-escopo">{avisoRegraAtencao}</p>
           ) : null}
           {atuo.length ? (

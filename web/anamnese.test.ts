@@ -145,7 +145,14 @@ it.each([
   try {
     await vi.waitFor(() => expect(raiz.textContent).toContain('Consulta administrativa.'));
     expect(raiz.textContent).toContain(resumo);
-    expect(raiz.querySelector('select, textarea, button[type=submit]')).toBeNull();
+    expect(
+      raiz.querySelector(
+        'select:not([data-navegacao-entrevista] select), textarea, button[type=submit]',
+      ),
+    ).toBeNull();
+    expect(raiz.querySelectorAll('[data-navegacao-entrevista] select')).toHaveLength(
+      pendencia === 'nenhuma' ? 0 : 1,
+    );
   } finally {
     desmontar();
   }
@@ -578,7 +585,8 @@ it('leva à pergunta do guia sem converter a expectativa da família em síntese
   await vi.waitFor(() => expect(acao('Continuar')).toBeDefined());
   const guia = acao('Continuar')?.closest('details');
   expect(guia?.open).toBe(false);
-  expect(guia?.querySelector('summary')?.textContent).toContain('4 perguntas a adicionar');
+  expect(guia?.querySelector('summary')?.textContent).toContain('Complementar a entrevista');
+  expect(guia?.textContent).toContain('4 perguntas disponíveis');
   expect(raiz.textContent).not.toContain('Nenhuma pendência');
   expect(raiz.querySelectorAll('fieldset')).toHaveLength(1);
   guia?.querySelector('summary')?.click();
@@ -1145,6 +1153,7 @@ it('associa o exemplo de observação e o erro à área de resposta do guia', as
 });
 
 it('exibe a síntese legada no topo e ordena seções preenchidas antes das sugestões vazias', async () => {
+  const pendente = vi.fn();
   const tela = render(
     createElement(TelaAnamnese, {
       pacienteId: 'paciente',
@@ -1171,7 +1180,7 @@ it('exibe a síntese legada no topo e ordena seções preenchidas antes das suge
       },
       acessoPerdido: vi.fn(),
       roteiroSugerido: ['Rotina :: Pergunta vazia'],
-      alteracaoPendente: vi.fn(),
+      alteracaoPendente: pendente,
       historicoHabilitado: false,
     }),
   );
@@ -1179,7 +1188,19 @@ it('exibe a síntese legada no topo e ordena seções preenchidas antes das suge
     const titulo = await tela.findByText('Síntese registrada');
     expect(titulo.closest('header')?.textContent).toContain('Exemplo fictício');
     const atalho = tela.getByRole('button', { name: 'Ir à matriz de autonomia' });
-    expect(titulo.compareDocumentPosition(atalho) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(atalho.compareDocumentPosition(titulo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const indice = tela.getByRole('combobox', {
+      name: 'Ir para uma seção da entrevista',
+    }) as HTMLSelectElement;
+    expect(indice.options[2]?.textContent).toContain('Rotina');
+    indice.selectedIndex = 2;
+    indice.dispatchEvent(new Event('input', { bubbles: true }));
+    indice.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(indice.value).toBe('');
+    const grupos = tela.container.querySelectorAll<HTMLDetailsElement>('.anamnese-grupo > details');
+    expect(grupos[1]?.open).toBe(true);
+    expect(grupos[1]?.querySelector('summary')?.textContent).toContain('Rotina');
+    expect(pendente).not.toHaveBeenCalledWith(true);
     atalho.click();
     expect(tela.container.querySelector('details.autonomia')?.open).toBe(true);
     expect(tela.container.querySelector('.anamnese-grupo summary')?.textContent).toContain(

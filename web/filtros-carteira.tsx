@@ -328,7 +328,31 @@ export function filtroRapidoDeAtencao(nome: string, valor: unknown): boolean {
 }
 
 /** Situação de acompanhamento na lista de casos (FR-028). */
-export function SinalCarteira({ sinal }: { sinal: SinalCarteiraDoCaso }) {
+export function SinalCarteira({
+  sinal,
+  naTabela = false,
+}: {
+  sinal: SinalCarteiraDoCaso;
+  naTabela?: boolean;
+}) {
+  if (naTabela && sinal.estado === 'em_dia') {
+    const motivo = sinal.motivos.join(' · ');
+    return (
+      <span data-estado={sinal.estado}>
+        <span className="sr-only">{rotulosEstadoSinal.em_dia}. </span>
+        <span>
+          {motivo === 'Nenhum compromisso operacional em atraso.'
+            ? 'Sem compromissos em atraso'
+            : motivo}
+        </span>
+      </span>
+    );
+  }
+  const rotulo = {
+    informacao_insuficiente: 'Frequência a combinar',
+    atencao_operacional: naTabela ? 'Atenção' : rotulosEstadoSinal.atencao_operacional,
+    em_dia: rotulosEstadoSinal.em_dia,
+  }[sinal.estado];
   return (
     <span
       className="flex min-w-0 max-w-full flex-wrap items-baseline gap-x-sistema-2 gap-y-sistema-1 wrap-anywhere whitespace-normal"
@@ -342,9 +366,7 @@ export function SinalCarteira({ sinal }: { sinal: SinalCarteiraDoCaso }) {
             : 'text-meta font-semibold'
         }
       >
-        {sinal.estado === 'informacao_insuficiente'
-          ? 'Frequência a combinar'
-          : rotulosEstadoSinal[sinal.estado]}
+        {rotulo}
       </MarcaEstado>
       {sinal.estado !== 'informacao_insuficiente' ? (
         <span className="min-w-0 text-meta font-normal text-sistema-texto-secundario">

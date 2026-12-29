@@ -131,9 +131,14 @@ function MedidorCadastro({ progresso }: { progresso: ProgressoCadastro }) {
   return (
     <div className="grid max-w-texto gap-sistema-2">
       <p className="m-0 text-meta text-sistema-texto-secundario">
-        {progresso.concluidos} de {progresso.total} passos{' '}
+        Guia atual · {progresso.concluidos} de {progresso.total} passos{' '}
         {progresso.identificacaoConfirmada ? 'obrigatórios' : 'clínicos obrigatórios'} concluídos
       </p>
+      {progresso.retomar ? (
+        <p className="m-0 text-meta">
+          Retomar em {PASSOS_CADASTRO.find(({ id }) => id === progresso.retomar)?.rotulo}
+        </p>
+      ) : null}
       <progress
         aria-label="Passos obrigatórios concluídos"
         value={progresso.concluidos}

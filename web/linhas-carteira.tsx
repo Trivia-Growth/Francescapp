@@ -81,7 +81,7 @@ const colunasOperacionais: readonly ColunaOperacional[] = [
           <time dateTime={registro.em}>{dataRegistro.format(new Date(registro.em))}</time>
         </span>
       ) : (
-        'Sem registro elegível'
+        'Sem registro nessas fontes'
       ),
   },
   {
@@ -95,6 +95,15 @@ const colunasOperacionais: readonly ColunaOperacional[] = [
       ),
   },
 ];
+
+function DadoIndisponivel() {
+  return (
+    <span>
+      <span aria-hidden="true">—</span>
+      <span className="sr-only">Indisponível</span>
+    </span>
+  );
+}
 
 function DadoCaso({
   rotulo,
@@ -157,8 +166,7 @@ function LinhaCaso({
         ? 'Sem responsável indicado'
         : ((responsavel && nomesResponsaveis.get(responsavel)) ?? 'Nome indisponível')
     : undefined;
-  const motivos =
-    sinal && sinal.estado !== 'informacao_insuficiente' ? sinal.motivos.join(' · ') : '';
+  const motivos = sinal?.motivos.join(' · ');
   const [leitura, definirLeitura] = useState<'previa' | 'fixa' | null>(null);
   const fecharPrevia = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const gatilho = useRef<HTMLButtonElement>(null);
@@ -398,19 +406,19 @@ function LinhaCaso({
             }}
           >
             <span className="sr-only">Abrir pendências de {nome}. </span>
-            <SinalCarteira sinal={sinal} />
+            <SinalCarteira sinal={sinal} naTabela />
             <ChevronRight size={18} aria-hidden="true" />
           </a>
         ) : sinal?.estado === 'informacao_insuficiente' ? (
           <div className="francescato-caso-com-ajuda">
-            <SinalCarteira sinal={sinal} />
+            <SinalCarteira sinal={sinal} naTabela />
             <DicaContextual
               dica="periodicidade"
               rotulo={`Frequência de atualização no caso de ${nome}`}
             />
           </div>
         ) : sinal ? (
-          <SinalCarteira sinal={sinal} />
+          <SinalCarteira sinal={sinal} naTabela />
         ) : (
           'Motivo indisponível'
         )}
@@ -435,14 +443,18 @@ function LinhaCaso({
                 secundario: {
                   rotulo: revisaoAgrupada.rotulo,
                   valor:
-                    paciente.prazo === undefined
-                      ? 'Indisponível'
-                      : revisaoAgrupada.mostrar(paciente),
+                    paciente.prazo === undefined ? (
+                      <DadoIndisponivel />
+                    ) : paciente.prazo === null ? (
+                      'Sem data prevista'
+                    ) : (
+                      revisaoAgrupada.mostrar(paciente)
+                    ),
                 },
               }
             : {})}
         >
-          {temProjecaoOperacional(paciente, campo) ? mostrar(paciente) : <span>Indisponível</span>}
+          {temProjecaoOperacional(paciente, campo) ? mostrar(paciente) : <DadoIndisponivel />}
         </DadoCaso>
       ))}
     </>
@@ -492,6 +504,10 @@ export function TabelaCasos({
   const colunas = revisaoAgrupada
     ? projetadas.filter((coluna) => coluna !== revisaoAgrupada)
     : projetadas;
+  const mostrarFontes = colunas.some(({ campo }) => campo === 'ultimo_contato');
+  const temDadoIndisponivel = projetadas.some(({ campo }) =>
+    pacientes.some((caso) => !temProjecaoOperacional(caso, campo)),
+  );
   const totalColunas = 2 + Number(mostrarResponsavel) + colunas.length + Number(mostrarSituacao);
   // O papel explícito preserva a semântica quando o CSS empilha as células.
   const semantica = { role: 'table' } as const;
@@ -503,6 +519,14 @@ export function TabelaCasos({
       className="francescato-casos-tabela"
       data-projecao-administrativa={administrador || undefined}
     >
+      {temDadoIndisponivel || mostrarFontes ? (
+        <caption className="francescato-casos-legenda">
+          {temDadoIndisponivel ? <span>— Dado indisponível</span> : null}{' '}
+          {mostrarFontes ? (
+            <span>O último registro considera Diário, turnos e compromissos.</span>
+          ) : null}
+        </caption>
+      ) : null}
       <thead>
         <tr>
           <th scope="col">Caso</th>

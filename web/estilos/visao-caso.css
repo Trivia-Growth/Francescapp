@@ -9,6 +9,10 @@
   align-content: start;
 }
 
+#ficha-painel:has(.visao-caso) {
+  padding-block-start: var(--espaco-2);
+}
+
 .visao-caso-regiao {
   border-top: 1px solid var(--color-sistema-divisor);
   display: grid;
@@ -131,9 +135,14 @@
   align-items: start;
 }
 
-.visao-caso-regiao[data-bloco="tarefas"] li > .visao-caso-prazo {
-  grid-column: 1 / -1;
-  grid-row: 2;
+.visao-caso-prazo {
+  color: var(--color-sistema-acao);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.visao-caso-regiao[data-bloco="tarefas"] li:first-child {
+  padding-block-start: 0;
 }
 
 .visao-caso-regiao[data-bloco="observacoes"] li > p:nth-child(2) {
@@ -198,7 +207,7 @@
 
 .visao-caso-linha-tempo li {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 9rem) minmax(0, 1fr);
   gap: var(--espaco-4);
   align-items: start;
   min-width: 0;
@@ -284,8 +293,12 @@
     flex: 1 1 16rem;
   }
 
+  .visao-caso-contexto > [data-bloco="tarefas"] {
+    flex: 2 1 21rem;
+  }
+
   .visao-caso-etapa {
-    flex: 2 1 28rem;
+    flex: 1 1 24rem;
   }
 
   /* Etapa e Andamento são entregues juntos pelo painel, com controles próprios. */

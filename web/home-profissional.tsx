@@ -493,6 +493,7 @@ export function TelaHomeProfissional({
           <DataDoDia />
         </div>
       </header>
+      {caseManager ? minhasTarefas : null}
       {meusCasos}
       {!caseManager || !meusCasos || aoCadastrar || agenda?.aoAbrir || aoAgendarCompromisso ? (
         <nav className="francescato-atalhos" aria-label="Atalhos do seu dia">
@@ -534,7 +535,7 @@ export function TelaHomeProfissional({
           ) : null}
         </nav>
       ) : null}
-      {minhasTarefas}
+      {caseManager ? null : minhasTarefas}
       {resumoCarteira ? (
         <PainelResumoCarteira leitura={resumoCarteira} nivelTitulo={nivelSecao} />
       ) : null}

@@ -104,6 +104,17 @@ it('pula pelo botão e pelo Esc, sem navegar', async () => {
   expect(esc).toHaveBeenCalledWith('pular');
 });
 
+it('devolve a tarefa à vista depois de rolar até outro destaque do tour', async () => {
+  const usuario = userEvent.setup();
+  const rolar = vi.fn();
+  vi.stubGlobal('scrollTo', rolar);
+  vi.stubGlobal('scrollY', 20);
+  abrir('case_manager');
+  vi.stubGlobal('scrollY', 510);
+  await usuario.click(screen.getByRole('button', { name: 'Pular o tour' }));
+  expect(rolar).toHaveBeenCalledWith({ top: 20, left: 0, behavior: 'instant' });
+});
+
 it('na revisão o botão de saída diz Fechar', () => {
   abrir('profissional', true);
   expect(screen.getByRole('button', { name: 'Fechar' })).toBeTruthy();

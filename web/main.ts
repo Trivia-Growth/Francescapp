@@ -185,6 +185,10 @@ import {
   atalhosDoPerfil,
   rotaSeletor,
   ROTA_PENDENCIAS,
+  ROTA_REVISOES,
+  type RotaAcompanhamento,
+  rotaAcompanhamento,
+  filtroAcompanhamento,
 } from './atalhos-caso.js';
 import { assinarRota, ROTA_FINANCEIRO, rotaDoFinanceiro } from './navegacao-financeiro.js';
 import { esquecerContagens } from './componentes/ui/numero-contado.js';
@@ -1224,7 +1228,7 @@ type RetornoCarteira = {
   posicao?: PosicaoPagina;
   origem?: OrigemFocoCarteira;
   topoAtalho?: number;
-  destino?: ReturnType<typeof rotaSeletor> | typeof ROTA_PENDENCIAS;
+  destino?: ReturnType<typeof rotaSeletor> | RotaAcompanhamento;
 };
 let retornoDoSeletor: {
   hash: string;
@@ -2014,6 +2018,7 @@ function VisaoComAudiencia({
   const fontes = suspensa ? {} : { ...visao.fontes };
   const fonteDaSecao = {
     anamnese: 'anamnese',
+    contexto: 'contexto',
     documentos: 'documentos',
     'linha-tempo': 'linhaTempo',
     pendencias: 'pendencias',
@@ -2906,6 +2911,21 @@ function secoesDaFicha(
                     ),
             },
             ...fontesExtras,
+            ...(atual.usuario.perfil === 'profissional' && atual.usuario.funcao === 'case_manager'
+              ? {
+                  contexto: {
+                    consultar: async (pacienteId: string, sinal: AbortSignal) => {
+                      const documento = await criarServicoDocumentoPacienteHttp(
+                        identidadeAtual,
+                        'contexto-cuidado',
+                        documentoContextoCuidadoSchema,
+                        'elementos',
+                      ).consultar(pacienteId, sinal);
+                      return documento?.conteudo ?? [];
+                    },
+                  },
+                }
+              : {}),
             anamnese: {
               consultarAnamnese: (id, sinal) =>
                 pelaTela('anamnese', () => api.consultarAnamnese(id, sinal), sinal),
@@ -2981,6 +3001,21 @@ function secoesDaFicha(
         const { TelaAnamnese } = await import('./anamnese.js');
         const anamnese = createElement(TelaAnamnese, {
           pacienteId: paciente.id,
+          caminhosDoCaso: modoCadastro
+            ? undefined
+            : {
+                assinar: assinarSecoesDaFicha,
+                ler: secoesDisponiveisDaFicha,
+                abrir: (secao) => {
+                  if (
+                    fichaPaciente?.id !== paciente.id ||
+                    ficha?.secaoAtual() !== 'anamnese' ||
+                    !secoesDisponiveisDaFicha()?.includes(secao)
+                  )
+                    return;
+                  seguirDestino(hashFicha(paciente.id, secao));
+                },
+              },
           servico: {
             consultarAnamneseParaFicha: api.consultarAnamneseParaFicha.bind(api),
             consultarHistoricoAnamnese: api.consultarHistoricoAnamnese.bind(api),
@@ -4539,6 +4574,7 @@ function apagarPacientes(): void {
   fecharCarteiraEditorial();
   casca.atualizarNavegacao({
     administracao: false,
+    coordenacao: false,
     avisos: null,
     visivel: false,
     familia: false,
@@ -4847,7 +4883,10 @@ function reiniciarPaginacaoCarteira(): void {
 }
 
 function trocarFiltroCarteira(escolhidos: FiltrosListaCasos): void {
-  if (window.location.hash === ROTA_PENDENCIAS && escolhidos.pendencia !== 'abertas') {
+  if (
+    (window.location.hash === ROTA_PENDENCIAS && escolhidos.pendencia !== 'abertas') ||
+    (window.location.hash === ROTA_REVISOES && escolhidos.revisao !== 'vencida')
+  ) {
     trocarRota('#carteira');
     rotaListaMostrada = window.location.hash;
     marcarNavegacao('carteira');
@@ -5882,6 +5921,7 @@ function abrirCarteiraDoResponsavel(responsavel: string): void {
   };
   // A Central escolhe um recorte novo para a carteira, inclusive se a rota mudar
   // para o modo rico ou precisar voltar ao básico.
+  rotaListaMostrada = '';
   restaurarContextoCarteira(recorte);
   contextosCarteira[modoCarteira === 'rica' ? 'basica' : 'rica'] = recorte;
   fecharCarteiraEditorial();
@@ -6191,21 +6231,28 @@ function mostrarCarteira(retornoFicha = false): void {
   const selecionando = seletorEmUso();
   if (
     (atalhoDaRota(window.location.hash) && !selecionando) ||
-    (window.location.hash === ROTA_PENDENCIAS && !usaCarteiraEditorial())
+    (rotaAcompanhamento(window.location.hash) && !usaCarteiraEditorial())
   )
     trocarRota('#carteira');
   const hash = window.location.hash;
   const novaEntrada = listaView.hidden || destinoCasca !== 'carteira';
-  const aplicarPendencias =
-    hash === ROTA_PENDENCIAS && !retornoFicha && (novaEntrada || hash !== rotaListaMostrada);
+  const recorte = rotaAcompanhamento(hash);
+  const corresponde =
+    recorte === ROTA_PENDENCIAS
+      ? filtrosCarteira.pendencia === 'abertas'
+      : filtrosCarteira.revisao === 'vencida';
+  // Voltar da ficha conserva página e busca. Um atalho diferente pede outra lista.
+  const aplicarRecorte =
+    recorte && (retornoFicha ? !corresponde : novaEntrada || hash !== rotaListaMostrada);
+  const sairDoRecorte = hash === '#carteira' && !!rotaAcompanhamento(rotaListaMostrada);
   rotaListaMostrada = hash;
   fecharAdministracao();
   fecharRegras();
   listaView.hidden = false;
   const mudouModo = mudarModoCarteira(listaRicaEmUso() ? 'rica' : 'basica');
-  if (aplicarPendencias) {
+  if (aplicarRecorte || sairDoRecorte) {
     fecharCarteiraEditorial();
-    filtrosCarteira = { pendencia: 'abertas' };
+    filtrosCarteira = recorte ? filtroAcompanhamento(recorte) : {};
     buscaTexto = buscaCampo.value = '';
     buscaAplicada = '';
     reiniciarPaginacaoCarteira();
@@ -6214,7 +6261,8 @@ function mostrarCarteira(retornoFicha = false): void {
   if (newPatientLink.parentElement) newPatientLink.parentElement.hidden = usaCarteiraEditorial();
   marcarNavegacao('carteira');
   // Inicia o consumidor real antes de desmontar a Home e liberar o pedido em voo.
-  if (novaEntrada || retornoFicha || aplicarPendencias || mudouModo) void carregarPacientes();
+  if (novaEntrada || retornoFicha || aplicarRecorte || sairDoRecorte || mudouModo)
+    void carregarPacientes();
   fecharHome();
   if (selecionando || !usaCarteiraEditorial()) encerrarResumoCarteira();
   else if (novaEntrada || !resumoCarteira) atualizarResumoCarteira(false);
@@ -6689,9 +6737,7 @@ function navegarPelaRota(focarTitulo: boolean | Element = false): void {
       const seletor = seletorEmUso();
       const destino = seletor
         ? rotaSeletor(seletor)
-        : window.location.hash === ROTA_PENDENCIAS && usaCarteiraEditorial()
-          ? ROTA_PENDENCIAS
-          : '#carteira';
+        : (usaCarteiraEditorial() && rotaAcompanhamento(window.location.hash)) || '#carteira';
       if (!seletor) retornoDoSeletor = null;
       if (ficha && fichaPaciente) voltarParaLista(destino);
       else mostrarCarteira();
@@ -6799,6 +6845,7 @@ function aplicarSessao(atual: Sessao, conferirFinanceiro = false): void {
   const revisaoDaLeitura = ++revisaoAvisos;
   casca.atualizarNavegacao({
     home: temHome,
+    coordenacao: atual.usuario.perfil === 'profissional' && atual.usuario.funcao === 'case_manager',
     ...navegacaoAdministrativa(areasPermitidas),
     familia: atual.usuario.perfil === 'familia',
     financeiro: atual.usuario.perfil === 'financeiro',
@@ -6974,11 +7021,7 @@ function abrirPacienteDaCarteira(
   if (!sessao || patientsView.hidden || listaView.hidden || !pacientesDaPagina.includes(paciente))
     return;
   const atalho = seletorEmUso();
-  const destino = atalho
-    ? rotaSeletor(atalho)
-    : window.location.hash === ROTA_PENDENCIAS
-      ? ROTA_PENDENCIAS
-      : undefined;
+  const destino = atalho ? rotaSeletor(atalho) : rotaAcompanhamento(window.location.hash);
   retornoHome = null;
   retornoCarteira = {
     id: paciente.id,
@@ -7362,7 +7405,8 @@ async function carregarPacientes(): Promise<boolean> {
       mudarModoCarteira('basica');
       contextosCarteira.rica = undefined;
       reiniciarPaginacaoCarteira();
-      if (window.location.hash === ROTA_PENDENCIAS) filtrosCarteira = { pendencia: 'abertas' };
+      const recorte = rotaAcompanhamento(window.location.hash);
+      if (recorte) filtrosCarteira = filtroAcompanhamento(recorte);
       const basica = carregarPacientes();
       // Recupere o foco no primeiro quadro do modo básico. A resposta do GET
       // pode chegar depois de a pessoa mudar o foco ou sair da Carteira.

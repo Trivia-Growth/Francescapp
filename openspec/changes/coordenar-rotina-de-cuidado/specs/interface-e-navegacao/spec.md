@@ -10,6 +10,18 @@ A aplicação SHALL destacar o trabalho de hoje, preservar os nomes, as datas e 
 - **THEN** encontra uma entrada prioritária por pessoa e pode abrir a ação pertinente
 - **AND** a carteira mostra o nome completo, o escopo da busca e a situação recebida sem depender de passar o ponteiro
 
+#### Scenario: Atalhos de acompanhamento
+
+- **WHEN** a Case Manager escolhe Pendências abertas ou Revisões vencidas na navegação
+- **THEN** Casos abre com o filtro correspondente e preserva a busca ao voltar de uma ficha desse recorte
+- **AND** a entrada Casos permite sair do recorte e retomar a carteira completa
+
+#### Scenario: Consulta da entrevista
+
+- **WHEN** há mais de uma seção ou um atalho para a matriz disponível
+- **THEN** navegar pela entrevista não cria respostas nem marca alterações
+- **AND** os caminhos para continuar no caso respeitam as seções autorizadas e aguardam a gravação do rascunho
+
 #### Scenario: Visão e entrevista
 
 - **WHEN** existe história registrada, inclusive em seções antigas

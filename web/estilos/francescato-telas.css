@@ -1108,6 +1108,13 @@
   }
 }
 
+.francescato-casos-legenda {
+  padding: 0 var(--francescato-recuo) var(--espaco-2);
+  color: var(--francescato-texto-suave);
+  font-size: var(--text-meta);
+  text-align: end;
+}
+
 .francescato-caso-dado {
   font-size: var(--text-meta);
 }
@@ -1122,8 +1129,9 @@
 }
 
 .francescato-caso-secundario {
-  margin-block-start: 2px;
-  font-size: var(--text-selo);
+  margin-block-start: var(--espaco-1);
+  line-height: 1.35;
+  font-size: var(--text-meta);
 }
 
 .francescato-caso-com-ajuda {
@@ -1277,6 +1285,11 @@
   flex: 1 1 8rem;
 }
 
+.francescato-caso-motivo [data-estado="em_dia"] > span:not(.sr-only) {
+  color: var(--color-sistema-acao);
+  font-weight: 500;
+}
+
 .francescato-caso-motivo [data-estado="atencao_operacional"] > [data-tom] {
   background: var(--color-sistema-fundo-aviso);
   color: var(--color-sistema-aviso);
@@ -1304,6 +1317,11 @@
   border-radius: var(--radius-controle);
   color: inherit;
   text-decoration: none;
+}
+
+.francescato-caso-pendencias:is(:hover, :focus-visible) [data-estado] > span:not([data-tom]) {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .francescato-coluna-movel {
@@ -1425,6 +1443,11 @@
     vertical-align: middle;
   }
 
+  .francescato-casos[data-modo-rico] .francescato-caso-secundario {
+    border-block-start: 1px solid var(--francescato-divisor);
+    padding-block-start: var(--espaco-1);
+  }
+
   .francescato-casos-tabela tbody tr:is(:hover, :focus-within) {
     background: var(--color-sistema-hoje);
   }
@@ -1534,6 +1557,7 @@
     clip-path: inset(50%);
   }
 
+  .francescato-casos-legenda,
   .francescato-casos[data-modo-rico] .francescato-casos-tabela,
   .francescato-casos[data-modo-rico] .francescato-casos-tabela tbody {
     display: block;
@@ -1542,7 +1566,7 @@
   .francescato-casos[data-modo-rico] .francescato-casos-tabela tr {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 6px 12px;
+    gap: 8px 16px;
     padding-block: 12px;
     border-block-start: 1px solid var(--francescato-divisor);
   }

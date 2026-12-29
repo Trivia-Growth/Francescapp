@@ -59,7 +59,7 @@ it('mostra só os casos sob responsabilidade, na ordem do servidor; os de atuaç
   ).toContain('pendencias');
   expect(
     within(demais)
-      .getByRole('link', { name: 'Combinar intervalo de revisão de Davi fictício' })
+      .getByRole('link', { name: 'Ajustar intervalo de Davi fictício' })
       .getAttribute('href'),
   ).toBe('#paciente/10000000-0000-4000-8000-000000000002/preferencias');
   // FR-102: o caso de outro responsável não entra em "Meus casos"; fica na carteira.
@@ -156,4 +156,35 @@ it('mantém o caso visível mesmo sem alerta e não repete o que está fora do r
   fireEvent.click(screen.getByText(/Outros casos sob sua responsabilidade/));
   expect(screen.getAllByText('Paciente 1')).toHaveLength(1);
   expect(screen.getByText('Paciente 4')).toBeTruthy();
+});
+
+it('reúne os motivos de cada paciente em uma linha e conta somente casos geridos', async () => {
+  const casos: MeusCasos['casos'] = [
+    {
+      ...caso('1', 'titular', 'Caso 1'),
+      motivos: [
+        { motivo: 'pendencia_vencida', desde: '2026-12-10' },
+        { motivo: 'familia_sem_retorno', desde: '2026-12-12' },
+      ],
+    },
+    { ...caso('2', 'substituto', 'Caso 2'), motivos: [{ motivo: 'sem_registro', desde: null }] },
+    caso('3', 'titular', 'Caso 3'),
+    caso('4', 'titular', 'Caso 4'),
+    caso('5', 'titular', 'Caso 5'),
+  ];
+  render(
+    <PainelMeusCasos
+      ler={async () => ({ ...dados, casos })}
+      acessoPerdido={vi.fn()}
+      sempreVisivel
+    />,
+  );
+  const fila = await screen.findByRole('list', { name: 'Casos que pedem atenção' });
+  expect(fila.children).toHaveLength(2);
+  expect(screen.getByText('2 casos pedem atenção')).toBeTruthy();
+  expect(within(fila).getAllByText('Caso 1')).toHaveLength(1);
+  const motivos = within(fila).getByRole('list', { name: 'Motivos de atenção de Caso 1' });
+  expect(within(motivos).getAllByRole('link')).toHaveLength(2);
+  expect(within(motivos).getByText('Responder no Diário')).toBeTruthy();
+  expect(screen.getByText('Outros casos sob sua responsabilidade (3)')).toBeTruthy();
 });

@@ -53,6 +53,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import assinatura from './assets/francescato-assinatura-branca.png';
+import { ROTA_PENDENCIAS, ROTA_REVISOES } from './atalhos-caso.js';
 import { useAnotacoesAjustes } from './anotacoes-ajustes-casca.js';
 import { telaAnotacao } from './anotacoes-ajustes.js';
 import { TelaAvisos, type ServicoAvisos } from './avisos.js';
@@ -129,6 +130,7 @@ export type EstadoNavegacao = {
   visivel: boolean;
   destino: DestinoCasca;
   home: boolean;
+  coordenacao?: boolean;
   administracao: boolean;
   perfil: string;
   pessoa: string;
@@ -818,6 +820,18 @@ export function NavegacaoCasca({
   const gestaoDoCaso: LinkCasca[] = familia
     ? []
     : doCaso(secoesGestao).map((link) => ({ ...link, id: `caso-${link.id}` }));
+  const acompanhamentos: LinkCasca[] =
+    estado.coordenacao && estado.home && !familia && !somenteFinanceiro
+      ? [
+          { id: 'abertas', rotulo: 'Pendências abertas', hash: ROTA_PENDENCIAS, Icone: ListChecks },
+          {
+            id: 'revisoes',
+            rotulo: 'Revisões vencidas',
+            hash: ROTA_REVISOES,
+            Icone: CalendarRange,
+          },
+        ].map((link) => ({ ...link, ativo: destino === 'carteira' && estado.rota === link.hash }))
+      : [];
   const abaFinanceira = abaDaRotaFinanceira(enderecoAtual) ?? 'valores';
   const principais: LinkCasca[] = somenteFinanceiro
     ? destinosFinanceiro.map(({ aba, rotulo, curto, hash, foraDaBarra }) => ({
@@ -840,7 +854,10 @@ export function NavegacaoCasca({
           ...destinos.carteira,
           ...(familia ? { Icone: House, rotulo: 'Meu acompanhamento' } : {}),
           hash: acompanhamento ?? destinos.carteira.hash,
-          ativo: destino === 'carteira' && (!familia || !contextuais.some((link) => link.ativo)),
+          ativo:
+            destino === 'carteira' &&
+            !acompanhamentos.some((link) => link.ativo) &&
+            (!familia || !contextuais.some((link) => link.ativo)),
         },
       ];
   // Jornadas, fatia 1: a lateral só leva a telas próprias. Os atalhos "Escolher caso para…"
@@ -929,7 +946,9 @@ export function NavegacaoCasca({
   const maisAtivo =
     principais.some(({ ativo, foraDaBarra }) => ativo && foraDaBarra) ||
     (!principais.some(({ ativo }) => ativo) &&
-      [...operacao, ...gestao, ...utilidades, ...outrosContextuais].some(({ ativo }) => ativo));
+      [...operacao, ...acompanhamentos, ...gestao, ...utilidades, ...outrosContextuais].some(
+        ({ ativo }) => ativo,
+      ));
   const titulo = destino === 'carteira' ? principais.at(-1)?.rotulo : destinos[destino].rotulo;
   // Administração traz caminho e título da área no próprio painel (redesign 3.1).
   const tituloNoConteudo =
@@ -943,7 +962,17 @@ export function NavegacaoCasca({
   const buscaveis = [
     ...principais,
     ...operacao,
+    ...acompanhamentos,
     ...contextuais,
+    ...(!familia
+      ? doCaso([
+          { id: 'anamnese', rotulo: 'Anamnese', Icone: ClipboardList },
+          { id: 'contexto', rotulo: 'Rotina e recursos', Icone: HeartHandshake },
+          { id: 'saude', rotulo: 'Saúde', Icone: HeartHandshake },
+          { id: 'linha-tempo', rotulo: 'Linha do tempo', Icone: CalendarRange },
+          { id: 'preferencias', rotulo: 'Preferências do caso', Icone: UserCog },
+        ])
+      : []),
     ...gestaoDoCaso,
     ...gestao,
     ...utilidades,
@@ -1164,6 +1193,7 @@ export function NavegacaoCasca({
               <nav aria-label="Outros destinos" className="casca-destinos">
                 {links(principais.filter((link) => link.foraDaBarra))}
                 {links(operacao)}
+                {links(acompanhamentos)}
                 {links(outrosContextuais)}
                 {links(gestao)}
                 {links(utilidades)}
@@ -1208,6 +1238,7 @@ export function NavegacaoCasca({
                 ...principais,
                 ...operacao,
               ])}
+              {acompanhamentos.length ? lista('Acompanhar', acompanhamentos) : null}
               {contextuaisNaLateral.length ? lista('Neste caso', contextuaisNaLateral) : null}
               {gestao.length ? lista('Gestão', gestao) : null}
               {lista('Utilidades', utilidades)}

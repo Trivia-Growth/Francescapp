@@ -148,6 +148,18 @@ it('abre Pendências do caso pelo motivo, restaura o foco e mantém os estados s
   expect(document.activeElement).toBe(pessoa);
 });
 
+it('resume o motivo padrão na linha única e mantém a justificativa inteira na leitura', () => {
+  const motivo = 'Nenhum compromisso operacional em atraso.';
+  montar({ casosRicos: [{ ...ANA_RICA, sinal: { estado: 'em_dia', motivos: [motivo] } }] });
+  const tabela = within(screen.getByRole('table'));
+  expect(tabela.getByText('Sem compromissos em atraso')).toBeTruthy();
+  expect(tabela.queryByText(motivo)).toBeNull();
+  expect(tabela.queryByRole('link')).toBeNull();
+  expect(tabela.queryByText('— Dado indisponível')).toBeNull();
+  fireEvent.click(tabela.getByRole('button', { name: 'Ler linha de Aninha Fictícia' }));
+  expect(within(tabela.getByRole('dialog')).getByText(motivo)).toBeTruthy();
+});
+
 it('mostra até três casos de atenção do recorte local e restaura cada atalho de Pendências', async () => {
   const aoAbrirPendencias = vi.fn();
   const { container } = montar({
@@ -595,9 +607,13 @@ it('apresenta os campos ricos projetados, com fonte, datas e ausência conhecida
   expect(ana?.textContent).toContain('Turno01/12/2026');
   expect(ana?.textContent).toContain('08/12/2026');
   expect(bruno?.textContent).toContain('Sem ação prevista');
-  expect(bruno?.textContent).toContain('Sem revisão de objetivo prevista');
+  expect(bruno?.textContent).toContain('Revisão do objetivoSem data prevista');
   expect(bruno?.textContent).toContain('Sem etapa definida');
-  expect(bruno?.textContent).toContain('Último registroIndisponível');
+  expect(bruno?.textContent).toContain('Último registro—Indisponível');
+  expect(tabela.getByText('— Dado indisponível')).toBeTruthy();
+  expect(
+    tabela.getByText('O último registro considera Diário, turnos e compromissos.'),
+  ).toBeTruthy();
   expect(inconclusiva?.textContent).toContain('Próxima açãoNão foi possível confirmar');
   expect(inconclusiva?.textContent).toContain('Planejamento');
   expect(inconclusiva?.textContent).not.toContain('Sem ação prevista');

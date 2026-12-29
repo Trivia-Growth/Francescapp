@@ -282,8 +282,15 @@ it('prioriza a fila do Case Manager e permite consultar a carteira sem repetir a
   montar(async () => pagina([caso]), {
     caseManager: true,
     meusCasos: createElement('h2', null, 'Meus casos'),
+    minhasTarefas: createElement('h3', null, 'Minhas tarefas'),
   });
   const resumo = await screen.findByText('Consultar casos da carteira');
+  expect(
+    screen
+      .getByRole('heading', { name: 'Minhas tarefas' })
+      .compareDocumentPosition(screen.getByRole('heading', { name: 'Meus casos' })) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
   expect(
     screen
       .getByRole('heading', { name: 'Meus casos' })

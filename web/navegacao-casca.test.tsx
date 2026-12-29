@@ -939,3 +939,36 @@ it('no celular, a barra do Financeiro leva seis destinos e "Mais" acende em Valo
   expect(barra.getByRole('button', { name: 'Mais' }).hasAttribute('data-ativo')).toBe(true);
   window.history.replaceState(null, '', '#');
 });
+
+it('oferece os recortes da coordenação e mostra só um destino ativo', () => {
+  const { aoNavegar, atualizar } = montar(
+    { coordenacao: true, administracao: false, rota: '#carteira/revisoes' },
+    1366,
+  );
+  const nav = screen.getByRole('navigation', { name: 'Navegação principal' });
+  const abrir = (name: string) => within(nav).getByRole('link', { name });
+  expect(abrir('Revisões vencidas').getAttribute('aria-current')).toBe('page');
+  expect(nav.querySelectorAll('[aria-current]')).toHaveLength(1);
+  fireEvent.click(abrir('Pendências abertas'), { button: 0 });
+  expect(aoNavegar).toHaveBeenCalledWith('#carteira/pendencias');
+  atualizar({ familia: true });
+  expect(within(nav).queryByText('Revisões vencidas')).toBeNull();
+  atualizar({ financeiro: true });
+  expect(within(nav).queryByText('Pendências abertas')).toBeNull();
+});
+
+it('localiza a Anamnese só enquanto a ficha autorizada oferece a seção', () => {
+  const { atualizar } = montar(
+    { pessoa: 'Pessoa fictícia', caso: { id, secao: 'visao', secoes: ['visao', 'anamnese'] } },
+    1440,
+  );
+  const busca = within(screen.getByRole('banner'));
+  fireEvent.change(busca.getByRole('searchbox', { name: 'Buscar destinos' }), {
+    target: { value: 'anam' },
+  });
+  expect(busca.getByRole('link', { name: 'Anamnese' }).getAttribute('href')).toBe(
+    `#paciente/${id}/anamnese`,
+  );
+  atualizar({ pessoa: '', caso: null });
+  expect(busca.queryByRole('link', { name: 'Anamnese' })).toBeNull();
+});

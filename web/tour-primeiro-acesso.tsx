@@ -142,6 +142,15 @@ export function TourPrimeiroAcesso({
   const principal = useRef<HTMLButtonElement>(null);
   const voltar = useRef<HTMLButtonElement>(null);
   const origem = useRef(document.activeElement);
+  const posicaoInicial = useRef({ left: window.scrollX, top: window.scrollY, url: location.href });
+  function pular() {
+    // O destaque do tour rola até a carteira. Voltar à posição anterior mantém a
+    // primeira tarefa à vista, sem interferir na navegação de quem concluiu o tour.
+    const { left, top, url } = posicaoInicial.current;
+    if (location.href === url && (window.scrollX !== left || window.scrollY !== top))
+      window.scrollTo({ left, top, behavior: 'instant' });
+    aoEncerrar('pular');
+  }
   const descricao = useId();
   const ordem = definicao.passos.findIndex((item) => item.id === id);
   const passo =
@@ -242,7 +251,7 @@ export function TourPrimeiroAcesso({
           onInteractOutside={(evento) => evento.preventDefault()}
           onEscapeKeyDown={(evento) => {
             evento.preventDefault();
-            aoEncerrar('pular');
+            pular();
           }}
           onOpenAutoFocus={(evento) => {
             evento.preventDefault();
@@ -268,7 +277,7 @@ export function TourPrimeiroAcesso({
             <p className="tour-texto">{passo.texto}</p>
           </div>
           <div className="tour-acoes">
-            <Botao peso="discreto" marca="tour-pular" aoAtivar={() => aoEncerrar('pular')}>
+            <Botao peso="discreto" marca="tour-pular" aoAtivar={pular}>
               {revisao ? 'Fechar' : 'Pular o tour'}
             </Botao>
             <Botao

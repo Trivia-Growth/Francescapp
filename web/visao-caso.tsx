@@ -11,6 +11,7 @@ import {
 } from 'react';
 import { createPortal, flushSync } from 'react-dom';
 import type { Anamnese, RespostaAnamnese } from '../packages/contracts/src/anamnese.js';
+import type { ElementoContexto } from '../packages/contracts/src/contexto-cuidado.js';
 import type { RelatosEquipe } from '../packages/contracts/src/ficha-equipe.js';
 import type { ItemLinhaTempo } from '../packages/contracts/src/linha-tempo.js';
 import type { PacienteEdicao } from '../packages/contracts/src/cadastro.js';
@@ -60,6 +61,9 @@ export type LeiturasGuardadas = {
 
 /** Fontes consultadas pela visão. Fonte ausente significa que o perfil não a lê: o bloco nem aparece. */
 export type FontesVisaoCaso = {
+  contexto?: {
+    consultar(pacienteId: string, sinal: AbortSignal): Promise<readonly ElementoContexto[]>;
+  };
   relatos?: (pacienteId: string, sinal: AbortSignal) => Promise<RelatosEquipe>;
   objetivos?: Pick<ServicoPlanoCuidado, 'consultarObjetivos'>;
   linhaTempo?: Pick<ServicoLinhaTempo, 'consultar'>;
@@ -121,6 +125,43 @@ const OBJETIVOS_ENCERRADOS = new Set(['atingido', 'encerrado']);
 function dataCivil(valor: string): string {
   const [ano, mes, dia] = valor.split('-');
   return ano && mes && dia ? `${dia}/${mes}/${ano}` : valor;
+}
+
+function dataDoRegistro(instante: string): string {
+  const data = dataDeInstante(instante);
+  return data ? `Registrado em ${data}` : 'Data de registro indisponível';
+}
+
+// A prévia usa apenas metadados. Tarefas criadas em série ocupam uma linha
+// sem misturar datas, audiências, autores ou registros indisponíveis.
+function agruparRegistros(itens: readonly ItemLinhaTempo[]) {
+  const grupos: { item: ItemLinhaTempo; quantidade: number }[] = [];
+  for (const item of itens) {
+    const grupo = grupos.at(-1);
+    const anterior = grupo?.item;
+    const data = dataDeInstante(item.registrado_em);
+    if (
+      grupo &&
+      anterior &&
+      data &&
+      item.fonte === 'tarefa' &&
+      anterior.fonte === item.fonte &&
+      item.tipo_evento === 'registro' &&
+      anterior.tipo_evento === item.tipo_evento &&
+      !item.aconteceu_em &&
+      !anterior.aconteceu_em &&
+      !item.area &&
+      !anterior.area &&
+      item.autor_usuario_id === anterior.autor_usuario_id &&
+      item.audiencia === anterior.audiencia &&
+      item.detalhe.estado !== 'indisponivel' &&
+      anterior.detalhe.estado !== 'indisponivel' &&
+      dataDeInstante(anterior.registrado_em) === data
+    )
+      grupo.quantidade += 1;
+    else grupos.push({ item, quantidade: 1 });
+  }
+  return grupos;
 }
 
 function maisRecente(instantes: (string | undefined)[]): string | undefined {
@@ -283,9 +324,17 @@ function MotivoEFoco({
         <CampoVisao
           rotulo="Motivo do acompanhamento"
           origem={
-            dados?.secaoMotivo && motivo?.estado === 'informado'
-              ? `${dados.secaoMotivo} · ${motivo.campo}`
-              : undefined
+            dados?.secaoMotivo && motivo?.estado === 'informado' ? (
+              <>
+                <span>
+                  {dados.secaoMotivo} · {motivo.campo}
+                </span>
+                <span className="block">
+                  Fonte: {motivo.fonte} ·{' '}
+                  <time dateTime={motivo.data}>{dataCivil(motivo.data)}</time>
+                </span>
+              </>
+            ) : undefined
           }
         >
           {motivo?.estado === 'informado'
@@ -430,20 +479,21 @@ function ProximosPassos({
             : tarefa.responsavel;
         return (
           <li key={tarefa_id}>
-            <strong>{tarefa.descricao}</strong>
-            <span className="visao-caso-prazo text-meta text-sistema-texto-secundario">
+            <strong className="col-span-full">{tarefa.descricao}</strong>
+            <span className="visao-caso-prazo text-meta">
+              Prazo: <time dateTime={tarefa.prazo}>{dataCivil(tarefa.prazo)}</time>
+            </span>
+            <MarcaEstado tom="suave" className="justify-self-start">
+              {tarefa.estado === 'pendente' ? 'Pendente' : 'Em andamento'}
+            </MarcaEstado>
+            <span className="col-span-full text-meta text-sistema-texto-secundario">
               {nome
                 ? `Responsável: ${nome}`
                 : equipe
                   ? 'Sem responsável'
                   : 'Consulte o responsável em Tarefas'}
               {atribuicao && !atribuicao.com_acesso ? ' (sem acesso ao caso)' : null}
-              {' · Prazo: '}
-              <time dateTime={tarefa.prazo}>{dataCivil(tarefa.prazo)}</time>
             </span>
-            <MarcaEstado tom="suave" className="justify-self-start">
-              {tarefa.estado === 'pendente' ? 'Pendente' : 'Em andamento'}
-            </MarcaEstado>
           </li>
         );
       })}
@@ -456,6 +506,33 @@ const PARADA_DA_ROLAGEM_MS = 150;
 /** Com `scrollend`, reserva para quando ele não vem depois de um `scroll` (ms). */
 const PARADA_DE_RESERVA_MS = 1000;
 
+function previaDoContexto(itens: readonly ElementoContexto[]): Corpo | null {
+  // A ordem é a da fonte. O documento não identifica autoria ou data por elemento.
+  const importante = itens.find((item) => item.categoria === 'importante_para_paciente');
+  const rotina = itens.find((item) => item.categoria === 'rotina');
+  const recursos = itens.find((item) => item.categoria === 'recursos');
+  if (!importante && !rotina && !recursos) return null;
+
+  return {
+    conteudo: (
+      <dl className="m-0 grid min-w-0 gap-sistema-3">
+        {importante ? (
+          <div>
+            <CampoVisao rotulo="O que importa para a pessoa">{importante.descricao}</CampoVisao>
+          </div>
+        ) : null}
+        {rotina || recursos ? (
+          <div>
+            <dt className="text-meta font-semibold">Rotina e recursos</dt>
+            {rotina ? <dd className="m-0 text-corpo">Rotina: {rotina.descricao}</dd> : null}
+            {recursos ? <dd className="m-0 text-corpo">Recursos: {recursos.descricao}</dd> : null}
+          </div>
+        ) : null}
+      </dl>
+    ),
+  };
+}
+
 /** Cada bloco mantém consulta, cancelamento e recuperação próprios. */
 function Bloco<T>({
   id,
@@ -464,6 +541,7 @@ function Bloco<T>({
   pacienteId,
   consultar,
   desenhar,
+  somenteComDados,
   acao,
   aoPerderAcesso,
   confirmarRecusaIsolada,
@@ -478,7 +556,8 @@ function Bloco<T>({
   origem?: Origem;
   pacienteId: string;
   consultar: (sinal: AbortSignal) => Promise<T>;
-  desenhar: (dados: T, confirmado: boolean) => Corpo;
+  desenhar: (dados: T, confirmado: boolean) => Corpo | null;
+  somenteComDados?: boolean;
   acao?: ReactNode;
   aoPerderAcesso: (erro: unknown) => void;
   confirmarRecusaIsolada?: () => Promise<boolean>;
@@ -666,7 +745,9 @@ function Bloco<T>({
           }
         />
       );
-    const { conteudo, aviso, atualizadoEm } = desenhar(estado.dados, Boolean(estado.confirmado));
+    const resultado = desenhar(estado.dados, Boolean(estado.confirmado));
+    if (!resultado) return null;
+    const { conteudo, aviso, atualizadoEm } = resultado;
     // Sem data conhecida o bloco não diz nada: repetir "indisponível" em cada bloco faz a
     // tela principal do caso parecer um relatório de falhas.
     const data = dataDeInstante(atualizadoEm);
@@ -684,6 +765,10 @@ function Bloco<T>({
     );
   }
 
+  if (somenteComDados && estado.fase === 'carregando')
+    return <section ref={sentinela} data-bloco={id} aria-hidden="true" />;
+  const miolo = corpo();
+  if (miolo === null) return null;
   return (
     <MolduraBloco
       alvo={sentinela}
@@ -694,7 +779,7 @@ function Bloco<T>({
       acao={estado.fase === 'pronto' && !atualizando ? acao : undefined}
     >
       {abertura?.(estado)}
-      {corpo()}
+      {miolo}
       {previa?.alvo ? createPortal(previa.desenhar(estado, tentarNovamente), previa.alvo) : null}
     </MolduraBloco>
   );
@@ -799,7 +884,8 @@ export function TelaVisaoCaso({
       </p>
     </MolduraBloco>
   );
-  const temApoio = rede || documentos || (tarefas && diarioDisponivel);
+  const contexto = fontes.contexto;
+  const temApoio = contexto || rede || documentos || (tarefas && diarioDisponivel);
 
   return (
     <div className="visao-caso">
@@ -1078,13 +1164,14 @@ export function TelaVisaoCaso({
                       return (
                         <p className="m-0 text-meta">
                           <a href={hashFicha(paciente.id, 'linha-tempo')} data-atalho-da-visao>
-                            Registro mais recente
+                            Último registro
                           </a>{' '}
-                          {fontesHistorico[recente.fonte]} · {tiposHistorico[recente.tipo_evento]}
+                          {fontesHistorico[recente.fonte]}
+                          {recente.tipo_evento !== 'registro'
+                            ? ` · ${tiposHistorico[recente.tipo_evento]}`
+                            : null}
                           {recente.area ? ` · ${recente.area}` : ''} ·{' '}
-                          {dataRegistro
-                            ? `Registrado em ${dataRegistro}`
-                            : 'Data de registro indisponível'}
+                          {dataRegistro ?? 'Data de registro indisponível'}
                           {recente.aconteceu_em
                             ? ` · Aconteceu em ${dataCivil(recente.aconteceu_em)}`
                             : null}
@@ -1101,17 +1188,23 @@ export function TelaVisaoCaso({
                         className="visao-caso-linha-tempo"
                         aria-label="Registros recentes por data de registro"
                       >
-                        {itens.map((item) => (
+                        {agruparRegistros(itens).map(({ item, quantidade }) => (
                           <li key={item.id}>
                             <span className="visao-caso-data text-meta">
-                              {dataDeInstante(item.registrado_em)}
+                              {dataDoRegistro(item.registrado_em)}
                             </span>
                             <div className="grid min-w-0 gap-sistema-1">
-                              <strong>{fontesHistorico[item.fonte]}</strong>
-                              <span className="text-meta">
-                                {tiposHistorico[item.tipo_evento]}
-                                {item.area ? ` · ${item.area}` : ''}
-                              </span>
+                              {quantidade > 1 ? (
+                                <strong>{quantidade} registros de tarefas</strong>
+                              ) : (
+                                <>
+                                  <strong>{fontesHistorico[item.fonte]}</strong>
+                                  <span className="text-meta">
+                                    {tiposHistorico[item.tipo_evento]}
+                                    {item.area ? ` · ${item.area}` : ''}
+                                  </span>
+                                </>
+                              )}
                               {item.aconteceu_em ? (
                                 <span className="text-meta">
                                   {`Aconteceu em ${dataCivil(item.aconteceu_em)}`}
@@ -1210,6 +1303,22 @@ export function TelaVisaoCaso({
           ) : null}
           {temApoio ? (
             <div className="visao-caso-coluna">
+              {contexto ? (
+                <Bloco
+                  {...comum}
+                  guardadas={undefined}
+                  id="contexto"
+                  somenteComDados
+                  titulo="Contexto do cuidado"
+                  origem={{
+                    secao: 'contexto',
+                    rotulo: 'Rotina e recursos',
+                    acao: 'Ver contexto completo',
+                  }}
+                  consultar={(sinal) => contexto.consultar(paciente.id, sinal)}
+                  desenhar={previaDoContexto}
+                />
+              ) : null}
               {rede ? (
                 <Bloco
                   {...comum}

@@ -291,7 +291,9 @@ it('confere a audiência de Documentos na abertura mesmo abaixo da dobra', async
     });
     expect(titulo()?.textContent).toBe('Ana fictícia');
     expect(ficha().queryByRole('button', { name: 'Anexar documento' })).toBeNull();
-    expect(chamadas.some(({ pathname }) => pathname === `${base}/linha-tempo`)).toBe(false);
+    // A prévia de Último registro, no topo, antecipa a mesma leitura do histórico.
+    expect(chamadas.filter(({ pathname }) => pathname === `${base}/linha-tempo`)).toHaveLength(1);
+    expect(chamadas.some(({ pathname }) => pathname === `${base}/plano`)).toBe(false);
   } finally {
     geometria.mockRestore();
   }
@@ -441,7 +443,7 @@ it('descarta o histórico retido quando a Linha do tempo é negada e nunca repin
     return ++previa === 1 ? envelope(antiga) : novaPrevia.promessa;
   });
   await montarCascaParaTeste();
-  await ficha().findByText(/Área histórica fictícia/);
+  await vi.waitFor(() => expect(ficha().getAllByText(/Área histórica fictícia/)).toHaveLength(2));
   const { clienteConsultas } = await import('./consultas.js');
   const previaRetida = () =>
     clienteConsultas
@@ -1185,6 +1187,21 @@ function prepararRepasse(
     fonte?: (caminho: string) => Response | undefined;
   } = {},
 ) {
+  // Próximos passos consulta a mesma rota de responsáveis para identificar a equipe.
+  // Deixe esse bloco fora da vista para isolar as duas leituras do repasse do cadastro.
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  const geometria = vi
+    .spyOn(Element.prototype, 'getBoundingClientRect')
+    .mockImplementation(function (this: Element) {
+      return new DOMRect(0, this.matches('[data-bloco="tarefas"]') ? 3000 : 0, 200, 100);
+    });
+  onTestFinished(() => geometria.mockRestore());
   return prepararCadastroGuiado(`#paciente/${ana}/visao`, opcoes.papel ?? 'titular', (caminho) => {
     const resposta = opcoes.fonte?.(caminho) ?? (opcoes.bff ? responderTela(caminho) : undefined);
     if (resposta) return resposta;
