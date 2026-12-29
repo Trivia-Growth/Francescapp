@@ -36,7 +36,7 @@ import { DicaContextual } from './componentes/ui/dica-contextual.js';
 import { ListChecks } from 'lucide-react';
 import { CabecalhoSecaoFicha } from './cabecalho-secao-ficha.js';
 import { LoaderCircle } from 'lucide-react';
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { PendenciaPlantaoHttp } from '../packages/contracts/src/ficha-plantao-http.js';
 import {
@@ -303,7 +303,8 @@ export function TelaPendenciasCaso({
   const avisarPerda = useRef(acessoPerdido);
   avisarPerda.current = acessoPerdido;
   const visitaAtiva = useRef(false);
-  useEffect(() => {
+  // A recusa só pode limpar a seção que fez o pedido. Invalide a visita ao trocar o painel.
+  useLayoutEffect(() => {
     visitaAtiva.current = true;
     return () => {
       visitaAtiva.current = false;
@@ -355,13 +356,13 @@ export function TelaPendenciasCaso({
     (async () => {
       try {
         const lidas = await (guardar ? guardar.ler(['pendencias', pacienteId], ler) : ler());
-        if (!valida) return;
+        if (!valida || !visitaAtiva.current) return;
         flushSync(() => {
           definirEstado({ fase: 'pronta', ...lidas });
           definirAtualizando(false);
         });
       } catch (erro) {
-        if (!valida || descartarAcesso(erro)) return;
+        if (!valida || !visitaAtiva.current || descartarAcesso(erro)) return;
         flushSync(() => {
           definirEstado({ fase: 'erro', erro });
           definirAtualizando(false);
@@ -385,6 +386,7 @@ export function TelaPendenciasCaso({
         .tratar(pacienteId, tratativa)
         .then(
           (atualizado) => {
+            if (!visitaAtiva.current) return;
             flushSync(() => {
               definirEstado((atual) =>
                 atual.fase === 'pronta' ? { ...atual, sinal: atualizado } : atual,
@@ -393,14 +395,16 @@ export function TelaPendenciasCaso({
             });
           },
           (erro: unknown) => {
-            if (descartarAcesso(erro)) return;
+            if (!visitaAtiva.current || descartarAcesso(erro)) return;
             flushSync(() => {
               definirAviso(mensagemFalha(erro));
               definirAvisoTom('error');
             });
           },
         )
-        .finally(() => definirEmCurso(false));
+        .finally(() => {
+          if (visitaAtiva.current) definirEmCurso(false);
+        });
     },
     [pacienteId, descartarAcesso, definirEmCurso],
   );

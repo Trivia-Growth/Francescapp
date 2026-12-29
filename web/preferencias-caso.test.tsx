@@ -107,12 +107,31 @@ it('uma recusa da revisão mantém a periodicidade disponível em leitura', asyn
   expect(acessoPerdido).not.toHaveBeenCalled();
 });
 
+it.each([false, true])(
+  'com o acordo em leitura, o intervalo segue a permissão do servidor (%s)',
+  async (podeAjustar) => {
+    const { abrir, servico, consultarRevisaoPlano } = preparar();
+    servico.consultar.mockResolvedValue({ ...sinal, perfil_escrita_acordo: false });
+    consultarRevisaoPlano.mockResolvedValue({ ...revisao, pode_ajustar: podeAjustar });
+    abrir();
+    await screen.findByText(/Atualizar o caso a cada 9 dias/);
+    if (podeAjustar) {
+      expect(await screen.findByRole('button', { name: 'Salvar intervalo' })).toBeTruthy();
+    } else {
+      await screen.findByText('A cada 32 dias.');
+      expect(screen.queryByRole('button', { name: 'Salvar intervalo' })).toBeNull();
+    }
+    expect(screen.queryByRole('button', { name: 'Salvar periodicidade' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Registrar revisão' })).toBeNull();
+  },
+);
+
 it('um conflito de periodicidade busca a versão nova e retira os valores antigos', async () => {
   const { abrir, servico } = preparar();
   servico.consultar
     .mockResolvedValueOnce(sinal)
     .mockResolvedValue({ ...sinal, acordo: { ...acordo, versao: 6, dias_entre_atualizacoes: 26 } });
-  servico.acordar.mockRejectedValueOnce(new FalhaApi('conflito_versao', 409));
+  servico.acordar.mockRejectedValueOnce(new FalhaApi('conflito', 409));
   abrir();
   fireEvent.click(await screen.findByRole('button', { name: 'Salvar periodicidade' }));
   await screen.findByText(/A periodicidade mudou em outra sessão/);

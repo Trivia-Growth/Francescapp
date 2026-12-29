@@ -16,17 +16,15 @@ export function PreferenciasCaso({
   servico: ServicoPendencias;
 }) {
   return (
-    <div className="grid min-w-0 max-w-formulario gap-sistema-6">
+    <div key={pacienteId} className="grid min-w-0 max-w-formulario gap-sistema-6">
       <CabecalhoSecaoFicha icone={SlidersHorizontal} titulo="Preferências do caso" />
       <TelaPendenciasCaso
-        key={pacienteId}
         pacienteId={pacienteId}
         servico={servico}
         acessoPerdido={acessoPerdido}
         preferencias
       />
       <RevisaoDoPlano
-        key={pacienteId}
         api={api}
         pacienteId={pacienteId}
         acessoPerdido={acessoPerdido}
