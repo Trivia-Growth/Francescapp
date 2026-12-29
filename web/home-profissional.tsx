@@ -25,6 +25,7 @@ import { Botao } from './componentes/ui/botao.js';
 import { EsperaComForma } from './componentes/ui/espera-com-forma.js';
 import { hashFicha, iniciais } from './ficha-paciente.js';
 import { PainelResumoCarteira, type PropsResumoCarteira } from './resumo-carteira.js';
+import './estilos/seu-dia.css';
 
 export type PaginaCarteira = {
   itens: PacienteLista[];
@@ -475,7 +476,7 @@ export function TelaHomeProfissional({
       aria-labelledby="home-saudacao"
       data-carregando-casos={carregando.pendencias || carregando.pagina ? '' : undefined}
     >
-      <header className="francescato-hero">
+      <header className="francescato-hero seu-dia-saudacao">
         <div>
           <Titulo id="home-saudacao" tabIndex={-1}>
             {nomeConfirmado ? (

@@ -196,6 +196,18 @@ test('Família não abre o Seu dia do profissional nem consulta seu resumo', asy
   expect(consultadas.some((rota) => /^\/api\/pacientes(?:\/resumo|\?|$)/.test(rota))).toBe(false);
 });
 
+test('saudação compacta deixa o atalho Casos na primeira dobra de Seu dia', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 800 });
+  await preparar(page, 'profissional');
+  await page.goto(`${origem}/#home`);
+  const home = page.locator('#home-view');
+  const titulo = home.getByRole('heading', { name: 'Que bom ver você!' });
+  await expect(titulo).toBeInViewport({ ratio: 1 });
+  await expect(home.getByRole('link', { name: /^Abrir casos/ })).toBeInViewport({ ratio: 1 });
+  const saudacao = await home.locator('header').filter({ has: titulo }).boundingBox();
+  expect(saudacao?.height).toBeLessThanOrEqual(152);
+});
+
 for (const largura of [390, 1440]) {
   test(`títulos em NFC e circunflexos proporcionais a ${largura} px`, async ({ page }) => {
     await page.setViewportSize({ width: largura, height: 900 });

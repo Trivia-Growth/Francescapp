@@ -154,7 +154,7 @@ export function HojeProfissional({
 
   return (
     <section className="francescato-tela hoje-profissional" aria-labelledby="home-saudacao">
-      <header className="francescato-hero">
+      <header className="francescato-hero seu-dia-saudacao">
         <div>
           <h2 id="home-saudacao" tabIndex={-1}>
             {nome ? (
