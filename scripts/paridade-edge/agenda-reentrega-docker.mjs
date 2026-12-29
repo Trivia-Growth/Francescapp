@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { appendFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { conferirImagens, lerAtestacao } from './agenda-reentrega-insumos.mjs';
 import {
   agoraNanos,
@@ -33,6 +33,7 @@ const semValor = new Set(
 );
 
 export function prenderImagem(args, imagens, posse) {
+  const fixados = [...args];
   const inicio = args[0] === 'container' ? 2 : 1;
   assert.ok(['create', 'run'].includes(args[inicio - 1]));
   let posicao = inicio;
@@ -51,8 +52,17 @@ export function prenderImagem(args, imagens, posse) {
       const valor = argumento.includes('=') ? argumento.slice(opcao.length + 1) : args[++posicao];
       if (opcao === '--platform') plataforma = valor;
       if (opcao === '--label' || opcao === '-l') rotulos.push(valor);
+      if (posse?.loopback && (opcao === '-p' || opcao === '--publish')) {
+        const porta = /^(?:127\.0\.0\.1:)?(55461|55462|55465):([0-9]{1,5})(?:\/tcp)?$/.exec(valor);
+        assert.ok(porta, 'publicação fora do loopback do bootstrap');
+        const endereco = `127.0.0.1:${porta[1]}:${porta[2]}`;
+        fixados[posicao] = argumento.includes('=') ? `${opcao}=${endereco}` : endereco;
+      }
+      if (posse?.loopback && opcao === '--network')
+        assert.ok(valor !== 'host' && !valor.startsWith('container:'), 'rede fora do clone');
     } else {
       assert.ok(semValor.has(argumento), 'opção de criação fora do contrato');
+      if (posse?.loopback) assert.notEqual(opcao, '--publish-all', 'publicação não determinada');
       if (opcao === '--detach' || opcao === '-d') destacado = true;
       if (opcao === '--rm') autoRemove = true;
     }
@@ -83,7 +93,7 @@ export function prenderImagem(args, imagens, posse) {
       ...args.slice(0, inicio),
       '--pull=never',
       `--platform=${imagem.plataforma}`,
-      ...args.slice(inicio, fimDasOpcoes),
+      ...fixados.slice(inicio, fimDasOpcoes),
       ...etiquetas.flatMap((etiqueta) => ['--label', etiqueta]),
       ...args.slice(fimDasOpcoes, posicao),
       imagem.id,
@@ -159,12 +169,27 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
       const resultado = spawnSync(env.FFCM_AGENDA_DOCKER, [...fixos, ...arg], {
         encoding: 'utf8',
         timeout: 8_000,
+        killSignal: 'SIGKILL',
       });
       assert.equal(resultado.status, 0);
       return resultado.stdout.trim();
     };
-    const executar = (argv, capturar) => {
-      const resultado = spawnSync(env.FFCM_AGENDA_DOCKER, [...fixos, ...argv], {
+    const executar = (argv, capturar, pedido) => {
+      const gate = fileURLToPath(new URL('./agenda-reentrega-cliente.sh', import.meta.url));
+      const cliente = [
+        '/bin/bash',
+        gate,
+        recibo,
+        pedido,
+        env.FFCM_AGENDA_DOCKER,
+        ...fixos,
+        ...argv,
+      ];
+      const [bin, ...arg] =
+        env.FFCM_AGENDA_BAIXA === '1'
+          ? ['/usr/bin/timeout', '--kill-after=2s', '20s', ...cliente]
+          : cliente;
+      const resultado = spawnSync(bin, arg, {
         stdio: ['inherit', capturar ? 'pipe' : 'inherit', 'pipe'],
         encoding: 'utf8',
       });
@@ -216,6 +241,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
           executar(
             [...args.slice(0, 2), '--label', `${rotuloPedido}=${pedido}`, ...args.slice(2)],
             true,
+            pedido,
           ),
         {
           confirmar: ({ stdout }) => {
@@ -228,14 +254,17 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
       );
     } else if (!['create', 'run'].includes(operacao)) {
       const { alvo, argv } = fixarAlvo(args, tipo, operacao, posse, consultar);
-      process.exitCode = rastrearPedido(recibo, { ...descricao, alvo }, () =>
-        executar(argv, false),
+      process.exitCode = rastrearPedido(recibo, { ...descricao, alvo }, (pedido) =>
+        executar(argv, false, pedido),
       );
     } else {
       const { imagens } = lerAtestacao(env);
       assert.match(env.FFCM_PILHA_PROJETO, /^ffcmapp-[a-z0-9-]+-s3$/);
       assert.equal(env.FFCM_PILHA_DIR, join(env.TMPDIR, 'pilha'));
-      const { ref, imagem, argv, destacado, autoRemove } = prenderImagem(args, imagens, posse);
+      const { ref, imagem, argv, destacado, autoRemove } = prenderImagem(args, imagens, {
+        ...posse,
+        loopback: env.FFCM_AGENDA_PERFIL?.startsWith('bootstrap-'),
+      });
       conferirImagens({ [ref]: imagem }, consultar);
       appendFileSync(
         join(recibo, 'imagens-atestadas.jsonl'),
@@ -253,6 +282,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
           const resultado = executar(
             [...argv.slice(0, inicio), ...opcoes, ...argv.slice(inicio)],
             retornaId,
+            pedido,
           );
           return { ...resultado, cidfile };
         },

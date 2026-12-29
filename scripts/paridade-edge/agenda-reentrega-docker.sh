@@ -12,7 +12,8 @@ case "$1:${2:-}" in
     ;;
   ps:*|inspect:*|logs:*|wait:*|version:*|info:*|--version:*|--help:*|\
   network:ls|network:inspect|volume:ls|volume:inspect|container:ls|container:inspect|image:ls|image:inspect)
-    exec "$FFCM_AGENDA_DOCKER" --config "$DOCKER_CONFIG" --host "unix://$FFCM_AGENDA_SOCKET" "$@"
+    exec /usr/bin/timeout --kill-after=2s 12s "$FFCM_AGENDA_DOCKER" \
+      --config "$DOCKER_CONFIG" --host "unix://$FFCM_AGENDA_SOCKET" "$@"
     ;;
   *) echo 'agenda: operação Docker fora do ensaio offline' >&2; exit 77 ;;
 esac

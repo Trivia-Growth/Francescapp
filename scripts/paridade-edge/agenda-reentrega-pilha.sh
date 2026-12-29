@@ -25,6 +25,9 @@ case "$1" in
     inventariar_projeto > "$recibo/recursos-admissao"
     test ! -s "$recibo/recursos-admissao"
     : > "$recibo/projeto-sem-recursos"
+    case "${FFCM_AGENDA_PERFIL:-}" in
+      bootstrap-local|bootstrap-isolado) set -- "$@" --so-bootstrap ;;
+    esac
     exec "$raiz/scripts/local/pilha-edge-local.sh" "$@"
     ;;
   ambiente)

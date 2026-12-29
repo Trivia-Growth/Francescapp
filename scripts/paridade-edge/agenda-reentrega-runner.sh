@@ -54,7 +54,16 @@ devolver() {
       marca_clone=1
     fi
     if [ "$marca_clone" = 1 ] && [ -e "$recibo/projeto-sem-recursos" ]; then
-      conciliar_pedidos || return 1
+      if [ "$FFCM_AGENDA_MODO" = bootstrap-cancelamento ] && [ -s "$recibo/cancelamento-atestado.json" ]; then
+        # O exec sintético demora oito segundos e pode terminar após a drenagem dos clientes.
+        for tentativa in {1..5}; do
+          conciliar_pedidos && break
+          if [ "$tentativa" = 5 ]; then return 1; fi
+          /usr/bin/sleep 2
+        done
+      else
+        conciliar_pedidos || return 1
+      fi
       rede conferir || return 1
     else
       conferir_pedidos_concluidos || return 1
@@ -95,7 +104,7 @@ devolver() {
 }
 
 case "$1" in
-  executar)
+  executar|bootstrap|bootstrap-isolado|bootstrap-cancelamento)
     exec scripts/local/guarda-local.sh scripts/local/com-trava.sh pilha-3 /bin/bash "$script" "$1-sob-trava" "$recibo"
     ;;
   retomar-baixa)
@@ -108,7 +117,7 @@ case "$1" in
     export FFCM_TRAVA_ESPERA=6
     exec scripts/local/guarda-local.sh scripts/local/com-trava.sh pilha-3 /bin/bash "$script" retomar-baixa-sob-trava "$recibo"
     ;;
-  executar-sob-trava)
+  executar-sob-trava|bootstrap-sob-trava|bootstrap-isolado-sob-trava|bootstrap-cancelamento-sob-trava)
     test "${FFCM_TRAVA_DETIDA_PILHA_3:-}" = 1
     test ! -e "$dono"
     test ! -e "$recibo/recibo-em-curso"
@@ -144,6 +153,12 @@ case "$1" in
     printf 'ffcm-agenda-%s.scope\n' "$nonce" > "$recibo/escopo-nome"
     ler_escopo
     test "$(/usr/bin/systemctl --user show --property=LoadState --value "$unidade")" = not-found
+    if [ "$FFCM_AGENDA_PERFIL" != reentrega-isolada ]; then
+      printf '{"modo":"%s","funcional":"bootstrap","egress":"nao-exercitado","reentrega":"nao-exercitada"}\n' \
+        "$FFCM_AGENDA_MODO" > "$recibo/escopo-prova.json"
+      inicio=$(/usr/bin/awk '{ sub(/^.*\) /, ""); print $20 }' "/proc/$$/stat")
+      printf '%s\n%s\n' "$$" "$inicio" > "$recibo/supervisor"
+    fi
     printf 'worktree=%s\nmanifesto=%s\n' "$raiz" "$FFCM_AGENDA_MANIFESTO_SHA" > "$recibo/recibo-em-curso"
     printf 'fase=reservado\nbaixa=externa\nworktree=%s\nrecibo=%s\nescopo=%s\nslot=3\n' \
       "$raiz" "$recibo" "$unidade" > "$dono.$$"
@@ -183,6 +198,14 @@ case "$1" in
     entrar_escopo
     conferir_trava
     rede conferir
+    if [ "$FFCM_AGENDA_PERFIL" != reentrega-isolada ]; then
+      "$FFCM_AGENDA_NODE" "$dir/agenda-reentrega-bootstrap.mjs" eventos "$recibo" &
+      for tentativa in {1..40}; do
+        test ! -s "$recibo/eventos-observador" || break
+        /usr/bin/sleep 0.1
+      done
+      test -s "$recibo/eventos-observador"
+    fi
     exec scripts/local/pilha.sh rodar plano -- /bin/bash "$script" filho "$recibo"
     ;;
   filho)
@@ -190,6 +213,9 @@ case "$1" in
     test "$(/usr/bin/sed -n 's/^0:://p' "/proc/$$/cgroup")" = "$(/usr/bin/cat "$recibo/escopo-atestado")"
     rede conferir
     test -f "$recibo/subida-concluida"
+    if [ "$FFCM_AGENDA_PERFIL" != reentrega-isolada ]; then
+      exec scripts/local/guarda-local.sh "$FFCM_AGENDA_NODE" "$dir/agenda-reentrega-bootstrap.mjs" sondar "$recibo"
+    fi
     exec scripts/local/guarda-local.sh "$FFCM_AGENDA_NODE" --experimental-transform-types --no-warnings \
       --import "$dir/agenda-reentrega-loader.mjs" \
       scripts/paridade-edge/agenda-reentrega.ts "$recibo"

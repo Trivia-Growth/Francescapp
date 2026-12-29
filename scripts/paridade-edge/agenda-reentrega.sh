@@ -10,7 +10,7 @@ for prefixo in LD_ DOCKER_ SUPABASE_; do
   esac
 done
 [ "$#" = 3 ] || exit 64
-case "$1" in executar|retomar-baixa) ;; *) exit 64 ;; esac
+case "$1" in executar|bootstrap|bootstrap-isolado|bootstrap-cancelamento|retomar-baixa) ;; *) exit 64 ;; esac
 case "$0" in /*) ;; *) recusar 'Usar o caminho absoluto do lançador.' ;; esac
 dir=$(CDPATH= cd -- "$(/bin/busybox dirname -- "$0")" && pwd -P)
 uid=$(/bin/busybox id -u)

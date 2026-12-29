@@ -32,9 +32,23 @@ const binarios = (env) => ({
   node: env.FFCM_AGENDA_NODE,
   docker: env.FFCM_AGENDA_DOCKER,
   supabase: env.FFCM_AGENDA_SUPABASE,
-  deno: env.FFCM_AGENDA_DENO,
-  strace: '/usr/bin/strace',
+  ...(env.FFCM_AGENDA_PERFIL?.startsWith('bootstrap-')
+    ? {}
+    : {
+        deno: env.FFCM_AGENDA_DENO,
+        strace: '/usr/bin/strace',
+      }),
 });
+
+export function conferirPerfil(plano, perfil = 'reentrega-isolada') {
+  assert.ok(['reentrega-isolada', 'bootstrap-local', 'bootstrap-isolado'].includes(perfil));
+  assert.equal(plano.perfil ?? 'reentrega-isolada', perfil);
+  if (perfil === 'bootstrap-local') assert.equal(plano.vm, undefined);
+  else {
+    assert.match(plano.vm?.machineId, /^[a-f0-9]{32}$/);
+    assert.equal(plano.vm.isolamento, 'hipervisor-sem-nic');
+  }
+}
 
 export function lerAtestacao(env) {
   const arquivo = join(env.FFCM_AGENDA_REENTREGA_RECIBO, 'atestacao.json');
@@ -43,10 +57,10 @@ export function lerAtestacao(env) {
   assert.equal(metadados.uid, process.getuid());
   assert.equal(digest(bytes), env.FFCM_AGENDA_MANIFESTO_SHA, 'manifesto operacional divergente');
   const plano = JSON.parse(bytes);
-  assert.match(plano.vm?.machineId, /^[a-f0-9]{32}$/);
-  assert.equal(plano.vm.isolamento, 'hipervisor-sem-nic');
+  conferirPerfil(plano, env.FFCM_AGENDA_PERFIL);
+  const reentrega = (plano.perfil ?? 'reentrega-isolada') === 'reentrega-isolada';
   for (const campo of ['sha', 'arvore']) assert.match(plano[campo], /^[0-9a-f]{40}$/);
-  for (const campo of ['tar', 'lockNode', 'dependenciasNode', 'cacheDeno'])
+  for (const campo of ['lockNode', 'dependenciasNode', ...(reentrega ? ['tar', 'cacheDeno'] : [])])
     assert.match(plano[campo], hex);
   for (const campo of Object.keys(binarios(env))) assert.match(plano.binarios[campo], hex);
   conferirCatalogo(plano.imagens);
@@ -121,14 +135,17 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
         );
       }
       assert.equal(process.version, 'v22.23.5');
-      assert.equal(executar(env.FFCM_AGENDA_DENO, ['-V']), 'deno 2.9.8');
+      const reentrega = (plano.perfil ?? 'reentrega-isolada') === 'reentrega-isolada';
+      if (reentrega) assert.equal(executar(env.FFCM_AGENDA_DENO, ['-V']), 'deno 2.9.8');
       assert.equal(executar(env.FFCM_AGENDA_SUPABASE, ['--version']), '3.4.0');
       if (modo === 'admitir') {
         excluirConfiguracaoLocal(process.cwd());
-        assert.equal(digest(dados(join(recibo, 'agenda-google.tar'))), plano.tar);
         assert.equal(digest(dados('pnpm-lock.yaml')), plano.lockNode);
         assert.equal(inventariarDependencias(process.cwd()).sha256, plano.dependenciasNode);
-        conferirCache(join(recibo, 'cache-deno-origem'), plano.cacheDeno);
+        if (reentrega) {
+          assert.equal(digest(dados(join(recibo, 'agenda-google.tar'))), plano.tar);
+          conferirCache(join(recibo, 'cache-deno-origem'), plano.cacheDeno);
+        }
         conferirImagens(plano.imagens, (...args) => executar(join(recibo, 'bin/docker'), args));
       } else assert.equal(modo, 'retomar-baixa');
     }

@@ -25,9 +25,8 @@ def ip(*args):
     return json.loads(subprocess.check_output(["/usr/sbin/ip", "-j", *args], timeout=5))
 
 
-def observar(caminho, inicial, vm):
+def conferir_rede_dedicada(inicial, vm, machine_id):
     virtualizada = subprocess.run(["/usr/bin/systemd-detect-virt", "--vm", "--quiet"], timeout=3).returncode == 0
-    machine_id = Path("/etc/machine-id").read_text().strip()
     validar_rede(vm, virtualizada, machine_id, ip("-d", "link", "show"),
                  ip("-4", "route", "show", "table", "all") + ip("-6", "route", "show", "table", "all"), inicial)
     # Consultar a FIB não transmite pacotes IPv4, IPv6 ou DNS.
@@ -35,6 +34,22 @@ def observar(caminho, inicial, vm):
         rota = subprocess.run(["/usr/sbin/ip", familia, "route", "get", alvo], capture_output=True, timeout=3)
         if rota.returncode != 2 or b"Network is unreachable" not in rota.stderr:
             raise ValueError("não foi possível comprovar a recusa de rota externa")
+
+
+def observar(caminho, inicial, atestacao):
+    perfil = atestacao.get("perfil", "reentrega-isolada")
+    uid_esperado = os.getuid()
+    machine_id = Path("/etc/machine-id").read_text().strip()
+    runtime = f"/run/user/{uid_esperado}"
+    if perfil == "bootstrap-local":
+        if caminho != f"{runtime}/docker.sock" or "vm" in atestacao:
+            raise ValueError("bootstrap local exige seu próprio perfil e o socket rootless da bancada")
+    elif perfil in {"bootstrap-isolado", "reentrega-isolada"}:
+        if caminho != f"{runtime}/agenda-isolada/docker.sock":
+            raise ValueError("perfil isolado exige o socket dedicado")
+        conferir_rede_dedicada(inicial, atestacao["vm"], machine_id)
+    else:
+        raise ValueError("perfil desconhecido")
     estado = os.lstat(caminho)
     if not stat.S_ISSOCK(estado.st_mode) or estado.st_uid != os.getuid():
         raise ValueError("socket fora da posse rootless")
@@ -52,8 +67,8 @@ def observar(caminho, inicial, vm):
 if __name__ == "__main__":
     modo, caminho, recibo, manifesto = sys.argv[1:]
     try:
-        vm = json.loads(Path(manifesto).read_bytes())["vm"]
-        observado = observar(caminho, modo == "admitir", vm)
+        atestacao = json.loads(Path(manifesto).read_bytes())
+        observado = observar(caminho, modo == "admitir", atestacao)
         if modo == "admitir":
             with open(recibo, "x", encoding="utf-8") as saida:
                 json.dump(observado, saida)

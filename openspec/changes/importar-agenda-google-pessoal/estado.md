@@ -2,6 +2,14 @@
 
 ## Retomada pelo item 62
 
+### 28/12/2026 — bootstrap independente da reentrega
+
+O comando `agenda-reentrega.sh bootstrap <recibo-privado> <sha256-da-atestacao>` usa um manifesto de perfil `bootstrap-local` e o socket rootless da bancada. O launcher mantém o slot 3, a posse contínua, o filtro por ID e a devolução por rótulos e IDs. As publicações ficam em 127.0.0.1 nas portas 55461, 55462 e 55465. O clone começa com volume vazio e termina as sondas de API, PostgreSQL e Supavisor antes da restauração do esquema Francescapp, fixture ou troca A/B. O observador guarda apenas eventos estruturados do bootstrap, incluindo a conclusão dos três jobs efêmeros. O recibo registra a prova funcional, egress como `nao-exercitado` e a devolução separadamente.
+
+O convidado KVM sem NIC conserva o socket rootless dedicado e a guarda de rede. `bootstrap-isolado` e `bootstrap-cancelamento` exigem o manifesto de perfil `bootstrap-isolado` com identidade do convidado. Na rodada de cancelamento, o runner observa a mutação em andamento pelo pedido, PID/início e cgroup e pelo evento do mesmo exec no daemon, antes de sinalizar o supervisor. A saída 129 e a devolução completa são controles distintos. Reads Docker e remoções dos próprios IDs têm prazo, preservando pedido e posse quando o cliente de baixa perde a resposta.
+
+Passaram 13 testes inertes focais de bootstrap e conciliação, Biome, sintaxe e OpenSpec estrito. A bateria mais ampla ficou para depois da demo. O slot 3 funcional vai à fila após a revisão estática. Lucas autorizou o convidado para depois da demo, condicionado à devolução da bancada e à capacidade medida. Faltam disco base, mídia e atestação offline, bem como as provas operacionais de bootstrap, cancelamento e egress. Nenhum disco, mídia ou convidado foi criado nesta etapa.
+
 ### 28/12/2026 — conciliação Docker e plano da prova de bootstrap
 
 O filtro serializa mutações por recibo. Cada pedido registra operação, alvo, projeto, workdir e instante antes de invocar o daemon. Criações recebem rótulo único. Contêineres de serviços e jobs registram o ID produzido em `cidfile`. A baixa e a retomada conciliam um pedido interrompido só após drenar o cgroup, conferir o mesmo daemon e cruzar o evento terminal com inventário e identidade. A recusa síncrona comprovada fica separada da resposta perdida. Sem correlação suficiente, o pedido e a posse permanecem e a devolução fica incompleta. O diário registra IDs, ações e códigos, sem argv ou conteúdo do comando.

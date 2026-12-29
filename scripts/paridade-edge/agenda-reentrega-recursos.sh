@@ -59,7 +59,7 @@ remover_recursos() {
       network|volume) set -- "$tipo" rm "$id" ;;
       *) return 75 ;;
     esac
-    FFCM_PILHA_PROJETO="$projeto" FFCM_PILHA_DIR="$temporario/pilha" docker "$@" || return 1
+    FFCM_AGENDA_BAIXA=1 FFCM_PILHA_PROJETO="$projeto" FFCM_PILHA_DIR="$temporario/pilha" docker "$@" || return 1
   done < "$recibo/recursos-lote-baixa"
 }
 

@@ -123,6 +123,11 @@ SQL
 case "$modo" in
   subir)
     lote=${1:?lote}
+    if [ "${2:-}" = --so-bootstrap ]; then
+      case "${FFCM_AGENDA_PERFIL:-}" in bootstrap-local|bootstrap-isolado) ;; *) exit 77 ;; esac
+      [ "$slot" = 3 ] && [ "${FFCM_TRAVA_DETIDA_PILHA_3:-}" = 1 ] &&
+        [ "${FFCM_PILHA_BAIXA_DELEGADA:-}" = externa ] || exit 77
+    fi
     rm -rf "$trabalho" && mkdir -p "$trabalho/supabase/migrations"
     # Seções [functions.*] exigem os arquivos das funções; a pilha não serve funções (servir usa Deno).
     awk '/^\[functions\./{pular=1; next} /^\[/{pular=0} !pular' "$raiz/supabase/config.toml" > "$trabalho/supabase/config.toml"
@@ -157,6 +162,7 @@ case "$modo" in
     if [ "${FFCM_PILHA_SUPAVISOR:-}" != 1 ]; then excluidos="$excluidos,supavisor"; fi
     (cd "$trabalho" && "$local_dir/com-trava.sh" "$trava" supabase start --ignore-health-check \
       -x "$excluidos") >/dev/null
+    if [ "${2:-}" = --so-bootstrap ]; then exit 0; fi
     referencia="$raiz/supabase/referencia/producao"
     existentes=$(sql -At -c "select rolname from pg_roles")
     # Papéis citados pelo dump e ausentes da imagem, como base-producao os cria.
