@@ -374,6 +374,108 @@ for (const [tela, width, height] of TELAS) {
   });
 }
 
+for (const [tela, width, height] of TELAS) {
+  test(`#51 · ${tela}: Financeiro oculto em 503 e despesa antiga ausente em 403`, async ({
+    page,
+  }, info) => {
+    await page.setViewportSize({ width, height });
+    await entrarComoTecnica(page);
+    const caso = id(81, 1);
+    const descricao = '[TESTE] Despesa protegida';
+    const sessao = '/api/sessao';
+    const audiencia = '/api/financeiro/audiencia';
+    const despesas = `/api/financeiro/casos/${caso}/despesas`;
+    let rodada = 0;
+    const api = await montarApi(page, {
+      [sessao]: () => ({
+        json: envelope({
+          ...sessaoAdministrador,
+          capacidades: [],
+          usuario: { ...sessaoAdministrador.usuario, perfil: 'financeiro' },
+        }),
+      }),
+      [audiencia]: () =>
+        rodada === 1
+          ? { status: 503, json: criarErroPublicoSemCampos('servico_indisponivel', id(99, 1)) }
+          : { json: envelope({ permitida: true }) },
+      '/api/financeiro/catalogo': () => ({
+        json: envelope({
+          equipe: [],
+          casos: [{ paciente_id: caso, nome: '[TESTE] Caso financeiro' }],
+        }),
+      }),
+      [despesas]: () =>
+        rodada === 2
+          ? { status: 403, json: criarErroPublicoSemCampos('sem_permissao', id(99, 2)) }
+          : {
+              json: envelope([
+                {
+                  despesa_id: id(81, 2),
+                  paciente_id: caso,
+                  descricao,
+                  valor_centavos: 2000,
+                  data: '2026-12-05',
+                  responsavel_usuario_id: sessaoAdministrador.usuario.id,
+                  autorizacao: '[TESTE] Autorização',
+                  autor_usuario_id: sessaoAdministrador.usuario.id,
+                  registrado_em: '2026-12-05T12:00:00.000Z',
+                  versao: 1,
+                  retificacao_de_versao: null,
+                  motivo_retificacao: null,
+                  tem_comprovante: false,
+                },
+              ]),
+            },
+    });
+    await page.goto('/web/index.html#administracao/financeiro/despesas');
+    const seletor = page.getByRole('combobox', { name: 'Caso', exact: true });
+    await expect(seletor.locator(`option[value="${caso}"]`)).toHaveCount(1);
+    await seletor.selectOption(caso);
+    await page.getByRole('button', { name: 'Consultar despesas' }).click();
+    await expect(page.getByText(descricao)).toBeVisible();
+    await visibilidade(page, true);
+    rodada = 1;
+    api.segurar(sessao);
+    api.segurar(audiencia);
+    const antes = api.pedidos.length;
+    try {
+      await visibilidade(page, false);
+      await expect.poll(() => api.pedidos.slice(antes)).toContain(sessao);
+      await conferirRetomadaPendente(page, /#administracao\/financeiro\/despesas$/);
+      expect(api.pedidos.slice(antes)).not.toContain(audiencia);
+      await expect(page.getByText(descricao)).toHaveCount(0);
+      await capturar(page, info, 'financeiro-sessao-pendente');
+
+      api.liberar(sessao);
+      await expect.poll(() => api.pedidos.slice(antes)).toContain(audiencia);
+      await expect(page.locator('#patients-view')).toBeHidden();
+      expect(api.pedidos.slice(antes)).not.toContain(despesas);
+      await expect(page.getByText(descricao)).toHaveCount(0);
+      await capturar(page, info, 'financeiro-audiencia-pendente');
+    } finally {
+      api.liberar(sessao);
+      api.liberar(audiencia);
+    }
+    await expect(
+      page.getByText('Não foi possível confirmar o acesso ao Financeiro.'),
+    ).toBeVisible();
+    await expect(page.getByText(descricao)).toHaveCount(0);
+    await capturar(page, info, 'financeiro-503');
+    rodada = 2;
+    api.segurar(despesas);
+    try {
+      await page.getByRole('button', { name: 'Tentar novamente' }).click();
+      await expect.poll(() => api.pedidos.slice(antes)).toContain(despesas);
+      await expect(page.getByText(descricao)).toHaveCount(0);
+    } finally {
+      api.liberar(despesas);
+    }
+    await expect(page.getByText('Sua conta não tem acesso ao financeiro.')).toBeVisible();
+    await expect(page.getByText(descricao)).toHaveCount(0);
+    await capturar(page, info, 'financeiro-403');
+  });
+}
+
 test('#51 · espera da retomada sobrevive à sondagem inicial do Financeiro', async ({ page }) => {
   await entrarComoTecnica(page);
   const caminhoAudiencia = '/api/financeiro/audiencia';
