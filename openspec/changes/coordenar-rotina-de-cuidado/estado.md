@@ -175,3 +175,7 @@ No Diário da equipe, Semana e Mês consultam as versões vigentes pela data civ
 ## Etapa 38 · 29/12
 
 Indica obrigatoriedade e quantidade respondida. O aviso nativo inclui a seleção isolada do vínculo e depende de suporte do navegador. Vitest 3/3 após a revisão. Não há persistência no dispositivo, versão individual por resposta ou anexo por link. Próxima etapa é proteger a volta da Agenda.
+
+## Etapa 39 · 29/12
+
+Consulta e abertura de consentimento vinculadas à tela e à identidade após leitura da resposta. Testes 18/18 nos dois arquivos, inclusive saída e troca de conta. Nenhum fluxo OAuth real foi iniciado. Próximo passo é verificar a montagem completa e publicar o site em lote.

@@ -17,7 +17,7 @@ import {
   CamposEquipeAcolhimento,
   lerMembroAcolhimento,
 } from './configuracao-equipe-acolhimento.tsx';
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useAreaTextoCrescente } from './componentes/ui/area-texto-crescente.js';
 import { classesAreaTexto, classesCampo } from './componentes/ui/campo.js';
 import {
@@ -561,8 +561,13 @@ function ConexaoAgendaInstitucional({
   const [status, definirStatus] = useState('Consultando a conexão com o Google Agenda…');
   const [resumo, definirResumo] = useState<EstadoAgendaEspelho | null>(null);
   const [ocupada, definirOcupada] = useState(true);
-  useEffect(() => {
+  const tela = useRef<AbortSignal | null>(null);
+  useLayoutEffect(() => {
     const controle = new AbortController();
+    tela.current = habilitada ? controle.signal : null;
+    definirOcupada(true);
+    definirResumo(null);
+    definirStatus('Consultando a conexão com o Google Agenda…');
     void servico.consultar(controle.signal).then(
       (atual) => {
         if (controle.signal.aborted) return;
@@ -584,14 +589,19 @@ function ConexaoAgendaInstitucional({
       },
     );
     return () => controle.abort();
-  }, [servico]);
+  }, [servico, habilitada]);
 
   async function conectar() {
+    const sinal = tela.current;
+    if (!habilitada || !sinal || sinal.aborted || ocupada) return;
     definirOcupada(true);
     definirStatus('Abrindo o consentimento do Google…');
     try {
-      window.location.assign(await servico.conectar());
+      const destino = await servico.conectar(sinal);
+      // A navegação pode desmontar os ajustes enquanto o consentimento está em trânsito.
+      if (!sinal.aborted) window.location.assign(destino);
     } catch {
+      if (sinal.aborted) return;
       definirStatus('Não foi possível abrir o consentimento. Tente novamente.');
       definirOcupada(false);
     }

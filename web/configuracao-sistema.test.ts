@@ -639,3 +639,71 @@ it('prepara a escolha por idade e mantém a simulação fora da gravação', asy
     tela.unmount();
   }
 });
+
+const espelhoGoogle: ConfiguracaoSistema = {
+  ...ajuste,
+  chave: 'ffcm.agenda_google.espelho_ativo',
+  rotulo: 'Espelho no Google Agenda',
+  tipo: 'booleano',
+  valor: false,
+};
+const estadoDesconectado = {
+  conectada: false,
+  pendentes: 0,
+  mais_antiga_em: null,
+  resultados: {},
+  despacho: null,
+  despacho_em: null,
+};
+
+it('mostra a conta desconectada com espelho desligado e mantém a conexão indisponível', async () => {
+  const raiz = document.createElement('div');
+  const conectar = vi.fn();
+  const gravar = vi.fn();
+  const desmontar = montarConfiguracaoSistema(raiz, {
+    listar: async () => [espelhoGoogle],
+    gravar,
+    agendaInstitucional: { consultar: async () => estadoDesconectado, conectar },
+  });
+  try {
+    await vi.waitFor(() =>
+      expect(raiz.textContent).toContain('Conta institucional ainda desconectada.'),
+    );
+    expect(raiz.textContent).not.toContain('Conectar agenda@');
+    expect(conectar).not.toHaveBeenCalled();
+    expect(gravar).not.toHaveBeenCalled();
+  } finally {
+    desmontar();
+  }
+});
+
+it('sair dos ajustes aborta o pedido e ignora o consentimento que chegou após a desmontagem', async () => {
+  const raiz = document.createElement('div');
+  const resposta = Promise.withResolvers<string>();
+  const conectar = vi.fn((_sinal?: AbortSignal) => resposta.promise);
+  const desmontar = montarConfiguracaoSistema(raiz, {
+    listar: async () => [{ ...espelhoGoogle, valor: true }],
+    gravar: vi.fn(),
+    agendaInstitucional: { consultar: async () => estadoDesconectado, conectar },
+  });
+  const botao = () =>
+    [...raiz.querySelectorAll('button')].find((item) => item.textContent === 'Conectar agenda@');
+  try {
+    await vi.waitFor(() => expect(botao()?.disabled).toBe(false));
+    expect(conectar).not.toHaveBeenCalled();
+    botao()?.click();
+    expect(conectar).toHaveBeenCalledOnce();
+  } finally {
+    desmontar();
+  }
+  const navegar = vi.fn();
+  try {
+    vi.stubGlobal('window', { location: { assign: navegar } });
+    resposta.resolve('https://accounts.google.com/o/oauth2/v2/auth');
+    await resposta.promise;
+    expect(conectar.mock.calls[0]?.[0]?.aborted).toBe(true);
+    expect(navegar).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
