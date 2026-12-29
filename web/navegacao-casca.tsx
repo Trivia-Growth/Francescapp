@@ -58,7 +58,7 @@ import { telaAnotacao } from './anotacoes-ajustes.js';
 import { TelaAvisos, type ServicoAvisos } from './avisos.js';
 import { useTravaRolagem } from './componentes/ui/trava-rolagem.js';
 import { hashFicha, lerRotaFicha } from './ficha-paciente.js';
-import { MinhaFoto, type ServicoFotoPerfil } from './foto-perfil.js';
+import { AvatarConta, MinhaFoto, type ServicoFotoConta } from './foto-perfil.js';
 import {
   abaDaRotaFinanceira,
   assinarRota,
@@ -136,7 +136,7 @@ export type EstadoNavegacao = {
   rota?: string;
   revisaoAcesso?: number;
   contaAnotacoes?: string;
-  fotoConta?: { identidade: string; servico: ServicoFotoPerfil };
+  fotoConta?: { identidade: string; servico: ServicoFotoConta };
   areaAdministrativa?: string;
   entradaAdministracao?: string;
   cadastro?: boolean;
@@ -787,6 +787,7 @@ export function NavegacaoCasca({
   if (!estado.visivel) return null;
 
   const familia = navegacaoFamiliar(estado);
+  const fotoConta = familia ? undefined : estado.fotoConta;
   const destino =
     familia && (estado.destino === 'home' || estado.destino === 'administracao')
       ? 'carteira'
@@ -1071,16 +1072,16 @@ export function NavegacaoCasca({
                   evento.currentTarget.querySelector('summary')?.focus();
                 }}
               >
-                <summary aria-label="Conta" title="Conta">
+                <summary className="relative" aria-label="Conta" title="Conta">
                   <UserRound aria-hidden="true" size={20} strokeWidth={1.5} />
+                  {fotoConta ? (
+                    <AvatarConta key={fotoConta.identidade} servicoInicial={fotoConta.servico} />
+                  ) : null}
                 </summary>
                 <div className="casca-conta-painel">
                   <span id="session-role">{estado.perfil}</span>
-                  {estado.fotoConta ? (
-                    <MinhaFoto
-                      key={estado.fotoConta.identidade}
-                      servico={estado.fotoConta.servico}
-                    />
+                  {fotoConta ? (
+                    <MinhaFoto key={fotoConta.identidade} servico={fotoConta.servico} />
                   ) : null}
                   {anotacoes?.conta}
                   {sair}
@@ -1170,8 +1171,8 @@ export function NavegacaoCasca({
               <div className="casca-conta-movel">
                 <span>Conta</span>
                 <span id="session-role">{estado.perfil}</span>
-                {estado.fotoConta ? (
-                  <MinhaFoto key={estado.fotoConta.identidade} servico={estado.fotoConta.servico} />
+                {fotoConta ? (
+                  <MinhaFoto key={fotoConta.identidade} servico={fotoConta.servico} />
                 ) : null}
                 {anotacoes?.conta}
                 {sair}

@@ -14,7 +14,7 @@ import {
   type FotoPerfil,
   type GravarFotoPerfil,
 } from '../packages/contracts/src/foto-perfil.ts';
-import { FalhaApi, mensagemFalha } from './api.js';
+import { type EventoFotoPropria, FalhaApi, mensagemFalha } from './api.js';
 import { Botao } from './componentes/ui/botao.js';
 import { Campo } from './componentes/ui/campo.js';
 import { Dialogo } from './componentes/ui/dialogo.js';
@@ -26,6 +26,10 @@ export type ServicoFotoPerfil = {
   gravar(comando: GravarFotoPerfil, sinal: AbortSignal): Promise<FotoPerfil>;
 };
 
+export type ServicoFotoConta = ServicoFotoPerfil & {
+  aoAlterarFotoPropria(notificar: (evento: EventoFotoPropria) => void): () => void;
+};
+
 type OpcoesFoto = {
   servico: ServicoFotoPerfil;
   iniciais?: string;
@@ -34,6 +38,59 @@ type OpcoesFoto = {
 
 export const SessaoFotoPerfil = createContext<string | undefined>(undefined);
 const intervaloDeRechecagemMs = 60_000;
+
+export function AvatarConta({ servicoInicial }: { servicoInicial: ServicoFotoConta }) {
+  // A chave da casca muda com a sessão. O serviço continua válido enquanto ela for a mesma.
+  const [servico] = useState(() => servicoInicial);
+  const [foto, definirFoto] = useState<string | null>(null);
+
+  useLayoutEffect(() => {
+    let controle: AbortController | undefined;
+    let prazo: number | undefined;
+    const descartar = () => {
+      controle?.abort();
+      window.clearTimeout(prazo);
+      definirFoto(null);
+    };
+    const carregar = () => {
+      descartar();
+      // A casca desmonta o avatar ao ocultar a aba e só o remonta após confirmar o acesso.
+      if (document.hidden) return;
+      const leitura = new AbortController();
+      controle = leitura;
+      void servico.ler(leitura.signal).then(
+        (resultado) => {
+          if (leitura.signal.aborted || document.hidden || !resultado.foto) return;
+          definirFoto(resultado.foto);
+          prazo = window.setTimeout(carregar, intervaloDeRechecagemMs);
+        },
+        () => {
+          // O ícone já está visível durante a leitura e permanece em caso de falha.
+        },
+      );
+    };
+    const cancelarInscricao = servico.aoAlterarFotoPropria((evento) => {
+      if (evento === 'sessao_recusada') descartar();
+      else carregar();
+    });
+    carregar();
+    return () => {
+      cancelarInscricao();
+      controle?.abort();
+      window.clearTimeout(prazo);
+    };
+  }, [servico]);
+
+  return foto ? (
+    <FotoPublicada
+      key={foto}
+      base64={foto}
+      tamanho={44}
+      classe="absolute inset-0 size-full rounded-full object-cover"
+      aoFalhar={() => definirFoto(null)}
+    />
+  ) : null;
+}
 
 export function EditorFotoPerfil(opcoes: OpcoesFoto) {
   const sessao = useContext(SessaoFotoPerfil);
