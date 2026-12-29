@@ -14,6 +14,7 @@ it('mantém a espera da retomada quando a sondagem que bloqueava a abertura term
 
   const audienciaInicial = Promise.withResolvers<Response>();
   const sessaoDaRetomada = Promise.withResolvers<Response>();
+  const audienciaDaRetomada = Promise.withResolvers<Response>();
   let consultasSessao = 0;
   let consultasAudiencia = 0;
   vi.stubGlobal('fetch', async (destino: URL | string) => {
@@ -25,13 +26,14 @@ it('mantém a espera da retomada quando a sondagem que bloqueava a abertura term
           : sessaoDaRetomada.promise;
       case '/api/financeiro/audiencia':
         consultasAudiencia += 1;
-        return audienciaInicial.promise;
+        return consultasAudiencia === 1 ? audienciaInicial.promise : audienciaDaRetomada.promise;
       default:
         return new Response(null, { status: 404 });
     }
   });
   onTestFinished(() => {
     audienciaInicial.resolve(Response.json(envelope({ permitida: false })));
+    audienciaDaRetomada.resolve(Response.json(envelope({ permitida: false })));
     sessaoDaRetomada.resolve(Response.json(envelope(sessaoAdministrador)));
     Reflect.deleteProperty(document, 'hidden');
     sessionStorage.clear();
@@ -65,6 +67,9 @@ it('mantém a espera da retomada quando a sondagem que bloqueava a abertura term
   expect.soft(progresso?.closest('[aria-busy="true"]')).toBeNull();
 
   sessaoDaRetomada.resolve(Response.json(envelope(sessaoAdministrador)));
+  await vi.waitFor(() => expect(consultasAudiencia).toBe(2));
+  expect(protegido?.hidden).toBe(true);
+  audienciaDaRetomada.resolve(Response.json(envelope({ permitida: false })));
   await vi.waitFor(() => expect(protegido?.hidden).toBe(false));
   expect(raiz.dataset.abertura).toBeUndefined();
   expect(conteudo?.hasAttribute('aria-busy')).toBe(false);

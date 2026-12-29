@@ -11,10 +11,13 @@ import {
   type ReactNode,
   type RefObject,
   Suspense,
+  createContext,
   lazy,
   useCallback,
+  useContext,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
@@ -260,36 +263,46 @@ export type Ciclo<T> =
   | { fase: 'ok'; dados: T }
   | { fase: 'erro'; codigo: string };
 
-/** Consulta com resposta atrasada descartada: só vale a última pedida e só enquanto o
- * painel está montado. Trocar de aba, sair da área ou perder a audiência desmonta o painel
- * e a resposta que chegar depois não pinta nada. Erro nunca vira lista vazia nem dado. */
+type RevalidarLeitura = (sinal: AbortSignal) => Promise<void>;
+const LeiturasDoFinanceiro = createContext<Set<RevalidarLeitura> | undefined>(undefined);
+
+/** Só a última leitura do painel pode publicar. Na retomada a casca mantém o painel oculto
+ * enquanto cada consulta já exibida reaplica as permissões do recorte no servidor. */
 export function useCiclo<T>() {
   const [estado, definir] = useState<Ciclo<T>>({ fase: 'ocioso' });
   const geracao = useRef(0);
   const vivo = useRef(true);
-  useEffect(() => {
+  const ultimaConsulta = useRef<(() => Promise<T>) | undefined>(undefined);
+  const leituras = useContext(LeiturasDoFinanceiro);
+  const executar = useCallback(async (consultar: () => Promise<T>, sinal?: AbortSignal) => {
+    if (!vivo.current || sinal?.aborted) return;
+    ultimaConsulta.current = consultar;
+    const minha = ++geracao.current;
+    if (!sinal) definir({ fase: 'carregando' });
+    let proximo: Ciclo<T>;
+    try {
+      proximo = { fase: 'ok', dados: await consultar() };
+    } catch (erro) {
+      proximo = { fase: 'erro', codigo: codigoDe(erro) };
+    }
+    if (geracao.current !== minha || sinal?.aborted) return;
+    if (proximo.fase === 'erro' && proximo.codigo === 'sem_permissao')
+      retomadaFinanceiro.esquecer();
+    if (sinal) flushSync(() => definir(proximo));
+    else definir(proximo);
+  }, []);
+  useLayoutEffect(() => {
     vivo.current = true;
+    const reler: RevalidarLeitura = async (sinal) => {
+      if (ultimaConsulta.current) await executar(ultimaConsulta.current, sinal);
+    };
+    leituras?.add(reler);
     return () => {
+      leituras?.delete(reler);
       vivo.current = false;
-      // Invalida o que ainda está em voo.
       geracao.current += 1;
     };
-  }, []);
-  const executar = async (consultar: () => Promise<T>) => {
-    if (!vivo.current) return;
-    const minha = ++geracao.current;
-    definir({ fase: 'carregando' });
-    try {
-      const dados = await consultar();
-      if (geracao.current === minha) definir({ fase: 'ok', dados });
-    } catch (erro) {
-      if (geracao.current !== minha) return;
-      const codigo = codigoDe(erro);
-      // Recusa confirmada encerra a retomada: a volta não repõe critério de um acesso revogado.
-      if (codigo === 'sem_permissao') retomadaFinanceiro.esquecer();
-      definir({ fase: 'erro', codigo });
-    }
-  };
+  }, [executar, leituras]);
   return { estado, executar };
 }
 
@@ -1240,12 +1253,29 @@ function competenciaAtual(): string {
   return `${ano}-${mes}-01`;
 }
 
-export function TelaFinanceiro({
+type PropsFinanceiro = {
+  servico: ServicoFinanceiro;
+  contaFinanceiro?: boolean;
+  registrarRevalidacao?: (revalidar: RevalidarLeitura) => () => void;
+} & Contexto;
+
+export function TelaFinanceiro(props: PropsFinanceiro) {
+  const [leituras] = useState(() => new Set<RevalidarLeitura>());
+  return (
+    <LeiturasDoFinanceiro.Provider value={leituras}>
+      <PainelFinanceiro {...props} leituras={leituras} />
+    </LeiturasDoFinanceiro.Provider>
+  );
+}
+
+function PainelFinanceiro({
   servico,
   profissionalPadrao,
   casoPadrao,
   contaFinanceiro = false,
-}: { servico: ServicoFinanceiro; contaFinanceiro?: boolean } & Contexto) {
+  registrarRevalidacao,
+  leituras,
+}: PropsFinanceiro & { leituras: Set<RevalidarLeitura> }) {
   const identidade = servico.identidade;
   const [retomado] = useState<Retomada | undefined>(() =>
     identidade ? retomadaFinanceiro.ler(identidade) : undefined,
@@ -1279,6 +1309,7 @@ export function TelaFinanceiro({
   // duplicaria o lançamento se a primeira já tivesse dado certo.
   const [gravando, definirGravando] = useState(false);
   const gravandoRef = useRef(false);
+  const aguardarGravacao = useRef<(() => void) | undefined>(undefined);
   // Receita (J12a): várias gravações podem correr juntas; a tela grava enquanto houver uma.
   const gravacoesReceita = useRef(0);
   const aoGravarReceita = useCallback((ativa: boolean) => {
@@ -1286,6 +1317,28 @@ export function TelaFinanceiro({
     definirGravando(gravacoesReceita.current > 0);
   }, []);
   gravandoRef.current = gravando;
+  useLayoutEffect(() => {
+    if (!gravando) aguardarGravacao.current?.();
+  }, [gravando]);
+  useLayoutEffect(
+    () =>
+      registrarRevalidacao?.(async (sinal) => {
+        if (gravandoRef.current && !sinal.aborted) {
+          await new Promise<void>((resolver) => {
+            const concluir = () => {
+              sinal.removeEventListener('abort', concluir);
+              aguardarGravacao.current = undefined;
+              resolver();
+            };
+            aguardarGravacao.current = concluir;
+            sinal.addEventListener('abort', concluir, { once: true });
+          });
+        }
+        sinal.throwIfAborted();
+        await Promise.all([...leituras].map((reler) => reler(sinal)));
+      }),
+    [leituras, registrarRevalidacao],
+  );
   useEffect(
     () =>
       assinarRota(() => {

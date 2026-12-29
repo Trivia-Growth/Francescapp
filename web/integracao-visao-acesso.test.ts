@@ -917,8 +917,7 @@ it.each([
       `${base}/pendencias`,
     );
   });
-  if (idadeAntes + oculta < 60_000) await painel().findByText(mensagemPendencias);
-  else expect(painel().queryByText(mensagemPendencias)).toBeNull();
+  expect(painel().queryByText(mensagemPendencias)).toBeNull();
   novaLeitura.responder(
     envelope({
       paciente_id: ana,

@@ -359,10 +359,21 @@ it('preenche o mês da apuração e explica a data apagada antes de consultar', 
 });
 
 describe('falha de persistência na despesa na interface (tarefa 2.7)', () => {
-  async function prepararDespesa(registrarDespesa: ServicoFinanceiro['registrarDespesa']) {
+  async function prepararDespesa(
+    registrarDespesa: ServicoFinanceiro['registrarDespesa'],
+    registrarRevalidacao?: Parameters<typeof TelaFinanceiro>[0]['registrarRevalidacao'],
+  ) {
     const raiz = document.createElement('div');
     const servico = servicoFalso({ registrarDespesa });
-    montarFinanceiro(raiz, servico, { casoPadrao: caso });
+    document.body.append(raiz);
+    render(
+      createElement(TelaFinanceiro, {
+        servico,
+        casoPadrao: caso,
+        ...(registrarRevalidacao ? { registrarRevalidacao } : {}),
+      }),
+      { container: raiz },
+    );
     abrirAba(raiz, 'Despesas do caso');
     fireEvent.change(await escolha(raiz, 'Responsável pela despesa'), {
       target: { value: profissional },
@@ -428,7 +439,40 @@ describe('falha de persistência na despesa na interface (tarefa 2.7)', () => {
     expect(chamadas[0]?.chave).toBe(chamadas[1]?.chave);
   });
 
-  it('a aba não troca durante a gravação da despesa', async () => {
+  it('a retomada espera a escrita e preserva a chave usada para conferir a despesa', async () => {
+    const gravacao =
+      Promise.withResolvers<Awaited<ReturnType<ServicoFinanceiro['registrarDespesa']>>>();
+    const registrar = vi
+      .fn<ServicoFinanceiro['registrarDespesa']>()
+      .mockReturnValue(gravacao.promise);
+    let revalidar!: (sinal: AbortSignal) => Promise<void>;
+    const { raiz, formulario, servico } = await prepararDespesa(registrar, (prova) => {
+      revalidar = prova;
+      return () => {};
+    });
+    botao(raiz, 'Consultar despesas').click();
+    await vi.waitFor(() => expect(servico.listarDespesas).toHaveBeenCalledTimes(1));
+    formulario.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+    await vi.waitFor(() => expect(registrar).toHaveBeenCalledTimes(1));
+    const outraAba = [...raiz.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find(
+      (item) => item.textContent === 'Apuração',
+    );
+    await vi.waitFor(() => expect(outraAba?.disabled).toBe(true));
+
+    const retomada = revalidar(new AbortController().signal);
+    expect(servico.listarDespesas).toHaveBeenCalledTimes(1);
+    gravacao.reject(new FalhaApi('pendencia_externa'));
+    await retomada;
+    expect(servico.listarDespesas).toHaveBeenCalledTimes(2);
+    expect(registrar).toHaveBeenCalledTimes(1);
+
+    botao(raiz, 'Tentar de novo este mesmo lançamento').click();
+    await vi.waitFor(() => expect(registrar).toHaveBeenCalledTimes(2));
+    expect(registrar.mock.calls[1]?.[0].despesa_id).toBe(registrar.mock.calls[0]?.[0].despesa_id);
+    expect(registrar.mock.calls[1]?.[1]).toBe(registrar.mock.calls[0]?.[1]);
+  });
+
+  it('a aba não troca durante a gravacao da despesa', async () => {
     let liberar: (valor: unknown) => void = () => {};
     const chamadas: { despesa_id: string; chave: string }[] = [];
     const registrarDespesa = vi.fn(

@@ -74,7 +74,7 @@ import { CaixaDeMarcacao } from './telas/caixa-de-marcacao.js';
 import { Formulario } from './telas/formulario.js';
 
 export type ServicoDiarioTela = {
-  consultar(pacienteId: string): Promise<RegistroDiario[]>;
+  consultar(pacienteId: string, sinal?: AbortSignal): Promise<RegistroDiario[]>;
   salvar(
     pacienteId: string,
     entrada: SalvarRegistroDiario,
@@ -1179,8 +1179,10 @@ export function TelaDiario({
   areasProntas,
   destacarRegistro,
   contato,
+  registrarRevalidacao,
 }: {
   contato?: PortasContato;
+  registrarRevalidacao?: (revalidar: (sinal: AbortSignal) => Promise<void>) => () => void;
   /** Entrada aberta a partir de Mensagens da equipe; recebe foco quando estiver na lista. */
   destacarRegistro?: string;
   pacienteId: string;
@@ -1353,7 +1355,7 @@ export function TelaDiario({
     no?.focus();
   }, [editorFamiliar]);
 
-  const consultar = async () => {
+  const consultar = async (sinal?: AbortSignal) => {
     const geracao = ++geracaoRef.current;
     const salvos = new Map<string, RegistroDiario>();
     salvosDuranteConsultaRef.current = salvos;
@@ -1362,8 +1364,10 @@ export function TelaDiario({
       definirAvisoLeituras('Carregando o diário…');
     }
     try {
-      const recebidos = await servico.consultar(pacienteId);
-      if (!ativaRef.current || geracao !== geracaoRef.current) return;
+      const recebidos = sinal
+        ? await servico.consultar(pacienteId, sinal)
+        : await servico.consultar(pacienteId);
+      if (sinal?.aborted || !ativaRef.current || geracao !== geracaoRef.current) return;
       salvosDuranteConsultaRef.current = undefined;
       jaCarregouRef.current = true;
       flushSync(() => {
@@ -1376,6 +1380,7 @@ export function TelaDiario({
         definirRelendo(false);
       });
     } catch (erro) {
+      if (sinal) throw erro;
       if (!ativaRef.current || geracao !== geracaoRef.current || descartarAcesso(erro)) return;
       salvosDuranteConsultaRef.current = undefined;
       flushSync(() => {
@@ -1387,6 +1392,13 @@ export function TelaDiario({
     }
   };
 
+  const consultarNaRetomada = useRef(consultar);
+  consultarNaRetomada.current = consultar;
+  useLayoutEffect(
+    () => registrarRevalidacao?.((sinal) => consultarNaRetomada.current(sinal)),
+    [registrarRevalidacao],
+  );
+
   const aoMudarVisibilidadeRef = useRef<() => void>(() => {});
   aoMudarVisibilidadeRef.current = () => {
     if (document.visibilityState === 'hidden') {
@@ -1397,7 +1409,7 @@ export function TelaDiario({
         definirEstadoLeituras('carregando');
         definirAvisoLeituras('');
       });
-    } else {
+    } else if (!registrarRevalidacao || !document.documentElement.hasAttribute('data-retomada')) {
       void consultar();
     }
   };

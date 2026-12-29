@@ -1,6 +1,7 @@
 /** Confirmações em portal da raiz React, com foco inicial no botão seguro. */
 import { useRef, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
+import { DialogoDaRecuperacao } from './bloqueio-dialogos-sessao.js';
 import { Dialogo } from './componentes/ui/dialogo.js';
 
 export type PedidoConfirmacao = {
@@ -12,6 +13,8 @@ export type PedidoConfirmacao = {
   acao: string;
   /** Rótulo do botão seguro. O padrão volta ao que a pessoa estava fazendo. */
   cancelar?: string;
+  /** Só para a decisão explícita de abandonar uma ficha bloqueada. */
+  recuperarSessao?: boolean;
 };
 
 type PropsConfirmacaoAvulsa = {
@@ -82,6 +85,14 @@ function mudarPendentes(proximas: ConfirmacaoPendente[]) {
   for (const ouvir of ouvintes) ouvir();
 }
 
+/** Bloquear a sessão invalida as decisões em aberto sem confirmar a ação. */
+export function cancelarConfirmacoes(): void {
+  if (!pendentes.length) return;
+  const canceladas = pendentes.filter(({ aberta }) => aberta);
+  flushSync(() => mudarPendentes([]));
+  for (const confirmacao of canceladas) confirmacao.resolver(false);
+}
+
 function lerPendentes() {
   return pendentes;
 }
@@ -102,12 +113,13 @@ function fecharConfirmacao(id: number, resposta: boolean) {
 export function Confirmacoes() {
   const confirmacoes = useSyncExternalStore(inscrever, lerPendentes);
   return confirmacoes.map(({ id, pedido, aberta }) => (
-    <ConfirmacaoAvulsa
-      key={id}
-      pedido={pedido}
-      aberta={aberta}
-      aoResolver={(resposta) => fecharConfirmacao(id, resposta)}
-    />
+    <DialogoDaRecuperacao.Provider key={id} value={pedido.recuperarSessao === true}>
+      <ConfirmacaoAvulsa
+        pedido={pedido}
+        aberta={aberta}
+        aoResolver={(resposta) => fecharConfirmacao(id, resposta)}
+      />
+    </DialogoDaRecuperacao.Provider>
   ));
 }
 

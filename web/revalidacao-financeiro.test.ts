@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
+import { fireEvent, within } from '@testing-library/dom';
+import { criarErroPublico } from '../packages/contracts/src/comum.js';
 import { afterEach, expect, it, vi } from 'vitest';
 import { FalhaApi } from './api.js';
 import { criarAudienciaFinanceira } from './financeiro-audiencia.js';
@@ -21,6 +23,7 @@ afterEach(() => {
   Reflect.deleteProperty(document, 'hidden');
   sessionStorage.clear();
   vi.unstubAllGlobals();
+  vi.resetModules();
   window.history.replaceState(null, '', '/');
 });
 
@@ -108,3 +111,86 @@ it('recupera o link Financeiro ao voltar à aba e encerra o acesso se a sessão 
   expect(document.getElementById('patients-view')?.hidden).toBe(true);
   expect(consultasAudiencia).toBe(2);
 });
+
+it.each(['financeiro', 'profissional'] as const)(
+  'reconfirma audiência e o recorte antes de mostrar despesas do perfil %s',
+  async (perfil) => {
+    document.documentElement.innerHTML = readFileSync('web/index.html', 'utf8');
+    window.history.replaceState(null, '', '/#administracao/financeiro/despesas');
+    sessionStorage.setItem('modo-acesso', 'google');
+    sessionStorage.setItem('fluxo-google', 'AAAAAAAAAAAAAAAAAAAAAA');
+    sessionStorage.setItem('sessao-google', sessionId);
+    const caso = '40000000-0000-4000-8000-000000000001';
+    const descricao = '[TESTE] Despesa protegida';
+    const lista = `/api/financeiro/casos/${caso}/despesas`;
+    const novaAudiencia = Promise.withResolvers<Response>();
+    const novaLista = Promise.withResolvers<Response>();
+    let sondagens = 0;
+    let listas = 0;
+    vi.stubGlobal('fetch', async (destino: URL | string) => {
+      const { pathname } = new URL(destino, location.origin);
+      if (pathname === '/api/sessao')
+        return envelope({
+          session_id: sessionId,
+          usuario: { id: usuarioId, perfil, ativo: true, versao: 1 },
+          capacidades: [],
+        });
+      if (pathname === '/api/financeiro/audiencia')
+        return ++sondagens === 2 ? novaAudiencia.promise : envelope({ permitida: true });
+      if (pathname === '/api/financeiro/catalogo')
+        return envelope({
+          equipe: [],
+          casos: [{ paciente_id: caso, nome: '[TESTE] Pessoa acompanhada' }],
+        });
+      if (pathname === lista) {
+        if (++listas > 1) return novaLista.promise;
+        return envelope([
+          {
+            despesa_id: '50000000-0000-4000-8000-000000000001',
+            paciente_id: caso,
+            descricao,
+            valor_centavos: 2000,
+            data: '2026-12-05',
+            responsavel_usuario_id: usuarioId,
+            autorizacao: '[TESTE] Autorização',
+            autor_usuario_id: usuarioId,
+            registrado_em: '2026-12-05T12:00:00.000Z',
+            versao: 1,
+            retificacao_de_versao: null,
+            motivo_retificacao: null,
+            tem_comprovante: false,
+          },
+        ]);
+      }
+      return new Response(null, { status: 404 });
+    });
+    await montarCascaParaTeste();
+    const escolherCaso = await within(document.body).findByRole('combobox', { name: 'Caso' });
+    await within(document.body).findByRole('option', { name: '[TESTE] Pessoa acompanhada' });
+    fireEvent.change(escolherCaso, { target: { value: caso } });
+    fireEvent.click(within(document.body).getByRole('button', { name: 'Consultar despesas' }));
+    await within(document.body).findByText(descricao);
+
+    voltarParaAba();
+    await vi.waitFor(() => expect(sondagens).toBe(2));
+    const protegida = document.getElementById('patients-view');
+    expect(protegida?.hidden).toBe(true);
+    expect(listas).toBe(1);
+    if (perfil === 'financeiro') {
+      novaAudiencia.resolve(new Response(null, { status: 503 }));
+      await within(document.body).findByText('Não foi possível confirmar o acesso ao Financeiro.');
+      expect(protegida?.hidden).toBe(true);
+      expect(listas).toBe(1);
+      fireEvent.click(within(document.body).getByRole('button', { name: 'Tentar novamente' }));
+    } else novaAudiencia.resolve(envelope({ permitida: true }));
+
+    await vi.waitFor(() => expect(listas).toBe(2));
+    expect(protegida?.hidden).toBe(true);
+    novaLista.resolve(Response.json(criarErroPublico('sem_permissao', requestId), { status: 403 }));
+    await vi.waitFor(() => expect(protegida?.hidden).toBe(false));
+    expect(protegida?.textContent).not.toContain(descricao);
+    expect(
+      await within(document.body).findByText('Sua conta não tem acesso ao financeiro.'),
+    ).toBeTruthy();
+  },
+);

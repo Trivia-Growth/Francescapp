@@ -1,4 +1,4 @@
-/* A forma neutra reserva a casca antes da confirmação da sessão, na abertura e na retomada.
+/* A forma neutra reserva a casca antes da confirmação inicial da sessão.
    Os blocos ficam estáticos (VIS-013) e o estado acessível é marcado no conteúdo pela casca. */
 #abertura-esqueleto {
   display: none;
@@ -6,22 +6,37 @@
 /* `!important` porque os dois trazem a utilitária `flex`, e a camada `utilities` vence esta
    (`components`); em declaração importante a ordem das camadas se inverte. Sem isto o rodapé
    aparecia na metade da forma e saltava quando a casca entrava. */
-html[data-abertura^="sessao"] :is(#topo-acesso, #rodape) {
+html:is([data-abertura^="sessao"], [data-retomada]) :is(#topo-acesso, #rodape) {
   display: none !important;
 }
 /* A casca reserva o lugar da barra e da lateral desde a forma: quando ela entra, nada desce nem
    anda para o lado (o `main` deslocava 64 px, CLS 0,076 medido em 05/12/2026). */
-html[data-abertura^="sessao"] body {
+html:is([data-abertura^="sessao"], [data-retomada]) body {
   --largura-casca: var(--largura-sidebar);
 }
-html[data-abertura="sessao-recolhida"] body {
+html[data-abertura="sessao-recolhida"] body,
+html[data-retomada="recolhida"] body {
   --largura-casca: var(--largura-trilho);
 }
-html[data-abertura^="sessao"] body > :is(main, #casca-barra) {
+html:is([data-abertura^="sessao"], [data-retomada]) body > :is(main, #casca-barra) {
   margin-inline: var(--largura-casca) 0;
 }
-html[data-abertura^="sessao"] #casca-barra {
+html:is([data-abertura^="sessao"], [data-retomada]) #casca-barra {
   min-height: var(--altura-barra);
+}
+/* Na retomada, a barra e o recuo permanecem com fundo neutro. A navegação
+   conserva sua montagem, mas fica invisível e inerte até a confirmação. */
+html[data-retomada] #casca-barra {
+  background: var(--color-sistema-fundo);
+  box-shadow: inset 0 -1px var(--color-sistema-divisor);
+}
+html[data-retomada] #casca-barra > * {
+  opacity: 0;
+}
+html[data-retomada] #revalidacao-status {
+  margin-inline: var(--spacing-sistema-5);
+  margin-block-start: var(--spacing-sistema-4);
+  max-width: max-content;
 }
 html[data-abertura^="sessao"] body:not(:has(#patients-view:not([hidden]))) #abertura-esqueleto {
   position: fixed;
@@ -73,10 +88,11 @@ html[data-abertura^="sessao"] body:not(:has(#patients-view:not([hidden]))) #aber
   display: none;
 }
 @media (max-width: 1023px) {
-  html[data-abertura^="sessao"] body {
+  html:is([data-abertura^="sessao"], [data-retomada]) body,
+  html[data-retomada="recolhida"] body {
     --largura-casca: 0px;
   }
-  html[data-abertura^="sessao"] #casca-barra {
+  html:is([data-abertura^="sessao"], [data-retomada]) #casca-barra {
     min-height: var(--altura-barra-movel);
   }
   html[data-abertura^="sessao"] body:not(:has(#patients-view:not([hidden]))) #abertura-esqueleto {
