@@ -143,3 +143,7 @@ A entrevista usa perguntas, respostas e fontes da versão consultada. O históri
 ## Etapa 29 · 29/12
 
 Conferidas as 12 metas internas nas três fichas fictícias. A v2 registra tarefa, responsável e revisão da carteira sem alterar o prazo do resultado. Áreas temáticas sugeridas para o ensaio. Configurados dois campos opcionais de plano, sem atribuir frequência ausente. Filtro, intervenção, versão, leitura e acesso ao editor conferidos a 390 e 1366 px. Duas consultas concorrentes da lista retornaram 503, repetidas em sequência com sucesso. A pilha isolada orientacoes-documentos-familia recusou arquivo interno, restrição posterior, outro caso e revogação. Com armazenamento simulado o mesmo PDF reabriu byte a byte. O gerador nativo emitiu uma amostra fictícia com período, versão, autor e confidencialidade. Drive real pendente. A prova antiga de relatório mensal esperava Administração sem geração, divergente do acesso vigente. No recorte HTTP local com provedor simulado, a família não viu rascunho nem revisão e só recebeu o texto publicado pela coordenação. Outra família recebeu 403. Sem alteração de permissões, esquema ou compartilhamento real. Próximo passo é validar o pacote e publicar o lote único.
+
+### Conferência de tipos da etapa 30
+
+O verificador identificou que o componente compartilhado de leitura da entrevista exigia uma lista mutável, embora apenas a percorra. Aceita agora a lista somente leitura do histórico sem converter nem copiar respostas. Repetir o controle de tipos e conferir o pacote final em relação à prévia.

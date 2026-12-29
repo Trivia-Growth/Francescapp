@@ -225,7 +225,7 @@ type Consulta =
 function RespostasParaLeitura({
   secao,
   respostas,
-}: { secao: string; respostas: RespostaServidor[] }) {
+}: { secao: string; respostas: readonly RespostaServidor[] }) {
   return (
     <>
       <dl className="m-0">
