@@ -98,22 +98,24 @@ const colunasOperacionais: readonly ColunaOperacional[] = [
 
 function DadoCaso({
   rotulo,
+  campo,
   children,
   secundario,
 }: {
   rotulo: string;
+  campo?: 'situacao';
   children: ReactNode;
   secundario?: { rotulo: string; valor: ReactNode };
 }) {
   return (
-    <td className="francescato-caso-dado">
+    <td className="francescato-caso-dado" data-campo={campo}>
       <span className="francescato-coluna-movel" aria-hidden="true">
         {rotulo}
       </span>
       <span className="francescato-caso-valor">{children}</span>
       {secundario ? (
         <div className="francescato-caso-secundario">
-          <strong>{secundario.rotulo}</strong>
+          <span>{secundario.rotulo}</span>
           {secundario.valor}
         </div>
       ) : null}
@@ -156,7 +158,6 @@ function LinhaCaso({
     : undefined;
   const motivos =
     sinal && sinal.estado !== 'informacao_insuficiente' ? sinal.motivos.join(' · ') : '';
-  const situacaoAgrupada = modoRico && mostrarResponsavel && mostrarSituacao;
   const [leitura, definirLeitura] = useState<'previa' | 'fixa' | null>(null);
   const fecharPrevia = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const gatilho = useRef<HTMLButtonElement>(null);
@@ -371,6 +372,11 @@ function LinhaCaso({
           </Popover>
         </div>
       </td>
+      {mostrarSituacao ? (
+        <DadoCaso rotulo="Situação" campo="situacao">
+          {seloSituacao}
+        </DadoCaso>
+      ) : null}
       <td className="francescato-caso-motivo" onPointerMove={aoPassar} onPointerLeave={aoSair}>
         {sinal?.estado === 'atencao_operacional' && aoAbrirPendencias ? (
           <a
@@ -409,10 +415,7 @@ function LinhaCaso({
         )}
       </td>
       {mostrarResponsavel ? (
-        <DadoCaso
-          rotulo="Responsável"
-          {...(situacaoAgrupada ? { secundario: { rotulo: 'Situação', valor: seloSituacao } } : {})}
-        >
+        <DadoCaso rotulo="Responsável">
           <span
             className="francescato-caso-recorte"
             onPointerMove={aoPassar}
@@ -441,9 +444,6 @@ function LinhaCaso({
           {temProjecaoOperacional(paciente, campo) ? mostrar(paciente) : <span>Indisponível</span>}
         </DadoCaso>
       ))}
-      {mostrarSituacao && !situacaoAgrupada ? (
-        <DadoCaso rotulo="Situação">{seloSituacao}</DadoCaso>
-      ) : null}
     </>
   );
 }
@@ -491,8 +491,7 @@ export function TabelaCasos({
   const colunas = revisaoAgrupada
     ? projetadas.filter((coluna) => coluna !== revisaoAgrupada)
     : projetadas;
-  const situacaoSeparada = mostrarSituacao && (!modoRico || !mostrarResponsavel);
-  const totalColunas = 2 + Number(mostrarResponsavel) + colunas.length + Number(situacaoSeparada);
+  const totalColunas = 2 + Number(mostrarResponsavel) + colunas.length + Number(mostrarSituacao);
   // O papel explícito preserva a semântica quando o CSS empilha as células.
   const semantica = { role: 'table' } as const;
   return (
@@ -506,7 +505,14 @@ export function TabelaCasos({
       <thead>
         <tr>
           <th scope="col">Caso</th>
-          <th scope="col">Motivo de atenção</th>
+          {mostrarSituacao ? (
+            <th scope="col" data-campo="situacao">
+              Situação
+            </th>
+          ) : null}
+          <th scope="col" data-campo="motivo">
+            Motivo de atenção
+          </th>
           {mostrarResponsavel ? (
             <th scope="col" data-campo="responsavel">
               Responsável
@@ -517,11 +523,6 @@ export function TabelaCasos({
               {rotulo}
             </th>
           ))}
-          {situacaoSeparada ? (
-            <th scope="col" data-campo="situacao">
-              Situação
-            </th>
-          ) : null}
         </tr>
       </thead>
       <tbody>

@@ -228,6 +228,8 @@ for (const [width, height] of [
     await expect(tabela(page).getByText('Sem responsável indicado').first()).toBeVisible();
     await expect(tabela(page).getByText('Sem etapa definida').first()).toBeVisible();
     await expect(tabela(page).getByText('21/12/2026')).toBeVisible();
+    const distribuicao = page.getByRole('region', { name: 'Distribuição por etapa' });
+    await expect(distribuicao.getByText('Casos disponíveis para sua conta')).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     await conferirLargura(page);
     await tabela(page).evaluate((no) => window.scrollBy(0, no.getBoundingClientRect().top - 88));
@@ -254,6 +256,27 @@ for (const [width, height] of [
     });
     if (!referencia) {
       expect(medidas.dataInteira).toBe(true);
+      const grade = tabela(page);
+      const primeira = grade.locator('tbody tr').first();
+      const ficha = primeira.getByRole('button', { name: /^Abrir ficha de/ });
+      const situacao = primeira.getByText('Ativo', { exact: true });
+      const responsavelNaLinha = primeira.getByText(responsavel, { exact: true });
+      const fichaCaixa = await ficha.boundingBox();
+      const situacaoCaixa = await situacao.boundingBox();
+      if (!fichaCaixa || !situacaoCaixa) throw new Error('Identidade ou situação sem caixa.');
+      await expect(grade).toHaveCSS('display', width === 1440 ? 'table' : 'block');
+      await expect(situacao).toHaveCSS('overflow-wrap', 'normal');
+      await expect(responsavelNaLinha).toHaveCSS('overflow-wrap', 'normal');
+      if (width === 1440) {
+        const gradeCaixa = await grade.boundingBox();
+        const distribuicaoCaixa = await distribuicao.boundingBox();
+        if (!gradeCaixa || !distribuicaoCaixa) throw new Error('Tabela ou distribuição sem caixa.');
+        expect(situacaoCaixa.x).toBeGreaterThanOrEqual(fichaCaixa.x + fichaCaixa.width);
+        expect(gradeCaixa.x + gradeCaixa.width).toBeLessThan(distribuicaoCaixa.x);
+      } else {
+        expect(situacaoCaixa.y).toBeGreaterThanOrEqual(fichaCaixa.y + fichaCaixa.height - 1);
+        expect(situacaoCaixa.y - fichaCaixa.y - fichaCaixa.height).toBeLessThan(12);
+      }
       if (width === 1440) {
         for (const campo of [
           tabela(page).getByRole('columnheader', { name: 'Responsável' }),
