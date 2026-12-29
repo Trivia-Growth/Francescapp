@@ -1,3 +1,4 @@
+import { nomeExibicao } from './rotulo-exibicao.js';
 import { useEffect, useEffectEvent, useId, useRef, useState } from 'react';
 import type { PacienteBasico } from '../packages/contracts/src/cadastro.js';
 import {
@@ -344,11 +345,13 @@ function EtapasCadastro({
           <dl className="m-0 grid gap-sistema-2 wrap-anywhere">
             <div>
               <dt>Nome</dt>
-              <dd className="m-0">{nome}</dd>
+              <dd className="m-0">{nomeExibicao(nome)}</dd>
             </div>
             <div>
               <dt>Nome de preferência</dt>
-              <dd className="m-0">{nomePreferencia ?? 'Não informado'}</dd>
+              <dd className="m-0">
+                {nomePreferencia ? nomeExibicao(nomePreferencia) : 'Não informado'}
+              </dd>
             </div>
           </dl>
           <Botao

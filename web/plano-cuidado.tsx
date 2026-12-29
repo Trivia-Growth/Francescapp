@@ -2384,11 +2384,22 @@ export function TelaPlanoCuidado({
               <p className="m-0">
                 Quem acompanha · {campoInformado(registro.objetivo.responsavel) || 'A definir'}
               </p>
-              {Object.entries(registro.objetivo.camposExtras ?? {}).map(([id, valor]) => (
-                <p className="m-0 wrap-anywhere" key={id}>
-                  {rotuloExibicao(valor)}
-                </p>
-              ))}
+              {Object.keys(registro.objetivo.camposExtras ?? {}).length ? (
+                <div className="grid min-w-0 gap-sistema-1">
+                  <strong>O que mais ficou combinado?</strong>
+                  <ul className="m-0 grid gap-sistema-1 pl-sistema-4">
+                    {Object.entries(registro.objetivo.camposExtras ?? {}).map(([id, valor]) => (
+                      <li className="wrap-anywhere" key={id}>
+                        {valor === 'PTI'
+                          ? 'Plano terapêutico (PTI)'
+                          : valor === 'PFI'
+                            ? 'Plano funcional (PFI)'
+                            : rotuloExibicao(valor)}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
             </article>
           ) : (
             <ItemObjetivo

@@ -54,7 +54,8 @@ it('retoma em nova sessão e repete o envio com a mesma revisão após resposta 
   };
   const tela = render(<CadastroRelatoPortal {...acessar} escopoSessao="sessao-a" />);
   const avancar = await screen.findByRole('button', { name: confirmar });
-  expect(screen.getByText(dados.nome)).toBeTruthy();
+  expect(screen.getByText('Pessoa acompanhada')).toBeTruthy();
+  expect(screen.queryByText(dados.nome)).toBeNull();
   expect(screen.queryByRole('textbox')).toBeNull();
   fireEvent.click(avancar);
 
@@ -64,7 +65,7 @@ it('retoma em nova sessão e repete o envio com a mesma revisão após resposta 
       screen.getByRole('heading', { name: 'Escreva seu relato' }),
     ),
   );
-  expect(screen.queryByText(dados.nome)).toBeNull();
+  expect(screen.queryByText('Pessoa acompanhada')).toBeNull();
   fireEvent.change(campo, { target: { value: texto } });
   fireEvent.click(screen.getByRole('button', { name: 'Salvar rascunho' }));
   await screen.findByText(/Rascunho salvo/);

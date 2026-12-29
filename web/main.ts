@@ -2528,12 +2528,21 @@ function secoesDaFicha(
             'div',
             { className: 'grid min-w-0 gap-sistema-4' },
             // FR-117: progresso publicado, carregado à parte e sem bloquear os objetivos.
-            createElement(RevisaoPlanoAssincrona, {
-              key: `${sessao?.session_id}:${paciente.id}:familia`,
-              api,
-              pacienteId: paciente.id,
-              familia: true,
-            }),
+            createElement(
+              'details',
+              { className: 'francescato-painel min-w-0' },
+              createElement(
+                'summary',
+                { className: 'cursor-pointer text-controle text-sistema-acao' },
+                'Como a equipe avaliou o progresso?',
+              ),
+              createElement(RevisaoPlanoAssincrona, {
+                key: `${sessao?.session_id}:${paciente.id}:familia`,
+                api,
+                pacienteId: paciente.id,
+                familia: true,
+              }),
+            ),
             createElement((await import('./plano-cuidado.js')).TelaPlanoCuidado, {
               pacienteId: paciente.id,
               servico: criarServicoPlanoHttp(identidadeAtual),

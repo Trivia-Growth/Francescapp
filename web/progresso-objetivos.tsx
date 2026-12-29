@@ -83,16 +83,23 @@ function LinhaObjetivo({
 }) {
   const ultimo = objetivo.niveis.at(-1);
   const { medida } = objetivo;
+  // Aqui a avaliação não recebe a unidade de medida. Os marcos completos ficam no plano.
+  const legivel = (valor: string) =>
+    !familia || !/^-?\d+(?:[.,]\d+)?$/u.test(rotuloExibicao(valor).trim());
   return (
     <li className="progresso-objetivo">
       <div className="progresso-objetivo-texto">
         <strong>{rotuloExibicao(objetivo.descricao)}</strong>
         <dl className="progresso-medida">
-          <div>
-            <dt>De onde partimos?</dt>
-            <dd>{familia ? rotuloExibicao(objetivo.situacaoInicial) : objetivo.situacaoInicial}</dd>
-          </div>
-          {medida?.resultadoEsperado ? (
+          {legivel(objetivo.situacaoInicial) ? (
+            <div>
+              <dt>De onde partimos?</dt>
+              <dd>
+                {familia ? rotuloExibicao(objetivo.situacaoInicial) : objetivo.situacaoInicial}
+              </dd>
+            </div>
+          ) : null}
+          {medida?.resultadoEsperado && legivel(medida.resultadoEsperado) ? (
             <div>
               <dt>{familia ? 'Aonde queremos chegar' : 'Resultado esperado'}</dt>
               <dd>
