@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdir, mkdtemp, readFile, realpath, rm, stat, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { createServer as criarHttp } from 'node:http';
 import { join, resolve } from 'node:path';
-import { setTimeout as esperar } from 'node:timers/promises';
 import { chromium, expect } from '@playwright/test';
 import { createServer as criarVite } from 'vite';
+import { confirmarBaixa, finalizarTemporario, pidDoNavegador } from './baixa-titulo.mjs';
 
 const arquivo = 'web/biblioteca-modelos-plano.tsx';
 const tema = 'web/estilos/tema.css';
@@ -130,37 +130,6 @@ async function fecharHttp(http) {
   assert.equal(http.address(), null);
 }
 
-async function pidDoNavegador(arquivoPid) {
-  const pid = Number(await readFile(arquivoPid, 'utf8'));
-  assert.ok(Number.isSafeInteger(pid) && pid > 1);
-  return pid;
-}
-
-function grupoExiste(pid) {
-  try {
-    process.kill(-pid, 0);
-    return true;
-  } catch (erro) {
-    if (erro.code === 'ESRCH') return false;
-    throw erro;
-  }
-}
-
-async function confirmarBaixa(arquivoPid, limpeza) {
-  const pid = await pidDoNavegador(arquivoPid).catch((erro) => {
-    if (erro.code === 'ENOENT') return null;
-    throw erro;
-  });
-  limpeza.pidChromium = pid;
-  if (pid === null) return;
-  for (let tentativa = 0; tentativa < 20 && grupoExiste(pid); tentativa++) await esperar(100);
-  limpeza.grupoChromiumBaixado = !grupoExiste(pid);
-  assert.ok(
-    limpeza.grupoChromiumBaixado,
-    'Grupo próprio ainda existe após o encerramento pelo Playwright.',
-  );
-}
-
 async function rodar(temporario, pasta, limpeza, entradas) {
   const arquivoPid = join(temporario, 'chromium.pid');
   const wrapper = join(temporario, 'iniciar-chromium.sh');
@@ -196,6 +165,7 @@ async function rodar(temporario, pasta, limpeza, entradas) {
     assert.equal(port, porta);
     limpeza.httpProprio = { pid: process.pid, address, port };
     sinal.signal.throwIfAborted();
+    limpeza.chromiumLancamentoSolicitado = true;
     navegador = await chromium.launch({
       executablePath: wrapper,
       env: {
@@ -215,6 +185,7 @@ async function rodar(temporario, pasta, limpeza, entradas) {
       .split(' ');
     assert.equal(Number(pai), process.pid);
     assert.equal(Number(grupo), pid);
+    limpeza.pidChromiumComPosseConfirmada = pid;
 
     const medidas = [];
     for (const entrada of entradas) {
@@ -249,9 +220,12 @@ async function rodar(temporario, pasta, limpeza, entradas) {
           await navegador?.close();
         } finally {
           try {
-            await confirmarBaixa(arquivoPid, limpeza);
+            await confirmarBaixa(arquivoPid, limpeza).catch((erro) => {
+              limpeza.erroBaixaChromium = erro.message;
+              throw erro;
+            });
           } finally {
-            if (anterior === undefined) process.env.TMPDIR = undefined;
+            if (anterior === undefined) Reflect.deleteProperty(process.env, 'TMPDIR');
             else process.env.TMPDIR = anterior;
           }
         }
@@ -321,7 +295,9 @@ const limpeza = {
   temporario,
   vitesBaixados: [],
   portaLiberada: null,
+  chromiumLancamentoSolicitado: false,
   pidChromium: null,
+  pidChromiumComPosseConfirmada: null,
   grupoChromiumBaixado: null,
 };
 let pasta;
@@ -362,15 +338,7 @@ try {
   sinal.signal.throwIfAborted();
 } finally {
   try {
-    await rm(temporario, { recursive: true });
-    limpeza.temporarioRemovido = await stat(temporario).then(
-      () => false,
-      (erro) => {
-        if (erro.code !== 'ENOENT') throw erro;
-        return true;
-      },
-    );
-    assert.ok(limpeza.temporarioRemovido);
+    await finalizarTemporario(limpeza);
   } finally {
     if (pasta)
       await writeFile(join(pasta, 'limpeza.json'), `${JSON.stringify(limpeza, null, 2)}\n`);
