@@ -1,11 +1,5 @@
-import {
-  ArrowRight,
-  BellRing,
-  CalendarClock,
-  CalendarCog,
-  ChevronRight,
-  FolderHeart,
-} from 'lucide-react';
+import { nomeExibicao, rotuloExibicao } from './rotulo-exibicao.js';
+import { ArrowRight, CalendarClock, CalendarCog, ChevronRight, FolderHeart } from 'lucide-react';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import {
   type MeuCaso,
@@ -15,7 +9,8 @@ import {
 } from '../packages/contracts/src/meus-casos.js';
 import { exigeNovoAcesso, mensagemFalha } from './api.js';
 import { Botao } from './componentes/ui/botao.js';
-import { hashFicha, iniciais } from './ficha-paciente.js';
+import { hashFicha, identificarCaso, iniciais } from './ficha-paciente.js';
+import { acoesMotivo } from './acoes-motivo.js';
 import './estilos/meus-casos.css';
 
 /** J4a (FR-102): "Meus casos" do Case Manager. Os casos sob a sua responsabilidade vêm primeiro,
@@ -87,9 +82,12 @@ function Atencao({ caso, disponivel }: { caso: MeuCaso; disponivel: boolean }) {
   if (!disponivel || caso.motivos === undefined)
     return <small className="meus-casos-sem-dado">Regra de atenção indisponível</small>;
   if (!caso.motivos.length)
-    return <span className="meus-casos-em-dia">Sem pendência de atenção</span>;
+    return <span className="meus-casos-em-dia">Sem alertas de acompanhamento</span>;
   return (
-    <ul className="meus-casos-motivos" aria-label={`Motivos de atenção de ${caso.paciente_nome}`}>
+    <ul
+      className="meus-casos-motivos"
+      aria-label={`Motivos de atenção de ${nomeExibicao(caso.paciente_nome)}`}
+    >
       {caso.motivos.map(({ motivo, desde }) => (
         <li key={motivo}>
           <a
@@ -99,7 +97,8 @@ function Atencao({ caso, disponivel }: { caso: MeuCaso; disponivel: boolean }) {
           >
             <span>{rotulosMotivoMeuCaso[motivo]}</span>
             <small title={desde ? dataCivil(desde) : undefined}>{tempoDesde(desde)}</small>
-            <span className="sr-only"> — abrir no caso de {caso.paciente_nome}</span>
+            <span>{acoesMotivo[motivo]}</span>
+            <span className="sr-only"> — abrir no caso de {nomeExibicao(caso.paciente_nome)}</span>
           </a>
         </li>
       ))}
@@ -129,11 +128,12 @@ function Revisao({ caso, disponivel }: { caso: MeuCaso; disponivel: boolean }) {
       {gere ? (
         <a
           className="meus-casos-acao"
-          href={hashFicha(caso.paciente_id, 'plano')}
+          href={hashFicha(caso.paciente_id, 'preferencias')}
           data-paciente-id={caso.paciente_id}
         >
-          <CalendarCog size={15} aria-hidden="true" /> Combinar intervalo de revisão
-          <span className="sr-only"> de {caso.paciente_nome}</span>
+          <CalendarCog size={15} aria-hidden="true" />
+          {revisao ? 'Ajustar intervalo' : 'Combinar intervalo de revisão'}
+          <span className="sr-only"> de {nomeExibicao(caso.paciente_nome)}</span>
         </a>
       ) : null}
     </div>
@@ -147,7 +147,9 @@ function Agenda({ caso }: { caso: MeuCaso }) {
         <strong>Turno em andamento</strong>
         <small>
           desde {formatoHora.format(new Date(caso.turno_aberto.aberto_em))}
-          {caso.turno_aberto.profissional_nome ? ` · ${caso.turno_aberto.profissional_nome}` : ''}
+          {caso.turno_aberto.profissional_nome
+            ? ` · ${rotuloExibicao(caso.turno_aberto.profissional_nome)}`
+            : ''}
         </small>
       </span>
     );
@@ -157,7 +159,9 @@ function Agenda({ caso }: { caso: MeuCaso }) {
         <strong>{formatoTurno.format(new Date(caso.proximo_turno.inicio))}</strong>
         <small>
           Próximo turno
-          {caso.proximo_turno.profissional_nome ? ` · ${caso.proximo_turno.profissional_nome}` : ''}
+          {caso.proximo_turno.profissional_nome
+            ? ` · ${rotuloExibicao(caso.proximo_turno.profissional_nome)}`
+            : ''}
         </small>
       </span>
     );
@@ -165,6 +169,9 @@ function Agenda({ caso }: { caso: MeuCaso }) {
 }
 
 function Linha({ caso, dados }: { caso: MeuCaso; dados: MeusCasos }) {
+  const { nome, codigo } = identificarCaso(caso.paciente_nome);
+  const [preferencia, ...restante] = nome.split(' · ');
+  const completo = restante.join(' · ');
   return (
     <li className="meus-casos-linha" data-papel={caso.papel}>
       <a
@@ -173,11 +180,13 @@ function Linha({ caso, dados }: { caso: MeuCaso; dados: MeusCasos }) {
         data-paciente-id={caso.paciente_id}
       >
         <span className="francescato-avatar" aria-hidden="true">
-          {iniciais(caso.paciente_nome)}
+          {iniciais(completo && codigo ? `${completo} · ${codigo}` : caso.paciente_nome)}
         </span>
         <span>
           <span className="sr-only">Abrir ficha de </span>
-          <strong>{caso.paciente_nome}</strong>
+          <strong>{completo ? preferencia : nome}</strong>
+          {completo ? <small className="wrap-anywhere">{completo}</small> : null}
+          {codigo ? <small>{codigo}</small> : null}
           <small>{rotuloPapel[caso.papel]}</small>
         </span>
         <ChevronRight className="meus-casos-seta" size={16} aria-hidden="true" />
@@ -208,7 +217,10 @@ function Lista({
   rotulo: string;
 }) {
   return (
-    <div className="meus-casos-tabela">
+    <div
+      className="meus-casos-tabela"
+      data-atencao={casos.some((caso) => caso.motivos?.length) || undefined}
+    >
       <div className="meus-casos-cabecalho" aria-hidden="true">
         <span>Caso</span>
         <span>Atenção</span>
@@ -270,7 +282,13 @@ export function PainelMeusCasos({
   if (!sempreVisivel && !responsaveis.length) return null;
 
   const Titulo = nivelTitulo === 2 ? 'h2' : 'h3';
-  const emAtencao = responsaveis.filter((caso) => caso.motivos?.length).length;
+  const regraCompleta =
+    dados?.motivos_disponiveis && responsaveis.every((caso) => caso.motivos !== undefined);
+  const prioritarios = responsaveis.filter((caso) => caso.motivos?.length);
+  const demais = responsaveis.filter((caso) => !caso.motivos?.length);
+  const emAtencao = prioritarios.length;
+  const visiveis = emAtencao ? prioritarios : demais.slice(0, 3);
+  const outros = emAtencao ? demais : demais.slice(visiveis.length);
 
   return (
     <section
@@ -288,17 +306,22 @@ export function PainelMeusCasos({
             </span>
           ) : null}
         </Titulo>
-        <a className="francescato-link" href="#carteira">
-          Ver carteira <ArrowRight size={16} aria-hidden="true" />
-        </a>
-      </header>
-      {acaoGestao && responsaveis.length ? (
-        <div className="meus-casos-acoes">
-          {acaoGestao(
-            responsaveis.map((caso) => ({ id: caso.paciente_id, nome: caso.paciente_nome })),
-          )}
+        <div className="meus-casos-navegar">
+          {dados && acaoGestao && responsaveis.length ? (
+            <div className="meus-casos-acoes">
+              {acaoGestao(
+                responsaveis.map((caso) => ({
+                  id: caso.paciente_id,
+                  nome: nomeExibicao(caso.paciente_nome),
+                })),
+              )}
+            </div>
+          ) : null}
+          <a className="francescato-link" href="#carteira">
+            Ver carteira <ArrowRight size={16} aria-hidden="true" />
+          </a>
         </div>
-      ) : null}
+      </header>
       {leitura.estado === 'carregando' ? (
         <>
           <output className="sr-only">Carregando seus casos…</output>
@@ -321,24 +344,44 @@ export function PainelMeusCasos({
       ) : null}
       {dados ? (
         <>
-          <p className="francescato-escopo meus-casos-resumo">
-            {responsaveis.length ? (
+          {!responsaveis.length ? (
+            <p className="francescato-escopo">
+              Nenhum caso sob sua responsabilidade agora. Os casos chegam quando a coordenação
+              define você como responsável.
+            </p>
+          ) : !regraCompleta ? (
+            <p className="francescato-escopo">
+              A regra de atenção ainda não está disponível: a ordem não indica prioridade.
+            </p>
+          ) : emAtencao ? (
+            <p className="meus-casos-resumo">
+              {emAtencao === 1 ? '1 caso pede atenção' : `${emAtencao} casos pedem atenção`}
+            </p>
+          ) : null}
+          {responsaveis.length ? (
+            regraCompleta ? (
               <>
-                <BellRing size={15} aria-hidden="true" />
-                {!dados.motivos_disponiveis
-                  ? 'A regra de atenção ainda não está disponível: a ordem não indica prioridade.'
-                  : emAtencao
-                    ? `${emAtencao} de ${responsaveis.length} ${responsaveis.length === 1 ? 'caso pede' : 'casos pedem'} atenção. Os que pedem mais vêm primeiro.`
-                    : 'Nenhum caso sob sua responsabilidade pede atenção agora.'}
+                <Lista
+                  casos={visiveis}
+                  dados={dados}
+                  rotulo={emAtencao ? 'Casos que pedem atenção' : 'Casos sob sua responsabilidade'}
+                />
+                {outros.length ? (
+                  <details className="seu-dia-carteira">
+                    <summary>Outros casos sob sua responsabilidade ({outros.length})</summary>
+                    <Lista
+                      casos={outros}
+                      dados={dados}
+                      rotulo="Demais casos sob sua responsabilidade"
+                    />
+                  </details>
+                ) : null}
               </>
             ) : (
-              'Nenhum caso sob sua responsabilidade agora. Os casos chegam quando a coordenação define você como responsável.'
-            )}
-          </p>
-          {responsaveis.length ? (
-            <Lista casos={responsaveis} dados={dados} rotulo="Casos sob sua responsabilidade" />
+              <Lista casos={responsaveis} dados={dados} rotulo="Casos sob sua responsabilidade" />
+            )
           ) : null}
-          {dados.motivos_disponiveis && responsaveis.length ? (
+          {dados.motivos_disponiveis && emAtencao ? (
             <p className="francescato-escopo">{avisoRegraAtencao}</p>
           ) : null}
           {atuo.length ? (

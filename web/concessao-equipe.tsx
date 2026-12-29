@@ -83,7 +83,7 @@ function iniciais(email: string): string {
 const colunasEquipe = {
   pessoa: {
     titulo: 'Pessoa',
-    largura: 'w-[40%]',
+    largura: 'w-[37%]',
     celula: (item) => (
       <span className="administracao-pessoa">
         {/* Iniciais por CSS: decorativas, fora do texto e da leitura da célula. */}
@@ -98,12 +98,12 @@ const colunasEquipe = {
   },
   perfil: {
     titulo: 'Função',
-    largura: 'w-[18%]',
+    largura: 'w-[16%]',
     celula: (item) => traduzir(perfisEquipe, item.perfil, 'perfil'),
   },
   conta: {
     titulo: 'Conta',
-    largura: 'w-[20%]',
+    largura: 'w-[17%]',
     celula: (item) =>
       item.ativo === false ? (
         <MarcaEstado data-situacao="desativada" tom="contorno">
@@ -115,7 +115,7 @@ const colunasEquipe = {
   },
   estado: {
     titulo: 'Acesso',
-    largura: 'w-[22%]',
+    largura: 'w-[19%]',
     celula: (item) => (
       <MarcaEstado data-situacao={item.estado}>
         {traduzir(estadosEquipe, item.estado, 'estado')}
@@ -256,11 +256,14 @@ export function TelaConcessaoEquipe({ api }: { api: ClienteFFCM }) {
     if (itens.length) {
       const acaoFoto: ColunaTabela<ItemEquipe> = {
         titulo: 'Foto',
+        largura: 'w-[11%]',
         celula: (item) => {
           const usuario = item.usuario_id;
           return usuario ? (
             <Botao
               peso="discreto"
+              className="administracao-foto"
+              tamanho="linha"
               rotuloLeitura={`Gerenciar foto de ${item.email}`}
               aria-haspopup="dialog"
               aoAtivar={(evento) => {
@@ -271,7 +274,7 @@ export function TelaConcessaoEquipe({ api }: { api: ClienteFFCM }) {
                 });
               }}
             >
-              Gerenciar foto
+              Foto
             </Botao>
           ) : (
             '—'
@@ -331,7 +334,9 @@ export function TelaConcessaoEquipe({ api }: { api: ClienteFFCM }) {
       <header className="administracao-cabecalho">
         <div>
           <h2 id={idTitulo}>Equipe</h2>
-          <p>Veja quem tem uma conta. Para dar ou encerrar acesso a um caso, abra a ficha.</p>
+          <p>
+            Confira os convites e as fotos da equipe. Para alterar o acesso a um caso, abra a ficha.
+          </p>
         </div>
         {/* Convidar é página própria (fatia 7): o link só navega; quem concede é o servidor. */}
         <a href="#administracao/convidar-equipe" className={classesBotao({ peso: 'principal' })}>

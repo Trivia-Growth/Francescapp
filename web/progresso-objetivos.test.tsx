@@ -77,6 +77,10 @@ it('com nível escolhido, registra revisão e nível numa só chamada', async ()
 it('sem nível, a revisão segue pela rota da J9', async () => {
   const api = cliente();
   render(<RevisaoEProgresso api={api} pacienteId={paciente} />);
+  const atalho = await screen.findByRole('link', { name: 'Editar intervalo de revisão' });
+  expect(atalho.getAttribute('href')).toBe(`#paciente/${paciente}/preferencias`);
+  expect(screen.queryByRole('spinbutton', { name: 'Intervalo em dias' })).toBeNull();
+  expect(screen.getByText('Revisão vencida')).toBeTruthy();
   fireEvent.click(await screen.findByRole('button', { name: 'Registrar revisão' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Confirmar revisão' }));
   await screen.findByText('Revisão registrada.');
@@ -86,10 +90,20 @@ it('sem nível, a revisão segue pela rota da J9', async () => {
 
 it('a família lê a rota familiar e não vê observação nem autor', async () => {
   const familia = structuredClone(progresso);
+  const primeiro = familia.objetivos[0];
+  if (!primeiro) throw Error('Objetivo de teste ausente');
+  familia.objetivos.push({
+    ...primeiro,
+    publico: false,
+    descricao: 'Objetivo interno',
+  });
   // Defesa em profundidade: mesmo que a resposta trouxesse a observação, a tela não a mostra.
   const api = cliente({ consultarProgressoObjetivos: vi.fn(async () => familia) } as never);
   render(<ProgressoFamilia api={api} pacienteId={paciente} />);
+  expect(screen.getByText(/Consultando o progresso/)).toBeTruthy();
   await screen.findByText('Abaixo do esperado');
+  expect(screen.queryByText('Objetivo interno')).toBeNull();
+  expect(screen.getByText(/Última avaliação publicada/)).toBeTruthy();
   await waitFor(() =>
     expect(api.consultarProgressoObjetivos).toHaveBeenCalledWith(
       paciente,
@@ -99,4 +113,49 @@ it('a família lê a rota familiar e não vê observação nem autor', async () 
   );
   expect(screen.queryByText('Observação interna da equipe')).toBeNull();
   expect(screen.getByText('Aonde queremos chegar')).toBeTruthy();
+});
+
+it('permite escolher o 21º objetivo e limita a confirmação a 20 avaliações', async () => {
+  const item = progresso.objetivos[0];
+  if (!item) throw new Error('Objetivo de teste ausente');
+  const objetivos = Array.from({ length: 21 }, (_, i) => ({
+    ...item,
+    objetivo_id: `60000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`,
+    descricao: `Meta ${i + 1}`,
+    niveis: [],
+  }));
+  const api = cliente({ consultarProgressoObjetivos: vi.fn(async () => ({ objetivos })) });
+  const { container } = render(<RevisaoEProgresso api={api} pacienteId={paciente} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Registrar revisão' }));
+  await screen.findByText('Meta 21', { selector: 'legend' });
+  const opcoes = Array.from(
+    container.querySelectorAll<HTMLInputElement>('fieldset.progresso-escala input[value="1"]'),
+  );
+  expect(opcoes).toHaveLength(21);
+  for (const opcao of opcoes.slice(1)) fireEvent.click(opcao);
+  expect(opcoes[0]?.closest('fieldset')?.disabled).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Confirmar revisão' }));
+  await screen.findByText('Revisão registrada com 20 níveis de alcance.');
+  expect(api.registrarProgressoObjetivos).toHaveBeenCalledWith(
+    paciente,
+    {
+      versao: 3,
+      niveis: objetivos.slice(1).map((o) => ({ objetivo_id: o.objetivo_id, nivel: 1 })),
+    },
+    expect.any(AbortSignal),
+  );
+});
+
+it('distingue falta de avaliações de um resultado abaixo do esperado', async () => {
+  const api = cliente({
+    consultarProgressoObjetivos: vi.fn(async () => ({
+      objetivos: progresso.objetivos.map((o) => ({ ...o, niveis: [] })),
+    })),
+  });
+  render(<RevisaoEProgresso api={api} pacienteId={paciente} />);
+  await screen.findByText(
+    'A equipe ainda não avaliou o progresso dos objetivos nas revisões deste plano.',
+  );
+  expect(screen.queryByText('Abaixo do esperado')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Registrar revisão' })).toBeTruthy();
 });

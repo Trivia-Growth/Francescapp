@@ -1,3 +1,4 @@
+import { mesmaPerguntaOrientada } from '../../../packages/contracts/src/pergunta-anamnese.ts';
 import {
   lerRoteiroAnamnese,
   type SugestaoAnamnese,
@@ -82,6 +83,41 @@ export async function abrirAnamnese(
   return { versao: registro.versao, secoes: validarSecoesAnamnese(JSON.parse(conteudo)) };
 }
 
+function confirmarPerguntas(
+  secoes: readonly SecaoAnamnese[],
+  anterior: readonly SecaoAnamnese[],
+  roteiro: readonly SugestaoAnamnese[],
+): boolean {
+  for (const secao of anterior) {
+    const editada = secoes.find(({ id }) => id === secao.id);
+    for (const resposta of secao.respostas) {
+      if (!resposta.pergunta) continue;
+      const nova = editada?.respostas.find(({ campo }) => campo === resposta.campo);
+      if (!mesmaPerguntaOrientada(nova?.pergunta, resposta.pergunta)) return false;
+    }
+  }
+  return secoes.every((secao) => {
+    const original = anterior.find(({ id }) => id === secao.id);
+    return secao.respostas.every((resposta) => {
+      if (!resposta.pergunta) return true;
+      const registrada = original?.respostas.find(({ campo }) => campo === resposta.campo);
+      if (registrada?.pergunta) return true; // A definição foi comparada acima.
+      if (registrada && registrada.estado !== 'pendente') return false;
+      if (
+        (registrada || original?.camposEsperados.includes(resposta.campo)) &&
+        resposta.estado !== 'informado'
+      )
+        return false;
+      return roteiro.some(
+        (sugestao) =>
+          sugestao.secao === secao.id &&
+          sugestao.campo === resposta.campo &&
+          mesmaPerguntaOrientada(sugestao.pergunta, resposta.pergunta),
+      );
+    });
+  });
+}
+
 function confirmarOrigens(
   editada: SecaoAnamnese,
   anterior: SecaoAnamnese | undefined,
@@ -94,13 +130,14 @@ function confirmarOrigens(
       const original = respostas.get(resposta.campo);
       const jaExistia = original || anterior?.camposEsperados.includes(resposta.campo);
       const novaSugestao =
-        solicitada &&
         !jaExistia &&
+        (resposta.pergunta || solicitada) &&
         roteiro.some(
           (pergunta) =>
             pergunta.sugestao_etaria &&
             pergunta.secao === editada.id &&
-            pergunta.campo === resposta.campo,
+            pergunta.campo === resposta.campo &&
+            mesmaPerguntaOrientada(pergunta.pergunta, resposta.pergunta),
         );
       const origemRoteiro =
         original?.sugestao_etaria || novaSugestao ? { sugestao_etaria: true as const } : {};
@@ -304,8 +341,11 @@ export async function operarAnamneseNativa(
         const pedeOrigem = secoes.some((secao) =>
           secao.respostas.some((resposta) => resposta.sugestao_etaria),
         );
+        const pedePergunta = secoes.some((secao) =>
+          secao.respostas.some((resposta) => resposta.pergunta),
+        );
         const anterior =
-          comando.versao_esperada > 0 || pedeOrigem
+          comando.versao_esperada > 0 || pedeOrigem || pedePergunta
             ? await executarOperacao(
                 { request_id: crypto.randomUUID(), paciente_id: pacienteId },
                 'api.ler_anamnese',
@@ -320,9 +360,27 @@ export async function operarAnamneseNativa(
           const versao = anterior?.dados
             ? await abrirAnamnese(pacienteId, anterior.dados, portas.cifra)
             : null;
-          const faixa = pedeOrigem ? await faixaDaLeitura(anterior?.nascimento_cifrado) : null;
+          const originais = versao?.secoes ?? [];
+          const temNovaPergunta =
+            pedePergunta &&
+            secoes.some((secao) =>
+              secao.respostas.some(
+                (resposta) =>
+                  resposta.pergunta &&
+                  !originais
+                    .find(({ id }) => id === secao.id)
+                    ?.respostas.some(({ campo, pergunta }) => campo === resposta.campo && pergunta),
+              ),
+            );
+          const faixa =
+            pedeOrigem || temNovaPergunta
+              ? await faixaDaLeitura(anterior?.nascimento_cifrado)
+              : null;
           const roteiro =
-            faixa && portas.lerRoteiro ? lerRoteiroAnamnese(await portas.lerRoteiro(), faixa) : [];
+            ((pedeOrigem && faixa) || temNovaPergunta) && portas.lerRoteiro
+              ? lerRoteiroAnamnese(await portas.lerRoteiro(), faixa)
+              : [];
+          if (!confirmarPerguntas(secoes, originais, roteiro)) return erro('entrada_invalida');
           secoes = secoes.map((secao) =>
             confirmarOrigens(
               secao,

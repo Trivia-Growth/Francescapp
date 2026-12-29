@@ -259,7 +259,7 @@ test('Acesso da família exige motivo e envia o encerramento do item visível', 
   const item = painel.getByRole('listitem').filter({ hasText: 'Helena Fictícia' });
   const encerrado = painel.getByRole('listitem').filter({ hasText: '20/10/2026' });
   await expect(encerrado.locator('[data-tom]')).toHaveText('Acesso encerrado');
-  await expect(encerrado).toContainText('Acesso dado em 03/10/2026; encerrado em 20/10/2026.');
+  await expect(encerrado.getByText('De 03/10/2026 a 20/10/2026', { exact: true })).toBeVisible();
   await expect(encerrado.getByRole('button')).toHaveCount(0);
   await expect(
     item.getByRole('button', { name: 'Encerrar acesso de Helena Fictícia' }),
@@ -309,7 +309,7 @@ test('Revogação de vínculo aparece num cartão do Sistema a 320 px', async ({
     .click();
   const motivo = page.getByRole('textbox', { name: /Motivo da revogação/ });
   const cartao = page.locator('section').filter({ has: motivo }).last();
-  await expect(cartao).toHaveCSS('background-color', 'rgb(253, 251, 247)');
+  await expect(cartao).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   await expect(cartao.getByRole('heading', { name: 'Revogar acesso' })).toBeVisible();
   await conferirPainel(page, 'Revogação de vínculo');
 });

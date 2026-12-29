@@ -32,6 +32,18 @@ export const atalhosCaso = {
 
 export type AtalhoCaso = keyof typeof atalhosCaso;
 export const ROTA_PENDENCIAS = '#carteira/pendencias';
+export const ROTA_REVISOES = '#carteira/revisoes';
+export type RotaAcompanhamento = typeof ROTA_PENDENCIAS | typeof ROTA_REVISOES;
+
+export function rotaAcompanhamento(hash: string): RotaAcompanhamento | undefined {
+  return hash === ROTA_PENDENCIAS || hash === ROTA_REVISOES ? hash : undefined;
+}
+
+export function filtroAcompanhamento(rota: RotaAcompanhamento) {
+  return rota === ROTA_PENDENCIAS
+    ? ({ pendencia: 'abertas' } as const)
+    : ({ revisao: 'vencida' } as const);
+}
 
 export function rotaSeletor(atalho: AtalhoCaso): `#carteira/${AtalhoCaso}` {
   return `#carteira/${atalho}`;

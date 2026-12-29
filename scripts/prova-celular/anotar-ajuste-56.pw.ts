@@ -22,7 +22,12 @@ const editor = (page: Page) =>
   dialogo(page).getByRole('textbox', { name: 'O que precisa de ajuste?' });
 const salvar = (page: Page) => dialogo(page).getByRole('button', { name: 'Salvar anotação' });
 
-async function preparar(page: Page, baseURL: string | undefined, hora: string) {
+async function preparar(
+  page: Page,
+  baseURL: string | undefined,
+  hora: string,
+  administrador = false,
+) {
   if (!baseURL) throw new Error('Servidor local necessário.');
   await page.clock.install({ time: new Date(hora) });
   await page.addInitScript((sid) => {
@@ -31,11 +36,13 @@ async function preparar(page: Page, baseURL: string | undefined, hora: string) {
     sessionStorage.setItem('fluxo-tecnico', 'A'.repeat(22));
     sessionStorage.setItem('sessao-tecnica', sid);
   }, sessaoAdministrador.session_id);
-  const inicial = {
-    ...sessaoAdministrador,
-    usuario: { ...sessaoAdministrador.usuario, perfil: 'profissional' },
-    capacidades: [],
-  };
+  const inicial = administrador
+    ? sessaoAdministrador
+    : {
+        ...sessaoAdministrador,
+        usuario: { ...sessaoAdministrador.usuario, perfil: 'profissional' },
+        capacidades: [],
+      };
   const outra = {
     ...inicial,
     usuario: { ...inicial.usuario, id: id(98, 2) },
@@ -44,11 +51,40 @@ async function preparar(page: Page, baseURL: string | undefined, hora: string) {
   let sessao = inicial;
   let espera: Promise<void> | undefined;
   const pedidos: string[] = [];
+  const envios: { id: string; texto: string; tela: string }[] = [];
+  let falhar = false;
   await page.route('**/*', async (rota) => {
     const { origin, pathname } = new URL(rota.request().url());
     if (origin !== baseURL) return rota.abort();
     if (!pathname.startsWith('/api/')) return rota.continue();
     pedidos.push(pathname);
+    if (pathname === '/api/perfil/anotacoes-ajustes') {
+      if (rota.request().method() === 'GET')
+        return rota.fulfill({
+          json: envelope({
+            itens: [
+              {
+                id: id(94, 1),
+                ordem: 1,
+                autor: 'profissional · 00000001',
+                data: '2026-12-29T12:00:00Z',
+                tela: 'Agenda',
+                texto: 'Ampliar a coluna de horário.',
+              },
+            ],
+            proxima: null,
+          }),
+        });
+      const dados = rota.request().postDataJSON();
+      expect(JSON.stringify(dados)).not.toContain(caso);
+      expect(Object.keys(dados).sort()).toEqual(['id', 'tela', 'texto']);
+      envios.push(dados);
+      if (falhar) {
+        falhar = false;
+        return rota.fulfill({ status: 503, json: { codigo: 'servico_indisponivel' } });
+      }
+      return rota.fulfill({ json: envelope({ id: dados.id }) });
+    }
     if (pathname === '/api/sessao') {
       await espera;
       return rota.fulfill({ json: envelope(sessao) });
@@ -104,6 +140,10 @@ async function preparar(page: Page, baseURL: string | undefined, hora: string) {
   });
   return {
     pedidos,
+    envios,
+    falharEnvio() {
+      falhar = true;
+    },
     trocarConta() {
       sessao = outra;
     },
@@ -157,20 +197,33 @@ test('1440 · adere pelo teclado, registra Anamnese e Saúde e exporta após rec
   await page.getByRole('button', { name: rotuloAtivar }).press('Enter');
   await page.keyboard.press('Escape');
   await acao(page).press('Enter');
+  await editor(page).fill('Nota privada da coleta anterior.');
+  await salvar(page).press('Enter');
+  await expect(page.getByText('Anotação salva neste navegador.')).toBeVisible();
+  expect(pedidos).not.toContain('/api/perfil/anotacoes-ajustes');
+  await page.clock.setSystemTime(new Date('2026-12-29T12:00:00Z'));
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await acao(page).press('Enter');
   await expect(editor(page)).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(acao(page)).toBeFocused();
 
   await acao(page).press('Enter');
-  await expect(dialogo(page).getByText('Anamnese', { exact: true })).toBeVisible();
-  await expect(dialogo(page).getByText(/14\/12\/2026, 09:00 \(Brasília\)/)).toBeVisible();
+  await expect(
+    dialogo(page).getByRole('paragraph').filter({ hasText: 'Anamnese · 29/12/2026' }),
+  ).toBeVisible();
+  await expect(dialogo(page).getByText(/29\/12\/2026, 09:00 \(Brasília\)/)).toBeVisible();
   await expect(dialogo(page).getByText(/Não inclua nomes nem dados de pacientes/)).toBeVisible();
+  await expect(dialogo(page).getByText(/você envia o texto/)).toBeVisible();
   await editor(page).fill('Rever espaçamento das perguntas.');
   await page.screenshot({ path: prova.outputPath('anotar-ajuste-1440.png') });
   const pedidosAntesDaNota = pedidos.length;
   await salvar(page).press('Enter');
   await expect(page.getByText('Anotação salva neste navegador.')).toBeVisible();
-  expect(pedidos.length).toBe(pedidosAntesDaNota);
+  await expect(
+    page.locator('.anotar-flutuante').getByText('Enviada à Administração.'),
+  ).toBeVisible();
+  expect(pedidos.slice(pedidosAntesDaNota)).toEqual(['/api/perfil/anotacoes-ajustes']);
 
   await page.evaluate((hash) => {
     window.location.hash = hash;
@@ -180,13 +233,18 @@ test('1440 · adere pelo teclado, registra Anamnese e Saúde e exporta após rec
   await expect(dialogo(page).getByText('Saúde', { exact: true })).toBeVisible();
   await editor(page).fill('Rever largura dos campos.');
   await salvar(page).click();
-
+  await expect(
+    page.locator('.anotar-flutuante').getByText('Enviada à Administração.'),
+  ).toBeVisible();
   await page.reload();
   await expect(acao(page)).toBeVisible();
   await page.getByLabel('Conta', { exact: true }).click();
   const texto = await exportar(page);
   expect(texto).toContain('Anamnese\n14/12/2026');
-  expect(texto).toContain('Saúde\n14/12/2026');
+  expect(texto).toContain('Nota privada da coleta anterior.');
+  expect(texto).toContain('Anamnese\n29/12/2026');
+  expect(texto).toContain('Saúde\n29/12/2026');
+  expect(pedidos.filter((caminho) => caminho === '/api/perfil/anotacoes-ajustes')).toHaveLength(2);
   expect(texto).toContain('Rever espaçamento das perguntas.');
   expect(texto).toContain('Rever largura dos campos.');
   expect(texto).not.toMatch(/#paciente|\/api\//);
@@ -243,7 +301,7 @@ test.describe('toque', () => {
     await salvar(page).tap();
     await expect(page.getByText('Anotação salva neste navegador.')).toBeVisible();
 
-    await page.clock.setSystemTime(new Date('2026-12-21T02:59:58.500Z'));
+    await page.clock.pauseAt(new Date('2026-12-21T02:59:58.500Z'));
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
     await acao(page).tap();
     await editor(page).fill('Rascunho antes do limite.');
@@ -315,7 +373,7 @@ test('1440 · exporta antes de sair e ainda protege o rascunho da Ficha', async 
   await salvar(page).press('Enter');
   await expect(page.getByText('Anotação salva neste navegador.')).toBeVisible();
 
-  await painel.locator('form details summary').first().click();
+  await painel.getByRole('button', { name: 'Editar esta seção · Rotina', exact: true }).click();
   const resposta = painel.getByRole('textbox', { name: 'Resposta' });
   await resposta.fill('Rascunho fictício que ficou na ficha.');
   await conta.press('Enter');
@@ -414,4 +472,42 @@ test('sessão pendente remove o editor e nova conta não herda ativação nem no
   await expect(page.locator('#login-feedback')).toHaveText('Sessão encerrada.');
   await expect(confirmarSaida(page)).toHaveCount(0);
   expect(api.pedidos.filter((caminho) => caminho === caminhoSaida)).toHaveLength(1);
+});
+
+test('recupera uma confirmação perdida com o mesmo identificador e restringe a consulta à Administração', async ({
+  page,
+  baseURL,
+}) => {
+  const api = await preparar(page, baseURL, '2026-12-29T12:00:00Z');
+  await page.goto(ajuda);
+  await acao(page).click();
+  await editor(page).fill('Alterar o tamanho do título.');
+  api.falharEnvio();
+  await salvar(page).click();
+  await expect(
+    page.locator('.anotar-flutuante').getByText(/Envio à Administração não confirmado/),
+  ).toBeVisible();
+  await page.reload();
+  await page.getByLabel('Conta', { exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Anotações da apresentação' })).toHaveCount(0);
+  const repetir = page.getByRole('button', { name: 'Reenviar anotações pendentes (1)' });
+  await repetir.click();
+  await expect(page.getByText('Envio à Administração confirmado.')).toBeVisible();
+  await expect(repetir).toHaveCount(0);
+  expect(api.envios).toHaveLength(2);
+  expect(api.envios[1]).toEqual(api.envios[0]);
+});
+
+test('a Administração consulta uma nota recebida sem depender da exportação local', async ({
+  page,
+  baseURL,
+}) => {
+  await preparar(page, baseURL, '2026-12-29T12:00:00Z', true);
+  await page.goto(ajuda);
+  await page.getByLabel('Conta', { exact: true }).click();
+  await page.getByRole('button', { name: 'Anotações da apresentação' }).click();
+  const janela = page.getByRole('dialog', { name: 'Anotações da apresentação' });
+  await expect(janela.getByText('Ampliar a coluna de horário.')).toBeVisible();
+  await expect(janela.getByText('Agenda', { exact: true })).toBeVisible();
+  await expect(janela.getByText(/29\/12\/2026, 09:00 · profissional · 00000001/)).toBeVisible();
 });

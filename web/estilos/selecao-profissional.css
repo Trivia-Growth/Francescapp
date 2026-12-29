@@ -1,0 +1,157 @@
+.equipe-acessos-caso {
+  container: equipe-acesso / inline-size;
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--espaco-4);
+  overflow-wrap: anywhere;
+}
+
+.equipe-vinculos-caso,
+.equipe-conceder-caso,
+.equipe-acesso-profissional {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: var(--espaco-2);
+}
+
+.equipe-acessos-caso p[role="status"]:empty {
+  position: absolute;
+}
+
+.equipe-acesso-paginacao:not(:has(button:not([hidden]))) {
+  display: none;
+}
+
+.equipe-lista-caso,
+.equipe-acesso-profissional,
+.equipe-conceder-caso > label {
+  width: 100%;
+}
+
+.equipe-acessos-caso .equipe-conceder-caso,
+.equipe-lista-caso ul > li {
+  border: 1px solid var(--color-sistema-divisor);
+  border-radius: var(--radius-card);
+  background: var(--color-sistema-superficie);
+  box-shadow: none;
+}
+
+.equipe-conceder-caso {
+  gap: var(--espaco-3);
+  padding: var(--espaco-4);
+}
+
+.equipe-acesso-paginacao {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-2);
+}
+
+.equipe-vinculos-caso .equipe-acesso-pendente {
+  margin: 0;
+  padding: var(--espaco-3);
+  border-inline-start: 3px solid var(--color-sistema-contorno);
+  color: var(--color-sistema-texto);
+  font-size: var(--texto-1);
+}
+
+/* A lista conserva a ordem das colunas e os controles de cada vínculo. */
+.equipe-lista-caso ul {
+  display: grid;
+  gap: var(--espaco-2);
+}
+
+.equipe-lista-caso > div > [aria-hidden="true"]:not([hidden]),
+.equipe-lista-caso ul > li > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 7rem 4rem minmax(10rem, 13rem);
+  align-items: center;
+  gap: var(--espaco-2);
+  padding: var(--espaco-2) var(--espaco-3);
+}
+
+.equipe-lista-caso > div > [aria-hidden="true"] {
+  border: 0;
+}
+
+.equipe-lista-caso ul > li > div > span:first-child {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.equipe-lista-caso ul > li button {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+@container equipe-acesso (max-width: 40rem) {
+  .equipe-lista-caso > div > [aria-hidden="true"]:not([hidden]) {
+    display: none;
+  }
+
+  .equipe-lista-caso ul > li > div {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: var(--espaco-3);
+  }
+
+  .equipe-lista-caso ul > li > div > span:nth-child(3) {
+    display: block;
+    grid-column: 1 / -1;
+    white-space: normal;
+  }
+
+  .equipe-lista-caso ul > li > div > span:nth-child(3)::before {
+    content: "Versão ";
+  }
+
+  .equipe-lista-caso ul > li > div > span:last-child:not(:empty) {
+    grid-column: 1 / -1;
+  }
+
+  .equipe-conceder-caso {
+    padding: var(--espaco-3);
+  }
+}
+
+.pessoas-caso {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: var(--espaco-2);
+}
+
+.pessoas-caso a {
+  display: grid;
+  align-content: start;
+  gap: var(--espaco-1);
+  padding: var(--espaco-3) var(--espaco-4);
+  border: 1px solid var(--color-sistema-divisor);
+  border-radius: var(--radius-card);
+  background: var(--color-sistema-superficie);
+  color: var(--color-sistema-acao);
+  text-decoration: none;
+}
+
+.pessoas-caso a:is(:hover, :focus-visible) {
+  background: var(--color-sistema-hoje);
+  border-color: var(--color-sistema-acao);
+}
+
+.pessoas-caso strong {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--espaco-2);
+}
+
+.pessoas-caso span {
+  color: var(--color-sistema-texto-secundario);
+  font-size: var(--texto-1);
+}
+
+.pessoas-caso svg {
+  flex-shrink: 0;
+}

@@ -13,7 +13,7 @@ type Identidade = { usuario_id: string; session_id: string };
 type Nome = keyof typeof diarioHttp;
 
 export type ServicoDiario = {
-  consultar(paciente: string): Promise<RegistroDiario[]>;
+  consultar(paciente: string, sinal?: AbortSignal): Promise<RegistroDiario[]>;
   salvar(
     paciente: string,
     entrada: SalvarRegistroDiario,
@@ -26,7 +26,13 @@ export type ServicoDiario = {
 export function criarServicoDiarioHttp(identidadeAtual: () => Identidade | null): ServicoDiario {
   const identidade = identidadeAtual();
   if (!identidade) throw new FalhaApi('nao_autenticado', 401);
-  const enviar = async (nome: Nome, entrada: unknown, paciente: string, chave?: string) => {
+  const enviar = async (
+    nome: Nome,
+    entrada: unknown,
+    paciente: string,
+    chave?: string,
+    sinal?: AbortSignal,
+  ) => {
     const rota = diarioHttp[nome];
     const corpo = rota.entrada.parse(entrada);
     const atual = identidadeAtual();
@@ -69,6 +75,7 @@ export function criarServicoDiarioHttp(identidadeAtual: () => Identidade | null)
     if (chave) headers.set('x-chave-idempotencia', uuidSchema.parse(chave));
     if (rota.metodo !== 'GET') headers.set('Content-Type', 'application/json');
     let resposta: Response;
+    const prazo = AbortSignal.timeout(20_000);
     try {
       resposta = await buscarProtegido(caminho, {
         method: rota.metodo,
@@ -78,7 +85,7 @@ export function criarServicoDiarioHttp(identidadeAtual: () => Identidade | null)
         cache: 'no-store',
         redirect: 'error',
         referrerPolicy: 'no-referrer',
-        signal: AbortSignal.timeout(20_000),
+        signal: sinal ? AbortSignal.any([sinal, prazo]) : prazo,
       });
       if (rota.metodo !== 'GET' && resposta.status === 202) throw new Error();
       if (!resposta.headers.get('content-type')?.includes('application/json')) throw new Error();
@@ -106,7 +113,8 @@ export function criarServicoDiarioHttp(identidadeAtual: () => Identidade | null)
     }
   };
   return {
-    consultar: async (paciente) => (await enviar('consultar', {}, paciente)) as RegistroDiario[],
+    consultar: async (paciente, sinal) =>
+      (await enviar('consultar', {}, paciente, undefined, sinal)) as RegistroDiario[],
     salvar: async (paciente, entrada, chaveIdempotencia = crypto.randomUUID()) =>
       (await enviar('salvar', entrada, paciente, chaveIdempotencia)) as RegistroDiario,
   };

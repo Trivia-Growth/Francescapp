@@ -5,13 +5,12 @@ import {
   type FiltrosCompromissosCaso,
   rotuloTipoCompromisso,
 } from '../packages/contracts/src/compromisso-caso.js';
-import type { PortasContato } from './contato-coordenacao.js';
 import {
   HojeProfissional,
   type EncerrarTurnoDoHoje,
   type PropsHojeProfissional,
 } from './hoje-profissional.js';
-import { RegistroRapido } from './registro-rapido.js';
+import { type AbrirContatoRapido, RegistroRapido } from './registro-rapido.js';
 import { criarServicoDiarioHttp } from './servico-diario-http.js';
 import { criarServicoTranscricaoHttp } from './servico-transcricao-http.js';
 import type { PaginaCarteira } from './home-profissional.js';
@@ -29,9 +28,10 @@ export type PropsHoje = Pick<
   | 'minhasTarefas'
   | 'lembretesDeRevisao'
 > & {
-  contato?: PortasContato;
+  abrirContato?: AbrirContatoRapido;
   identidadeAtual(): { usuario_id: string; session_id: string } | null;
   listarCasos(cursor: string | undefined, sinal: AbortSignal): Promise<PaginaCarteira>;
+  lerCasoDoTurno(id: string, sinal: AbortSignal): Promise<Pessoa | undefined>;
   aoAbrir(
     pessoa: Pessoa,
     destino: 'meu-turno' | 'registrar-evolucao' | EncerrarTurnoDoHoje,
@@ -72,15 +72,17 @@ function useCompromissosDaSemana(ler: PropsHoje['lerCompromissos']) {
 export function TelaHoje({
   identidadeAtual,
   listarCasos,
+  lerCasoDoTurno,
   aoAbrir,
   aoRegistrar,
-  contato,
+  abrirContato,
   lerCompromissos,
   ...props
 }: PropsHoje) {
   const compromissos = useCompromissosDaSemana(lerCompromissos);
   return (
     <HojeProfissional
+      key={props.usuarioId}
       {...props}
       compromissos={props.compromissos ?? compromissos}
       aoTurno={(item, acao) =>
@@ -93,8 +95,9 @@ export function TelaHoje({
       registro={(controle) => (
         <RegistroRapido
           {...controle}
-          {...(contato ? { contato } : {})}
+          {...(abrirContato ? { abrirContato } : {})}
           listarCasos={listarCasos}
+          lerCasoDoTurno={lerCasoDoTurno}
           acessoPerdido={props.acessoPerdido}
           aoCompleto={(pessoa) => aoAbrir(pessoa, 'registrar-evolucao')}
           criarTranscricao={() => criarServicoTranscricaoHttp(identidadeAtual, 25_000)}

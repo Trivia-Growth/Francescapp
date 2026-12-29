@@ -156,7 +156,12 @@ it('exige campos vigentes e avulsos, preservando pendência etária da versão a
             id: 'Funcionalidade',
             camposEsperados: ['Trabalho', 'Escola', 'Outra pergunta'],
             respostas: [
-              { campo: 'Trabalho', estado: 'pendente', sugestao_etaria: true },
+              {
+                campo: 'Trabalho',
+                estado: 'pendente',
+                sugestao_etaria: true,
+                pergunta: { versao: 1, tipo: 'unica', opcoes: ['Em casa', 'Fora'] },
+              },
               { campo: 'Escola', estado: 'desconhecido', fonte: 'Equipe', data: '2026-01-01' },
               avulso
                 ? {

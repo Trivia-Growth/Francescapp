@@ -54,9 +54,26 @@ test('entrada geral a 390 px abre o índice compacto na área padrão, com URL e
   await abrir(page, '#administracao');
   await expect(page).toHaveURL(/#administracao\/configuracao$/);
   const indice = page.getByRole('navigation', { name: 'Áreas da administração' });
-  await expect(indice.locator('summary')).toHaveText('SistemaConfiguração');
+  await expect(indice.locator('summary')).toHaveText(
+    'Regras de funcionamentoConfiguração do sistema',
+  );
   await expect(indice.getByRole('link', { name: 'Financeiro', exact: true })).toBeVisible();
-  await expect(indice.getByRole('link', { name: 'Equipe', exact: true })).toBeVisible();
+  await expect(indice.locator('a[href="#administracao/equipe"]')).toHaveCount(0);
+  await indice.getByRole('link', { name: 'Contas e permissões', exact: true }).click();
+  await expect(page).toHaveURL(/#administracao\/acessos$/);
+  const central = page.getByRole('navigation', { name: 'Pessoas e acessos', exact: true });
+  for (const [nome, destino] of [
+    ['Equipe', 'equipe'],
+    ['Financeiro', 'financeiro-concessao'],
+    ['Plano de crise', 'plano-de-crise'],
+    ['Pessoas e contas', 'acessos'],
+  ] as const) {
+    const link = central.getByRole('link', { name: new RegExp(`^${nome}`) });
+    await expect(link).toHaveAttribute('href', `#administracao/${destino}`);
+    await link.click();
+    await expect(page).toHaveURL(`${origem}/#administracao/${destino}`);
+    await expect(link).toHaveAttribute('aria-current', 'page');
+  }
 });
 
 for (const largura of [320, 390, 768, 1024, 1440]) {
@@ -76,6 +93,9 @@ for (const largura of [320, 390, 768, 1024, 1440]) {
     await expect(page).toHaveURL(/#administracao\/auditoria$/);
     await expect(page.getByRole('heading', { name: 'Histórico de ações' })).toBeFocused();
     await expect(indice.locator('summary')).toHaveText('Registros e privacidadeHistórico de ações');
+    await expect(
+      page.getByRole('navigation', { name: 'Pessoas e acessos', exact: true }),
+    ).toHaveCount(0);
   });
 }
 
@@ -112,6 +132,11 @@ test('a 1440 px o índice fica aberto ao lado, com a área atual marcada', async
   const indice = page.getByRole('navigation', { name: 'Áreas da administração' });
   await expect(indice.locator('summary')).toBeHidden();
   await expect(indice.locator('a[aria-current="location"]')).toHaveAttribute(
+    'href',
+    '#administracao/acessos',
+  );
+  const central = page.getByRole('navigation', { name: 'Pessoas e acessos', exact: true });
+  await expect(central.locator('a[aria-current="location"]')).toHaveAttribute(
     'href',
     '#administracao/equipe',
   );

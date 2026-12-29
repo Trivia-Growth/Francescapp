@@ -1,0 +1,50 @@
+.marcos-familia {
+  display: grid;
+  min-width: 0;
+  gap: var(--espaco-2);
+  overflow-wrap: anywhere;
+}
+
+.marcos-familia :is(p, dl, dd) {
+  margin: 0;
+}
+
+.marcos-familia dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: var(--espaco-2);
+}
+
+.marcos-familia dl > div {
+  min-width: 0;
+  padding: var(--espaco-3);
+  border: 1px solid var(--color-sistema-divisor);
+  border-radius: 0.65rem;
+  background: var(--color-sistema-fundo);
+}
+
+.marcos-familia dt {
+  color: var(--color-sistema-texto-secundario);
+  font-size: 0.875rem;
+}
+
+.marcos-familia dd {
+  font-weight: 600;
+  white-space: pre-wrap;
+}
+
+@media print {
+  .meta-familia,
+  .marcos-familia dl > div {
+    break-inside: avoid;
+  }
+
+  .marcos-familia dl {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .marcos-familia :is(dt, dd, p),
+  .meta-familia span {
+    color: black;
+  }
+}

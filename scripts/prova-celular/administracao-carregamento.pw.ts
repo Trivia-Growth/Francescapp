@@ -36,7 +36,7 @@ test('descarta o painel anterior quando o módulo resolve depois da navegação'
   try {
     await modulo;
     await page
-      .locator('#administracao-abas')
+      .locator('#patients-sidebar')
       .getByRole('link', { name: 'Equipe', exact: true })
       .click();
     await expect(
@@ -196,7 +196,7 @@ test('resposta atrasada do Financeiro não pinta a área para onde a pessoa foi'
   await expect(painel.getByRole('status').first()).toContainText('Consultando valores');
   expect(valoresPedidos).toBe(1);
   await page
-    .locator('#administracao-abas')
+    .locator('#patients-sidebar')
     .getByRole('link', { name: 'Equipe', exact: true })
     .click();
   await expect(painel).toContainText('Convidar alguém');

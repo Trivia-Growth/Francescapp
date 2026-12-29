@@ -5,6 +5,7 @@ import type { SecaoAnamnese } from '../../../packages/contracts/src/anamnese.ts'
 import {
   caminhoIncorporacaoRelatoPortal,
   caminhoRelatosPortalCm,
+  definicaoAtualRelatoPortal,
   type OriginalRelatoPortal,
   secaoRelatoPortal,
 } from '../../../packages/contracts/src/cadastro-relato-portal.ts';
@@ -53,6 +54,36 @@ describe('incorporação do relato à Anamnese (2B)', () => {
             valor: '[TESTE] Relato fictício.\nCom duas linhas.',
             fonte: 'Portal da família',
             data: '2026-12-14',
+            origem_portal: { relato_id: relatoId, versao: 1 },
+          },
+        ],
+      },
+    ]);
+  });
+
+  it('incorpora os rótulos históricos e a observação intacta em uma entrada com proveniência', () => {
+    const original = {
+      ...relato(),
+      orientacao: {
+        definicao: {
+          ...definicaoAtualRelatoPortal,
+          versao: 7,
+          apoio: { pergunta: '[TESTE] Pergunta histórica', opcoes: ['[TESTE] Rótulo histórico'] },
+        },
+        escolhas: { apoio: 0, momentos: [0, 2] },
+      },
+    };
+    expect(prepararIncorporacaoPortal({ secoes: [outraSecao] }, original)).toMatchObject([
+      outraSecao,
+      {
+        id: secaoRelatoPortal,
+        respostas: [
+          {
+            valor: [
+              '[TESTE] Pergunta histórica\n[TESTE] Rótulo histórico',
+              'Em que momentos a ajuda costuma ser útil?\nao organizar os passos\nem deslocamentos',
+              `O que costuma ajudar?\n${original.texto}`,
+            ].join('\n\n'),
             origem_portal: { relato_id: relatoId, versao: 1 },
           },
         ],

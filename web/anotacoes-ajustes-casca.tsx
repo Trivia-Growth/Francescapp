@@ -1,3 +1,6 @@
+import { AnotacoesAdministracao } from './anotacoes-ajustes-admin.js';
+import { enviarAnotacao } from './servico-anotacoes-ajustes.js';
+import { createPortal } from 'react-dom';
 import { NotebookPen } from 'lucide-react';
 import {
   type MouseEvent,
@@ -11,6 +14,7 @@ import {
   abrirAnotacoes,
   assinarJanelaAnotacoes,
   faseAnotacoes,
+  inicioCompartilhamento,
   formatarDataAnotacao,
   limiteTextoAnotacao,
   prefixoAnotacoes,
@@ -29,6 +33,9 @@ export function useAnotacoesAjustes(
   conta: string | undefined,
   tela: ReturnType<typeof telaAnotacao>,
   aoSair: () => void,
+  contextoDaTela: string,
+  sessao: string | undefined,
+  administrador: boolean,
 ) {
   const fase = useSyncExternalStore(assinarJanelaAnotacoes, faseAtual);
   const [, atualizar] = useState(0);
@@ -40,6 +47,19 @@ export function useAnotacoesAjustes(
   const [avisoSaida, definirAvisoSaida] = useState('');
   const [salva, definirSalva] = useState(false);
   const campo = useRef<HTMLTextAreaElement>(null);
+  const enviando = useRef<AbortController | null>(null);
+  const [ocupado, definirOcupado] = useState(false);
+  const [avisoEnvio, definirAvisoEnvio] = useState('');
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: O envio pertence à sessão confirmada.
+  useLayoutEffect(() => {
+    definirOcupado(false);
+    definirAvisoEnvio('');
+    return () => {
+      enviando.current?.abort();
+      enviando.current = null;
+    };
+  }, [conta, sessao]);
 
   const fechar = useCallback(() => {
     definirAbertaEm(null);
@@ -54,7 +74,7 @@ export function useAnotacoesAjustes(
     definirContaQuePediuSaida(null);
     definirAvisoSaida('');
     definirSalva(false);
-  }, [conta, tela, fechar]);
+  }, [conta, tela, contextoDaTela, fechar]);
 
   useLayoutEffect(() => {
     if (!conta) return;
@@ -68,9 +88,16 @@ export function useAnotacoesAjustes(
 
   let ativa = false;
   let temNotas = false;
+  let pendentes = 0;
+  let notas: ReturnType<ReturnType<typeof abrirAnotacoes>['lerNotas']> = [];
   if (conta) {
     try {
-      ({ ativa, temNotas } = abrirAnotacoes(window.localStorage, conta).consultar());
+      const caderno = abrirAnotacoes(window.localStorage, conta);
+      ({ ativa, temNotas } = caderno.consultar());
+      if (temNotas) {
+        notas = caderno.lerNotas();
+        pendentes = caderno.pendentes().length;
+      }
     } catch {
       // A conta ainda pode tentar ativar e receber a mensagem de erro.
     }
@@ -80,6 +107,12 @@ export function useAnotacoesAjustes(
   useLayoutEffect(() => {
     if (!podeAnotar) fechar();
   }, [podeAnotar, fechar]);
+
+  useLayoutEffect(() => {
+    if (!salva) return;
+    const timer = setTimeout(() => definirSalva(false), 2600);
+    return () => clearTimeout(timer);
+  }, [salva]);
 
   if (!conta) return null;
 
@@ -138,7 +171,39 @@ export function useAnotacoesAjustes(
     definirContaQuePediuSaida(identidade);
   }
 
+  async function transmitir(identidade: string, somenteId?: string) {
+    if (!sessao || enviando.current) return;
+    const controle = new AbortController();
+    enviando.current = controle;
+    definirOcupado(true);
+    definirAvisoEnvio('Enviando à Administração…');
+    try {
+      const caderno = abrirAnotacoes(window.localStorage, identidade);
+      const fila = caderno.pendentes().filter((nota) => !somenteId || nota.id === somenteId);
+      for (const nota of fila) {
+        controle.signal.throwIfAborted();
+        await enviarAnotacao(sessao, controle.signal, nota);
+        controle.signal.throwIfAborted();
+        caderno.confirmar(nota.id);
+      }
+      if (!controle.signal.aborted)
+        definirAvisoEnvio(
+          somenteId ? 'Enviada à Administração.' : 'Envio à Administração confirmado.',
+        );
+    } catch {
+      if (!controle.signal.aborted)
+        definirAvisoEnvio('Envio à Administração não confirmado. Tente novamente em Conta.');
+    } finally {
+      if (enviando.current === controle) {
+        enviando.current = null;
+        definirOcupado(false);
+        atualizar((valor) => valor + 1);
+      }
+    }
+  }
+
   function salvar(identidade: string) {
+    if (enviando.current) return false;
     const conteudo = texto.trim();
     if (!conteudo) {
       definirErro('Escreva o ajuste que deseja registrar.');
@@ -150,10 +215,15 @@ export function useAnotacoesAjustes(
       return false;
     }
     try {
+      const envioId =
+        sessao && abertaEm !== null && abertaEm >= inicioCompartilhamento
+          ? crypto.randomUUID()
+          : undefined;
       const registrou = abrirAnotacoes(window.localStorage, identidade).salvar(
         tela,
         conteudo,
         Date.now(),
+        envioId,
       );
       if (!registrou) {
         atualizar((valor) => valor + 1);
@@ -161,6 +231,7 @@ export function useAnotacoesAjustes(
       }
       atualizar((valor) => valor + 1);
       definirSalva(true);
+      if (envioId) void transmitir(identidade, envioId);
       return true;
     } catch {
       definirErro(erroSalvar);
@@ -176,7 +247,11 @@ export function useAnotacoesAjustes(
         aberto={contaQuePediuSaida === conta}
         aoFechar={fecharConfirmacaoSaida}
         titulo="Sair e apagar anotações?"
-        descricao="Ao sair, as anotações locais serão apagadas deste navegador. Se quiser guardá-las, exporte e confira o download antes de sair."
+        descricao={
+          pendentes
+            ? 'Ao sair, as anotações locais serão apagadas deste navegador. Há envios sem confirmação. Volte à Conta para reenviar ou exportar antes de sair.'
+            : 'Ao sair, as anotações locais serão apagadas deste navegador. Se quiser guardá-las, exporte e confira o download antes de sair.'
+        }
         medida="decisao"
         acoes={[
           {
@@ -203,7 +278,7 @@ export function useAnotacoesAjustes(
       </Dialogo>
     ),
     conta:
-      fase !== 'coleta' && !temNotas ? null : (
+      fase !== 'coleta' && !temNotas && !(administrador && sessao) ? null : (
         <div className="grid basis-full gap-sistema-1" data-anotacoes-conta>
           {fase === 'coleta' ? (
             <Botao peso="discreto" aoAtivar={() => alternar(conta)}>
@@ -215,35 +290,65 @@ export function useAnotacoesAjustes(
               Exportar anotações
             </Botao>
           ) : null}
+          {pendentes > 0 && sessao ? (
+            <Botao peso="discreto" disabled={ocupado} aoAtivar={() => void transmitir(conta)}>
+              Reenviar anotações pendentes ({pendentes})
+            </Botao>
+          ) : null}
+          {administrador && sessao ? <AnotacoesAdministracao key={sessao} sessao={sessao} /> : null}
+          {avisoEnvio ? <output className="px-sistema-2 text-meta">{avisoEnvio}</output> : null}
           {avisoConta ? <output className="px-sistema-2 text-meta">{avisoConta}</output> : null}
         </div>
       ),
-    acao: podeAnotar ? (
-      <div className="col-span-full flex min-w-0 flex-wrap items-center justify-end gap-x-sistema-2">
-        <output className="text-meta">{salva ? 'Anotação salva neste navegador.' : ''}</output>
-        <Botao
-          aria-haspopup="dialog"
-          aoAtivar={(evento) => {
-            if (document.hidden || faseAtual() !== 'coleta') return;
-            evento.currentTarget.focus();
-            definirSalva(false);
-            definirAbertaEm(Date.now());
-          }}
-        >
-          <NotebookPen aria-hidden="true" size={17} /> Anotar ajuste
-        </Botao>
-      </div>
-    ) : null,
+    acao: podeAnotar
+      ? createPortal(
+          <div className="anotar-flutuante">
+            <output>
+              {salva ? (
+                <>
+                  <span>Anotação salva neste navegador.</span> <span>{avisoEnvio}</span>
+                </>
+              ) : (
+                ''
+              )}
+            </output>
+            <Botao
+              aria-haspopup="dialog"
+              aria-label="Anotar ajuste"
+              title="Anotar ajuste"
+              aoAtivar={(evento) => {
+                if (document.hidden || faseAtual() !== 'coleta') return;
+                evento.currentTarget.focus();
+                definirSalva(false);
+                definirAbertaEm(Date.now());
+              }}
+            >
+              <NotebookPen aria-hidden="true" size={18} /> <span>Anotar ajuste</span>
+              {notas.length > 0 ? <b>{notas.length}</b> : null}
+            </Botao>
+          </div>,
+          document.body,
+        )
+      : null,
     dialogo: podeAnotar ? (
       <Dialogo
         aberto={abertaEm !== null}
         aoFechar={fechar}
         titulo="Anotar ajuste"
-        descricao="Use esta nota para registrar ajustes. Não inclua nomes nem dados de pacientes. As anotações ficam só neste navegador. Exporte antes de sair da conta."
+        descricao={
+          sessao && abertaEm !== null && abertaEm >= inicioCompartilhamento
+            ? 'Ao salvar, você envia o texto, a tela, a data e a identificação da sua conta à Administração. Não inclua nomes nem dados de pacientes. A cópia local é apagada ao sair.'
+            : 'As anotações ficam só neste navegador. Não inclua nomes nem dados de pacientes. Exporte antes de sair da conta.'
+        }
         comFechar={false}
         acoes={[
           { rotulo: 'Cancelar', peso: 'discreto' },
-          { rotulo: 'Salvar anotação', peso: 'principal', aoAtivar: () => salvar(conta) },
+          {
+            rotulo: 'Salvar anotação',
+            peso: 'principal',
+            desligada: ocupado,
+            aoAtivar: () => salvar(conta),
+          },
         ]}
       >
         <p className="m-0 mb-sistema-3 text-meta text-sistema-texto-secundario">
@@ -263,6 +368,26 @@ export function useAnotacoesAjustes(
             definirErro('');
           }}
         />
+        {notas.length ? (
+          <details className="anotar-revisao">
+            <summary>Revisar anotações ({notas.length})</summary>
+            <ol>
+              {notas.map((nota) => (
+                <li key={nota.data + nota.tela}>
+                  <strong>{nota.tela}</strong> · {formatarDataAnotacao(nota.data)}
+                  <p>{nota.texto}</p>
+                </li>
+              ))}
+            </ol>
+            <Botao
+              peso="discreto"
+              aoAtivar={() => definirAvisoConta(exportar(conta) ?? 'Arquivo de anotações gerado.')}
+            >
+              Baixar anotações
+            </Botao>
+            <output className="text-meta">{avisoConta}</output>
+          </details>
+        ) : null}
       </Dialogo>
     ) : null,
   };

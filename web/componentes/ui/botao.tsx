@@ -51,8 +51,8 @@ const estiloBotao = cva(
           '[&:active:not(:disabled):not([aria-disabled=true])]:bg-sistema-acao-pressionada',
         ],
         secundario: [
-          'border-sistema-contorno-secundario bg-sistema-superficie text-sistema-acao',
-          '[&:hover:not(:active):not(:disabled):not([aria-disabled=true])]:bg-sistema-hoje [&:hover:not(:disabled):not([aria-disabled=true])]:underline',
+          'border-sistema-contorno-secundario bg-transparent text-sistema-acao',
+          '[&:hover:not(:active):not(:disabled):not([aria-disabled=true])]:bg-sistema-hoje',
           '[&:active:not(:disabled):not([aria-disabled=true])]:bg-sistema-fundo-desabilitado',
         ],
         discreto: [

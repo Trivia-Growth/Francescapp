@@ -248,7 +248,7 @@ it.each([
 );
 
 it('declara a exceção do contorno decorativo do botão secundário', () => {
-  expect(token('color-sistema-contorno-secundario')).toBe('#cfc6b6');
+  expect(token('color-sistema-contorno-secundario')).toBe('#cbd4c8');
   expect(contraste(token('color-sistema-contorno-secundario'), token('white'))).toBeLessThan(3);
 });
 

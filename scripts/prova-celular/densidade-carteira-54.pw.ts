@@ -218,6 +218,7 @@ async function conferirLargura(page: Page) {
 
 for (const [width, height] of [
   [1440, 900],
+  [1366, 768],
   [390, 844],
   [320, 844],
 ]) {
@@ -228,8 +229,25 @@ for (const [width, height] of [
     await expect(tabela(page).getByText('Sem responsável indicado').first()).toBeVisible();
     await expect(tabela(page).getByText('Sem etapa definida').first()).toBeVisible();
     await expect(tabela(page).getByText('21/12/2026')).toBeVisible();
+    const distribuicao = page.getByRole('region', { name: 'Distribuição por etapa' });
+    await expect(distribuicao.getByText('Casos disponíveis para sua conta')).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     await conferirLargura(page);
+    if (!referencia) {
+      const primeira = tabela(page).locator('tbody tr').first();
+      for (const valor of [nome, civil]) {
+        const texto = primeira.getByText(valor, { exact: true });
+        await expect(texto).toBeInViewport({ ratio: 1 });
+        expect(
+          await texto.evaluate(
+            (no) => no.scrollWidth <= no.clientWidth + 1 && no.scrollHeight <= no.clientHeight + 1,
+          ),
+        ).toBe(true);
+      }
+      if (width >= 1366) {
+        await expect(tabela(page).locator('tbody tr').nth(1)).toBeInViewport({ ratio: 1 });
+      }
+    }
     await tabela(page).evaluate((no) => window.scrollBy(0, no.getBoundingClientRect().top - 88));
     const medidas = await tabela(page).evaluate((no) => {
       const linhas = [...no.querySelectorAll('tbody tr')].map((tr) => tr.getBoundingClientRect());
@@ -254,7 +272,28 @@ for (const [width, height] of [
     });
     if (!referencia) {
       expect(medidas.dataInteira).toBe(true);
-      if (width === 1440) {
+      const grade = tabela(page);
+      const primeira = grade.locator('tbody tr').first();
+      const ficha = primeira.getByRole('button', { name: /^Abrir ficha de/ });
+      const situacao = primeira.getByText('Ativo', { exact: true });
+      const responsavelNaLinha = primeira.getByText(responsavel, { exact: true });
+      const fichaCaixa = await ficha.boundingBox();
+      const situacaoCaixa = await situacao.boundingBox();
+      if (!fichaCaixa || !situacaoCaixa) throw new Error('Identidade ou situação sem caixa.');
+      await expect(grade).toHaveCSS('display', width >= 1366 ? 'table' : 'block');
+      await expect(situacao).toHaveCSS('overflow-wrap', 'normal');
+      await expect(responsavelNaLinha).toHaveCSS('overflow-wrap', 'normal');
+      if (width >= 1366) {
+        const gradeCaixa = await grade.boundingBox();
+        const distribuicaoCaixa = await distribuicao.boundingBox();
+        if (!gradeCaixa || !distribuicaoCaixa) throw new Error('Tabela ou distribuição sem caixa.');
+        expect(situacaoCaixa.x).toBeGreaterThanOrEqual(fichaCaixa.x + fichaCaixa.width);
+        expect(distribuicaoCaixa.y).toBeGreaterThanOrEqual(gradeCaixa.y + gradeCaixa.height);
+      } else {
+        expect(situacaoCaixa.y).toBeGreaterThanOrEqual(fichaCaixa.y + fichaCaixa.height - 1);
+        expect(situacaoCaixa.y - fichaCaixa.y - fichaCaixa.height).toBeLessThan(12);
+      }
+      if (width >= 1366) {
         for (const campo of [
           tabela(page).getByRole('columnheader', { name: 'Responsável' }),
           tabela(page).getByText('Planejamento', { exact: true }).first(),
@@ -273,7 +312,7 @@ for (const [width, height] of [
       await page.screenshot({ path: join(capturas, `carteira-${width}.png`) });
       await writeFile(join(capturas, `medidas-${width}.json`), JSON.stringify(medidas, null, 2));
     }
-    if (!referencia && width === 1440) {
+    if (!referencia && width >= 1366) {
       const etiqueta = tabela(page).getByText('Frequência a combinar', { exact: true });
       expect(
         await etiqueta.evaluate((no) => {
@@ -314,9 +353,10 @@ test('hover, Tab e Escape abrem e dispensam o texto integral sem deslocar a linh
   const primeira = tabela(page).locator('tbody tr').first();
   await primeira.scrollIntoViewIfNeeded();
   const campo = primeira.getByText(nome, { exact: true });
-  expect(await campo.evaluate((no) => no.scrollHeight > no.clientHeight)).toBe(true);
-  const antes = (await primeira.boundingBox())?.height;
   await campo.hover();
+  await expect(painel(page)).toHaveCount(0);
+  const antes = (await primeira.boundingBox())?.height;
+  await ler(page).hover();
   await expect(painel(page)).toContainText(nome);
   await expect(painel(page)).toContainText(civil);
   await expect(painel(page)).toContainText(motivo);
@@ -327,7 +367,8 @@ test('hover, Tab e Escape abrem e dispensam o texto integral sem deslocar a linh
   await page.keyboard.press('Escape');
   await expect(painel(page)).toHaveCount(0);
 
-  for (const alvo of [campo, ler(page)]) {
+  const recorte = primeira.getByText(responsavel, { exact: true });
+  for (const alvo of [recorte, ler(page)]) {
     await alvo.hover({ position: { x: 4, y: 8 } });
     await expect(painel(page)).toBeVisible();
     await page.keyboard.press('Escape');

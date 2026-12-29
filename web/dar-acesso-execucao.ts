@@ -51,12 +51,12 @@ export type PlanoAcesso =
       motivo: string;
     }>;
 
-export type SituacaoPasso = 'feito' | 'incerto' | 'recusado' | 'nao_feito';
+export type SituacaoPasso = 'feito' | 'ja_tinha_acesso' | 'incerto' | 'recusado' | 'nao_feito';
 export type PassoExecutado = Readonly<{
   id: string;
   rotulo: string;
   situacao: SituacaoPasso;
-  /** Frase para a pessoa quando não foi feito. */
+  /** Contexto do resultado para quem enviou. */
   detalhe?: string;
 }>;
 
@@ -123,6 +123,12 @@ function recusaCoerente(
   if (!(erro instanceof FalhaApi) || erro.exigeReautenticacao) return false;
   const esperado = (statusErroHttp as Record<string, number | undefined>)[erro.codigo];
   return esperado !== undefined && esperado === erro.status && codigos.includes(erro.codigo);
+}
+
+/** Exclusivo do POST de vínculo da família. A rota reserva conflito para
+ * acesso_ja_existente. Id divergente e acesso revogado são conflito_idempotencia. */
+export function familiaJaTinhaAcesso(erro: unknown) {
+  return recusaCoerente(erro, ['conflito']) && !erro.semResposta;
 }
 
 const nomeDoCaso = (casos: readonly CasoEscolhido[], id: string) =>
@@ -286,17 +292,19 @@ const FRASE_INCERTA =
 
 function fraseDaRecusaDeConta(erro: FalhaApi): string {
   return erro.codigo === 'conflito'
-    ? 'Já existe uma conta ou convite com este e-mail. Volte ao passo 1 com o mesmo e-mail: o assistente reconhece a conta.'
+    ? 'Já existe uma conta ou convite com este e-mail. Se a família já usa o portal, abra Acesso da família no caso e escolha Vincular uma conta existente.'
     : 'O cadastro foi recusado. Confira os dados; a senha precisa de pelo menos 12 caracteres.';
 }
 
 function fraseDaRecusaDeVinculo(erro: FalhaApi, familia: boolean): string {
   switch (erro.codigo) {
     case 'conflito':
-      return 'Esta pessoa já tem acesso a este caso.';
+      return familia
+        ? 'Não foi possível confirmar o vínculo com este caso.'
+        : 'Esta pessoa já tem acesso a este caso.';
     case 'nao_encontrado':
       return familia
-        ? 'Não há uma conta da família ativa com este e-mail. Ela precisa ter confirmado o código.'
+        ? 'Não há uma conta da família ativa com este e-mail. Confira o endereço e se a pessoa já aceitou o convite ou confirmou o cadastro.'
         : 'O caso ou a pessoa não foi encontrado.';
     case 'limite_excedido':
       return 'Este caso já tem o máximo de contas da família. Encerre uma antes.';
@@ -398,6 +406,7 @@ export async function executarPlano(
   if (emailFamilia !== null) {
     const vincular = portas.vincularFamilia;
     for (const caso of plano.casos) {
+      sinal?.throwIfAborted();
       const id = `caso:${caso.id}`;
       try {
         if (!vincular) throw new Error('Acesso da família indisponível');
@@ -409,6 +418,10 @@ export async function executarPlano(
         });
         marcar(passos, id, 'feito');
       } catch (erro) {
+        if (familiaJaTinhaAcesso(erro)) {
+          marcar(passos, id, 'ja_tinha_acesso');
+          continue;
+        }
         return parar(id, erro, (e) => fraseDaRecusaDeVinculo(e, true));
       }
     }
@@ -559,6 +572,7 @@ export async function procurarConta(
   email: string,
   portas: {
     listarAcessos(cursor?: string): Promise<Pagina<Acesso>>;
+    usuarioEsperado?: string;
     listarEquipe(cursor?: string): Promise<Pagina<ItemEquipe>>;
   },
 ): Promise<ContaExistente | null> {
@@ -574,6 +588,19 @@ export async function procurarConta(
     ),
     todasAsPaginas(portas.listarEquipe, (item) => item.email.toLowerCase() === alvo),
   ]);
+  // O atalho de uma conta ativa nunca pode virar criação nem trocar de titular.
+  if (
+    portas.usuarioEsperado &&
+    (acesso?.usuario_id !== portas.usuarioEsperado ||
+      acesso.estado !== 'ativo' ||
+      (equipe?.usuario_id && equipe.usuario_id !== portas.usuarioEsperado))
+  )
+    return {
+      tipo: 'sem_casos',
+      rotulo: alvo,
+      perfil: 'Conta a conferir',
+      motivo: 'A conta selecionada mudou. Volte a Pessoas e acessos e confira o cadastro.',
+    };
   if (!acesso && !equipe) return null;
   const rotulo = acesso ? `${acesso.nome} (${acesso.email})` : alvo;
   const perfil = acesso?.funcao ?? equipe?.perfil ?? 'profissional';
@@ -594,7 +621,7 @@ export async function procurarConta(
     if (acesso?.estado === 'ativo') return { tipo: 'familia', rotulo, email: alvo };
     return semCasos(
       acesso?.estado === 'aguardando_confirmacao_email'
-        ? 'A conta ainda não foi confirmada. Peça para a pessoa entrar uma vez e confirmar o código que chega no e-mail; depois volte aqui.'
+        ? 'Aguardando troca de senha. Peça à pessoa que entre com a senha temporária e crie uma senha pessoal. Depois, volte aqui.'
         : 'O cadastro desta conta não foi concluído. Confira em Administração › Acessos.',
     );
   }

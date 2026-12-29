@@ -12,11 +12,16 @@
 @import "../public/convite-familiar/fundamentos.css" layer(legado);
 @import "../styles.css" layer(legado);
 @import "./casca.css" layer(components);
+@import "./anotar-apresentacao.css";
 @import "./acesso.css" layer(components);
 @import "./abertura.css" layer(components);
 @import "./espera-com-forma.css" layer(components);
 @import "./francescato-telas.css";
 @import "./administracao.css";
+@import "./pessoas-acessos.css";
+@import "./anamnese.css";
+@import "./autonomia-anamnese.css";
+@import "./editor-roteiro.css";
 @import "tailwindcss/theme.css" layer(legado);
 @import "tailwindcss/utilities.css" layer(utilities);
 /* A demonstração local tem folha própria (`web/demonstracao.css`): suas utilitárias
@@ -59,10 +64,10 @@
   --color-sistema-marca: var(--brand-olive);
   --color-sistema-divisor: var(--line);
   --color-sistema-contorno: var(--field-line);
-  --color-sistema-contorno-secundario: #cfc6b6;
-  --color-sistema-acao-discreta: #6b5a2e;
+  --color-sistema-contorno-secundario: #cbd4c8;
+  --color-sistema-acao-discreta: var(--primary-texto-suave);
   --color-sistema-exemplo-campo: #77746a;
-  --color-sistema-interruptor-ativo: #5f6c3a;
+  --color-sistema-interruptor-ativo: var(--primary);
   --color-sistema-contorno-perigo: #b8776a;
   --color-sistema-foco: var(--foco);
   --color-sistema-sucesso: var(--color-sistema-acao);

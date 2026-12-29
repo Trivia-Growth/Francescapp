@@ -131,13 +131,23 @@ export function criarEntradaTarefaCuidadoNativa(dependencias: Dependencias) {
       const caminho = /^\/api\/pacientes\/([^/]+)\/tarefas$/.exec(url.pathname);
       if (!caminho || request.method !== 'GET') return erro('nao_encontrado');
       const paciente = uuidSchema.safeParse(caminho[1]);
-      if (!paciente.success || url.search || url.hash) return erro('entrada_invalida');
+      const historico = uuidSchema.safeParse(url.searchParams.get('historico'));
+      if (
+        !paciente.success ||
+        url.hash ||
+        (url.search && (!historico.success || url.searchParams.size !== 1))
+      )
+        return erro('entrada_invalida');
       if (!uuidSchema.safeParse(request.headers.get('x-sessao')).success)
         return erro('nao_autenticado');
       try {
         const resultado = await comporTarefaCuidadoNativo(
           request,
-          { operacao: 'ler', paciente_id: paciente.data },
+          {
+            operacao: 'ler',
+            paciente_id: paciente.data,
+            ...(historico.success ? { historico_tarefa_id: historico.data.toLowerCase() } : {}),
+          },
           dependencias,
         );
         if (!resultado.ok) {

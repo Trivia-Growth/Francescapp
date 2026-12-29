@@ -1,3 +1,4 @@
+import { rotuloExibicao } from './rotulo-exibicao.js';
 /* Histórico de saúde (FR-004), reconstruído em React sobre a ilha (`web/ponte/ilha.ts`).
  *
  * O contrato exportado não muda: `montarSaude(raiz, pacienteId, servico, acessoPerdido,
@@ -140,6 +141,8 @@ export function TelaSaude({
   const [descartada, definirDescartada] = useState(false);
 
   const [versao, definirVersao] = useState(0);
+  const [salvos, definirSalvos] = useState<readonly RegistroSaude[]>([]);
+  const [editando, definirEditando] = useState(false);
   const [linhas, definirLinhas] = useState<Linha[]>([]);
   const [aviso, definirAviso] = useState('');
   const [enviando, definirEnviando] = useState(false);
@@ -196,6 +199,8 @@ export function TelaSaude({
         if (!valida) return;
         flushSync(() => {
           aplicarVersao(dados?.versao ?? 0);
+          definirSalvos(dados?.registros ?? []);
+          definirEditando(false);
           definirLinhas((dados?.registros ?? []).map((registro) => linhaDe(registro)));
           definirAviso('');
           definirRetryVisivel(false);
@@ -252,6 +257,7 @@ export function TelaSaude({
       flushSync(() => {
         definirEnviando(false);
         aplicarVersao(salvo.versao);
+        definirSalvos(salvo.registros);
         definirLinhas(salvo.registros.map((registro) => linhaDe(registro)));
         definirRetryVisivel(false);
         definirConflitoVersao(false);
@@ -370,20 +376,73 @@ export function TelaSaude({
     ? `${linhas.length} registro(s); ${linhas.filter((l) => l.situacao === 'hipotese').length} em hipótese; ${linhas.filter((l) => l.natureza === 'relato_leigo').length} vindo(s) de relato de quem convive.`
     : 'Nenhum registro de saúde. Adicione o primeiro abaixo.';
   const travado = temPendente || enviando;
+  const podeLer = !aoSalvarNoGuia && salvos.length > 0;
+  const lendo = podeLer && !editando;
+  const perguntas = {
+    historico: 'O que consta no histórico?',
+    avaliacao: 'O que as avaliações apontam?',
+    diagnostico: 'Quais diagnósticos e hipóteses foram registrados?',
+  };
 
   return (
     <div className="grid min-w-0 gap-sistema-4">
       <CabecalhoSecaoFicha icone={HeartPulse} titulo="Histórico de saúde">
-        <p className="m-0 max-w-texto text-corpo text-sistema-texto-secundario">
-          Registre histórico, avaliações e diagnósticos. A origem fica visível em cada item, e
-          hipótese não vira diagnóstico.
-        </p>
-        <p className="m-0 max-w-texto text-meta text-sistema-texto-secundario">{resumo}</p>
+        {!lendo ? (
+          <p className="m-0 max-w-texto text-meta text-sistema-texto-secundario">{resumo}</p>
+        ) : null}
       </CabecalhoSecaoFicha>
+      {podeLer ? (
+        <Botao
+          className="m-0 justify-self-start"
+          peso="secundario"
+          disabled={travado || conflitoVersao}
+          aoAtivar={() => definirEditando(!editando)}
+        >
+          {lendo ? 'Editar histórico de saúde' : 'Ver registros salvos'}
+        </Botao>
+      ) : null}
+      {lendo
+        ? TIPOS.map(([tipo]) => {
+            const grupo = salvos.filter((item) => item.tipo === tipo);
+            if (!grupo.length) return null;
+            return (
+              <section className="ficha-secao-regiao grid gap-sistema-3" key={tipo}>
+                <h3 className="m-0 text-item">{perguntas[tipo]}</h3>
+                <ul className="m-0 grid list-none gap-sistema-3 p-0">
+                  {grupo.map((item) => (
+                    <li
+                      key={item.id}
+                      data-situacao={item.situacao}
+                      data-natureza={item.natureza}
+                      className="grid gap-sistema-1 wrap-anywhere"
+                    >
+                      <strong>
+                        {item.situacao === 'hipotese' ? 'Hipótese (sem confirmação)' : 'Confirmado'}
+                      </strong>
+                      <p className="m-0 max-w-texto whitespace-pre-wrap">{item.descricao}</p>
+                      <p className="m-0 text-meta text-sistema-texto-secundario">
+                        Origem: {rotuloDe(NATUREZAS, item.natureza)} · {rotuloExibicao(item.origem)}
+                      </p>
+                      <p className="m-0 text-meta text-sistema-texto-secundario">
+                        Data:{' '}
+                        {item.data ? item.data.split('-').reverse().join('/') : 'Não informada'}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            );
+          })
+        : null}
       <Formulario
-        aoEnviar={enviarFormulario}
+        hidden={lendo}
+        aoEnviar={(formulario) => {
+          if (!lendo) enviarFormulario(formulario);
+        }}
         noValidate
-        className="m-0 grid min-w-0 max-w-none gap-sistema-4 lateral:gap-sistema-5"
+        className={
+          lendo ? 'hidden' : 'm-0 grid min-w-0 max-w-none gap-sistema-4 lateral:gap-sistema-5'
+        }
         onInput={() => avisarPendente.current(true)}
       >
         {/* `inert` enquanto há gravação reservada: o rascunho não pode mudar entre a

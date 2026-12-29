@@ -43,7 +43,7 @@ export function BuscaPacientesLocal({
             type="search"
             value={valor}
             aria-describedby="busca-carteira-escopo"
-            placeholder="Helena ou Lena"
+            placeholder="Nome ou nome de preferência"
             onChange={(evento) => aoBuscar(evento.currentTarget.value)}
           />
         </label>
@@ -56,7 +56,7 @@ export function BuscaPacientesLocal({
       id="busca-paciente-local"
       rotulo={ROTULO_BUSCA}
       tipo="search"
-      placeholder="Helena ou Lena"
+      placeholder="Nome ou nome de preferência"
       classeEnvelope="mb-0"
       onInput={(evento) => aoBuscar(evento.currentTarget.value)}
     />

@@ -9,7 +9,11 @@ const sessao = '20000000-0000-4000-8000-000000000001';
 const autor = '30000000-0000-4000-8000-000000000001';
 const relato = '40000000-0000-4000-8000-000000000001';
 const comando = '50000000-0000-4000-8000-000000000001';
-const inicial = { paciente_id: caso, estado: 'inicial' } as const;
+const inicial = {
+  paciente_id: caso,
+  estado: 'inicial',
+  conferencia: { comando_id: comando, prova: 'A'.repeat(43) },
+} as const;
 const dados = { id: caso, nome: '[TESTE] Pessoa', nome_preferencia: null };
 const envelope = (dados: unknown) => Response.json({ dados, request_id: caso });
 
@@ -19,12 +23,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it('só consulta o relato familiar quando a seção é aberta e respeita 404 da flag', async () => {
+it('confere o estado do relato ao abrir Dados do caso e respeita 404 da flag', async () => {
   const consultarCadastroRelatoPortal = vi
     .fn()
     .mockRejectedValue(new FalhaApi('nao_encontrado', 404));
   const aoPerderAcesso = vi.fn();
-  const tela = render(
+  render(
     <SecaoCadastroRelatoFamiliar
       dados={dados}
       escopoSessao={sessao}
@@ -32,11 +36,7 @@ it('só consulta o relato familiar quando a seção é aberta e respeita 404 da 
       servico={{ consultarCadastroRelatoPortal, operarCadastroRelatoPortal: vi.fn() }}
     />,
   );
-  expect(consultarCadastroRelatoPortal).not.toHaveBeenCalled();
-  const detalhes = tela.container.querySelector('details');
-  if (!detalhes) throw new Error('Seção ausente');
-  detalhes.open = true;
-  await screen.findByText('O cadastro e relato está indisponível neste momento.');
+  await screen.findByText('Os dados para conferência estão indisponíveis neste momento.');
   expect(consultarCadastroRelatoPortal).toHaveBeenCalledOnce();
   expect(aoPerderAcesso).not.toHaveBeenCalled();
   expect(screen.queryByRole('button', { name: 'Conferi os dados e quero continuar' })).toBeNull();
@@ -59,7 +59,7 @@ it.each([
     .mockResolvedValue(inicial);
   const operarCadastroRelatoPortal = vi.fn().mockRejectedValue(falha);
   const aoPerderAcesso = vi.fn();
-  const tela = render(
+  render(
     <SecaoCadastroRelatoFamiliar
       dados={dados}
       escopoSessao={sessao}
@@ -67,9 +67,6 @@ it.each([
       servico={{ consultarCadastroRelatoPortal, operarCadastroRelatoPortal }}
     />,
   );
-  const detalhes = tela.container.querySelector('details');
-  if (!detalhes) throw new Error('Seção ausente');
-  detalhes.open = true;
   const campo = await screen.findByRole('textbox', { name: 'Seu relato' });
   expect((campo as HTMLTextAreaElement).value).toBe(rascunho.texto);
   const edicao = '[TESTE] Texto ainda não salvo.';
@@ -108,6 +105,7 @@ it('envia a chave da tela pela mesma origem com x-sessao, sem query ou cache', a
   const pedido = {
     acao: 'salvar',
     comando_id: comando,
+    prova_conferencia: inicial.conferencia.prova,
     revisao: null,
     texto: '[TESTE] Rascunho',
   } as const;

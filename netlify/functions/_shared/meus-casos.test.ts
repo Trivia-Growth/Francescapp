@@ -80,7 +80,12 @@ it('projeta nomes e papéis na ordem do servidor, sem envelope cifrado na respos
       {
         paciente_id: casoB,
         nome: await nomeDoCaso(casoB, 'Bruno Fictício'),
-        nome_preferencia: null,
+        nome_preferencia: await cifra.cifrar('Bruno', {
+          tabela: 'cadastro.paciente',
+          registro_id: casoB,
+          campo: 'nome_preferencia',
+          formato: 1,
+        }),
         versao: 1,
       },
     ],
@@ -110,7 +115,7 @@ it('projeta nomes e papéis na ordem do servidor, sem envelope cifrado na respos
       caso.papel,
     ]),
   ).toEqual([
-    ['Bruno Fictício', 'titular'],
+    ['Bruno · Bruno Fictício', 'titular'],
     ['Ana Fictícia', 'atuo'],
   ]);
   expect(dados.casos[0].proximo_turno.profissional_nome).toBe('Paula Plantão');

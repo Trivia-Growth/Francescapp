@@ -24,7 +24,12 @@ type Autorizacao =
   | { estado: 'autorizado'; identidade: Identidade }
   | { estado: 'nao_autenticado' | 'sem_permissao' | 'servico_indisponivel' };
 export type ComandoTarefa =
-  | ({ operacao: 'ler'; paciente_id: string; autorizacao_somente?: true } & SeletorVersaoExportacao)
+  | ({
+      operacao: 'ler';
+      paciente_id: string;
+      autorizacao_somente?: true;
+      historico_tarefa_id?: string;
+    } & SeletorVersaoExportacao)
   | {
       operacao: 'gravar';
       paciente_id: string;
@@ -77,16 +82,30 @@ export async function abrirTarefas(
     conteudo: CampoCifrado;
   }[],
   cifra: Pick<PortasTarefaNativa['cifra'], 'decifrar'>,
+  historico?: string,
 ) {
+  if (
+    historico &&
+    (registros.length > 20 ||
+      new Set(registros.map((r) => r.registro_id.toLowerCase())).size !== registros.length ||
+      registros.some(
+        (r, i) =>
+          r.tarefa_id.toLowerCase() !== historico ||
+          r.paciente_id.toLowerCase() !== pacienteId ||
+          (i > 0 && r.versao >= (registros[i - 1]?.versao ?? 0)),
+      ))
+  )
+    throw new Error();
   const vistos = new Set<string>();
   const resultado = [];
   for (const registro of registros) {
     if (
       registro.paciente_id.toLowerCase() !== pacienteId ||
-      vistos.has(registro.tarefa_id.toLowerCase())
+      (!historico && vistos.has(registro.tarefa_id.toLowerCase())) ||
+      (historico && vistos.has(registro.registro_id.toLowerCase()))
     )
       throw new Error();
-    vistos.add(registro.tarefa_id.toLowerCase());
+    vistos.add((historico ? registro.registro_id : registro.tarefa_id).toLowerCase());
     const aad: Aad = {
       tabela: 'cadastro.tarefa_cuidado_versao',
       paciente_id: pacienteId,
@@ -135,6 +154,17 @@ export async function operarTarefaCuidadoNativo(
       return erro('nao_autenticado');
     let entrada: Record<string, unknown> = { request_id: requestId, paciente_id: pacienteId };
     if (comando.operacao === 'ler') incluirSeletorExportacao(comando, entrada);
+    const historico = comando.operacao === 'ler' ? comando.historico_tarefa_id : undefined;
+    if (historico !== undefined) {
+      if (
+        comando.operacao !== 'ler' ||
+        comando.autorizacao_somente ||
+        'registro_id_exportacao' in entrada ||
+        !uuidSchema.safeParse(historico).success
+      )
+        return erro('entrada_invalida');
+      entrada.historico_tarefa_id = historico.toLowerCase();
+    }
     if (comando.operacao === 'ler' && comando.autorizacao_somente === true)
       entrada.autorizacao_somente = true;
     if (comando.operacao === 'gravar') {
@@ -217,7 +247,12 @@ export async function operarTarefaCuidadoNativo(
         registros[0]?.versao !== comando.versao_esperada + 1)
     )
       throw new Error();
-    const resultado = await abrirTarefas(pacienteId, registros, portas.cifra);
+    const resultado = await abrirTarefas(
+      pacienteId,
+      registros,
+      portas.cifra,
+      historico?.toLowerCase(),
+    );
     const atual = await portas.revalidar(request);
     if (
       request.signal.aborted ||
@@ -288,6 +323,7 @@ async function prepararEntradaGravacaoTarefaNativa(
     chave_idempotencia: chave.data,
     digest_idempotencia: digest,
     tarefa_id: aad.tarefa_id,
+    ...(tarefa.data.objetivo_id ? { objetivo_id: tarefa.data.objetivo_id.toLowerCase() } : {}),
     registro_id: registroId,
     versao_esperada: comando.versao_esperada,
     conteudo: campoCifradoSchema.parse(await portas.cifra.cifrar(JSON.stringify(conteudo), aad)),

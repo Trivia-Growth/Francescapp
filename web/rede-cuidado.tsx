@@ -1,3 +1,4 @@
+import { rotuloExibicao } from './rotulo-exibicao.js';
 /* Rede de cuidado (FR-002), no painel React da ficha.
  *
  * Migrada junto com `contexto-cuidado.tsx` e o hospedeiro `editor-documento-paciente.ts` —
@@ -72,13 +73,20 @@ export function pessoasEcomapaEquipe(pessoas: readonly PessoaRede[]): PessoaEcom
     return [
       {
         id: pessoa.id,
-        nome: pessoa.nome,
+        nome: rotuloExibicao(pessoa.nome),
         grupo,
         tipo: rotuloTipoPessoa(pessoa),
         natureza: pessoa.natureza ?? null,
         detalhes: [
           ...(pessoa.contato ? [{ rotulo: 'Contato', valor: pessoa.contato }] : []),
-          ...(pessoa.observacao ? [{ rotulo: 'Observação', valor: pessoa.observacao }] : []),
+          ...(pessoa.observacao
+            ? [
+                {
+                  rotulo: 'O que a equipe precisa saber?',
+                  valor: pessoa.observacao,
+                },
+              ]
+            : []),
           {
             rotulo: 'Família',
             valor: pessoa.publicar_familia
@@ -121,11 +129,11 @@ function LinhaRede({ linha, aoRemover }: { linha: LinhaLocal; aoRemover: () => v
           aria-hidden="true"
           className="inline-grid size-10 shrink-0 place-items-center rounded-avatar bg-sistema-hoje text-meta font-semibold text-sistema-acao"
         >
-          {iniciais(nomeAtual)}
+          {iniciais(rotuloExibicao(nomeAtual))}
         </span>
         <div className="min-w-0">
           <h3 className="m-0 font-serifada text-secao wrap-anywhere">
-            {nomeAtual.trim() || 'Nova pessoa'}
+            {rotuloExibicao(nomeAtual.trim()) || 'Nova pessoa'}
           </h3>
           {linha.vinculosIniciais.length ? (
             <p className="m-0 text-meta text-sistema-texto-secundario">
@@ -141,7 +149,7 @@ function LinhaRede({ linha, aoRemover }: { linha: LinhaLocal; aoRemover: () => v
         classeEnvelope="mb-0 max-w-formulario"
         required
         maxLength={200}
-        defaultValue={linha.nomeInicial}
+        defaultValue={rotuloExibicao(linha.nomeInicial)}
         onInput={(evento) => definirNomeAtual(evento.currentTarget.value)}
       />
       <Campo
@@ -154,7 +162,7 @@ function LinhaRede({ linha, aoRemover }: { linha: LinhaLocal; aoRemover: () => v
       />
       <AreaTexto
         id={idCampo(linha.id, 'observacao')}
-        rotulo="Observação (opcional)"
+        rotulo="O que a equipe precisa saber sobre essa pessoa? (opcional)"
         placeholder="Pode ajudar nas consultas de quinta-feira"
         classeEnvelope="mb-0 max-w-formulario"
         linhas={2}
@@ -236,7 +244,7 @@ function LinhaRede({ linha, aoRemover }: { linha: LinhaLocal; aoRemover: () => v
       <Botao
         className="m-0 justify-self-start"
         peso="discreto"
-        rotuloLeitura={`Remover pessoa da rede de cuidado: ${nomeAtual.trim() || 'pessoa sem nome'}`}
+        rotuloLeitura={`Remover pessoa da rede de cuidado: ${rotuloExibicao(nomeAtual.trim()) || 'pessoa sem nome'}`}
         aoAtivar={aoRemover}
       >
         Remover pessoa
@@ -307,7 +315,7 @@ const CorpoRedeCuidado = forwardRef<RefCorpoDocumento<PessoaRede[]>, PropsCorpoR
             );
             resultado.push({
               id: linha.id,
-              nome: nomeLimpo,
+              nome: nomeLimpo === rotuloExibicao(linha.nomeInicial) ? linha.nomeInicial : nomeLimpo,
               vinculos: marcadas.map((caixa) => caixa.value as VinculoRede),
               contato: contato?.value.trim() || null,
               observacao: observacao?.value.trim() || null,

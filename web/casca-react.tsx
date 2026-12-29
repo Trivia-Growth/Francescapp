@@ -55,6 +55,7 @@ type Vista =
       tipo: 'regras';
       destino: HTMLElement;
       servico: ServicoRegrasAtendimento;
+      perfilGuia?: import('../packages/contracts/src/tour.js').Tour;
       /** Quem administra a Configuração, onde estes textos são editados. */
       podeEditar: boolean;
     }
@@ -141,7 +142,11 @@ function conteudoDaVista(vista: Vista, instalacao: ReturnType<typeof useInstalac
     case 'regras':
       return (
         <PainelCasca key="regras">
-          <TelaRegrasAtendimento servico={vista.servico} podeEditar={vista.podeEditar} />
+          <TelaRegrasAtendimento
+            perfilGuia={vista.perfilGuia}
+            servico={vista.servico}
+            podeEditar={vista.podeEditar}
+          />
         </PainelCasca>
       );
     case 'instalacao':

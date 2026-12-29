@@ -11,10 +11,13 @@ import {
   type ReactNode,
   type RefObject,
   Suspense,
+  createContext,
   lazy,
   useCallback,
+  useContext,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
@@ -26,7 +29,17 @@ import { Campo } from './componentes/ui/campo.js';
 import { paraVisivel } from './componentes/ui/data-civil.js';
 import { Esqueleto } from './componentes/ui/esqueleto.js';
 import { MarcaEstado, type TomMarcaEstado } from './componentes/ui/marca-estado.js';
-import { LoaderCircle } from 'lucide-react';
+import './estilos/financeiro.css';
+import {
+  CalendarCheck,
+  ReceiptText,
+  Users,
+  Clock3,
+  Wallet,
+  Calculator,
+  Files,
+  LoaderCircle,
+} from 'lucide-react';
 import type {
   ApuracaoRepasse,
   CatalogoFinanceiro,
@@ -100,6 +113,25 @@ export const CLASSES_TITULO_CARTAO = 'm-0 font-sans text-item text-sistema-texto
 export const CLASSES_RECADO = 'm-0 text-meta text-sistema-texto-secundario empty:hidden';
 
 type IdAba = Retomada['aba'];
+
+const SECOES = {
+  'fechar-mes': [CalendarCheck, 'Confira as pendências e os totais do mês em sete passos.'],
+  mensal: [
+    ReceiptText,
+    'Veja quem tem saldo a receber, mensalidades a lançar ou turnos a decidir.',
+  ],
+  familias: [Users, 'Consulte o contrato da família e registre cobranças e recebimentos.'],
+  valores: [
+    Clock3,
+    'Consulte o valor combinado com cada profissional e registre quando ele passa a valer.',
+  ],
+  despesas: [Wallet, 'Confira os gastos de cada caso e anexe os comprovantes.'],
+  apuracao: [
+    Calculator,
+    'Veja quanto pagar a cada profissional e quais turnos ainda precisam de revisão.',
+  ],
+  'notas-fiscais': [Files, 'Consulte e registre notas fiscais e recibos por mês.'],
+} as const;
 
 const ABAS_RECEITA: { id: IdAba; rotulo: string }[] = [
   { id: 'mensal', rotulo: 'Cobranças do mês' },
@@ -230,15 +262,18 @@ export function BotaoOcupavel({
  * a largura da página. */
 export function Linha({
   destaque,
+  oculto,
   marca,
   children,
 }: {
   destaque: ReactNode;
+  oculto?: boolean;
   marca?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <li
+      hidden={oculto}
       data-financeiro="linha"
       className="grid min-w-0 gap-sistema-1 rounded-campo border border-borda bg-superficie p-sistema-4 wrap-anywhere"
     >
@@ -260,36 +295,54 @@ export type Ciclo<T> =
   | { fase: 'ok'; dados: T }
   | { fase: 'erro'; codigo: string };
 
-/** Consulta com resposta atrasada descartada: só vale a última pedida e só enquanto o
- * painel está montado. Trocar de aba, sair da área ou perder a audiência desmonta o painel
- * e a resposta que chegar depois não pinta nada. Erro nunca vira lista vazia nem dado. */
+type RevalidarLeitura = (sinal: AbortSignal) => Promise<void>;
+type LeituraFinanceira = { suspender: () => void; reler: RevalidarLeitura };
+const LeiturasDoFinanceiro = createContext<Set<LeituraFinanceira> | undefined>(undefined);
+
+/** Só a última leitura do painel pode publicar. Na retomada a casca mantém o painel oculto
+ * enquanto cada consulta já exibida reaplica as permissões do recorte no servidor. */
 export function useCiclo<T>() {
   const [estado, definir] = useState<Ciclo<T>>({ fase: 'ocioso' });
   const geracao = useRef(0);
   const vivo = useRef(true);
-  useEffect(() => {
+  const ultimaConsulta = useRef<(() => Promise<T>) | undefined>(undefined);
+  const leituras = useContext(LeiturasDoFinanceiro);
+  const executar = useCallback(async (consultar: () => Promise<T>, sinal?: AbortSignal) => {
+    if (!vivo.current || sinal?.aborted) return;
+    ultimaConsulta.current = consultar;
+    const minha = ++geracao.current;
+    if (!sinal) definir({ fase: 'carregando' });
+    let proximo: Ciclo<T>;
+    try {
+      proximo = { fase: 'ok', dados: await consultar() };
+    } catch (erro) {
+      proximo = { fase: 'erro', codigo: codigoDe(erro) };
+    }
+    if (geracao.current !== minha || sinal?.aborted) return;
+    if (proximo.fase === 'erro' && proximo.codigo === 'sem_permissao')
+      retomadaFinanceiro.esquecer();
+    if (sinal) flushSync(() => definir(proximo));
+    else definir(proximo);
+  }, []);
+  useLayoutEffect(() => {
     vivo.current = true;
+    const leitura: LeituraFinanceira = {
+      suspender() {
+        // Invalida também a resposta que ainda pode chegar da consulta anterior.
+        geracao.current += 1;
+        definir({ fase: 'ocioso' });
+      },
+      async reler(sinal) {
+        if (ultimaConsulta.current) await executar(ultimaConsulta.current, sinal);
+      },
+    };
+    leituras?.add(leitura);
     return () => {
+      leituras?.delete(leitura);
       vivo.current = false;
-      // Invalida o que ainda está em voo.
       geracao.current += 1;
     };
-  }, []);
-  const executar = async (consultar: () => Promise<T>) => {
-    if (!vivo.current) return;
-    const minha = ++geracao.current;
-    definir({ fase: 'carregando' });
-    try {
-      const dados = await consultar();
-      if (geracao.current === minha) definir({ fase: 'ok', dados });
-    } catch (erro) {
-      if (geracao.current !== minha) return;
-      const codigo = codigoDe(erro);
-      // Recusa confirmada encerra a retomada: a volta não repõe critério de um acesso revogado.
-      if (codigo === 'sem_permissao') retomadaFinanceiro.esquecer();
-      definir({ fase: 'erro', codigo });
-    }
-  };
+  }, [executar, leituras]);
   return { estado, executar };
 }
 
@@ -1240,12 +1293,29 @@ function competenciaAtual(): string {
   return `${ano}-${mes}-01`;
 }
 
-export function TelaFinanceiro({
+type PropsFinanceiro = {
+  servico: ServicoFinanceiro;
+  contaFinanceiro?: boolean;
+  registrarRevalidacao?: (revalidar: RevalidarLeitura, suspender: () => void) => () => void;
+} & Contexto;
+
+export function TelaFinanceiro(props: PropsFinanceiro) {
+  const [leituras] = useState(() => new Set<LeituraFinanceira>());
+  return (
+    <LeiturasDoFinanceiro.Provider value={leituras}>
+      <PainelFinanceiro {...props} leituras={leituras} />
+    </LeiturasDoFinanceiro.Provider>
+  );
+}
+
+function PainelFinanceiro({
   servico,
   profissionalPadrao,
   casoPadrao,
   contaFinanceiro = false,
-}: { servico: ServicoFinanceiro; contaFinanceiro?: boolean } & Contexto) {
+  registrarRevalidacao,
+  leituras,
+}: PropsFinanceiro & { leituras: Set<LeituraFinanceira> }) {
   const identidade = servico.identidade;
   const [retomado] = useState<Retomada | undefined>(() =>
     identidade ? retomadaFinanceiro.ler(identidade) : undefined,
@@ -1279,6 +1349,7 @@ export function TelaFinanceiro({
   // duplicaria o lançamento se a primeira já tivesse dado certo.
   const [gravando, definirGravando] = useState(false);
   const gravandoRef = useRef(false);
+  const aguardarGravacao = useRef<(() => void) | undefined>(undefined);
   // Receita (J12a): várias gravações podem correr juntas; a tela grava enquanto houver uma.
   const gravacoesReceita = useRef(0);
   const aoGravarReceita = useCallback((ativa: boolean) => {
@@ -1286,6 +1357,35 @@ export function TelaFinanceiro({
     definirGravando(gravacoesReceita.current > 0);
   }, []);
   gravandoRef.current = gravando;
+  useLayoutEffect(() => {
+    if (!gravando) aguardarGravacao.current?.();
+  }, [gravando]);
+  useLayoutEffect(
+    () =>
+      registrarRevalidacao?.(
+        async (sinal) => {
+          if (gravandoRef.current && !sinal.aborted) {
+            await new Promise<void>((resolver) => {
+              const concluir = () => {
+                sinal.removeEventListener('abort', concluir);
+                aguardarGravacao.current = undefined;
+                resolver();
+              };
+              aguardarGravacao.current = concluir;
+              sinal.addEventListener('abort', concluir, { once: true });
+            });
+          }
+          sinal.throwIfAborted();
+          await Promise.all([...leituras].map((leitura) => leitura.reler(sinal)));
+        },
+        () => {
+          flushSync(() => {
+            for (const leitura of leituras) leitura.suspender();
+          });
+        },
+      ),
+    [leituras, registrarRevalidacao],
+  );
   useEffect(
     () =>
       assinarRota(() => {
@@ -1315,12 +1415,7 @@ export function TelaFinanceiro({
       <header className="administracao-cabecalho">
         <div>
           <h2 id="tour-financeiro-titulo">Financeiro do cuidado</h2>
-          <p>
-            {receita
-              ? 'Cobranças e recebimentos de cada família, valores combinados por turno, despesas de cada caso e pagamentos por turno.'
-              : 'Valores combinados por turno, despesas de cada caso e pagamentos por turno.'}{' '}
-            Use o nome da pessoa para encontrar o caso.
-          </p>
+          <p>{SECOES[aba][1]}</p>
         </div>
       </header>
       <Abas
@@ -1333,16 +1428,20 @@ export function TelaFinanceiro({
         }}
       >
         <FaixaAbas aria-label="Seções do financeiro" tabIndex={-1}>
-          {abas.map((item) => (
-            <Aba
-              key={item.id}
-              value={item.id}
-              disabled={gravando && item.id !== aba}
-              data-tour-aba-financeiro={item.id}
-            >
-              {item.rotulo}
-            </Aba>
-          ))}
+          {abas.map((item) => {
+            const Icone = SECOES[item.id][0];
+            return (
+              <Aba
+                key={item.id}
+                value={item.id}
+                disabled={gravando && item.id !== aba}
+                data-tour-aba-financeiro={item.id}
+              >
+                <Icone size={17} aria-hidden="true" />
+                {item.rotulo}
+              </Aba>
+            );
+          })}
         </FaixaAbas>
         {abas.map((item) => (
           // Consulta e registro lado a lado quando há largura útil (composição de R4).

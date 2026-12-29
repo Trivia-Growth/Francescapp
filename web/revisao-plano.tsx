@@ -1,3 +1,4 @@
+import { nomeExibicao } from './rotulo-exibicao.js';
 import { CalendarClock, ChevronRight } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type {
@@ -6,8 +7,8 @@ import type {
   RevisaoPlano,
 } from '../packages/contracts/src/revisao-plano.js';
 import type { ProgressoObjetivos } from '../packages/contracts/src/progresso-objetivos.js';
-import { type ClienteFFCM, FalhaApi } from './api.js';
-import { Botao } from './componentes/ui/botao.js';
+import { type ClienteFFCM, exigeNovoAcesso, FalhaApi, semPermissao } from './api.js';
+import { Botao, classesBotao } from './componentes/ui/botao.js';
 import { Campo } from './componentes/ui/campo.js';
 import { MarcaEstado } from './componentes/ui/marca-estado.js';
 import { hashFicha } from './ficha-paciente.js';
@@ -91,7 +92,7 @@ export function LembretesDeRevisao({ api }: { api: ClienteFFCM }) {
                 href={hashFicha(item.paciente_id, 'plano')}
               >
                 <span className="grid gap-sistema-1">
-                  <strong>{item.nome}</strong>
+                  <strong>{nomeExibicao(item.nome)}</strong>
                   <span className="text-corpo text-sistema-texto-secundario">
                     {item.estado === 'vencida' ? 'Vencida. Prazo em ' : 'Prevista para '}
                     <time dateTime={item.proxima_revisao}>{dataCurta(item.proxima_revisao)}</time>
@@ -127,10 +128,14 @@ export function RevisaoDoPlano({
   aoConsultar,
   progresso,
   aoRegistrarProgresso,
+  preferencias = false,
+  acessoPerdido,
 }: {
   api: ClienteFFCM;
   pacienteId: string;
   progresso?: ProgressoObjetivos;
+  preferencias?: boolean;
+  acessoPerdido?: (erro: unknown) => void;
   aoConsultar?: (podeAplicar: boolean) => void;
   aoRegistrarProgresso?: (progresso: ProgressoObjetivos) => void;
 }) {
@@ -171,6 +176,7 @@ export function RevisaoDoPlano({
         const acessoIndisponivel = ignoraAusencia(erro);
         if (acessoIndisponivel) aoConsultar?.(false);
         definirDados(undefined);
+        if (exigeNovoAcesso(erro) && !semPermissao(erro)) acessoPerdido?.(erro);
         avisar(acessoIndisponivel ? '' : 'Não foi possível consultar a revisão do plano.');
         definirCarregando(false);
       },
@@ -179,7 +185,7 @@ export function RevisaoDoPlano({
       controle.abort();
       operacao.current?.abort();
     };
-  }, [api, pacienteId, reler, aoConsultar]);
+  }, [api, pacienteId, reler, aoConsultar, acessoPerdido]);
 
   async function gravar(comando: ComandoRevisaoPlano) {
     if (operacao.current) return;
@@ -225,6 +231,7 @@ export function RevisaoDoPlano({
       if (controle.signal.aborted) return;
       definirDados(undefined);
       definirConfirmacao(false);
+      if (exigeNovoAcesso(erro) && !semPermissao(erro)) acessoPerdido?.(erro);
       avisar(
         erro instanceof FalhaApi && erro.status === 409
           ? 'O plano foi atualizado em outra sessão. Confira o novo prazo.'
@@ -242,7 +249,7 @@ export function RevisaoDoPlano({
     if (podeAplicar !== undefined) aoConsultar?.(podeAplicar);
   }, [aoConsultar, podeAplicar]);
 
-  if (!carregando && !dados && !aviso) return null;
+  if (!preferencias && !carregando && !dados && !aviso) return null;
 
   return (
     <section
@@ -252,38 +259,44 @@ export function RevisaoDoPlano({
     >
       <header className="francescato-painel-cabecalho">
         <h3 id={titulo}>
-          <CalendarClock size={18} aria-hidden="true" /> Revisão do plano
+          <CalendarClock size={18} aria-hidden="true" />{' '}
+          {preferencias ? 'Intervalo de revisão do plano' : 'Revisão do plano'}
         </h3>
       </header>
       {carregando ? <output>Consultando prazo de revisão…</output> : null}
+      {preferencias && !carregando && !dados && !aviso ? (
+        <p>Intervalo indisponível para este caso.</p>
+      ) : null}
       {dados ? (
         <>
-          <div className="grid gap-sistema-1">
-            <p className="font-semibold">
-              {dados.ultima_revisao ? 'Próxima revisão em ' : 'Primeira revisão prevista para '}
-              <time dateTime={dados.proxima_revisao}>{dataCurta(dados.proxima_revisao)}</time>
-            </p>
-            <div className="flex flex-wrap items-center gap-sistema-2">
-              {dados.estado !== 'em_dia' ? (
-                <MarcaEstado
-                  tom="suave"
-                  className={
-                    dados.estado === 'vencida'
-                      ? 'bg-sistema-fundo-aviso text-sistema-aviso'
-                      : undefined
-                  }
-                >
-                  {dados.estado === 'vencida' ? 'Revisão vencida' : 'Revisão se aproximando'}
-                </MarcaEstado>
-              ) : null}
-              <p className="text-corpo text-sistema-texto-secundario">
-                A cada {dados.intervalo_dias} {dados.intervalo_dias === 1 ? 'dia' : 'dias'}.
+          {!preferencias ? (
+            <div className="grid gap-sistema-1">
+              <p className="font-semibold">
+                {dados.ultima_revisao ? 'Próxima revisão em ' : 'Primeira revisão prevista para '}
+                <time dateTime={dados.proxima_revisao}>{dataCurta(dados.proxima_revisao)}</time>
               </p>
+              <div className="flex flex-wrap items-center gap-sistema-2">
+                {dados.estado !== 'em_dia' ? (
+                  <MarcaEstado
+                    tom="suave"
+                    className={
+                      dados.estado === 'vencida'
+                        ? 'bg-sistema-fundo-aviso text-sistema-aviso'
+                        : undefined
+                    }
+                  >
+                    {dados.estado === 'vencida' ? 'Revisão vencida' : 'Revisão se aproximando'}
+                  </MarcaEstado>
+                ) : null}
+                <p className="text-corpo text-sistema-texto-secundario">
+                  A cada {dados.intervalo_dias} {dados.intervalo_dias === 1 ? 'dia' : 'dias'}.
+                </p>
+              </div>
             </div>
-          </div>
-          {dados.pode_ajustar ? (
+          ) : null}
+          {preferencias && dados.pode_ajustar ? (
             <form
-              className="flex flex-wrap items-end gap-sistema-2"
+              className="m-0 grid gap-sistema-3"
               onSubmit={(evento) => {
                 evento.preventDefault();
                 if (Number(dias) === dados.intervalo_dias) return;
@@ -294,29 +307,55 @@ export function RevisaoDoPlano({
                 });
               }}
             >
+              <p>A cada quantos dias a equipe deve reavaliar o plano?</p>
               <Campo
                 id={rotuloDias}
                 rotulo="Intervalo em dias"
                 tipo="number"
                 placeholder="ex.: 30"
+                dicaContextual="intervaloRevisaoPlano"
+                inputMode="numeric"
                 min={1}
                 max={36500}
                 required
                 value={dias}
                 disabled={ocupada}
                 classeEnvelope="mb-0"
-                className="w-36 rounded-sistema-controle"
+                className="max-w-formulario rounded-sistema-controle"
                 onChange={(evento) => definirDias(evento.currentTarget.value)}
               />
-              <Botao tipo="submit" aria-disabled={ocupada || Number(dias) === dados.intervalo_dias}>
-                Salvar intervalo
-              </Botao>
+              <div className="flex justify-end">
+                <Botao
+                  tipo="submit"
+                  aria-disabled={ocupada || Number(dias) === dados.intervalo_dias}
+                >
+                  Salvar intervalo
+                </Botao>
+              </div>
             </form>
           ) : null}
-          {dados.pode_registrar ? (
+          {preferencias && !dados.pode_ajustar ? (
+            <p>
+              A cada {dados.intervalo_dias} {dados.intervalo_dias === 1 ? 'dia' : 'dias'}.
+            </p>
+          ) : null}
+          {!preferencias && dados.pode_ajustar ? (
+            <div>
+              <a
+                className={classesBotao({ peso: 'discreto' })}
+                href={hashFicha(pacienteId, 'preferencias')}
+              >
+                Editar intervalo de revisão
+              </a>
+            </div>
+          ) : null}
+          {!preferencias && dados.pode_registrar ? (
             confirmar ? (
               <div className="grid gap-sistema-2">
-                <p>Confirme que o plano foi revisado hoje. A ação recalcula o próximo prazo.</p>
+                <p>
+                  Ao confirmar, você registra a revisão de hoje com as avaliações preenchidas e
+                  recalcula o próximo prazo do plano.
+                </p>
                 {progresso ? (
                   <NiveisDaRevisao
                     objetivos={progresso.objetivos}
@@ -362,6 +401,12 @@ export function RevisaoDoPlano({
                 >
                   Registrar revisão
                 </Botao>
+                {progresso && objetivosAvaliaveis(progresso.objetivos).length > 0 ? (
+                  <p className="mt-sistema-2 text-corpo text-sistema-texto-secundario">
+                    Para registrar o progresso, abra a revisão e avalie os objetivos. Ao confirmar,
+                    o próximo prazo do plano será recalculado.
+                  </p>
+                ) : null}
               </div>
             )
           ) : null}
@@ -439,6 +484,5 @@ export function RevisaoEProgresso({
 /** Na família, só o publicado; nada aparece enquanto não houver medida ou nível publicado. */
 export function ProgressoFamilia({ api, pacienteId }: { api: ClienteFFCM; pacienteId: string }) {
   const { estado, tentarNovamente } = useProgresso(api, pacienteId, true);
-  if (estado.fase === 'lendo') return null;
   return <ProgressoDosObjetivos estado={estado} familia tentarNovamente={tentarNovamente} />;
 }

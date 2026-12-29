@@ -316,8 +316,9 @@ body:not(:has(#patients-view:not([hidden]))) #rodape-ambiente,
   width: var(--largura-casca);
   isolation: isolate;
   padding: var(--spacing-sistema-2) var(--spacing-sistema-4) var(--spacing-sistema-5);
-  background: var(--color-francescato-oliva);
-  color: var(--color-francescato-claro);
+  border-inline-end: var(--espessura-borda) solid var(--color-sistema-divisor);
+  background: var(--soft);
+  color: var(--tinta-2);
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -359,12 +360,13 @@ body:not(:has(#patients-view:not([hidden]))) #rodape-ambiente,
 }
 .casca-assinatura {
   display: block;
+  filter: brightness(0) saturate(100%) invert(36%) sepia(13%) saturate(737%) hue-rotate(69deg);
   height: auto;
 }
 .casca-marca-texto {
   display: grid;
   place-items: center;
-  color: var(--color-francescato-claro);
+  color: var(--color-sistema-acao);
   font: 600 var(--text-controle) / 1.2 var(--font-body);
   text-align: center;
   overflow-wrap: anywhere;
@@ -425,57 +427,27 @@ body:not(:has(#patients-view:not([hidden]))) #rodape-ambiente,
 .casca-rotulo {
   overflow-wrap: anywhere;
 }
-.casca-lateral .casca-destino svg,
-.casca-barra-movel[data-familia] .casca-destino svg {
-  color: var(--color-francescato-ouro);
-}
-.casca-destino:is([aria-current="page"], [aria-current="location"], [data-ativo]) {
-  background: var(--color-francescato-areia);
-  font-weight: 500;
-}
-.casca-gaveta .casca-destino:is([aria-current="page"], [aria-current="location"], [data-ativo]) {
-  box-shadow: inset var(--espessura-filete-menu) 0 var(--color-francescato-dourado);
+.casca-destino svg {
+  color: var(--color-sistema-acao);
 }
 .casca-destino:hover,
 .casca-menu:hover {
-  background: var(--color-francescato-areia);
+  background: var(--color-sistema-hoje);
+}
+.casca-destino:is([aria-current="page"], [aria-current="location"], [data-ativo]) {
+  background: color-mix(in srgb, var(--primary-filete) 62%, var(--color-sistema-superficie));
+  color: var(--primary-texto-suave);
+  font-weight: 600;
+}
+:is(.casca-lateral, .casca-gaveta) .casca-destino:is([aria-current], [data-ativo]) {
+  box-shadow: inset var(--espessura-filete-menu) 0 var(--color-sistema-marca);
 }
 .casca-destino:active,
 .casca-menu:active {
-  background: var(--color-francescato-areia-pressionada);
-}
-.casca-lateral :is(.casca-destino, .casca-menu):hover,
-.casca-barra-movel[data-familia] .casca-destino:hover {
-  background: var(--color-francescato-oliva-hover);
-}
-.casca-lateral .casca-destino[aria-current="location"] {
-  background: var(--color-francescato-oliva-hover);
-  box-shadow: inset var(--espessura-filete-menu) 0 var(--color-francescato-ouro);
-}
-.casca-lateral .casca-destino[aria-current="page"],
-.casca-barra-movel[data-familia] .casca-destino:is([aria-current="page"], [data-ativo]) {
-  background: var(--color-francescato-dourado);
-  color: var(--color-francescato-claro);
-  box-shadow: inset var(--espessura-filete-menu) 0 currentColor;
-}
-.casca-lateral .casca-destino[aria-current="page"]:hover,
-.casca-barra-movel[data-familia] .casca-destino:is([aria-current="page"], [data-ativo]):hover {
-  background: var(--color-francescato-dourado-hover);
-}
-.casca-lateral :is(.casca-destino, .casca-menu):active,
-.casca-barra-movel[data-familia] .casca-destino:active {
-  background: var(--color-francescato-oliva-pressionado);
-}
-.casca-lateral .casca-destino[aria-current="page"]:active,
-.casca-barra-movel[data-familia] .casca-destino:is([aria-current="page"], [data-ativo]):active {
-  background: var(--color-francescato-dourado-pressionado);
-}
-.casca-lateral .casca-destino[aria-current="page"] svg,
-.casca-barra-movel[data-familia] .casca-destino:is([aria-current="page"], [data-ativo]) svg {
-  color: currentColor;
+  background: var(--primary-filete);
 }
 :is(.casca-lateral, .casca-barra-movel[data-familia]) :focus-visible {
-  outline-color: var(--color-francescato-claro);
+  outline-color: var(--color-sistema-foco);
   outline-offset: -4px;
 }
 .casca-rotulo-trilho {
@@ -591,8 +563,8 @@ body:not(:has(#patients-view:not([hidden]))) #rodape-ambiente,
     row-gap: var(--spacing-sistema-2);
     min-height: var(--altura-barra-movel);
     padding-block-start: max(var(--spacing-sistema-2), env(safe-area-inset-top));
-    background: var(--color-francescato-oliva);
-    color: var(--color-francescato-claro);
+    background: var(--color-sistema-superficie);
+    color: var(--color-sistema-acao);
     box-shadow: inset 0 -1px color-mix(in srgb, var(--color-francescato-ouro) 22%, transparent);
   }
   .casca-topbar:focus-visible {
@@ -605,7 +577,7 @@ body:not(:has(#patients-view:not([hidden]))) #rodape-ambiente,
   }
   .casca-menu-movel:hover,
   .casca-menu-movel:active {
-    background: var(--color-francescato-oliva-hover);
+    background: var(--color-sistema-hoje);
   }
   .casca-identidade-movel {
     display: block;
@@ -634,14 +606,14 @@ body:not(:has(#patients-view:not([hidden]))) #rodape-ambiente,
     width: auto;
   }
   .casca-busca .casca-busca-abrir {
-    color: var(--color-francescato-claro);
+    color: var(--color-sistema-acao);
     padding: var(--spacing-sistema-2);
   }
   .casca-busca-abrir:is(:hover, :active) {
-    background: var(--color-francescato-oliva-hover);
+    background: var(--color-sistema-hoje);
   }
   .casca-busca-abrir:focus-visible {
-    outline-color: var(--color-francescato-claro);
+    outline-color: var(--color-sistema-acao);
   }
   .casca-busca-painel {
     position: absolute;
@@ -680,7 +652,7 @@ body:not(:has(#patients-view:not([hidden]))) #rodape-ambiente,
     line-height: var(--spacing-sistema-4);
   }
   .casca-topbar :is(.casca-menu-movel, #avisos-sino):focus-visible {
-    outline-color: var(--color-francescato-claro);
+    outline-color: var(--color-sistema-acao);
   }
   .casca-contexto {
     color: inherit;
@@ -703,8 +675,8 @@ body:not(:has(#patients-view:not([hidden]))) #rodape-ambiente,
   }
   .casca-barra-movel[data-familia] {
     flex-wrap: wrap;
-    background: var(--color-francescato-oliva);
-    color: var(--color-francescato-claro);
+    background: var(--color-sistema-superficie);
+    color: var(--color-sistema-acao);
   }
   .casca-barra-movel .casca-destino {
     flex: 1 1 0;
@@ -758,6 +730,7 @@ body:not(:has(#patients-view:not([hidden]))) #rodape-ambiente,
   }
   .casca-assinatura {
     forced-color-adjust: none;
+    filter: none;
     background: var(--color-francescato-oliva);
   }
   .casca-destino:is([aria-current], [data-ativo]) {
@@ -768,4 +741,28 @@ body:not(:has(#patients-view:not([hidden]))) #rodape-ambiente,
     outline: 3px solid CanvasText;
     outline-offset: -5px;
   }
+}
+
+body:not(.casca-recolhida)
+  .casca-lateral
+  .casca-grupo:is(
+    [aria-label="Acompanhar"],
+    [aria-label="Neste caso"],
+    [aria-label="Pessoas e ajustes"],
+    [aria-label="Gestão"]
+  )::before,
+.casca-destinos
+  .casca-grupo:is([aria-label="Neste caso"], [aria-label="Pessoas e ajustes"])::before {
+  content: attr(aria-label);
+  padding-inline: var(--espaco-3);
+  font-size: .72rem;
+  font-weight: 600;
+  letter-spacing: .075em;
+  text-transform: uppercase;
+  color: inherit;
+  opacity: 0.83;
+}
+.casca-grupo:is([aria-label="Neste caso"], [aria-label="Pessoas e ajustes"]) .casca-destino {
+  font-size: .875rem;
+  padding-block: var(--espaco-1);
 }

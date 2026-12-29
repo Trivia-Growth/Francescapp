@@ -1,20 +1,12 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page, type TestInfo, test } from '@playwright/test';
 import { criarErroPublicoSemCampos } from '../../packages/contracts/src/erros.js';
 import { envelope, id } from '../../web/fixtures/comum.js';
 import { responder } from '../../web/fixtures/despachante.js';
 import { pacientes, sessaoAdministrador } from '../../web/fixtures/sessao.js';
 
-/* Volta ao app (item 8 do plano de otimização de 03/12/2026, aprovado pelo dono em 03/12). Ao
- * esconder, a tela some; na volta em menos de 60 s, a sessão é confirmada de novo e só então a
- * carteira reaparece com o que já tinha sido lido, enquanto relê. O que se prova, no Chromium
- * com a API dublê (a troca de aba é simulada pelo evento `visibilitychange`, como na prova
- * integrada da fatia 1):
- * - volta em menos de 60 s: nada antes da sessão confirmada; depois, o guardado aparece antes
- *   de a releitura responder;
- * - volta depois de 60 s: o guardado foi descartado e a tela espera a releitura;
- * - sessão expirada ao voltar: acesso, nada pintado;
- * - troca de conta ao voltar: acesso; a conta que entra em seguida nunca vê o guardado da outra;
- * - Família: reaproveita só a lista, após confirmar a sessão, sem rota da equipe. */
+/* A abertura inicial reserva a página. Na volta à aba, a rota e a moldura
+ * permanecem enquanto a sessão é confirmada. A Carteira espera a leitura
+ * autorizada do recorte antes de mostrar novamente os dados. */
 
 test.use({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
 
@@ -30,7 +22,11 @@ async function montarApi(page: Page, respostas: Record<string, () => Resposta>) 
   const portoes = new Map<string, { aberto: Promise<void>; abrir: () => void }>();
   await page.route('**/api/**', async (rota) => {
     const url = new URL(rota.request().url());
-    pedidos.push(url.pathname);
+    pedidos.push(
+      url.pathname === '/api/tour' && rota.request().method() !== 'GET'
+        ? 'escrita de tour'
+        : url.pathname,
+    );
     await portoes.get(url.pathname)?.aberto;
     const propria = respostas[url.pathname]?.();
     if (propria) return rota.fulfill(propria);
@@ -85,7 +81,7 @@ const TELAS = [
   ['desktop', 1440, 900],
 ] as const;
 
-async function conferirEsperaNeutra(page: Page) {
+async function conferirAberturaPendente(page: Page) {
   const progresso = page.locator('#progresso-acesso');
   await expect(progresso).toHaveText('Verificando seu acesso…');
   await expect(progresso).toHaveAttribute('role', 'status');
@@ -103,62 +99,134 @@ async function conferirEsperaNeutra(page: Page) {
   await expect(page.getByText(NOME_A)).toHaveCount(0);
 }
 
+async function conferirEsqueletoDeRetomada(page: Page) {
+  const esqueleto = page.locator('#abertura-esqueleto');
+  await expect(esqueleto).toBeVisible();
+  await expect(esqueleto).toHaveAttribute('aria-hidden', 'true');
+  expect(await esqueleto.textContent()).toMatch(/^\s*$/);
+}
+
+async function conferirRetomadaPendente(page: Page, rota: RegExp) {
+  const status = page.locator('#revalidacao-status');
+  await expect(page).toHaveURL(rota);
+  await expect(page.locator('html[data-retomada]')).toHaveCount(1);
+  await expect(page.locator('#casca-barra')).toBeVisible();
+  await expect(status).toBeVisible();
+  await expect(status).toHaveRole('status');
+  await expect(status).toHaveText('Confirmando acesso…');
+  await expect(status).toHaveCSS('max-width', 'max-content');
+  await conferirEsqueletoDeRetomada(page);
+  await expect(page.locator('#login-view')).toBeHidden();
+  await expect(page.locator('#patients-view')).toBeHidden();
+  await expect(page.locator('#session-role')).toBeHidden();
+  await expect(page.getByText(NOME_A)).toHaveCount(0);
+}
+
+async function capturar(page: Page, info: TestInfo, nome: string) {
+  await info.attach(nome, {
+    body: await page.screenshot({ animations: 'disabled' }),
+    contentType: 'image/png',
+  });
+}
+
 for (const [tela, width, height] of TELAS) {
-  test(`#51 · ${tela}: volta recente reexibe o guardado só depois da sessão`, async ({
+  test(`#51 · ${tela}: a ficha recupera o foco após 31 s e o reload inicia outra abertura`, async ({
     page,
-  }, testInfo) => {
+  }) => {
     await page.setViewportSize({ width, height });
     await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.clock.install();
     await entrarComoTecnica(page);
-    const api = await montarApi(page, {});
-    await page.goto('/web/index.html#carteira');
-    await expect(nomeNaTela(page, NOME_A)).toBeVisible({ timeout: 15_000 });
-    await visibilidade(page, true);
-    await expect(page.locator('#patients-view')).toBeHidden();
-
-    api.segurar('/api/sessao');
-    api.segurar('/api/pacientes');
-    const antes = api.pedidos.length;
-    const inicioDaRetomada = performance.now();
-    const inicio = await visibilidade(page, false);
-    const pedidosNaVolta = () => api.pedidos.slice(antes);
-    await expect.poll(pedidosNaVolta).toContain('/api/sessao');
-    const espera = await page.evaluate(
-      (inicio) => ({
-        amostraMs: performance.now() - inicio,
-        formaExibida: document.getElementById('abertura-esqueleto')?.checkVisibility(),
-        avisoExibido: document.getElementById('revalidacao-status')?.checkVisibility(),
+    const api = await montarApi(page, {
+      [`/api/pacientes/${pacientes.itens[0].id}/vinculo`]: () => ({
+        json: envelope({ paciente_id: pacientes.itens[0].id }),
       }),
-      inicio,
-    );
-    let liberacao = inicioDaRetomada;
-    try {
-      await testInfo.attach('retomada-pendente', {
-        body: await page.screenshot({ animations: 'disabled' }),
-        contentType: 'image/png',
-      });
-      await conferirEsperaNeutra(page);
-    } finally {
-      liberacao = performance.now();
-      api.liberar('/api/sessao');
-    }
-    // O guardado reaparece com a releitura ainda retida.
-    await expect(nomeNaTela(page, NOME_A)).toBeVisible();
-    const tempos = {
-      esperaImpostaMs: liberacao - inicioDaRetomada,
-      liberacaoAteCarteiraMs: performance.now() - liberacao,
-    };
-    expect(pedidosNaVolta()).toContain('/api/pacientes');
-    api.liberar('/api/pacientes');
-    await expect(page.locator('#abertura-esqueleto')).toBeHidden();
-    await expect(page.locator('#conteudo')).not.toHaveAttribute('aria-busy', 'true');
-    const consultas = pedidosNaVolta().filter((pedido) => pedido === '/api/sessao').length;
-    expect(consultas).toBe(1);
-    await testInfo.attach('medida-da-retomada', {
-      body: JSON.stringify({ ...espera, ...tempos, consultas }),
-      contentType: 'application/json',
     });
+    await page.goto('/web/index.html#carteira');
+    const linha = page.locator(`[data-paciente-id="${pacientes.itens[0].id}"]`);
+    await linha.click();
+    const voltar = page.locator('#ficha-voltar');
+    await voltar.focus();
+    await expect(voltar).toBeFocused();
+    const rota = page.url();
+    await visibilidade(page, true);
+    await page.clock.setSystemTime(Date.now() + 31_000);
+    api.segurar('/api/sessao');
+    await visibilidade(page, false);
+    await expect(page.locator('#patients-view')).toBeHidden();
+    await conferirEsqueletoDeRetomada(page);
+    api.liberar('/api/sessao');
+    await expect(voltar).toBeFocused();
+    await expect(page).toHaveURL(rota);
+    await voltar.click();
+    await expect(linha).toBeFocused();
+    api.segurar('/api/sessao');
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await conferirAberturaPendente(page);
+    api.liberar('/api/sessao');
+    await expect(linha).toBeVisible();
   });
+
+  for (const pausa of [0, 61] as const) {
+    test(`#51 · ${tela}: retorno após ${pausa} s espera sessão e recorte novo`, async ({
+      page,
+    }, info) => {
+      await page.setViewportSize({ width, height });
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      if (pausa) await page.clock.install();
+      await entrarComoTecnica(page);
+      const api = await montarApi(page, {});
+      await page.goto('/web/index.html#carteira');
+      await expect(nomeNaTela(page, NOME_A)).toBeVisible({ timeout: 15_000 });
+      await visibilidade(page, true);
+      if (pausa) await page.clock.setSystemTime(Date.now() + pausa * 1_000);
+      await expect(page.locator('#patients-view')).toBeHidden();
+      await expect(page.getByText(NOME_A)).toHaveCount(0);
+
+      api.segurar('/api/sessao');
+      api.segurar('/api/pacientes');
+      const antes = api.pedidos.length;
+      const pedidosNaVolta = () => api.pedidos.slice(antes);
+      const inicio = performance.now();
+      try {
+        await visibilidade(page, false);
+        await expect.poll(pedidosNaVolta).toContain('/api/sessao');
+        await conferirRetomadaPendente(page, /#carteira$/);
+        expect(pedidosNaVolta()).not.toContain('/api/pacientes');
+        await capturar(page, info, 'sessao-pendente');
+
+        const sessaoLiberada = performance.now();
+        api.liberar('/api/sessao');
+        await expect.poll(pedidosNaVolta).toContain('/api/pacientes');
+        await expect(page).toHaveURL(/#carteira$/);
+        await expect(page.getByText(NOME_A)).toHaveCount(0);
+        await capturar(page, info, 'recorte-pendente');
+
+        const recorteLiberado = performance.now();
+        api.liberar('/api/pacientes');
+        await expect(nomeNaTela(page, NOME_A)).toBeVisible();
+        const recorteVisivel = performance.now();
+        await expect(page.locator('#revalidacao-status')).toBeHidden();
+        await expect(page.locator('#abertura-esqueleto')).toBeHidden();
+        await expect(page.locator('#conteudo')).not.toHaveAttribute('aria-busy', 'true');
+        const consultas = pedidosNaVolta().filter((pedido) => pedido === '/api/sessao').length;
+        expect(consultas).toBe(1);
+        await info.attach('medida-da-retomada', {
+          body: JSON.stringify({
+            consultas,
+            esperaDaSessaoMs: sessaoLiberada - inicio,
+            esperaDoRecorteMs: recorteLiberado - sessaoLiberada,
+            liberacaoDoRecorteAteCarteiraMs: recorteVisivel - recorteLiberado,
+          }),
+          contentType: 'application/json',
+        });
+        await capturar(page, info, 'recorte-confirmado');
+      } finally {
+        api.liberar('/api/sessao');
+        api.liberar('/api/pacientes');
+      }
+    });
+  }
 }
 
 /** Resumo de "Seu dia" da semana corrente (segunda a segunda, em São Paulo). O resumo não tem
@@ -232,7 +300,7 @@ for (const [tela, width, height] of TELAS) {
     ['sessão expirada ou encerrada', 401, 'nao_autenticado', /Seu acesso foi encerrado/],
     ['acesso revogado', 403, 'sem_permissao', /Entre com uma conta autorizada/],
   ] as const) {
-    test(`#51 · ${tela}: ${cenario} ao voltar`, async ({ page }) => {
+    test(`#51 · ${tela}: ${cenario} ao voltar`, async ({ page }, info) => {
       await page.setViewportSize({ width, height });
       await entrarComoTecnica(page);
       let recusada = false;
@@ -249,7 +317,8 @@ for (const [tela, width, height] of TELAS) {
       api.segurar('/api/sessao');
       await visibilidade(page, false);
       try {
-        await conferirEsperaNeutra(page);
+        await conferirRetomadaPendente(page, /#carteira$/);
+        await capturar(page, info, 'sessao-pendente');
       } finally {
         api.liberar('/api/sessao');
       }
@@ -258,10 +327,11 @@ for (const [tela, width, height] of TELAS) {
       await expect(page.locator('#abertura-esqueleto')).toBeHidden();
       await expect(page.getByText(NOME_A)).toHaveCount(0);
       await expect(page.locator('#patients-view')).toBeHidden();
+      await capturar(page, info, 'sessao-recusada');
     });
   }
 
-  test(`#51 · ${tela}: a próxima conta não vê o guardado da anterior`, async ({ page }) => {
+  test(`#51 · ${tela}: a próxima conta não vê o guardado da anterior`, async ({ page }, info) => {
     await page.setViewportSize({ width, height });
     await entrarComoTecnica(page);
     const contaB = {
@@ -289,7 +359,8 @@ for (const [tela, width, height] of TELAS) {
     api.segurar('/api/sessao');
     await visibilidade(page, false);
     try {
-      await conferirEsperaNeutra(page);
+      await conferirRetomadaPendente(page, /#carteira$/);
+      await capturar(page, info, 'sessao-pendente');
     } finally {
       api.liberar('/api/sessao');
     }
@@ -299,16 +370,157 @@ for (const [tela, width, height] of TELAS) {
 
     // A conta B entra nesta aba; a lista dela fica segurada: nada da conta A pode aparecer.
     api.segurar('/api/pacientes');
+    const antesDaContaB = api.pedidos.length;
     await page.locator('#acesso-tecnico > summary').click();
     await page.locator('#email').fill('tecnica@example.test');
     await page.locator('#password').fill('senha-ficticia');
     await page.locator('#login-form').evaluate((form) => (form as HTMLFormElement).requestSubmit());
     await expect(page.locator('#patients-view')).toBeVisible();
-    await page.waitForTimeout(300);
+    await expect.poll(() => api.pedidos.slice(antesDaContaB)).toContain('/api/pacientes');
     await expect(page.getByText(NOME_A)).toHaveCount(0);
     api.liberar('/api/pacientes');
     await expect(nomeNaTela(page, NOME_B)).toBeVisible();
     await expect(page.getByText(NOME_A)).toHaveCount(0);
+  });
+}
+
+for (const [tela, width, height] of TELAS) {
+  test(`#51 · ${tela}: logout limpa a Carteira antes da resposta`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height });
+    await entrarComoTecnica(page);
+    const saida = '/api/sessao/sair';
+    const api = await montarApi(page, {
+      [saida]: () => ({ json: envelope({ encerrada_localmente: true, pendencia_externa: false }) }),
+    });
+    await page.goto('/web/index.html#carteira');
+    await expect(nomeNaTela(page, NOME_A)).toBeVisible({ timeout: 15_000 });
+    api.segurar(saida);
+    const menu =
+      width === 390
+        ? page
+            .getByRole('navigation', { name: 'Área de trabalho' })
+            .getByRole('button', { name: 'Mais', exact: true })
+        : page.locator('details.casca-conta > summary[aria-label="Conta"]');
+    try {
+      await menu.click();
+      await page.getByRole('button', { name: 'Sair', exact: true }).click();
+      await expect.poll(() => api.pedidos).toContain(saida);
+      await expect(page.locator('#patients-view')).toBeHidden();
+      await expect(page.getByText(NOME_A)).toHaveCount(0);
+      await expect(page.locator('#login-view')).toBeHidden();
+      await capturar(page, info, 'logout-pendente');
+      const sessoes = api.pedidos.filter((p) => p === '/api/sessao').length;
+      await visibilidade(page, true);
+      await visibilidade(page, false);
+      expect(api.pedidos.filter((p) => p === '/api/sessao')).toHaveLength(sessoes);
+    } finally {
+      api.liberar(saida);
+    }
+    await expect(page.locator('#login-view')).toBeVisible();
+    await expect(page.getByText(NOME_A)).toHaveCount(0);
+    await capturar(page, info, 'logout-confirmado');
+  });
+}
+
+for (const [tela, width, height] of TELAS) {
+  test(`#51 · ${tela}: Financeiro oculto em 503 e despesa antiga ausente em 403`, async ({
+    page,
+  }, info) => {
+    await page.setViewportSize({ width, height });
+    await entrarComoTecnica(page);
+    const caso = id(81, 1);
+    const descricao = '[TESTE] Despesa protegida';
+    const sessao = '/api/sessao';
+    const audiencia = '/api/financeiro/audiencia';
+    const despesas = `/api/financeiro/casos/${caso}/despesas`;
+    let rodada = 0;
+    const api = await montarApi(page, {
+      [sessao]: () => ({
+        json: envelope({
+          ...sessaoAdministrador,
+          capacidades: [],
+          usuario: { ...sessaoAdministrador.usuario, perfil: 'financeiro' },
+        }),
+      }),
+      [audiencia]: () =>
+        rodada === 1
+          ? { status: 503, json: criarErroPublicoSemCampos('servico_indisponivel', id(99, 1)) }
+          : { json: envelope({ permitida: true }) },
+      '/api/financeiro/catalogo': () => ({
+        json: envelope({
+          equipe: [],
+          casos: [{ paciente_id: caso, nome: '[TESTE] Caso financeiro' }],
+        }),
+      }),
+      [despesas]: () =>
+        rodada === 2
+          ? { status: 403, json: criarErroPublicoSemCampos('sem_permissao', id(99, 2)) }
+          : {
+              json: envelope([
+                {
+                  despesa_id: id(81, 2),
+                  paciente_id: caso,
+                  descricao,
+                  valor_centavos: 2000,
+                  data: '2026-12-05',
+                  responsavel_usuario_id: sessaoAdministrador.usuario.id,
+                  autorizacao: '[TESTE] Autorização',
+                  autor_usuario_id: sessaoAdministrador.usuario.id,
+                  registrado_em: '2026-12-05T12:00:00.000Z',
+                  versao: 1,
+                  retificacao_de_versao: null,
+                  motivo_retificacao: null,
+                  tem_comprovante: false,
+                },
+              ]),
+            },
+    });
+    await page.goto('/web/index.html#administracao/financeiro/despesas');
+    const seletor = page.getByRole('combobox', { name: 'Caso', exact: true });
+    await expect(seletor.locator(`option[value="${caso}"]`)).toHaveCount(1);
+    await seletor.selectOption(caso);
+    await page.getByRole('button', { name: 'Consultar despesas' }).click();
+    await expect(page.getByText(descricao)).toBeVisible();
+    await visibilidade(page, true);
+    rodada = 1;
+    api.segurar(sessao);
+    api.segurar(audiencia);
+    const antes = api.pedidos.length;
+    try {
+      await visibilidade(page, false);
+      await expect.poll(() => api.pedidos.slice(antes)).toContain(sessao);
+      await conferirRetomadaPendente(page, /#administracao\/financeiro\/despesas$/);
+      expect(api.pedidos.slice(antes)).not.toContain(audiencia);
+      await expect(page.getByText(descricao)).toHaveCount(0);
+      await capturar(page, info, 'financeiro-sessao-pendente');
+
+      api.liberar(sessao);
+      await expect.poll(() => api.pedidos.slice(antes)).toContain(audiencia);
+      await expect(page.locator('#patients-view')).toBeHidden();
+      expect(api.pedidos.slice(antes)).not.toContain(despesas);
+      await expect(page.getByText(descricao)).toHaveCount(0);
+      await capturar(page, info, 'financeiro-audiencia-pendente');
+    } finally {
+      api.liberar(sessao);
+      api.liberar(audiencia);
+    }
+    await expect(
+      page.getByText('Não foi possível confirmar o acesso ao Financeiro.'),
+    ).toBeVisible();
+    await expect(page.getByText(descricao)).toHaveCount(0);
+    await capturar(page, info, 'financeiro-503');
+    rodada = 2;
+    api.segurar(despesas);
+    try {
+      await page.getByRole('button', { name: 'Tentar novamente' }).click();
+      await expect.poll(() => api.pedidos.slice(antes)).toContain(despesas);
+      await expect(page.getByText(descricao)).toHaveCount(0);
+    } finally {
+      api.liberar(despesas);
+    }
+    await expect(page.getByText('Sua conta não tem acesso ao financeiro.')).toBeVisible();
+    await expect(page.getByText(descricao)).toHaveCount(0);
+    await capturar(page, info, 'financeiro-403');
   });
 }
 
@@ -334,7 +546,7 @@ test('#51 · espera da retomada sobrevive à sondagem inicial do Financeiro', as
     api.liberar(caminhoAudiencia);
     // A abertura inicial termina enquanto a retomada ainda espera a confirmação da sessão.
     await expect(formulario).not.toHaveAttribute('disabled', '');
-    await conferirEsperaNeutra(page);
+    await conferirAberturaPendente(page);
   } finally {
     api.liberar(caminhoAudiencia);
     api.liberar(caminhoSessao);
@@ -369,8 +581,15 @@ test('#51 · a retomada inconclusiva oferece nova tentativa', async ({ page }) =
   await expect(tentar).toBeFocused();
   await expect(page.locator('#abertura-esqueleto')).toBeHidden();
   await expect(page.locator('#progresso-acesso')).toBeEmpty();
+  // Ao sair para a barra do navegador, o Chromium pode conservar activeElement.
+  // O evento blur confirma a saída mesmo quando a árvore de foco não muda.
+  await tentar.evaluate((botao) => {
+    botao.addEventListener('blur', () => botao.setAttribute('data-perdeu-foco', 'sim'), {
+      once: true,
+    });
+  });
   await page.keyboard.press('Shift+Tab');
-  await expect(tentar).not.toBeFocused();
+  await expect(tentar).toHaveAttribute('data-perdeu-foco', 'sim');
   await page.keyboard.press('Tab');
   await expect(tentar).toBeFocused();
 
@@ -378,7 +597,7 @@ test('#51 · a retomada inconclusiva oferece nova tentativa', async ({ page }) =
   api.segurar('/api/sessao');
   try {
     await page.keyboard.press('Enter');
-    await conferirEsperaNeutra(page);
+    await conferirRetomadaPendente(page, /#carteira$/);
   } finally {
     api.liberar('/api/sessao');
   }
@@ -418,6 +637,10 @@ for (const [cenario, modo] of [
     });
     await page.goto('/web/index.html#carteira');
     await expect(nomeNaTela(page, NOME_A)).toBeVisible({ timeout: 15_000 });
+
+    // O tour inicial é importado sob demanda e também atende o perfil familiar.
+    // Aguarde essa consulta antes de medir os pedidos da retomada.
+    await expect.poll(() => api.pedidos).toContain('/api/tour');
 
     if (cenario === 'antiga') {
       // A página envelhece antes da ocultação. Voltar logo depois não renova a
@@ -459,14 +682,19 @@ for (const [cenario, modo] of [
     } else {
       await expect.poll(pedidosNaVolta).toContain('/api/familiar/pacientes');
       await expect(page.locator('#patients-view')).toBeVisible();
-      if (cenario === 'recente') await expect(nomeNaTela(page, NOME_A)).toBeVisible();
-      else await expect(page.getByText(NOME_A)).toHaveCount(0);
+      await expect(page.getByText(NOME_A)).toHaveCount(0);
       api.liberar('/api/familiar/pacientes');
       await expect(nomeNaTela(page, NOME_A)).toBeVisible();
     }
+    // A troca de escopo reinicia a consulta do tour da sessão. Só a leitura do
+    // próprio tour é admitida além das rotas da Família nesse cenário.
+    const tourPermitido = cenario === 'escopo alterado' ? '/api/tour' : undefined;
     expect(
       pedidosNaVolta().filter(
-        (caminho) => caminho !== rotaSessao && !caminho.startsWith('/api/familiar/'),
+        (caminho) =>
+          caminho !== rotaSessao &&
+          caminho !== tourPermitido &&
+          !caminho.startsWith('/api/familiar/'),
       ),
     ).toEqual([]);
   });

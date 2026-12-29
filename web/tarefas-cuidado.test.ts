@@ -33,8 +33,8 @@ it.each([401, 403])('remove rascunho antes de informar perda de acesso %s', asyn
     acessoPerdido,
   );
   await vi.waitFor(() => expect(raiz.querySelector('form')).not.toBeNull());
-  const inputs = raiz.querySelectorAll('form input');
-  const [descricao, prazo] = inputs;
+  const descricao = raiz.querySelector<HTMLTextAreaElement>('form textarea[name="descricao"]');
+  const prazo = raiz.querySelector<HTMLInputElement>('form input[name="prazo"]');
   if (!descricao || !prazo) throw new Error('Campos ausentes');
   descricao.value = 'Dado fictício';
   prazo.value = '2026-12-01';
@@ -104,8 +104,9 @@ it('depois de salvar, volta liberado com "Tarefa salva." sem pedir conferência'
     vi.fn(),
   );
   await vi.waitFor(() => expect(raiz.querySelector('form')).not.toBeNull());
-  const [descricao, prazo] = raiz.querySelectorAll('form input');
-  if (!(descricao instanceof HTMLInputElement) || !(prazo instanceof HTMLInputElement))
+  const descricao = raiz.querySelector<HTMLTextAreaElement>('form textarea[name="descricao"]');
+  const prazo = raiz.querySelector<HTMLInputElement>('form input[name="prazo"]');
+  if (!(descricao instanceof HTMLTextAreaElement) || !(prazo instanceof HTMLInputElement))
     throw new Error('Campos ausentes');
   descricao.value = 'Ligar para a escola fictícia';
   prazo.value = '2026-12-10';
@@ -206,4 +207,168 @@ it('reconhece também o resultado novo surgido no meio e avisa o que não foi sa
   await vi.waitFor(() => expect(raiz.querySelector('form')).not.toBeNull());
   expect(ciclo.reconhecer).toHaveBeenCalledTimes(2);
   expect(raiz.textContent).toContain('Alguma alteração enviada antes não foi salva.');
+});
+
+const registroVinculado = {
+  tarefa_id: pendenteBase.tarefa_id,
+  versao: 2,
+  data: '2026-12-01T10:20:00Z',
+  ator_usuario_id: '10000000-0000-4000-8000-000000000001',
+  tarefa: {
+    descricao: '[TESTE] Verificar o apoio',
+    prazo: '2026-12-02',
+    prioridade: 'media' as const,
+    estado: 'pendente' as const,
+    objetivo_id: '10000000-0000-4000-8000-000000000020',
+  },
+};
+
+it.each(['falha', 'carregando', 'troca'])(
+  'protege o vínculo e permite troca explícita na edição · %s',
+  async (modo) => {
+    const raiz = document.createElement('div');
+    const atualizarTarefa = vi.fn().mockResolvedValue(undefined);
+    const outraMeta = '10000000-0000-4000-8000-000000000021';
+    const consultarObjetivos = vi.fn();
+    if (modo === 'falha') consultarObjetivos.mockRejectedValue(new Error());
+    else if (modo === 'carregando') consultarObjetivos.mockReturnValue(new Promise(() => {}));
+    else
+      consultarObjetivos.mockResolvedValue([
+        { id: registroVinculado.tarefa.objetivo_id, descricao: '[TESTE] Caminhar no quintal' },
+        { id: outraMeta, descricao: 'Caminhar no parque' },
+      ]);
+    montarTarefasCuidado(
+      raiz,
+      pendenteBase.paciente_id,
+      {
+        consultarTarefas: vi.fn().mockResolvedValue([registroVinculado]),
+        consultarObjetivos,
+        atualizarTarefa,
+      },
+      vi.fn(),
+    );
+    const editor = () => raiz.querySelector('details form');
+    await vi.waitFor(() => expect(editor()).toBeTruthy());
+    const form = editor();
+    if (!(form instanceof HTMLFormElement)) throw new Error('Editor ausente');
+    if (modo === 'troca') {
+      expect(raiz.textContent).toContain('Caminhar no quintal');
+      const select = form.elements.namedItem('objetivo_id');
+      if (!(select instanceof HTMLSelectElement)) throw new Error('Escolha ausente');
+      expect(select.value).toBe(registroVinculado.tarefa.objetivo_id);
+      select.value = outraMeta;
+    }
+    form.requestSubmit();
+    await vi.waitFor(() =>
+      expect(atualizarTarefa).toHaveBeenCalledWith(
+        pendenteBase.paciente_id,
+        registroVinculado.tarefa_id,
+        2,
+        expect.any(String),
+        expect.objectContaining({
+          ...registroVinculado.tarefa,
+          objetivo_id: modo === 'troca' ? outraMeta : registroVinculado.tarefa.objetivo_id,
+        }),
+      ),
+    );
+  },
+);
+
+it('abre o histórico sob demanda e separa as anotações por versão', async () => {
+  const raiz = document.createElement('div');
+  const consultarHistorico = vi.fn().mockResolvedValue(
+    [2, 1].map((versao) => ({
+      ...registroVinculado,
+      versao,
+      tarefa: { ...registroVinculado.tarefa, justificativa: `Evolução ${versao}` },
+    })),
+  );
+  montarTarefasCuidado(
+    raiz,
+    pendenteBase.paciente_id,
+    { consultarTarefas: vi.fn().mockResolvedValue([registroVinculado]), consultarHistorico },
+    vi.fn(),
+  );
+  await vi.waitFor(() => expect(raiz.querySelector('summary')).toBeTruthy());
+  expect(consultarHistorico).not.toHaveBeenCalled();
+  raiz.querySelector('summary')?.click();
+  await vi.waitFor(() => expect(raiz.textContent).toContain('Evolução 1'));
+  expect(consultarHistorico).toHaveBeenCalledWith(
+    pendenteBase.paciente_id,
+    registroVinculado.tarefa_id,
+    expect.any(AbortSignal),
+  );
+  expect(
+    [...raiz.querySelectorAll('details ol li strong:first-child')]
+      .map((x) => x.textContent)
+      .filter((x) => x?.startsWith('Versão')),
+  ).toEqual(['Versão 2', 'Versão 1']);
+});
+
+it.each([true, false])(
+  'abre apenas a tarefa escolhida com edição disponível %s',
+  async (edicao) => {
+    const atualizarTarefa = vi.fn();
+    const painel = render(
+      createElement(TelaTarefasCuidado, {
+        pacienteId: pendenteBase.paciente_id,
+        tarefaInicialId: registroVinculado.tarefa_id,
+        acessoPerdido: vi.fn(),
+        alteracaoPendente: vi.fn(),
+        servico: {
+          consultarTarefas: async () => [
+            { ...registroVinculado, tarefa_id: '30000000-0000-4000-8000-000000000002' },
+            registroVinculado,
+          ],
+          ...(edicao ? { atualizarTarefa } : {}),
+        },
+      }),
+    );
+    const artigos = await painel.findAllByRole('article');
+    const alvo = artigos[1];
+    expect(artigos[0].querySelector('details[open]')).toBeNull();
+    if (edicao) {
+      await vi.waitFor(() => expect(alvo.querySelector('details[open]')).not.toBeNull());
+      expect(document.activeElement).toBe(alvo.querySelector('[name="estado"] + button'));
+    } else {
+      await vi.waitFor(() => expect(document.activeElement).toBe(alvo));
+      expect(alvo.querySelector('form')).toBeNull();
+    }
+    expect(atualizarTarefa).not.toHaveBeenCalled();
+    painel.unmount();
+  },
+);
+
+it('o atalho mantém a tarefa consultável enquanto outro envio impede a edição', async () => {
+  const ciclo = {
+    consultar: vi.fn().mockResolvedValue({
+      epoca: 2,
+      reserva: { id: pendenteBase.reserva_id, estado: 'aberta' },
+      resultado_pendente: null,
+    }),
+    encerrar: vi.fn(),
+    reconhecer: vi.fn(),
+    liberar: vi.fn(),
+    gravar: vi.fn(),
+  };
+  const painel = render(
+    createElement(TelaTarefasCuidado, {
+      pacienteId: pendenteBase.paciente_id,
+      tarefaInicialId: registroVinculado.tarefa_id,
+      acessoPerdido: vi.fn(),
+      alteracaoPendente: vi.fn(),
+      servico: {
+        consultarTarefas: async () => [registroVinculado],
+        atualizarTarefa: vi.fn(),
+        ciclo,
+      },
+    }),
+  );
+  await painel.findByText(/Há um envio de tarefa em andamento/);
+  const artigo = await painel.findByRole('article');
+  await vi.waitFor(() => expect(document.activeElement).toBe(artigo));
+  expect(artigo.querySelector('form')).toBeNull();
+  expect(ciclo.encerrar).not.toHaveBeenCalled();
+  expect(ciclo.gravar).not.toHaveBeenCalled();
+  painel.unmount();
 });

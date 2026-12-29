@@ -304,8 +304,53 @@ describe('executarPlano', () => {
       expect.objectContaining({ paciente_id: CASO_A.id, email: 'fam@example.test' }),
     );
     expect(r.passos.map((passo) => passo.situacao)).toEqual(['feito', 'recusado']);
-    expect(r.passos[1]?.detalhe).toMatch(/confirmado o código/);
+    expect(r.passos[1]?.detalhe).toMatch(/aceitou o convite ou confirmou o cadastro/);
   });
+
+  it('continua o lote se a família já tinha acesso confirmado ao primeiro caso', async () => {
+    const vincularFamilia = vi
+      .fn()
+      .mockRejectedValueOnce(new FalhaApi('conflito', 409))
+      .mockResolvedValueOnce(undefined);
+    const resultado = await executarPlano(
+      {
+        tipo: 'familia_existente',
+        rotulo: 'Família fictícia',
+        email: 'conta@example.test',
+        casos: [CASO_A, CASO_B],
+        motivo: 'Assistência',
+      },
+      portas({ vincularFamilia }),
+    );
+    expect(resultado.passos.map((passo) => passo.situacao)).toEqual(['ja_tinha_acesso', 'feito']);
+    expect(vincularFamilia).toHaveBeenCalledTimes(2);
+    expect(vincularFamilia).toHaveBeenLastCalledWith(
+      expect.objectContaining({ paciente_id: CASO_B.id }),
+    );
+  });
+
+  it.each([
+    [new FalhaApi('conflito_idempotencia', 409), 'recusado'],
+    [new FalhaApi('conflito', 503), 'incerto'],
+    [new FalhaApi('resultado_incerto', 503), 'incerto'],
+  ] as const)(
+    'interrompe os demais casos nas outras falhas de vínculo familiar (%s)',
+    async (erro, situacao) => {
+      const vincularFamilia = vi.fn().mockRejectedValue(erro);
+      const resultado = await executarPlano(
+        {
+          tipo: 'familia_existente',
+          rotulo: 'Família fictícia',
+          email: 'conta@example.test',
+          casos: [CASO_A, CASO_B],
+          motivo: 'Assistência',
+        },
+        portas({ vincularFamilia }),
+      );
+      expect(resultado.passos.map((passo) => passo.situacao)).toEqual([situacao, 'nao_feito']);
+      expect(vincularFamilia).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it('sessão perdida sobe para a casca tratar (não vira situação de passo)', async () => {
     const criarConta = vi.fn(async () => {
@@ -424,6 +469,29 @@ describe('procurarConta', () => {
     });
   });
 
+  it('o atalho da pessoa exige a mesma conta ativa mesmo que o e-mail tenha outro titular', async () => {
+    for (const itens of [
+      [],
+      [
+        conta('ativo', {
+          email: 'ana@example.test',
+          usuario_id: '90000000-0000-4000-8000-000000000006',
+        }),
+      ],
+    ]) {
+      expect(
+        await procurarConta('ana@example.test', {
+          listarAcessos: pagina(itens),
+          listarEquipe: pagina([equipe('vinculada')]),
+          usuarioEsperado: PESSOA,
+        }),
+      ).toMatchObject({
+        tipo: 'sem_casos',
+        motivo: expect.stringMatching(/conta selecionada mudou/),
+      });
+    }
+  });
+
   it('cadastro recusado antes não prende o e-mail: a busca o ignora', async () => {
     const recusado = conta('falha_confirmada', { email: 'ana@example.test' });
     expect(
@@ -434,7 +502,7 @@ describe('procurarConta', () => {
     ).toBeNull();
   });
 
-  it('família só recebe casos depois do código; ninguém encontrado é conta nova', async () => {
+  it('família só recebe casos depois da troca de senha; ninguém encontrado é conta nova', async () => {
     const familia = (estado: Acesso['estado']) =>
       conta(estado, { funcao: 'familia', email: 'fam@example.test', usuario_id: PESSOA });
     expect(
@@ -442,7 +510,7 @@ describe('procurarConta', () => {
         listarAcessos: pagina([familia('aguardando_confirmacao_email')]),
         listarEquipe: pagina([]),
       }),
-    ).toMatchObject({ tipo: 'sem_casos', motivo: expect.stringMatching(/código/) });
+    ).toMatchObject({ tipo: 'sem_casos', motivo: expect.stringMatching(/troca de senha/) });
     expect(
       await procurarConta('fam@example.test', {
         listarAcessos: pagina([familia('ativo')]),

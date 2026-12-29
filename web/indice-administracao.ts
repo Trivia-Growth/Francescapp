@@ -10,12 +10,15 @@
  * A apresentação não autoriza nada: quem recebe a lista de áreas já filtrou pelo acesso
  * vigente, e o servidor continua decidindo cada leitura e escrita. */
 
+import { BIBLIOTECA_PLANOS, pedirAjuste, ROTEIRO_ANAMNESE } from './foco-ajuste.js';
+import './estilos/central-pessoas-acessos.css';
+
 export type GrupoAdministracao =
   | 'Pessoas e acessos'
   | 'Modelos de cuidado'
   | 'Operação financeira'
   | 'Registros e privacidade'
-  | 'Sistema';
+  | 'Regras de funcionamento';
 
 type Lugar = {
   grupo: GrupoAdministracao;
@@ -29,28 +32,32 @@ type Lugar = {
 const ORDEM_GRUPOS: readonly GrupoAdministracao[] = [
   'Pessoas e acessos',
   'Modelos de cuidado',
+  'Regras de funcionamento',
   'Operação financeira',
   'Registros e privacidade',
-  'Sistema',
 ];
 
 /** Ordem dentro de cada grupo = ordem desta tabela. */
 const LUGARES: Readonly<Record<string, Lugar>> = {
-  'dar-acesso': { grupo: 'Pessoas e acessos' },
-  equipe: { grupo: 'Pessoas e acessos' },
+  acessos: { grupo: 'Pessoas e acessos', rotulo: 'Contas e permissões' },
+  'dar-acesso': { grupo: 'Pessoas e acessos', rotulo: 'Dar acesso a alguém' },
+  equipe: { grupo: 'Pessoas e acessos', dentroDe: 'acessos' },
   'convidar-equipe': { grupo: 'Pessoas e acessos', dentroDe: 'equipe' },
-  acessos: { grupo: 'Pessoas e acessos' },
-  'financeiro-concessao': { grupo: 'Pessoas e acessos' },
+  'financeiro-concessao': {
+    grupo: 'Pessoas e acessos',
+    rotulo: 'Delegar acesso financeiro',
+    dentroDe: 'acessos',
+  },
+  'plano-de-crise': { grupo: 'Pessoas e acessos', dentroDe: 'acessos' },
   'plano-cuidado': { grupo: 'Modelos de cuidado', rotulo: 'Campos do plano de cuidado' },
   'modelo-ficha-plantao': { grupo: 'Modelos de cuidado', rotulo: 'Modelo da ficha de plantão' },
   'papel-declarado': { grupo: 'Modelos de cuidado', rotulo: 'Papéis na rede de cuidado' },
   'estado-emocional': { grupo: 'Modelos de cuidado', rotulo: 'Opções de estado emocional' },
-  'plano-de-crise': { grupo: 'Modelos de cuidado' },
   financeiro: { grupo: 'Operação financeira' },
   auditoria: { grupo: 'Registros e privacidade', rotulo: 'Histórico de ações' },
   solicitacoes: { grupo: 'Registros e privacidade', rotulo: 'Pedidos de dados pessoais' },
-  configuracao: { grupo: 'Sistema' },
-  integracoes: { grupo: 'Sistema', rotulo: 'Integrações' },
+  configuracao: { grupo: 'Regras de funcionamento', rotulo: 'Configuração do sistema' },
+  integracoes: { grupo: 'Regras de funcionamento', rotulo: 'Integrações' },
 };
 
 export type AreaIndice = { id: string; rotulo: string };
@@ -60,9 +67,9 @@ export type SecaoIndice = {
   areas: { id: string; rotulo: string }[];
 };
 
-/** Áreas fora do mapa caem em Sistema, para nunca sumirem do índice por esquecimento. */
+/** Áreas fora do mapa caem em Regras de funcionamento, para nunca sumirem do índice por esquecimento. */
 function lugarDe(id: string): Lugar {
-  return LUGARES[id] ?? { grupo: 'Sistema' };
+  return LUGARES[id] ?? { grupo: 'Regras de funcionamento' };
 }
 
 export function grupoDaArea(id: string): GrupoAdministracao {
@@ -70,8 +77,10 @@ export function grupoDaArea(id: string): GrupoAdministracao {
 }
 
 /** Área do índice que representa a área aberta (a própria ou a de origem do comando). */
-export function areaNoIndice(id: string): string {
-  return lugarDe(id).dentroDe ?? id;
+export function areaNoIndice(id: string, areas?: readonly AreaIndice[]): string {
+  const origem = lugarDe(id).dentroDe;
+  if (!origem || (areas && !areas.some((area) => area.id === origem))) return id;
+  return areaNoIndice(origem, areas);
 }
 
 export function agruparAreas(areas: readonly AreaIndice[]): SecaoIndice[] {
@@ -87,11 +96,15 @@ export function agruparAreas(areas: readonly AreaIndice[]): SecaoIndice[] {
         const lugar = lugarDe(id);
         // Comando contextual só some do índice quando a área de origem está liberada;
         // sem ela, continua alcançável por linha própria.
-        return lugar.grupo === grupo && !(lugar.dentroDe && ids.has(lugar.dentroDe));
+        return lugar.grupo === grupo && areaNoIndice(id, areas) === id;
       })
       .sort((a, b) => posicao(a.id) - posicao(b.id))
       .map(({ id, rotulo }) => ({ id, rotulo: lugarDe(id).rotulo ?? rotulo })),
-  })).filter(({ areas: doGrupo }) => doGrupo.length > 0);
+  })).filter(
+    ({ grupo, areas: doGrupo }) =>
+      doGrupo.length > 0 ||
+      (grupo === 'Modelos de cuidado' && ids.has('configuracao') && ids.size > 1),
+  );
 }
 
 function criar<K extends keyof HTMLElementTagNameMap>(
@@ -107,6 +120,7 @@ function criar<K extends keyof HTMLElementTagNameMap>(
 
 function listaAgrupada(secoes: readonly SecaoIndice[], prefixo: string): HTMLElement {
   const raiz = criar('div', 'administracao-indice-grupos');
+  const configuracao = secoes.some(({ areas }) => areas.some(({ id }) => id === 'configuracao'));
   for (const [posicao, secao] of secoes.entries()) {
     const id = `${prefixo}-${posicao}`;
     const bloco = criar('div', 'administracao-indice-grupo');
@@ -120,13 +134,95 @@ function listaAgrupada(secoes: readonly SecaoIndice[], prefixo: string): HTMLEle
       const link = criar('a', 'administracao-indice-link', area.rotulo);
       link.href = `#administracao/${area.id}`;
       link.dataset.area = area.id;
+      if (area.id === 'dar-acesso') {
+        link.append(criar('span', 'administracao-indice-escopo', 'Conta e vínculo com casos'));
+      }
       item.append(link);
       lista.append(item);
+    }
+    if (configuracao && secao.grupo === 'Modelos de cuidado') {
+      for (const [rotulo, chave] of [
+        ['Roteiro de anamnese', ROTEIRO_ANAMNESE],
+        ['Modelos de plano', BIBLIOTECA_PLANOS],
+      ] as const) {
+        const item = document.createElement('li');
+        const link = criar('a', 'administracao-indice-link', rotulo);
+        link.href = '#administracao/configuracao';
+        link.addEventListener('click', (evento) => {
+          if (
+            evento.button !== 0 ||
+            evento.ctrlKey ||
+            evento.metaKey ||
+            evento.altKey ||
+            evento.shiftKey
+          )
+            return;
+          const nav = link.closest('nav, #administracao-abas');
+          if (nav?.querySelector('a[data-area="configuracao"][aria-current="page"]')) {
+            evento.preventDefault();
+            const seletor = link.closest('details');
+            if (seletor && nav.getAttribute('data-modo') === 'compacto') seletor.open = false;
+          }
+          pedirAjuste(chave);
+        });
+        item.append(link);
+        lista.append(item);
+      }
     }
     bloco.append(titulo, lista);
     raiz.append(bloco);
   }
   return raiz;
+}
+
+const destinosPessoas = [
+  ['acessos', 'Pessoas e contas', 'Cadastros e vínculos'],
+  ['equipe', 'Equipe', 'Convites, perfis e fotos'],
+  ['financeiro-concessao', 'Financeiro', 'Delegar acesso financeiro'],
+  ['plano-de-crise', 'Plano de crise', 'Escolher quem aprova'],
+] as const;
+
+/** A central só navega. Cada destino monta a sua própria consulta, com a permissão vigente. */
+function desenharCentralPessoas(
+  caminho: HTMLElement,
+  areas: readonly AreaIndice[],
+  atual: AreaIndice,
+) {
+  const anterior = caminho.nextElementSibling;
+  const existente = anterior?.classList.contains('central-pessoas-acessos') ? anterior : null;
+  const ids = new Set(areas.map(({ id }) => id));
+  const destinos = destinosPessoas.filter(([id]) => ids.has(id));
+  if (grupoDaArea(atual.id) !== 'Pessoas e acessos' || !ids.has('acessos') || destinos.length < 2) {
+    existente?.remove();
+    return;
+  }
+  const assinatura = destinos.map(([id]) => id).join('|');
+  const central = existente ?? criar('nav', 'central-pessoas-acessos');
+  if (!existente) {
+    central.setAttribute('aria-label', 'Pessoas e acessos');
+    caminho.after(central);
+  }
+  if (central.getAttribute('data-destinos') !== assinatura) {
+    central.setAttribute('data-destinos', assinatura);
+    central.replaceChildren(
+      ...destinos.map(([id, titulo, descricao]) => {
+        const link = criar('a', 'central-pessoas-destino');
+        link.href = `#administracao/${id}`;
+        link.dataset.destino = id;
+        link.append(
+          criar('strong', 'central-pessoas-titulo', titulo),
+          criar('span', 'central-pessoas-acao', descricao),
+        );
+        return link;
+      }),
+    );
+  }
+  for (const link of central.querySelectorAll<HTMLAnchorElement>('a[data-destino]')) {
+    if (link.dataset.destino === atual.id) link.setAttribute('aria-current', 'page');
+    else if (atual.id === 'convidar-equipe' && link.dataset.destino === 'equipe')
+      link.setAttribute('aria-current', 'location');
+    else link.removeAttribute('aria-current');
+  }
 }
 
 /** Largura útil do painel administrativo a partir da qual o índice fica ao lado. */
@@ -206,8 +302,9 @@ export function desenharIndiceAdministracao(
   nav.hidden = unica;
   caminho.hidden = unica;
 
+  desenharCentralPessoas(caminho, areas, atual);
   const grupo = grupoDaArea(atual.id);
-  const destacada = areaNoIndice(atual.id);
+  const destacada = areaNoIndice(atual.id, areas);
   for (const link of nav.querySelectorAll<HTMLAnchorElement>('a[data-area]')) {
     if (link.dataset.area === atual.id) link.setAttribute('aria-current', 'page');
     // A área de origem de um comando contextual fica destacada, sem fingir ser a página.
@@ -241,7 +338,9 @@ export function desenharIndiceAdministracao(
     else if (mudouArea) seletor.open = false;
   }
 
-  const origem = destacada !== atual.id ? areas.find(({ id }) => id === destacada) : undefined;
+  const origem = areas.find(
+    ({ id }) => id === lugarDe(atual.id).dentroDe && atual.id === 'convidar-equipe',
+  );
   const partes = ['Administração', grupo, ...(origem ? [origem.rotulo] : [])];
   caminho.replaceChildren(
     ...partes.map((parte) => criar('span', 'administracao-caminho-parte', parte)),

@@ -54,7 +54,7 @@ export function comporPlanoCuidadoNativo(
           operacao: 'gravar',
           objetivo: fonte.objetivo,
           visibilidade: 'publica',
-          motivo: 'Primeiro compartilhamento com a família.',
+          motivo: `Publicação para a família a partir da versão ${comando.versao_esperada} aprovada.`,
         });
       },
       { mutacao: true },

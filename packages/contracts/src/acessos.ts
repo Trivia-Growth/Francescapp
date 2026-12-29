@@ -76,16 +76,37 @@ export const acessoSchema = z
 export const acessoPrivadoSchema = acessoSchema
   .omit({ nome: true, email: true, revogacao: true })
   .extend({ nome_cifrado: campoCifradoSchema, email_cifrado: campoCifradoSchema });
+const contagem = { casos_vigentes: z.number().int().nonnegative().safe().optional() };
+function contagemAplicavel(
+  item: Pick<Acesso, 'estado' | 'usuario_id' | 'funcao'> & { casos_vigentes?: number },
+) {
+  return (
+    item.casos_vigentes === undefined ||
+    (item.estado === 'ativo' &&
+      item.usuario_id !== null &&
+      ['profissional', 'case_manager', 'familia'].includes(item.funcao))
+  );
+}
 export const listaAcessosSchema = z
-  .object({ itens: z.array(acessoSchema).max(50), proximo_cursor: uuidSchema.nullable() })
+  .object({
+    itens: z.array(acessoSchema.extend(contagem).refine(contagemAplicavel)).max(50),
+    proximo_cursor: uuidSchema.nullable(),
+  })
   .strict();
 export const listaAcessosPrivadaSchema = z
-  .object({ itens: z.array(acessoPrivadoSchema).max(50), proximo_cursor: uuidSchema.nullable() })
+  .object({
+    itens: z.array(acessoPrivadoSchema.extend(contagem).refine(contagemAplicavel)).max(50),
+    proximo_cursor: uuidSchema.nullable(),
+  })
   .strict();
 export const respostaAcessoSchema = sucessoRespostaSchema(acessoSchema);
 export const respostaListaAcessosSchema = sucessoRespostaSchema(listaAcessosSchema);
 export const entrarInternoSchema = z
-  .object({ email: z.string().trim().email().max(254), senha: z.string().min(1).max(1024) })
+  .object({
+    email: z.string().trim().email().max(254),
+    senha: z.string().min(1).max(1024),
+    nova_senha: z.string().min(12).max(128).optional(),
+  })
   .strict();
 export const solicitarConfirmacaoInternaSchema = z
   .object({ email: z.string().trim().email().max(254) })

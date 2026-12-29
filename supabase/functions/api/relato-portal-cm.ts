@@ -14,12 +14,14 @@ import {
   caminhoIncorporacaoRelatoPortal,
   caminhoRelatosPortalCm,
   fonteRelatoPortal,
+  formatarOriginalRelatoPortal,
+  lerConteudoRelatoPortal,
+  metadadosOriginalRelatoPortalSchema,
   type IncorporacaoRelatoPortal,
   type RelatoParaIncorporar,
   incorporacaoRelatoPortalSchema,
   listaRelatosPortalSchema,
   type OriginalRelatoPortal,
-  originalRelatoPortalSchema,
   pedidoIncorporacaoRelatoPortalSchema,
   relatoParaIncorporarSchema,
   secaoRelatoPortal,
@@ -85,7 +87,7 @@ export function prepararIncorporacaoPortal(
       {
         campo,
         estado: 'informado',
-        valor: relato.texto,
+        valor: formatarOriginalRelatoPortal(relato),
         fonte: fonteRelatoPortal,
         data: formatoDia.format(instante),
         origem_portal: { relato_id: relato.id, versao: 1 },
@@ -104,7 +106,7 @@ const incorporacaoBanco = z
   })
   .strict()
   .nullable();
-const originalBanco = originalRelatoPortalSchema.omit({ texto: true }).extend({
+const originalBanco = metadadosOriginalRelatoPortalSchema.extend({
   vinculo_id: uuidSchema,
   rascunho_versao: versaoRascunhoCadastroPortalSchema,
   conteudo: campoCifradoSchema,
@@ -137,7 +139,7 @@ export async function lerRelatoParaIncorporar(
     originalBanco.parse(retorno);
   if (original.id !== id || original.paciente_id !== pacienteId)
     throw new FalhaRelatoPortalCm('servico_indisponivel');
-  const texto: unknown = JSON.parse(
+  const aberto = lerConteudoRelatoPortal(
     await decifrar(conteudo, {
       tabela: 'cadastro.cadastro_relato_portal_original',
       paciente_id: pacienteId,
@@ -151,7 +153,7 @@ export async function lerRelatoParaIncorporar(
     }),
   );
   return relatoParaIncorporarSchema.parse({
-    relato: { ...original, texto },
+    relato: { ...original, ...aberto },
     incorporacao,
   });
 }

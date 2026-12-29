@@ -1,0 +1,121 @@
+.anotar-flutuante {
+  position: fixed;
+  right: clamp(.75rem, 2vw, 1.75rem);
+  bottom: calc(5rem + env(safe-area-inset-bottom));
+  z-index: 24;
+  display: grid;
+  gap: .4rem;
+  justify-items: end;
+  pointer-events: none;
+}
+.anotar-flutuante button,
+.anotar-flutuante output:not(:empty) {
+  border: 1px solid #c8d7ca;
+  background: #fcfdf9;
+  color: #375340;
+  border-radius: 2rem;
+  box-shadow: 0 4px 18px #3048341c, 0 1px 3px #30483414;
+  font-size: .85rem;
+  padding: .55rem .95rem;
+  margin: 0;
+}
+.anotar-flutuante button {
+  pointer-events: auto;
+  min-height: 44px;
+}
+.anotar-flutuante button:hover {
+  background: #eaf1e8;
+}
+.anotar-flutuante b {
+  background: #e4eddf;
+  padding: 0 .38rem;
+  border-radius: 1rem;
+}
+.anotar-revisao {
+  margin-top: 1rem;
+  font-size: .9rem;
+}
+.anotar-revisao summary {
+  cursor: pointer;
+  padding: .5rem 0;
+  color: #385540;
+}
+.anotar-revisao ol {
+  max-height: 13rem;
+  overflow: auto;
+  padding: 0;
+  list-style: none;
+}
+.anotar-revisao li {
+  padding: .7rem;
+  border-bottom: 1px solid #e1e7de;
+}
+.anotar-revisao p {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  margin: .3rem 0 0;
+}
+@media (max-width: 1023px) {
+  .anotar-flutuante {
+    bottom: calc(7.8rem + env(safe-area-inset-bottom));
+    right: .6rem;
+  }
+  body:has(.anotar-flutuante) .casca-barra-movel:not([data-familia]) {
+    padding-right: calc(52px + max(.5rem, env(safe-area-inset-right)));
+  }
+  body:has(.casca-barra-movel:not([data-familia])) .anotar-flutuante {
+    bottom: calc(9px + env(safe-area-inset-bottom));
+    right: max(.5rem, env(safe-area-inset-right));
+  }
+  .anotar-flutuante button {
+    width: 44px;
+    padding: 0;
+    position: relative;
+  }
+  .anotar-flutuante button span {
+    display: none;
+  }
+  .anotar-flutuante b {
+    position: absolute;
+    right: -.15rem;
+    top: -.35rem;
+  }
+}
+@media (max-width: 1023px) and (pointer: coarse) {
+  body:has(:is(input, textarea, [contenteditable="true"]):focus) .anotar-flutuante {
+    visibility: hidden;
+  }
+}
+@media print {
+  .anotar-flutuante {
+    display: none;
+  }
+}
+
+@media (min-width: 1024px) {
+  .anotar-flutuante {
+    inset: auto auto 0 0;
+    width: var(--largura-casca);
+    justify-items: center;
+    padding: .75rem 0 1rem;
+    background: linear-gradient(transparent, var(--soft) 24%);
+  }
+  .anotar-flutuante output:not(:empty) {
+    position: absolute;
+    bottom: 100%;
+    left: .65rem;
+    width: 13rem;
+    border-radius: var(--radius-control);
+  }
+  body:has(.anotar-flutuante) .casca-lateral {
+    padding-bottom: 5.5rem;
+    scroll-padding-bottom: 5.5rem;
+  }
+  .casca-recolhida .anotar-flutuante button {
+    padding: 0;
+    width: 44px;
+  }
+  .casca-recolhida .anotar-flutuante button :is(span, b) {
+    display: none;
+  }
+}

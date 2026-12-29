@@ -1,3 +1,4 @@
+import { rotulosEtapa as rotulos } from './rotulos-etapa.js';
 import { DicaContextual } from './componentes/ui/dica-contextual.js';
 import {
   type FormEvent,
@@ -23,20 +24,11 @@ import { Botao } from './componentes/ui/botao.js';
 import { Esqueleto } from './componentes/ui/esqueleto.js';
 import { dataDeInstante } from './datas.js';
 
-type Etapa = z.infer<typeof etapaCasoSchema>;
 type EtapaAtual = z.infer<typeof etapaCasoEquipeSchema>;
 type Andamento = z.infer<typeof andamentoCasoSchema>;
 type Historico = z.infer<typeof historicoEtapaCasoSchema>;
 type Comando = z.infer<typeof registrarEtapaCasoSchema>;
 type Executar = <T>(operacao: () => Promise<T>, sinal: AbortSignal) => Promise<T>;
-
-const rotulos: Record<Etapa, string> = {
-  diagnostico: 'Diagnóstico',
-  planejamento: 'Planejamento',
-  implementacao: 'Implementação',
-  coordenacao: 'Coordenação',
-  monitoramento: 'Monitoramento',
-};
 
 type Leitura<T> = {
   ler: (sinal: AbortSignal) => Promise<T>;
@@ -537,7 +529,9 @@ export function EtapaEAndamento({
 
   return (
     <>
-      {acesso === 'confirmando' ? <output>Confirmando acesso ao caso…</output> : null}
+      {acesso === 'confirmando' ? (
+        <output className="sr-only">Confirmando acesso ao caso…</output>
+      ) : null}
       {acesso === 'inconclusivo' ? (
         <div>
           <p role="alert">Não foi possível confirmar o acesso ao caso.</p>
@@ -625,12 +619,17 @@ export function EtapaEAndamento({
                   <p className="m-0">
                     {progresso.concluidos} de {progresso.total} objetivos vigentes atingidos
                   </p>
-                  <progress
-                    className="w-full"
-                    aria-label="Objetivos vigentes atingidos"
-                    value={progresso.concluidos}
-                    max={progresso.total}
-                  />
+                  {progresso.concluidos > 0 ? (
+                    <progress
+                      className="w-full"
+                      aria-label="Objetivos vigentes atingidos"
+                      value={progresso.concluidos}
+                      max={progresso.total}
+                    />
+                  ) : null}
+                  <p className="m-0 text-meta text-sistema-texto-secundario">
+                    Confira as medidas de cada objetivo no Plano de cuidado.
+                  </p>
                 </>
               ) : (
                 <p className="m-0">Sem objetivos vigentes.</p>

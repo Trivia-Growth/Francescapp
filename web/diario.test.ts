@@ -85,7 +85,7 @@ it('mostra o formulário de relato da família, não o de evolução profissiona
   );
   await esperar();
 
-  expect(raiz.querySelector('h3')?.textContent).toBe('Registrar no diário');
+  expect(raiz.querySelector('h3')?.textContent).toBe('Contar como foi o dia');
   // Campos da evolução profissional (vocabulário da equipe) não aparecem para família.
   expect(raiz.textContent).not.toContain('Indicar necessidade de atenção');
   expect(raiz.textContent).not.toContain('Quem verá este registro');
@@ -134,7 +134,7 @@ it('relato da família grava tipo relato_familiar com audiência equipe, nunca a
   expect(entrada.tipo).not.toBe('evolucao_profissional');
 });
 
-it.each([false, true])('Falar com a equipe envia com data informada: %s', async (informaData) => {
+it.each([false, true])('Pedir retorno envia com data informada: %s', async (informaData) => {
   // Já é 7 de novembro em UTC e ainda é dia 6 em São Paulo.
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-11-07T00:30:00Z'));
@@ -178,7 +178,7 @@ it.each([false, true])('Falar com a equipe envia com data informada: %s', async 
   }
   fireEvent.submit(formulario);
 
-  await tela.findByText('Mensagem enviada. A equipe vai ver e responder aqui.');
+  await tela.findByText('Mensagem enviada. Você pode acompanhar o pedido no Diário.');
   expect(salvar).toHaveBeenCalledTimes(1);
   expect(salvar).toHaveBeenCalledWith(
     pacienteId,
@@ -622,6 +622,15 @@ it('datas do registro aparecem como dd/mm/aaaa, para a equipe e para a família'
   await vi.waitFor(() => expect(raiz.textContent).toContain('05/11/2026'));
   expect(raiz.textContent).toContain('07/12/2026');
   expect(raiz.textContent).not.toMatch(/2026-11-05|2026-12-07/);
+  const [evolucao, registroFamiliar] = within(raiz).getAllByRole('article');
+  expect(within(evolucao).getByText('Por você')).toBeTruthy();
+  expect(within(evolucao).getByText('Visível para: Equipe do caso e família')).toBeTruthy();
+  expect(within(registroFamiliar).queryByText('Por você')).toBeNull();
+  expect(within(registroFamiliar).getByText('Visível para: Equipe do caso')).toBeTruthy();
+  expect(
+    within(registroFamiliar).getByRole('heading', { name: 'O que aconteceu' }).nextElementSibling
+      ?.textContent,
+  ).toBe('Dormiu bem.');
 });
 
 // Caderno v2, JOR-01: "Responder" abria o formulário abaixo do relato sem mover o foco, e a
@@ -681,4 +690,201 @@ it('data impossível na evolução diz que é inválida, não que falta', async 
   );
   expect(raiz.textContent).not.toContain('Informe a data do atendimento.');
   expect(salvar).not.toHaveBeenCalled();
+});
+
+it('a equipe chega à versão autorizada e só vê como pendentes os pedidos sem resposta publicada', async () => {
+  const pedido = registro({
+    tipo: 'relato_familiar',
+    registro_id: '20000000-0000-4000-8000-000000000007',
+    autor_usuario_id: familiaId,
+    audiencia: 'equipe',
+    retorno_solicitado: true,
+    consultas: 2,
+    conteudo: { dataAcontecimento: '2026-11-05', descricao: 'Pergunta fictícia.' },
+  });
+  const respondido = registro({
+    ...pedido,
+    diario_registro_id: '20000000-0000-4000-8000-000000000003',
+    registro_id: '20000000-0000-4000-8000-000000000004',
+  });
+  const resposta = registro({
+    diario_registro_id: '20000000-0000-4000-8000-000000000005',
+    registro_id: '20000000-0000-4000-8000-000000000006',
+    responde_registro_id: respondido.diario_registro_id,
+  });
+  const salvar = vi.fn<ServicoDiarioTela['salvar']>().mockResolvedValue(
+    registro({
+      diario_registro_id: '20000000-0000-4000-8000-000000000008',
+      registro_id: '20000000-0000-4000-8000-000000000009',
+      responde_registro_id: pedido.diario_registro_id,
+    }),
+  );
+  const pendencia = vi.fn();
+  const tela = render(
+    createElement(TelaDiario, {
+      pacienteId,
+      usuarioId: profissionalId,
+      servico: servico(async () => [resposta, pedido, respondido], salvar),
+      obterAreas: () => ['Psicologia'],
+      acessoPerdido: vi.fn(),
+      alteracaoPendente: pendencia,
+      ehFamilia: false,
+      destacarRegistro: pedido.registro_id,
+    }),
+  );
+  onTestFinished(() => tela.unmount());
+  const alvo = await tela.findByRole('article', { name: 'Relato destacado no Diário' });
+  expect(document.activeElement).toBe(alvo);
+  const fila = tela.getByRole('navigation', { name: 'Pedidos aguardando retorno' });
+  expect(within(fila).getAllByRole('button')).toHaveLength(1);
+  expect(tela.getByText('Retorno publicado')).toBeDefined();
+  const evolucao = tela.container.querySelector<HTMLTextAreaElement>('textarea[id$="-atividade"]');
+  if (!evolucao) throw new Error('Campo de atividade indisponível.');
+  fireEvent.input(evolucao, { target: { value: 'Evolução em andamento.' } });
+  fireEvent.click(within(alvo).getByRole('button', { name: 'Responder' }));
+  expect(alvo.textContent).toContain('quem escreveu o relato');
+  expect(within(alvo).queryByText('Salvar rascunho')).toBeNull();
+  const area = alvo.querySelector<HTMLInputElement>('[id$="-area"]');
+  const atividade = alvo.querySelector<HTMLTextAreaElement>('[id$="-atividade"]');
+  if (!area || !atividade) throw new Error('Campos da resposta indisponíveis.');
+  fireEvent.input(area, { target: { value: 'Psicologia' } });
+  fireEvent.input(atividade, { target: { value: 'Resposta fictícia.' } });
+  fireEvent.click(within(alvo).getByRole('button', { name: 'Publicar resposta' }));
+  expect(
+    tela.queryByText('Resposta publicada para a equipe e para quem escreveu o relato.'),
+  ).toBeNull();
+  await tela.findByText('Resposta publicada para a equipe e para quem escreveu o relato.');
+  expect(salvar).toHaveBeenCalledWith(
+    pacienteId,
+    expect.objectContaining({
+      estado: 'publicado',
+      audiencia: 'equipe_e_familia',
+      responde_registro_id: pedido.diario_registro_id,
+    }),
+    expect.any(String),
+  );
+  expect(tela.queryByRole('navigation', { name: 'Pedidos aguardando retorno' })).toBeNull();
+  expect(tela.getByDisplayValue('Evolução em andamento.')).toBe(evolucao);
+  expect(pendencia).toHaveBeenLastCalledWith(true);
+});
+
+it('a família encontra a resposta publicada logo após o seu relato mesmo com outro registro entre eles', async () => {
+  const relato = registro({
+    tipo: 'relato_familiar',
+    autor_usuario_id: familiaId,
+    audiencia: 'equipe',
+    retorno_solicitado: true,
+    conteudo: { dataAcontecimento: '2026-11-05', descricao: 'Mensagem de teste.' },
+  });
+  const resposta = registro({
+    diario_registro_id: '20000000-0000-4000-8000-000000000002',
+    responde_registro_id: relato.diario_registro_id,
+  });
+  const outro = registro({ diario_registro_id: '20000000-0000-4000-8000-000000000003' });
+  const raiz = document.createElement('div');
+  const desmontar = montarDiario(
+    raiz,
+    pacienteId,
+    familiaId,
+    servico(async () => [resposta, outro, relato]),
+    () => [],
+    vi.fn(),
+    vi.fn(),
+    undefined,
+    undefined,
+    true,
+  );
+  onTestFinished(desmontar);
+  await vi.waitFor(() => expect(raiz.textContent).toContain('retorno registrado'));
+  expect([...raiz.querySelectorAll('article h3')].map((h) => h.textContent)).toEqual([
+    'Evolução profissional',
+    'Seu relato',
+    'Resposta da equipe',
+  ]);
+  expect(raiz.textContent).not.toContain('Responder');
+});
+
+it('cancelar resposta protege o texto, reconhece quando foi apagado e preserva a evolução em edição', async () => {
+  const pedido = registro({
+    tipo: 'relato_familiar',
+    autor_usuario_id: familiaId,
+    audiencia: 'equipe',
+    retorno_solicitado: true,
+    conteudo: { dataAcontecimento: '2026-11-05', descricao: 'Pergunta fictícia.' },
+  });
+  const pendencia = vi.fn();
+  const salvar = vi.fn(async () => registro());
+  const tela = render(
+    createElement(TelaDiario, {
+      pacienteId,
+      usuarioId: profissionalId,
+      servico: servico(async () => [pedido], salvar),
+      obterAreas: () => ['Psicologia'],
+      acessoPerdido: vi.fn(),
+      alteracaoPendente: pendencia,
+      ehFamilia: false,
+    }),
+  );
+  const confirmacao = responderConfirmacoes(false);
+  onTestFinished(() => {
+    confirmacao.encerrar();
+    tela.unmount();
+  });
+  const relato = await tela.findByRole('article');
+  const acoes = within(relato);
+  const abrir = () => fireEvent.click(acoes.getByRole('button', { name: 'Responder' }));
+  const cancelar = () => fireEvent.click(acoes.getByRole('button', { name: 'Cancelar' }));
+  abrir();
+  const campo = acoes.getByLabelText(/Atividade \(obrigatória para publicar\)/);
+  fireEvent.input(campo, { target: { value: 'Texto provisório' } });
+  expect(pendencia).toHaveBeenLastCalledWith(true);
+  cancelar();
+  await vi.waitFor(() => expect(confirmacao.chamadas).toHaveLength(1));
+  expect(acoes.getByDisplayValue('Texto provisório')).toBe(campo);
+  fireEvent.input(campo, { target: { value: '' } });
+  expect(pendencia).toHaveBeenLastCalledWith(false);
+  cancelar();
+  expect(document.activeElement).toBe(relato);
+  expect(confirmacao.chamadas).toHaveLength(1);
+
+  const evolucao = tela.getByLabelText(/Atividade \(obrigatória para publicar\)/);
+  fireEvent.input(evolucao, { target: { value: 'Evolução pendente' } });
+  abrir();
+  fireEvent.input(acoes.getByLabelText(/Atividade \(obrigatória para publicar\)/), {
+    target: { value: 'Resposta a descartar' },
+  });
+  confirmacao.resposta = true;
+  cancelar();
+  await vi.waitFor(() => expect(acoes.queryByText('Cancelar')).toBeNull());
+  expect(document.activeElement).toBe(relato);
+  expect(confirmacao.chamadas).toHaveLength(2);
+  expect(tela.getByDisplayValue('Evolução pendente')).toBe(evolucao);
+  expect(pendencia).toHaveBeenLastCalledWith(true);
+  expect(salvar).not.toHaveBeenCalled();
+});
+
+it('ordena o histórico pela data do atendimento e conserva a data de lançamento', async () => {
+  const raiz = document.createElement('div');
+  const atrasado = registro({
+    criado_em: '2026-11-09T12:00:00Z',
+    conteudo: { data: '2026-11-01', area: 'Psicologia', atividade: 'Primeiro encontro.' },
+  });
+  const recente = registro({ diario_registro_id: '20000000-0000-4000-8000-000000000008' });
+  montarDiario(
+    raiz,
+    pacienteId,
+    profissionalId,
+    servico(async () => [atrasado, recente]),
+    () => [],
+  );
+  const lista = await within(raiz).findByRole('list', { name: 'Registros no diário' });
+  const primeiro = () => lista.querySelector('article');
+  expect(primeiro()?.textContent).toContain('Data do atendimento 01/11/2026');
+  expect(primeiro()?.textContent).toContain('Registrado em 09/11/2026');
+  const ordem = raiz.querySelector('select[id^="ordem-diario"]') as HTMLSelectElement;
+  fireEvent.change(ordem, { target: { value: 'ocorrencia' } });
+  expect(primeiro()?.textContent).toContain('Encontro semanal.');
+  fireEvent.change(ordem, { target: { value: 'registro' } });
+  expect(primeiro()?.textContent).toContain('Primeiro encontro.');
+  expect(lista.textContent).not.toContain(profissionalId);
 });

@@ -4,6 +4,8 @@ import { confirmarEmailInternoNativo } from './confirmar-email-interno.ts';
 
 const mocks = vi.hoisted(() => ({
   login: vi.fn(),
+  trocar: vi.fn(),
+  inicial: vi.fn(),
   user: vi.fn(),
   rpc: vi.fn(),
   responder: vi.fn(),
@@ -11,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   verificar: vi.fn(),
   sair: vi.fn(),
 }));
+vi.mock('./admin.ts', () => ({ primeiroAcessoInterno: mocks.inicial }));
 vi.mock('./cliente.ts', () => ({
   fluxoValido: (valor: string | null) => valor !== null && /^[A-Za-z0-9_-]{22}$/.test(valor),
   credencialAuthRejeitada: (erro: { status?: number }) => erro.status === 400,
@@ -19,6 +22,8 @@ vi.mock('./cliente.ts', () => ({
     cliente: {
       auth: {
         signInWithPassword: mocks.login,
+        updateUser: mocks.trocar,
+        signOut: mocks.sair,
         getUser: mocks.user,
         signInWithOtp: mocks.otp,
         verifyOtp: mocks.verificar,
@@ -230,4 +235,65 @@ it('Orca 27: código confirmado encerra as sessões Auth anteriores; falha nisso
   expect(mocks.sair).not.toHaveBeenCalled();
   mocks.sair.mockResolvedValueOnce({ error: { name: 'AuthApiError', status: 500 } });
   expect((await confirmarEmailInternoNativo(pedidoVerificar(), {}, 'verificar')).status).toBe(503);
+});
+
+const provisoria = {
+  ...usuario,
+  app_metadata: { ffcm_provisionamento_id: '00000001-1111-4111-8111-111111111111' },
+};
+const entradaInicial = {
+  email: usuario.email,
+  senha: 'temporaria-ficticia',
+  nova_senha: 'escolhida-ficticia',
+};
+it('só sinaliza troca após validar a conta, sem entregar cookies', async () => {
+  mocks.user.mockResolvedValueOnce({ data: { user: provisoria }, error: null });
+  mocks.rpc.mockResolvedValueOnce({ data: null, error: null });
+  mocks.inicial.mockResolvedValueOnce(true);
+  mocks.sair.mockResolvedValue({ error: null });
+  const resposta = await entrarInternoNativo(pedido(), {});
+  expect(resposta.status).toBe(409);
+  expect(resposta.headers.has('Set-Cookie')).toBe(false);
+  expect(mocks.trocar).not.toHaveBeenCalled();
+  expect(mocks.responder).not.toHaveBeenCalled();
+});
+it('só gera sessão nova depois de trocar e confirmar a senha', async () => {
+  mocks.user.mockResolvedValue({ data: { user: provisoria }, error: null });
+  mocks.inicial.mockResolvedValueOnce(true).mockResolvedValueOnce(true);
+  mocks.trocar.mockResolvedValueOnce({ data: { user: provisoria }, error: null });
+  mocks.sair.mockResolvedValue({ error: null });
+  const resposta = await entrarInternoNativo(pedido(undefined, entradaInicial), {});
+  expect(resposta.status).toBe(200);
+  expect(mocks.trocar).toHaveBeenCalledWith({ password: entradaInicial.nova_senha });
+  expect(mocks.inicial.mock.calls.map((a) => a.at(-1))).toEqual([false, true]);
+  expect(mocks.login).toHaveBeenCalledTimes(2);
+  expect(mocks.login).toHaveBeenLastCalledWith({
+    email: usuario.email,
+    password: entradaInicial.nova_senha,
+  });
+  expect(mocks.responder).toHaveBeenCalledOnce();
+});
+it('recusa troca improvisada em conta ativa ou revogada e não abre sessão', async () => {
+  mocks.user.mockResolvedValueOnce({ data: { user: provisoria }, error: null });
+  mocks.inicial.mockResolvedValueOnce(false);
+  expect((await entrarInternoNativo(pedido(undefined, entradaInicial), {})).status).toBe(401);
+  expect(mocks.trocar).not.toHaveBeenCalled();
+  expect(mocks.responder).not.toHaveBeenCalled();
+});
+it('não ativa se a troca falhar nem aceita reaproveitar a senha antiga', async () => {
+  expect(
+    (
+      await entrarInternoNativo(
+        pedido(undefined, { ...entradaInicial, nova_senha: entradaInicial.senha }),
+        {},
+      )
+    ).status,
+  ).toBe(422);
+  expect(mocks.login).not.toHaveBeenCalled();
+  mocks.user.mockResolvedValueOnce({ data: { user: provisoria }, error: null });
+  mocks.inicial.mockResolvedValueOnce(true);
+  mocks.trocar.mockResolvedValueOnce({ data: { user: null }, error: { status: 422 } });
+  expect((await entrarInternoNativo(pedido(undefined, entradaInicial), {})).status).toBe(422);
+  expect(mocks.inicial).toHaveBeenCalledOnce();
+  expect(mocks.responder).not.toHaveBeenCalled();
 });

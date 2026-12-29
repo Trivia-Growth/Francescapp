@@ -1,8 +1,12 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import type { RelatoParaIncorporar } from '../packages/contracts/src/cadastro-relato-portal.js';
+import {
+  definicaoAtualRelatoPortal,
+  type RelatoParaIncorporar,
+} from '../packages/contracts/src/cadastro-relato-portal.js';
 import { FalhaApi } from './api.js';
+import { bloquearDialogosDaSessao } from './bloqueio-dialogos-sessao.js';
 import { mostraRelatosPortal } from './relatos-portal-acesso.js';
 import {
   AnamneseComRelatosPortal,
@@ -44,7 +48,38 @@ const abrir = (container: HTMLElement) => {
   return detalhes;
 };
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  bloquearDialogosDaSessao(false);
+});
+
+it('lê escolhas sem texto com os rótulos do envio e as oculta ao bloquear a sessão', async () => {
+  const definicao = {
+    ...definicaoAtualRelatoPortal,
+    apoio: { pergunta: 'Qual apoio?', opcoes: ['[TESTE] Apoio original'] },
+  };
+  const s = servico({
+    ler: async () => ({
+      ...lido,
+      relato: {
+        ...lido.relato,
+        texto: '',
+        orientacao: { definicao, escolhas: { apoio: 0, momentos: [1] } },
+      },
+    }),
+  });
+  const tela = render(
+    <PainelRelatosPortal servico={s} acessoPerdido={() => false} aoIncorporar={vi.fn()} />,
+  );
+  abrir(tela.container);
+  fireEvent.click(await screen.findByRole('button', { name: 'Ler relato' }));
+  const original = await screen.findByText(/Apoio original/);
+  expect(original.textContent).toBe(
+    'Qual apoio?\n[TESTE] Apoio original\n\nEm que momentos a ajuda costuma ser útil?\nnas mudanças de rotina',
+  );
+  act(() => bloquearDialogosDaSessao(true));
+  expect(tela.container.textContent).not.toContain('Apoio original');
+});
 
 it('lista só ao abrir, lê, confirma e incorpora um passo de cada vez', async () => {
   const s = servico();
@@ -256,4 +291,35 @@ it('Anamnese cheia tem mensagem própria', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Incorporar à Anamnese' }));
   fireEvent.click(screen.getByRole('button', { name: 'Incorporar' }));
   expect(await screen.findByText(/A Anamnese está cheia/)).toBeTruthy();
+});
+
+it('ao voltar à Anamnese, o relato antigo só pode ser lido após uma nova prova de alçada', async () => {
+  const listar = vi
+    .fn<ServicoRelatosPortal['listar']>()
+    .mockResolvedValueOnce({
+      itens: [{ id: relatoId, autor_id: autor, recebido_em, incorporacao: null }],
+    })
+    .mockRejectedValueOnce(new FalhaApi('sem_permissao', 403));
+  const s = servico({ listar });
+  const tela = render(
+    <AnamneseComRelatosPortal
+      servico={s}
+      acessoPerdido={() => false}
+      anamnese={<p>[TESTE] Anamnese autorizada pelo vínculo</p>}
+    />,
+  );
+  abrir(tela.container);
+  fireEvent.click(await screen.findByRole('button', { name: 'Ler relato' }));
+  await screen.findByText(lido.relato.texto);
+  act(() => bloquearDialogosDaSessao(true));
+  expect(tela.container.textContent).not.toContain(lido.relato.texto);
+  act(() => bloquearDialogosDaSessao(false));
+  expect(screen.getByText('[TESTE] Anamnese autorizada pelo vínculo')).toBeTruthy();
+  expect(screen.queryByText(lido.relato.texto)).toBeNull();
+
+  abrir(tela.container);
+  await screen.findByText(/Quem incorpora relatos da família é o case manager titular/);
+  expect(listar).toHaveBeenCalledTimes(2);
+  expect(s.ler).toHaveBeenCalledTimes(1);
+  expect(screen.queryByText(lido.relato.texto)).toBeNull();
 });

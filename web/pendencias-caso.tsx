@@ -2,11 +2,10 @@ import { DicaContextual } from './componentes/ui/dica-contextual.js';
 /* Pendências do caso (FR-027) e sinal operacional (FR-028) na ficha.
  *
  * O efeito de carregamento invalida a leitura anterior quando muda o caso.
- * O sinal e as pendências compartilham uma superfície com subseções em h3.
+ * Sinais e tratativas ficam na aba Pendências. A periodicidade é editada em Preferências.
  *
  * O que NÃO mudou, de propósito (VIS-018):
  *
- * - **Nenhuma frase mudou de palavra.**
  * - O sinal nunca é lido como avaliação clínica: `avisoSinalOperacional` aparece junto do
  *   estado, nunca escondido.
  * - Resolver nunca apaga a origem: o registro resolvido continua listado, com "Reabrir".
@@ -34,10 +33,10 @@ import { DicaContextual } from './componentes/ui/dica-contextual.js';
  * o `<select>` de atribuição é ação, não leitura, e deve voltar a "Escolha uma pessoa"
  * depois que o servidor confirma a mudança de estado.
  */
-import { ListChecks } from 'lucide-react';
+import { CalendarDays, ListChecks } from 'lucide-react';
 import { CabecalhoSecaoFicha } from './cabecalho-secao-ficha.js';
 import { LoaderCircle } from 'lucide-react';
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { PendenciaPlantaoHttp } from '../packages/contracts/src/ficha-plantao-http.js';
 import {
@@ -52,8 +51,8 @@ import {
   type TratarPendencia,
 } from '../packages/contracts/src/pendencia.js';
 import type { ResponsavelOpcao } from './acompanhamento-caso.js';
-import { exigeNovoAcesso, mensagemFalha } from './api.js';
-import { Botao } from './componentes/ui/botao.js';
+import { exigeNovoAcesso, FalhaApi, mensagemFalha } from './api.js';
+import { Botao, classesBotao } from './componentes/ui/botao.js';
 import { CampoData } from './componentes/ui/campo-data.js';
 import { Campo } from './componentes/ui/campo.js';
 import { Esqueleto } from './componentes/ui/esqueleto.js';
@@ -62,6 +61,7 @@ import { EstadoVazio } from './componentes/ui/estado-vazio.js';
 import { SelecaoAprimorada } from './componentes/ui/selecao-aprimorada.js';
 import { MarcaEstado } from './componentes/ui/marca-estado.js';
 import { dataDeInstante } from './datas.js';
+import { hashFicha } from './ficha-paciente.js';
 import './estilos/tema.css';
 import { Formulario, valorDe } from './telas/formulario.js';
 import type { LeiturasGuardadas } from './visao-caso.js';
@@ -259,8 +259,10 @@ export function TelaPendenciasCaso({
   listarResponsaveis,
   listarPendenciasEscritas,
   guardadas,
+  preferencias = false,
 }: {
   pacienteId: string;
+  preferencias?: boolean;
   servico: ServicoPendencias;
   acessoPerdido: (erro: unknown) => void;
   listarResponsaveis?: () => Promise<ResponsavelOpcao[]>;
@@ -300,6 +302,14 @@ export function TelaPendenciasCaso({
   listarPendenciasEscritasAtual.current = listarPendenciasEscritas;
   const avisarPerda = useRef(acessoPerdido);
   avisarPerda.current = acessoPerdido;
+  const visitaAtiva = useRef(false);
+  // A recusa só pode limpar a seção que fez o pedido. Invalide a visita ao trocar o painel.
+  useLayoutEffect(() => {
+    visitaAtiva.current = true;
+    return () => {
+      visitaAtiva.current = false;
+    };
+  }, []);
 
   /** Revalidação de acesso: a raiz é esvaziada ANTES de avisar. */
   const descartarAcesso = useCallback((erro: unknown): boolean => {
@@ -346,13 +356,13 @@ export function TelaPendenciasCaso({
     (async () => {
       try {
         const lidas = await (guardar ? guardar.ler(['pendencias', pacienteId], ler) : ler());
-        if (!valida) return;
+        if (!valida || !visitaAtiva.current) return;
         flushSync(() => {
           definirEstado({ fase: 'pronta', ...lidas });
           definirAtualizando(false);
         });
       } catch (erro) {
-        if (!valida || descartarAcesso(erro)) return;
+        if (!valida || !visitaAtiva.current || descartarAcesso(erro)) return;
         flushSync(() => {
           definirEstado({ fase: 'erro', erro });
           definirAtualizando(false);
@@ -376,6 +386,7 @@ export function TelaPendenciasCaso({
         .tratar(pacienteId, tratativa)
         .then(
           (atualizado) => {
+            if (!visitaAtiva.current) return;
             flushSync(() => {
               definirEstado((atual) =>
                 atual.fase === 'pronta' ? { ...atual, sinal: atualizado } : atual,
@@ -384,14 +395,16 @@ export function TelaPendenciasCaso({
             });
           },
           (erro: unknown) => {
-            if (descartarAcesso(erro)) return;
+            if (!visitaAtiva.current || descartarAcesso(erro)) return;
             flushSync(() => {
               definirAviso(mensagemFalha(erro));
               definirAvisoTom('error');
             });
           },
         )
-        .finally(() => definirEmCurso(false));
+        .finally(() => {
+          if (visitaAtiva.current) definirEmCurso(false);
+        });
     },
     [pacienteId, descartarAcesso, definirEmCurso],
   );
@@ -408,22 +421,31 @@ export function TelaPendenciasCaso({
         .acordar(pacienteId, acordo)
         .then(
           (atualizado) => {
+            if (!visitaAtiva.current) return;
             flushSync(() => {
               definirEstado((atual) =>
                 atual.fase === 'pronta' ? { ...atual, sinal: atualizado } : atual,
               );
-              definirAviso('');
+              definirAviso('Periodicidade atualizada.');
             });
           },
           (erro: unknown) => {
-            if (descartarAcesso(erro)) return;
+            if (!visitaAtiva.current || descartarAcesso(erro)) return;
             flushSync(() => {
-              definirAviso(mensagemFalha(erro));
+              if (erro instanceof FalhaApi && erro.status === 409) {
+                definirAviso(
+                  'A periodicidade mudou em outra sessão. Confira os valores atualizados.',
+                );
+                definirEstado({ fase: 'carregando' });
+                definirTentativa((valor) => valor + 1);
+              } else definirAviso(mensagemFalha(erro));
               definirAvisoTom('error');
             });
           },
         )
-        .finally(() => definirEmCurso(false));
+        .finally(() => {
+          if (visitaAtiva.current) definirEmCurso(false);
+        });
     },
     [pacienteId, descartarAcesso, definirEmCurso],
   );
@@ -459,7 +481,7 @@ export function TelaPendenciasCaso({
         <Esqueleto ocupado />
         {/* biome-ignore lint/a11y/useSemanticElements: `role="status"` em `<p>` é o gancho que as provas procuram. */}
         <p role="status" className="m-0 text-(length:--texto-1) text-texto-suave">
-          Carregando pendências…
+          {preferencias ? 'Consultando periodicidade…' : 'Carregando pendências…'}
         </p>
       </div>
     );
@@ -468,7 +490,11 @@ export function TelaPendenciasCaso({
     return (
       <EstadoErro
         titulo={mensagemFalha(estado.erro)}
-        texto="As pendências não foram carregadas. Isto não quer dizer que não existam."
+        texto={
+          preferencias
+            ? 'Não foi possível consultar a periodicidade do caso.'
+            : 'As pendências não foram carregadas. Isto não quer dizer que não existam.'
+        }
         acao={
           <Botao
             peso="secundario"
@@ -484,6 +510,140 @@ export function TelaPendenciasCaso({
     );
 
   const { sinal, equipe, escritas } = estado;
+  const { acordo } = sinal;
+  const dias = (valor: number) => `${valor} ${valor === 1 ? 'dia' : 'dias'}`;
+  const resumoAcordo = acordo ? (
+    <dl className="m-0 grid min-w-0 gap-sistema-2 text-corpo">
+      {[
+        [
+          'Atualizar o caso',
+          acordo.dias_entre_atualizacoes
+            ? `A cada ${dias(acordo.dias_entre_atualizacoes)}`
+            : 'A combinar',
+        ],
+        ['Avisar sobre a revisão', `${dias(acordo.dias_antecedencia_revisao)} antes`],
+        ['Cobrar retorno do encaminhamento', `Em ${dias(acordo.dias_retorno_encaminhamento)}`],
+        [
+          'Revisão do caso',
+          acordo.proxima_revisao_em ? dataCivil(acordo.proxima_revisao_em) : 'Sem data',
+        ],
+      ].map(([rotulo, valor]) => (
+        <div
+          key={rotulo}
+          className="flex flex-wrap items-baseline justify-between gap-x-sistema-3 gap-y-1 border-b border-sistema-divisor/60 pb-sistema-2 last:border-none last:pb-0"
+        >
+          <dt className="text-meta text-sistema-texto-secundario">{rotulo}</dt>
+          <dd className="m-0 font-medium">{valor}</dd>
+        </div>
+      ))}
+    </dl>
+  ) : (
+    <p className="m-0 wrap-anywhere text-corpo">
+      Periodicidade ainda não acordada. A coordenação define esses prazos.
+    </p>
+  );
+  const mensagem = (
+    // biome-ignore lint/a11y/useSemanticElements: usado pelos leitores de tela e pelas provas de tratativa.
+    <p
+      role="status"
+      aria-live="polite"
+      data-tone={avisoTom}
+      className="m-0 max-w-texto wrap-anywhere text-meta text-sistema-texto-secundario empty:hidden"
+    >
+      {aviso}
+    </p>
+  );
+
+  if (preferencias) {
+    return (
+      <section
+        className="francescato-painel grid min-w-0 gap-sistema-3 [--francescato-recuo:var(--espaco-4)] lateral:[--francescato-recuo:var(--espaco-5)]"
+        aria-label="Periodicidade do acompanhamento"
+      >
+        <header className="francescato-painel-cabecalho">
+          <h3 className="m-0">
+            <CalendarDays size={18} aria-hidden="true" />
+            Periodicidade do acompanhamento
+          </h3>
+        </header>
+        {sinal.perfil_escrita_acordo ? (
+          <Formulario
+            key={sinal.acordo?.versao ?? 'sem-acordo'}
+            aoEnviar={(formulario) => enviarAcordo(formulario, sinal)}
+            noValidate
+            className="m-0 grid min-w-0 max-w-none gap-sistema-3"
+          >
+            <Campo
+              id="pendencia-dias-entre-atualizacoes"
+              classeEnvelope="mb-0 max-w-formulario"
+              name="dias_entre_atualizacoes"
+              rotulo="Frequência de atualização (dias)"
+              placeholder="ex.: 7"
+              dicaContextual="diasEntreAtualizacoes"
+              tipo="number"
+              inputMode="numeric"
+              min={1}
+              max={365}
+              defaultValue={sinal.acordo?.dias_entre_atualizacoes ?? ''}
+              erro={erroAcordo}
+            />
+            <Campo
+              id="pendencia-dias-antecedencia-revisao"
+              classeEnvelope="mb-0 max-w-formulario"
+              name="dias_antecedencia_revisao"
+              rotulo="Antecedência do aviso de revisão (dias)"
+              dicaContextual="antecedenciaAvisoRevisao"
+              placeholder="ex.: 14"
+              tipo="number"
+              inputMode="numeric"
+              min={1}
+              max={180}
+              required
+              defaultValue={sinal.acordo?.dias_antecedencia_revisao ?? 14}
+            />
+            <Campo
+              id="pendencia-dias-retorno-encaminhamento"
+              classeEnvelope="mb-0 max-w-formulario"
+              name="dias_retorno_encaminhamento"
+              rotulo="Prazo de retorno de encaminhamentos (dias)"
+              placeholder="ex.: 21"
+              dicaContextual="diasRetornoEncaminhamento"
+              tipo="number"
+              inputMode="numeric"
+              min={1}
+              max={365}
+              required
+              defaultValue={sinal.acordo?.dias_retorno_encaminhamento ?? 21}
+            />
+            <CampoData
+              id="pendencia-proxima-revisao"
+              classeEnvelope="mb-0 max-w-formulario"
+              name="proxima_revisao_em"
+              rotulo="Revisão do caso acordada"
+              placeholder="ex.: dd/mm/aaaa"
+              defaultValue={sinal.acordo?.proxima_revisao_em ?? ''}
+            />
+            <div className="flex flex-wrap justify-end">
+              <Botao
+                className="m-0"
+                peso="principal"
+                tipo="submit"
+                disabled={emCurso}
+                aria-busy={emCurso || undefined}
+              >
+                Salvar periodicidade
+                {emCurso ? <Indicador /> : null}
+              </Botao>
+            </div>
+          </Formulario>
+        ) : (
+          resumoAcordo
+        )}
+        {mensagem}
+      </section>
+    );
+  }
+
   const abertas = sinal.pendencias.filter((item) => item.estado !== 'resolvida');
   const resolvidas = sinal.pendencias.filter((item) => item.estado === 'resolvida');
   const mostrarEscritas = escritas === null || escritas.length > 0;
@@ -616,95 +776,21 @@ export function TelaPendenciasCaso({
             </div>
           ) : null}
         </div>
-        <div className="grid min-w-0 gap-sistema-3">
+        <div className="grid min-w-0 content-start gap-sistema-3">
           <h3 className="m-0 font-sans text-item">Periodicidade acordada para este caso</h3>
-          {!sinal.perfil_escrita_acordo ? (
-            <p className={`m-0 wrap-anywhere text-corpo ${classeCartao}`}>
-              {sinal.acordo
-                ? `Atualizar o caso a cada ${sinal.acordo.dias_entre_atualizacoes ?? '—'} dias · Avisar ${sinal.acordo.dias_antecedencia_revisao} dias antes da revisão · Cobrar retorno de encaminhamento em ${sinal.acordo.dias_retorno_encaminhamento} dias${sinal.acordo.proxima_revisao_em ? ` · Próxima revisão em ${dataCivil(sinal.acordo.proxima_revisao_em)}` : ''}`
-                : 'Periodicidade ainda não acordada. A coordenação define esses prazos.'}
-            </p>
-          ) : (
-            <Formulario
-              key={sinal.acordo?.versao ?? 'sem-acordo'}
-              aoEnviar={(formulario) => enviarAcordo(formulario, sinal)}
-              noValidate
-              className={`m-0 grid max-w-none gap-sistema-3 ${classeCartao}`}
-            >
-              <Campo
-                id="pendencia-dias-entre-atualizacoes"
-                classeEnvelope="mb-0 max-w-formulario"
-                name="dias_entre_atualizacoes"
-                rotulo="De quantos em quantos dias alguém registra algo?"
-                placeholder="ex.: 7"
-                dicaContextual="diasEntreAtualizacoes"
-                tipo="number"
-                inputMode="numeric"
-                min={1}
-                max={365}
-                defaultValue={sinal.acordo?.dias_entre_atualizacoes ?? ''}
-                erro={erroAcordo}
-              />
-              <Campo
-                id="pendencia-dias-antecedencia-revisao"
-                classeEnvelope="mb-0 max-w-formulario"
-                name="dias_antecedencia_revisao"
-                rotulo="Avisar antes da revisão (dias)"
-                placeholder="ex.: 14"
-                tipo="number"
-                inputMode="numeric"
-                min={1}
-                max={180}
-                required
-                defaultValue={sinal.acordo?.dias_antecedencia_revisao ?? 14}
-              />
-              <Campo
-                id="pendencia-dias-retorno-encaminhamento"
-                classeEnvelope="mb-0 max-w-formulario"
-                name="dias_retorno_encaminhamento"
-                rotulo="Dias para cobrar a resposta de um encaminhamento"
-                placeholder="ex.: 21"
-                dicaContextual="diasRetornoEncaminhamento"
-                tipo="number"
-                inputMode="numeric"
-                min={1}
-                max={365}
-                required
-                defaultValue={sinal.acordo?.dias_retorno_encaminhamento ?? 21}
-              />
-              <CampoData
-                id="pendencia-proxima-revisao"
-                classeEnvelope="mb-0 max-w-formulario"
-                name="proxima_revisao_em"
-                rotulo="Próxima revisão"
-                placeholder="ex.: dd/mm/aaaa"
-                defaultValue={sinal.acordo?.proxima_revisao_em ?? ''}
-              />
-              <div className="flex flex-wrap justify-end">
-                <Botao
-                  className="m-0"
-                  peso="principal"
-                  tipo="submit"
-                  disabled={emCurso}
-                  aria-busy={emCurso || undefined}
-                >
-                  Salvar intervalo
-                  {emCurso ? <Indicador /> : null}
-                </Botao>
-              </div>
-            </Formulario>
-          )}
+          <div className={`grid gap-sistema-2 ${classeCartao}`}>
+            {resumoAcordo}
+            {sinal.perfil_escrita_acordo ? (
+              <a
+                className={classesBotao({ peso: 'discreto', className: 'justify-self-start' })}
+                href={hashFicha(pacienteId, 'preferencias')}
+              >
+                Editar periodicidade
+              </a>
+            ) : null}
+          </div>
         </div>
-
-        {/* biome-ignore lint/a11y/useSemanticElements: `role="status"` é o gancho que as provas e os leitores de tela procuram. */}
-        <p
-          role="status"
-          aria-live="polite"
-          data-tone={avisoTom}
-          className="m-0 max-w-texto wrap-anywhere text-meta text-sistema-texto-secundario empty:hidden"
-        >
-          {aviso}
-        </p>
+        {mensagem}
       </div>
     </Esqueleto>
   );

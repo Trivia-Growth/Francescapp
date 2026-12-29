@@ -1,0 +1,311 @@
+.roteiro-plano {
+  display: grid;
+  gap: 1rem;
+  overflow-wrap: anywhere;
+  container-type: inline-size;
+}
+.roteiro-plano dl {
+  margin: 0;
+  display: grid;
+  gap: 1rem;
+}
+.roteiro-plano dt,
+.roteiro-plano small {
+  color: var(--color-sistema-texto-secundario);
+  font-size: .875rem;
+  font-weight: 500;
+}
+.roteiro-plano dd {
+  margin: .25rem 0 0;
+  white-space: pre-line;
+}
+.roteiro-plano .marcos-plano {
+  padding: clamp(.75rem, 2cqi, 1rem);
+  background: color-mix(in srgb, var(--color-sistema-hoje) 45%, var(--color-sistema-superficie));
+  border-radius: .875rem;
+  gap: 0;
+}
+.marcos-plano > div {
+  min-width: 0;
+  position: relative;
+  padding: 0 0 1.125rem 1.375rem;
+}
+.marcos-plano[data-medida] > div:nth-child(2) dd,
+.marcos-plano > div:nth-last-child(2) dd:first-of-type {
+  font-weight: 600;
+  color: var(--color-sistema-acao);
+  font-variant-numeric: tabular-nums;
+}
+.marcos-plano > div:nth-last-child(2) dd + dd {
+  font-size: .875rem;
+  color: var(--color-sistema-texto-secundario);
+}
+.marcos-plano > div:last-child {
+  padding-bottom: 0;
+}
+.marcos-plano > div::before {
+  content: "";
+  position: absolute;
+  top: .4rem;
+  left: 0;
+  width: .65rem;
+  height: .65rem;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+.marcos-plano > div:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  inset: 1.2rem auto -.2rem .28rem;
+  border-left: 1px solid var(--color-sistema-divisor);
+}
+@container (min-width: 38rem) {
+  .roteiro-plano dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .roteiro-plano .marcos-plano {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .roteiro-plano .marcos-plano[data-medida] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .marcos-plano > div {
+    padding: 1.6rem .875rem 0 0;
+  }
+  @supports (grid-template-rows: subgrid) {
+    .marcos-plano > div {
+      display: grid;
+      grid-row: span 3;
+      grid-template-rows: subgrid;
+      align-items: start;
+    }
+  }
+  .marcos-plano > div:not(:last-child)::after {
+    inset: .7rem .35rem auto 1rem;
+    border-top: 1px solid var(--color-sistema-divisor);
+  }
+}
+.panorama-plano {
+  display: grid;
+  min-width: 0;
+  gap: var(--espaco-4);
+  padding: clamp(.75rem, 2vw, 1rem);
+  overflow-wrap: anywhere;
+  container-type: inline-size;
+  background: var(--color-sistema-superficie);
+  border: 1px solid var(--color-sistema-divisor);
+  border-radius: 1rem;
+}
+.panorama-topo {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: .5rem .875rem;
+}
+.panorama-topo span,
+.panorama-plano a,
+.panorama-plano time,
+.panorama-plano button > span:last-child {
+  font-size: .875rem;
+  color: var(--color-sistema-acao);
+}
+.panorama-plano .panorama-decisoes {
+  display: grid;
+  min-width: 0;
+  margin: 0;
+  background: color-mix(in srgb, var(--color-sistema-hoje) 75%, var(--color-sistema-superficie));
+  border-radius: .875rem;
+}
+.panorama-decisoes > div {
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  gap: .375rem;
+  padding: clamp(.75rem, 2cqi, 1rem);
+}
+.panorama-decisoes > div + div {
+  border-top: 1px solid var(--color-sistema-divisor);
+}
+.panorama-plano dd {
+  margin: 0;
+}
+.panorama-plano dt {
+  font-weight: 600;
+}
+.panorama-plano a {
+  display: inline-block;
+  text-underline-offset: .2em;
+  padding-block: .25rem;
+}
+.panorama-plano .panorama-topo h3 {
+  font-weight: 600;
+}
+.panorama-plano .panorama-topo + p {
+  margin-top: .375rem;
+}
+.panorama-plano ol {
+  display: grid;
+  gap: .75rem;
+  list-style: none;
+  padding: 0;
+  margin: .75rem 0 0;
+}
+.panorama-plano li {
+  min-width: 0;
+}
+.panorama-plano li strong {
+  font-size: 1rem;
+  font-weight: 600;
+  white-space: pre-line;
+}
+.panorama-plano li small {
+  font-size: .875rem;
+  color: var(--color-sistema-texto-secundario);
+  white-space: pre-line;
+}
+.panorama-plano li > button:first-child > span:first-of-type {
+  grid-column: 1 / -1;
+  gap: .25rem;
+}
+.panorama-plano li time {
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+.panorama-plano li > button:first-child > span:last-child {
+  grid-column: 2;
+  grid-row: 1;
+  text-align: right;
+}
+.panorama-plano li > button:first-child {
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .375rem .75rem;
+  align-items: baseline;
+  padding: .75rem;
+  background: color-mix(in srgb, var(--color-sistema-hoje) 40%, var(--color-sistema-superficie));
+  border: 1px solid var(--color-sistema-divisor);
+  border-radius: .75rem;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  line-height: 1.4;
+  color: inherit;
+  white-space: normal;
+}
+.panorama-plano li > button:first-child:hover {
+  background: var(--color-sistema-hoje);
+}
+.panorama-plano button:hover strong {
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+.panorama-plano button:focus-visible,
+article[id^="objetivo-plano-"]:focus-visible {
+  outline: 2px solid var(--color-sistema-acao);
+  outline-offset: 2px;
+}
+article[id^="objetivo-plano-"] {
+  scroll-margin-top: 6rem;
+}
+@container (min-width: 38rem) {
+  .panorama-plano .panorama-decisoes {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  }
+  .panorama-decisoes > div + div {
+    border-top: 0;
+    border-left: 1px solid var(--color-sistema-divisor);
+  }
+  .panorama-plano li > button:first-child {
+    grid-template-columns: 9rem minmax(0, 1fr) auto;
+    padding-inline: 1rem;
+  }
+  .panorama-plano li > button:first-child > span:first-of-type,
+  .panorama-plano li > button:first-child > span:last-child {
+    grid-column: auto;
+    grid-row: auto;
+  }
+}
+.marcos-plano[data-medida] > div:nth-child(2)::before {
+  background-color: var(--color-sistema-acao);
+  color: var(--color-sistema-acao);
+}
+.historico-meta {
+  display: grid;
+  min-width: 0;
+  gap: .5rem;
+  padding-block: .875rem;
+  border-top: 1px solid var(--color-sistema-divisor);
+  overflow-wrap: anywhere;
+}
+.historico-meta summary {
+  color: var(--color-sistema-acao);
+  cursor: pointer;
+  padding-block: .5rem;
+}
+.historico-meta strong {
+  font-size: .875rem;
+}
+
+@media print {
+  .panorama-plano li,
+  .panorama-decisoes > div,
+  .roteiro-plano .marcos-plano {
+    break-inside: avoid;
+  }
+}
+
+.panorama-plano .marco-editavel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .75rem;
+}
+@container (width < 38rem) {
+  .panorama-plano .marco-editavel {
+    grid-template-columns: minmax(0, 1fr);
+    gap: .25rem;
+  }
+  .marco-editavel > button:last-child {
+    justify-self: start;
+    margin: 0;
+  }
+}
+.editor-objetivo {
+  container: editor-objetivo / inline-size;
+  scroll-margin-top: 7rem;
+}
+.editor-objetivo > fieldset {
+  min-width: 0;
+  max-width: none;
+  padding: .875rem;
+  gap: .75rem;
+  border: 1px solid var(--color-sistema-divisor);
+  border-radius: .875rem;
+}
+.editor-objetivo > fieldset > legend {
+  padding-inline: .5rem;
+  margin: 0;
+  color: var(--color-sistema-acao);
+  font-weight: 600;
+}
+.editor-objetivo > fieldset > fieldset {
+  max-width: none;
+  gap: .75rem;
+}
+@container editor-objetivo (min-width: 39rem) {
+  .editor-objetivo > fieldset,
+  .editor-objetivo > fieldset > fieldset {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    column-gap: 1rem;
+  }
+  .editor-objetivo > fieldset > :is(p, fieldset),
+  .editor-objetivo > fieldset:first-of-type > div:first-of-type,
+  .editor-objetivo > fieldset > fieldset > p,
+  .editor-objetivo > fieldset > div:has(textarea[name="motivo"]) {
+    grid-column: 1 / -1;
+  }
+}

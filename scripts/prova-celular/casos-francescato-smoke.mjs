@@ -203,10 +203,10 @@ async function profissional({ pagina, area, linhas, pedidos, reter, abrir }, lar
   await expect(area.getByLabel('Situação do caso')).toHaveCount(0);
   await expect(area.getByLabel('Responsável', { exact: true })).toHaveCount(0);
   assert.equal(pedidos.filter(({ caminho }) => caminho === catalogo).length, 0);
-  const filtroRevisao = area.getByLabel('Revisão', { exact: true });
+  const filtroRevisao = area.getByLabel('Revisão do caso', { exact: true });
   await filtroRevisao.selectOption('vencida');
   await expect(linhas).toHaveCount(1);
-  const atalhoRevisao = area.getByRole('button', { name: 'Revisão vencida', exact: true });
+  const atalhoRevisao = area.getByRole('button', { name: 'Revisão do caso vencida', exact: true });
   await expect(atalhoRevisao).toHaveAttribute('aria-pressed', 'true');
   const pedidosLista = pedidos.filter(({ caminho }) => caminho === caminhoLista);
   assert.deepEqual(
@@ -234,7 +234,7 @@ async function profissional({ pagina, area, linhas, pedidos, reter, abrir }, lar
   await pagina.locator('#ficha-voltar').press('Enter');
   await expect(candidato).toBeFocused();
   await expect(candidato.and(pagina.locator(':focus-visible'))).toBeVisible();
-  await expect(area.getByLabel('Revisão', { exact: true })).toHaveValue('vencida');
+  await expect(area.getByLabel('Revisão do caso', { exact: true })).toHaveValue('vencida');
   await foto(pagina, 'foco-apos-ficha', largura);
   await atalhoRevisao.click();
   await expect(filtroRevisao).toHaveValue('');

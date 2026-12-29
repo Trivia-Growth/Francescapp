@@ -1,0 +1,160 @@
+.configuracao-ajustes .configuracao-ajuste:has(.editor-roteiro) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.configuracao-ajuste:has(.editor-roteiro) .configuracao-ajuste-contexto p {
+  max-width: 75ch;
+}
+.editor-roteiro,
+.editor-roteiro fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.editor-roteiro {
+  display: grid;
+  gap: 16px;
+  container: roteiro / inline-size;
+  color: var(--ink);
+  font-size: var(--text-controle);
+}
+.editor-roteiro
+  :is(
+    label,
+    .roteiro-opcoes,
+    .roteiro-amostra,
+    .roteiro-campos,
+    .roteiro-previa,
+    .roteiro-layout,
+    .roteiro-modelo
+  ) {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  font-weight: 500;
+}
+.editor-roteiro :is(.roteiro-campos, .roteiro-layout, .roteiro-modelo) {
+  gap: 12px;
+}
+.editor-roteiro :is(input:not([type="radio"], [type="checkbox"]), select, textarea) {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  min-height: var(--controle-md);
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius-field);
+  background: var(--white);
+  color: var(--ink);
+  font: 400 1rem / 1.4 var(--font-body);
+}
+.editor-roteiro :is(textarea, code) {
+  display: block;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.editor-roteiro textarea {
+  resize: vertical;
+}
+.editor-roteiro .roteiro-previa {
+  gap: 12px;
+  padding: 16px;
+  background: var(--primary-suave);
+  border-radius: var(--radius-card);
+}
+.editor-roteiro .roteiro-previa :is(legend, h4) {
+  font: 600 1rem / 1.4 var(--font-body);
+  margin: 0 0 4px;
+}
+.editor-roteiro .roteiro-previa h4,
+.editor-roteiro .roteiro-escolha,
+.editor-roteiro .roteiro-opcoes > div,
+.editor-roteiro .roteiro-acoes {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.editor-roteiro .roteiro-escolha {
+  cursor: pointer;
+  min-height: var(--controle-md);
+}
+.editor-roteiro .roteiro-escolha input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--primary);
+}
+.editor-roteiro .roteiro-acoes {
+  flex-wrap: wrap;
+}
+.editor-roteiro :is(small, p, output, code) {
+  font-size: var(--text-meta);
+  line-height: 1.5;
+  color: var(--muted);
+  margin: 0;
+}
+.editor-roteiro summary {
+  cursor: pointer;
+  color: var(--primary-texto-suave);
+  padding-block: 10px;
+  min-height: 44px;
+}
+.editor-roteiro a {
+  color: var(--primary-texto-suave);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.editor-roteiro .roteiro-escopo {
+  padding: 10px 12px;
+  background: var(--aviso-superficie);
+  color: var(--aviso-texto);
+  border-radius: var(--radius-field);
+}
+@container roteiro (min-width: 38rem) {
+  .editor-roteiro .roteiro-layout {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    gap: 20px;
+  }
+  .editor-roteiro .roteiro-modelo {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto;
+    align-items: end;
+  }
+}
+@media (pointer: fine) {
+  .editor-roteiro
+    :is(input:not([type="radio"], [type="checkbox"]), select, textarea, .roteiro-escolha) {
+    min-height: var(--controle-fino);
+    font-size: var(--text-controle);
+  }
+}
+
+/* No painel de administração a regra herdada alinha rótulos como linhas de resumo. */
+.configuracao-ajuste .editor-roteiro label {
+  justify-content: stretch;
+  justify-items: stretch;
+  width: 100%;
+  text-align: left;
+}
+.configuracao-ajuste .editor-roteiro .roteiro-escolha {
+  justify-content: flex-start;
+  gap: 10px;
+}
+.configuracao-ajuste .editor-roteiro :is(input, textarea, select):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.editor-roteiro .roteiro-modelo {
+  scroll-margin-top: 85px;
+}
+@media (pointer: fine) {
+  .configuracao-ajuste .editor-roteiro textarea[name="valor"] {
+    font-size: 0.875rem;
+  }
+}
+.configuracao-ajuste .editor-roteiro textarea[name="valor"] {
+  min-height: 7rem;
+}

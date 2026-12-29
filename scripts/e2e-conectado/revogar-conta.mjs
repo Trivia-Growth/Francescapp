@@ -422,7 +422,7 @@ async function capturar(rotulo, preparar) {
       pagina.on('pageerror', (e) => erros.push(String(e)));
       await pagina.goto(`${origem}/#administracao/acessos`);
       await expect(
-        pagina.getByRole('heading', { name: 'Acessos ao sistema', level: 2 }),
+        pagina.getByRole('heading', { name: 'Pessoas e acessos', level: 2 }),
       ).toBeVisible();
       await expect(
         pagina.getByText('Iara Profissional Fictícia').filter({ visible: true }).first(),

@@ -1,0 +1,59 @@
+## Execução
+
+- [x] 1. Conferir a base publicada e delimitar dependências.
+- [x] 2. Integrar fila do dia, carteira, navegação e tabela de equipe.
+- [x] 3. Reunir história, foco, fatos recentes e tarefas na ficha.
+- [x] 4. Melhorar consulta e preenchimento da entrevista e propor roteiro separado.
+- [x] 5. Ligar relato, aviso e retorno com audiência explícita.
+- [x] 6. Revisar o caminho do profissional, paciente e configuração administrativa.
+- [x] 7. Validar a integração, a revisão independente e o percurso em navegador.
+- [x] 8. Integrar contagem administrativa opcional, sem conceder acesso a pacientes.
+- [x] 9. Priorizar a tarefa da Case Manager, abrir filtros de acompanhamento na lateral e conectar história, contexto e entrevista sem criar rascunhos na navegação.
+- [x] 10. Orientar as 39 perguntas em uso, oferecer listas e caixas onde fizer sentido e proteger a leitura anterior.
+- [x] 11. Reabrir anotações locais por conta e oferecer o botão flutuante.
+- [x] 12. Organizar o guia por objetivo e orientar os destinos por perfil.
+- [x] 13. Organizar consulta, lançamentos e fechamento financeiro.
+- [x] 14. Reagrupar a navegação e suavizar as transições de entrada.
+- [x] 15. Reunir próximo passo, contatos, preferências e história na Visão.
+- [x] 16. Separar criação, vínculo e convite da família.
+- [x] 17. Preparar e copiar modelos editáveis de mensagens.
+- [x] 18. Gerar sínteses internas com marca e registro de exportação.
+- [x] 19. Integrar o Portal, a revisão independente e a prova responsiva do lote.
+- [x] 20. Separar nomes de apresentação, explicar a origem de cada informação e distinguir prazos, atribuições e próximos passos.
+- [x] 21. Abrir a Anamnese em leitura de respostas salvas, com entrada explícita na edição.
+- [x] 22. Orientar a construção e a revisão do plano com participantes, marcos datados e histórico.
+- [x] 23. Dar contexto aos registros de rotina e conferir a ficha integrada em duas larguras.
+- [x] 24. Levar à montagem do plano pelo panorama e comparar medidas sem confundi-las com avaliações.
+- [x] 25. Consultar autonomia salva por atividade e chegar ao plano com permissão.
+- [x] 26. Organizar as revisões por área declarada e orientar a criação de metas terapêuticas ou funcionais no plano único.
+- [x] 27. Documentar as provas de idade, fonte, rascunho e histórico e seus limites.
+- [x] 28. Mostrar a agenda das revisões na síntese interna sem exportar texto clínico adicional.
+- [x] 29. Conferir os limites de acesso, arquivos, emissão e compartilhamento, revisar e ensaiar o lote em duas larguras.
+- [x] 30. Tornar o histórico legível na entrevista e nas metas, com autoria disponível, data local, alterações e acesso aos registros completos.
+- [x] 31. Oferecer PTI e PFI com classificação explícita, consulta por plano e tratamento dos objetivos ainda sem classificação.
+- [x] 32. Preparar duas sínteses internas distintas, com intervenção, frequência, responsável, resultado, revisão e situação da aprovação de cada versão.
+- [x] 33. Conferir a emissão do caso e o ciclo real de arquivo interno com recusa à família.
+- [x] 34. Verificar a disponibilidade do Círculo familiar e da conexão institucional de Agenda sem alterar o acesso amplo da Administração.
+- [x] 35. Integrar, revisar e ensaiar o lote nas duas larguras, atualizando o material da apresentação.
+- [x] 36. Completar a avaliação funcional por atividade com os níveis do item 7, contexto, responsável, metas e datas, preservando versões e autoria sem conversão automática.
+- [x] 37. Oferecer no Diário da equipe uma síntese semanal ou mensal das evoluções registradas, com período e fonte visíveis.
+- [x] 38. Reduzir perda acidental ao responder a pré-anamnese por link e explicitar os limites de origem, versão e envio textual.
+- [x] 39. Evitar que uma resposta tardia de conexão institucional abra o Google após saída da tela ou mudança de sessão.
+- [x] 40. Reduzir a densidade de leitura com cartões discretos na entrevista, na visão do caso, no plano, no diário, no guia e nas sínteses. Reservar espaço para anotações na barra móvel sem cobrir respostas.
+- [x] 41. Reduzir o texto simultâneo no sistema, com leitura da Anamnese por seção, campos agrupados durante a edição, prazos legíveis nas preferências, contatos, acessos e histórico do Diário em cartões.
+- [x] 42. Fazer a montagem abrir o editor de objetivos, ligar o trabalho às tarefas com responsável, situação e anotações e apresentar à família o relatório do que foi compartilhado.
+- [x] 43. Unificar a navegação de pessoas, equipe e delegações e reduzir esperas visíveis preservando a verificação de acesso.
+- [x] 44. Oferecer resumo semanal revisável para WhatsApp com orientação ao Portal e validar as jornadas juntas.
+- [x] 45. Reconhecer pelo e-mail confirmado a conta Família ativa que já aceitou convite, preservar as regras de vínculo e validar o caminho do caso e da central de acessos.
+- [x] 46. Tornar a montagem e revisão do plano guiadas e publicar uma seleção de objetivos aprovados, inclusive após o primeiro compartilhamento.
+- [x] 47. Mostrar na Visão do caso os avanços, pendências e os acontecimentos recentes com datas distintas.
+- [x] 48. Apresentar à família os objetivos e medidas em linguagem comum e sem marcadores de teste.
+- [x] 49. Ligar tarefa ao objetivo do mesmo caso, acompanhar execução, notas e responsáveis.
+- [x] 50. Facilitar o uso da Anamnese no plano e o preenchimento em sequência.
+- [x] 51. Integrar consulta de pessoas, vínculos e papéis, clarificar duplicidade e o histórico do Diário.
+- [x] 52. Conferir o conjunto em telas largas e estreitas, validar acesso e publicar em lote.
+- [x] 53. Atualizar a orientação por perfil e o guia para IA com cenários de uso, conferência e recuperação sem dados da pessoa.
+- [x] 54. Substituir o código de confirmação por troca obrigatória da senha inicial das contas internas. Impedir a admissão da sessão temporária e permitir copiar instruções sem expor a senha.
+- [x] 55. Permitir que a Administração consulte novos ajustes da apresentação, com aviso antes de salvar, isolamento por conta e recuperação de falhas. Preservar como privadas as notas antigas.
+- [x] 56. Abrir uma tarefa ou registrar uma medida e uma evolução do Diário pela Visão do caso. Preservar a publicação familiar e a revisão formal do plano.
+- [x] 57. Atualizar as provas da jornada, corrigir a área de clique das anotações e a leitura dos menus e dos cabeçalhos administrativos.

@@ -1,3 +1,7 @@
+import {
+  chaveRoteiroAnamnese,
+  linhaInvalidaRoteiroAnamnese,
+} from '../../../packages/contracts/src/roteiro-anamnese.ts';
 import { chaveIdempotenciaSchema, uuidSchema } from '../../../packages/contracts/src/comum.ts';
 import {
   respostaConfiguracaoSistemaPrivadaSchema,
@@ -85,6 +89,12 @@ export async function operarConfiguracaoSistemaNativo(
         !Number.isInteger(comando.versao_esperada) ||
         comando.versao_esperada < 1 ||
         comando.versao_esperada >= 2147483647
+      )
+        return erro('entrada_invalida');
+      if (
+        comando.configuracao_chave === chaveRoteiroAnamnese &&
+        (!Array.isArray(valorValidado.data) ||
+          linhaInvalidaRoteiroAnamnese(valorValidado.data) !== undefined)
       )
         return erro('entrada_invalida');
       chaveIdempotencia = chave.data;

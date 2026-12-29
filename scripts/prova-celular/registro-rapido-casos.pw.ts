@@ -67,8 +67,8 @@ for (const width of [390, 1440]) {
     );
     expect(estilo).toBe('solid');
     await busca.fill('Bruno');
-    await expect(page.getByText(pessoas[1].nome, { exact: true }).first()).toBeVisible();
-    await expect(page.getByText(pessoas[0].nome, { exact: true })).toHaveCount(0);
+    await expect(page.getByText('Bruno Fictício', { exact: true }).first()).toBeVisible();
+    await expect(page.getByText('Ana Fictícia', { exact: true })).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       width,
     );

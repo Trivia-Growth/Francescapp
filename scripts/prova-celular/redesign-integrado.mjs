@@ -91,7 +91,7 @@ const superficies = [
     papel: 'familia',
     hash: '',
     moldura: '#ficha-title',
-    acao: (p) => p.getByRole('link', { name: 'Relatar no Diário', exact: true }),
+    acao: (p) => p.getByRole('link', { name: 'Contar como foi o dia', exact: true }),
   },
   {
     nome: 'turno',

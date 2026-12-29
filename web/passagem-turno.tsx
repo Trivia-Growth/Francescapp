@@ -1,5 +1,6 @@
 /** Consulta a passagem anterior, registra ciência e publica a síntese. O comando
  *  de encerramento pertence ao turno e exige publicação e confirmação explícita. */
+import { tituloObjetivoDiario } from './evolucao-objetivo.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { conteudoEvolucaoDiarioSchema } from '../packages/contracts/src/diario.js';
@@ -72,7 +73,7 @@ function Referencia({
     ['Progresso', valor.conteudo.progresso],
     ['Orientação', valor.conteudo.orientacao],
     ['Próximo passo', valor.conteudo.proximoPasso],
-    ['Objetivo relacionado', valor.conteudo.objetivoRelacionado],
+    ['Objetivo relacionado', tituloObjetivoDiario(valor.conteudo.objetivoRelacionado)],
   ];
   return (
     <>

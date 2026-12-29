@@ -114,7 +114,7 @@ async function pedir(
   });
 }
 
-function Formulario({ tokenInicial }: { tokenInicial: string | null }) {
+export function Formulario({ tokenInicial }: { tokenInicial: string | null }) {
   const token = useRef(tokenInicial);
   const titulo = useRef<HTMLHeadingElement>(null);
   const [abertura, definirAbertura] = useState<Abertura>(
@@ -122,6 +122,7 @@ function Formulario({ tokenInicial }: { tokenInicial: string | null }) {
   );
   const [novaTentativa, definirNovaTentativa] = useState(0);
   const [passo, definirPasso] = useState(0);
+  const [editando, definirEditando] = useState(false);
   const [nome, definirNome] = useState('');
   const [destinatario, definirDestinatario] = useState<DestinatarioPreAnamnese>('familia');
   const [vinculo, definirVinculo] = useState<'familiar' | 'responsavel' | ''>('');
@@ -164,6 +165,33 @@ function Formulario({ tokenInicial }: { tokenInicial: string | null }) {
   const paciente = destinatario === 'paciente';
   const perguntas = paciente ? perguntasParaPaciente : campos;
   const fim = passo === total - 1;
+  const respondidas = camposPreAnamnese.filter((item) => respostas[item]?.trim()).length;
+  const protegerSaida =
+    abertura === 'pronta' && (Boolean(nome.trim()) || Boolean(vinculo) || respondidas > 0);
+
+  useEffect(() => {
+    if (!protegerSaida) return;
+    function avisarSaida(evento: BeforeUnloadEvent) {
+      evento.preventDefault();
+      evento.returnValue = '';
+    }
+    window.addEventListener('beforeunload', avisarSaida);
+    return () => window.removeEventListener('beforeunload', avisarSaida);
+  }, [protegerSaida]);
+
+  function encerrar(estado: 'recebida' | 'indisponivel') {
+    token.current = null;
+    definirRespostas({});
+    definirNome('');
+    definirVinculo('');
+    definirAbertura(estado);
+  }
+
+  function editar(indice: number) {
+    definirMensagem('');
+    definirEditando(true);
+    definirPasso(indice);
+  }
 
   async function enviar() {
     if (!token.current || controlador.current) return;
@@ -183,14 +211,9 @@ function Formulario({ tokenInicial }: { tokenInicial: string | null }) {
       const resposta = await pedir(token.current, controle.signal, dados.data);
       if (controle.signal.aborted) return;
       if (resposta.ok) {
-        token.current = null;
-        definirRespostas({});
-        definirNome('');
-        definirVinculo('');
-        definirAbertura('recebida');
-      } else if (resposta.status === 404 && !incerto) {
-        token.current = null;
-        definirAbertura('indisponivel');
+        encerrar('recebida');
+      } else if (resposta.status === 404) {
+        encerrar('indisponivel');
       } else if (resposta.status === 429) {
         definirMensagem('Aguarde um minuto e tente enviar novamente.');
       } else if (resposta.status === 422) {
@@ -222,6 +245,9 @@ function Formulario({ tokenInicial }: { tokenInicial: string | null }) {
       definirMensagem(
         paciente ? 'Informe como prefere ser chamado.' : 'Informe o nome da pessoa atendida.',
       );
+    } else if (editando) {
+      definirEditando(false);
+      definirPasso(total - 1);
     } else if (fim) {
       void enviar();
     } else {
@@ -232,8 +258,9 @@ function Formulario({ tokenInicial }: { tokenInicial: string | null }) {
   const mensagemDeEstado = {
     verificando: 'Verificando o link…',
     pronta: '',
-    indisponivel:
-      'Este link não está disponível. Se ainda precisar responder, fale com a coordenação do cuidado.',
+    indisponivel: incerto
+      ? 'Este link não está disponível. Peça à coordenação do cuidado para confirmar se recebeu suas respostas.'
+      : 'Este link não está disponível. Pode ter expirado, sido cancelado ou já ter sido usado. Se ainda precisar responder, peça outro link à coordenação do cuidado.',
     falha: 'Não conseguimos verificar o link agora. Confira a conexão e tente novamente.',
     recebida: 'A coordenação do cuidado recebeu suas respostas.',
   }[abertura];
@@ -248,9 +275,19 @@ function Formulario({ tokenInicial }: { tokenInicial: string | null }) {
         <>
           <div className="progresso">
             <label htmlFor="passos">
-              Passo {passo + 1} de {total}
+              {editando ? 'Edição' : `Passo ${passo + 1} de ${total}`} ·{' '}
+              {campo
+                ? `Pergunta ${passo} de ${camposPreAnamnese.length} · ${campo === 'identificacao' ? 'Obrigatória' : 'Opcional'}`
+                : fim
+                  ? 'Revisão'
+                  : 'Sobre você'}
             </label>
-            <progress id="passos" value={passo + 1} max={total} />
+            <progress id="passos" value={editando ? total : passo + 1} max={total} />
+            {campo ? (
+              <span>
+                {respondidas} de {camposPreAnamnese.length} respostas preenchidas
+              </span>
+            ) : null}
           </div>
           <form
             autoComplete="off"
@@ -269,8 +306,17 @@ function Formulario({ tokenInicial }: { tokenInicial: string | null }) {
             {passo === 0 ? (
               <>
                 <p>
-                  Suas respostas ajudam a coordenação a preparar a avaliação. Preencha nesta aba até
-                  enviar.
+                  {paciente
+                    ? 'Este link é para você responder sobre seu próprio acompanhamento. Se buscou ajuda por conta própria, conte o que motivou sua decisão.'
+                    : 'Este link é para um familiar ou responsável. Informe seu nome aqui. Na próxima etapa, você vai identificar a pessoa que recebe o cuidado.'}
+                </p>
+                <p className="opcional">
+                  Este formulário recebe apenas texto e não aceita anexos. Para enviar documentos,
+                  fale com a coordenação do cuidado.
+                </p>
+                <p className="opcional">
+                  Este formulário não salva rascunho. Se você fechar ou atualizar a página, pode
+                  perder o que preencheu.
                 </p>
                 <label htmlFor="informante">Seu nome</label>
                 <input
@@ -281,9 +327,7 @@ function Formulario({ tokenInicial }: { tokenInicial: string | null }) {
                   onChange={(evento) => definirNome(evento.target.value)}
                   placeholder="Ex.: Marta Alves"
                 />
-                {paciente ? (
-                  <p>Este link é para você responder sobre seu próprio acompanhamento.</p>
-                ) : (
+                {!paciente && (
                   <>
                     <label htmlFor="vinculo">Sua relação com a pessoa atendida</label>
                     <select
@@ -319,27 +363,66 @@ function Formulario({ tokenInicial }: { tokenInicial: string | null }) {
                   onChange={(evento) =>
                     definirRespostas({ ...respostas, [campo]: evento.target.value })
                   }
-                  placeholder={perguntas[campo].exemplo}
+                  aria-describedby="orientacao"
                   rows={5}
                 />
-                {campo !== 'identificacao' ? (
-                  <p className="opcional">Você pode seguir sem responder.</p>
-                ) : null}
+                <div className="opcional" id="orientacao">
+                  <p>Exemplo: {perguntas[campo].exemplo}</p>
+                  <p>
+                    {campo !== 'identificacao' && !respostas[campo]?.trim()
+                      ? 'Para pular, clique em “Continuar”. '
+                      : null}
+                    {respostas[campo]?.length ?? 0} de {limiteRespostaPreAnamnese} caracteres
+                  </p>
+                </div>
               </>
             ) : (
               <>
                 <p>
-                  Depois do envio, o link será encerrado. Use Voltar para ajustar suas respostas.
+                  A coordenação do cuidado vai revisar o que você preencheu. Depois do envio, o link
+                  será encerrado.
                 </p>
+                <output>
+                  {respondidas} de {camposPreAnamnese.length} perguntas respondidas
+                </output>
                 <dl>
-                  {camposPreAnamnese.flatMap((item) =>
-                    respostas[item]?.trim()
-                      ? [
-                          <dt key={`${item}-titulo`}>{rotulosPreAnamnese[item]}</dt>,
-                          <dd key={item}>{respostas[item]}</dd>,
-                        ]
-                      : [],
-                  )}
+                  <div>
+                    <dt>
+                      Quem responde
+                      <button
+                        type="button"
+                        disabled={enviando}
+                        className="editar"
+                        onClick={() => editar(0)}
+                        aria-label="Editar identificação de quem responde"
+                      >
+                        Editar
+                      </button>
+                    </dt>
+                    <dd>
+                      {nome.trim()} ·{' '}
+                      {paciente ? 'Paciente' : vinculo === 'familiar' ? 'Familiar' : 'Responsável'}
+                    </dd>
+                  </div>
+                  {camposPreAnamnese.map((item, indice) => (
+                    <div key={item}>
+                      <dt>
+                        {rotulosPreAnamnese[item]}
+                        <button
+                          type="button"
+                          disabled={enviando}
+                          className="editar"
+                          aria-label={`Editar: ${rotulosPreAnamnese[item]}`}
+                          onClick={() => editar(indice + 1)}
+                        >
+                          Editar
+                        </button>
+                      </dt>
+                      <dd>
+                        {respostas[item]?.trim() || <span className="opcional">Sem resposta</span>}
+                      </dd>
+                    </div>
+                  ))}
                 </dl>
               </>
             )}
@@ -349,7 +432,7 @@ function Formulario({ tokenInicial }: { tokenInicial: string | null }) {
               </p>
             ) : null}
             <footer>
-              {passo > 0 ? (
+              {passo > 0 && !editando ? (
                 <button
                   type="button"
                   disabled={enviando}
@@ -363,7 +446,13 @@ function Formulario({ tokenInicial }: { tokenInicial: string | null }) {
                 </button>
               ) : null}
               <button type="submit" disabled={enviando}>
-                {enviando ? 'Enviando…' : fim ? 'Enviar respostas' : 'Continuar'}
+                {enviando
+                  ? 'Enviando…'
+                  : fim
+                    ? 'Enviar respostas'
+                    : editando
+                      ? 'Voltar à revisão'
+                      : 'Continuar'}
               </button>
             </footer>
           </form>

@@ -366,10 +366,16 @@ for (const largura of [390, 1440]) {
   test.describe(`Visão do caso a ${largura} px`, () => {
     test.use({ viewport: { width: largura, height: largura === 390 ? 844 : 900 } });
 
-    test('mostra o motivo e o foco gravados junto da identidade do caso', async ({ page }) => {
+    test('mostra o progresso primeiro e o motivo e o foco gravados na história do cuidado', async ({
+      page,
+    }) => {
       await preparar(page, preenchido, 'cm', { bff: largura === 1440 });
       await expect(page.locator('#ficha-title')).toHaveText(preenchido.nome);
       const abertura = page.locator('.visao-caso-abertura');
+      await expect(page.getByRole('heading', { name: 'Progresso do plano' })).toBeInViewport();
+      await abertura.scrollIntoViewIfNeeded();
+      await expect(abertura.getByText(motivo)).toBeVisible();
+      await abertura.getByText(motivo).evaluate((el) => el.scrollIntoView({ block: 'center' }));
       await expect(abertura.getByText(motivo)).toBeInViewport({ ratio: 1 });
       await expect(abertura.getByText(foco)).toBeInViewport({ ratio: 1 });
       await expect(abertura.getByText('Síntese e prioridades · Objetivos')).toBeVisible();
@@ -392,12 +398,14 @@ for (const largura of [390, 1440]) {
       await preparar(page, novo, 'cm', { bff: largura === 1440 });
       await expect(page.locator('#ficha-title')).toHaveText(novo.nome);
       const continuar = page.getByRole('link', { name: 'Continuar cadastro' });
+      await continuar.scrollIntoViewIfNeeded();
       await expect(continuar).toBeInViewport({ ratio: 1 });
       await expect(
         page.locator('.visao-caso-abertura').getByRole('link', {
           name: 'Continuar cadastro',
         }),
       ).toBeVisible();
+      await page.locator('[data-bloco="anamnese"]').scrollIntoViewIfNeeded();
       await expect(
         page.getByText('A equipe ainda não registrou a história do cuidado.'),
       ).toBeVisible();
@@ -422,9 +430,10 @@ for (const largura of [390, 1440]) {
       });
       await expect(page.locator('#ficha-title')).toHaveText(preenchido.nome);
       await expect(
-        page.getByRole('heading', { name: 'Pendências e próxima revisão' }),
+        page.getByRole('heading', { name: 'Pendências e revisão do caso' }),
       ).toBeVisible();
       const abertura = page.locator('.visao-caso-abertura');
+      await abertura.scrollIntoViewIfNeeded();
       await expect(abertura.getByText('Operação não permitida.')).toBeVisible();
       await expect(abertura.getByText('Indisponível para este acesso.')).toHaveCount(2);
       expect(consultas).toContain(`/api/pacientes/${preenchido.id}/vinculo`);
@@ -432,8 +441,11 @@ for (const largura of [390, 1440]) {
       await expect(page.getByText(foco)).toHaveCount(0);
       await expect(page.getByText(focoPlano)).toHaveCount(0);
       await expect(page.getByRole('link', { name: 'Continuar cadastro' })).toHaveCount(0);
-      await expect(page.getByRole('heading', { name: 'Próximos passos' })).toHaveCount(0);
-      await expect(page.getByRole('link', { name: 'Ver tarefas' })).toHaveCount(0);
+      await expect(page.getByRole('heading', { name: 'Próximos passos' })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Ver tarefas' })).toHaveAttribute(
+        'href',
+        /\/tarefas$/,
+      );
       await capturar(page, `visao-admin-${largura}`);
 
       const tarefas = page.locator('#ficha-aba-tarefas');
@@ -480,24 +492,27 @@ for (const { largura, persona, bff } of [
       hasTouch: largura === 390,
     });
 
-    test('aproxima o primeiro prazo das pendências e permite ir e voltar', async ({ page }) => {
+    test('aproxima o primeiro prazo das metas e permite ir e voltar', async ({ page }) => {
       const { consultas, agregados } = await preparar(page, preenchido, persona, {
         bff,
         tarefas: () => lido(tarefasAbertas),
       });
       const pendencias = page.locator('[data-bloco="pendencias"]');
       const tarefas = page.locator('[data-bloco="tarefas"]');
+      await pendencias.scrollIntoViewIfNeeded();
       await expect(pendencias.getByText(/A escola ainda não confirmou o retorno/)).toBeVisible();
-      await expect(page.locator('[data-bloco="pendencias"] + [data-bloco="tarefas"]')).toHaveCount(
-        1,
-      );
-      await expect(page.locator('[data-bloco="tarefas"] + .visao-caso-etapa')).toHaveCount(1);
+      await expect(
+        page.locator('.visao-caso-agora [data-bloco="objetivos"] + [data-bloco="tarefas"]'),
+      ).toHaveCount(1);
+      await expect(
+        page.locator('.visao-caso-contexto [data-bloco="pendencias"] + .visao-caso-etapa'),
+      ).toHaveCount(1);
       await expect(page.getByRole('heading', { name: 'Etapa atual' })).toBeVisible();
       await expect(page.getByRole('heading', { name: 'Andamento do plano' })).toBeVisible();
 
       const ordem = await page
         .locator(
-          '.visao-caso :is([data-bloco="anamnese"], [data-bloco="pendencias"], [data-bloco="tarefas"], .visao-caso-etapa, [data-bloco="historico"])',
+          '.visao-caso :is([data-bloco="objetivos"], [data-bloco="tarefas"], [data-bloco="anamnese"], [data-bloco="pendencias"], .visao-caso-etapa, [data-bloco="historico"])',
         )
         .evaluateAll((blocos) =>
           blocos.map((bloco) => {
@@ -506,9 +521,10 @@ for (const { largura, persona, bff } of [
           }),
         );
       expect(ordem.map(({ nome }) => nome)).toEqual([
+        'objetivos',
+        'tarefas',
         'anamnese',
         'pendencias',
-        'tarefas',
         'etapa',
         'historico',
       ]);
@@ -582,7 +598,7 @@ test('mostra nova tentativa para erro e omite a prévia após recusa da seção 
   expect(consultas.filter((pedido) => pedido === caminho)).toHaveLength(pedidosAntes + 1);
   await expect(page.getByRole('heading', { name: tarefaProxima.tarefa.descricao })).toHaveCount(0);
   await page.getByRole('tab', { name: 'Visão do caso' }).click();
-  await expect(page.getByRole('heading', { name: 'Pendências e próxima revisão' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Pendências e revisão do caso' })).toBeVisible();
   await expect(tarefas).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Ver tarefas' })).toHaveCount(0);
 });
@@ -603,6 +619,7 @@ for (const bff of [false, true]) {
     const blocoPlano = page.locator('[data-bloco="objetivos"]');
     const pedidosPlano = () =>
       consultas.filter((caminho) => caminho === `/api/pacientes/${preenchido.id}/plano`).length;
+    await abertura.scrollIntoViewIfNeeded();
     await expect(abertura.getByText(motivoLegado)).toBeVisible();
     await expect(abertura.getByText(focoPlano)).toBeVisible();
     await expect(abertura.getByText('Objetivo já alcançado')).toHaveCount(0);
@@ -620,6 +637,7 @@ for (const bff of [false, true]) {
       await expect(page).toHaveURL(/\/diario$/);
       await abrirAbaDaFicha(page, 'visao');
       await expect(page).toHaveURL(/\/visao$/);
+      await abertura.scrollIntoViewIfNeeded();
     };
     respostaPlano = { estado: 'erro' };
     await voltarAVisao();

@@ -17,7 +17,8 @@ export default defineConfig({
   testDir: './scripts/prova-celular',
   testMatch: '**/*.pw.ts',
   fullyParallel: false,
-  workers: 1,
+  // Distribua os arquivos entre processos, mantendo cada fluxo serial dentro do arquivo.
+  workers: process.env.CI ? 2 : 3,
   outputDir: saida,
   reporter: [
     ['list'],

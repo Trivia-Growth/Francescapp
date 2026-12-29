@@ -5,11 +5,13 @@ export function FotoPublicada({
   classe = 'portal-familia-foto',
   tamanho = 56,
   carregamento,
+  aoFalhar,
 }: {
   base64: string;
   classe?: string;
   tamanho?: number;
   carregamento?: 'lazy' | 'eager';
+  aoFalhar?: () => void;
 }) {
   const [origem, definirOrigem] = useState<string>();
   const [falhou, definirFalhou] = useState(false);
@@ -28,7 +30,10 @@ export function FotoPublicada({
       decoding="async"
       src={origem}
       alt=""
-      onError={() => definirFalhou(true)}
+      onError={() => {
+        definirFalhou(true);
+        aoFalhar?.();
+      }}
     />
   ) : null;
 }

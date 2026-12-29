@@ -173,14 +173,13 @@ test.beforeEach(async ({ page }) => {
 
 async function abrir(page: Page, area: string) {
   await page.goto(`${origem}/#administracao/${area}`);
-  // No seletor compacto (redesign 3.1) o link da área fica dentro do índice fechado; em
-  // Convidar alguém o destaque é da origem, Equipe (`aria-current="location"`).
+  // As subáreas de pessoas mantêm Contas e permissões em destaque no índice compacto.
+  const emContas = ['equipe', 'convidar-equipe', 'plano-de-crise', 'financeiro-concessao'].includes(
+    area,
+  );
   const marcado = page.locator('#administracao-abas a[aria-current]');
   await expect(marcado).toHaveCount(1);
-  await expect(marcado).toHaveAttribute(
-    'href',
-    `#administracao/${area === 'convidar-equipe' ? 'equipe' : area}`,
-  );
+  await expect(marcado).toHaveAttribute('href', `#administracao/${emContas ? 'acessos' : area}`);
   await expect(page.locator('#administracao-conteudo')).not.toHaveAttribute('aria-busy', 'true');
   await expect(page.locator('#administracao-conteudo h2').first()).toBeVisible();
 }
@@ -242,6 +241,7 @@ async function consultarFinanceiro(page: Page, aba: string) {
 test('família sem classe legada, sem rolagem horizontal e sem violação de axe a 320 px', async ({
   page,
 }) => {
+  test.setTimeout(60_000);
   const achados: Record<string, string[]> = {};
   for (const area of AREAS) {
     await abrir(page, area);

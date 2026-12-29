@@ -1,8 +1,12 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { createRef } from 'react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { createRef, type ReactElement } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
+import { criarErroPublicoSemCampos } from '../packages/contracts/src/erros.ts';
+import type { FotoPerfil } from '../packages/contracts/src/foto-perfil.ts';
+import { ClienteFFCM, ligarRenovacaoSessao } from './api.js';
 import { resolverEntradaFamiliar } from './casca-react.js';
+import { DialogoFotoPerfil, SessaoFotoPerfil } from './foto-perfil.js';
 import {
   type BuscarGlobal,
   type ComandoGaveta,
@@ -17,7 +21,396 @@ afterEach(() => {
   cleanup();
   document.body.replaceChildren();
   localStorage.clear();
+  sessionStorage.clear();
+  ligarRenovacaoSessao(false);
+  vi.useRealTimers();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
+});
+
+it.each(['editor', 'renovação', 'Equipe', 'Cadastro'] as const)(
+  'revoga a URL e retira o avatar ao receber 401 definitivo de %s antes da rechecagem do cabeçalho',
+  async (origem) => {
+    vi.useFakeTimers();
+    const { revogar } = urlsDoAvatar();
+    ligarRenovacaoSessao(origem === 'renovação');
+    sessionStorage.setItem('modo-acesso', 'google');
+    sessionStorage.setItem('fluxo-google', 'AAAAAAAAAAAAAAAAAAAAAA');
+    const envelope = (dados: unknown) => Response.json({ dados, request_id: id });
+    const negada = () =>
+      Response.json(criarErroPublicoSemCampos('nao_autenticado', id), { status: 401 });
+    let leituras = 0;
+    let sessaoConfirmadaNovamente = false;
+    const buscar = vi.fn(async (url: URL) => {
+      if (url.pathname === '/api/sessao') {
+        return envelope({
+          session_id: outroId,
+          usuario: { id, perfil: 'administrador', ativo: true, versao: 1 },
+          capacidades: [],
+        });
+      }
+      if (url.pathname === '/api/auth/renovar') return negada();
+      if (++leituras === 1 || sessaoConfirmadaNovamente) {
+        expect(url.pathname).toBe('/api/perfil/foto');
+        return envelope({ foto: fotoAzul, revisao: id });
+      }
+      const rotaEditor =
+        origem === 'Equipe'
+          ? `/api/admin/concessoes-equipe/${outroId}/foto`
+          : origem === 'Cadastro'
+            ? `/api/pacientes/${outroId}/foto-identificacao`
+            : '/api/perfil/foto';
+      expect(url.pathname).toBe(rotaEditor);
+      if (origem === 'Equipe' && leituras === 2) {
+        return Response.json(criarErroPublicoSemCampos('sem_permissao', id), { status: 403 });
+      }
+      return negada();
+    });
+    vi.stubGlobal('fetch', buscar);
+    const api = new ClienteFFCM();
+    await api.consultarSessao();
+    const fotoConta = {
+      identidade: `${id}:${outroId}`,
+      servico: api.servicoFotoPerfil({ escopo: 'propria' }),
+    };
+    const { atualizar } = montar({ fotoConta }, 1440);
+    await act(async () => {});
+    const resumo = resumoConta();
+    expect(resumo.querySelector('img')?.getAttribute('src')).toBe('blob:ficticio-1');
+
+    if (origem === 'editor') {
+      await act(async () =>
+        fireEvent.click(screen.getByText('Minha foto', { selector: 'button' })),
+      );
+      expect(screen.getByRole('dialog', { name: 'Minha foto' })).toBeDefined();
+    } else if (origem === 'renovação') {
+      await act(() => vi.advanceTimersByTimeAsync(15_000));
+    } else {
+      const escopo = origem === 'Equipe' ? 'equipe' : 'paciente';
+      await act(async () =>
+        atualizar(
+          {},
+          <DialogoFotoPerfil
+            titulo={`Foto em ${origem}`}
+            aviso="Foto fictícia"
+            servico={api.servicoFotoPerfil({ escopo, id: outroId })}
+            aoFechar={() => {}}
+          />,
+        ),
+      );
+      expect(screen.getByRole('dialog', { name: `Foto em ${origem}` })).toBeDefined();
+      if (origem === 'Equipe') {
+        expect(resumo.querySelector('img')?.getAttribute('src')).toBe('blob:ficticio-1');
+        expect(revogar).not.toHaveBeenCalled();
+        await act(async () =>
+          fireEvent.click(screen.getByRole('button', { name: 'Atualizar foto' })),
+        );
+      }
+    }
+    const chamadasAteRecusa = origem === 'Equipe' ? 4 : 3;
+    expect(buscar).toHaveBeenCalledTimes(chamadasAteRecusa);
+    expect(resumo.querySelector('img')).toBeNull();
+    expect(revogar).toHaveBeenCalledWith('blob:ficticio-1');
+
+    if (origem === 'editor') {
+      for (const largura of [390, 1440]) {
+        vi.stubGlobal('innerWidth', largura);
+        await act(async () => window.dispatchEvent(new Event('resize')));
+        if (largura === 390) expect(resumo.isConnected).toBe(false);
+      }
+      expect(resumoConta()).not.toBe(resumo);
+      expect(resumoConta().querySelector('img')).toBeNull();
+      expect(buscar).toHaveBeenCalledTimes(3);
+    }
+
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(buscar).toHaveBeenCalledTimes(chamadasAteRecusa);
+    if (origem === 'editor') {
+      sessaoConfirmadaNovamente = true;
+      await act(() => api.consultarSessao());
+      expect(buscar).toHaveBeenCalledTimes(chamadasAteRecusa + 2);
+      expect(resumoConta().querySelector('img')?.getAttribute('src')).toBe('blob:ficticio-2');
+    }
+  },
+);
+
+// Miniaturas WebP sintéticas de 8 × 8 pixels, geradas a partir de duas cores sólidas.
+const fotoAzul = 'UklGRjAAAABXRUJQVlA4ICQAAABQAQCdASoIAAgAAUAmJQBOgC6gAP7tBywJK1Zunzh3Z52RgAA=';
+const fotoDourada =
+  'UklGRjYAAABXRUJQVlA4ICoAAACwAQCdASoIAAgAAUAmJaACdLoABdQAAP7Iv//FodaHWho6/ma2Nnj8AAA=';
+
+function urlsDoAvatar() {
+  let total = 0;
+  const criar = vi.fn((_blob: Blob) => `blob:ficticio-${++total}`);
+  const revogar = vi.fn((_url: string) => {});
+  vi.stubGlobal(
+    'URL',
+    class extends URL {
+      static createObjectURL = criar;
+      static revokeObjectURL = revogar;
+    },
+  );
+  return { criar, revogar };
+}
+
+function resumoConta() {
+  return screen.getByLabelText('Conta', { selector: 'summary' });
+}
+
+it('[TESTE] preserva a recusa mais recente do avatar com confirmações sobrepostas', async () => {
+  const { criar, revogar } = urlsDoAvatar();
+  sessionStorage.setItem('modo-acesso', 'google');
+  sessionStorage.setItem('fluxo-google', 'AAAAAAAAAAAAAAAAAAAAAA');
+  const envelope = (dados: unknown) => Response.json({ dados, request_id: id });
+  const sessao = () =>
+    envelope({
+      session_id: outroId,
+      usuario: { id, perfil: 'administrador', ativo: true, versao: 1 },
+      capacidades: [],
+    });
+  const negada = () =>
+    Response.json(criarErroPublicoSemCampos('nao_autenticado', id), { status: 401 });
+  const confirmacaoAtrasada = Promise.withResolvers<Response>();
+  const confirmacaoRapida = Promise.withResolvers<Response>();
+  const gravacaoAtrasada = Promise.withResolvers<Response>();
+  const consultar = vi
+    .fn(async () => sessao())
+    .mockImplementationOnce(async () => sessao())
+    .mockImplementationOnce(() => confirmacaoAtrasada.promise)
+    .mockImplementationOnce(() => confirmacaoRapida.promise);
+  const buscarAvatar = vi
+    .fn(async () => envelope({ foto: fotoAzul, revisao: id }))
+    .mockImplementationOnce(async () => envelope({ foto: fotoAzul, revisao: id }))
+    .mockImplementationOnce(async () => negada());
+  const buscar = vi.fn(async (url: URL, init: RequestInit) => {
+    if (url.pathname === '/api/sessao') return consultar();
+    if (url.pathname === `/api/admin/concessoes-equipe/${outroId}/foto`) return negada();
+    expect(url.pathname).toBe('/api/perfil/foto');
+    return init.method === 'GET' ? buscarAvatar() : gravacaoAtrasada.promise;
+  });
+  vi.stubGlobal('fetch', buscar);
+  const api = new ClienteFFCM();
+  await api.consultarSessao();
+  const servico = api.servicoFotoPerfil({ escopo: 'propria' });
+  montar({ fotoConta: { identidade: `${id}:${outroId}`, servico } }, 1440);
+  await act(async () => {});
+  expect(resumoConta().querySelector('img')?.getAttribute('src')).toBe('blob:ficticio-1');
+
+  const sinal = new AbortController().signal;
+  const gravacao = servico
+    .gravar({ foto: fotoDourada, operacao_id: outroId, revisao_esperada: id }, sinal)
+    .catch((erro: unknown) => erro);
+  const equipe = api.servicoFotoPerfil({ escopo: 'equipe', id: outroId });
+  await act(async () => {
+    await expect(equipe.ler(sinal)).rejects.toMatchObject({ status: 401 });
+  });
+  expect(revogar).toHaveBeenCalledExactlyOnceWith('blob:ficticio-1');
+
+  const atrasada = api.consultarSessao();
+  const rapida = api.consultarSessao();
+  await act(async () => {
+    confirmacaoRapida.resolve(sessao());
+    await rapida;
+  });
+  expect(buscarAvatar).toHaveBeenCalledTimes(2); // A releitura recebe a segunda recusa.
+  await act(async () => {
+    confirmacaoAtrasada.resolve(sessao());
+    await atrasada;
+  });
+  expect(resumoConta().querySelector('svg')).not.toBeNull();
+  expect(resumoConta().querySelector('img')).toBeNull();
+  expect(criar).toHaveBeenCalledTimes(1);
+  expect(buscarAvatar).toHaveBeenCalledTimes(2);
+  expect(buscar.mock.calls.filter(([, init]) => init.method === 'GET')).toHaveLength(6);
+
+  await act(() => api.consultarSessao());
+  expect(buscarAvatar).toHaveBeenCalledTimes(3);
+  expect(resumoConta().querySelector('img')?.getAttribute('src')).toBe('blob:ficticio-2');
+
+  await act(async () => {
+    gravacaoAtrasada.resolve(envelope({ foto: fotoDourada, revisao: outroId }));
+    expect(await gravacao).toMatchObject({ status: 401 });
+  });
+  expect(buscarAvatar).toHaveBeenCalledTimes(3);
+  expect(buscar.mock.calls.filter(([, init]) => init.method === 'GET')).toHaveLength(8);
+});
+
+it('atualiza o avatar por GET próprio ao salvar, trocar ou remover a foto da conta', async () => {
+  const { criar, revogar } = urlsDoAvatar();
+  const sessao = {
+    session_id: outroId,
+    usuario: { id, perfil: 'administrador', ativo: true, versao: 1 },
+    capacidades: [],
+  };
+  const envelope = (dados: unknown) => Response.json({ dados, request_id: id });
+  let propria: FotoPerfil = { foto: null, revisao: null };
+  const buscar = vi.fn(async (url: URL, init: RequestInit) => {
+    if (url.pathname === '/api/sessao') return envelope(sessao);
+    expect(new Headers(init.headers).get('x-sessao')).toBe(sessao.session_id);
+    if (init.method === 'GET') {
+      expect(url.pathname).toBe('/api/perfil/foto');
+      return envelope(propria);
+    }
+    const comando = JSON.parse(String(init.body));
+    const foto = { foto: comando.foto, revisao: comando.operacao_id };
+    if (url.pathname === '/api/perfil/foto' || url.pathname.endsWith(`/${id}/foto`)) propria = foto;
+    return envelope(foto);
+  });
+  vi.stubGlobal('fetch', buscar);
+  sessionStorage.setItem('modo-acesso', 'google');
+  sessionStorage.setItem('fluxo-google', 'AAAAAAAAAAAAAAAAAAAAAA');
+  const api = new ClienteFFCM();
+  await api.consultarSessao();
+  const servico = api.servicoFotoPerfil({ escopo: 'propria' });
+  const equipe = api.servicoFotoPerfil({ escopo: 'equipe', id });
+  const outraConta = api.servicoFotoPerfil({ escopo: 'equipe', id: outroId });
+  const identidade = `${id}:${outroId}`;
+  const { atualizar } = montar({ fotoConta: { identidade, servico } }, 1440);
+  const sinal = new AbortController().signal;
+
+  expect(resumoConta().querySelector('svg')).not.toBeNull();
+  expect(resumoConta().querySelector('img')).toBeNull();
+  expect(buscar).toHaveBeenCalledTimes(2);
+
+  await act(() =>
+    servico.gravar({ foto: fotoAzul, operacao_id: id, revisao_esperada: null }, sinal),
+  );
+  expect(resumoConta().querySelector('img')?.getAttribute('src')).toBe('blob:ficticio-1');
+
+  const resumo = resumoConta();
+  const imagem = resumo.querySelector('img');
+  resumo.focus();
+  // Aplicar a mesma sessão cria outro serviço no fluxo normal da casca.
+  atualizar({ fotoConta: { identidade, servico: api.servicoFotoPerfil({ escopo: 'propria' }) } });
+  expect(resumoConta()).toBe(resumo);
+  expect(document.activeElement).toBe(resumo);
+  expect(resumoConta().querySelector('img')).toBe(imagem);
+  expect(buscar).toHaveBeenCalledTimes(4);
+
+  await act(() =>
+    outraConta.gravar({ foto: fotoDourada, operacao_id: id, revisao_esperada: null }, sinal),
+  );
+  expect(buscar).toHaveBeenCalledTimes(5);
+  expect(resumoConta().querySelector('img')?.getAttribute('src')).toBe('blob:ficticio-1');
+  expect(criar).toHaveBeenCalledTimes(1);
+
+  await act(() =>
+    equipe.gravar({ foto: fotoDourada, operacao_id: outroId, revisao_esperada: id }, sinal),
+  );
+  expect(resumoConta().querySelector('img')?.getAttribute('src')).toBe('blob:ficticio-2');
+  expect(revogar).toHaveBeenCalledWith('blob:ficticio-1');
+
+  await act(() =>
+    servico.gravar({ foto: null, operacao_id: id, revisao_esperada: outroId }, sinal),
+  );
+  expect(resumoConta().querySelector('img')).toBeNull();
+  expect(revogar).toHaveBeenCalledWith('blob:ficticio-2');
+  expect(resumoConta().querySelector('svg')).not.toBeNull();
+});
+
+it('aborta a leitura da conta anterior e descarta uma resposta tardia mesmo quando ela ignora o aborto', async () => {
+  const { criar, revogar } = urlsDoAvatar();
+  const atraso = Promise.withResolvers<FotoPerfil>();
+  const antigo = vi.fn((_sinal: AbortSignal) => atraso.promise);
+  const gravar = vi.fn();
+  const aoAlterarFotoPropria = () => () => {};
+  const { atualizar } = montar(
+    { fotoConta: { identidade: id, servico: { ler: antigo, gravar, aoAlterarFotoPropria } } },
+    1440,
+  );
+  const ler = vi.fn(async () => ({ foto: fotoDourada, revisao: outroId }));
+  atualizar({ fotoConta: { identidade: outroId, servico: { ler, gravar, aoAlterarFotoPropria } } });
+  await waitFor(() =>
+    expect(resumoConta().querySelector('img')?.getAttribute('src')).toBe('blob:ficticio-1'),
+  );
+  expect(antigo.mock.calls[0]?.[0].aborted).toBe(true);
+  await act(() => atraso.resolve({ foto: fotoAzul, revisao: id }));
+  expect(criar).toHaveBeenCalledTimes(1);
+  expect(resumoConta().querySelector('img')?.getAttribute('src')).toBe('blob:ficticio-1');
+
+  atualizar({
+    fotoConta: {
+      identidade: `${id}:nova-sessao`,
+      servico: { ler, gravar, aoAlterarFotoPropria },
+    },
+  });
+  expect(resumoConta().querySelector('img')).toBeNull();
+  expect(revogar).toHaveBeenCalledWith('blob:ficticio-1');
+  await waitFor(() =>
+    expect(resumoConta().querySelector('img')?.getAttribute('src')).toBe('blob:ficticio-2'),
+  );
+
+  atualizar({ visivel: false });
+  expect(screen.queryByLabelText('Conta', { selector: 'summary' })).toBeNull();
+  expect(revogar).toHaveBeenCalledWith('blob:ficticio-2');
+});
+
+it('mantém o ícone após erro de imagem ou recusa na rechecagem e libera a URL', async () => {
+  vi.useFakeTimers();
+  const { revogar } = urlsDoAvatar();
+  const ler = vi.fn(
+    async (_sinal: AbortSignal): Promise<FotoPerfil> => ({ foto: fotoAzul, revisao: id }),
+  );
+  const servico = { ler, gravar: vi.fn(), aoAlterarFotoPropria: () => () => {} };
+  montar({ fotoConta: { identidade: id, servico } }, 1440);
+  await act(async () => {});
+  fireEvent.error(within(resumoConta()).getByAltText(''));
+  expect(resumoConta().querySelector('img')).toBeNull();
+  expect(resumoConta().querySelector('svg')).not.toBeNull();
+  expect(revogar).toHaveBeenCalledWith('blob:ficticio-1');
+
+  await act(() => vi.advanceTimersByTimeAsync(60_000));
+  expect(resumoConta().querySelector('img')).not.toBeNull();
+
+  const rechecagem = Promise.withResolvers<FotoPerfil>();
+  ler.mockReturnValueOnce(rechecagem.promise);
+  await act(() => vi.advanceTimersByTimeAsync(60_000));
+  expect(ler).toHaveBeenCalledTimes(3);
+  expect(revogar).toHaveBeenCalledWith('blob:ficticio-2');
+  expect(resumoConta().querySelector('img')).toBeNull();
+  await act(() => rechecagem.reject(new Error('Acesso revogado')));
+  expect(resumoConta().querySelector('img')).toBeNull();
+});
+
+it('não consulta foto na entrada anônima nem na navegação da família', () => {
+  const ler = vi.fn();
+  const fotoConta = {
+    identidade: id,
+    servico: { ler, gravar: vi.fn(), aoAlterarFotoPropria: () => () => {} },
+  };
+  const { atualizar } = montar({ visivel: false, fotoConta }, 1440);
+  expect(screen.queryByLabelText('Conta', { selector: 'summary' })).toBeNull();
+  atualizar({ visivel: true, familia: true });
+  expect(resumoConta().querySelector('img')).toBeNull();
+  expect(ler).not.toHaveBeenCalled();
+});
+
+it('não revalida na aba oculta e só relê quando a casca volta com sessão confirmada', async () => {
+  vi.useFakeTimers();
+  const { revogar } = urlsDoAvatar();
+  const oculto = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+  const ler = vi.fn(async () => ({ foto: fotoAzul, revisao: id }));
+  const fotoConta = {
+    identidade: id,
+    servico: { ler, gravar: vi.fn(), aoAlterarFotoPropria: () => () => {} },
+  };
+  const { atualizar } = montar({ fotoConta }, 1440);
+  await act(async () => {});
+  expect(resumoConta().querySelector('img')).not.toBeNull();
+
+  oculto.mockReturnValue(true);
+  await act(() => vi.advanceTimersByTimeAsync(60_000));
+  expect(ler).toHaveBeenCalledTimes(1);
+  expect(revogar).toHaveBeenCalledWith('blob:ficticio-1');
+  atualizar({ visivel: false });
+
+  oculto.mockReturnValue(false);
+  await act(() => vi.advanceTimersByTimeAsync(60_000));
+  expect(ler).toHaveBeenCalledTimes(1);
+  atualizar({ visivel: true });
+  await act(async () => {});
+  expect(ler).toHaveBeenCalledTimes(2);
+  expect(resumoConta().querySelector('img')?.getAttribute('src')).toBe('blob:ficticio-2');
 });
 
 function montar(estado: Partial<EstadoNavegacao>, largura = 390, buscarGlobal?: BuscarGlobal) {
@@ -26,34 +419,41 @@ function montar(estado: Partial<EstadoNavegacao>, largura = 390, buscarGlobal?: 
   const lateral = document.body.appendChild(document.createElement('div'));
   const aoNavegar = vi.fn<(hash: string) => void>();
   const comando = createRef<ComandoGaveta>();
-  const renderizar = (mudanca: Partial<EstadoNavegacao>) => (
-    <NavegacaoCasca
-      barra={barra}
-      lateral={lateral}
-      estado={{
-        visivel: true,
-        destino: 'carteira',
-        home: true,
-        administracao: true,
-        perfil: 'Profissional',
-        pessoa: '',
-        area: '',
-        avisos: null,
-        ...estado,
-        ...mudanca,
-      }}
-      comando={comando}
-      aoNavegar={aoNavegar}
-      aoSair={() => {}}
-      aoCadastrar={() => {}}
-      aoAbrirAgenda={() => {}}
-      {...(buscarGlobal ? { buscarGlobal } : {})}
-    />
-  );
+  const renderizar = (mudanca: Partial<EstadoNavegacao>, editor?: ReactElement) => {
+    const atual: EstadoNavegacao = {
+      visivel: true,
+      destino: 'carteira',
+      home: true,
+      administracao: true,
+      perfil: 'Profissional',
+      pessoa: '',
+      area: '',
+      avisos: null,
+      ...estado,
+      ...mudanca,
+    };
+    return (
+      <SessaoFotoPerfil value={atual.visivel ? atual.fotoConta?.identidade : undefined}>
+        {editor}
+        <NavegacaoCasca
+          barra={barra}
+          lateral={lateral}
+          estado={atual}
+          comando={comando}
+          aoNavegar={aoNavegar}
+          aoSair={() => {}}
+          aoCadastrar={() => {}}
+          aoAbrirAgenda={() => {}}
+          {...(buscarGlobal ? { buscarGlobal } : {})}
+        />
+      </SessaoFotoPerfil>
+    );
+  };
   const vista = render(renderizar({}));
   return {
     aoNavegar,
-    atualizar: (mudanca: Partial<EstadoNavegacao>) => vista.rerender(renderizar(mudanca)),
+    atualizar: (mudanca: Partial<EstadoNavegacao>, editor?: ReactElement) =>
+      vista.rerender(renderizar(mudanca, editor)),
   };
 }
 
@@ -212,15 +612,24 @@ it('cada item da lateral leva a um destino próprio, sem atalhos "Escolher caso 
   for (const rotulo of ['Ver pendências', 'Consultar documentos', 'Abrir Diário', 'Meu turno'])
     expect(within(nav).queryByRole('link', { name: rotulo })).toBeNull();
 
-  // Item 34, problema 8: na Ficha da equipe, as seções do caso vivem só nas abas da Ficha;
-  // a lateral não ganha "Neste caso" nem "Gestão do caso".
   atualizar({
     pessoa: 'Pessoa fictícia',
-    caso: { id, secao: 'visao', secoes: ['visao', 'diario', 'cadastro', 'exportacao', 'equipe'] },
+    caso: {
+      id,
+      secao: 'visao',
+      secoes: ['visao', 'anamnese', 'diario', 'cadastro', 'exportacao', 'equipe', 'preferencias'],
+    },
   });
-  expect(screen.queryByRole('list', { name: 'Neste caso' })).toBeNull();
-  expect(screen.queryByRole('list', { name: 'Gestão do caso' })).toBeNull();
-  expect(nav.querySelector('a[href^="#paciente/"]')).toBeNull();
+  const nesteCaso = within(within(nav).getByRole('list', { name: 'Neste caso' }));
+  expect(nesteCaso.getByRole('link', { name: 'Visão do caso' }).getAttribute('aria-current')).toBe(
+    'location',
+  );
+  expect(nesteCaso.getByRole('link', { name: 'Anamnese' }).getAttribute('href')).toBe(
+    `#paciente/${id}/anamnese`,
+  );
+  const ajustes = within(within(nav).getByRole('list', { name: 'Pessoas e ajustes' }));
+  expect(ajustes.getByRole('link', { name: 'Preferências do caso' })).toBeTruthy();
+  expect(ajustes.queryByRole('link', { name: 'Acesso da família' })).toBeNull();
   // A busca do topo continua achando as seções do caso aberto.
   const busca = within(screen.getByRole('banner'));
   fireEvent.change(busca.getByRole('searchbox', { name: 'Buscar destinos' }), {
@@ -379,10 +788,13 @@ it.each([390, 1440])('conserva Casos como área global da Ficha a %s px', (largu
     expect(mais.hasAttribute('data-ativo')).toBe(false);
     fireEvent.click(mais);
   }
-  // A seção do caso fica nas abas da Ficha, não na lateral nem na gaveta (item 34, problema 8).
+  // A seção atual é um local dentro da área global Casos.
   const local = mais ? screen.getByRole('dialog', { name: 'Mais' }) : nav;
-  expect(within(local).queryByRole('link', { name: 'Diário' })).toBeNull();
+  expect(within(local).getByRole('link', { name: 'Diário' }).getAttribute('aria-current')).toBe(
+    'location',
+  );
   atualizar({ rota: '#carteira', pessoa: '', caso: null });
+  expect(within(local).queryByRole('link', { name: 'Diário' })).toBeNull();
   expect(carteira.getAttribute('aria-current')).toBe('page');
 });
 
@@ -538,4 +950,56 @@ it('no celular, a barra do Financeiro leva seis destinos e "Mais" acende em Valo
   ]);
   expect(barra.getByRole('button', { name: 'Mais' }).hasAttribute('data-ativo')).toBe(true);
   window.history.replaceState(null, '', '#');
+});
+
+it('oferece os recortes da coordenação e mostra só um destino ativo', () => {
+  const { aoNavegar, atualizar } = montar(
+    { coordenacao: true, administracao: false, rota: '#carteira/revisoes' },
+    1366,
+  );
+  const nav = screen.getByRole('navigation', { name: 'Navegação principal' });
+  const abrir = (name: string) => within(nav).getByRole('link', { name });
+  expect(abrir('Revisões vencidas').getAttribute('aria-current')).toBe('page');
+  expect(nav.querySelectorAll('[aria-current]')).toHaveLength(1);
+  fireEvent.click(abrir('Pendências abertas'), { button: 0 });
+  expect(aoNavegar).toHaveBeenCalledWith('#carteira/pendencias');
+  atualizar({ familia: true });
+  expect(within(nav).queryByText('Revisões vencidas')).toBeNull();
+  atualizar({ financeiro: true });
+  expect(within(nav).queryByText('Pendências abertas')).toBeNull();
+});
+
+it('localiza a Anamnese só enquanto a ficha autorizada oferece a seção', () => {
+  const { atualizar } = montar(
+    { pessoa: 'Pessoa fictícia', caso: { id, secao: 'visao', secoes: ['visao', 'anamnese'] } },
+    1440,
+  );
+  const busca = within(screen.getByRole('banner'));
+  fireEvent.change(busca.getByRole('searchbox', { name: 'Buscar destinos' }), {
+    target: { value: 'anam' },
+  });
+  expect(busca.getByRole('link', { name: 'Anamnese' }).getAttribute('href')).toBe(
+    `#paciente/${id}/anamnese`,
+  );
+  atualizar({ pessoa: '', caso: null });
+  expect(busca.queryByRole('link', { name: 'Anamnese' })).toBeNull();
+});
+
+it('fecha o rascunho de ajuste ao trocar de caso sem mudar a seção', () => {
+  vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-29T12:00:00Z'));
+  const { atualizar } = montar(
+    { contaAnotacoes: 'teste-apresentacao', caso: { id, secao: 'visao', secoes: ['visao'] } },
+    1440,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Anotar ajuste' }));
+  fireEvent.change(screen.getByRole('textbox', { name: /O que precisa/ }), {
+    target: { value: 'Rever botão' },
+  });
+  atualizar({ caso: { id: outroId, secao: 'visao', secoes: ['visao'] } });
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(JSON.stringify(localStorage)).not.toContain(id);
+  fireEvent.click(screen.getByRole('button', { name: 'Anotar ajuste' }));
+  expect(
+    (screen.getByRole('textbox', { name: /O que precisa/ }) as HTMLTextAreaElement).value,
+  ).toBe('');
 });

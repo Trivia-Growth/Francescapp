@@ -9,6 +9,7 @@ import { aguardarConfirmacao } from './confirmacao-prova.js';
 import {
   destinosPrimarios,
   hashFicha,
+  identificarCaso,
   iniciais,
   lerRotaFicha,
   secaoAguardaGestao,
@@ -176,7 +177,8 @@ it('gera iniciais de nome simples, composto e vazio', () => {
   expect(iniciais('  lena ')).toBe('L');
   expect(iniciais('')).toBe('?');
   // Caderno v2 (ADM-11, CM-11): sinais no começo não viram inicial.
-  expect(iniciais('[TESTE] Família')).toBe('TF');
+  expect(iniciais('[TESTE] Adriana Rocha · CM-2026-0097')).toBe('AR');
+  expect(iniciais('[TESTE] Família')).toBe('F');
   expect(iniciais('(Escola) — Ana')).toBe('EA');
   expect(iniciais('[ ] ?')).toBe('?');
 });
@@ -695,4 +697,17 @@ describe('seção de gestão pedida pelo endereço', () => {
   it('seção que não é de gestão recusa na hora', () => {
     expect(secaoAguardaGestao('cadastro', undefined)).toBe(false);
   });
+});
+
+it('separa apenas o código externo no fim e mantém o nome de exibição', () => {
+  expect(identificarCaso('Ana · Ana Maria · CM-2026-0021')).toEqual({
+    nome: 'Ana · Ana Maria',
+    codigo: 'CM-2026-0021',
+  });
+  expect(identificarCaso('Ana · [Teste] Ana Maria · CM-2026-0021')).toEqual({
+    nome: 'Ana · Ana Maria',
+    codigo: 'CM-2026-0021',
+  });
+  expect(identificarCaso('Nome [teste] interno').nome).toBe('Nome [teste] interno');
+  expect(identificarCaso('Ana · CM-XX · Ferreira').nome).toBe('Ana · CM-XX · Ferreira');
 });

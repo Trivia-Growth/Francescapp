@@ -36,6 +36,9 @@ import './estilos/portal-familia.css';
 import { AvisosFamilia, type AcessoAvisosFamilia } from './avisos-familia.js';
 import { SecaoRedeFamilia, type AcessoRedeFamilia } from './rede-familia.js';
 
+import { estadoParaFamilia } from './marcos-familia.js';
+import { rotuloExibicao } from './rotulo-exibicao.js';
+
 type Publicacao = FeedPortalFamilia['itens'][number];
 
 const publicacoes = {
@@ -45,17 +48,17 @@ const publicacoes = {
 } as const;
 
 const atalhos = [
-  { rotulo: 'Relatar no Diário', secao: 'diario', Icone: NotebookPen },
+  { rotulo: 'Contar como foi o dia', secao: 'diario', Icone: NotebookPen },
   { rotulo: 'Documentos', secao: 'documentos', Icone: FileText },
   { rotulo: 'Orientações', secao: 'orientacoes', Icone: BookOpen },
   { rotulo: 'Relatórios do cuidado', secao: 'relatorios-turno', Icone: ClipboardList },
 ] as const;
 
-// Mesma ordem das pranchas R6/R7: ação principal, Documentos, Agenda e Falar com a equipe.
+// Mesma ordem das pranchas R6/R7: ação principal, Documentos, Agenda e Pedir retorno.
 const atalhosAcompanhamento = [
   ...atalhos.slice(0, 2),
   { rotulo: 'Agenda', secao: 'agenda-familiar', Icone: CalendarDays },
-  { rotulo: 'Falar com a equipe', secao: 'falar-com-equipe', Icone: MessageSquareText },
+  { rotulo: 'Pedir retorno', secao: 'falar-com-equipe', Icone: MessageSquareText },
 ] as const;
 
 const zona = 'America/Sao_Paulo';
@@ -437,7 +440,7 @@ export function PortalFamilia({
   const exibirAgenda = comAcompanhamento;
   const exibirTurno = comAcompanhamento || turno.fase !== 'negada';
   const diarioLiberado = secoes.includes('diario');
-  // Falar com a equipe depende do Diário e do Portal ativo, não da leitura da agenda.
+  // Pedir retorno depende do Diário e do Portal ativo, não da leitura da agenda.
   const atalhosDisponiveis = (comAcompanhamento ? atalhosAcompanhamento : atalhos).filter(
     ({ secao }) => secoes.includes(secao) && (secao !== 'falar-com-equipe' || diarioLiberado),
   );
@@ -446,7 +449,23 @@ export function PortalFamilia({
       <h2>
         Bem-vinda, <em>família.</em>
       </h2>
-      <p>Acompanhe o cuidado e consulte o que foi compartilhado com você.</p>
+      <p>
+        {diarioLiberado
+          ? 'No Diário, conte o que mudou, quando aconteceu e o que ajudou. Inclua o que a pessoa acompanhada gostaria que a equipe soubesse.'
+          : 'Acompanhe o cuidado e consulte o que foi compartilhado com você.'}
+      </p>
+      {novos ? (
+        <button
+          type="button"
+          className="portal-familia-novidades"
+          onClick={() => {
+            tituloFeed.current?.focus({ preventScroll: true });
+            tituloFeed.current?.scrollIntoView({ block: 'center' });
+          }}
+        >
+          Ver novidades da equipe <ArrowRight size={16} aria-hidden="true" />
+        </button>
+      ) : null}
     </header>
   );
   const navegacao = atalhosDisponiveis.length ? (
@@ -772,11 +791,13 @@ export function PortalFamilia({
                 <ul className="portal-familia-lista portal-familia-objetivos">
                   {objetivos.map(({ id, descricao, estado, dataRevisao }) => (
                     <li key={id}>
-                      <strong>{descricao}</strong>
-                      <span className="portal-familia-meta">{estado}</span>
+                      <strong>{rotuloExibicao(descricao)}</strong>
+                      <span className="portal-familia-meta">{estadoParaFamilia[estado]}</span>
                       {dataRevisao ? (
                         <span className="portal-familia-meta">
-                          {dataRevisao >= hoje ? 'Próxima revisão em ' : 'Revisão informada para '}
+                          {dataRevisao >= hoje
+                            ? 'Revisão prevista para '
+                            : 'A revisão estava prevista para '}
                           <time dateTime={dataRevisao}>
                             {diaRevisao.format(new Date(dataRevisao))}
                           </time>
@@ -802,7 +823,16 @@ export function PortalFamilia({
               <h2 id="portal-equipe">
                 <Users size={21} aria-hidden="true" /> Equipe de cuidado
               </h2>
-              <p>A equipe ainda não compartilhou informações por aqui.</p>
+              <p>Os nomes de quem acompanha o cuidado ainda não estão disponíveis nesta seção.</p>
+              {diarioLiberado && secoes.includes('falar-com-equipe') ? (
+                <LinkPortal
+                  pacienteId={pacienteId}
+                  secao="falar-com-equipe"
+                  className="portal-familia-link"
+                >
+                  Pedir retorno à equipe <ArrowRight size={16} aria-hidden="true" />
+                </LinkPortal>
+              ) : null}
             </section>
           ) : null}
         </div>

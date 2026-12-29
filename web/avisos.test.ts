@@ -258,3 +258,21 @@ it('o leitor v3 consulta e marca avisos com o servidor legado', async () => {
     sessionStorage.removeItem('fluxo-interno');
   }
 });
+
+it.each([
+  ['relato:47000000-0000-4000-8000-000000000002', '/47000000-0000-4000-8000-000000000002'],
+  ['relato:sem-identificador/fora-do-caso', ''],
+])('abre o Diário e só leva o identificador válido de %s', async (chave_origem, sufixo) => {
+  const { raiz, abrirAvisos } = montar({
+    listar: async () => ({
+      itens: [aviso({ tipo: 'relato_em_atencao', chave_origem })],
+      nao_lidos: 1,
+    }),
+  });
+  abrirAvisos();
+  await vi.waitFor(() => {
+    expect(raiz.querySelector('[data-tipo="relato_em_atencao"] a')?.getAttribute('href')).toBe(
+      `#paciente/${paciente}/diario${sufixo}`,
+    );
+  });
+});

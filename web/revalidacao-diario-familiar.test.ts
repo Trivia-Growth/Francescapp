@@ -145,7 +145,7 @@ it('mantém o rascunho familiar oculto sob 503 do vínculo, recupera no retry e 
   expect(campo()).toBe(rascunho);
   expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(false);
 
-  statusVinculo = 200;
+  statusVinculo = statusDiario = 200;
   const antes = consultasSessao;
   expect(document.activeElement?.textContent).toBe('Tentar novamente');
   (document.activeElement as HTMLButtonElement).click();
@@ -171,4 +171,75 @@ it('mantém o rascunho familiar oculto sob 503 do vínculo, recupera no retry e 
   expect(document.getElementById('login-view')?.hidden).toBe(true);
   expect(rascunho.isConnected).toBe(false);
   expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(true);
+});
+
+it('Falar com a equipe conserva o rascunho oculto enquanto o Portal está em prova e o remove na recusa', async () => {
+  document.documentElement.innerHTML = readFileSync('web/index.html', 'utf8');
+  sessionStorage.setItem('modo-acesso', 'familiar');
+  sessionStorage.setItem('fluxo-familiar', 'AAAAAAAAAAAAAAAAAAAAAA');
+  sessionStorage.setItem('sessao-familiar', sessionId);
+  const portal = `/api/familiar/pacientes/${idA}/portal`;
+  const depois = Promise.withResolvers<Response>();
+  let consultasPortal = 0;
+  let consultasDiario = 0;
+  vi.stubGlobal('fetch', async (entrada: URL | string) => {
+    const { pathname } = new URL(entrada, location.origin);
+    if (pathname === '/api/familiar/sessao')
+      return envelope({
+        session_id: sessionId,
+        usuario: { id: usuarioId, perfil: 'familia', ativo: true, versao: 1 },
+        capacidades: [],
+      });
+    if (pathname === `/api/familiar/pacientes/${idA}`)
+      return envelope({
+        id: idA,
+        nome: '[TESTE] Pessoa acompanhada',
+        nome_preferencia: null,
+        versao: 1,
+      });
+    if (pathname === portal) {
+      if (++consultasPortal > 1) return depois.promise;
+      return envelope({
+        paciente_id: idA,
+        itens: [],
+        corte: '2026-12-28T12:00:00.000Z',
+        proximo_cursor: null,
+        equipe: [],
+      });
+    }
+    if (pathname === `/api/pacientes/${idA}/diario`) {
+      consultasDiario += 1;
+      return envelope([]);
+    }
+    return new Response(null, { status: 404 });
+  });
+
+  window.history.replaceState(null, '', `/#paciente/${idA}/falar-com-equipe`);
+  await montarCascaParaTeste();
+  const campo = await vi.waitFor(() => {
+    const editor = document.querySelector<HTMLTextAreaElement>('#ficha-view textarea');
+    expect(editor).not.toBeNull();
+    return editor as HTMLTextAreaElement;
+  });
+  campo.value = '[TESTE] Rascunho que o Portal deixou de autorizar';
+  campo.dispatchEvent(new Event('input', { bubbles: true }));
+  await vi.waitFor(() => expect(consultasDiario).toBe(1));
+
+  for (const oculto of [true, false]) {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: oculto });
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      value: oculto ? 'hidden' : 'visible',
+    });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }
+  await vi.waitFor(() => expect(consultasPortal).toBe(2));
+  expect(document.getElementById('patients-view')?.hidden).toBe(true);
+  expect(campo.value).toContain('Rascunho');
+  expect(consultasDiario).toBe(1);
+
+  depois.resolve(Response.json(criarErroPublico('sem_permissao', idA), { status: 403 }));
+  await vi.waitFor(() => expect(campo.isConnected).toBe(false));
+  expect(document.getElementById('login-view')?.hidden).toBe(true);
+  expect(consultasDiario).toBe(1);
 });

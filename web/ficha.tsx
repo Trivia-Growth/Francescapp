@@ -1,3 +1,4 @@
+import { nomeExibicao, rotuloExibicao } from './rotulo-exibicao.js';
 import { ArrowLeft, CalendarDays, ChevronDown, FileUp, NotebookPen } from 'lucide-react';
 import {
   type FocusEvent,
@@ -19,7 +20,13 @@ import { Esqueleto } from './componentes/ui/esqueleto.js';
 import { EstadoErro } from './componentes/ui/estado-erro.js';
 import { juntar } from './componentes/ui/juntar.js';
 import { MarcaEstado } from './componentes/ui/marca-estado.js';
-import { iniciais, type Ficha, type OpcoesFicha, type SecaoFicha } from './ficha-paciente.js';
+import {
+  identificarCaso,
+  iniciais,
+  type Ficha,
+  type OpcoesFicha,
+  type SecaoFicha,
+} from './ficha-paciente.js';
 import { LimiteErroPainel } from './limite-erro-painel.js';
 import { RetratoEquipe } from './retrato-equipe.js';
 import './estilos/ficha-equipe.css';
@@ -132,6 +139,7 @@ export function TelaFicha({
   const botoes = useRef(new Map<string, HTMLButtonElement>()).current;
   const porId = new Map(secoes.map((secao) => [secao.id, secao]));
   const equipe = porId.has('visao');
+  const identificacao = identificarCaso(paciente.nome);
   const primariosEncontrados = (primarias ?? [])
     .map((id) => porId.get(id))
     .filter((secao): secao is SecaoFicha => secao !== undefined);
@@ -575,7 +583,7 @@ export function TelaFicha({
           {equipe && consultarRetrato ? (
             <RetratoEquipe
               key={paciente.id}
-              nome={paciente.nome}
+              nome={nomeExibicao(paciente.nome)}
               consultar={consultarRetrato}
               aoRecusar={aoRecusarRetrato}
             />
@@ -599,13 +607,22 @@ export function TelaFicha({
               ref={titulo}
               tabIndex={-1}
             >
-              {paciente.nome}
+              {equipe && identificacao.codigo ? (
+                <>
+                  {identificacao.nome}
+                  <span className="block font-sans text-meta text-sistema-texto-secundario">
+                    {identificacao.codigo}
+                  </span>
+                </>
+              ) : (
+                nomeExibicao(paciente.nome)
+              )}
             </Titulo>
             {!equipe ||
             (paciente.nome_preferencia && paciente.nome_preferencia !== paciente.nome) ? (
               <p className="m-0 wrap-anywhere text-corpo text-sistema-texto-secundario">
                 {paciente.nome_preferencia
-                  ? `Nome de preferência: ${paciente.nome_preferencia}`
+                  ? `Nome de preferência: ${rotuloExibicao(paciente.nome_preferencia)}`
                   : 'Nome de preferência não informado'}
               </p>
             ) : null}
@@ -689,7 +706,7 @@ export function TelaFicha({
                 className={`ficha-equipe-resumo ${classeResumo}`}
                 data-necessario={Boolean(entradaConfiguracao || secundarias.length) || undefined}
               >
-                Mais <ChevronDown aria-hidden="true" size={16} />
+                Seções <ChevronDown aria-hidden="true" size={16} />
               </span>
             </div>
           </div>
@@ -715,7 +732,7 @@ export function TelaFicha({
               data-ativo={maisAtivo || undefined}
               className={juntar(classeResumo, equipe && 'ficha-equipe-resumo')}
             >
-              {equipe ? 'Mais' : 'Mais seções'}
+              {equipe ? 'Seções' : 'Mais seções'}
               <ChevronDown
                 aria-hidden="true"
                 size={16}

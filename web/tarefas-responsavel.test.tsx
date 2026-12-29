@@ -266,6 +266,7 @@ it('editar a tarefa antiga preserva o texto do responsável', async () => {
     }),
   );
   await screen.findByText('Responsável: Enfermagem da manhã');
+  fireEvent.click(cartao('Tarefa fictícia 1').getByText('Editar tarefa e anotar andamento'));
   const grupo = cartao('Tarefa fictícia 1').getByRole('group', {
     name: 'Editar tarefa: Tarefa fictícia 1',
   });
@@ -274,4 +275,60 @@ it('editar a tarefa antiga preserva o texto do responsável', async () => {
   await waitFor(() => expect(atualizarTarefa).toHaveBeenCalledTimes(1));
   expect(atualizarTarefa.mock.calls[0]?.[1]).toBe(antiga);
   expect(atualizarTarefa.mock.calls[0]?.[4]).toMatchObject({ responsavel: 'Enfermagem da manhã' });
+});
+
+it('cria uma única tarefa do plano e trata falha de atribuição sem reenviar as anotações', async () => {
+  const criarTarefa = vi.fn().mockResolvedValue(undefined);
+  const atribuir = vi.fn().mockRejectedValue(new FalhaApi('servico_indisponivel', 503));
+  const confirmada = vi.fn();
+  render(
+    <TelaTarefasCuidado
+      pacienteId={caso}
+      servico={{
+        consultarTarefas: vi.fn().mockResolvedValue([]),
+        criarTarefa,
+        responsaveis: { consultar: vi.fn().mockResolvedValue(responsaveis(true, false)), atribuir },
+      }}
+      acessoPerdido={vi.fn()}
+      alteracaoPendente={vi.fn()}
+      sugestao={{
+        descricao: 'Conferir o objetivo fictício',
+        tarefaId: antiga,
+        titulo: 'Tarefa do plano',
+        confirmada,
+        cancelar: vi.fn(),
+      }}
+    />,
+  );
+  await screen.findByText('Atribuir depois', { selector: 'option' });
+  const formulario = screen
+    .getByRole('group', { name: 'Nova tarefa · Pendente' })
+    .closest('form') as HTMLFormElement;
+  const conta = formulario.elements.namedItem('conta') as HTMLSelectElement;
+  expect([...conta.options].map((opcao) => opcao.value)).toEqual(['', bia]);
+  fireEvent.change(conta, { target: { value: bia } });
+  fireEvent.input(formulario.elements.namedItem('prazo') as HTMLInputElement, {
+    target: { value: '2026-12-20' },
+  });
+  fireEvent.input(formulario.elements.namedItem('justificativa') as HTMLTextAreaElement, {
+    target: { value: '  Verificar antes da próxima visita.  ' },
+  });
+  fireEvent.submit(formulario);
+  const voltar = await screen.findByRole('button', { name: 'Voltar ao plano' });
+  expect(criarTarefa).toHaveBeenCalledWith(caso, antiga, expect.any(String), {
+    descricao: 'Conferir o objetivo fictício',
+    prazo: '2026-12-20',
+    prioridade: 'baixa',
+    estado: 'pendente',
+    justificativa: 'Verificar antes da próxima visita.',
+  });
+  expect(atribuir).toHaveBeenCalledWith(caso, {
+    tarefa_id: antiga,
+    versao: 0,
+    responsavel_usuario_id: bia,
+  });
+  expect(screen.queryByRole('button', { name: 'Criar tarefa' })).toBeNull();
+  fireEvent.click(voltar);
+  expect(confirmada).toHaveBeenCalledOnce();
+  expect(criarTarefa).toHaveBeenCalledOnce();
 });

@@ -1,3 +1,4 @@
+import { nomeExibicao } from './rotulo-exibicao.js';
 /** J5 e J6 na Agenda da operação: compromissos do caso, formulário de criar e alterar e a fila
  *  de pedidos de remarcação de quem gere o caso. O servidor decide o alcance; a tela só
  *  apresenta o que a projeção autorizada devolveu. */
@@ -121,10 +122,12 @@ export function CompromissoAgenda({
     >
       <div className="agenda-operacao-hora">{rotuloHorarioCompromisso(item)}</div>
       <div className="agenda-operacao-pessoa">
-        <a href={hashFicha(item.paciente_id, 'visao')}>{item.paciente_nome}</a>
+        <a href={hashFicha(item.paciente_id, 'visao')}>{nomeExibicao(item.paciente_nome)}</a>
         {item.completo ? (
           <>
-            <span>{item.profissional_nome ?? 'Profissional sem nome disponível'}</span>
+            <span>
+              {nomeExibicao(item.profissional_nome ?? 'Profissional sem nome disponível')}
+            </span>
             <span>
               {rotuloModalidadeCompromisso[item.modalidade]}
               {item.local ? ` · ${item.local}` : ''}
@@ -150,7 +153,7 @@ export function CompromissoAgenda({
             type="button"
             className="agenda-compromisso-alterar"
             onClick={() => aoAlterar(item)}
-            aria-label={`Alterar ${rotuloTipoCompromisso[item.tipo]} de ${item.paciente_nome}, ${formatarDataHora(item.inicio)}`}
+            aria-label={`Alterar ${rotuloTipoCompromisso[item.tipo]} de ${nomeExibicao(item.paciente_nome)}, ${formatarDataHora(item.inicio)}`}
           >
             Alterar
           </button>
@@ -335,7 +338,7 @@ export function FormularioCompromisso({
         >
           {casos.map((c) => (
             <option key={c.paciente_id} value={c.paciente_id}>
-              {c.nome}
+              {nomeExibicao(c.nome)}
             </option>
           ))}
         </SelecaoSimples>
@@ -377,7 +380,9 @@ export function FormularioCompromisso({
             )}
             {equipe.map((p) => (
               <option key={p.id} value={p.id}>
-                {p.id === usuarioId ? 'Você' : (p.nome ?? 'Profissional sem nome disponível')}
+                {p.id === usuarioId
+                  ? 'Você'
+                  : nomeExibicao(p.nome ?? 'Profissional sem nome disponível')}
               </option>
             ))}
           </SelecaoSimples>
@@ -555,7 +560,7 @@ export function PedidosRemarcacao({
           <li key={pedido.id} data-pedido-id={pedido.id}>
             <div>
               <strong>
-                {rotuloTipoCompromisso[pedido.tipo]} · {pedido.paciente_nome}
+                {rotuloTipoCompromisso[pedido.tipo]} · {nomeExibicao(pedido.paciente_nome)}
               </strong>
               <span>Marcado para {formatarDataHora(pedido.inicio)}</span>
               {pedido.sugestao_inicio ? (
@@ -585,7 +590,7 @@ export function PedidosRemarcacao({
               <li key={pedido.id} data-pedido-id={pedido.id}>
                 <div>
                   <strong>
-                    {rotuloTipoCompromisso[pedido.tipo]} · {pedido.paciente_nome}
+                    {rotuloTipoCompromisso[pedido.tipo]} · {nomeExibicao(pedido.paciente_nome)}
                   </strong>
                   <span>Era em {formatarDataHora(pedido.inicio)}</span>
                   <span>

@@ -1,0 +1,200 @@
+.autonomia {
+  min-width: 0;
+  border: 1px solid var(--sistema-divisor, #d8decb);
+  border-radius: 1rem;
+  background: #f4f7ee;
+  color: #303d2b;
+}
+.autonomia summary {
+  cursor: pointer;
+  padding: 1rem;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+.autonomia-matriz {
+  container: autonomia / inline-size;
+  min-width: 0;
+  display: grid;
+  gap: 1rem;
+  color: #303d2b;
+}
+.autonomia > .autonomia-matriz {
+  margin: 0 1rem 1rem;
+}
+.autonomia-origem {
+  display: grid;
+  gap: .75rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+}
+.autonomia-matriz table {
+  width: 100%;
+  table-layout: auto;
+  border-collapse: collapse;
+  font-size: .9rem;
+  line-height: 1.35;
+}
+.autonomia-matriz th,
+.autonomia-matriz td {
+  padding: .45rem .2rem;
+  overflow-wrap: anywhere;
+  text-align: center;
+  vertical-align: middle;
+  border-bottom: 1px solid #d5deca;
+}
+.autonomia-matriz th[scope="colgroup"] {
+  border-inline: 1px solid #d5deca;
+  font-size: .875rem;
+}
+.autonomia-matriz th {
+  font-weight: 600;
+}
+.autonomia-matriz thead th {
+  overflow-wrap: normal;
+  word-break: normal;
+  font-size: .85rem;
+}
+.autonomia-matriz .autonomia-opcao label {
+  justify-content: center;
+  justify-items: center;
+  margin: 0;
+  width: 100%;
+}
+.autonomia-matriz thead {
+  background: #e6eddb;
+}
+.autonomia-matriz th[scope="row"],
+.autonomia-matriz th[rowspan]:first-child {
+  text-align: left;
+  width: 15%;
+  padding-left: .55rem;
+}
+.autonomia-matriz th[rowspan]:last-child {
+  width: 23%;
+}
+.autonomia-opcao label {
+  display: grid;
+  place-items: center;
+  min-height: 2.75rem;
+  cursor: pointer;
+  border-radius: .5rem;
+}
+.autonomia-opcao label:hover,
+.autonomia-opcao label:has(:checked) {
+  background: #dbe6cb;
+}
+.autonomia-opcao input[type="radio"] {
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  width: 1.25rem;
+  height: 1.25rem;
+  accent-color: #405b32;
+  cursor: pointer;
+}
+.autonomia-detalhe select,
+.autonomia-detalhe textarea {
+  width: 100%;
+  font: inherit;
+  min-height: 2.75rem;
+  background: #fffefb;
+  border: 1px solid #96a28a;
+  color: inherit;
+  border-radius: .55rem;
+  padding: .55rem;
+}
+.autonomia-detalhe select:not(.autonomia-anterior) {
+  display: none;
+}
+.autonomia-detalhe textarea {
+  resize: vertical;
+  display: block;
+}
+.autonomia-detalhe button {
+  background: transparent;
+  color: #405531;
+  border: 0;
+  font: inherit;
+  text-decoration: underline;
+  min-height: 2.25rem;
+  padding: .3rem;
+  cursor: pointer;
+}
+.autonomia-detalhe button:disabled {
+  display: none;
+}
+@container autonomia (width < 58rem) {
+  .autonomia-matriz :is(table, tbody, tr, th, td) {
+    display: block;
+    width: 100%;
+    border: 0;
+    text-align: left;
+    padding: 0;
+  }
+  .autonomia-matriz thead,
+  .autonomia-matriz td.autonomia-opcao {
+    display: none;
+  }
+  .autonomia-matriz tr:not(.autonomia-complemento) {
+    padding: .85rem 0 0;
+    border-top: 1px solid #ced8bf;
+  }
+  .autonomia-matriz th[scope="row"] {
+    width: 100%;
+    padding: 0 0 .55rem;
+    font-size: 1rem;
+  }
+  .autonomia-detalhe select:not(.autonomia-anterior) {
+    display: block;
+    margin-bottom: .5rem;
+  }
+  .autonomia-detalhe :is(select, textarea) {
+    font-size: 1rem;
+  }
+  .autonomia-detalhe button:disabled {
+    display: none;
+  }
+}
+
+.autonomia-detalhe select.autonomia-anterior {
+  display: block;
+  margin-bottom: .5rem;
+}
+.autonomia-matriz .autonomia-complemento td {
+  border: 0;
+  padding: 0 0 .5rem;
+  text-align: left;
+}
+.autonomia-matriz .autonomia-complemento summary {
+  color: var(--color-sistema-acao, #405531);
+  font-size: .9rem;
+  padding: .75rem .5rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+.autonomia-matriz .autonomia-complemento details[open] {
+  border-radius: .75rem;
+  background: var(--color-sistema-superficie, #fffefb);
+}
+.autonomia-campos,
+.autonomia-datas {
+  display: grid;
+  min-width: 0;
+  gap: .75rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+}
+.autonomia-campos {
+  padding: 0 .75rem .75rem;
+}
+.autonomia-datas {
+  grid-column: 1 / -1;
+}
+.autonomia-campos label {
+  margin: 0;
+}
+.autonomia-campos :is(input, textarea) {
+  min-width: 0;
+}
+.autonomia-matriz :is(summary, select, textarea, input[type="radio"], button):focus-visible {
+  outline: 2px solid var(--color-sistema-acao, #405531);
+  outline-offset: 2px;
+}

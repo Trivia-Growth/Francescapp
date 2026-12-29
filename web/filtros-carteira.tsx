@@ -31,9 +31,9 @@ export type AoFiltrar = (filtros: FiltrosCarteira) => void;
 export type FiltrosListaCasos = NonNullable<output<typeof consultaListaCasosSchema>['filtros']>;
 
 const REVISAO: [NonNullable<FiltrosCarteira['revisao']>, string][] = [
-  ['vencida', 'Revisão vencida'],
-  ['proxima', 'Revisão próxima'],
-  ['sem_data', 'Sem revisão marcada'],
+  ['vencida', 'Revisão do caso vencida'],
+  ['proxima', 'Revisão do caso próxima'],
+  ['sem_data', 'Sem revisão do caso marcada'],
 ];
 const PENDENCIA: [NonNullable<FiltrosCarteira['pendencia']>, string][] = [
   ['abertas', 'Com pendência em aberto'],
@@ -43,7 +43,7 @@ const PENDENCIA: [NonNullable<FiltrosCarteira['pendencia']>, string][] = [
 const FILTROS_RAPIDOS = [
   { nome: 'situacao', valor: 'ativo', rotulo: 'Ativos' },
   { nome: 'pendencia', valor: 'abertas', rotulo: 'Pendências abertas' },
-  { nome: 'revisao', valor: 'vencida', rotulo: 'Revisão vencida' },
+  { nome: 'revisao', valor: 'vencida', rotulo: 'Revisão do caso vencida' },
 ] as const satisfies readonly {
   [Nome in keyof Required<FiltrosCarteira>]: {
     nome: Nome;
@@ -91,7 +91,7 @@ function recortes(
     );
   }
   lista.push(
-    { nome: 'revisao', rotulo: 'Revisão', vazio: 'Qualquer revisão', opcoes: REVISAO },
+    { nome: 'revisao', rotulo: 'Revisão do caso', vazio: 'Qualquer revisão', opcoes: REVISAO },
     { nome: 'pendencia', rotulo: 'Pendências', vazio: 'Com ou sem pendência', opcoes: PENDENCIA },
   );
   if (modoRico) {
@@ -328,7 +328,31 @@ export function filtroRapidoDeAtencao(nome: string, valor: unknown): boolean {
 }
 
 /** Situação de acompanhamento na lista de casos (FR-028). */
-export function SinalCarteira({ sinal }: { sinal: SinalCarteiraDoCaso }) {
+export function SinalCarteira({
+  sinal,
+  naTabela = false,
+}: {
+  sinal: SinalCarteiraDoCaso;
+  naTabela?: boolean;
+}) {
+  if (naTabela && sinal.estado === 'em_dia') {
+    const motivo = sinal.motivos.join(' · ');
+    return (
+      <span data-estado={sinal.estado}>
+        <span className="sr-only">{rotulosEstadoSinal.em_dia}. </span>
+        <span>
+          {motivo === 'Nenhum compromisso operacional em atraso.'
+            ? 'Sem compromissos em atraso'
+            : motivo}
+        </span>
+      </span>
+    );
+  }
+  const rotulo = {
+    informacao_insuficiente: 'Frequência a combinar',
+    atencao_operacional: naTabela ? 'Atenção' : rotulosEstadoSinal.atencao_operacional,
+    em_dia: rotulosEstadoSinal.em_dia,
+  }[sinal.estado];
   return (
     <span
       className="flex min-w-0 max-w-full flex-wrap items-baseline gap-x-sistema-2 gap-y-sistema-1 wrap-anywhere whitespace-normal"
@@ -342,9 +366,7 @@ export function SinalCarteira({ sinal }: { sinal: SinalCarteiraDoCaso }) {
             : 'text-meta font-semibold'
         }
       >
-        {sinal.estado === 'informacao_insuficiente'
-          ? 'Frequência a combinar'
-          : rotulosEstadoSinal[sinal.estado]}
+        {rotulo}
       </MarcaEstado>
       {sinal.estado !== 'informacao_insuficiente' ? (
         <span className="min-w-0 text-meta font-normal text-sistema-texto-secundario">

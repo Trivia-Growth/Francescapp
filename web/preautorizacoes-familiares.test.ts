@@ -333,7 +333,7 @@ describe('quem alcança a seção de acesso da família', () => {
     await montarCascaParaTeste();
     await vi.waitFor(() =>
       expect(document.getElementById('ficha-painel')?.textContent).toContain(
-        'Quem da família acompanha este caso pelo aplicativo',
+        'Vincular uma conta existente',
       ),
     );
     // Orca 27: a seção consulta o vínculo de conta Família, não o convite (ainda desligado).
@@ -349,7 +349,7 @@ describe('quem alcança a seção de acesso da família', () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(document.getElementById('ficha-aba-acesso-familia')).toBeNull();
     expect(document.getElementById('ficha-painel')?.textContent).not.toContain(
-      'Quem da família acompanha este caso pelo aplicativo',
+      'Vincular uma conta existente',
     );
     expect(caminhos).not.toContain('/api/vinculo-familia');
     expect(caminhos).not.toContain('/api/admin/preautorizacoes-familiares');

@@ -636,6 +636,8 @@ it('usa o catálogo do caso do CM, sem consultar as concessões da Administrador
     { container: raiz },
   );
   await vi.waitFor(() => expect(linhaDe(raiz, 'Carla Fictícia')).toContain('Ativo'));
+  expect(linhaDe(raiz, 'Carla Fictícia')).toContain('Coordena o caso');
+  expect(linhaDe(raiz, 'Eva Fictícia')).not.toContain('Coordena o caso');
   const opcoes = [...raiz.querySelectorAll('option')].map((opcao) => opcao.value);
   expect(opcoes).toContain('profissional-ficticio');
   expect(opcoes).not.toContain('cm-ficticio');
@@ -773,4 +775,93 @@ it('conceder sem motivo diz o que falta e põe o foco no motivo', async () => {
   );
   expect(document.activeElement).toBe(raiz.querySelector('textarea'));
   raiz.remove();
+});
+
+it('restringe os destinos de pessoas às seções autorizadas e acompanha a perda da gestão', async () => {
+  const raiz = document.createElement('div');
+  let secoes = ['equipe', 'rede', 'acesso-familia'];
+  const ouvintes = new Set<() => void>();
+  const api = {
+    ...barreiraIndisponivel,
+    listarVinculosProfissionais: vi.fn().mockResolvedValue({ itens: [], proximo_cursor: null }),
+    listarProfissionais: vi.fn().mockResolvedValue({ itens: [], proximo_cursor: null }),
+  } as unknown as ClienteFFCM;
+  const painel = render(
+    createElement(TelaSelecaoProfissional, {
+      pacienteId: 'caso',
+      api,
+      acessoPerdido: () => false,
+      alteracaoPendente: () => {},
+      navegacao: {
+        ler: () => secoes,
+        assinar: (ouvinte: () => void) => {
+          ouvintes.add(ouvinte);
+          return () => {
+            ouvintes.delete(ouvinte);
+          };
+        },
+        administracao: false,
+      },
+    }),
+    { container: raiz },
+  );
+  const destinos = () =>
+    [...raiz.querySelectorAll('nav a')].map((link) => link.getAttribute('href'));
+  expect(destinos()).toEqual(['#paciente/caso/acesso-familia', '#paciente/caso/rede']);
+  expect(raiz.textContent).toContain('responsável financeiro');
+  expect(raiz.textContent).toContain('Estar na rede não dá acesso à ficha.');
+  secoes = ['rede'];
+  for (const avisar of ouvintes) avisar();
+  await vi.waitFor(() => expect(destinos()).toEqual([]));
+  painel.unmount();
+  expect(ouvintes.size).toBe(0);
+});
+
+it('oferece convite e habilitação de crise para quem administra concessões', async () => {
+  const secoes = ['equipe', 'cadastro'];
+  const api = {
+    ...barreiraIndisponivel,
+    listarVinculosProfissionais: vi.fn().mockResolvedValue({
+      itens: [{ id: 'ativo', usuario_id: 'abc', revogado: false, versao: 1 }],
+      proximo_cursor: null,
+    }),
+    listarProfissionais: vi.fn().mockResolvedValue({
+      itens: [
+        {
+          perfil: 'profissional',
+          email: 'conta@example.test',
+          usuario_id: 'abc',
+          estado: 'vinculada',
+          ativo: true,
+        },
+      ],
+      proximo_cursor: null,
+    }),
+  } as unknown as ClienteFFCM;
+  const tela = render(
+    createElement(TelaSelecaoProfissional, {
+      pacienteId: 'caso',
+      api,
+      acessoPerdido: () => false,
+      alteracaoPendente: () => {},
+      navegacao: {
+        ler: () => secoes,
+        assinar: () => () => {},
+        administracao: true,
+        coordenadorId: 'ABC',
+      },
+    }),
+  );
+  expect(tela.getByRole('link', { name: /^Convidar profissional/ }).getAttribute('href')).toBe(
+    '#administracao/convidar-equipe',
+  );
+  expect(tela.getByRole('link', { name: /^Quem aprova plano de crise/ }).getAttribute('href')).toBe(
+    '#administracao/plano-de-crise',
+  );
+  expect(tela.queryByRole('link', { name: /^Rede de cuidado/ })).toBeNull();
+  await vi.waitFor(() =>
+    expect(linhaDe(tela.container, 'conta@example.test')).toContain('Coordena o caso'),
+  );
+  expect(tela.container.textContent).not.toContain('ABC');
+  tela.unmount();
 });

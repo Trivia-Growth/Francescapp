@@ -55,7 +55,12 @@ async function projetarMeusCasos(resposta: unknown, cifra: Cifra) {
       pacientes.map(async (paciente) => {
         try {
           const p = await projetarPacienteBasicoExperimental(paciente, cifra);
-          return [p.id, p.nome_preferencia || p.nome] as const;
+          // A fila precisa distinguir homônimos. Mantenha a preferência sem abreviar o
+          // nome cadastrado, inclusive para os consumidores da versão anterior.
+          const preferencia = p.nome_preferencia?.trim();
+          const juntos =
+            preferencia && preferencia !== p.nome ? `${preferencia} · ${p.nome}` : p.nome;
+          return [p.id, juntos.length <= 300 ? juntos : p.nome] as const;
         } catch {
           return [paciente.paciente_id, 'Nome indisponível'] as const;
         }

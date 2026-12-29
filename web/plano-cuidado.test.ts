@@ -4,6 +4,7 @@ import { createElement } from 'react';
 import { expect, it, vi } from 'vitest';
 import { aguardarConfirmacao, responderConfirmacoes } from './confirmacao-prova.js';
 import { FalhaApi } from './api.js';
+import { campoDePlano, planoIndividual } from './planos-individuais.js';
 import { TelaPlanoCuidado, type ServicoPlanoCuidado } from './plano-cuidado.js';
 
 function montar(
@@ -13,6 +14,7 @@ function montar(
   acessoPerdido: (erro: unknown) => void,
   alteracaoPendente: (pendente: boolean) => void = () => {},
   ehFamilia = false,
+  nomeDoUsuario: (id: string) => string | undefined = () => undefined,
 ) {
   const painel = render(
     createElement(TelaPlanoCuidado, {
@@ -21,7 +23,7 @@ function montar(
       acessoPerdido,
       alteracaoPendente,
       ehFamilia,
-      nomeDoUsuario: () => undefined,
+      nomeDoUsuario,
     }),
     { container: raiz },
   );
@@ -383,7 +385,7 @@ it('mantém criação bloqueada após consulta quando salvamento pode concluir d
   );
   expect(adicionar?.disabled).toBe(true);
   expect(raiz.textContent).toContain(
-    'Continue para conferir se um objetivo anterior ainda está aguardando confirmação',
+    'Selecione Continuar para verificar se há algum envio pendente e liberar a criação',
   );
   expect(criarObjetivo).toHaveBeenCalledTimes(1);
 });
@@ -439,10 +441,13 @@ it('consulta histórico sob demanda e limpa dados ao perder acesso', async () =>
       itens: [
         {
           ...atual,
+          versao: 2,
+          objetivo: { ...objetivo, responsavel: 'Coordenação', dataRevisao: '2026-12-10' },
           ator_usuario_id: 'autor',
           data: '2026-11-04T12:00:00Z',
           motivo: '<script>motivo</script>',
         },
+        { ...atual, ator_usuario_id: 'autor', data: '2026-11-02T13:00:00Z' },
       ],
       proximo_cursor: null,
     })
@@ -465,11 +470,63 @@ it('consulta histórico sob demanda e limpa dados ao perder acesso', async () =>
   );
   botao?.click();
   await vi.waitFor(() => expect(raiz.textContent).toContain('<script>motivo</script>'));
+  expect(raiz.textContent).toContain('Mudou desde a versão 1');
+  expect(raiz.textContent).toContain('Responsável e data de revisão');
+  expect(raiz.textContent).toContain('04/11/2026');
+  expect(raiz.textContent).toContain('09:00');
+  expect(raiz.querySelector('details[data-autoria]')?.textContent).toContain('autor');
+  expect(raiz.querySelectorAll('details[data-registro]').length).toBe(2);
   expect(consultarHistorico).toHaveBeenCalledWith('paciente', 'objetivo', undefined);
   expect(raiz.querySelector('script')).toBeNull();
   botao?.click();
   await vi.waitFor(() => expect(acessoPerdido).toHaveBeenCalledOnce());
   expect(raiz.childElementCount).toBe(0);
+});
+
+it('preserva a autoria e os valores originais e não compara versões com lacunas', async () => {
+  const raiz = document.createElement('div');
+  const versoes = [3, 1].map((versao) => ({
+    ...atual,
+    versao,
+    ator_usuario_id: 'id-autor',
+    data: '2026-11-02T13:00:00Z',
+    objetivo:
+      versao === 1
+        ? { ...objetivo, responsavel: 'Não informado na fonte', area: 'Não informada na fonte' }
+        : objetivo,
+  }));
+  const desmontar = montar(
+    raiz,
+    'paciente',
+    {
+      consultarObjetivos: vi.fn().mockResolvedValue({ itens: [versoes[0]], proximo_cursor: null }),
+      consultarHistorico: vi.fn().mockResolvedValue({ itens: versoes, proximo_cursor: null }),
+      revisarObjetivo: vi.fn(),
+      ciclo: {
+        consultar: vi.fn(),
+        encerrar: vi.fn(),
+        reconhecer: vi.fn(),
+        liberar: vi.fn(),
+        criar: vi.fn(),
+      },
+    },
+    vi.fn(),
+    vi.fn(),
+    false,
+    (id) => (id === 'id-autor' ? '[Teste] Ana' : undefined),
+  );
+  await vi.waitFor(() => expect(raiz.textContent).toContain('Consultar histórico'));
+  Array.from(raiz.querySelectorAll('button'))
+    .find((b) => b.textContent === 'Consultar histórico')
+    ?.click();
+  await vi.waitFor(() => expect(raiz.querySelectorAll('details[data-registro]')).toHaveLength(2));
+  expect(raiz.querySelector('details[data-autoria] summary')?.textContent).toContain(
+    'Autoria · Ana',
+  );
+  expect(raiz.textContent).not.toContain('Mudou desde');
+  expect(raiz.textContent).toContain('Não informado na fonte');
+  expect(raiz.textContent).toContain('Não informada na fonte');
+  desmontar();
 });
 
 it('remove dados quando acesso é revogado após redesenho durante consulta de histórico', async () => {
@@ -676,10 +733,25 @@ it('ESP-06: mostra e preserva extras ao revisar campos fixos', async () => {
   )?.control;
   if (!(motivo instanceof HTMLTextAreaElement)) throw new Error('Motivo ausente');
   motivo.value = 'Revisão fictícia';
+  const area = raiz.querySelector('input[name="area"]');
+  if (!(area instanceof HTMLInputElement)) throw new Error('Área ausente');
+  expect(area.value).toBe(comExtras.area);
+  const atalho = (nome: string) =>
+    [...raiz.querySelectorAll('button')].find((item) => item.textContent === nome);
+  atalho('Funcional (PFI)')?.click();
+  expect(area.value).toBe(comExtras.area);
+  area.value = '';
+  atalho('Funcional (PFI)')?.click();
+  expect(area.value).toBe('Funcional (PFI)');
+  area.value = '';
+  atalho('Terapêutica (PTI)')?.click();
+  expect(area.value).toBe('Terapêutica (PTI)');
+  expect(revisarObjetivo).not.toHaveBeenCalled();
+  area.value = 'Área livre';
   raiz.querySelector('form')?.requestSubmit();
   await vi.waitFor(() =>
     expect(revisarObjetivo).toHaveBeenCalledWith('paciente', 'objetivo', 1, {
-      objetivo: comExtras,
+      objetivo: { ...comExtras, area: 'Área livre' },
       motivo: 'Revisão fictícia',
       visibilidade: 'interna',
     }),
@@ -815,4 +887,470 @@ it('família consulta objetivo público com extras sem acessar catálogo adminis
   expect(consultarCatalogo).not.toHaveBeenCalled();
   expect(raiz.textContent).not.toContain('Revisar objetivo');
   expect(raiz.textContent).not.toContain('Aprovar esta versão');
+});
+
+it('ordena as medidas informadas entre o ponto de partida e a meta, sem criar uma avaliação', async () => {
+  const raiz = document.createElement('div');
+  const registro = {
+    ...atual,
+    objetivo: {
+      ...objetivo,
+      situacaoInicial: '2',
+      observacaoProgresso: 'vezes por semana · Valor atual na fonte: 3',
+      medida: { resultadoEsperado: '4' },
+    },
+  };
+  const desmontar = montarPlanoCuidado(
+    raiz,
+    'paciente',
+    {
+      consultarHistorico: vi.fn(),
+      consultarObjetivos: vi.fn().mockResolvedValue({ itens: [registro], proximo_cursor: null }),
+      criarObjetivo: vi.fn(),
+      revisarObjetivo: vi.fn(),
+    },
+    vi.fn(),
+  );
+  try {
+    await vi.waitFor(() =>
+      expect(
+        [...raiz.querySelectorAll('.marcos-plano dd')]
+          .map((el) => el.textContent?.trim())
+          .slice(0, 3),
+      ).toEqual(['2 vezes por semana', '3 vezes por semana', '4 vezes por semana']),
+    );
+    expect(raiz.textContent).toContain('Última medida informada na origem');
+  } finally {
+    desmontar();
+  }
+});
+
+const classificacao = {
+  ...campoExtra,
+  tipo: 'lista' as const,
+  nome: 'A qual plano pertence?',
+  opcoes: ['PTI', 'PFI'],
+};
+
+it('separa planos pela escolha explícita ou atalho anterior e preserva a área na revisão', async () => {
+  const raiz = document.createElement('div');
+  const revisarObjetivo = vi.fn().mockResolvedValue(undefined);
+  const itens = [
+    {
+      ...atual,
+      objetivo: { ...objetivo, descricao: 'Ajustar a rotina', area: 'Rotina funcional' },
+    },
+    {
+      ...atual,
+      objetivo_id: 'outro',
+      objetivo: { ...objetivo, descricao: 'Ampliar percurso', area: 'Funcional (PFI)' },
+    },
+    {
+      ...atual,
+      objetivo_id: 'terceiro',
+      registro_id: 'versao-teste',
+      objetivo: {
+        ...objetivo,
+        descricao: 'Melhorar conforto',
+        area: 'Funcional (PFI)',
+        camposExtras: { [campoExtraId]: 'PTI' },
+      },
+    },
+  ];
+  montarPlanoCuidado(
+    raiz,
+    'paciente',
+    {
+      aprovarObjetivo: vi.fn().mockResolvedValue({
+        registro_id: 'versao-teste',
+        aprovador_usuario_id: 'equipe',
+        aprovado_em: '2026-12-10T12:00:00Z',
+      }),
+      consultarCatalogo: vi.fn().mockResolvedValue([classificacao]),
+      consultarHistorico: vi.fn(),
+      consultarObjetivos: vi.fn().mockResolvedValue({ itens, proximo_cursor: null }),
+      criarObjetivo: vi.fn(),
+      revisarObjetivo,
+    },
+    vi.fn(),
+  );
+  const botao = (texto: string) => {
+    const alvo = [...raiz.querySelectorAll('button')].find(
+      (item) => item.textContent === texto && !item.closest('[hidden]'),
+    );
+    if (!alvo) throw new Error(`Botão ausente: ${texto}`);
+    return alvo;
+  };
+  await vi.waitFor(() => expect(raiz.querySelectorAll('article')).toHaveLength(3));
+  const descricoes = () =>
+    [...raiz.querySelectorAll('article:not([hidden]) h3')].map((titulo) => titulo.textContent);
+  botao('PTI · Terapêutico (1)').click();
+  await vi.waitFor(() => expect(descricoes()).toEqual(['Melhorar conforto']));
+  botao('Aprovar esta versão').click();
+  await vi.waitFor(() => expect(raiz.textContent).toContain('Versão 1 aprovada em'));
+  botao('PFI · Funcional (1)').click();
+  await vi.waitFor(() => expect(descricoes()).toEqual(['Ampliar percurso']));
+  botao('PTI · Terapêutico (1)').click();
+  await vi.waitFor(() => expect(botao('Aprovar esta versão').disabled).toBe(true));
+  botao('Sem classificação (1)').click();
+  await vi.waitFor(() => expect(descricoes()).toEqual(['Ajustar a rotina']));
+  botao('Revisar objetivo').click();
+  expect(botao('Todos (3)').matches(':disabled')).toBe(true);
+  botao('Funcional (PFI)').click();
+  expect(raiz.querySelector<HTMLSelectElement>(`select[name="extra-${campoExtraId}"]`)?.value).toBe(
+    'PFI',
+  );
+  const motivo = raiz.querySelector('textarea[name="motivo"]');
+  if (!(motivo instanceof HTMLTextAreaElement)) throw new Error('Motivo ausente');
+  motivo.value = 'Classificação pela equipe';
+  raiz.querySelector('form')?.requestSubmit();
+  await vi.waitFor(() =>
+    expect(revisarObjetivo).toHaveBeenCalledWith('paciente', 'objetivo', 1, {
+      objetivo: { ...itens[0]?.objetivo, camposExtras: { [campoExtraId]: 'PFI' } },
+      motivo: 'Classificação pela equipe',
+      visibilidade: 'interna',
+    }),
+  );
+});
+
+it('impede que apagar a escolha explícita transfira a meta para a outra área legada', async () => {
+  const raiz = document.createElement('div');
+  const revisarObjetivo = vi.fn().mockResolvedValue(undefined);
+  const item = {
+    ...atual,
+    objetivo: { ...objetivo, area: 'Funcional (PFI)', camposExtras: { [campoExtraId]: 'PTI' } },
+  };
+  montarPlanoCuidado(
+    raiz,
+    'paciente',
+    {
+      consultarCatalogo: vi.fn().mockResolvedValue([classificacao]),
+      consultarHistorico: vi.fn(),
+      consultarObjetivos: vi.fn().mockResolvedValue({ itens: [item], proximo_cursor: null }),
+      criarObjetivo: vi.fn(),
+      revisarObjetivo,
+    },
+    vi.fn(),
+  );
+  const revisar = () =>
+    [...raiz.querySelectorAll('button')].find((b) => b.textContent === 'Revisar objetivo');
+  await vi.waitFor(() => expect(revisar()).toBeTruthy());
+  revisar()?.click();
+  const form = raiz.querySelector('form');
+  const motivo = raiz.querySelector('textarea[name="motivo"]');
+  const plano = raiz.querySelector(`select[name="extra-${campoExtraId}"]`);
+  if (!form || !(motivo instanceof HTMLTextAreaElement) || !(plano instanceof HTMLSelectElement))
+    throw new Error('Revisão ausente');
+  motivo.value = 'Revisão fictícia';
+  plano.value = '';
+  form.requestSubmit();
+  await vi.waitFor(() => expect(form.textContent).toContain('escolha PFI explicitamente'));
+  expect(revisarObjetivo).not.toHaveBeenCalled();
+  plano.value = 'PFI';
+  form.requestSubmit();
+  await vi.waitFor(() => expect(revisarObjetivo).toHaveBeenCalledOnce());
+});
+
+it('não usa a ordem do catálogo nem a área para decidir um plano ambíguo', () => {
+  const outra = { ...classificacao, campo_id: 'outro' };
+  const meta = { area: 'Funcional (PFI)', camposExtras: { [campoExtraId]: 'PTI' } };
+  for (const catalogo of [
+    [classificacao, outra],
+    [outra, classificacao],
+    [{ ...classificacao, ativo: false }],
+    [{ ...classificacao, nome: 'Outro nome' }],
+    [{ ...classificacao, tipo: 'texto' as const, nome: 'Outro nome', opcoes: null }],
+    [{ ...classificacao, opcoes: ['PFI'] }],
+  ]) {
+    expect(campoDePlano(catalogo)).toBeUndefined();
+    expect(planoIndividual(meta, catalogo)).toBe('');
+  }
+  expect(planoIndividual({ area: meta.area }, [classificacao])).toBe('PFI');
+  expect(planoIndividual(meta, [classificacao])).toBe('PTI');
+});
+
+it.each(['resumo', 'modelo', 'pendência', 'retomada'])(
+  'montagem por %s respeita a conferência e o rascunho',
+  async (origem) => {
+    const raiz = document.createElement('div');
+    document.body.append(raiz);
+    const ciclo = {
+      consultar: vi.fn().mockResolvedValue({ epoca: 1, reserva: null, resultado_pendente: null }),
+      encerrar: vi.fn().mockResolvedValue('vazia'),
+      reconhecer: vi.fn(),
+      liberar: vi.fn(),
+      criar: vi.fn(),
+    };
+    const itens = [
+      {
+        ...atual,
+        objetivo: {
+          ...objetivo,
+          descricao: 'Registrar a leitura',
+          observacaoProgresso: 'minutos · Valor atual na fonte: 3',
+        },
+      },
+    ];
+    const revisarObjetivo = vi.fn().mockResolvedValue(undefined);
+    if (origem === 'pendência' || origem === 'retomada')
+      ciclo.consultar.mockResolvedValueOnce({
+        epoca: 1,
+        reserva: null,
+        resultado_pendente: {
+          paciente_id: origem === 'retomada' ? 'paciente' : 'outro',
+          reserva_id: 'reserva',
+          resultado: 'confirmada',
+          objetivo_id: 'outro-objetivo',
+        },
+      });
+    const modelo = {
+      id: 'um',
+      nome: 'Rotina de leitura',
+      revisado: true,
+      arquivado: false,
+      versao: 1,
+      objetivos: [
+        {
+          descricao: 'Treinar leitura',
+          area: 'Rotina',
+          indicador: 'Minutos',
+          situacaoInicial: 'Ponto de partida',
+        },
+      ],
+      tarefas: [],
+    };
+    const api = {
+      consultarRevisaoPlano: vi.fn().mockResolvedValue({
+        intervalo_dias: 30,
+        proxima_revisao: '2027-02-11',
+        pode_registrar: true,
+        estado: 'em_dia',
+      }),
+      consultarProgressoObjetivos: vi.fn().mockResolvedValue({ objetivos: [] }),
+      listarModelosPlano: vi.fn().mockResolvedValue([modelo]),
+      rascunharModeloPlano: vi.fn().mockResolvedValue(modelo),
+      consultarEtapaDaEquipe: vi.fn().mockResolvedValue({ etapa: null }),
+    };
+    const tela = render(
+      createElement(TelaPlanoCuidado, {
+        pacienteId: 'paciente',
+        servico: {
+          ciclo,
+          consultarObjetivos: vi.fn().mockResolvedValue({ itens, proximo_cursor: null }),
+          consultarHistorico: vi.fn(),
+          revisarObjetivo,
+        },
+        alteracaoPendente: vi.fn(),
+        acessoPerdido: vi.fn(),
+        nomeDoUsuario: () => undefined,
+        ehFamilia: false,
+        modelos: { api: api as unknown as import('./api.js').ClienteFFCM, comporTarefa: vi.fn() },
+      }),
+      { container: raiz },
+    );
+    try {
+      const botao = (nome: string) =>
+        [...raiz.querySelectorAll('button')].find((b) => b.textContent === nome);
+      await vi.waitFor(() => expect(botao('Montar ou ajustar o plano')).toBeTruthy());
+      expect(botao('Continuar')).toBeUndefined();
+      if (origem === 'modelo') {
+        await vi.waitFor(() => expect(botao('Aplicar modelo')).toBeTruthy());
+        botao('Aplicar modelo')?.click();
+        await vi.waitFor(() => expect(botao('Rascunhar')).toBeTruthy());
+        botao('Rascunhar')?.click();
+        await vi.waitFor(() => expect(botao('Editar objetivo')).toBeTruthy());
+        botao('Editar objetivo')?.click();
+      } else {
+        botao('Montar ou ajustar o plano')?.click();
+      }
+      if (origem === 'retomada') {
+        await vi.waitFor(() =>
+          expect(raiz.textContent).toContain('O objetivo enviado antes foi salvo'),
+        );
+        expect(ciclo.reconhecer).not.toHaveBeenCalled();
+        botao('Continuar')?.click();
+        await vi.waitFor(() =>
+          expect(raiz.querySelector('.editor-objetivo h3')?.textContent).toBe('Novo objetivo'),
+        );
+        expect(ciclo.reconhecer).toHaveBeenCalledOnce();
+        expect(ciclo.criar).not.toHaveBeenCalled();
+        return;
+      }
+      if (origem === 'pendência') {
+        await vi.waitFor(() => expect(raiz.textContent).toContain('é de outro caso'));
+        expect(raiz.querySelector('.editor-objetivo')).toBeNull();
+        expect(ciclo.reconhecer).not.toHaveBeenCalled();
+        expect(ciclo.encerrar).not.toHaveBeenCalled();
+        expect(ciclo.criar).not.toHaveBeenCalled();
+        return;
+      }
+
+      await vi.waitFor(() =>
+        expect(raiz.querySelector('.editor-objetivo h3')?.textContent).toBe('Novo objetivo'),
+      );
+      expect(document.activeElement).toBe(raiz.querySelector('.editor-objetivo h3'));
+      expect(ciclo.consultar).toHaveBeenCalledTimes(2);
+      expect(ciclo.encerrar).toHaveBeenCalledOnce();
+      expect(ciclo.liberar).toHaveBeenCalledOnce();
+      if (origem === 'modelo') {
+        expect(raiz.querySelector<HTMLTextAreaElement>('textarea[name="descricao"]')?.value).toBe(
+          'Treinar leitura',
+        );
+        expect(raiz.querySelector<HTMLInputElement>('input[name="area"]')?.value).toBe('Rotina');
+      }
+      expect(ciclo.criar).not.toHaveBeenCalled();
+      expect(botao('Revisar')?.disabled).toBe(true);
+      botao('Cancelar')?.click();
+      botao('Revisar')?.click();
+      await vi.waitFor(() =>
+        expect(raiz.querySelector('.editor-objetivo h3')?.textContent).toBe('Revisar objetivo'),
+      );
+      expect(document.activeElement).toBe(raiz.querySelector('.editor-objetivo h3'));
+      const valor = raiz.querySelector<HTMLInputElement>('input[name="valorAtual"]');
+      const motivo = raiz.querySelector<HTMLTextAreaElement>('textarea[name="motivo"]');
+      if (!valor || !motivo) throw new Error('Medida ausente.');
+      expect(valor.value).toBe('3');
+      valor.value = '4';
+      motivo.value = 'Nova observação registrada';
+      raiz.querySelector<HTMLFormElement>('.editor-objetivo')?.requestSubmit();
+      await vi.waitFor(() =>
+        expect(revisarObjetivo).toHaveBeenCalledWith(
+          'paciente',
+          'objetivo',
+          1,
+          expect.objectContaining({
+            objetivo: {
+              ...itens[0]?.objetivo,
+              observacaoProgresso: 'minutos · Valor atual informado: 4',
+            },
+          }),
+        ),
+      );
+    } finally {
+      tela.unmount();
+      raiz.remove();
+    }
+  },
+);
+
+it.each(['reserva-da-tela', 'outra-reserva'])(
+  'na criação guiada reconhece automaticamente só o próprio recibo confirmado (%s)',
+  async (reserva) => {
+    const livre = { epoca: 1, reserva: null, resultado_pendente: null };
+    const ciclo = {
+      consultar: vi
+        .fn()
+        .mockResolvedValue(livre)
+        .mockResolvedValueOnce(livre)
+        .mockResolvedValueOnce(livre)
+        .mockResolvedValueOnce({
+          ...livre,
+          resultado_pendente: {
+            recibo_id: 'recibo',
+            reserva_id: reserva,
+            paciente_id: 'paciente',
+            objetivo_id: 'objetivo',
+            resultado: 'confirmada',
+          },
+        }),
+      encerrar: vi.fn().mockResolvedValue('vazia'),
+      reconhecer: vi.fn().mockResolvedValue(undefined),
+      liberar: vi.fn(),
+      criar: vi.fn(async (_paciente, _dados, _acesso, reservar) => reservar('reserva-da-tela')),
+    };
+    const tela = render(
+      createElement(TelaPlanoCuidado, {
+        pacienteId: 'paciente',
+        publicacaoGuiada: true,
+        abrirCriacao: true,
+        necessidadeInicial: 'Apoiar a leitura',
+        servico: {
+          ciclo,
+          consultarObjetivos: vi.fn().mockResolvedValue({ itens: [], proximo_cursor: null }),
+          consultarHistorico: vi.fn(),
+          revisarObjetivo: vi.fn(),
+        },
+        acessoPerdido: vi.fn(),
+        alteracaoPendente: vi.fn(),
+        ehFamilia: false,
+        nomeDoUsuario: () => undefined,
+      }),
+    );
+    try {
+      await vi.waitFor(() =>
+        expect(tela.container.querySelector('form.editor-objetivo')).toBeTruthy(),
+      );
+      const form = tela.container.querySelector<HTMLFormElement>('form.editor-objetivo');
+      if (!form) throw new Error('Formulário ausente');
+      expect(form.querySelector('[name="visibilidade"]')).toBeNull();
+      expect(form.querySelector<HTMLTextAreaElement>('[name="descricao"]')?.value).toBe(
+        'Apoiar a leitura',
+      );
+      expect(ciclo.criar).not.toHaveBeenCalled();
+      for (const [nome, valor] of Object.entries(objetivo)) {
+        const campo = form.elements.namedItem(nome);
+        if (campo instanceof HTMLTextAreaElement || campo instanceof HTMLInputElement)
+          campo.value = valor;
+      }
+      form.requestSubmit();
+      await vi.waitFor(() =>
+        expect(tela.container.textContent).toContain('Versão salva para a equipe'),
+      );
+      expect(ciclo.criar).toHaveBeenCalledWith(
+        'paciente',
+        objetivo,
+        'interna',
+        expect.any(Function),
+      );
+      const proprio = reserva === 'reserva-da-tela';
+      expect(ciclo.reconhecer).toHaveBeenCalledTimes(proprio ? 1 : 0);
+      expect(ciclo.liberar).toHaveBeenCalledTimes(proprio ? 2 : 1);
+    } finally {
+      tela.unmount();
+    }
+  },
+);
+
+it('revisa em rascunho mesmo quando a versão anterior já aparece no Portal', async () => {
+  const revisarObjetivo = vi.fn().mockResolvedValue(undefined);
+  const registro = {
+    ...atual,
+    visibilidade: 'publica' as const,
+    objetivo: { ...objetivo, descricao: '[TESTE] Ler em casa' },
+  };
+  const tela = render(
+    createElement(TelaPlanoCuidado, {
+      pacienteId: 'paciente',
+      publicacaoGuiada: true,
+      servico: {
+        ciclo: {} as ServicoPlanoCuidado['ciclo'],
+        consultarObjetivos: vi.fn().mockResolvedValue({ itens: [registro], proximo_cursor: null }),
+        consultarHistorico: vi.fn(),
+        revisarObjetivo,
+      },
+      acessoPerdido: vi.fn(),
+      alteracaoPendente: vi.fn(),
+      ehFamilia: false,
+      nomeDoUsuario: () => undefined,
+    }),
+  );
+  try {
+    await vi.waitFor(() => expect(tela.container.textContent).toContain('Ler em casa'));
+    tela.getByText('Revisar objetivo').click();
+    expect(tela.container.textContent).toContain('sai do Portal');
+    const form = tela.container.querySelector<HTMLFormElement>('form.editor-objetivo');
+    const motivo = form?.elements.namedItem('motivo');
+    if (!form || !(motivo instanceof HTMLTextAreaElement)) throw new Error('Edição ausente');
+    motivo.value = 'Conferir a nova situação';
+    form.requestSubmit();
+    await vi.waitFor(() =>
+      expect(revisarObjetivo).toHaveBeenCalledWith('paciente', 'objetivo', 1, {
+        objetivo: registro.objetivo,
+        motivo: motivo.value,
+        visibilidade: 'interna',
+      }),
+    );
+  } finally {
+    tela.unmount();
+  }
 });

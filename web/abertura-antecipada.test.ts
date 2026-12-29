@@ -93,7 +93,7 @@ it(
     await vi.waitFor(() =>
       expect(home.getByRole('link', { name: /Caso Fictício da Recarga/ })).toBeDefined(),
     );
-    home.getByRole('link', { name: /Abrir casos/ }).click();
+    home.getByRole('link', { name: 'Ver todos os casos' }).click();
     const casos = within(document.getElementById('lista-view') as HTMLElement);
     await vi.waitFor(() => expect(document.getElementById('lista-view')?.hidden).toBe(false));
     responder.get(lista)?.(pagina);

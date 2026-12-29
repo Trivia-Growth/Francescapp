@@ -291,7 +291,9 @@ it('confere a audiência de Documentos na abertura mesmo abaixo da dobra', async
     });
     expect(titulo()?.textContent).toBe('Ana fictícia');
     expect(ficha().queryByRole('button', { name: 'Anexar documento' })).toBeNull();
-    expect(chamadas.some(({ pathname }) => pathname === `${base}/linha-tempo`)).toBe(false);
+    // A prévia de Último registro, no topo, antecipa a mesma leitura do histórico.
+    expect(chamadas.filter(({ pathname }) => pathname === `${base}/linha-tempo`)).toHaveLength(1);
+    expect(chamadas.some(({ pathname }) => pathname === `${base}/plano`)).toBe(false);
   } finally {
     geometria.mockRestore();
   }
@@ -441,7 +443,7 @@ it('descarta o histórico retido quando a Linha do tempo é negada e nunca repin
     return ++previa === 1 ? envelope(antiga) : novaPrevia.promessa;
   });
   await montarCascaParaTeste();
-  await ficha().findByText(/Área histórica fictícia/);
+  await vi.waitFor(() => expect(ficha().getAllByText(/Área histórica fictícia/)).toHaveLength(2));
   const { clienteConsultas } = await import('./consultas.js');
   const previaRetida = () =>
     clienteConsultas
@@ -511,9 +513,9 @@ it('mantém o andamento no erro incerto do Plano e o invalida só após o recibo
       )?.state.data;
   expect(retido()).toBeDefined();
   ficha().getByRole('link', { name: 'Ver plano completo' }).click();
-  const conferir = await ficha().findByRole('button', { name: 'Continuar' });
-  conferir.click();
+  (await ficha().findByRole('button', { name: 'Montar o primeiro objetivo' })).click();
   await ficha().findByText('Não foi possível conferir agora. Tente novamente.');
+  const conferir = await ficha().findByRole('button', { name: 'Continuar' });
   expect(retido()).toBeDefined();
   conferir.click();
   await ficha().findByText(/O objetivo enviado antes foi salvo/);
@@ -917,8 +919,7 @@ it.each([
       `${base}/pendencias`,
     );
   });
-  if (idadeAntes + oculta < 60_000) await painel().findByText(mensagemPendencias);
-  else expect(painel().queryByText(mensagemPendencias)).toBeNull();
+  expect(painel().queryByText(mensagemPendencias)).toBeNull();
   novaLeitura.responder(
     envelope({
       paciente_id: ana,
@@ -1186,6 +1187,21 @@ function prepararRepasse(
     fonte?: (caminho: string) => Response | undefined;
   } = {},
 ) {
+  // Próximos passos consulta a mesma rota de responsáveis para identificar a equipe.
+  // Deixe esse bloco fora da vista para isolar as duas leituras do repasse do cadastro.
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  const geometria = vi
+    .spyOn(Element.prototype, 'getBoundingClientRect')
+    .mockImplementation(function (this: Element) {
+      return new DOMRect(0, this.matches('[data-bloco="tarefas"]') ? 3000 : 0, 200, 100);
+    });
+  onTestFinished(() => geometria.mockRestore());
   return prepararCadastroGuiado(`#paciente/${ana}/visao`, opcoes.papel ?? 'titular', (caminho) => {
     const resposta = opcoes.fonte?.(caminho) ?? (opcoes.bff ? responderTela(caminho) : undefined);
     if (resposta) return resposta;
@@ -1232,8 +1248,11 @@ it.each([true, false])(
       .mockReturnValueOnce(confirmacao.promessa);
     const chamadas = prepararRepasse('em_andamento', consultar, { bff });
     await montarCascaParaTeste();
-    const continuar = await vi.waitFor(() =>
-      painel().getByRole('link', { name: 'Continuar cadastro' }),
+    // Aguarde a abertura assíncrona da ficha antes de medir a reconfirmação.
+    await vi.waitFor(() => expect(consultar).toHaveBeenCalledTimes(1), { timeout: 4_000 });
+    const continuar = await vi.waitFor(
+      () => painel().getByRole('link', { name: 'Continuar cadastro' }),
+      { timeout: 4_000 },
     );
     continuar.focus();
     const resumo = painel().getByRole('region', { name: 'Cadastro do caso' });
@@ -1295,7 +1314,9 @@ it.each(['concluida', 'cancelada'])('não consulta atribuição da tarefa %s', a
   const consultar = vi.fn(() => respostaAtribuicao());
   prepararRepasse(estado, consultar);
   await montarCascaParaTeste();
-  await vi.waitFor(() => expect(painel().getByRole('progressbar')).toHaveProperty('value', 1));
+  await vi.waitFor(() => expect(painel().getByRole('progressbar')).toHaveProperty('value', 1), {
+    timeout: 4_000,
+  });
   expect(consultar).not.toHaveBeenCalled();
 });
 

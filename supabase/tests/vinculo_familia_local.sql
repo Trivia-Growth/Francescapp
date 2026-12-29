@@ -15,6 +15,15 @@ alter table auth.sessions add column if not exists created_at timestamptz not nu
 \ir ../migrations/20261213900000_vinculo_familia_conta.sql
 \ir ../migrations/20261213900100_barreira_sessao_pre_codigo.sql
 
+-- A cadeia mínima antecede a prova de aceite e usa uma réplica reduzida do Auth.
+alter table identidade.convite_familiar add column if not exists prova_tentativa_id uuid,
+  add column if not exists prova_usuario_id uuid;
+alter table auth.users add column if not exists banned_until timestamptz,
+  add column if not exists deleted_at timestamptz, add column if not exists encrypted_password text,
+  add column if not exists is_sso_user boolean not null default false,
+  add column if not exists is_anonymous boolean not null default false;
+\ir ../migrations/20261229114500_vinculo_familia_email_confirmado.sql
+
 create function pg_temp.vf(sid uuid, e jsonb, assinar boolean default true)
 returns jsonb language plpgsql as $$
 declare resposta jsonb; pedido uuid := gen_random_uuid(); transporte jsonb; entrada jsonb;
@@ -122,10 +131,22 @@ begin
   end loop;
   select x.id into strict vinculo_prof from cadastro.acesso_paciente x where x.paciente_id = a and x.usuario_id = prof;
 
+  if exists (select 1 from (values ('anon'),('authenticated'),('service_role')) as r(papel)
+    where has_function_privilege(papel,'auth_privado.elegivel_vinculo_familia(uuid,text)','execute')
+      or has_function_privilege(papel,'identidade.familia_por_email_confirmado(text)','execute'))
+    or has_function_privilege('ffcmapp_vinculo_familia_owner','auth_privado.elegivel_vinculo_familia(uuid,text)','execute')
+    then raise exception 'VF_RESOLVEDOR_EXPOSTO'; end if;
+
   -- 1. CM responsável: lista vazia, vincula a conta Família pelo e-mail, repete sem duplicar.
   perform public.acessos_claims_fixture(cm, sid_cm, 'password');
   r := pg_temp.listar(sid_cm, a);
   if r->'itens' is distinct from '[]'::jsonb then raise exception 'VF_LISTA_INICIAL: %', r; end if;
+  -- Duas identidades confirmadas com o mesmo endereço normalizado não são uma escolha segura.
+  aud := gen_random_uuid();
+  insert into auth.users(id,email,email_confirmed_at) values(aud,upper(email_fam),now());
+  if pg_temp.vincular(sid_cm, a, email_fam)#>>'{erro,codigo}' is distinct from 'familiar_indisponivel'
+    then raise exception 'VF_EMAIL_AMBIGUO'; end if;
+  delete from auth.users where id=aud;
   r := pg_temp.vincular(sid_cm, a, email_fam, acesso);
   if r->>'acesso_id' is distinct from acesso::text or r->>'repeticao' is distinct from 'false'
     or not exists (select 1 from cadastro.acesso_paciente x where x.id = acesso and x.paciente_id = a

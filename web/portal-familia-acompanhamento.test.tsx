@@ -77,8 +77,28 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('Portal da família · agenda, mensagens e Falar com a equipe', () => {
-  it('reserva as regiões antes da primeira leitura e conserva Falar com a equipe em 503', async () => {
+describe('Portal da família · agenda, mensagens e Pedir retorno', () => {
+  it('leva ao início das novidades sem marcar a leitura pela família', async () => {
+    const portas = acesso(async () => dados);
+    const marcarVisto = vi.fn(portas.marcarVisto);
+    const feed = await portas.consultarFeed();
+    montar({
+      ...portas,
+      marcarVisto,
+      consultarFeed: async () => ({
+        ...feed,
+        itens: [{ tipo: 'diario', id: retorno, novo: true, publicado_em: '2026-12-02T10:00:00Z' }],
+      }),
+    });
+    const ir = await screen.findByRole('button', { name: 'Ver novidades da equipe' });
+    const titulo = screen.getByRole('heading', { name: 'Atualizações do caso' });
+    titulo.scrollIntoView = vi.fn();
+    fireEvent.click(ir);
+    expect(document.activeElement).toBe(titulo);
+    expect(marcarVisto).not.toHaveBeenCalled();
+  });
+
+  it('reserva as regiões antes da primeira leitura e conserva Pedir retorno em 503', async () => {
     let falhar!: (erro: unknown) => void;
     const leitura = vi.fn(
       () =>
@@ -93,7 +113,7 @@ describe('Portal da família · agenda, mensagens e Falar com a equipe', () => {
     expect(agenda.querySelector('[aria-busy="true"]')).not.toBeNull();
     expect(screen.getByRole('region', { name: 'Mensagens da equipe' })).toBeTruthy();
     const ordem = atalhos();
-    expect(ordem).toEqual(['Relatar no Diário', 'Documentos', 'Agenda', 'Falar com a equipe']);
+    expect(ordem).toEqual(['Contar como foi o dia', 'Documentos', 'Agenda', 'Pedir retorno']);
 
     await act(async () => falhar(indisponivel()));
     // O Diário é independente da leitura da agenda: comunicação e histórico continuam.
@@ -113,7 +133,7 @@ describe('Portal da família · agenda, mensagens e Falar com a equipe', () => {
     expect(destino.dataset.registroDiario).toBe(retorno);
   });
 
-  it('recolhe Falar com a equipe quando o Diário não está liberado', async () => {
+  it('recolhe Pedir retorno quando o Diário não está liberado', async () => {
     render(
       <PortalFamilia
         pacienteId={caso}
@@ -155,4 +175,33 @@ describe('Mensagens da equipe em página própria', () => {
     // O Diário continua disponível enquanto a releitura não volta.
     expect(screen.getByRole('link', { name: 'Ver conversas no Diário' })).toBeTruthy();
   });
+});
+
+it('mostra a previsão de revisão e o título de apresentação no resumo do plano', async () => {
+  render(
+    <PortalFamilia
+      pacienteId={caso}
+      acesso={{
+        ...acesso(async () => dados),
+        consultarPlano: async () => ({
+          itens: [
+            {
+              id: caso,
+              descricao: '[TESTE] Caminhar no parque',
+              estado: 'revisar',
+              dataRevisao: '2020-01-10',
+            },
+          ],
+          mais: false,
+        }),
+      }}
+      legado={null}
+      secoes={[...secoes, 'plano']}
+      pontos={undefined}
+    />,
+  );
+  await screen.findByText('Caminhar no parque');
+  expect(screen.getByText('A equipe precisa revisar este objetivo')).toBeTruthy();
+  expect(screen.getByText(/A revisão estava prevista para/)).toBeTruthy();
+  expect(screen.queryByText(/\[TESTE\]/)).toBeNull();
 });

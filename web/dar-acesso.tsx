@@ -50,7 +50,9 @@ import {
   procurarConta,
   type ResultadoExecucao,
 } from './dar-acesso-execucao.js';
+import { rotuloExibicao } from './rotulo-exibicao.js';
 import './estilos/tema.css';
+import { EsperaComForma } from './componentes/ui/espera-com-forma.js';
 import type { ServicoAcessos } from './servico-acessos-http.js';
 import type { ServicoVinculoFamilia } from './servico-vinculo-familia-http.js';
 
@@ -60,9 +62,16 @@ type PropsComuns = {
   api: ClienteFFCM;
   vinculoFamilia: ServicoVinculoFamilia;
   acessoPerdido(erro: unknown): void;
+  aoFechar?(): void;
+  aoMudarOcupacao?(ocupado: boolean): void;
 };
 export type PropsDarAcesso =
-  | (PropsComuns & { modo: 'administracao'; acessos: ServicoAcessos })
+  | (PropsComuns & {
+      modo: 'administracao';
+      acessos: ServicoAcessos;
+      familiaDoCaso?: CasoEscolhido;
+      pessoaInicial?: { usuarioId: string; nome: string; email: string };
+    })
   | (PropsComuns & {
       modo: 'case_manager';
       /** Casos que o CM gere, já confirmados por `meus-casos` (titular ou substituto). */
@@ -70,9 +79,6 @@ export type PropsDarAcesso =
       derivarId: (partes: readonly string[]) => Promise<string>;
       /** Dentro de um diálogo que já tem título: o cabeçalho próprio não é desenhado. */
       embutido?: boolean;
-      aoFechar?(): void;
-      /** Avisa quem hospeda que há envio em curso (o diálogo não fecha no meio dele). */
-      aoMudarOcupacao?(ocupado: boolean): void;
     });
 
 /* ------------------------------------------------------------------------------------------
@@ -107,8 +113,7 @@ const ENTRADAS: ReadonlyArray<{ valor: EntradaAcesso; titulo: string; texto: str
   {
     valor: 'interno',
     titulo: 'E-mail e senha',
-    texto:
-      'Você cria uma senha inicial e a entrega pessoalmente. No primeiro acesso a pessoa confirma um código que chega no e-mail.',
+    texto: 'Entregue a senha temporária pessoalmente. A pessoa precisa trocá-la antes de entrar.',
   },
 ];
 const ROTULO_PERFIL: Record<PerfilAcesso, string> = {
@@ -234,12 +239,14 @@ function Passos({ rotulos, atual }: { rotulos: readonly string[]; atual: number 
 
 const ICONE_SITUACAO = {
   feito: CheckCircle2,
+  ja_tinha_acesso: CheckCircle2,
   incerto: CircleHelp,
   recusado: CircleAlert,
   nao_feito: CircleDashed,
 } as const;
 const TEXTO_SITUACAO = {
   feito: 'Feito',
+  ja_tinha_acesso: 'Já tinha acesso',
   incerto: 'Sem confirmação',
   recusado: 'Recusado',
   nao_feito: 'Não enviado',
@@ -277,10 +284,99 @@ function ListaPassos({ passos }: { passos: readonly PassoExecutado[] }) {
 /* ------------------------------------------------------------------------------------------
  * Mensagem final: o que a pessoa recebe e o que ainda falta.
  * ---------------------------------------------------------------------------------------- */
-const PRIMEIRA_ENTRADA_INTERNA = (email: string) =>
-  `Nenhuma mensagem automática é enviada além do código de confirmação. Entregue a senha inicial pessoalmente (não mande por mensagem). No primeiro acesso, a pessoa abre o aplicativo, escolhe "Entrar com e-mail e senha", pede o código de confirmação (chega em ${email}), confirma e então entra com a senha.`;
+function instrucoesDeEntrada(email: string, origem: string) {
+  return `Abra ${origem} e escolha “Entrar com e-mail e senha”. Use o e-mail ${email} e a senha temporária entregue em separado. Crie uma senha pessoal de pelo menos 12 caracteres, confirme-a e escolha “Trocar senha e entrar”.`;
+}
 
-export function mensagemFinal(plano: PlanoAcesso, resultado: ResultadoExecucao): string[] {
+function CopiarTexto({ texto, rotulo }: { texto: string; rotulo: string }) {
+  const [aviso, definirAviso] = useState('');
+  useEffect(() => {
+    if (!aviso) return;
+    const timer = window.setTimeout(() => definirAviso(''), 2500);
+    return () => window.clearTimeout(timer);
+  }, [aviso]);
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-2">
+      <Botao
+        peso="secundario"
+        tamanho="linha"
+        disabled={!texto}
+        aoAtivar={async () => {
+          try {
+            await navigator.clipboard.writeText(texto);
+            definirAviso('Cópia concluída.');
+          } catch {
+            definirAviso('Não foi possível copiar. Confira a permissão do navegador.');
+          }
+        }}
+      >
+        {rotulo}
+      </Botao>
+      <output className="text-meta">{aviso}</output>
+    </div>
+  );
+}
+
+export function AcoesSenhaTemporaria({
+  senha,
+  definirSenha,
+}: {
+  senha: string;
+  definirSenha: (valor: string) => void;
+}) {
+  const [erro, definirErro] = useState(false);
+  function gerar() {
+    try {
+      const alfabeto = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+      // Cada índice usa seis bits uniformes. Exija todas as classes também na senha gerada.
+      let gerada: string;
+      do {
+        const bytes = crypto.getRandomValues(new Uint8Array(24));
+        gerada = Array.from(bytes, (valor) => alfabeto[valor & 63]).join('');
+      } while (
+        !/[a-z]/.test(gerada) ||
+        !/[A-Z]/.test(gerada) ||
+        !/[0-9]/.test(gerada) ||
+        !/[-_]/.test(gerada)
+      );
+      definirSenha(gerada);
+      definirErro(false);
+    } catch {
+      definirErro(true);
+    }
+  }
+  return (
+    <div className="mt-2 grid gap-2">
+      <div className="flex flex-wrap gap-2">
+        <Botao peso="secundario" tamanho="linha" aoAtivar={gerar}>
+          Gerar senha temporária
+        </Botao>
+        <CopiarTexto texto={senha} rotulo="Copiar senha temporária" />
+      </div>
+      {erro ? <p role="alert">Não foi possível gerar. Digite uma senha temporária.</p> : null}
+      <p className="m-0 text-meta">
+        Copie antes de enviar e entregue pessoalmente. Depois da entrega, substitua o conteúdo da
+        área de transferência.
+      </p>
+    </div>
+  );
+}
+
+export function MensagemPrimeiroAcesso({ email }: { email: string }) {
+  const texto = instrucoesDeEntrada(email, window.location.origin);
+  return (
+    <div className="grid min-w-0 gap-2">
+      <p className="m-0 break-words">{texto}</p>
+      <CopiarTexto texto={texto} rotulo="Copiar instruções de acesso" />
+    </div>
+  );
+}
+
+export function mensagemFinal(
+  plano: PlanoAcesso,
+  resultado: ResultadoExecucao,
+  ficha?: CasoEscolhido,
+): string[] {
   const feitos = plano.casos.filter((caso) =>
     resultado.passos.some((passo) => passo.id === `caso:${caso.id}` && passo.situacao === 'feito'),
   );
@@ -293,7 +389,8 @@ export function mensagemFinal(plano: PlanoAcesso, resultado: ResultadoExecucao):
       frases.push(
         `${plano.nome} entra com a conta Google da empresa (${plano.email}), sem senha nova. Nenhum e-mail é enviado pelo sistema: avise a pessoa.`,
       );
-    else frases.push(PRIMEIRA_ENTRADA_INTERNA(plano.email));
+    else
+      frases.push('Entregue a senha temporária pessoalmente, separada das instruções de acesso.');
     if (plano.perfil === 'financeiro')
       frases.push(
         'Ao entrar, a pessoa vê só o financeiro (cobranças, recebimentos e repasses de todos os casos), sem nada clínico.',
@@ -307,7 +404,9 @@ export function mensagemFinal(plano: PlanoAcesso, resultado: ResultadoExecucao):
         ? listaDeCasos(resultado.casosAdiados)
         : 'os casos que a pessoa vai acompanhar';
       frases.push(
-        `Próximo passo: ligar ${quais}. Isso só é possível depois que a pessoa ${google ? 'entrar pela primeira vez com o Google' : 'confirmar o código no primeiro acesso'}. Depois disso, abra "Dar acesso a alguém" de novo com o mesmo e-mail: o assistente reconhece a conta e só pede os casos.`,
+        ficha
+          ? `Após a troca da senha temporária, volte a Acesso da família em ${ficha.nome} e vincule a conta existente.`
+          : `Próximo passo: ligar ${quais}. Isso só é possível depois que a pessoa ${google ? 'entrar pela primeira vez com o Google' : 'trocar a senha temporária no primeiro acesso'}. Depois disso, abra "Dar acesso a alguém" de novo com o mesmo e-mail: o assistente reconhece a conta e só pede os casos.`,
       );
     }
     return frases;
@@ -334,7 +433,8 @@ type Erros = Partial<
 export function AssistenteDarAcesso(props: PropsDarAcesso) {
   const { api, vinculoFamilia, acessoPerdido } = props;
   const administracao = props.modo === 'administracao';
-  const embutido = props.modo === 'case_manager' && props.embutido === true;
+  const ficha = props.modo === 'administracao' ? props.familiaDoCaso : undefined;
+  const embutido = Boolean(ficha) || (props.modo === 'case_manager' && props.embutido === true);
   const base = useId().replace(/:/g, '');
   const ROTULOS = administracao
     ? ['Quem é', 'O que vai fazer', 'Casos e entrada', 'Revisar']
@@ -359,7 +459,7 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
   const [ocupado, definirOcupado] = useState(false);
   const ocupadoRef = useRef(false);
   const confirmacaoEmCurso = useRef(false);
-  const avisarOcupacao = props.modo === 'case_manager' ? props.aoMudarOcupacao : undefined;
+  const avisarOcupacao = props.aoMudarOcupacao;
   const ocupar = useCallback(
     (valor: boolean) => {
       ocupadoRef.current = valor;
@@ -370,8 +470,12 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
   );
 
   // Passo 1 (Administradora)
-  const [nome, definirNome] = useState('');
-  const [email, definirEmail] = useState('');
+  const [origem, definirOrigem] = useState(
+    props.modo === 'administracao' ? props.pessoaInicial : undefined,
+  );
+  const [familiaDoPortal, definirFamiliaDoPortal] = useState(false);
+  const [nome, definirNome] = useState(origem?.nome ?? '');
+  const [email, definirEmail] = useState(origem?.email ?? '');
   const [existente, definirExistente] = useState<ContaExistente | null>(null);
   // Passo 1 (CM)
   const [quem, definirQuem] = useState<'equipe' | 'familia' | ''>('');
@@ -382,17 +486,21 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
     | { estado: 'pronto'; itens: { id: string; nome: string }[] }
   >({ estado: 'carregando' });
   // Passo 2 e 3
-  const [perfil, definirPerfil] = useState<PerfilAcesso | ''>('');
+  const [perfil, definirPerfil] = useState<PerfilAcesso | ''>(ficha ? 'familia' : '');
   const [entrada, definirEntrada] = useState<EntradaAcesso | ''>('');
   const [senha, definirSenha] = useState('');
-  const [escolhidos, definirEscolhidos] = useState<ReadonlySet<string>>(new Set());
+  const [escolhidos, definirEscolhidos] = useState<ReadonlySet<string>>(
+    new Set(ficha ? [ficha.id] : []),
+  );
   const [filtro, definirFiltro] = useState('');
   const [casos, definirCasos] = useState<
     { estado: 'carregando' } | { estado: 'erro' } | { estado: 'pronto'; itens: CasoEscolhido[] }
   >(
-    props.modo === 'case_manager'
-      ? { estado: 'pronto', itens: [...props.casosGeridos] }
-      : { estado: 'carregando' },
+    ficha
+      ? { estado: 'pronto', itens: [ficha] }
+      : props.modo === 'case_manager'
+        ? { estado: 'pronto', itens: [...props.casosGeridos] }
+        : { estado: 'carregando' },
   );
   // Passo 4
   const [motivo, definirMotivo] = useState('');
@@ -456,7 +564,7 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
         for (let pagina = 0; pagina < 40; pagina += 1) {
           const lida = await api.listarPacientes(cursor);
           for (const item of lida.itens)
-            itens.push({ id: item.id, nome: item.nome_preferencia ?? item.nome });
+            itens.push({ id: item.id, nome: rotuloExibicao(item.nome) });
           if (!lida.proximo_cursor || vistos.has(lida.proximo_cursor)) break;
           vistos.add(lida.proximo_cursor);
           cursor = lida.proximo_cursor;
@@ -581,6 +689,13 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
     return true;
   }
 
+  // Ao voltar, os dados da revisão e a senha pertencem só à pessoa anterior.
+  function limparDadosDaPessoa() {
+    definirSenha('');
+    definirMotivo('');
+    definirExistente(null);
+  }
+
   function irPara(novo: number) {
     definirErros({});
     definirStatus('');
@@ -593,20 +708,37 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
     const indiceRevisao = ROTULOS.length - 1;
     if (administracao && passo === 0) {
       const novos: Erros = {};
-      if (!nome.trim() || nome.trim().length > 200) novos.nome = 'Escreva o nome da pessoa.';
+      if (!familiaDoPortal && (!nome.trim() || nome.trim().length > 200))
+        novos.nome = 'Escreva o nome da pessoa.';
       if (!emailValido(email.trim()))
         novos.email = 'Escreva um e-mail válido, como nome@exemplo.com.br.';
       if (recusar(novos, ['nome', 'email']) || !servicoAcessos) return;
+      if (familiaDoPortal && !ficha && !origem) {
+        // A identidade só é resolvida pelo servidor após a escolha e autorização de cada caso.
+        if (!mesmaSessao()) return;
+        const endereco = email.trim().toLowerCase();
+        definirExistente({ tipo: 'familia', email: endereco, rotulo: endereco });
+        definirEscolhidos(new Set());
+        irPara(1);
+        return;
+      }
       ocupar(true);
       definirStatus('Conferindo se esta pessoa já tem conta…');
       try {
         const achada = await procurarConta(email, {
           listarAcessos: (cursor) => servicoAcessos.listar(cursor),
+          usuarioEsperado: origem?.usuarioId,
           listarEquipe: (cursor) => api.listarProfissionais(cursor),
         });
         if (!mesmaSessao()) return;
+        if (ficha && achada?.tipo === 'profissional') {
+          definirStatus(
+            'Este e-mail já está em uso por outro tipo de conta. Confira o endereço da família.',
+          );
+          return;
+        }
         definirExistente(achada);
-        definirEscolhidos(new Set());
+        definirEscolhidos(new Set(ficha ? [ficha.id] : []));
         irPara(1);
       } catch (erro) {
         if (!perdeu(erro))
@@ -762,15 +894,17 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
 
   function recomecar() {
     definirResultado(null);
+    definirOrigem(undefined);
+    definirFamiliaDoPortal(false);
     definirNome('');
     definirEmail('');
     definirExistente(null);
     definirQuem('');
     definirMembro('');
-    definirPerfil('');
+    definirPerfil(ficha ? 'familia' : '');
     definirEntrada('');
     definirSenha('');
-    definirEscolhidos(new Set());
+    definirEscolhidos(new Set(ficha ? [ficha.id] : []));
     definirFiltro('');
     definirMotivo('');
     irPara(0);
@@ -781,9 +915,15 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
   const titulo = 'Dar acesso a alguém';
   if (resultado) {
     const { plano, execucao } = resultado;
-    const tudo = execucao.passos.every((p) => p.situacao === 'feito');
-    const nada = execucao.passos.every((p) => p.situacao !== 'feito');
-    const frases = mensagemFinal(plano, execucao);
+    const tudo = execucao.passos.every(
+      (p) => p.situacao === 'feito' || p.situacao === 'ja_tinha_acesso',
+    );
+    const nada = execucao.passos.every(
+      (p) => p.situacao !== 'feito' && p.situacao !== 'ja_tinha_acesso',
+    );
+    const todosAtivos =
+      execucao.passos.length > 0 && execucao.passos.every((p) => p.situacao === 'ja_tinha_acesso');
+    const frases = mensagemFinal(plano, execucao, ficha);
     return (
       <section
         data-tela="dar-acesso"
@@ -793,16 +933,29 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
         <header className="administracao-cabecalho">
           <div>
             <h2 ref={tituloRef} tabIndex={-1}>
-              {tudo ? 'Acesso dado' : nada ? 'O acesso não foi dado' : 'Acesso dado em parte'}
+              {todosAtivos
+                ? 'A família já tinha acesso'
+                : tudo && ficha && plano.tipo === 'nova'
+                  ? 'Conta criada. Vínculo pendente'
+                  : tudo
+                    ? 'Acesso dado'
+                    : nada
+                      ? 'O acesso não foi dado'
+                      : 'Confira o resultado por caso'}
             </h2>
           </div>
         </header>
-        <Superficie titulo="O que foi feito">
+        <Superficie titulo="Resultado por etapa">
           <ListaPassos passos={execucao.passos} />
         </Superficie>
         {frases.length ? (
           <Superficie titulo="O que a pessoa recebe">
             <div className="grid max-w-[68ch] gap-3 text-corpo leading-[1.5]">
+              {plano.tipo === 'nova' &&
+              plano.entrada === 'interno' &&
+              execucao.conta?.estado === 'aguardando_confirmacao_email' ? (
+                <MensagemPrimeiroAcesso email={plano.email} />
+              ) : null}
               {frases.map((frase) => (
                 <p key={frase} className="m-0">
                   {frase}
@@ -812,12 +965,14 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
           </Superficie>
         ) : null}
         <div className="mt-6 flex flex-wrap gap-3">
-          <Botao peso="principal" aoAtivar={recomecar}>
-            Dar acesso a outra pessoa
-          </Botao>
-          {props.modo === 'case_manager' && props.aoFechar ? (
-            <Botao peso="secundario" aoAtivar={props.aoFechar}>
-              Fechar
+          {!ficha && (
+            <Botao peso="principal" aoAtivar={recomecar}>
+              Dar acesso a outra pessoa
+            </Botao>
+          )}
+          {props.aoFechar ? (
+            <Botao peso={ficha ? 'principal' : 'secundario'} aoAtivar={props.aoFechar}>
+              {ficha ? 'Voltar aos acessos da família' : 'Fechar'}
             </Botao>
           ) : null}
         </div>
@@ -839,7 +994,7 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
   const seletorCasos = (
     <GrupoOpcoes legenda="A quais casos?" id={`${base}-casos`} erro={erros.casos}>
       {casos.estado === 'carregando' ? (
-        <output className="text-corpo text-texto-suave">Carregando os casos…</output>
+        <EsperaComForma forma="lista" quantidade={2} rotulo="Carregando os casos…" />
       ) : casos.estado === 'erro' ? (
         <p role="alert" className="m-0 text-corpo">
           Não deu para carregar os casos. Volte e continue de novo para tentar outra vez.
@@ -886,7 +1041,7 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
                   }}
                   className="h-5 w-5 flex-none accent-sistema-acao"
                 />
-                <span className="text-corpo leading-[1.4]">{caso.nome}</span>
+                <span className="min-w-0 wrap-anywhere text-corpo leading-[1.4]">{caso.nome}</span>
               </label>
             ))}
             {casosVisiveis.length === 0 ? (
@@ -907,71 +1062,121 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
   if (administracao && passo === 0) {
     conteudo = (
       <div className="grid max-w-[560px] gap-4">
-        <Campo
-          id={`${base}-nome`}
-          rotulo="Nome"
-          placeholder="Ex.: Ana Souza"
-          marcaRotulo="obrigatório"
-          autoComplete="off"
-          maxLength={200}
-          value={nome}
-          erro={erros.nome}
-          onChange={(evento) => definirNome(evento.currentTarget.value)}
-          classeEnvelope="mb-0"
-        />
+        {!origem && !ficha && (
+          <label className="m-0 flex items-center gap-2 text-corpo">
+            <input
+              type="checkbox"
+              checked={familiaDoPortal}
+              onChange={(evento) => {
+                limparDadosDaPessoa();
+                definirFamiliaDoPortal(evento.currentTarget.checked);
+                definirPerfil('');
+                definirEntrada('');
+                definirErros({});
+                definirStatus('');
+              }}
+            />
+            Vincular familiar que já usa o portal
+          </label>
+        )}
+        {!familiaDoPortal && (
+          <Campo
+            id={`${base}-nome`}
+            rotulo="Nome"
+            placeholder="Ex.: Ana Souza"
+            marcaRotulo="obrigatório"
+            autoComplete="off"
+            maxLength={200}
+            value={nome}
+            readOnly={Boolean(origem)}
+            erro={erros.nome}
+            onChange={(evento) => {
+              limparDadosDaPessoa();
+              definirNome(evento.currentTarget.value);
+            }}
+            classeEnvelope="mb-0"
+          />
+        )}
         <Campo
           id={`${base}-email`}
           rotulo="E-mail"
           tipo="email"
           placeholder="Ex.: ana.souza@exemplo.com.br"
           marcaRotulo="obrigatório"
-          dica="É com este e-mail que a pessoa vai entrar. Se ela já tiver conta, o assistente reconhece."
+          dica={
+            familiaDoPortal
+              ? 'Use o e-mail confirmado no portal, inclusive após um convite. Não é preciso criar outra senha.'
+              : ficha || origem
+                ? 'Use o endereço de entrada da pessoa.'
+                : 'Use o endereço de entrada. Se a família já usa o portal, escolha a opção acima.'
+          }
           autoComplete="off"
           autoCapitalize="none"
           spellCheck={false}
           maxLength={254}
           value={email}
+          readOnly={Boolean(origem)}
           erro={erros.email}
-          onChange={(evento) => definirEmail(evento.currentTarget.value)}
+          onChange={(evento) => {
+            limparDadosDaPessoa();
+            definirEmail(evento.currentTarget.value);
+          }}
           classeEnvelope="mb-0"
         />
       </div>
     );
   } else if (administracao && passo === 1) {
-    conteudo = existente ? (
-      <div className="grid max-w-[68ch] gap-3 text-corpo" data-conta-existente={existente.tipo}>
-        <p className="m-0">
-          <strong>{existente.rotulo}</strong> já tem conta
-          {existente.tipo === 'sem_casos'
-            ? ` (${existente.perfil}).`
-            : existente.tipo === 'familia'
-              ? ' da Família.'
-              : ' de Profissional.'}
+    conteudo =
+      familiaDoPortal && existente?.tipo === 'familia' ? (
+        <p className="m-0 wrap-anywhere">
+          Confira o e-mail da família <strong>{existente.email}</strong>. Escolha os casos no
+          próximo passo. O sistema verificará o vínculo ao confirmar, sem criar outra conta.
         </p>
+      ) : existente ? (
+        <div className="grid max-w-[68ch] gap-3 text-corpo" data-conta-existente={existente.tipo}>
+          <p className="m-0">
+            <strong>{existente.rotulo}</strong> já tem conta
+            {existente.tipo === 'sem_casos'
+              ? ` (${existente.perfil}).`
+              : existente.tipo === 'familia'
+                ? ' da Família.'
+                : ' de Profissional.'}
+          </p>
+          <p className="m-0">
+            {existente.tipo === 'sem_casos'
+              ? existente.motivo
+              : ficha
+                ? 'Confira o vínculo com este caso no próximo passo.'
+                : 'Nenhuma conta nova será criada. No próximo passo, escolha os casos.'}
+          </p>
+        </div>
+      ) : ficha ? (
         <p className="m-0">
-          {existente.tipo === 'sem_casos'
-            ? existente.motivo
-            : 'Nenhuma conta nova será criada. No próximo passo, escolha os casos.'}
+          Esta conta da família poderá acompanhar {ficha.nome} depois de confirmar a entrada e
+          receber o vínculo com o caso.
         </p>
-      </div>
-    ) : (
-      <GrupoOpcoes legenda="O que esta pessoa vai fazer?" id={`${base}-perfil`} erro={erros.perfil}>
-        {PERFIS.map((opcao) => (
-          <Opcao
-            key={opcao.valor}
-            nome={`${base}-perfil-opcao`}
-            valor={opcao.valor}
-            titulo={opcao.titulo}
-            texto={opcao.texto}
-            marcado={perfil === opcao.valor}
-            aoEscolher={(valor) => {
-              definirPerfil(valor as PerfilAcesso);
-              definirErros({});
-            }}
-          />
-        ))}
-      </GrupoOpcoes>
-    );
+      ) : (
+        <GrupoOpcoes
+          legenda="O que esta pessoa vai fazer?"
+          id={`${base}-perfil`}
+          erro={erros.perfil}
+        >
+          {PERFIS.map((opcao) => (
+            <Opcao
+              key={opcao.valor}
+              nome={`${base}-perfil-opcao`}
+              valor={opcao.valor}
+              titulo={opcao.titulo}
+              texto={opcao.texto}
+              marcado={perfil === opcao.valor}
+              aoEscolher={(valor) => {
+                definirPerfil(valor as PerfilAcesso);
+                definirErros({});
+              }}
+            />
+          ))}
+        </GrupoOpcoes>
+      );
   } else if (administracao && passo === 2) {
     conteudo = (
       <div className="grid gap-6">
@@ -980,8 +1185,8 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
             <div className="grid max-w-[68ch] gap-1 text-corpo">
               <p className="m-0 font-medium">Como entra: e-mail e senha</p>
               <p className="m-0 text-texto-suave">
-                O Google da empresa serve só para a equipe. Você cria uma senha inicial e a entrega
-                pessoalmente.
+                O Google da empresa serve só para a equipe. Você cria uma senha temporária e a
+                entrega pessoalmente.
               </p>
             </div>
           ) : (
@@ -1013,11 +1218,11 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
           <div className="max-w-[560px]">
             <Campo
               id={`${base}-senha`}
-              rotulo="Senha inicial"
+              rotulo="Senha inicial (temporária)"
               placeholder="Pelo menos 12 caracteres"
               tipo="password"
               marcaRotulo="obrigatório"
-              dica="Pelo menos 12 caracteres. Ela não fica guardada: anote para entregar pessoalmente."
+              dica="Use pelo menos 12 caracteres. A pessoa vai trocar a senha no primeiro acesso."
               autoComplete="new-password"
               minLength={12}
               maxLength={1024}
@@ -1026,12 +1231,17 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
               onChange={(evento) => definirSenha(evento.currentTarget.value)}
               classeEnvelope="mb-0"
             />
+            <AcoesSenhaTemporaria senha={senha} definirSenha={definirSenha} />
           </div>
         ) : null}
         {!escolheCasos ? (
           <p className="m-0 max-w-[68ch] text-corpo">
             O Financeiro vê os valores de todos os casos e não é ligado a nenhum: não há casos a
             escolher.
+          </p>
+        ) : ligaCasosAgora && ficha ? (
+          <p className="m-0">
+            A conta da família terá acesso ao caso de <strong>{ficha.nome}</strong>.
           </p>
         ) : ligaCasosAgora ? (
           seletorCasos
@@ -1040,7 +1250,9 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
             <p className="m-0 font-medium">Os casos ficam para depois</p>
             <p className="m-0 text-texto-suave">
               {perfil === 'familia'
-                ? 'A família só pode ser ligada a um caso depois de confirmar o código no primeiro acesso. Quando isso acontecer, abra este assistente de novo com o mesmo e-mail e escolha os casos.'
+                ? ficha
+                  ? `Depois que a pessoa trocar a senha temporária, volte a Acesso da família e vincule o e-mail ao caso de ${ficha.nome}.`
+                  : 'A família só pode ser ligada a um caso depois de trocar a senha temporária no primeiro acesso. Quando isso acontecer, abra este assistente de novo com o mesmo e-mail e escolha os casos.'
                 : entrada === 'google_workspace'
                   ? 'Quem entra pelo Google da empresa só pode ser ligado a um caso depois da primeira entrada. Quando isso acontecer, abra este assistente de novo com o mesmo e-mail e escolha os casos.'
                   : 'Escolha primeiro como a pessoa vai entrar.'}
@@ -1060,6 +1272,7 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
             texto="Um profissional que já tem conta. Ele passa a atender os casos que você escolher."
             marcado={quem === 'equipe'}
             aoEscolher={() => {
+              if (quem !== 'equipe') limparDadosDaPessoa();
               definirQuem('equipe');
               definirErros({});
             }}
@@ -1068,9 +1281,10 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
             nome={`${base}-quem-opcao`}
             valor="familia"
             titulo="Um familiar"
-            texto="Uma conta da família já criada pela Administradora e confirmada pelo código. Ela passa a acompanhar os casos que você escolher."
+            texto="A família já entra no aplicativo por convite aceito ou cadastro confirmado. Escolha os casos que ela poderá acompanhar."
             marcado={quem === 'familia'}
             aoEscolher={() => {
+              if (quem !== 'familia') limparDadosDaPessoa();
               definirQuem('familia');
               definirErros({});
             }}
@@ -1079,7 +1293,7 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
         {quem === 'equipe' ? (
           <div className="max-w-[560px]">
             {equipe.estado === 'carregando' ? (
-              <output className="text-corpo text-texto-suave">Carregando a equipe…</output>
+              <EsperaComForma forma="lista" quantidade={2} rotulo="Carregando a equipe…" />
             ) : equipe.estado === 'erro' ? (
               <div className="grid justify-items-start gap-2">
                 <p role="alert" className="m-0 text-corpo">
@@ -1101,7 +1315,10 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
                 }
                 value={membro}
                 erro={erros.membro}
-                onChange={(evento) => definirMembro(evento.currentTarget.value)}
+                onChange={(evento) => {
+                  limparDadosDaPessoa();
+                  definirMembro(evento.currentTarget.value);
+                }}
                 classeEnvelope="mb-0"
               >
                 <option value="">Escolha a pessoa</option>
@@ -1129,7 +1346,10 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
               maxLength={254}
               value={email}
               erro={erros.email}
-              onChange={(evento) => definirEmail(evento.currentTarget.value)}
+              onChange={(evento) => {
+                limparDadosDaPessoa();
+                definirEmail(evento.currentTarget.value);
+              }}
               classeEnvelope="mb-0"
             />
           </div>
@@ -1181,7 +1401,9 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
               {planoRevisao?.tipo === 'nova' && planoRevisao.perfil === 'financeiro'
                 ? 'Nenhum (o Financeiro não é ligado a casos)'
                 : !ligaCasosAgora
-                  ? 'Ficam para depois (veja o passo anterior)'
+                  ? ficha
+                    ? `${ficha.nome} · vínculo após a troca da senha temporária`
+                    : 'Ficam para depois (veja o passo anterior)'
                   : listaDeCasos(casosEscolhidos)}
             </dd>
           </div>
@@ -1285,7 +1507,7 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
                   {ultimo ? 'Continuar para confirmar' : 'Continuar'}
                 </Botao>
               )}
-              {props.modo === 'case_manager' && props.aoFechar ? (
+              {props.aoFechar ? (
                 <Botao peso="discreto" aoAtivar={props.aoFechar}>
                   Cancelar
                 </Botao>

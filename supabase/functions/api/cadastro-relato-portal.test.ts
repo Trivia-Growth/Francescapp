@@ -8,6 +8,7 @@ import {
   caminhoDisponibilidadeRelatoPortal,
   caminhoOriginalRelatoPortal,
   comandoCadastroRelatoPortalHttpSchema,
+  definicaoAtualRelatoPortal,
 } from '../../../packages/contracts/src/cadastro-relato-portal.ts';
 import { type CodigoErro, mensagensErro } from '../../../packages/contracts/src/erros.ts';
 import { criarCifraAutenticada } from '../_shared/cifra-autenticada.ts';
@@ -22,7 +23,9 @@ const ator = '11000000-0000-4000-8000-000000000002';
 const registro = '11000000-0000-4000-8000-000000000003';
 const comandoId = '11000000-0000-4000-8000-000000000004';
 const vinculo = '11000000-0000-4000-8000-000000000005';
-const escopo = { pacienteId, ator };
+const sessaoId = '11000000-0000-4000-8000-000000000006';
+const escopo = { pacienteId, ator, sessaoId };
+const provaFicticia = 'A'.repeat(43);
 const revisao = { id: registro, versao: 1 };
 const texto = '[TESTE] Texto fictício.\n   Espaços preservados. ';
 const envelope = { formato: 1, key_id: 'teste', nonce: 'AA', ciphertext: 'AA', tag: 'AA' } as const;
@@ -40,6 +43,7 @@ const reciboPublico = {
 };
 const enviado = { ...reciboPublico, vinculo_id: vinculo };
 const cifra = () => ({
+  calcularHmac: vi.fn(async () => provaFicticia),
   cifrar: vi.fn(async (_texto: string, _aad: AadCadastroRelatoPortal) => envelope),
   decifrar: vi.fn(
     async (
@@ -73,6 +77,7 @@ describe('guardas HTTP do cadastro e relato no Portal', () => {
   const corpo = JSON.stringify({
     acao: 'salvar',
     revisao: null,
+    prova_conferencia: provaFicticia,
     comando_id: comandoId,
     texto: `${texto} 🙂`,
   });
@@ -189,6 +194,14 @@ describe('guardas HTTP do cadastro e relato no Portal', () => {
     provarRecusa({ metodo, status: 404, codigo: 'nao_encontrado' }),
   );
 
+  it('recusa a ação interna de consulta como comando público', () =>
+    provarRecusa({
+      metodo: 'POST',
+      body: JSON.stringify({ acao: 'consultar_confirmacao' }),
+      status: 422,
+      codigo: 'entrada_invalida',
+    }));
+
   it('recusa POST na leitura do original', () =>
     provarRecusa({ caminho: clinico, metodo: 'POST', status: 404, codigo: 'nao_encontrado' }));
 
@@ -260,7 +273,13 @@ describe('cadastro e relato no Portal', () => {
     const cofre = cifra();
     // A RPC devolve o envelope persistido para o mesmo comando, com o ID gerado na tentativa anterior.
     const banco = vi.fn().mockResolvedValue(cifrado);
-    const salvar = { acao: 'salvar', comando_id: comandoId, texto, revisao: null } as const;
+    const salvar = {
+      acao: 'salvar',
+      comando_id: comandoId,
+      texto,
+      revisao: null,
+      prova_conferencia: provaFicticia,
+    } as const;
     await expect(executarCadastroRelatoPortal(salvar, escopo, cofre, banco)).resolves.toMatchObject(
       { revisao, texto },
     );
@@ -342,7 +361,7 @@ describe('cadastro e relato no Portal', () => {
     await expect(
       executarCadastroRelatoPortal(
         { acao: 'ler_original', id: registro },
-        { pacienteId, ator: comandoId },
+        { ...escopo, ator: comandoId },
         cofre,
         banco,
       ),
@@ -377,74 +396,220 @@ describe('cadastro e relato no Portal', () => {
         banco,
       ),
     ).rejects.toMatchObject({ codigo: 'sem_permissao' });
-    expect(cofre.decifrar).not.toHaveBeenCalled();
+    expect(cofre.decifrar).toHaveBeenCalledExactlyOnceWith(envelope, autorizar);
+    expect(cofre.decifrar).not.toHaveBeenCalledWith(
+      envelope,
+      expect.objectContaining({ vinculo_id: comandoId }),
+    );
   });
 
-  it('preserva 1.000 unidades UTF-16 do rascunho até a abertura do original com AES-GCM', async () => {
-    const textoLimite = '[TESTE]\r\n\uD800'.padEnd(1_000, '🙂');
-    expect(textoLimite.length).toBe(1_000);
-    const cofre = criarCifraAutenticada({
-      keyIdAtiva: 'teste-efemera',
-      chavesDeCifra: { 'teste-efemera': crypto.getRandomValues(new Uint8Array(32)) },
-      chaveHmac: crypto.getRandomValues(new Uint8Array(32)),
-    });
-    const inicial = { estado: 'inicial', paciente_id: pacienteId, vinculo_id: vinculo };
-    type Banco = Parameters<typeof executarCadastroRelatoPortal>[3];
-    const banco = vi
-      .fn<Banco>()
-      .mockResolvedValueOnce(inicial)
-      .mockImplementationOnce(async (cmd) => {
-        if (cmd.acao !== 'salvar') throw new Error('[TESTE] Esperava salvar.');
-        return { ...cifrado, revisao: { id: cmd.id, versao: 1 }, conteudo: cmd.conteudo };
+  it.each([
+    { textoLimite: '[TESTE]\r\n\uD800'.padEnd(1_000, '🙂'), apoio: null },
+    { textoLimite: '', apoio: 3 },
+  ])(
+    'envia texto ou somente escolha e preserva a definição no original cifrado',
+    async ({ textoLimite, apoio }) => {
+      const cofre = criarCifraAutenticada({
+        keyIdAtiva: 'teste-efemera',
+        chavesDeCifra: { 'teste-efemera': crypto.getRandomValues(new Uint8Array(32)) },
+        chaveHmac: crypto.getRandomValues(new Uint8Array(32)),
       });
-    const salvo = await executarCadastroRelatoPortal(
-      { acao: 'salvar', revisao: null, comando_id: comandoId, texto: textoLimite },
-      escopo,
-      cofre,
-      banco,
+      const inicial = { estado: 'inicial', paciente_id: pacienteId, vinculo_id: vinculo };
+      type Banco = Parameters<typeof executarCadastroRelatoPortal>[3];
+      const banco = vi
+        .fn<Banco>()
+        .mockResolvedValueOnce(inicial)
+        .mockImplementationOnce(async (cmd) => {
+          if (cmd.acao !== 'salvar') throw new Error('[TESTE] Esperava salvar.');
+          return { ...cifrado, revisao: { id: cmd.id, versao: 1 }, conteudo: cmd.conteudo };
+        });
+      const preparo = await executarCadastroRelatoPortal(
+        { acao: 'consultar' },
+        escopo,
+        cofre,
+        async () => inicial,
+      );
+      if (!('estado' in preparo) || preparo.estado !== 'inicial')
+        throw new Error('[TESTE] Conferência ausente.');
+      const salvo = await executarCadastroRelatoPortal(
+        {
+          acao: 'salvar',
+          revisao: null,
+          comando_id: preparo.conferencia.comando_id,
+          prova_conferencia: preparo.conferencia.prova,
+          texto: textoLimite,
+          respostas: { versao: definicaoAtualRelatoPortal.versao, apoio, momentos: [] },
+        },
+        escopo,
+        cofre,
+        banco,
+      );
+      if (!('estado' in salvo) || salvo.estado !== 'rascunho')
+        throw new Error('[TESTE] Rascunho ausente.');
+      expect(salvo.texto).toBe(textoLimite);
+      expect(salvo.orientacao).toEqual({
+        definicao: definicaoAtualRelatoPortal,
+        escolhas: { apoio, momentos: [] },
+      });
+      const cmdSalvar = banco.mock.calls[1]?.[0];
+      if (cmdSalvar?.acao !== 'salvar') throw new Error('[TESTE] Gravação ausente.');
+      const id = salvo.revisao.id;
+      const recibo = { ...enviado, recibo: { ...enviado.recibo, id } };
+      banco
+        .mockResolvedValueOnce({
+          ...cifrado,
+          revisao: salvo.revisao,
+          conteudo: cmdSalvar.conteudo,
+        })
+        .mockResolvedValueOnce(recibo);
+      await expect(
+        executarCadastroRelatoPortal(
+          { acao: 'enviar', revisao: salvo.revisao },
+          escopo,
+          cofre,
+          banco,
+        ),
+      ).resolves.toEqual({ ...reciboPublico, recibo: recibo.recibo });
+      banco.mockResolvedValueOnce(recibo).mockResolvedValueOnce(recibo);
+      await expect(
+        executarCadastroRelatoPortal(
+          { acao: 'enviar', revisao: salvo.revisao },
+          escopo,
+          cofre,
+          banco,
+        ),
+      ).resolves.toEqual({ ...reciboPublico, recibo: recibo.recibo });
+      expect(banco.mock.calls[5]?.[0]).not.toHaveProperty('conteudo');
+      const cmdEnviar = banco.mock.calls[3]?.[0];
+      if (cmdEnviar?.acao !== 'enviar' || !cmdEnviar.conteudo)
+        throw new Error('[TESTE] Envio ausente.');
+      banco.mockResolvedValueOnce({
+        id,
+        paciente_id: pacienteId,
+        autor_id: ator,
+        vinculo_id: vinculo,
+        versao: 1,
+        rascunho_versao: 1,
+        origem: 'portal',
+        recebido_em: enviado.recibo.recebido_em,
+        conteudo: cmdEnviar.conteudo,
+      });
+      await expect(
+        executarCadastroRelatoPortal(
+          { acao: 'ler_original', id },
+          { ...escopo, ator: comandoId },
+          cofre,
+          banco,
+        ),
+      ).resolves.toMatchObject({
+        texto: textoLimite,
+        orientacao: salvo.orientacao,
+        autor_id: ator,
+      });
+    },
+  );
+
+  it('retém roteiro histórico no retry e recusa versão, opções ou conteúdo divergentes', async () => {
+    const definicao = {
+      ...definicaoAtualRelatoPortal,
+      versao: 7,
+      apoio: { pergunta: '[TESTE] Pergunta da edição anterior', opcoes: ['[TESTE] Outra opção'] },
+    };
+    const orientacao = { definicao, escolhas: { apoio: 0, momentos: [] } };
+    const cofre = cifra();
+    cofre.decifrar.mockResolvedValue(JSON.stringify({ texto, orientacao }));
+    const banco = vi.fn().mockResolvedValue(cifrado);
+    const salvar = {
+      acao: 'salvar',
+      comando_id: comandoId,
+      texto,
+      revisao: null,
+      prova_conferencia: provaFicticia,
+      respostas: { versao: 7, apoio: 0, momentos: [] },
+    } as const;
+    const pedido = comandoCadastroRelatoPortalHttpSchema.parse(salvar);
+    await expect(executarCadastroRelatoPortal(pedido, escopo, cofre, banco)).resolves.toMatchObject(
+      { revisao, orientacao },
     );
-    if (!('estado' in salvo) || salvo.estado !== 'rascunho')
-      throw new Error('[TESTE] Rascunho ausente.');
-    expect(salvo.texto).toBe(textoLimite);
-    const cmdSalvar = banco.mock.calls[1]?.[0];
-    if (cmdSalvar?.acao !== 'salvar') throw new Error('[TESTE] Gravação ausente.');
-    const id = salvo.revisao.id;
-    const recibo = { ...enviado, recibo: { ...enviado.recibo, id } };
-    banco
-      .mockResolvedValueOnce({
-        ...cifrado,
-        revisao: salvo.revisao,
-        conteudo: cmdSalvar.conteudo,
-      })
-      .mockResolvedValueOnce(recibo);
-    await executarCadastroRelatoPortal(
-      { acao: 'enviar', revisao: salvo.revisao },
-      escopo,
-      cofre,
-      banco,
+    expect(cofre.cifrar).toHaveBeenCalledWith(
+      JSON.stringify({ texto, orientacao }),
+      expect.any(Object),
     );
-    const cmdEnviar = banco.mock.calls[3]?.[0];
-    if (cmdEnviar?.acao !== 'enviar' || !cmdEnviar.conteudo)
-      throw new Error('[TESTE] Envio ausente.');
-    banco.mockResolvedValueOnce({
-      id,
-      paciente_id: pacienteId,
-      autor_id: ator,
-      vinculo_id: vinculo,
-      versao: 1,
-      rascunho_versao: 1,
-      origem: 'portal',
-      recebido_em: enviado.recibo.recebido_em,
-      conteudo: cmdEnviar.conteudo,
-    });
+
     await expect(
       executarCadastroRelatoPortal(
-        { acao: 'ler_original', id },
-        { ...escopo, ator: comandoId },
+        { ...salvar, respostas: { versao: 1, apoio: 0, momentos: [] } },
+        escopo,
         cofre,
         banco,
       ),
-    ).resolves.toMatchObject({ texto: textoLimite });
+    ).rejects.toMatchObject({ codigo: 'conflito_versao' });
+    await expect(
+      executarCadastroRelatoPortal(
+        { ...salvar, respostas: { versao: 7, apoio: 1, momentos: [] } },
+        escopo,
+        cofre,
+        banco,
+      ),
+    ).rejects.toMatchObject({ codigo: 'entrada_invalida' });
+    expect(banco.mock.calls.filter(([item]) => item.acao === 'salvar')).toHaveLength(1);
+
+    await expect(
+      executarCadastroRelatoPortal(
+        { ...salvar, respostas: { versao: 7, apoio: null, momentos: [] } },
+        escopo,
+        cofre,
+        banco,
+      ),
+    ).rejects.toMatchObject({ codigo: 'conflito_idempotencia' });
+    await expect(
+      executarCadastroRelatoPortal(
+        {
+          acao: 'salvar',
+          comando_id: comandoId,
+          texto,
+          revisao: null,
+          prova_conferencia: provaFicticia,
+        },
+        escopo,
+        cofre,
+        banco,
+      ),
+    ).rejects.toMatchObject({ codigo: 'conflito_idempotencia' });
+  });
+
+  it('recusa envio vazio, caso alheio, vínculo revogado e revisão de vínculo anterior', async () => {
+    const cofre = cifra();
+    const pedido = { acao: 'enviar', revisao } as const;
+    cofre.decifrar.mockResolvedValue(
+      JSON.stringify({
+        texto: '  ',
+        orientacao: {
+          definicao: definicaoAtualRelatoPortal,
+          escolhas: { apoio: null, momentos: [] },
+        },
+      }),
+    );
+    const banco = vi
+      .fn()
+      .mockResolvedValueOnce(cifrado)
+      .mockResolvedValueOnce({ ...cifrado, paciente_id: comandoId })
+      .mockResolvedValueOnce({ erro: { codigo: 'sem_permissao' } })
+      .mockResolvedValueOnce({ estado: 'inicial', paciente_id: pacienteId, vinculo_id: comandoId });
+    for (const codigo of [
+      'entrada_invalida',
+      'servico_indisponivel',
+      'sem_permissao',
+      'conflito_versao',
+    ]) {
+      await expect(
+        executarCadastroRelatoPortal(pedido, escopo, cofre, banco),
+      ).rejects.toMatchObject({ codigo });
+    }
+    expect(banco.mock.calls).toEqual(
+      Array.from({ length: 4 }, () => [{ acao: 'consultar_confirmacao' }]),
+    );
+    expect(cofre.cifrar).not.toHaveBeenCalled();
   });
 
   it('exige id de comando ao salvar e recusa autoria ou origem declaradas pelo navegador', () => {
@@ -452,7 +617,12 @@ describe('cadastro e relato no Portal', () => {
     expect(comandoCadastroRelatoPortalHttpSchema.safeParse(salvar).success).toBe(false);
     expect(
       comandoCadastroRelatoPortalHttpSchema.safeParse({ ...salvar, comando_id: comandoId }).success,
-    ).toBe(true);
+    ).toBe(false);
+    const confirmacao = { ...salvar, comando_id: comandoId, prova_conferencia: provaFicticia };
+    expect(comandoCadastroRelatoPortalHttpSchema.safeParse(confirmacao).success).toBe(true);
+    expect(
+      comandoCadastroRelatoPortalHttpSchema.safeParse({ ...confirmacao, revisao }).success,
+    ).toBe(false);
     const enviar = { acao: 'enviar', revisao };
     expect(
       comandoCadastroRelatoPortalHttpSchema.safeParse({ ...enviar, autor_id: ator }).success,

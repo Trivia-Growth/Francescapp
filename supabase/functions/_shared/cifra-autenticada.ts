@@ -89,6 +89,18 @@ function keyIdValido(keyId: unknown): keyId is string {
 }
 
 function aadCanonico(aad: AadCifra): Uint8Array {
+  if (aad?.tabela === 'operacao.anotacao_apresentacao') {
+    if (!uuid.test(aad.registro_id) || aad.campo !== 'conteudo' || aad.formato !== formatoAtual)
+      throw new ErroCifraAutenticada();
+    return codificador.encode(
+      JSON.stringify({
+        tabela: aad.tabela,
+        registro_id: aad.registro_id.toLowerCase(),
+        campo: aad.campo,
+        formato: aad.formato,
+      }),
+    );
+  }
   if (aad?.tabela === 'cadastro.circulo_familiar') {
     const dados = aadCirculoSchema.safeParse(aad);
     if (!dados.success) throw new ErroCifraAutenticada();

@@ -25,7 +25,19 @@
  *  porque este arquivo nasceu numa frente paralela antes de `botao.tsx` existir.
  */
 import * as Radix from '@radix-ui/react-dialog';
-import { type ReactNode, useCallback, useEffect, useRef } from 'react';
+import {
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useSyncExternalStore,
+} from 'react';
+import {
+  assinarBloqueioDosDialogos,
+  dialogosDaSessaoBloqueados,
+  DialogoDaRecuperacao,
+} from '../../bloqueio-dialogos-sessao.js';
 import { classesSobreposicao, Folha, type MedidaSobreposicao, useFormaSobreposicao } from './folha';
 import { Botao, type PesoBotao } from './botao.js';
 import { juntar } from './juntar.js';
@@ -87,7 +99,10 @@ export function Dialogo({
   const quemAbriu = useRef<HTMLElement | null>(null);
   const focoInicial = useRef<HTMLButtonElement | null>(null);
 
-  useTravaRolagem(aberto);
+  const bloqueado = useSyncExternalStore(assinarBloqueioDosDialogos, dialogosDaSessaoBloqueados);
+  const recuperacao = useContext(DialogoDaRecuperacao);
+  const abertoNaTela = aberto && (!bloqueado || recuperacao);
+  useTravaRolagem(abertoNaTela);
 
   // Quem abriu é lido na transição para aberto, antes de o Radix mover o foco.
   useEffect(() => {
@@ -159,7 +174,7 @@ export function Dialogo({
 
   return (
     <Radix.Root
-      open={aberto}
+      open={abertoNaTela}
       onOpenChange={(proximo) => {
         if (!proximo) fechar();
       }}

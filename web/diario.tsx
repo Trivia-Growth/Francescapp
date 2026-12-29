@@ -1,3 +1,6 @@
+import { tituloObjetivoDiario } from './evolucao-objetivo.js';
+import { EvolucoesPeriodo } from './evolucoes-periodo.js';
+import { rotuloExibicao } from './rotulo-exibicao.js';
 import { DicaContextual } from './componentes/ui/dica-contextual.js';
 /* Diário e evolução na ficha (FR-008, FR-009, FR-012, FR-013 e FR-014).
  *
@@ -22,7 +25,7 @@ import { DicaContextual } from './componentes/ui/dica-contextual.js';
  *
  */
 import { Phone } from 'lucide-react';
-import { Dialogo } from './componentes/ui/dialogo.js';
+import { dialogosDaSessaoBloqueados } from './bloqueio-dialogos-sessao.js';
 import type { PortasContato } from './contato-coordenacao.js';
 import {
   areaContatoCoordenacao,
@@ -65,6 +68,7 @@ import { SelecaoAprimorada } from './componentes/ui/selecao-aprimorada.js';
 import { confirmar, confirmarDescarte } from './confirmacao.js';
 import type { ComandoConversaoDiario } from './conversao-diario.js';
 import {
+  CAMPOS_SINTESE,
   CamposSintese,
   type ValoresSintese,
   controleSintese,
@@ -74,7 +78,7 @@ import { CaixaDeMarcacao } from './telas/caixa-de-marcacao.js';
 import { Formulario } from './telas/formulario.js';
 
 export type ServicoDiarioTela = {
-  consultar(pacienteId: string): Promise<RegistroDiario[]>;
+  consultar(pacienteId: string, sinal?: AbortSignal): Promise<RegistroDiario[]>;
   salvar(
     pacienteId: string,
     entrada: SalvarRegistroDiario,
@@ -129,6 +133,11 @@ function diaCivil(valor: string | undefined): string | undefined {
   return partes ? `${partes[3]}/${partes[2]}/${partes[1]}` : valor;
 }
 
+function diaDoRegistro(registro: RegistroDiario) {
+  const conteudo = registro.conteudo;
+  return 'data' in conteudo ? conteudo.data : conteudo.dataAcontecimento;
+}
+
 function dataLegivel(iso: string): string {
   const instante = new Date(iso);
   return Number.isNaN(instante.getTime()) ? iso : instante.toLocaleString('pt-BR');
@@ -161,8 +170,8 @@ function CamposCurtos({ itens }: { itens: readonly [string, string | undefined][
             key={titulo}
             className="grid min-w-0 gap-sistema-1 intermediaria:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]"
           >
-            <dt className="text-sistema-texto-secundario">{titulo}</dt>
-            <dd className="m-0 min-w-0 wrap-anywhere">{valor}</dd>
+            <dt className="text-controle text-sistema-texto-secundario">{titulo}</dt>
+            <dd className="m-0 min-w-0 wrap-anywhere text-corpo">{valor}</dd>
           </div>
         ))}
     </dl>
@@ -173,20 +182,11 @@ function CamposCurtos({ itens }: { itens: readonly [string, string | undefined][
 function Trecho({ titulo, texto }: { titulo: string; texto: string }) {
   return (
     <div className="grid min-w-0 gap-sistema-1">
-      <p className="m-0 text-meta text-sistema-texto-secundario">{titulo}</p>
+      <h4 className="m-0 text-controle text-sistema-texto">{titulo}</h4>
       <p className="m-0 max-w-texto wrap-anywhere whitespace-pre-wrap text-corpo text-sistema-texto">
         {texto}
       </p>
     </div>
-  );
-}
-
-/** Procedência do registro numa linha só: situação, instante e audiência. */
-function Procedencia({ partes }: { partes: readonly string[] }) {
-  return (
-    <p className="m-0 wrap-anywhere text-meta text-sistema-texto-secundario">
-      {partes.join(' · ')}
-    </p>
   );
 }
 
@@ -344,8 +344,10 @@ function FormularioRelatoFamiliar({
         estado === 'rascunho'
           ? 'Rascunho guardado. Você pode continuar depois.'
           : mensagem
-            ? 'Mensagem enviada. A equipe vai ver e responder aqui.'
-            : 'Recebemos seu relato. A coordenação vai ler.',
+            ? 'Mensagem enviada. Você pode acompanhar o pedido no Diário.'
+            : retornoEl?.checked
+              ? 'Relato enviado com pedido de retorno.'
+              : 'Recebemos seu relato. A coordenação vai ler.',
       );
     } catch (erro) {
       if (descartarAcesso(erro)) return;
@@ -366,7 +368,11 @@ function FormularioRelatoFamiliar({
           className={classeFormulario}
           aoEnviar={() => void enviar('publicado')}
         >
-          <h3 className="m-0 font-sans text-item">Falar com a equipe</h3>
+          <h3 className="m-0 font-sans text-item">Pedir retorno</h3>
+          <p className="m-0 text-corpo text-sistema-texto-secundario">
+            A equipe do caso recebe sua mensagem. Você verá a resposta no Diário, junto do seu
+            pedido.
+          </p>
           <fieldset disabled={enviando !== null} className={classeCampos}>
             <AreaTexto
               id={idDescricao}
@@ -406,9 +412,10 @@ function FormularioRelatoFamiliar({
   return (
     <div ref={envelope}>
       <Formulario noValidate className={classeFormulario} aoEnviar={() => void enviar('publicado')}>
-        <h3 className="m-0 font-sans text-item">Registrar no diário</h3>
+        <h3 className="m-0 font-sans text-item">Contar como foi o dia</h3>
         <p className="m-0 max-w-texto text-corpo text-sistema-texto-secundario">
-          Conte o que aconteceu e o que você gostaria de levar à coordenação.
+          A equipe do caso pode ler seu relato. Para pedir uma resposta, marque a opção de retorno
+          abaixo.
         </p>
         <fieldset disabled={enviando !== null} className={classeCampos}>
           <legend className={classeLegenda}>O que aconteceu</legend>
@@ -462,7 +469,7 @@ function FormularioRelatoFamiliar({
           />
         </fieldset>
         {/* biome-ignore lint/a11y/useSemanticElements: `role="status"` em `<p>` é o gancho que as provas já usam. */}
-        <p role="status" aria-live="polite">
+        <p className="m-0" role="status" aria-live="polite">
           {aviso}
         </p>
         <div className={classeAcoes}>
@@ -498,6 +505,7 @@ function FormularioRelatoFamiliar({
  * à mão num contêiner com ref, a direção que produziu os `NotFoundError` da migração. */
 function FormularioEvolucao({
   responde,
+  aoCancelar,
   obterAreas,
   montarEntradaPorAudio,
   gravar,
@@ -506,6 +514,7 @@ function FormularioEvolucao({
   descartarAcesso,
 }: {
   responde?: RegistroDiario;
+  aoCancelar?: () => void;
   obterAreas: () => readonly string[];
   montarEntradaPorAudio?: EntradaPorAudio;
   gravar: Gravar;
@@ -535,12 +544,30 @@ function FormularioEvolucao({
   );
   const idAtencao = `${idBase}-atencao`;
 
+  function respostaEditada() {
+    const no = envelope.current;
+    if (no?.querySelector<HTMLInputElement>(`[id="${idAtencao}"]`)?.checked) return true;
+    return CAMPOS_SINTESE.some((campo) => {
+      const atual = controleSintese(no, idBase, campo)?.value ?? '';
+      if (campo === 'data') return atual !== hoje;
+      if (campo === 'area') return atual !== (areas[0] ?? '');
+      return atual.trim() !== '';
+    });
+  }
+
+  async function cancelarResposta() {
+    if (respostaEditada() && !(await confirmarDescarte('as alterações da resposta'))) return;
+    if (!envelope.current) return;
+    onAlterar(false);
+    aoCancelar?.();
+  }
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: `onAlterar` é callback fixo desta montagem; `idAudiencia` é derivado de `idBase`, estável.
   useEffect(() => {
     const no = envelope.current;
     if (!no) return;
     const aoEditar = () => {
-      onAlterar(true);
+      onAlterar(!responde || respostaEditada());
       definirAviso('');
     };
     const aoTrocarAudiencia = (evento: Event) => {
@@ -554,9 +581,11 @@ function FormularioEvolucao({
       destinatariosRef.current.textContent = `Ao publicar, este registro ficará visível para: ${rotuloAudiencia[alvo.value as AudienciaDiario]}.`;
     };
     no.addEventListener('input', aoEditar);
+    if (responde) no.addEventListener('change', aoEditar);
     no.addEventListener('change', aoTrocarAudiencia);
     return () => {
       no.removeEventListener('input', aoEditar);
+      no.removeEventListener('change', aoEditar);
       no.removeEventListener('change', aoTrocarAudiencia);
     };
   }, []);
@@ -627,7 +656,9 @@ function FormularioEvolucao({
       aoConcluir(
         estado === 'rascunho'
           ? 'Rascunho salvo.'
-          : 'Evolução publicada para a audiência escolhida.',
+          : responde
+            ? 'Resposta publicada para a equipe e para quem escreveu o relato.'
+            : 'Evolução publicada para a audiência escolhida.',
       );
     } catch (erro) {
       if (descartarAcesso(erro)) return;
@@ -675,50 +706,64 @@ function FormularioEvolucao({
             }
           }}
         >
+          {responde ? (
+            <p className="m-0 text-corpo">
+              A equipe e quem escreveu o relato de {dataLegivel(responde.criado_em)} verão sua
+              resposta.
+            </p>
+          ) : null}
           <CamposSintese areas={areas} prefixo={idBase} iniciais={{ data: hoje }} erros={erros} />
           {montarEntradaPorAudio ? (
             <AudioOuAtalho montar={montarEntradaPorAudio} onTexto={aoReceberDitado} />
           ) : null}
-          <SelecaoAprimorada
-            id={idAudiencia}
-            rotulo="Quem verá este registro"
-            dicaContextual="audienciaDiario"
-            disabled={audienciaForcada}
-            defaultValue={audienciaInicial}
-          >
-            <option value="equipe">{rotuloAudiencia.equipe}</option>
-            <option value="equipe_e_familia">{rotuloAudiencia.equipe_e_familia}</option>
-          </SelecaoAprimorada>
-          {/* FR-013: o retorno precisa alcançar quem escreveu o relato, e o banco recusa outra coisa. */}
-          {audienciaForcada ? (
-            <p>
-              O retorno a um relato da família é sempre visto por quem o escreveu, além da equipe.
+          {audienciaForcada ? null : (
+            <SelecaoAprimorada
+              id={idAudiencia}
+              rotulo="Quem verá este registro"
+              dicaContextual="audienciaDiario"
+              defaultValue={audienciaInicial}
+            >
+              <option value="equipe">{rotuloAudiencia.equipe}</option>
+              <option value="equipe_e_familia">{rotuloAudiencia.equipe_e_familia}</option>
+            </SelecaoAprimorada>
+          )}
+          {audienciaForcada ? null : (
+            // biome-ignore lint/a11y/useSemanticElements: gancho das provas de audiência.
+            <p className="m-0 text-corpo" role="status" ref={destinatariosRef}>
+              {`Ao publicar, este registro ficará visível para: ${rotuloAudiencia[audienciaInicial]}.`}
             </p>
-          ) : null}
-          {/* biome-ignore lint/a11y/useSemanticElements: `role="status"` em `<p>` é o gancho que as provas já usam. */}
-          <p role="status" ref={destinatariosRef}>
-            {`Ao publicar, este registro ficará visível para: ${rotuloAudiencia[audienciaInicial]}.`}
-          </p>
+          )}
           <div className="flex flex-wrap items-center">
             <CaixaDeMarcacao id={idAtencao} rotulo="Indicar necessidade de atenção" />
             <DicaContextual dica="indicarAtencao" rotulo="Indicar necessidade de atenção" />
           </div>
         </fieldset>
         {/* biome-ignore lint/a11y/useSemanticElements: idem. */}
-        <p role="status" aria-live="polite">
+        <p className="m-0" role="status" aria-live="polite">
           {aviso}
         </p>
         <div className={classeAcoes}>
-          <Botao
-            className="m-0"
-            peso="discreto"
-            disabled={enviando !== null}
-            aria-busy={enviando === 'rascunho' || undefined}
-            aoAtivar={() => void enviar('rascunho')}
-          >
-            Salvar rascunho
-            {enviando === 'rascunho' ? <Indicador /> : null}
-          </Botao>
+          {responde ? (
+            <Botao
+              className="m-0"
+              peso="discreto"
+              disabled={enviando !== null}
+              aoAtivar={() => void cancelarResposta()}
+            >
+              Cancelar
+            </Botao>
+          ) : (
+            <Botao
+              className="m-0"
+              peso="discreto"
+              disabled={enviando !== null}
+              aria-busy={enviando === 'rascunho' || undefined}
+              aoAtivar={() => void enviar('rascunho')}
+            >
+              Salvar rascunho
+              {enviando === 'rascunho' ? <Indicador /> : null}
+            </Botao>
+          )}
           <Botao
             className="m-0"
             peso="principal"
@@ -726,7 +771,7 @@ function FormularioEvolucao({
             disabled={enviando !== null}
             aria-busy={enviando === 'publicado' || undefined}
           >
-            Publicar
+            {responde ? 'Publicar resposta' : 'Publicar'}
             {enviando === 'publicado' ? <Indicador /> : null}
           </Botao>
         </div>
@@ -937,6 +982,21 @@ function ConversaoDoRegistro({ registro, compor, aoAlterar, aoConcluir }: PropsC
   );
 }
 
+function aguardaRetorno(registro: RegistroDiario, respostas: number) {
+  return (
+    registro.tipo === 'relato_familiar' &&
+    registro.estado !== 'rascunho' &&
+    registro.retorno_solicitado &&
+    respostas === 0
+  );
+}
+
+function focarRegistro(id: string) {
+  const artigo = document.getElementById(`diario-registro-${id}`);
+  artigo?.focus({ preventScroll: true });
+  artigo?.scrollIntoView?.({ block: 'center' });
+}
+
 function RegistroArtigo({
   registro,
   respostas,
@@ -971,19 +1031,21 @@ function RegistroArtigo({
   const conteudoEvolucao = registro.conteudo as ConteudoEvolucaoDiario;
   const contato = conteudoEvolucao.contatoCoordenacao;
   const ehProprio = registro.autor_usuario_id === usuarioId;
+  const dia = diaDoRegistro(registro);
 
   function aoConcluirLocal(aviso: string) {
     definirInlineAberto(null);
     onConcluirInline(aviso);
+    if (inlineAberto === 'responder') focarRegistro(registro.diario_registro_id);
   }
 
   return (
-    <li className="border-b border-sistema-divisor last:border-0">
+    <li className="min-w-0">
       <article
         id={`diario-registro-${registro.diario_registro_id}`}
-        className="grid min-w-0 gap-sistema-3 border-0 py-sistema-4 data-[destaque]:-mx-sistema-2 data-[destaque]:rounded-superficie data-[destaque]:bg-sistema-hoje data-[destaque]:px-sistema-2 focus:outline-none focus-visible:outline-2 focus-visible:outline-sistema-foco"
+        className="grid min-w-0 gap-sistema-3 rounded-superficie border border-sistema-divisor bg-sistema-superficie p-sistema-4 lateral:p-sistema-5 data-[destaque]:bg-sistema-hoje focus:outline-none focus-visible:outline-2 focus-visible:outline-sistema-foco"
         data-destaque={destaque || undefined}
-        tabIndex={destaque ? -1 : undefined}
+        tabIndex={-1}
         aria-label={
           destaque
             ? registro.tipo === 'relato_familiar'
@@ -992,62 +1054,117 @@ function RegistroArtigo({
             : undefined
         }
       >
-        <h3 className="m-0 font-sans text-item">
-          {contato
-            ? modeloContatoCoordenacao
-            : registro.tipo === 'relato_familiar'
-              ? 'Relato da família'
-              : 'Evolução profissional'}
-        </h3>
-        <div className="flex min-w-0 flex-wrap items-center gap-sistema-2">
-          <MarcaEstado tom={registro.estado === 'rascunho' ? 'suave' : 'padrao'}>
-            {rotuloEstado[registro.estado]}
-          </MarcaEstado>
-          <Procedencia
-            partes={[dataLegivel(registro.criado_em), rotuloAudiencia[registro.audiencia]]}
-          />
-        </div>
+        <header className="grid min-w-0 gap-sistema-2 border-b border-sistema-divisor pb-sistema-3">
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-sistema-2">
+            <h3 className="m-0 font-sans text-item">
+              {contato
+                ? modeloContatoCoordenacao
+                : registro.tipo === 'relato_familiar'
+                  ? ehFamilia && ehProprio
+                    ? 'Seu relato'
+                    : 'Relato da família'
+                  : registro.responde_registro_id
+                    ? 'Resposta da equipe'
+                    : 'Evolução profissional'}
+            </h3>
+
+            <MarcaEstado tom={registro.estado === 'rascunho' ? 'suave' : 'padrao'}>
+              {rotuloEstado[registro.estado]}
+            </MarcaEstado>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-sistema-3 gap-y-sistema-1 text-meta text-sistema-texto-secundario">
+            <strong className="text-sistema-acao">
+              {registro.tipo === 'relato_familiar'
+                ? 'Aconteceu em'
+                : contato
+                  ? 'Contato em'
+                  : registro.responde_registro_id
+                    ? 'Resposta em'
+                    : 'Data do atendimento'}{' '}
+              <time dateTime={dia}>{diaCivil(dia)}</time>
+            </strong>
+            {registro.tipo === 'evolucao_profissional' && !contato ? (
+              <span>{rotuloExibicao(conteudoEvolucao.area)}</span>
+            ) : null}
+            <span>
+              Registrado em{' '}
+              <time dateTime={registro.criado_em}>{dataLegivel(registro.criado_em)}</time>
+            </span>
+            {ehProprio ? <span>Por você</span> : null}
+            <span>
+              {registro.estado === 'rascunho' ? 'Ao publicar' : 'Visível para'}:{' '}
+              {registro.responde_registro_id
+                ? 'Equipe e autor do relato'
+                : rotuloAudiencia[registro.audiencia]}
+            </span>
+          </div>
+          {registro.atencao ? (
+            <p className="m-0 rounded-superficie bg-sistema-hoje px-sistema-3 py-sistema-2 text-controle">
+              Atenção sinalizada por quem registrou.
+            </p>
+          ) : null}
+        </header>
+        {!ehFamilia && registro.tipo === 'relato_familiar' && registro.estado !== 'rascunho' ? (
+          <div className="flex flex-wrap items-center gap-sistema-2">
+            <MarcaEstado tom={aguardaRetorno(registro, respostas) ? 'padrao' : 'suave'}>
+              {respostas
+                ? 'Retorno publicado'
+                : registro.retorno_solicitado
+                  ? 'Aguardando retorno'
+                  : 'Sem pedido de retorno'}
+            </MarcaEstado>
+            {inlineAberto !== 'responder' ? (
+              <Botao
+                className="m-0"
+                peso={aguardaRetorno(registro, respostas) ? 'principal' : 'discreto'}
+                aoAtivar={() => definirInlineAberto('responder')}
+              >
+                Responder
+              </Botao>
+            ) : null}
+          </div>
+        ) : null}
         {registro.origem_conteudo === 'audio_transcrito' ? (
-          <p>Texto obtido de transcrição de áudio e revisado pelo autor.</p>
+          <p className="m-0 text-meta text-sistema-texto-secundario">
+            Texto obtido de transcrição de áudio e revisado pelo autor.
+          </p>
         ) : null}
         {registro.tipo === 'relato_familiar' ? (
           <>
-            <Trecho titulo="O que aconteceu" texto={conteudoRelato.descricao} />
+            <Trecho
+              titulo="O que aconteceu"
+              texto={conteudoRelato.descricao ?? 'Descrição não informada'}
+            />
             {conteudoRelato.contexto ? (
               <Trecho titulo="O que ajudou" texto={conteudoRelato.contexto} />
             ) : null}
             {conteudoRelato.acaoTomada ? (
               <Trecho titulo="Ação tomada" texto={conteudoRelato.acaoTomada} />
             ) : null}
-            <CamposCurtos
-              itens={[
-                ['Aconteceu em', diaCivil(conteudoRelato.dataAcontecimento)],
-                ['Categoria', conteudoRelato.categoria],
-              ]}
-            />
+            <CamposCurtos itens={[['Categoria', conteudoRelato.categoria]]} />
           </>
         ) : (
           <>
             {conteudoEvolucao.atividade ? (
               <Trecho
-                titulo={contato ? 'Resumo' : 'Atividade'}
+                titulo={contato ? 'O que foi conversado?' : 'Qual atividade foi realizada?'}
                 texto={conteudoEvolucao.atividade}
               />
             ) : null}
             {conteudoEvolucao.observacoesCompartilhaveis ? (
               <Trecho
-                titulo="Observações compartilháveis"
+                titulo="Quais observações podem ser compartilhadas?"
                 texto={conteudoEvolucao.observacoesCompartilhaveis}
               />
             ) : null}
             {conteudoEvolucao.progresso ? (
-              <Trecho titulo="Progresso" texto={conteudoEvolucao.progresso} />
+              <Trecho titulo="Que progresso foi observado?" texto={conteudoEvolucao.progresso} />
             ) : null}
             {conteudoEvolucao.orientacao ? (
-              <Trecho titulo="Orientação" texto={conteudoEvolucao.orientacao} />
+              <Trecho titulo="Qual foi a orientação?" texto={conteudoEvolucao.orientacao} />
             ) : null}
             {conteudoEvolucao.proximoPasso ? (
-              <Trecho titulo="Próximo passo" texto={conteudoEvolucao.proximoPasso} />
+              <Trecho titulo="Qual é o próximo passo?" texto={conteudoEvolucao.proximoPasso} />
             ) : null}
             {contato ? (
               <CamposCurtos
@@ -1068,9 +1185,14 @@ function RegistroArtigo({
             ) : (
               <CamposCurtos
                 itens={[
-                  ['Área', conteudoEvolucao.area],
-                  ['Data do atendimento', diaCivil(conteudoEvolucao.data)],
-                  ['Objetivo relacionado', conteudoEvolucao.objetivoRelacionado],
+                  [
+                    'Objetivo relacionado',
+                    conteudoEvolucao.objetivoRelacionado
+                      ? rotuloExibicao(
+                          tituloObjetivoDiario(conteudoEvolucao.objetivoRelacionado) ?? '',
+                        )
+                      : undefined,
+                  ],
                 ]}
               />
             )}
@@ -1079,14 +1201,17 @@ function RegistroArtigo({
         {registro.justificativa ? (
           <Trecho titulo="Motivo da retificação" texto={registro.justificativa} />
         ) : null}
-        {registro.atencao ? (
-          <Procedencia partes={['Atenção sinalizada por quem registrou.']} />
+        {registro.tarefa_id ? (
+          <p className="m-0 text-meta text-sistema-texto-secundario">
+            Convertido em tarefa da equipe.
+          </p>
         ) : null}
-        {registro.tarefa_id ? <Procedencia partes={['Convertido em tarefa da equipe.']} /> : null}
         {ehProprio ? (
           <>
             {/* biome-ignore lint/a11y/useSemanticElements: `role="status"` em `<p>` é o gancho que as provas já usam. */}
-            <p role="status">{situacaoDoRemetente(registro, respostas)}</p>
+            <p className="m-0 text-meta text-sistema-texto-secundario" role="status">
+              {situacaoDoRemetente(registro, respostas)}
+            </p>
             {ehFamilia && registro.tipo === 'relato_familiar' && registro.estado === 'rascunho' ? (
               <Botao
                 className="m-0 justify-self-start"
@@ -1123,26 +1248,23 @@ function RegistroArtigo({
               )
             ) : null}
           </>
-        ) : !ehFamilia && registro.tipo === 'relato_familiar' && registro.estado !== 'rascunho' ? (
-          inlineAberto === 'responder' ? (
-            <FormularioEvolucao
-              responde={registro}
-              obterAreas={obterAreas}
-              montarEntradaPorAudio={montarEntradaPorAudio}
-              gravar={gravar}
-              aoConcluir={aoConcluirLocal}
-              onAlterar={onAlterar}
-              descartarAcesso={descartarAcesso}
-            />
-          ) : (
-            <Botao
-              className="m-0 justify-self-start"
-              peso="discreto"
-              aoAtivar={() => definirInlineAberto('responder')}
-            >
-              Responder
-            </Botao>
-          )
+        ) : inlineAberto === 'responder' &&
+          !ehFamilia &&
+          registro.tipo === 'relato_familiar' &&
+          registro.estado !== 'rascunho' ? (
+          <FormularioEvolucao
+            responde={registro}
+            aoCancelar={() => {
+              definirInlineAberto(null);
+              focarRegistro(registro.diario_registro_id);
+            }}
+            obterAreas={obterAreas}
+            montarEntradaPorAudio={montarEntradaPorAudio}
+            gravar={gravar}
+            aoConcluir={aoConcluirLocal}
+            onAlterar={onAlterar}
+            descartarAcesso={descartarAcesso}
+          />
         ) : null}
         {contato ? null : conversao}
       </article>
@@ -1150,8 +1272,8 @@ function RegistroArtigo({
   );
 }
 
-const FormularioContato = lazy(async () => ({
-  default: (await import('./contato-coordenacao.js')).FormularioContato,
+const DialogoContatoCoordenacao = lazy(async () => ({
+  default: (await import('./contato-coordenacao.js')).DialogoContatoCoordenacao,
 }));
 
 type EditorFamiliar =
@@ -1177,10 +1299,15 @@ export function TelaDiario({
   focarEvolucao = false,
   solicitarRetorno = false,
   areasProntas,
-  destacarRegistro,
+  destacarRegistro: destaqueInicial,
   contato,
+  registrarRevalidacao,
 }: {
   contato?: PortasContato;
+  registrarRevalidacao?: (
+    revalidar: (sinal: AbortSignal) => Promise<void>,
+    destacar: (item: string | undefined) => void,
+  ) => () => void;
   /** Entrada aberta a partir de Mensagens da equipe; recebe foco quando estiver na lista. */
   destacarRegistro?: string;
   pacienteId: string;
@@ -1201,12 +1328,13 @@ export function TelaDiario({
   areasProntas?: Promise<void>;
 }) {
   const [contatoAberto, abrirContato] = useState(false);
+  const [porOcorrencia, ordenarPorOcorrencia] = useState(false);
   const guardados = ehFamilia ? undefined : retidos;
   const ativaRef = useRef(true);
   const geracaoRef = useRef(0);
   const salvosDuranteConsultaRef = useRef<Map<string, RegistroDiario> | undefined>(undefined);
   const pendenteEditorRef = useRef(false);
-  const pendenciasConversaoRef = useRef(new Set<string>());
+  const pendenciasInlineRef = useRef(new Set<string>());
   const pendenteTopoFamiliarRef = useRef(false);
   const salvandoTopoFamiliarRef = useRef(false);
   const envelopeEditorRef = useRef<HTMLDivElement>(null);
@@ -1226,6 +1354,7 @@ export function TelaDiario({
   const [registros, definirRegistros] = useState<readonly RegistroDiario[]>(guardados ?? []);
   // O guardado está à vista e a primeira releitura ainda não voltou.
   const [relendo, definirRelendo] = useState(guardados !== undefined);
+  const [leituraConfirmada, confirmarLeitura] = useState(false);
   const [mensagemTopo, definirMensagemTopo] = useState<string | undefined>(undefined);
   const [chaveEditor, definirChaveEditor] = useState(0);
   const [editorFamiliar, definirEditorFamiliar] = useState<EditorFamiliar>({ tipo: 'novo' });
@@ -1257,16 +1386,19 @@ export function TelaDiario({
       envelopeEditorRef.current?.querySelector<HTMLElement>('input, textarea')?.focus();
   }, [ehFamilia, estadoLeituras, relendo, areasCarregadas]);
 
+  const [destacarRegistro, definirDestaque] = useState(destaqueInicial);
+  const destaqueId = registros.find(
+    (r) =>
+      destacarRegistro &&
+      (r.diario_registro_id === destacarRegistro || r.registro_id === destacarRegistro),
+  )?.diario_registro_id;
   const destaquePendente = useRef(destacarRegistro);
   useLayoutEffect(() => {
     const alvo = destaquePendente.current;
-    if (!alvo || estadoLeituras !== 'pronto') return;
+    if (!alvo || alvo !== destacarRegistro || estadoLeituras !== 'pronto' || relendo) return;
     destaquePendente.current = undefined;
-    const no = document.getElementById(`diario-registro-${alvo}`);
-    if (!no) return;
-    no.focus({ preventScroll: true });
-    no.scrollIntoView?.({ block: 'center' });
-  }, [estadoLeituras]);
+    if (destaqueId) focarRegistro(destaqueId);
+  }, [estadoLeituras, destaqueId, relendo, destacarRegistro]);
 
   useEffect(() => {
     if (ehFamilia || !audio) return;
@@ -1286,7 +1418,7 @@ export function TelaDiario({
 
   function registrarPendencia(valor: boolean) {
     pendenteEditorRef.current = valor;
-    alteracaoPendente(valor || pendenciasConversaoRef.current.size > 0);
+    alteracaoPendente(valor || pendenciasInlineRef.current.size > 0);
   }
 
   function descartarAcesso(erro: unknown): boolean {
@@ -1353,8 +1485,9 @@ export function TelaDiario({
     no?.focus();
   }, [editorFamiliar]);
 
-  const consultar = async () => {
+  const consultar = async (sinal?: AbortSignal) => {
     const geracao = ++geracaoRef.current;
+    confirmarLeitura(false);
     const salvos = new Map<string, RegistroDiario>();
     salvosDuranteConsultaRef.current = salvos;
     if (ehFamilia || !jaCarregouRef.current) {
@@ -1362,8 +1495,10 @@ export function TelaDiario({
       definirAvisoLeituras('Carregando o diário…');
     }
     try {
-      const recebidos = await servico.consultar(pacienteId);
-      if (!ativaRef.current || geracao !== geracaoRef.current) return;
+      const recebidos = sinal
+        ? await servico.consultar(pacienteId, sinal)
+        : await servico.consultar(pacienteId);
+      if (sinal?.aborted || !ativaRef.current || geracao !== geracaoRef.current) return;
       salvosDuranteConsultaRef.current = undefined;
       jaCarregouRef.current = true;
       flushSync(() => {
@@ -1371,11 +1506,13 @@ export function TelaDiario({
           ...salvos.values(),
           ...recebidos.filter((r) => !salvos.has(r.diario_registro_id)),
         ]);
+        confirmarLeitura(true);
         definirEstadoLeituras('pronto');
         definirAvisoLeituras('');
         definirRelendo(false);
       });
     } catch (erro) {
+      if (sinal) throw erro;
       if (!ativaRef.current || geracao !== geracaoRef.current || descartarAcesso(erro)) return;
       salvosDuranteConsultaRef.current = undefined;
       flushSync(() => {
@@ -1387,6 +1524,20 @@ export function TelaDiario({
     }
   };
 
+  const consultarNaRetomada = useRef(consultar);
+  consultarNaRetomada.current = consultar;
+  useLayoutEffect(
+    () =>
+      registrarRevalidacao?.(
+        (sinal) => consultarNaRetomada.current(sinal),
+        (item) => {
+          destaquePendente.current = item;
+          definirDestaque(item);
+        },
+      ),
+    [registrarRevalidacao],
+  );
+
   const aoMudarVisibilidadeRef = useRef<() => void>(() => {});
   aoMudarVisibilidadeRef.current = () => {
     if (document.visibilityState === 'hidden') {
@@ -1397,7 +1548,7 @@ export function TelaDiario({
         definirEstadoLeituras('carregando');
         definirAvisoLeituras('');
       });
-    } else {
+    } else if (!registrarRevalidacao || !document.documentElement.hasAttribute('data-retomada')) {
       void consultar();
     }
   };
@@ -1423,10 +1574,10 @@ export function TelaDiario({
     };
   }, []);
 
-  function registrarPendenciaDaConversao(id: string, valor: boolean) {
-    if (valor) pendenciasConversaoRef.current.add(id);
-    else pendenciasConversaoRef.current.delete(id);
-    alteracaoPendente(pendenteEditorRef.current || pendenciasConversaoRef.current.size > 0);
+  function registrarPendenciaInline(id: string, valor: boolean) {
+    if (valor) pendenciasInlineRef.current.add(id);
+    else pendenciasInlineRef.current.delete(id);
+    alteracaoPendente(pendenteEditorRef.current || pendenciasInlineRef.current.size > 0);
   }
 
   if (descartado) return null;
@@ -1444,21 +1595,53 @@ export function TelaDiario({
     return <p role="status">{mensagemFalha(erroInicial)}</p>;
   }
 
+  // Agrupe somente respostas e relatos que a consulta deste caso já autorizou.
+  const relatos = new Set(
+    registros.filter((r) => r.tipo === 'relato_familiar').map((r) => r.diario_registro_id),
+  );
+  const respostasPorRelato = new Map<string, RegistroDiario[]>();
+  const principais = registros.filter((r) => {
+    const origem = r.responde_registro_id;
+    if (!origem || !relatos.has(origem) || r.estado === 'rascunho') return true;
+    const respostas = respostasPorRelato.get(origem) ?? [];
+    respostas.push(r);
+    respostasPorRelato.set(origem, respostas);
+    return false;
+  });
+  // Cada resposta permanece junto ao relato que a originou.
+  if (porOcorrencia) {
+    principais.sort(
+      (a, b) =>
+        diaDoRegistro(b).localeCompare(diaDoRegistro(a)) ||
+        Date.parse(b.criado_em) - Date.parse(a.criado_em),
+    );
+  }
+  const pendentes = ehFamilia
+    ? []
+    : principais.filter((r) =>
+        aguardaRetorno(r, respostasPorRelato.get(r.diario_registro_id)?.length ?? 0),
+      );
   const carregandoLeituras = estadoLeituras === 'carregando';
   const chaveEditorTexto = `${chaveEditor}:${editorFamiliar.tipo}`;
 
   return (
     <div className="grid min-w-0 gap-sistema-3">
-      <h2 className="m-0 font-sans text-secao">Diário e evolução</h2>
+      <h2 className="m-0 font-sans text-secao">{ehFamilia ? 'Diário' : 'Diário e evolução'}</h2>
       <p className="m-0 max-w-texto text-corpo text-sistema-texto-secundario">
         O diário registra o acompanhamento entre atendimentos. Ele não é canal de emergência e não
         garante resposta imediata.
       </p>
+      {destacarRegistro && !destaqueId && estadoLeituras === 'pronto' && !relendo ? (
+        <p className="m-0 text-corpo">O registro indicado não está disponível nesta lista.</p>
+      ) : null}
       {mensagemTopo ? (
         // biome-ignore lint/a11y/useSemanticElements: idem.
         <p ref={confirmacaoMensagemRef} tabIndex={-1} role="status">
           {mensagemTopo}
         </p>
+      ) : null}
+      {!ehFamilia && leituraConfirmada && estadoLeituras === 'pronto' && !relendo ? (
+        <EvolucoesPeriodo key={pacienteId} registros={registros} abrirRegistro={focarRegistro} />
       ) : null}
       {!ehFamilia && contato ? (
         <div>
@@ -1466,25 +1649,39 @@ export function TelaDiario({
             <Phone size={17} aria-hidden="true" /> Registrar contato
           </Botao>
           {contatoAberto ? (
-            <Dialogo aberto titulo="Contato de coordenação" aoFechar={() => {}} comFechar={false}>
-              <Suspense fallback={<output>Abrindo registro de contato…</output>}>
-                <FormularioContato
-                  pacienteId={pacienteId}
-                  portas={contato}
-                  aoAlterar={(pendente) =>
-                    registrarPendenciaDaConversao('contato-coordenacao', pendente)
-                  }
-                  aoCancelar={() => abrirContato(false)}
-                  aoConcluir={(aviso) => {
-                    definirMensagemTopo(aviso);
-                    abrirContato(false);
-                    void consultar();
-                  }}
-                />
-              </Suspense>
-            </Dialogo>
+            <Suspense fallback={<output>Abrindo registro de contato…</output>}>
+              <DialogoContatoCoordenacao
+                pacienteId={pacienteId}
+                portas={contato}
+                aoAlterar={(pendente) => registrarPendenciaInline('contato-coordenacao', pendente)}
+                aoCancelar={() => abrirContato(false)}
+                aoConcluir={(aviso) => {
+                  definirMensagemTopo(aviso);
+                  abrirContato(false);
+                  if (!dialogosDaSessaoBloqueados()) void consultar();
+                }}
+              />
+            </Suspense>
           ) : null}
         </div>
+      ) : null}
+      {pendentes.length > 0 && !relendo && estadoLeituras === 'pronto' ? (
+        <nav
+          aria-label="Pedidos aguardando retorno"
+          className="grid min-w-0 gap-sistema-2 rounded-superficie bg-sistema-hoje p-sistema-3"
+        >
+          <h3 className="m-0 font-sans text-item">Aguardando retorno ({pendentes.length})</h3>
+          {pendentes.map((pedido) => (
+            <Botao
+              key={pedido.diario_registro_id}
+              className="m-0 justify-self-start"
+              peso="secundario"
+              aoAtivar={() => focarRegistro(pedido.diario_registro_id)}
+            >
+              Ver pedido de {dataLegivel(pedido.criado_em)}
+            </Botao>
+          ))}
+        </nav>
       ) : null}
       <div ref={envelopeEditorRef}>
         {ehFamilia ? (
@@ -1548,47 +1745,63 @@ export function TelaDiario({
             {estadoLeituras === 'pronto' && registros.length === 0 ? (
               <EstadoVazio titulo="Ainda não há registros no diário deste caso." />
             ) : null}
+            {estadoLeituras === 'pronto' && principais.length > 1 ? (
+              <div className="mb-sistema-3 flex min-w-0 flex-wrap items-center justify-between gap-sistema-2">
+                <h3 className="m-0 font-sans text-item">Histórico do diário</h3>
+                <SelecaoAprimorada
+                  id={`ordem-diario-${pacienteId}`}
+                  rotulo="Ordenar o diário por"
+                  classeEnvelope="mb-0 min-w-0 max-w-full"
+                  value={porOcorrencia ? 'ocorrencia' : 'registro'}
+                  onChange={(evento) =>
+                    ordenarPorOcorrencia(evento.currentTarget.value === 'ocorrencia')
+                  }
+                >
+                  <option value="registro">Registro mais recente</option>
+                  <option value="ocorrencia">
+                    {ehFamilia ? 'Quando aconteceu' : 'Data do atendimento ou relato'}
+                  </option>
+                </SelecaoAprimorada>
+              </div>
+            ) : null}
             {estadoLeituras === 'pronto' && registros.length > 0 ? (
               <ul
-                className="m-0 list-none rounded-superficie bg-sistema-superficie px-sistema-4 shadow-cartao lateral:px-sistema-5"
+                className="m-0 grid min-w-0 list-none gap-sistema-3 p-0"
                 aria-label="Registros no diário"
               >
-                {registros.map((registro) => (
-                  <RegistroArtigo
-                    key={registro.diario_registro_id}
-                    registro={registro}
-                    respostas={
-                      registros.filter(
-                        (outro) => outro.responde_registro_id === registro.diario_registro_id,
-                      ).length
-                    }
-                    usuarioId={usuarioId}
-                    ehFamilia={ehFamilia}
-                    gravar={gravar}
-                    obterAreas={obterAreas}
-                    montarEntradaPorAudio={montarEntradaPorAudio}
-                    conversao={
-                      !ehFamilia && registro.estado !== 'rascunho' && converterEmTarefa ? (
-                        <ConversaoDoRegistro
-                          registro={registro}
-                          compor={converterEmTarefa}
-                          aoAlterar={(valor) =>
-                            registrarPendenciaDaConversao(registro.diario_registro_id, valor)
-                          }
-                          aoConcluir={() => void consultar()}
-                        />
-                      ) : null
-                    }
-                    onTrocarEditorFamiliar={(tipo, reg) => void trocarEditorFamiliar(tipo, reg)}
-                    onAlterar={registrarPendencia}
-                    onConcluirInline={(aviso) => {
-                      definirMensagemTopo(aviso);
-                      if (!ehFamilia) definirChaveEditor((n) => n + 1);
-                    }}
-                    descartarAcesso={descartarAcesso}
-                    destaque={registro.diario_registro_id === destacarRegistro}
-                  />
-                ))}
+                {principais
+                  .flatMap((r) => [r, ...(respostasPorRelato.get(r.diario_registro_id) ?? [])])
+                  .map((registro) => (
+                    <RegistroArtigo
+                      key={registro.diario_registro_id}
+                      registro={registro}
+                      respostas={respostasPorRelato.get(registro.diario_registro_id)?.length ?? 0}
+                      usuarioId={usuarioId}
+                      ehFamilia={ehFamilia}
+                      gravar={gravar}
+                      obterAreas={obterAreas}
+                      montarEntradaPorAudio={montarEntradaPorAudio}
+                      conversao={
+                        !ehFamilia && registro.estado !== 'rascunho' && converterEmTarefa ? (
+                          <ConversaoDoRegistro
+                            registro={registro}
+                            compor={converterEmTarefa}
+                            aoAlterar={(valor) =>
+                              registrarPendenciaInline(registro.diario_registro_id, valor)
+                            }
+                            aoConcluir={() => void consultar()}
+                          />
+                        ) : null
+                      }
+                      onTrocarEditorFamiliar={(tipo, reg) => void trocarEditorFamiliar(tipo, reg)}
+                      onAlterar={(valor) =>
+                        registrarPendenciaInline(`edicao-${registro.diario_registro_id}`, valor)
+                      }
+                      onConcluirInline={definirMensagemTopo}
+                      descartarAcesso={descartarAcesso}
+                      destaque={registro.diario_registro_id === destaqueId}
+                    />
+                  ))}
               </ul>
             ) : null}
           </>

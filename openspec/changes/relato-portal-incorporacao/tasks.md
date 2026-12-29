@@ -10,3 +10,8 @@
 - [x] 1.6 Provas: Vitest (incorporação pura, AES-GCM do original, guardas HTTP, composição da Anamnese, tela) e SQL `relato_portal_incorporacao_producao.sql`.
 - [x] 1.6.1 Ressalvas da revisão independente do #370 (Administradora, 403, teto, recusas, reversão ensaiada, testes).
 - [ ] 1.7 Confirmação: CI remota verde no SHA final; revisão independente em Opus (a coordenação despacha).
+
+## 2. Relato orientado (item 146)
+
+- [x] 2.1 Ler e incorporar explicitamente os enunciados e rótulos selecionados do original versionado e a observação, preservando a proveniência, com regressões focais.
+- [x] 2.2 Executar a prova conectada com CM titular, Administradora ativa e negativas, incluindo ausência de leitura pela família. Obter revisão independente antes da ativação.

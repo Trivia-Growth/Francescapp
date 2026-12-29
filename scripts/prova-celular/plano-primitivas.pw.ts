@@ -163,7 +163,7 @@ test('Plano mantém o objetivo completo e envia a data e o estado exibidos ao re
   const caminho = `${plano}/${objetivo.objetivo_id}`;
   await page.route(`**${caminho}`, async (rota) => {
     await resposta;
-    return rota.fulfill({ json: envelope({ ...objetivo, versao: 2 }) });
+    return rota.fulfill({ json: envelope({ ...objetivo, visibilidade: 'interna', versao: 2 }) });
   });
   const pedido = page.waitForRequest(
     (req) => req.method() === 'PATCH' && new URL(req.url()).pathname === caminho,
@@ -173,7 +173,7 @@ test('Plano mantém o objetivo completo e envia a data e o estado exibidos ao re
     expect((await pedido).postDataJSON()).toMatchObject({
       versao_esperada: 1,
       motivo: 'Revisão fictícia',
-      visibilidade: 'publica',
+      visibilidade: 'interna',
       objetivo: { dataRevisao: '2026-12-07', estado: 'atingido' },
     });
     const salvar = formulario.getByRole('button', { name: 'Salvar revisão' });
@@ -228,5 +228,8 @@ test('Plano põe as ações na mesma linha e formata a revisão no histórico', 
     expect(b.x).toBeGreaterThanOrEqual(a.x + a.width);
   }
   await historico.click();
-  await expect(cartao.getByText('Data de revisão: 28/11/2026', { exact: true })).toBeVisible();
+  await cartao.locator('summary').filter({ hasText: 'Ver objetivo na versão 1' }).click();
+  await expect(cartao.locator('.historico-meta time[datetime="2026-11-28"]')).toHaveText(
+    '28/11/2026',
+  );
 });

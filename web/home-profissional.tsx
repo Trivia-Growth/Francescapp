@@ -1,3 +1,4 @@
+import { DataDoDia } from './data-do-dia.js';
 import { DicaContextual } from './componentes/ui/dica-contextual.js';
 import {
   ArrowRight,
@@ -388,6 +389,7 @@ export type PropsHomeProfissional = {
   resumoCarteira?: PropsResumoCarteira;
   /** J4a: "Meus casos" do Case Manager, montado pela casca. */
   meusCasos?: ReactNode;
+  caseManager?: boolean;
   minhasTarefas?: ReactNode;
   /** Na abertura da casca, resumo e avisos têm prioridade sobre os recortes. */
   liberarRecortes?: boolean;
@@ -407,6 +409,7 @@ export function TelaHomeProfissional({
   agenda,
   resumoCarteira,
   meusCasos,
+  caseManager = false,
   minhasTarefas,
   liberarRecortes = true,
   lembretesDeRevisao,
@@ -487,56 +490,62 @@ export function TelaHomeProfissional({
               'Que bom ver você!'
             )}
           </Titulo>
-          <p>Acompanhe os casos e veja o que precisa de atenção.</p>
+          <DataDoDia />
         </div>
       </header>
+      {caseManager ? minhasTarefas : null}
+      {meusCasos}
+      {!caseManager || !meusCasos || aoCadastrar || agenda?.aoAbrir || aoAgendarCompromisso ? (
+        <nav className="francescato-atalhos" aria-label="Atalhos do seu dia">
+          {!caseManager || !meusCasos ? (
+            <a className="francescato-atalho francescato-atalho-principal" href="#carteira">
+              <span className="francescato-icone">
+                <Folder size={25} aria-hidden="true" />
+              </span>
+              <span>
+                <strong>Abrir casos</strong>
+                <small>Casos disponíveis para sua conta</small>
+              </span>
+              <ArrowRight className="francescato-atalho-seta" size={18} aria-hidden="true" />
+            </a>
+          ) : null}
+          {aoCadastrar ? (
+            <Atalho
+              icone={<Plus size={23} aria-hidden="true" />}
+              titulo="Novo caso"
+              descricao="Cadastrar caso"
+              aoAbrir={aoCadastrar}
+            />
+          ) : null}
+          {agenda?.aoAbrir ? (
+            <Atalho
+              icone={<CalendarDays size={23} aria-hidden="true" />}
+              titulo="Abrir agenda"
+              descricao="Consultar compromissos"
+              aoAbrir={agenda.aoAbrir}
+            />
+          ) : null}
+          {aoAgendarCompromisso ? (
+            <Atalho
+              icone={<CalendarDays size={23} aria-hidden="true" />}
+              id="home-atalho-agendar-compromisso"
+              titulo="Verificar disponibilidade para agendar"
+              aoAbrir={aoAgendarCompromisso}
+            />
+          ) : null}
+        </nav>
+      ) : null}
+      {caseManager ? null : minhasTarefas}
       {resumoCarteira ? (
         <PainelResumoCarteira leitura={resumoCarteira} nivelTitulo={nivelSecao} />
       ) : null}
-      <nav className="francescato-atalhos" aria-label="Atalhos do seu dia">
-        <a className="francescato-atalho francescato-atalho-principal" href="#carteira">
-          <span className="francescato-icone">
-            <Folder size={25} aria-hidden="true" />
-          </span>
-          <span>
-            <strong>Abrir casos</strong>
-            <small>Casos disponíveis para sua conta</small>
-          </span>
-          <ArrowRight className="francescato-atalho-seta" size={18} aria-hidden="true" />
-        </a>
-        {aoCadastrar ? (
-          <Atalho
-            icone={<Plus size={23} aria-hidden="true" />}
-            titulo="Novo caso"
-            descricao="Cadastrar caso"
-            aoAbrir={aoCadastrar}
-          />
-        ) : null}
-        {agenda?.aoAbrir ? (
-          <Atalho
-            icone={<CalendarDays size={23} aria-hidden="true" />}
-            titulo="Abrir agenda"
-            descricao="Consultar compromissos"
-            aoAbrir={agenda.aoAbrir}
-          />
-        ) : null}
-        {aoAgendarCompromisso ? (
-          <Atalho
-            icone={<CalendarDays size={23} aria-hidden="true" />}
-            id="home-atalho-agendar-compromisso"
-            titulo="Verificar disponibilidade para agendar"
-            aoAbrir={aoAgendarCompromisso}
-          />
-        ) : null}
-      </nav>
-      {meusCasos}
-      {minhasTarefas}
       {lembretesDeRevisao}
       <div className="francescato-home-trabalho" data-tem-agenda={agenda ? '' : undefined}>
         <section className="francescato-painel francescato-home-fila" aria-labelledby="home-fila">
           <header className="francescato-painel-cabecalho">
             <Subtitulo id="home-fila" tabIndex={-1} ref={tituloFila}>
-              <ClipboardCheck size={22} aria-hidden="true" /> Casos que precisam de atenção
+              <ClipboardCheck size={22} aria-hidden="true" />{' '}
+              {caseManager ? 'Pendências abertas' : 'Casos que precisam de atenção'}
             </Subtitulo>
             {aoVerPendencias ? (
               <button type="button" className="francescato-link" onClick={aoVerPendencias}>
@@ -591,7 +600,22 @@ export function TelaHomeProfissional({
             limite={agenda.aoAbrir ? 4 : undefined}
           />
         ) : null}
-        <CasosDaHome leitura={pagina} Titulo={Subtitulo} repetir={() => void carregar('pagina')} />
+        {caseManager && pagina?.status === 'fulfilled' && pagina.value.itens.length ? (
+          <details className="seu-dia-carteira">
+            <summary>Consultar casos da carteira</summary>
+            <CasosDaHome
+              leitura={pagina}
+              Titulo={Subtitulo}
+              repetir={() => void carregar('pagina')}
+            />
+          </details>
+        ) : (
+          <CasosDaHome
+            leitura={pagina}
+            Titulo={Subtitulo}
+            repetir={() => void carregar('pagina')}
+          />
+        )}
       </div>
       {semAcordo.length > 0 ? (
         <section

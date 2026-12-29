@@ -57,7 +57,7 @@ it('mostra a projeção administrativa mesmo sem filtros administrativos e abre 
     within(tabela)
       .getAllByRole('columnheader')
       .map((celula) => celula.textContent),
-  ).toEqual(['Caso', 'Motivo de atenção', 'Responsável', 'Situação']);
+  ).toEqual(['Caso', 'Situação', 'Motivo de atenção', 'Responsável']);
   const linhas = within(tabela).getAllByRole('row').slice(1);
   expect(linhas.map((linha) => within(linha).getAllByRole('cell').length)).toEqual([4, 4]);
   expect(linhas[0]?.textContent).toContain('Revisão atrasada.');
@@ -148,6 +148,18 @@ it('abre Pendências do caso pelo motivo, restaura o foco e mantém os estados s
   expect(document.activeElement).toBe(pessoa);
 });
 
+it('resume o motivo padrão na linha única e mantém a justificativa inteira na leitura', () => {
+  const motivo = 'Nenhum compromisso operacional em atraso.';
+  montar({ casosRicos: [{ ...ANA_RICA, sinal: { estado: 'em_dia', motivos: [motivo] } }] });
+  const tabela = within(screen.getByRole('table'));
+  expect(tabela.getByText('Sem compromissos em atraso')).toBeTruthy();
+  expect(tabela.queryByText(motivo)).toBeNull();
+  expect(tabela.queryByRole('link')).toBeNull();
+  expect(tabela.queryByText('— Dado indisponível')).toBeNull();
+  fireEvent.click(tabela.getByRole('button', { name: 'Ler linha de Aninha Fictícia' }));
+  expect(within(tabela.getByRole('dialog')).getByText(motivo)).toBeTruthy();
+});
+
 it('mostra até três casos de atenção do recorte local e restaura cada atalho de Pendências', async () => {
   const aoAbrirPendencias = vi.fn();
   const { container } = montar({
@@ -213,7 +225,7 @@ it('mantém visível o recorte ativo com o painel recolhido e entrega mudanças 
   revisao.value = 'vencida';
   fireEvent(revisao, new Event('change'));
   expect(props.aoFiltrar).toHaveBeenCalledWith({ pendencia: 'abertas', revisao: 'vencida' });
-  expect(resumo?.textContent).toContain('Revisão vencida');
+  expect(resumo?.textContent).toContain('Revisão do caso vencida');
 });
 
 it('restaura busca, filtro, página e foco com contexto autorizado e anuncia uma linha ausente', () => {
@@ -224,7 +236,7 @@ it('restaura busca, filtro, página e foco com contexto autorizado e anuncia uma
   });
   expect(screen.getByText('Página 2')).toBeTruthy();
   expect(screen.getByRole('searchbox')).toHaveProperty('value', 'aninha');
-  expect(container.querySelector('summary')?.textContent).toContain('Revisão próxima');
+  expect(container.querySelector('summary')?.textContent).toContain('Revisão do caso próxima');
   expect(restaurarFocoCarteira(container, ANA.id)).toBeTruthy();
   expect(document.activeElement).toBe(
     screen.getByRole('button', { name: /Abrir ficha de Aninha/ }),
@@ -419,7 +431,7 @@ it('combina filtros rápidos com os refinamentos e espelha o recorte restaurado'
   atualizar({ filtros: { revisao: 'vencida' } });
   expect(pendencias.getAttribute('aria-pressed')).toBe('false');
   expect(
-    rapidos.getByRole('button', { name: 'Revisão vencida' }).getAttribute('aria-pressed'),
+    rapidos.getByRole('button', { name: 'Revisão do caso vencida' }).getAttribute('aria-pressed'),
   ).toBe('true');
   await usuario.click(todos);
   expect(props.aoFiltrar).toHaveBeenLastCalledWith({});
@@ -568,6 +580,26 @@ it('apresenta os campos ricos projetados, com fonte, datas e ausência conhecida
   });
   const tabela = within(screen.getByRole('table'));
   const [ana, bruno, inconclusiva] = tabela.getAllByRole('row').slice(1);
+  expect(tabela.getAllByRole('columnheader').map((celula) => celula.textContent)).toEqual([
+    'Caso',
+    'Situação',
+    'Motivo de atenção',
+    'Responsável',
+    'Etapa',
+    'Próxima ação',
+    'Último registro',
+  ]);
+  if (!ana) throw new Error('A tabela precisa mostrar o primeiro caso da fixture.');
+  const linhaAna = within(ana);
+  const celulaSituacao = linhaAna.getByText('Ativo', { exact: true }).closest('td');
+  const celulaResponsavel = linhaAna.getByText('Carla Fictícia', { exact: true }).closest('td');
+  expect(celulaSituacao).toBe(ana.children[1]);
+  expect(celulaResponsavel).toBe(ana.children[3]);
+  expect(celulaResponsavel?.textContent).not.toContain('Ativo');
+  const proximaAcao = linhaAna.getByText('04/12/2026', { exact: true }).closest('td');
+  expect(linhaAna.getByText('08/12/2026', { exact: true }).closest('td')).toBe(proximaAcao);
+  expect(proximaAcao?.textContent).toContain('Revisão do objetivo');
+  expect(proximaAcao?.querySelector('strong')).toBeNull();
   expect(ana?.textContent).toContain('CASO-0001');
   expect(ana?.textContent).toContain('Carla Fictícia');
   expect(ana?.textContent).toContain('Coordenação');
@@ -575,9 +607,13 @@ it('apresenta os campos ricos projetados, com fonte, datas e ausência conhecida
   expect(ana?.textContent).toContain('Turno01/12/2026');
   expect(ana?.textContent).toContain('08/12/2026');
   expect(bruno?.textContent).toContain('Sem ação prevista');
-  expect(bruno?.textContent).toContain('Sem revisão marcada');
+  expect(bruno?.textContent).toContain('Revisão do objetivoSem data prevista');
   expect(bruno?.textContent).toContain('Sem etapa definida');
-  expect(bruno?.textContent).toContain('Último registroIndisponível');
+  expect(bruno?.textContent).toContain('Último registro—Indisponível');
+  expect(tabela.getByText('— Dado indisponível')).toBeTruthy();
+  expect(
+    tabela.getByText('O último registro considera Diário, turnos e compromissos.'),
+  ).toBeTruthy();
   expect(inconclusiva?.textContent).toContain('Próxima açãoNão foi possível confirmar');
   expect(inconclusiva?.textContent).toContain('Planejamento');
   expect(inconclusiva?.textContent).not.toContain('Sem ação prevista');

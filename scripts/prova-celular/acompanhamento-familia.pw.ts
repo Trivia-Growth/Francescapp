@@ -169,7 +169,7 @@ for (const { width, height, modo } of larguras) {
       }
       const atalhos = page.getByRole('navigation', { name: 'Ações do acompanhamento' });
       const agenda = atalhos.getByRole('link', { name: 'Agenda', exact: true });
-      const falar = atalhos.getByRole('link', { name: 'Falar com a equipe' });
+      const falar = atalhos.getByRole('link', { name: 'Pedir retorno' });
       if (pasta) {
         const comunicacao = await falar.boundingBox();
         expect(comunicacao?.height).toBeGreaterThanOrEqual(44);
@@ -198,7 +198,7 @@ for (const { width, height, modo } of larguras) {
       await expect(page.getByText(retornoTexto)).toBeVisible();
       // O destino localiza a entrada no histórico do Diário e leva o foco até ela.
       await page.getByRole('link', { name: 'Ler o retorno no Diário' }).click();
-      await expect(page.getByRole('heading', { name: 'Diário e evolução' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Diário', exact: true })).toBeVisible();
       await expect(page).toHaveURL(/\/diario$/);
       await expect(page.locator(`#diario-registro-${id(77, 1)}`)).toBeFocused();
       await expect(page.locator(`#diario-registro-${id(77, 1)}`)).toBeInViewport();

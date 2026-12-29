@@ -70,6 +70,6 @@ it('família abre o Diário na própria ficha (7 seções, sem "Mais seções")'
   ]);
   expect(document.querySelector('#ficha-mais-secoes')).toBeNull();
   expect(document.getElementById('ficha-painel')?.querySelector('h3')?.textContent).toBe(
-    'Registrar no diário',
+    'Contar como foi o dia',
   );
 });

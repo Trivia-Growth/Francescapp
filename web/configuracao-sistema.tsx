@@ -1,3 +1,10 @@
+import { secaoAutonomia } from './autonomia-anamnese.js';
+import { interpretarPergunta } from './modelo-entrevista.js';
+import { EditorRoteiroAnamnese } from './editor-roteiro-anamnese.js';
+import {
+  chaveRoteiroAnamnese,
+  linhaInvalidaRoteiroAnamnese,
+} from '../packages/contracts/src/roteiro-anamnese.js';
 import type { EstadoAgendaEspelho } from '../packages/contracts/src/agenda-operacao.ts';
 import { BibliotecaModelosPlano } from './biblioteca-modelos-plano.js';
 import type { ClienteFFCM } from './api.js';
@@ -10,11 +17,13 @@ import {
   CamposEquipeAcolhimento,
   lerMembroAcolhimento,
 } from './configuracao-equipe-acolhimento.tsx';
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useAreaTextoCrescente } from './componentes/ui/area-texto-crescente.js';
 import { classesAreaTexto, classesCampo } from './componentes/ui/campo.js';
 import {
   tipoConfiguracaoSchema,
+  limiteCaracteresItemConfiguracao,
+  limiteItensListaConfiguracao,
   valorCompativel,
   valorConfiguracaoSchema,
   type ConfiguracaoSistema,
@@ -28,7 +37,12 @@ import { EstadoVazio } from './componentes/ui/estado-vazio.js';
 import { SelecaoAprimorada } from './componentes/ui/selecao-aprimorada.js';
 import { Formulario } from './telas/formulario.js';
 import { MolduraTela } from './telas/moldura-tela.js';
-import { idCampoAjuste, tomarAjustePedido } from './foco-ajuste.js';
+import {
+  acompanharPedidos,
+  BIBLIOTECA_PLANOS,
+  idCampoAjuste,
+  tomarAjustePedido,
+} from './foco-ajuste.js';
 
 const formatadorInstante = new Intl.DateTimeFormat('pt-BR', {
   dateStyle: 'short',
@@ -42,6 +56,30 @@ function instanteLegivel(iso: string): string | null {
 }
 
 type ControleConfiguracao = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
+
+function linhasDaLista(texto: string) {
+  return texto
+    .split('\n')
+    .map((linha, indice) => ({ texto: linha.trim(), numero: indice + 1 }))
+    .filter((linha) => linha.texto.length > 0);
+}
+
+function erroDoRoteiro(texto: string): string | undefined {
+  const linhas = linhasDaLista(texto);
+  if (linhas.length > limiteItensListaConfiguracao)
+    return `Use até ${limiteItensListaConfiguracao} linhas com perguntas.`;
+  const longa = linhas.find((linha) => linha.texto.length > limiteCaracteresItemConfiguracao);
+  if (longa)
+    return `Linha ${longa.numero} ultrapassa ${limiteCaracteresItemConfiguracao} caracteres.`;
+  const reservada = linhas.find(
+    ({ texto }) => interpretarPergunta(texto)?.secao === secaoAutonomia,
+  );
+  if (reservada)
+    return `Linha ${reservada.numero} usa a seção reservada à matriz de autonomia. Escolha outro nome.`;
+  const posicao = linhaInvalidaRoteiroAnamnese(linhas.map((linha) => linha.texto));
+  if (posicao !== undefined)
+    return `Confira a pergunta na linha ${linhas[posicao - 1]?.numero ?? posicao}, o formato e opções repetidas.`;
+}
 
 /** Converte o que a pessoa digitou no tipo que a chave espera. Devolve `undefined` quando o
  * texto não forma um valor válido — a tela recusa antes de chamar o servidor, e o servidor
@@ -61,10 +99,7 @@ function lerCampo(
     // Restrições por chave pertencem ao servidor/banco, não a um piso global na tela.
     return texto.length <= 600 ? texto : undefined;
   }
-  const itens = controle.value
-    .split('\n')
-    .map((linha) => linha.trim())
-    .filter((linha) => linha.length > 0);
+  const itens = linhasDaLista(controle.value).map((linha) => linha.texto);
   const validado = valorConfiguracaoSchema.safeParse(itens);
   return validado.success && Array.isArray(validado.data) ? validado.data : undefined;
 }
@@ -86,11 +121,69 @@ function autoriaDoItem(
   nomeDoUsuario?: (usuarioId: string) => string | undefined,
 ): string {
   const quando = instanteLegivel(item.atualizado_em);
-  if (!item.atualizado_por_usuario_id) return 'Ainda no valor original, sem alteração registrada.';
+  if (!item.atualizado_por_usuario_id) return 'Sem autoria registrada.';
   const quem =
     nomeDoUsuario?.(item.atualizado_por_usuario_id) ??
     `usuário ${item.atualizado_por_usuario_id.slice(0, 8)}`;
   return quando ? `Última alteração por ${quem} em ${quando}.` : `Última alteração por ${quem}.`;
+}
+
+const assuntos: Record<string, string[]> = {
+  'Registros e cuidado': [
+    'anamnese',
+    'plano',
+    'turno',
+    'diario',
+    'relatorio_mensal',
+    'registro',
+    'saude',
+  ],
+  'Agenda, avisos e tarefas': [
+    'atencao',
+    'tarefas',
+    'agenda',
+    'agenda_caso',
+    'avisos',
+    'avisos_aparelho',
+    'pendencias',
+  ],
+  'Família e acolhimento': [
+    'acolhimento',
+    'portal_familia',
+    'convite_familiar',
+    'acesso_paciente',
+    'cadastro_relato_portal',
+  ],
+  'Equipe e privacidade': ['acessos', 'equipe', 'substituicao_cm', 'lgpd'],
+  'Avançado · arquivos e integrações': [
+    'transcricao',
+    'audio',
+    'agenda_google',
+    'documentos',
+    'integracao',
+    'exportacao',
+  ],
+};
+
+function assuntoDoAjuste(chave: string) {
+  const area = chave.split('.')[1] ?? '';
+  return Object.entries(assuntos).find(([, areas]) => areas.includes(area))?.[0] ?? 'Outras regras';
+}
+
+function normalizarBusca(texto: string) {
+  return texto.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+}
+
+function resumoDoValor(item: ConfiguracaoSistema) {
+  if (typeof item.valor === 'boolean') return item.valor ? 'Ativado' : 'Desativado';
+  if (Array.isArray(item.valor)) {
+    if (item.chave === chaveRoteiroAnamnese)
+      return item.valor.length === 1 ? 'Uma pergunta' : `${item.valor.length} perguntas`;
+    if (chaveMembroAcolhimento.test(item.chave))
+      return item.valor[0] === 'autorizacao_externa_confirmada' ? 'Publicado' : 'Fora da galeria';
+    return item.valor.join('\n') || 'Lista vazia';
+  }
+  return String(item.valor) || 'Em branco';
 }
 
 /** Tela de administração da configuração do sistema.
@@ -230,16 +323,67 @@ export function TelaConfiguracaoSistema({
 
   // Chegada por "Ajustar regra": abre no ajuste pedido, com foco no campo (caderno v2, ADM-04).
   const [pedidoNaMontagem] = useState(tomarAjustePedido);
-  const ajustePedido = useRef(pedidoNaMontagem);
+  const [atalho, definirAtalho] = useState<string | null>(
+    pedidoNaMontagem === chaveRoteiroAnamnese ? pedidoNaMontagem : null,
+  );
+  const [destino, definirDestino] = useState({ chave: pedidoNaMontagem });
+  const [busca, definirBusca] = useState('');
+  const [assunto, definirAssunto] = useState('');
+  const [mostrarTodos, definirMostrarTodos] = useState(Boolean(pedidoNaMontagem));
+  useEffect(
+    () =>
+      acompanharPedidos((chave) => {
+        definirBusca('');
+        definirAssunto('');
+        definirMostrarTodos(true);
+        definirAtalho(chave === chaveRoteiroAnamnese ? chave : null);
+        definirDestino({ chave });
+      }),
+    [],
+  );
+  const grupos = [...new Set(tela.itens.map((item) => assuntoDoAjuste(item.chave)))].sort();
+  const termos = normalizarBusca(busca).split(/\s+/);
+  const resultados = new Set(
+    tela.itens
+      .filter((item) => {
+        if (atalho && item.chave !== atalho) return false;
+        const grupo = assuntoDoAjuste(item.chave);
+        if (assunto && assunto !== grupo) return false;
+        const texto = normalizarBusca(
+          [grupo, item.rotulo, item.descricao, item.chave, ...(item.opcoes ?? [])].join(' '),
+        );
+        return termos.every((termo) => texto.includes(termo));
+      })
+      .map((item) => item.chave),
+  );
+  const compacto = tela.itens.length > 7;
+  const escolherAssunto = compacto && !busca.trim() && !assunto && !mostrarTodos;
   useEffect(() => {
-    const chave = ajustePedido.current;
-    if (!chave || !tela.itens.some((item) => item.chave === chave)) return;
-    ajustePedido.current = null;
+    const chave = destino.chave;
+    if (chave === BIBLIOTECA_PLANOS) {
+      document.getElementById(BIBLIOTECA_PLANOS)?.querySelector('button')?.focus();
+      definirDestino({ chave: null });
+      return;
+    }
+    if (!chave || tela.carregando || tela.falhou) return;
+    if (!tela.itens.some((item) => item.chave === chave)) {
+      definirDestino({ chave: null });
+      definirMostrarTodos(false);
+      definirAtalho(null);
+      definirTela((anterior) => ({
+        ...anterior,
+        status: 'O ajuste solicitado está indisponível para esta conta.',
+      }));
+      return;
+    }
+    definirDestino({ chave: null });
     const campo = document.getElementById(idCampoAjuste(chave));
     if (!(campo instanceof HTMLElement)) return;
+    const detalhes = campo.closest('details.configuracao-detalhes');
+    if (detalhes instanceof HTMLDetailsElement) detalhes.open = true;
     campo.scrollIntoView?.({ block: 'center' });
     campo.focus({ preventScroll: true });
-  }, [tela.itens]);
+  }, [tela.itens, destino, tela.carregando, tela.falhou]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: é a montagem da tela, e só ela. A máquina lê serviço, textos e estado por referência viva, então uma lista de dependências aqui só criaria releitura a cada repintura.
   useEffect(() => {
@@ -253,7 +397,7 @@ export function TelaConfiguracaoSistema({
     <div data-largura="ampla" className="grid gap-4">
       <MolduraTela
         titulo="Configuração do sistema"
-        explicacao="Estes ajustes valem para toda a plataforma. Mudar um valor aqui não dá nem tira permissão de ninguém: quem pode ver e editar cada coisa continua sendo decidido pelo acesso de cada pessoa."
+        explicacao="Cada ajuste salvo vale para toda a plataforma. As permissões de cada pessoa são definidas em Pessoas e acessos."
         acao={
           <Botao disabled={tela.carregando} aoAtivar={() => void carregar()}>
             Recarregar
@@ -263,7 +407,9 @@ export function TelaConfiguracaoSistema({
         ocupado={tela.carregando}
         antes={
           apiModelos ? (
-            <BibliotecaModelosPlano api={apiModelos} aoAlterar={aoAlterarModelo} />
+            <div id={BIBLIOTECA_PLANOS}>
+              <BibliotecaModelosPlano api={apiModelos} aoAlterar={aoAlterarModelo} />
+            </div>
           ) : null
         }
       >
@@ -272,58 +418,133 @@ export function TelaConfiguracaoSistema({
             <EstadoVazio titulo="Nenhum ajuste disponível para esta conta." />
           )
         ) : (
-          <ul
-            className="configuracao-ajustes"
-            aria-label="Ajustes do sistema"
-            key={`ajustes-${String(tela.geracao)}`}
-          >
-            {tela.itens.map((item) => (
-              <li key={item.chave}>
-                <Ajuste
-                  item={item}
-                  bloqueado={tela.carregando}
-                  mudouNoServidor={tela.mudaram.has(item.chave)}
-                  nomeDoUsuario={nomeDoUsuario}
-                  aoAlterar={(sujo) => {
-                    if (sujo) sujos.current.add(item.chave);
-                    else sujos.current.delete(item.chave);
-                  }}
-                  aoPedirAtual={() => conciliar(item.chave)}
-                  aoGravar={async (valor) => {
-                    const atualizado = await servicoRef.current.gravar({
-                      configuracao_chave: item.chave,
-                      valor,
-                      versao_esperada: item.versao,
-                    });
-                    if (!ativa.current || acessoRecusado.current) return;
-                    sujos.current.delete(item.chave);
-                    definirTela((anterior) => {
-                      const mudaram = new Set(anterior.mudaram);
-                      mudaram.delete(item.chave);
-                      return {
-                        ...anterior,
-                        mudaram,
-                        itens: anterior.itens.map((atual) =>
-                          atual.chave === atualizado.chave && atual.versao <= atualizado.versao
-                            ? atualizado
-                            : atual,
-                        ),
-                        status: `“${atualizado.rotulo}” salvo.`,
-                      };
-                    });
-                    await conciliar();
-                  }}
-                />
-                {item.chave === 'ffcm.agenda_google.espelho_ativo' &&
-                servico.agendaInstitucional ? (
-                  <ConexaoAgendaInstitucional
-                    servico={servico.agendaInstitucional}
-                    habilitada={item.valor === true}
+          <>
+            {tela.itens.length > 2 ? (
+              <div className="configuracao-filtros">
+                <label>
+                  Buscar ajuste
+                  <input
+                    type="search"
+                    className={classesCampo()}
+                    placeholder="Buscar por palavra"
+                    value={busca}
+                    onChange={(evento) => {
+                      definirAtalho(null);
+                      definirBusca(evento.currentTarget.value);
+                    }}
                   />
+                </label>
+                <label>
+                  Assunto
+                  <select
+                    className={classesCampo()}
+                    value={assunto}
+                    onChange={(evento) => {
+                      definirAtalho(null);
+                      definirAssunto(evento.currentTarget.value);
+                    }}
+                  >
+                    <option value="">Todos os assuntos</option>
+                    {grupos.map((nome) => (
+                      <option key={nome}>{nome}</option>
+                    ))}
+                  </select>
+                </label>
+                <output>
+                  {resultados.size === 1
+                    ? '1 ajuste encontrado'
+                    : `${resultados.size} ajustes encontrados`}
+                </output>
+                {busca || assunto || (compacto && mostrarTodos) ? (
+                  <Botao
+                    peso="secundario"
+                    aoAtivar={() => {
+                      definirAtalho(null);
+                      definirBusca('');
+                      definirAssunto('');
+                      definirMostrarTodos(false);
+                    }}
+                  >
+                    {busca || assunto ? 'Limpar filtros' : 'Voltar aos assuntos'}
+                  </Botao>
                 ) : null}
-              </li>
-            ))}
-          </ul>
+              </div>
+            ) : null}
+            {escolherAssunto ? (
+              <div className="configuracao-assuntos">
+                {grupos.map((grupo) => (
+                  <Botao key={grupo} aoAtivar={() => definirAssunto(grupo)}>
+                    {grupo}
+                  </Botao>
+                ))}
+                <Botao peso="discreto" aoAtivar={() => definirMostrarTodos(true)}>
+                  Ver todos os ajustes
+                </Botao>
+              </div>
+            ) : null}
+            {resultados.size === 0 ? (
+              <EstadoVazio titulo="Nenhum ajuste corresponde à busca. Tente outro termo ou limpe os filtros." />
+            ) : null}
+            <ul
+              hidden={escolherAssunto || resultados.size === 0}
+              className="configuracao-ajustes"
+              aria-label="Ajustes do sistema"
+              key={`ajustes-${String(tela.geracao)}`}
+            >
+              {tela.itens.map((item) => (
+                <li key={item.chave} hidden={!resultados.has(item.chave)}>
+                  <details className="configuracao-detalhes" open={!compacto}>
+                    <summary>
+                      <span>{item.rotulo}</span>
+                      <span className="configuracao-resumo">{resumoDoValor(item)}</span>
+                    </summary>
+                    <Ajuste
+                      item={item}
+                      bloqueado={tela.carregando}
+                      mudouNoServidor={tela.mudaram.has(item.chave)}
+                      nomeDoUsuario={nomeDoUsuario}
+                      aoAlterar={(sujo) => {
+                        if (sujo) sujos.current.add(item.chave);
+                        else sujos.current.delete(item.chave);
+                      }}
+                      aoPedirAtual={() => conciliar(item.chave)}
+                      aoGravar={async (valor) => {
+                        const atualizado = await servicoRef.current.gravar({
+                          configuracao_chave: item.chave,
+                          valor,
+                          versao_esperada: item.versao,
+                        });
+                        if (!ativa.current || acessoRecusado.current) return;
+                        sujos.current.delete(item.chave);
+                        definirTela((anterior) => {
+                          const mudaram = new Set(anterior.mudaram);
+                          mudaram.delete(item.chave);
+                          return {
+                            ...anterior,
+                            mudaram,
+                            itens: anterior.itens.map((atual) =>
+                              atual.chave === atualizado.chave && atual.versao <= atualizado.versao
+                                ? atualizado
+                                : atual,
+                            ),
+                            status: `“${atualizado.rotulo}” salvo.`,
+                          };
+                        });
+                        await conciliar();
+                      }}
+                    />
+                    {item.chave === 'ffcm.agenda_google.espelho_ativo' &&
+                    servico.agendaInstitucional ? (
+                      <ConexaoAgendaInstitucional
+                        servico={servico.agendaInstitucional}
+                        habilitada={item.valor === true}
+                      />
+                    ) : null}
+                  </details>
+                </li>
+              ))}
+            </ul>
+          </>
         )}
       </MolduraTela>
     </div>
@@ -340,8 +561,13 @@ function ConexaoAgendaInstitucional({
   const [status, definirStatus] = useState('Consultando a conexão com o Google Agenda…');
   const [resumo, definirResumo] = useState<EstadoAgendaEspelho | null>(null);
   const [ocupada, definirOcupada] = useState(true);
-  useEffect(() => {
+  const tela = useRef<AbortSignal | null>(null);
+  useLayoutEffect(() => {
     const controle = new AbortController();
+    tela.current = habilitada ? controle.signal : null;
+    definirOcupada(true);
+    definirResumo(null);
+    definirStatus('Consultando a conexão com o Google Agenda…');
     void servico.consultar(controle.signal).then(
       (atual) => {
         if (controle.signal.aborted) return;
@@ -363,14 +589,19 @@ function ConexaoAgendaInstitucional({
       },
     );
     return () => controle.abort();
-  }, [servico]);
+  }, [servico, habilitada]);
 
   async function conectar() {
+    const sinal = tela.current;
+    if (!habilitada || !sinal || sinal.aborted || ocupada) return;
     definirOcupada(true);
     definirStatus('Abrindo o consentimento do Google…');
     try {
-      window.location.assign(await servico.conectar());
+      const destino = await servico.conectar(sinal);
+      // A navegação pode desmontar os ajustes enquanto o consentimento está em trânsito.
+      if (!sinal.aborted) window.location.assign(destino);
     } catch {
+      if (sinal.aborted) return;
       definirStatus('Não foi possível abrir o consentimento. Tente novamente.');
       definirOcupada(false);
     }
@@ -461,11 +692,13 @@ function Ajuste({
     chaveTextoAcolhimento.test(item.chave) &&
     typeof item.valor === 'string' &&
     !textoProntoAcolhimento(item.valor);
+  const roteiro = item.chave === chaveRoteiroAnamnese && tipo === 'lista';
+  const [editandoRoteiro, definirEditandoRoteiro] = useState(false);
   const ajuda = [
-    item.descricao,
-    tipo === 'lista' && !membro && 'Escreva uma opção por linha.',
-    item.chave === 'ffcm.anamnese.roteiro' &&
-      'Para perguntas por idade, use infantil | Seção :: Pergunta, adolescente | Seção :: Pergunta ou adulto | Seção :: Pergunta. Uma lista vazia desativa as sugestões do catálogo.',
+    roteiro
+      ? 'Escolha uma pergunta e confira a prévia. A edição só entra em uso após salvar.'
+      : item.descricao,
+    tipo === 'lista' && !roteiro && !membro && 'Escreva uma opção por linha.',
     faixa,
   ]
     .filter(Boolean)
@@ -501,7 +734,7 @@ function Ajuste({
   };
 
   const salvar = (valor: ValorConfiguracao | undefined, controle: ControleConfiguracao) => {
-    if (salvando || bloqueado || conferir || conferindo) return;
+    if (salvando || bloqueado || conferir || conferindo || editandoRoteiro) return;
     // Chave com faixa guarda inteiro: só dígitos. `Number` leria "1.000" como 1, "1e1" como
     // 10 e "0x1F" como 31, todos dentro da faixa e diferentes do que a pessoa quis.
     if (
@@ -517,6 +750,16 @@ function Ajuste({
       definirAviso('');
       controle.focus();
       return;
+    }
+    if (item.chave === chaveRoteiroAnamnese) {
+      const erro = erroDoRoteiro(controle.value);
+      if (erro) {
+        controle.closest('details')?.setAttribute('open', '');
+        definirErroCampo(erro);
+        definirAviso('');
+        controle.focus();
+        return;
+      }
     }
     if (valor === undefined || !valorCompativel(tipo, valor)) {
       definirErroCampo(
@@ -584,7 +827,21 @@ function Ajuste({
       salvar(membro ? lerMembroAcolhimento(formulario) : lerCampo(tipo, controle), controle);
   };
 
-  const controle = membro ? (
+  const controle = roteiro ? (
+    <EditorRoteiroAnamnese
+      id={identificador}
+      original={original}
+      descritores={descritores}
+      bloqueado={salvando || bloqueado || conferir || conferindo}
+      erro={Boolean(erroCampo)}
+      aoEditar={(texto, editando, simulacao) => {
+        definirEditandoRoteiro(editando);
+        aoAlterar((editando && !simulacao) || texto !== original);
+        definirErroCampo('');
+        definirAviso('');
+      }}
+    />
+  ) : membro ? (
     <CamposEquipeAcolhimento
       item={item}
       id={identificador}
@@ -678,6 +935,12 @@ function Ajuste({
           </label>
         )}
         {textoPendente ? <p>A preencher</p> : null}
+        <div className="configuracao-vigente">
+          <strong>
+            {item.atualizado_por_usuario_id || item.versao !== 1 ? 'Valor salvo' : 'Valor original'}
+          </strong>
+          <span>{resumoDoValor(item)}</span>
+        </div>
         {ajuda ? <p id={`${identificador}-ajuda`}>{ajuda}</p> : null}
       </div>
       <div className="configuracao-ajuste-controle">
@@ -699,8 +962,8 @@ function Ajuste({
             peso="principal"
             tipo="submit"
             salvando={salvando}
-            disabled={conferir || conferindo}
-            aria-disabled={bloqueado || conferir || conferindo}
+            disabled={conferir || conferindo || editandoRoteiro}
+            aria-disabled={bloqueado || conferir || conferindo || editandoRoteiro}
           >
             {membro ? 'Publicar integrante' : 'Salvar'}
           </Botao>

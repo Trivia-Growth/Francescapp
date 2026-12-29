@@ -84,7 +84,14 @@
 }
 
 .administracao-indicadores {
-  grid-template-columns: repeat(auto-fit, minmax(min(176px, 100%), 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+}
+
+@container francescato (min-width: 684px) {
+  .administracao-indicadores {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 
 .administracao-registros {
@@ -123,7 +130,7 @@
 }
 
 .administracao-registros-tabela tbody tr {
-  height: 60px;
+  height: 52px;
   transition: background-color 160ms ease;
 }
 
@@ -162,8 +169,23 @@
   font-size: 1rem;
 }
 
+.administracao-registros .administracao-registros-tabela :is(th, td) {
+  padding-inline: 8px;
+  padding-block: 6px;
+}
+.administracao-registros .administracao-registros-tabela tbody :is(th, td) {
+  font-size: var(--text-controle);
+}
+
+.administracao-registros button.administracao-foto[data-peso] {
+  padding-inline: 4px;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .administracao-registros [data-situacao] {
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .administracao-colecao [data-situacao="pendente"] {
@@ -241,6 +263,20 @@
   }
 }
 
+.administracao-indice-link[data-area="dar-acesso"] {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  padding-block: 8px;
+  font-weight: 600;
+}
+
+.administracao-indice-escopo {
+  font-size: var(--text-meta);
+  font-weight: 400;
+  color: var(--color-sistema-texto-secundario);
+}
+
 .administracao-indice-link:hover {
   background: var(--color-francescato-areia);
   color: var(--color-francescato-oliva);
@@ -256,7 +292,7 @@
   font-weight: 500;
 }
 
-.administracao-indice-link[aria-current="page"]:not(:active) {
+.administracao-indice-link[aria-current]:not(:active) {
   background: var(--soft);
 }
 
@@ -444,6 +480,88 @@
 
 /* --- Configuração (3.3): grade de ajustes do módulo de formulário de R11 ------------ */
 
+.configuracao-assuntos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 8px;
+}
+
+.configuracao-assuntos button {
+  justify-content: start;
+  min-height: 48px;
+  text-align: start;
+  white-space: normal;
+}
+
+.configuracao-filtros {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  align-items: end;
+  gap: 12px;
+}
+
+.configuracao-filtros label {
+  display: grid;
+  justify-content: stretch;
+  min-width: 0;
+  gap: 6px;
+  font-weight: 500;
+}
+
+.configuracao-filtros :is(select, input) {
+  min-width: 0;
+  width: 100%;
+  font-weight: 400;
+  text-overflow: ellipsis;
+}
+
+.configuracao-filtros output {
+  align-self: center;
+  font-size: var(--text-controle);
+  color: var(--color-sistema-texto-secundario);
+}
+
+.configuracao-detalhes > summary {
+  cursor: pointer;
+  padding: 14px 16px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.configuracao-detalhes[open] > summary {
+  background: var(--soft);
+}
+
+.configuracao-detalhes > summary:focus-visible {
+  outline: 2px solid var(--color-francescato-foco);
+  outline-offset: -3px;
+}
+
+.configuracao-resumo {
+  display: block;
+  margin-top: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-sistema-texto-secundario);
+  font-size: var(--text-controle);
+  font-weight: 400;
+}
+
+.configuracao-vigente {
+  display: grid;
+  gap: 4px;
+  margin-block: 6px;
+  font-size: var(--text-controle);
+  white-space: pre-line;
+  max-height: 9rem;
+  overflow: auto;
+}
+
+.configuracao-ajustes[hidden] {
+  display: none;
+}
+
 .configuracao-ajustes {
   container: configuracao / inline-size;
   margin: 0;
@@ -454,7 +572,7 @@
   background: var(--color-sistema-superficie);
 }
 
-.configuracao-ajustes > li + li {
+.configuracao-ajustes > li:not([hidden]) ~ li:not([hidden]) {
   border-top: var(--espessura-borda) solid var(--color-sistema-divisor);
 }
 
@@ -621,7 +739,10 @@ textarea#configuracao-ffcm-anamnese-roteiro {
 @container financeiro (min-width: 860px) {
   .financeiro-painel:has(> :nth-child(2):last-child) {
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-    align-items: start;
+    align-items: stretch;
+  }
+  .financeiro-painel:has(> :nth-child(2):last-child) > :is(form, section) {
+    align-content: start;
   }
 }
 

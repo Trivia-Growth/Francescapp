@@ -1,5 +1,6 @@
+import { nomeExibicao, rotuloExibicao } from './rotulo-exibicao.js';
 import { secaoInicialCadastroGuiado } from './cadastro-guiado.js';
-import { ClipboardList } from 'lucide-react';
+import { ArrowRight, ClipboardList } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { MeusCasos } from '../packages/contracts/src/meus-casos.js';
 import type { MinhasTarefas } from '../packages/contracts/src/tarefa-atribuicao.js';
@@ -40,6 +41,41 @@ const LIMITE_CASOS = 12;
 function dataCivil(data: string): string {
   const [ano, mes, dia] = data.split('-');
   return `${dia}/${mes}/${ano}`;
+}
+
+const calendarioOperacao = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' });
+
+function TarefaDoDia({ item, hoje }: { item: Item; hoje: string }) {
+  const { pacienteId, caso, registro, titular } = item;
+  const { tarefa, tarefa_id } = registro;
+  const cadastro = titular && tarefa_id === pacienteId;
+  const prazo = tarefa.prazo < hoje ? 'Em atraso' : tarefa.prazo === hoje ? 'Vence hoje' : 'Prazo';
+  return (
+    <li>
+      <a
+        className="seu-dia-tarefa"
+        href={hashFicha(pacienteId, cadastro ? secaoInicialCadastroGuiado : 'tarefas')}
+        data-paciente-id={pacienteId}
+        aria-labelledby={`descricao-${tarefa_id}`}
+        aria-describedby={`contexto-${tarefa_id} prazo-${tarefa_id}`}
+      >
+        <span>
+          <strong id={`descricao-${tarefa_id}`}>{rotuloExibicao(tarefa.descricao)}</strong>
+          <small id={`contexto-${tarefa_id}`}>
+            {caso} · {tarefa.estado === 'pendente' ? 'Pendente' : 'Em andamento'}
+            {tarefa.prioridade === 'alta' ? ' · Prioridade alta' : null}
+          </small>
+        </span>
+        <span id={`prazo-${tarefa_id}`} data-atraso={tarefa.prazo < hoje || undefined}>
+          {prazo} <time dateTime={tarefa.prazo}>{dataCivil(tarefa.prazo)}</time>
+        </span>
+        <span className="francescato-link">
+          {cadastro ? 'Abrir cadastro' : 'Abrir tarefas'}{' '}
+          <ArrowRight size={16} aria-hidden="true" />
+        </span>
+      </a>
+    </li>
+  );
 }
 
 export function PainelMinhasTarefas({
@@ -111,7 +147,7 @@ export function PainelMinhasTarefas({
           )
             itens.push({
               pacienteId: id,
-              caso: nomes.get(id)?.paciente_nome ?? 'Caso',
+              caso: nomeExibicao(nomes.get(id)?.paciente_nome ?? 'Caso'),
               titular: nomes.get(id)?.papel === 'titular',
               registro,
             });
@@ -139,8 +175,17 @@ export function PainelMinhasTarefas({
     return () => controle.abort();
   }, [conduzCadastro, paginaPedida, tentativa]);
 
+  const hoje = calendarioOperacao.format(new Date());
+  const destaque = conduzCadastro && leitura.estado === 'pronto' && leitura.itens.length > 0;
+  // A página já vem ordenada por prazo. Mantenha visíveis todos os vencimentos até hoje.
+  const visiveis = destaque
+    ? Math.max(2, leitura.itens.filter((item) => item.registro.tarefa.prazo <= hoje).length)
+    : 0;
   return (
-    <section className="grid min-w-0 gap-sistema-3" aria-labelledby="minhas-tarefas-titulo">
+    <section
+      className={destaque ? 'francescato-painel seu-dia-tarefas' : 'grid min-w-0 gap-sistema-3'}
+      aria-labelledby="minhas-tarefas-titulo"
+    >
       <h3
         id="minhas-tarefas-titulo"
         ref={titulo}
@@ -178,20 +223,30 @@ export function PainelMinhasTarefas({
             ? 'Nenhuma tarefa em aberto nesta página.'
             : 'Nenhuma tarefa em aberto atribuída a você.'}
         </p>
+      ) : conduzCadastro ? (
+        <>
+          <ul>
+            {leitura.itens.slice(0, visiveis).map((item) => (
+              <TarefaDoDia key={item.registro.tarefa_id} item={item} hoje={hoje} />
+            ))}
+          </ul>
+          {leitura.itens.length > visiveis ? (
+            <details className="seu-dia-carteira" key={leitura.pagina}>
+              <summary>Outras tarefas desta página ({leitura.itens.length - visiveis})</summary>
+              <ul>
+                {leitura.itens.slice(visiveis).map((item) => (
+                  <TarefaDoDia key={item.registro.tarefa_id} item={item} hoje={hoje} />
+                ))}
+              </ul>
+            </details>
+          ) : null}
+        </>
       ) : (
         <ul className="m-0 grid list-none gap-sistema-2 p-0">
-          {leitura.itens.map(({ pacienteId, caso, registro, titular }) => (
+          {leitura.itens.map(({ pacienteId, caso, registro }) => (
             <li key={registro.tarefa_id} className="grid min-w-0 gap-1 wrap-anywhere">
-              <a
-                href={hashFicha(
-                  pacienteId,
-                  conduzCadastro && titular && registro.tarefa_id === pacienteId
-                    ? secaoInicialCadastroGuiado
-                    : 'tarefas',
-                )}
-                data-paciente-id={pacienteId}
-              >
-                <strong>{registro.tarefa.descricao}</strong>
+              <a href={hashFicha(pacienteId, 'tarefas')} data-paciente-id={pacienteId}>
+                <strong>{rotuloExibicao(registro.tarefa.descricao)}</strong>
               </a>
               <small className="text-texto-suave">
                 {`${caso} · Prazo: ${dataCivil(registro.tarefa.prazo)} · ${

@@ -8,7 +8,7 @@ import { TelaAcessos } from './acessos-administracao.js';
 import { criarServicoAcessosHttp } from './servico-acessos-http.js';
 import { FalhaApi } from './api.js';
 import { criarErroPublicoSemCampos } from '../packages/contracts/src/erros.js';
-import type { Acesso } from '../packages/contracts/src/acessos.js';
+import type { Acesso, ListaAcessos } from '../packages/contracts/src/acessos.js';
 
 function montarAcessosAdministracao(
   raiz: HTMLElement,
@@ -40,7 +40,11 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
-function preparar(falhaLista = false, itens: Acesso[] = [acesso]) {
+function preparar(
+  falhaLista = false,
+  itens: ListaAcessos['itens'] = [acesso],
+  opcoes: Partial<ComponentProps<typeof TelaAcessos>['opcoes']> = {},
+) {
   const identidadeAtual = () => ({ usuario_id: usuario, session_id: sessao });
   const servico = criarServicoAcessosHttp(identidadeAtual);
   const listar = vi.spyOn(servico, 'listar').mockResolvedValue({ itens, proximo_cursor: null });
@@ -51,6 +55,7 @@ function preparar(falhaLista = false, itens: Acesso[] = [acesso]) {
   desmontar = montarAcessosAdministracao(raiz, servico, {
     identidadeAtual,
     acessoPerdido: vi.fn(),
+    ...opcoes,
   });
   return { raiz, criar, consultar, servico };
 }
@@ -169,20 +174,49 @@ it('cria conta interna do Financeiro com o escopo próprio, sem mandar conceder 
     ['Por que esta pessoa precisa de acesso?', 'Teste fictício'],
   ])
     preencher(p.raiz, nome, valor);
-  preencher(p.raiz, 'Senha', 'senha-ficticia-sem-valor');
-  p.criar.mockImplementation(async (entrada) => ({
-    ...acesso,
-    operacao_id: entrada.operacao_id,
-    funcao: 'financeiro',
-    email: 'financeiro@example.test',
-  }));
-  enviarFormulario(p.raiz);
-  // Sucesso limpa o formulário: a dica do campo some e o escopo fica na mensagem de resultado.
-  await vi.waitFor(() => expect(campo(p.raiz, 'Função').value).toBe(''));
-  expect(p.criar).toHaveBeenCalledOnce();
-  expect(p.criar.mock.calls[0]?.[0]).toMatchObject({ funcao: 'financeiro', metodo: 'interno' });
-  expect(regiao(p.raiz).textContent).toContain(dica);
-  expect(regiao(p.raiz).textContent).not.toContain('Para dar acesso a um caso, abra a ficha.');
+  const escrever = vi.fn(async (_texto: string) => {});
+  const anterior = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+  Object.defineProperty(navigator, 'clipboard', {
+    configurable: true,
+    value: { writeText: escrever },
+  });
+  try {
+    fireEvent.click(botao(p.raiz, 'Gerar senha temporária'));
+    const temporaria = campo(p.raiz, 'Senha').value;
+    expect(temporaria).toHaveLength(24);
+    expect(temporaria).toMatch(/[A-Z]/);
+    expect(temporaria).toMatch(/[a-z]/);
+    expect(temporaria).toMatch(/[0-9]/);
+    expect(temporaria).toMatch(/[-_]/);
+    fireEvent.click(botao(p.raiz, 'Copiar senha temporária'));
+    expect(escrever).toHaveBeenCalledWith(temporaria);
+    p.criar.mockImplementation(async (entrada) => ({
+      ...acesso,
+      operacao_id: entrada.operacao_id,
+      funcao: 'financeiro',
+      email: 'financeiro@example.test',
+    }));
+    enviarFormulario(p.raiz);
+    // Sucesso limpa o formulário: a dica do campo some e o escopo fica na mensagem de resultado.
+    await vi.waitFor(() => expect(campo(p.raiz, 'Função').value).toBe(''));
+    expect(p.criar).toHaveBeenCalledOnce();
+    expect(p.criar.mock.calls[0]?.[0]).toMatchObject({ funcao: 'financeiro', metodo: 'interno' });
+    expect(regiao(p.raiz).textContent).toContain(dica);
+    expect(regiao(p.raiz).textContent).not.toContain('Para dar acesso a um caso, abra a ficha.');
+    expect(campo(p.raiz, 'Senha').value).toBe('');
+    expect(p.raiz.textContent).toContain('Aguardando troca de senha');
+    fireEvent.click(botao(p.raiz, 'Copiar instruções de acesso'));
+    const mensagem = escrever.mock.calls[1]?.[0];
+    expect(mensagem).toContain(window.location.origin);
+    expect(mensagem).toContain('financeiro@example.test');
+    expect(mensagem).toContain('senha temporária entregue em separado');
+    expect(mensagem).not.toContain(temporaria);
+    expect(mensagem).not.toContain('código');
+    expect(JSON.stringify({ ...sessionStorage, ...localStorage })).not.toContain(temporaria);
+  } finally {
+    if (anterior) Object.defineProperty(navigator, 'clipboard', anterior);
+    else Reflect.deleteProperty(navigator, 'clipboard');
+  }
 });
 it('Google não envia senha e função não ganha valor padrão', async () => {
   const p = preparar();
@@ -207,7 +241,7 @@ it('paginação consulta próximo cursor sem perder acessos anteriores', async (
   botao(p.raiz, 'Carregar mais acessos').click();
   await vi.waitFor(() => expect(p.raiz.textContent).toContain('Outra pessoa fictícia'));
   expect(p.raiz.textContent).toContain('Pessoa fictícia');
-  expect(p.servico.listar).toHaveBeenLastCalledWith(operacao);
+  expect(p.servico.listar).toHaveBeenLastCalledWith(operacao, { incluirCasosVigentes: true });
 });
 it('rejeição definitiva libera novo cadastro, mas GET nulo após incerteza não libera', async () => {
   const p = preparar();
@@ -411,6 +445,13 @@ it('revogar exige motivo, envia só ação e motivo e mostra quem, quando e moti
     },
   });
   await vi.waitFor(() => expect(regiao(p.raiz).getAttribute('aria-busy')).toBe('false'));
+  const gerenciar = botao(p.raiz, 'Revogar acesso').closest('details');
+  expect(gerenciar?.open).toBe(false);
+  const resumo = gerenciar?.querySelector('summary');
+  expect(resumo?.textContent).toContain('Gerenciar acesso de Pessoa fictícia');
+  resumo?.click();
+  expect(gerenciar?.open).toBe(true);
+  expect(p.mudar).not.toHaveBeenCalled();
   botao(p.raiz, 'Revogar acesso').click();
   await vi.waitFor(() =>
     expect(document.body.textContent).toContain('Revogar o acesso de Pessoa fictícia?'),
@@ -458,4 +499,48 @@ it('a própria conta avisa que a sessão será encerrada', async () => {
   await vi.waitFor(() => expect(p.raiz.textContent).toContain('Acesso ativo'));
   botao(p.raiz, 'Revogar acesso').click();
   await vi.waitFor(() => expect(document.body.textContent).toContain('Esta é a sua conta'));
+});
+
+it('distingue vínculos confirmados de total ausente e filtra sem consultar fichas', async () => {
+  const abrirCasos = vi.fn();
+  const p = preparar(
+    false,
+    [
+      { ...ativo, nome: 'Célia Teste', funcao: 'profissional', casos_vigentes: 0 },
+      { ...ativo, nome: 'Lia Teste', operacao_id: usuario, usuario_id: usuario, funcao: 'familia' },
+      {
+        ...ativo,
+        nome: 'Rita Teste',
+        casos_vigentes: 3,
+        operacao_id: sessao,
+        usuario_id: sessao,
+        funcao: 'profissional',
+      },
+    ],
+    {
+      abrirCasos,
+    },
+  );
+  await vi.waitFor(() => expect(linhas(p.raiz)).toHaveLength(3));
+  const [celia, lia, rita] = linhas(p.raiz);
+  expect(celia?.textContent).toContain('Vincular caso');
+  expect(lia?.textContent).toContain('Ver na ficha');
+  expect(lia?.textContent).not.toContain('Vincular caso');
+  expect(rita?.textContent).toContain('Casos3');
+  expect(p.servico.listar).toHaveBeenCalledWith(undefined, { incluirCasosVigentes: true });
+  preencher(p.raiz, 'Buscar pessoa', 'CELIA');
+  expect(linhas(p.raiz)).toHaveLength(1);
+  botao(p.raiz, 'Vincular caso').click();
+  expect(abrirCasos).toHaveBeenCalledWith({
+    usuarioId: ativo.usuario_id,
+    nome: 'Célia Teste',
+    email: ativo.email,
+  });
+  preencher(p.raiz, 'Filtrar por função', 'familia');
+  expect(linhas(p.raiz)).toHaveLength(0);
+  botao(p.raiz, 'Limpar filtros').click();
+  preencher(p.raiz, 'Filtrar por situação', 'sem_caso');
+  expect(linhas(p.raiz)).toHaveLength(1);
+  expect(linhas(p.raiz)[0]?.textContent).toContain('Célia Teste');
+  expect(p.servico.listar).toHaveBeenCalledOnce();
 });

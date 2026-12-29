@@ -44,6 +44,10 @@ it('envia somente nome e tipo e remove a lista quando a gravação perde o acess
 it('a Rede identifica a autora e não oferece edição', async () => {
   const servico = servicos();
   render(<CirculoFamiliar pacienteId={caso} servico={servico} equipe aoPerderAcesso={vi.fn()} />);
+  const conta = await screen.findByText('Identificar conta autora');
+  expect(conta.closest('details')?.open).toBe(false);
+  fireEvent.click(conta);
+  expect(conta.closest('details')?.open).toBe(true);
   await screen.findByText(new RegExp(autor));
   expect(screen.queryByRole('textbox')).toBeNull();
   expect(servico.consultarCirculo).not.toHaveBeenCalled();

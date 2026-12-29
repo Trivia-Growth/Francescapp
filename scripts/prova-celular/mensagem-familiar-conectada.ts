@@ -148,7 +148,7 @@ try {
     const { contexto, pagina, direto, falhas } = await abrir(6, 'interno', largura);
     try {
       await pagina.goto(origem);
-      await pagina.getByRole('link', { name: 'Falar com a equipe' }).click();
+      await pagina.getByRole('link', { name: 'Pedir retorno' }).click();
       const mensagem = pagina.getByRole('textbox', { name: 'Sua mensagem' });
       await expect(mensagem).toBeVisible();
       await semRolagemLateral(pagina);
@@ -166,7 +166,9 @@ try {
       ultimaEntrada = entrada;
       assert.equal(entrada.conteudo.dataAcontecimento, esperado);
       assert.equal(entrada.retorno_solicitado, true);
-      const confirmacao = pagina.getByText('Mensagem enviada. A equipe vai ver e responder aqui.');
+      const confirmacao = pagina.getByText(
+        'Mensagem enviada. Você pode acompanhar o pedido no Diário.',
+      );
       await expect(confirmacao).toBeFocused();
       await expect(confirmacao).toBeInViewport();
       await pagina.screenshot({ path: join(saida, `confirmacao-${largura}.png`) });

@@ -1198,6 +1198,8 @@ function adotarSessaoAntecipada(
   return resposta as Promise<Response>;
 }
 
+export type EventoFotoPropria = 'alterada' | 'sessao_recusada';
+
 export class ClienteFFCM {
   #sessionId: string | null = null;
   #usuarioId: string | null = null;
@@ -1215,6 +1217,25 @@ export class ClienteFFCM {
   #vinculosPaciente = new Map<string, { pacienteId: string; sessionId: string }>();
   #vinculosContato = new Map<string, { pacienteId: string; sessionId: string }>();
   #vinculosAnamnese = new Map<string, { pacienteId: string; sessionId: string }>();
+  #ouvintesFotoPropria = new Set<(evento: EventoFotoPropria) => void>();
+  #geracaoFotos = 0;
+  #recusaFotos: { usuario_id: string; session_id: string } | null = null;
+
+  #notificarFotoPropria(evento: EventoFotoPropria): void {
+    for (const notificar of this.#ouvintesFotoPropria) notificar(evento);
+  }
+
+  #recusarFotosDaSessao(): void {
+    const identidade = this.identidadeAtual();
+    if (!identidade) return;
+    const jaRecusada =
+      this.#recusaFotos?.usuario_id === identidade.usuario_id &&
+      this.#recusaFotos.session_id === identidade.session_id;
+    // Outra recusa invalida as confirmações pendentes mesmo com as fotos já bloqueadas.
+    this.#geracaoFotos += 1;
+    this.#recusaFotos = identidade;
+    if (!jaRecusada) this.#notificarFotoPropria('sessao_recusada');
+  }
 
   /** Renovação com alvo explícito, para a aba que ainda não confirmou a sessão. Consultas de
    * sessão simultâneas compartilham a mesma renovação (um giro só do refresh). */
@@ -1231,9 +1252,11 @@ export class ClienteFFCM {
 
   readonly #renovador = new RenovadorSessao(
     () => this.#enviar('renovarAcesso', {}, { protegido: true }),
-    (erro) =>
-      erro instanceof FalhaApi &&
-      (erro.status === 401 || erro.status === 403 || erro.exigeReautenticacao),
+    (erro) => {
+      if (!exigeNovoAcesso(erro)) return false;
+      this.#recusarFotosDaSessao();
+      return true;
+    },
   );
 
   constructor(private readonly aoConfirmarMudancaDeAcesso?: (pacienteId: string) => void) {
@@ -1245,6 +1268,7 @@ export class ClienteFFCM {
     descartarSessaoAntecipada();
     this.#sessionId = null;
     this.#usuarioId = null;
+    this.#recusaFotos = null;
     this.#familiaConta = false;
     this.#saindo = false;
     this.#revisao += 1;
@@ -1649,8 +1673,9 @@ export class ClienteFFCM {
     senha: string,
     convite?: ProvaConviteFamiliar,
     confirmarCaso?: (pacienteId: string) => void,
+    novaSenha?: string,
   ): Promise<Dados<'sessaoAtual'>> {
-    return this.#entrar(email, senha, 'interno', convite, confirmarCaso);
+    return this.#entrar(email, senha, 'interno', convite, confirmarCaso, novaSenha);
   }
 
   async entrarFamiliar(
@@ -1668,6 +1693,7 @@ export class ClienteFFCM {
     modo: 'tecnica' | 'familiar' | 'interno',
     convite?: ProvaConviteFamiliar,
     confirmarCaso?: (pacienteId: string) => void,
+    novaSenha?: string,
   ): Promise<Dados<'sessaoAtual'>> {
     const tentativa = ++this.#tentativaEntrada;
     this.limpar();
@@ -1700,7 +1726,12 @@ export class ClienteFFCM {
           : modo === 'tecnica'
             ? 'entrarTecnico'
             : 'entrarFamiliar',
-        { email, senha, ...(convite ? { convite } : {}) },
+        {
+          email,
+          senha,
+          ...(convite ? { convite } : {}),
+          ...(modo === 'interno' && novaSenha !== undefined ? { nova_senha: novaSenha } : {}),
+        },
         {
           fluxoEntrada: fluxo,
           aoLerMetadados: (cabecalhos) => {
@@ -1780,6 +1811,7 @@ export class ClienteFFCM {
   ): Promise<Dados<'sessaoAtual'>> {
     const revisao = this.#revisao;
     const anterior = this.#sessionId;
+    const geracaoFotos = this.#geracaoFotos;
     let modo: string | null;
     let esperada: string | null;
     try {
@@ -1867,6 +1899,14 @@ export class ClienteFFCM {
     this.#sessionId = atual.session_id;
     this.#usuarioId = atual.usuario.id;
     if (renovacaoLigada() && (novaSessao || !this.#renovador.ativo)) this.#renovador.iniciar();
+    if (
+      geracaoFotos === this.#geracaoFotos &&
+      this.#recusaFotos?.usuario_id === atual.usuario.id &&
+      this.#recusaFotos.session_id === atual.session_id
+    ) {
+      this.#recusaFotos = null;
+      this.#notificarFotoPropria('alterada');
+    }
     return atual;
   }
 
@@ -2243,15 +2283,32 @@ export class ClienteFFCM {
 
   servicoFotoPerfil(alvo: AlvoFotoPerfil) {
     const inicial = this.identidadeAtual();
-    const conferir = () => {
+    const revisao = this.#revisao;
+    const mesmaSessao = () => {
       const atual = this.identidadeAtual();
+      return (
+        revisao === this.#revisao &&
+        inicial !== null &&
+        inicial.usuario_id === atual?.usuario_id &&
+        inicial.session_id === atual.session_id
+      );
+    };
+    const conferir = (geracaoFotos: number) => {
+      const recusa = this.#recusaFotos;
       if (
-        !inicial ||
-        !atual ||
-        inicial.usuario_id !== atual.usuario_id ||
-        inicial.session_id !== atual.session_id
+        !mesmaSessao() ||
+        geracaoFotos !== this.#geracaoFotos ||
+        (recusa &&
+          recusa.usuario_id === inicial?.usuario_id &&
+          recusa.session_id === inicial.session_id)
       )
         throw new FalhaApi('nao_autenticado', 401);
+    };
+    const propagarRecusa = (erro: unknown): never => {
+      if (mesmaSessao() && exigeNovoAcesso(erro) && !semPermissao(erro)) {
+        this.#recusarFotosDaSessao();
+      }
+      throw erro;
     };
     const parametros =
       alvo.escopo === 'paciente'
@@ -2273,17 +2330,42 @@ export class ClienteFFCM {
           : 'gravarFotoPropria';
     return {
       ler: async (sinal: AbortSignal) => {
-        conferir();
-        return this.#enviar(leitura, {}, { ...parametros, protegido: true, sinal });
+        const geracaoFotos = this.#geracaoFotos;
+        conferir(geracaoFotos);
+        const resultado = await this.#enviar(
+          leitura,
+          {},
+          { ...parametros, protegido: true, sinal },
+        ).catch(propagarRecusa);
+        conferir(geracaoFotos);
+        return resultado;
       },
       gravar: async (entrada: GravarFotoPerfil, sinal: AbortSignal) => {
-        conferir();
-        return this.#enviar(escrita, entrada, {
+        const geracaoFotos = this.#geracaoFotos;
+        conferir(geracaoFotos);
+        const resultado = await this.#enviar(escrita, entrada, {
           ...parametros,
           protegido: true,
           sinal,
           chave: entrada.operacao_id,
-        });
+        }).catch(propagarRecusa);
+        conferir(geracaoFotos);
+        if (
+          alvo.escopo === 'propria' ||
+          (alvo.escopo === 'equipe' && alvo.id === inicial?.usuario_id)
+        ) {
+          this.#notificarFotoPropria('alterada');
+        }
+        return resultado;
+      },
+      aoAlterarFotoPropria: (notificar: (evento: EventoFotoPropria) => void) => {
+        const ouvinte = (evento: EventoFotoPropria) => {
+          if (mesmaSessao()) notificar(evento);
+        };
+        this.#ouvintesFotoPropria.add(ouvinte);
+        return () => {
+          this.#ouvintesFotoPropria.delete(ouvinte);
+        };
       },
     };
   }

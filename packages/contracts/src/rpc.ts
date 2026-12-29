@@ -536,6 +536,14 @@ const metadadosAadCompromissoCasoSchema = z.discriminatedUnion('tabela', [
 ]);
 
 export const metadadosAadSchema = z.union([
+  z
+    .object({
+      tabela: z.literal('operacao.anotacao_apresentacao'),
+      registro_id: uuidSchema,
+      campo: z.literal('conteudo'),
+      formato: formatoCifraSchema,
+    })
+    .strict(),
   aadFotoPerfilSchema,
   metadadosAadNivelObjetivoSchema,
   metadadosAadCompromissoCasoSchema,

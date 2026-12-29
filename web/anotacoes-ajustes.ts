@@ -1,12 +1,22 @@
 import { z } from 'zod';
+import {
+  destinos,
+  secoes,
+  areasAdministrativas,
+  telas,
+  limiteTextoAnotacao,
+  novaAnotacaoSchema,
+} from '../packages/contracts/src/anotacoes-ajustes.js';
+export { limiteTextoAnotacao };
 import { secaoDoCadastroGuiado } from './cadastro-guiado.js';
 
 const inicio = Date.parse('2026-12-14T00:00:00-03:00');
 const fim = Date.parse('2026-12-21T00:00:00-03:00');
+export const inicioCompartilhamento = Date.parse('2026-12-29T00:00:00-03:00');
 
 export function faseAnotacoes(agora: number) {
   if (agora < inicio) return 'antes';
-  return agora < fim ? 'coleta' : 'depois';
+  return agora < fim || agora >= inicioCompartilhamento ? 'coleta' : 'depois';
 }
 
 export function assinarJanelaAnotacoes(atualizar: () => void) {
@@ -15,8 +25,9 @@ export function assinarJanelaAnotacoes(atualizar: () => void) {
     clearTimeout(timer);
     atualizar();
     const agora = Date.now();
-    const limite = agora < inicio ? inicio : fim;
-    if (agora < fim) timer = setTimeout(conferir, Math.min(limite - agora, 60_000));
+    const limite = agora < inicio ? inicio : agora < fim ? fim : inicioCompartilhamento;
+    if (agora < inicioCompartilhamento)
+      timer = setTimeout(conferir, Math.min(limite - agora, 60_000));
   }
   conferir();
   window.addEventListener('pageshow', conferir);
@@ -29,73 +40,6 @@ export function assinarJanelaAnotacoes(atualizar: () => void) {
     document.removeEventListener('visibilitychange', conferir);
   };
 }
-
-const destinos = {
-  home: 'Seu dia',
-  agenda: 'Agenda',
-  carteira: 'Casos',
-  administracao: 'Administração',
-  regras: 'Como funciona',
-} as const;
-
-const secoes = {
-  visao: 'Visão do caso',
-  'linha-tempo': 'Linha do tempo',
-  anamnese: 'Anamnese',
-  saude: 'Saúde',
-  crise: 'Plano de crise',
-  contexto: 'Rotina e recursos',
-  encaminhamentos: 'Encaminhamentos',
-  'escala-turnos': 'Escala de turnos',
-  'gestao-caso': 'Complexidade e responsável',
-  dados: 'Dados da pessoa acompanhada',
-  'agenda-familiar': 'Agenda',
-  'falar-com-equipe': 'Falar com a equipe',
-  'mensagens-familia': 'Mensagens',
-  diario: 'Diário',
-  pendencias: 'Pendências',
-  tarefas: 'Tarefas',
-  documentos: 'Documentos',
-  plano: 'Plano de cuidado',
-  orientacoes: 'Orientações',
-  'relatorios-turno': 'Relatórios do cuidado',
-  'relatorio-mensal': 'Relatório à família',
-  'meu-turno': 'Meu turno',
-  'execucao-cuidado': 'Execução e relatórios',
-  rede: 'Rede de cuidado',
-  cadastro: 'Cadastro',
-  'acesso-familia': 'Acesso da família',
-  equipe: 'Equipe com acesso',
-  exportacao: 'Exportação',
-} as const;
-
-const areasAdministrativas = {
-  configuracao: 'Configuração',
-  acessos: 'Acessos',
-  equipe: 'Equipe',
-  'dar-acesso': 'Dar acesso a alguém',
-  'convidar-equipe': 'Convidar alguém',
-  'plano-cuidado': 'Plano de cuidado',
-  'modelo-ficha-plantao': 'Ficha de plantão — modelo',
-  'papel-declarado': 'Papéis na rede de cuidado',
-  'estado-emocional': 'Opções de estado emocional',
-  'plano-de-crise': 'Quem aprova plano de crise',
-  'financeiro-concessao': 'Quem vê o financeiro',
-  integracoes: 'Integrações',
-  auditoria: 'Histórico de ações',
-  solicitacoes: 'Pedidos de dados pessoais',
-} as const;
-
-const telas = [
-  ...Object.values(destinos),
-  ...Object.values(secoes),
-  ...Object.values(areasAdministrativas),
-  'Cadastro guiado',
-  'Ficha do caso',
-  'Meu acompanhamento',
-  'Financeiro',
-  'Instalar o app',
-] as const;
 
 type TelaAnotacao = (typeof telas)[number];
 
@@ -138,7 +82,6 @@ const telasRenomeadas: Readonly<Partial<Record<string, TelaAnotacao>>> = {
   'Solicitações do titular': areasAdministrativas.solicitacoes,
 };
 
-export const limiteTextoAnotacao = 2000;
 const notaSchema = z.object({
   tela: z.preprocess(
     (valor) =>
@@ -171,30 +114,63 @@ export function abrirAnotacoes(armazenamento: Storage, conta: string) {
   const chaveAtiva = `${prefixo}ativa`;
   const prefixoNotas = `${prefixo}nota.`;
   const chaveDaNota = (chave: string) => chave.startsWith(prefixoNotas);
-  const estaAtiva = () => armazenamento.getItem(chaveAtiva) === 'sim';
+  const estaAtiva = (agora: number) => {
+    const preferencia = armazenamento.getItem(chaveAtiva);
+    return preferencia === 'sim' || (preferencia === null && agora >= inicioCompartilhamento);
+  };
 
   return {
-    consultar() {
+    consultar(agora = Date.now()) {
       return {
-        ativa: estaAtiva(),
+        ativa: estaAtiva(agora),
         temNotas: Object.keys(armazenamento).some(chaveDaNota),
       };
     },
     definirAtiva(ativa: boolean, agora: number) {
       if (faseAnotacoes(agora) !== 'coleta') return false;
       if (ativa) armazenamento.setItem(chaveAtiva, 'sim');
-      else armazenamento.removeItem(chaveAtiva);
+      else armazenamento.setItem(chaveAtiva, 'nao');
       return true;
     },
-    salvar(tela: TelaAnotacao, texto: string, agora: number) {
-      if (faseAnotacoes(agora) !== 'coleta' || !estaAtiva()) return false;
+    salvar(tela: TelaAnotacao, texto: string, agora: number, envioId?: string) {
+      if (faseAnotacoes(agora) !== 'coleta' || !estaAtiva(agora)) return false;
       const nota = notaSchema.parse({
         tela,
         texto: texto.trim(),
         data: new Date(agora).toISOString(),
       });
-      armazenamento.setItem(`${prefixoNotas}${crypto.randomUUID()}`, JSON.stringify(nota));
+      const id = envioId ?? crypto.randomUUID();
+      armazenamento.setItem(
+        `${prefixoNotas}${id}`,
+        JSON.stringify(envioId ? { ...nota, envioId } : nota),
+      );
       return true;
+    },
+    pendentes() {
+      return Object.keys(armazenamento)
+        .filter(chaveDaNota)
+        .flatMap((chave) => {
+          try {
+            const item = JSON.parse(armazenamento.getItem(chave) ?? 'null');
+            if (!item?.envioId || chave !== prefixoNotas + item.envioId) return [];
+            const nota = novaAnotacaoSchema.safeParse({
+              id: item.envioId,
+              tela: item.tela,
+              texto: item.texto,
+            });
+            return nota.success ? [nota.data] : [];
+          } catch (erro) {
+            if (!(erro instanceof SyntaxError)) throw erro;
+            return [];
+          }
+        });
+    },
+    confirmar(id: string) {
+      const chave = prefixoNotas + id;
+      const valor = armazenamento.getItem(chave);
+      if (valor === null) return;
+      const nota = notaSchema.parse(JSON.parse(valor));
+      armazenamento.setItem(chave, JSON.stringify(nota));
     },
     lerNotas() {
       const notas: Nota[] = [];

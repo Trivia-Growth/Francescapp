@@ -101,6 +101,7 @@ test('Saúde mantém hipótese e relato identificados e envia os valores visíve
   await preparar(page);
   const painel = page.locator('[data-secao=saude]');
   const titulo = 'Avaliação — Relato de quem convive — Hipótese';
+  await painel.getByRole('button', { name: 'Editar histórico de saúde' }).click();
   const grupo = painel.getByRole('group', { name: titulo, exact: true });
   await expect(grupo).toBeVisible();
   const tituloVisivel = grupo.getByText(titulo, { exact: true }).and(grupo.locator('p, span'));

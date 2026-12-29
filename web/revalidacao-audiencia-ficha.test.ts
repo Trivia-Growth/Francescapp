@@ -273,7 +273,7 @@ it.each([
     await new Promise((resolver) => setTimeout(resolver, 0));
     expect(textoSecao(secao)).toContain(texto);
     expect(document.getElementById('login-view')?.hidden).toBe(true);
-    expect(pedidos).toEqual([
+    expect(pedidos.filter((url) => url !== '/api/perfil/foto')).toEqual([
       '/api/sessao',
       `${caso}/vinculo`,
       `${caso}/${secao}`,

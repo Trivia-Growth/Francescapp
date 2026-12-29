@@ -296,9 +296,10 @@ it('projeta somente a faixa da leitura atual e respeita recusa e D5', async () =
   expect(revogada).not.toHaveProperty('faixa');
 });
 
-it('valida a origem de perguntas novas sem reclassificar um campo existente e preserva a origem anterior', async () => {
+it('deriva a origem de pergunta orientada e preserva a classificação legada', async () => {
   const deps = portas();
   const registro_id = 'd0000000-0000-4000-8000-000000000004';
+  const pergunta = { versao: 1, tipo: 'unica', opcoes: ['Com apoio', 'Por conta própria'] };
   const anterior = [
     {
       id: 'Funcionalidade',
@@ -332,11 +333,20 @@ it('valida a origem de perguntas novas sem reclassificar um campo existente e pr
       secoes: [
         {
           id: 'Funcionalidade',
-          camposEsperados: ['Avulso', 'Roteiro antigo', 'Pergunta nova', 'Fora do roteiro'],
+          camposEsperados: [
+            'Avulso',
+            'Roteiro antigo',
+            'Pergunta nova',
+            'Orientada',
+            'Comum',
+            'Fora do roteiro',
+          ],
           respostas: [
             { campo: 'Avulso', estado: 'pendente', sugestao_etaria: true },
             { campo: 'Roteiro antigo', estado: 'pendente' },
             { campo: 'Pergunta nova', estado: 'pendente', sugestao_etaria: true },
+            { campo: 'Orientada', estado: 'pendente', pergunta },
+            { campo: 'Comum', estado: 'pendente', pergunta, sugestao_etaria: true },
             { campo: 'Fora do roteiro', estado: 'pendente', sugestao_etaria: true },
           ],
         },
@@ -347,6 +357,8 @@ it('valida a origem de perguntas novas sem reclassificar um campo existente e pr
       lerRoteiro: async () => [
         'adulto | Funcionalidade :: Avulso',
         'adulto | Funcionalidade :: Pergunta nova',
+        'adulto | Funcionalidade :: Orientada :: @unica :: Com apoio | Por conta própria',
+        'Funcionalidade :: Comum :: @unica :: Com apoio | Por conta própria',
       ],
       executar: async (pedido, transporte) => {
         const entrada = transporte.p_transporte.entrada;
@@ -366,6 +378,8 @@ it('valida a origem de perguntas novas sem reclassificar um campo existente e pr
     { campo: 'Avulso', estado: 'pendente' },
     { campo: 'Roteiro antigo', estado: 'pendente', sugestao_etaria: true },
     { campo: 'Pergunta nova', estado: 'pendente', sugestao_etaria: true },
+    { campo: 'Orientada', estado: 'pendente', pergunta, sugestao_etaria: true },
+    { campo: 'Comum', estado: 'pendente', pergunta },
     { campo: 'Fora do roteiro', estado: 'pendente' },
   ]);
 });
@@ -449,4 +463,107 @@ describe('origem do relato do Portal (2B)', () => {
       );
     },
   );
+});
+
+function gravacaoComRoteiro() {
+  const deps = portas();
+  let vigente = 'Rotina :: Apoio :: @unica :: Ajuda na primeira etapa | Faz por conta própria';
+  let registro: Awaited<ReturnType<typeof deps.executar>>['dados'] | null = null;
+  const executar = async (...[req, transporte]: Parameters<typeof deps.executar>) => {
+    const entrada = transporte.p_transporte.entrada;
+    if (!entrada.conteudo)
+      return { ok: true, repeticao: false, dados: registro, request_id: entrada.request_id };
+    const resultado = await deps.executar(req, transporte);
+    registro = resultado.dados;
+    return resultado;
+  };
+  const resposta = {
+    campo: 'Apoio',
+    estado: 'informado',
+    fonte: 'Entrevista fictícia',
+    data: '2026-12-27',
+    valor: 'Ajuda na primeira etapa',
+    escolhas: [0],
+    pergunta: {
+      versao: 1,
+      tipo: 'unica',
+      opcoes: ['Ajuda na primeira etapa', 'Faz por conta própria'],
+    },
+  };
+  const gravar = (versao: number, respostas: unknown[]) =>
+    operarAnamneseNativa(
+      request(),
+      {
+        operacao: 'gravar',
+        paciente_id,
+        versao_esperada: versao,
+        secoes: [{ id: 'Rotina', camposEsperados: ['Apoio'], respostas }],
+      },
+      { ...deps, executar, lerRoteiro: async () => [vigente] },
+    );
+
+  return {
+    deps,
+    gravar,
+    resposta,
+    alterarRoteiro: (linha: string) => {
+      vigente = linha;
+    },
+  };
+}
+
+it.each(['esperado', 'pendente', 'informado', 'desconhecido', 'nao_se_aplica'])(
+  'confere a primeira definição de um campo legado %s contra o roteiro vigente',
+  async (estado) => {
+    const { gravar, resposta } = gravacaoComRoteiro();
+    const { campo, fonte, data, valor } = resposta;
+    const anterior =
+      estado === 'esperado'
+        ? []
+        : [{ campo, estado, fonte, data, ...(estado === 'informado' ? { valor } : {}) }];
+    expect(await gravar(0, anterior)).toMatchObject({ ok: true, dados: { versao: 1 } });
+    const recusa = { ok: false, erro: { codigo: 'entrada_invalida' } };
+    expect(
+      await gravar(1, [{ campo, estado: 'pendente', pergunta: resposta.pergunta }]),
+    ).toMatchObject(recusa);
+    expect(await gravar(1, [{ ...resposta, escolhas: [1] }])).toMatchObject(recusa);
+    expect(
+      await gravar(1, [
+        { ...resposta, pergunta: { ...resposta.pergunta, opcoes: [valor, 'Outra'] } },
+      ]),
+    ).toMatchObject(recusa);
+    const resultado = await gravar(1, [resposta]);
+    if (estado === 'esperado' || estado === 'pendente') {
+      expect(resultado).toMatchObject({
+        ok: true,
+        dados: { versao: 2, secoes: [{ respostas: [resposta] }] },
+      });
+    } else {
+      expect(resultado).toMatchObject(recusa);
+    }
+  },
+);
+
+it('valida nova definição no roteiro e mantém a definição registrada após mudança', async () => {
+  const { deps, gravar, resposta, alterarRoteiro } = gravacaoComRoteiro();
+  const falsa = {
+    ...resposta,
+    valor: 'Opção inventada',
+    pergunta: { ...resposta.pergunta, opcoes: ['Opção inventada', 'Faz por conta própria'] },
+  };
+  const recusa = { ok: false, erro: { codigo: 'entrada_invalida' } };
+  expect(await gravar(0, [falsa])).toMatchObject(recusa);
+  expect(deps.executar).not.toHaveBeenCalled();
+  expect(await gravar(0, [resposta])).toMatchObject({ ok: true, dados: { versao: 1 } });
+
+  alterarRoteiro('Rotina :: Apoio :: @unica :: Faz por conta própria | Opções variam');
+  expect(await gravar(1, [falsa])).toMatchObject(recusa);
+  expect(await gravar(1, [])).toMatchObject(recusa);
+  expect(
+    await gravar(1, [{ ...resposta, pergunta: undefined, escolhas: undefined }]),
+  ).toMatchObject(recusa);
+  expect(await gravar(1, [resposta])).toMatchObject({
+    ok: true,
+    dados: { versao: 2, secoes: [{ respostas: [resposta] }] },
+  });
 });

@@ -7,6 +7,9 @@ import { uuidSchema } from './comum.ts';
 export const tipoConfiguracaoSchema = z.enum(['booleano', 'texto', 'numero', 'lista']);
 export type TipoConfiguracao = z.output<typeof tipoConfiguracaoSchema>;
 
+export const limiteItensListaConfiguracao = 50;
+export const limiteCaracteresItemConfiguracao = 200;
+
 /** Valor de uma chave. A forma depende do `tipo` da linha; a checagem cruzada acontece no
  * banco (`configuracao_sistema_valor_tipo_chk` e a operação privada), porque só lá o tipo é
  * confiável. Aqui o schema aceita as quatro formas e `valorCompativel` cruza as duas.
@@ -24,7 +27,10 @@ export const valorConfiguracaoSchema = z.union([
   z.boolean(),
   z.string().max(600),
   z.number().finite(),
-  z.array(z.string().trim().min(1).max(200)).min(1).max(50),
+  z
+    .array(z.string().trim().min(1).max(limiteCaracteresItemConfiguracao))
+    .min(1)
+    .max(limiteItensListaConfiguracao),
 ]);
 export type ValorConfiguracao = z.output<typeof valorConfiguracaoSchema>;
 

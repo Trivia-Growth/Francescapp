@@ -190,6 +190,17 @@ describe('roteiro Fechar o mês', () => {
     );
   });
 
+  it('leva o foco direto à próxima pendência depois de lançar a mensalidade', async () => {
+    const tela = render(
+      createElement(TelaFinanceiro, { servico: servicoCom(), contaFinanceiro: true }),
+    );
+    fireEvent.click(await tela.findByRole('button', { name: 'Lançar mensalidade' }));
+    fireEvent.click(await tela.findByRole('button', { name: /Ir ao passo 2/ }));
+    expect(tela.getByRole('button', { name: /Passo 2:/, expanded: true })).toBe(
+      document.activeElement,
+    );
+  });
+
   it('segue e volta entre passos; conferir despesas marca conferido', async () => {
     const tela = render(
       createElement(TelaFinanceiro, { servico: servicoCom(), contaFinanceiro: true }),

@@ -3,6 +3,7 @@ import { render } from '@testing-library/react';
 import { createElement, type ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { Anamnese } from '../packages/contracts/src/anamnese.js';
+import type { ResponsaveisTarefas } from '../packages/contracts/src/tarefa-atribuicao.js';
 import { FalhaApi } from './api.js';
 import { hashFicha } from './ficha-paciente.js';
 import { TelaVisaoCaso, type FontesVisaoCaso } from './visao-caso.js';
@@ -102,6 +103,41 @@ const fontes = (parcial: Record<string, unknown> = {}) =>
 const bloco = (nome: string) => raiz.querySelector(`[data-bloco="${nome}"]`) as HTMLElement;
 const aguardar = () => new Promise((resolve) => setTimeout(resolve, 0));
 
+it.each([false, true])(
+  'preserva o sinal e só oferece ajuste da frequência a quem pode editar (%s)',
+  async (podeEditar) => {
+    desmontarAtual = montarVisaoCaso(
+      raiz,
+      paciente,
+      {
+        pendencias: {
+          consultar: async () => ({
+            paciente_id: id,
+            estado: 'informacao_insuficiente',
+            acordo: null,
+            ultima_atualizacao_em: null,
+            pendencias: [],
+            perfil_escrita_acordo: podeEditar,
+          }),
+        },
+      },
+      vi.fn(),
+    );
+    await vi.waitFor(() =>
+      expect(bloco('pendencias').textContent).toContain('Frequência a combinar'),
+    );
+    expect(
+      bloco('pendencias').querySelector(`a[href="${hashFicha(id, 'pendencias')}"]`),
+    ).toBeTruthy();
+    const atalho = bloco('pendencias').querySelector(`a[href="${hashFicha(id, 'preferencias')}"]`);
+    if (podeEditar) expect(atalho?.textContent).toContain('Preferências do caso');
+    else {
+      expect(atalho).toBeNull();
+      expect(bloco('pendencias').textContent).toContain('Falta combinar a frequência');
+    }
+  },
+);
+
 it('mostra somente respostas informadas do motivo e do foco nos campos de origem', async () => {
   const informado = (campo: string, valor: string) =>
     ({ campo, valor, estado: 'informado', fonte: 'Equipe', data: '2026-11-01' }) as const;
@@ -142,8 +178,51 @@ it('mostra somente respostas informadas do motivo e do foco nos campos de origem
   );
   await vi.waitFor(() => expect(bloco('anamnese').textContent).toContain('Combinar as transições'));
   expect(bloco('anamnese').textContent).toContain('Organizar a rotina da manhã.');
+  expect(bloco('anamnese').textContent).toContain('Motivo e expectativa · O que trouxe a família');
+  expect(bloco('anamnese').textContent).toContain('Fonte: Equipe · 01/11/2026');
+  expect(bloco('anamnese').textContent).toContain('Síntese e prioridades · Objetivos');
   expect(raiz.textContent).not.toContain('Outro relato da Anamnese.');
   expect(raiz.textContent).not.toContain('Mesmo rótulo em outra seção.');
+});
+
+it('mantém separados motivo, expectativa, resumo e alertas do roteiro legado', async () => {
+  const informado = (campo: string, valor: string) =>
+    ({ campo, valor, estado: 'informado', fonte: 'Equipe', data: '2026-11-01' }) as const;
+  const registro: Anamnese = {
+    versao: 1,
+    secoes: [
+      {
+        id: '[TESTE] Motivo e expectativa',
+        camposEsperados: ['O que trouxe a família', 'Expectativa'],
+        respostas: [
+          informado('O que trouxe a família', 'Adaptar a rotina após a mudança.'),
+          informado('Expectativa', 'Retomar as aulas imediatamente.'),
+        ],
+      },
+      {
+        id: '[TESTE] Síntese do case manager',
+        camposEsperados: ['Resumo', 'Alertas'],
+        respostas: [
+          informado('Resumo', 'A família está em adaptação.'),
+          informado('Alertas', 'A família relatou insônia.'),
+        ],
+      },
+    ],
+  };
+  montarVisaoCaso(
+    raiz,
+    paciente,
+    fontes({ anamnese: { consultarAnamnese: async () => registro } }),
+    () => false,
+  );
+  await vi.waitFor(() => expect(bloco('anamnese').textContent).toContain('Caminhar todos os dias'));
+  expect(bloco('anamnese').textContent).toContain('O que motivou o acompanhamento?');
+  expect(bloco('anamnese').textContent).not.toContain('[TESTE]');
+  expect(bloco('anamnese').textContent).toContain('Adaptar a rotina após a mudança.');
+  expect(bloco('anamnese').textContent).toContain('A família está em adaptação.');
+  expect(bloco('anamnese').textContent).toContain('A família relatou insônia.');
+  expect(bloco('anamnese').textContent).not.toContain('Retomar as aulas imediatamente.');
+  expect(bloco('anamnese').textContent).toContain('Objetivo em andamento no Plano de cuidado');
 });
 
 it('reaproveita a leitura do Plano no topo e na lista de objetivos', async () => {
@@ -174,6 +253,211 @@ it('reaproveita a leitura do Plano no topo e na lista de objetivos', async () =>
   expect(consultarObjetivos).toHaveBeenCalledTimes(1);
 });
 
+it('exibe o prazo enquanto confirma a atribuição e dá precedência à conta atual', async () => {
+  let confirmar!: (dados: ResponsaveisTarefas) => void;
+  const resposta = new Promise<ResponsaveisTarefas>((resolver) => {
+    confirmar = resolver;
+  });
+  const consultarResponsaveis = vi.fn(() => resposta);
+  montarVisaoCaso(
+    raiz,
+    paciente,
+    fontes({
+      tarefas: {
+        consultarTarefas: async () => [tarefa('Combinar a visita', 'pendente')],
+        consultarResponsaveis,
+      },
+    }),
+    () => false,
+  );
+  await vi.waitFor(() => expect(consultarResponsaveis).toHaveBeenCalledTimes(1));
+  expect(bloco('tarefas').textContent).toContain('Prazo: 20/11/2026');
+  confirmar({
+    pode_atribuir: false,
+    contas: [{ id, nome: 'Pessoa fictícia', elegivel: false }],
+    atribuicoes: [
+      {
+        tarefa_id: id,
+        versao: 1,
+        responsavel_usuario_id: id,
+        com_acesso: false,
+        atribuida_em: '2026-11-01T12:00:00Z',
+      },
+    ],
+  });
+  await vi.waitFor(() =>
+    expect(bloco('tarefas').textContent).toContain('Pessoa fictícia (sem acesso ao caso)'),
+  );
+  expect(bloco('tarefas').textContent).not.toContain('Responsável: Equipe');
+});
+
+function montarComAtribuicoesRecusadas(
+  confirmarVinculoFonte: (sinal: AbortSignal) => Promise<unknown>,
+) {
+  const perdeu = vi.fn(() => false);
+  const painel = render(
+    createElement(TelaVisaoCaso, {
+      paciente,
+      acessoPerdido: perdeu,
+      confirmarVinculoFonte,
+      fontes: fontes({
+        tarefas: {
+          consultarTarefas: async () => [tarefa('Combinar a visita', 'pendente')],
+          consultarResponsaveis: async () => {
+            throw new FalhaApi('sem_permissao', 403);
+          },
+        },
+      }),
+    }),
+    { container: raiz },
+  );
+  return { painel, perdeu };
+}
+
+it('mantém as tarefas e orienta consultar a atribuição em Tarefas quando o vínculo continua válido', async () => {
+  const confirmar = vi.fn(async () => true);
+  const { perdeu } = montarComAtribuicoesRecusadas(confirmar);
+  await vi.waitFor(() => expect(confirmar).toHaveBeenCalledTimes(1));
+  expect(bloco('tarefas').textContent).toContain('Consulte o responsável em Tarefas');
+  expect(bloco('tarefas').textContent).not.toContain('Responsável: Equipe');
+  expect(bloco('tarefas').textContent).toContain('Prazo: 20/11/2026');
+  expect(bloco('objetivos').textContent).toContain('Caminhar todos os dias');
+  expect(perdeu).not.toHaveBeenCalled();
+});
+
+it('limpa a ficha quando a confirmação após a recusa de atribuições detecta revogação', async () => {
+  const falha = new FalhaApi('sem_permissao', 403);
+  const { perdeu } = montarComAtribuicoesRecusadas(async () => {
+    throw falha;
+  });
+  await vi.waitFor(() => expect(perdeu).toHaveBeenCalledExactlyOnceWith(falha));
+  expect(raiz.textContent).toBe('');
+});
+
+it('aborta a confirmação das atribuições ao sair e ignora a revogação tardia', async () => {
+  let controle: AbortSignal | undefined;
+  let recusar!: (erro: unknown) => void;
+  const { painel, perdeu } = montarComAtribuicoesRecusadas((sinal) => {
+    controle = sinal;
+    return new Promise((_, rejeitar) => {
+      recusar = rejeitar;
+    });
+  });
+  await vi.waitFor(() => expect(controle?.aborted).toBe(false));
+  painel.unmount();
+  expect(controle?.aborted).toBe(true);
+  recusar(new FalhaApi('sem_permissao', 403));
+  await aguardar();
+  expect(perdeu).not.toHaveBeenCalled();
+});
+
+it('resume o registro inicial com a fonte, a data e o atalho para a linha do tempo', async () => {
+  const consultar = async () => ({
+    paciente_id: id,
+    papel: 'colaborador',
+    itens: [
+      {
+        id,
+        fonte: 'tarefa',
+        tipo_evento: 'registro',
+        registrado_em: '2026-11-05T12:00:00Z',
+        detalhe: {},
+      },
+    ],
+    proximo_cursor: null,
+  });
+  montarVisaoCaso(raiz, paciente, fontes({ linhaTempo: { consultar } }), () => false);
+  const recente = raiz.querySelector('.visao-caso-recente');
+  await vi.waitFor(() => expect(recente?.textContent).toBe('Último registro Tarefa · 05/11/2026'));
+  expect(recente?.querySelector('a')?.getAttribute('href')).toBe(hashFicha(id, 'linha-tempo'));
+});
+
+it('reúne tarefas registradas no mesmo dia sem misturar autores ou esconder indisponibilidade', async () => {
+  const tarefa = {
+    fonte: 'tarefa',
+    tipo_evento: 'registro',
+    registrado_em: '2026-11-05T12:00:00Z',
+    autor_usuario_id: id,
+    detalhe: { texto: 'Reservado' },
+  };
+  const consultar = vi.fn(async () => ({
+    paciente_id: id,
+    papel: 'colaborador',
+    proximo_cursor: 'mais',
+    itens: [
+      { ...tarefa, id: 'a' },
+      { ...tarefa, id: 'b' },
+      { ...tarefa, id: 'c', detalhe: { estado: 'indisponivel' } },
+      { ...tarefa, id: 'd', autor_usuario_id: null },
+      { ...tarefa, id: 'e' },
+      { ...tarefa, id: 'f', registrado_em: '2026-11-04T12:00:00Z' },
+    ],
+  }));
+  montarVisaoCaso(raiz, paciente, fontes({ linhaTempo: { consultar } }), () => false);
+  await vi.waitFor(() =>
+    expect(bloco('historico').textContent).toContain('2 registros de tarefas'),
+  );
+  expect(bloco('historico').querySelectorAll('li')).toHaveLength(5);
+  expect(bloco('historico').textContent).toContain('Conteúdo indisponível');
+  expect(bloco('historico').textContent).toContain('04/11/2026');
+  expect(bloco('historico').textContent).not.toContain('Reservado');
+});
+
+it('distingue a data do registro da data do relato sem ler o conteúdo privado', async () => {
+  const consultar = vi.fn(async () => ({
+    paciente_id: id,
+    papel: 'colaborador',
+    itens: [
+      {
+        id,
+        fonte: 'diario',
+        tipo_evento: 'retificacao',
+        registrado_em: '2026-11-05T12:00:00Z',
+        aconteceu_em: '2026-10-13',
+        area: 'Rotina',
+        detalhe: { texto: 'Conteúdo privado' },
+      },
+    ],
+    proximo_cursor: null,
+  }));
+  montarVisaoCaso(raiz, paciente, fontes({ linhaTempo: { consultar } }), () => false);
+  await vi.waitFor(() => expect(raiz.textContent).toContain('Último registro'));
+  expect(raiz.textContent).toContain(
+    'Diário · Retificação · Rotina · 05/11/2026 · Aconteceu em 13/10/2026',
+  );
+  expect(bloco('historico').textContent).toContain('Registrado em 05/11/2026');
+  expect(raiz.textContent).not.toContain('Conteúdo privado');
+  expect(consultar).toHaveBeenCalledTimes(1);
+});
+
+it('não anuncia o cadastro completo a partir de uma Anamnese sem campos pendentes', async () => {
+  render(
+    createElement(TelaVisaoCaso, {
+      paciente,
+      acessoPerdido: () => false,
+      cadastroGuiado: createElement('a', { href: '#cadastro' }, 'Continuar cadastro'),
+      fontes: {
+        anamnese: { consultarAnamnese: async () => ({ versao: 1, secoes: [] }) },
+        pendencias: {
+          consultar: async () => ({
+            paciente_id: id,
+            estado: 'em_dia',
+            acordo: null,
+            ultima_atualizacao_em: null,
+            pendencias: [],
+            perfil_escrita_acordo: false,
+          }),
+        },
+      },
+    }),
+    { container: raiz },
+  );
+  await vi.waitFor(() =>
+    expect(bloco('pendencias').textContent).toContain('progresso do cadastro'),
+  );
+  expect(raiz.textContent).not.toContain('Nenhuma pendência');
+});
+
 it('apresenta cada bloco com dados consultados e a data da última atualização', async () => {
   montarVisaoCaso(raiz, paciente, fontes(), () => false);
   await vi.waitFor(() => expect(bloco('anamnese').textContent).toContain('Atualizado em'));
@@ -181,7 +465,7 @@ it('apresenta cada bloco com dados consultados e a data da última atualização
   expect(bloco('objetivos').textContent).toContain('Caminhar todos os dias');
   expect(bloco('objetivos').textContent).not.toContain('Objetivo já encerrado');
   expect(bloco('objetivos').textContent).toContain('Revisão prevista: 01/12/2026');
-  expect(bloco('objetivos').textContent).toContain('Atualizado em 02/11/2026.');
+  expect(bloco('objetivos').textContent).toContain('Versão de 02/11/2026');
   expect(bloco('tarefas').textContent).toContain('Ligar para a família');
   expect(bloco('tarefas').textContent).not.toContain('Tarefa concluída');
   expect(bloco('tarefas').textContent).toContain('Atualizado em 05/11/2026.');
@@ -215,7 +499,13 @@ it('pendências e situação também linkam para a origem (Pendências e Cadastr
         consultar: async () => ({
           paciente_id: id,
           estado: 'em_dia' as const,
-          acordo: null,
+          acordo: {
+            versao: 1,
+            dias_entre_atualizacoes: 30,
+            dias_antecedencia_revisao: 14,
+            dias_retorno_encaminhamento: 21,
+            proxima_revisao_em: '2027-01-12',
+          },
           ultima_atualizacao_em: '2026-11-04T10:00:00Z',
           pendencias: [],
           perfil_escrita_acordo: false,
@@ -226,6 +516,7 @@ it('pendências e situação também linkam para a origem (Pendências e Cadastr
     () => false,
   );
   await vi.waitFor(() => expect(bloco('pendencias').textContent).toContain('Atualizado em'));
+  expect(bloco('pendencias').textContent).toContain('Revisão do caso: 12/01/2027');
   expect(bloco('pendencias').querySelector('a')?.getAttribute('href')).toBe(
     hashFicha(id, 'pendencias'),
   );
@@ -244,7 +535,7 @@ it('omite o que não tem fonte, sem anunciar a ausência nem inventar valor de e
   expect(texto).not.toContain('indisponíveis');
   expect(texto).not.toContain('Atenção sinalizada');
   expect(texto).not.toContain('Agenda');
-  expect(texto).not.toContain('Próxima revisão');
+  expect(texto).not.toContain('Revisão do caso:');
   // Sem fonte de situação o bloco nem é montado; nada afirma responsável.
   expect(raiz.querySelector('[data-bloco="situacao"]')).toBeNull();
 });
@@ -660,7 +951,13 @@ it('monta Etapas uma vez e entrega as prévias autorizadas sem esperar pelo hist
     createElement(TelaVisaoCaso, {
       paciente,
       acessoPerdido: () => false,
-      cadastroGuiado: createElement('a', { href: '#cadastro' }, 'Continuar cadastro'),
+      cadastroGuiado: createElement(
+        'section',
+        { 'aria-labelledby': 'resumo-cadastro' },
+        createElement('h3', { id: 'resumo-cadastro' }, 'Cadastro do caso'),
+        createElement('div', null, createElement('progress', { value: 1, max: 6 })),
+        createElement('a', { href: '#cadastro' }, 'Continuar cadastro'),
+      ),
       etapaEAndamento: createElement('section', null, 'Etapa e andamento'),
       acoesEquipe: ['novo-objetivo'],
       aoAbrirDestino,
@@ -711,11 +1008,20 @@ it('monta Etapas uma vez e entrega as prévias autorizadas sem esperar pelo hist
     expect(bloco('documentos').textContent).toContain('Anexo fictício');
     expect(bloco('objetivos').querySelector('button')?.textContent).toBe('Novo objetivo');
   });
+  // A retomada fica disponível junto do progresso, sem aguardar a prévia nem ocupar a coluna da história.
+  const cadastro = raiz.querySelector('section[aria-labelledby="resumo-cadastro"]');
+  expect(cadastro?.querySelector('progress')?.value).toBe(1);
+  expect(cadastro?.querySelector('a')?.hash).toBe('#cadastro');
+  expect(cadastro?.parentElement?.closest('.visao-caso-abertura')).toBe(
+    bloco('anamnese').parentElement,
+  );
+  expect(bloco('anamnese').contains(cadastro)).toBe(false);
+  expect(bloco('tarefas').textContent).toContain('Ligar para a família');
   expect(bloco('historico').querySelector('[aria-busy="true"]')).not.toBeNull();
-  expect(bloco('pendencias').nextElementSibling).toBe(bloco('tarefas'));
-  expect(bloco('tarefas').nextElementSibling).toBe(raiz.querySelector('.visao-caso-etapa'));
+  expect(bloco('tarefas').closest('.visao-caso-agora')).toBeTruthy();
+  expect(bloco('pendencias').nextElementSibling).toBe(raiz.querySelector('.visao-caso-etapa'));
   expect(raiz.textContent).toMatch(
-    /Continuar cadastro.*História do cuidado.*Pendências e próxima revisão.*Próximos passos.*Etapa e andamento.*Linha do tempo do acompanhamento/s,
+    /Próximos passos.*Continuar cadastro.*História do cuidado.*Pendências e revisão do caso.*Etapa e andamento.*Linha do tempo do acompanhamento/s,
   );
   expect(raiz.textContent?.match(/Etapa e andamento/g)).toHaveLength(1);
   expect(raiz.textContent).not.toContain('Contato interno de teste');
@@ -800,6 +1106,57 @@ it('retira a prévia recusada e mantém as demais fontes após confirmar o vínc
   expect(perdeu).not.toHaveBeenCalled();
 });
 
+it('mostra o contexto registrado e o atalho, sem atribuir falas nem exibir preferências', async () => {
+  const consultar = vi.fn(async () => [
+    { categoria: 'preferencias', descricao: 'Contato reservado' },
+    { categoria: 'rotina', descricao: 'Estuda de manhã.' },
+    { categoria: 'recursos', descricao: 'Transporte escolar.' },
+    { categoria: 'importante_para_paciente', descricao: 'Quero voltar a nadar.' },
+  ]);
+  montarVisaoCaso(raiz, paciente, { contexto: { consultar } }, () => false);
+  await vi.waitFor(() => expect(bloco('contexto').textContent).toContain('Quero voltar a nadar.'));
+  expect(bloco('contexto').querySelector('dd')?.textContent).toBe('Quero voltar a nadar.');
+  expect(bloco('contexto').textContent).toContain('Rotina: Estuda de manhã.');
+  expect(bloco('contexto').textContent).toContain('Recursos: Transporte escolar.');
+  expect(raiz.textContent).not.toContain('Contato reservado');
+  expect(bloco('contexto').querySelector('a')?.getAttribute('href')).toBe(
+    hashFicha(id, 'contexto'),
+  );
+  expect(consultar).toHaveBeenCalledExactlyOnceWith(id, expect.any(AbortSignal));
+});
+
+it('omite a seção quando há apenas preferências', async () => {
+  const consultar = vi.fn(async () => [
+    { categoria: 'preferencias', descricao: 'Contato reservado' },
+  ]);
+  montarVisaoCaso(raiz, paciente, { contexto: { consultar } }, () => false);
+  await vi.waitFor(() => expect(consultar).toHaveBeenCalledOnce());
+  await aguardar();
+  expect(bloco('contexto')).toBeNull();
+  expect(raiz.textContent).not.toContain('Contato reservado');
+});
+
+it('descarta a Visão ao perder acesso ao contexto e ignora a leitura guardada', async () => {
+  const falha = new FalhaApi('sem_permissao', 403);
+  const consultar = vi.fn().mockRejectedValue(falha);
+  const perdeu = vi.fn(() => true);
+  const lido = vi.fn(() => undefined);
+  const ler = vi.fn();
+  render(
+    createElement(TelaVisaoCaso, {
+      paciente,
+      fontes: { contexto: { consultar } },
+      acessoPerdido: perdeu,
+      guardadas: { lido, ler },
+    }),
+    { container: raiz },
+  );
+  await vi.waitFor(() => expect(perdeu).toHaveBeenCalledExactlyOnceWith(falha));
+  expect(raiz.textContent).toBe('');
+  expect(lido).not.toHaveBeenCalled();
+  expect(ler).not.toHaveBeenCalled();
+});
+
 it.each([false, true])('bloco abaixo da dobra aguarda a vista (guardado: %s)', async (guardado) => {
   // Carregamento progressivo (Orca 29): o observador decide quando cada bloco lê.
   const observados = new Map<Element, (entradas: IntersectionObserverEntry[]) => void>();
@@ -820,12 +1177,19 @@ it.each([false, true])('bloco abaixo da dobra aguarda a vista (guardado: %s)', a
   try {
     const consultarAnamnese = vi.fn(async () => anamnese);
     const consultarTarefas = vi.fn(async () => [tarefa('Ligar para a família', 'pendente')]);
+    const consultarContexto = vi.fn(async () => [
+      { categoria: 'rotina', descricao: 'Aula à tarde.' },
+    ]);
     const leituras = new Map<string, unknown>();
     if (guardado) leituras.set(`visao/${id}/tarefas`, [tarefa('Tarefa anterior', 'pendente')]);
     render(
       createElement(TelaVisaoCaso, {
         paciente,
-        fontes: fontes({ anamnese: { consultarAnamnese }, tarefas: { consultarTarefas } }),
+        fontes: fontes({
+          anamnese: { consultarAnamnese },
+          tarefas: { consultarTarefas },
+          contexto: { consultar: consultarContexto },
+        }),
         acessoPerdido: () => false,
         guardadas: {
           lido: <T>(recurso: readonly string[]) => leituras.get(recurso.join('/')) as T | undefined,
@@ -841,6 +1205,11 @@ it.each([false, true])('bloco abaixo da dobra aguarda a vista (guardado: %s)', a
     expect(bloco('anamnese').querySelector('[aria-busy="true"]')).not.toBeNull();
     if (guardado) expect(bloco('tarefas').textContent).toContain('Tarefa anterior');
 
+    expect(consultarContexto).not.toHaveBeenCalled();
+    const entrarNoContexto = observados.get(bloco('contexto'));
+    entrarNoContexto?.([{ isIntersecting: true } as IntersectionObserverEntry]);
+    await vi.waitFor(() => expect(bloco('contexto').textContent).toContain('Aula à tarde.'));
+    expect(consultarContexto).toHaveBeenCalledTimes(1);
     const entrarNaVista = observados.get(bloco('tarefas'));
     expect(entrarNaVista).toBeDefined();
     entrarNaVista?.([{ isIntersecting: true } as IntersectionObserverEntry]);
@@ -994,4 +1363,133 @@ it('bloco que já nasce na vista lê sem esperar o observador', async () => {
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+it.each([
+  ['10', '6', '2', 'Mais perto da meta'],
+  ['0', '0,5', '1', 'Mais perto da meta'],
+  ['Não', 'Sim', 'Sim', 'Na meta'],
+  ['Sim', 'Sim', 'Não', 'Sem mudança'],
+  ['10 minutos com apoio', '6', '2', null],
+  ['10', '6 dias', '2', null],
+])(
+  'compara somente medidas compatíveis no painel (%s, %s, %s)',
+  async (inicial, atual, meta, tendencia) => {
+    const registro = objetivo('Organizar a rotina', 'em andamento');
+    montarVisaoCaso(
+      raiz,
+      paciente,
+      fontes({
+        objetivos: {
+          consultarObjetivos: async () => ({
+            itens: [
+              {
+                ...registro,
+                objetivo: {
+                  ...registro.objetivo,
+                  situacaoInicial: inicial,
+                  observacaoProgresso: `Indicador da equipe · Valor atual informado: ${atual}`,
+                  medida: { resultadoEsperado: meta },
+                },
+              },
+            ],
+            proximo_cursor: null,
+          }),
+        },
+      }),
+      () => false,
+    );
+    await vi.waitFor(() => expect(bloco('objetivos').textContent).toContain('Indicador da equipe'));
+    expect(
+      Array.from(bloco('objetivos').querySelectorAll('dd'), (item) => item.textContent),
+    ).toEqual([inicial, atual, meta]);
+    expect(bloco('objetivos').querySelector('.visao-medidas strong')?.textContent ?? null).toBe(
+      tendencia,
+    );
+  },
+);
+
+it('lista todas as tarefas abertas, desempata por prioridade e respeita o prazo primeiro', async () => {
+  const criar = (nome: string, prazo: string, prioridade: string) => {
+    const item = tarefa(nome, 'pendente');
+    return { ...item, tarefa_id: nome, tarefa: { ...item.tarefa, prazo, prioridade } };
+  };
+  montarVisaoCaso(
+    raiz,
+    paciente,
+    fontes({
+      tarefas: {
+        consultarTarefas: async () => [
+          criar('Conferir material', '2026-11-15', 'baixa'),
+          criar('Revisar agenda', '2026-11-15', 'alta'),
+          criar('Confirmar transporte', '2026-11-13', 'media'),
+          tarefa('Concluída', 'concluida'),
+        ],
+      },
+    }),
+    () => false,
+  );
+  await vi.waitFor(() => expect(bloco('tarefas').querySelectorAll('li')).toHaveLength(3));
+  expect(
+    Array.from(bloco('tarefas').querySelectorAll('strong'), (item) => item.textContent),
+  ).toEqual(['Confirmar transporte', 'Revisar agenda', 'Conferir material']);
+  expect(bloco('tarefas').textContent).toContain('Prioridade média');
+});
+
+it('separa o atendimento por ocorrência dos registros recentes e exclui rascunhos e relatos familiares', async () => {
+  const evento = {
+    fonte: 'diario',
+    subtipo: 'evolucao_profissional',
+    tipo_evento: 'registro',
+    registrado_em: '2026-11-20T12:00:00Z',
+    detalhe: {},
+  };
+  const itens = [
+    { ...evento, id: '1', fonte: 'tarefa', subtipo: null },
+    { ...evento, id: '2', tipo_evento: 'rascunho', aconteceu_em: '2026-11-19' },
+    { ...evento, id: '3', subtipo: 'relato_familiar', aconteceu_em: '2026-11-18' },
+    { ...evento, id: '4', aconteceu_em: '2026-11-04' },
+    { ...evento, id: '5', aconteceu_em: '2026-11-11', area: 'Rotina' },
+  ];
+  montarVisaoCaso(
+    raiz,
+    paciente,
+    fontes({
+      linhaTempo: {
+        consultar: async () => ({
+          paciente_id: id,
+          papel: 'colaborador',
+          itens,
+          proximo_cursor: {},
+        }),
+      },
+    }),
+    () => false,
+  );
+  const recente = raiz.querySelector('.visao-caso-recente');
+  await vi.waitFor(() =>
+    expect(recente?.textContent).toContain('Último atendimento na prévia · 11/11/2026 · Rotina'),
+  );
+  expect(recente?.textContent).toContain('Último registro Tarefa · 20/11/2026');
+});
+
+it('abre a tarefa confirmada pelo título sem colocar o identificador na URL', async () => {
+  const aoAbrirTarefa = vi.fn();
+  const painel = render(
+    createElement(TelaVisaoCaso, {
+      paciente,
+      fontes: fontes(),
+      acessoPerdido: () => false,
+      aoAbrirTarefa,
+    }),
+    { container: raiz },
+  );
+  const endereco = location.href;
+  const destino = await painel.findByRole('button', {
+    name: /Ligar para a família Atualizar tarefa/,
+  });
+  destino.click();
+  expect(aoAbrirTarefa).toHaveBeenCalledWith(id);
+  expect(location.href).toBe(endereco);
+  painel.unmount();
 });

@@ -30,7 +30,7 @@ type Autorizacao =
   | { estado: 'autorizado'; identidade: Identidade }
   | { estado: 'entrada_invalida' | 'nao_autenticado' | 'servico_indisponivel' };
 export type ComandoAcessos =
-  | { operacao: 'listar'; cursor_id?: string }
+  | { operacao: 'listar'; cursor_id?: string; incluir_casos_vigentes?: true }
   | { operacao: 'consultar'; operacao_id: string }
   | { operacao: 'criar'; entrada: unknown }
   | { operacao: 'mudar_situacao'; operacao_id: string; entrada: unknown };
@@ -236,10 +236,18 @@ export async function operarAcessosNativo(
       return Response.json({ dados, request_id: requestId }, { headers });
     };
     if (comando.operacao === 'listar') {
-      const resposta = await executar(
-        'api.listar_acessos_gerenciados',
-        comando.cursor_id ? { cursor_id: uuidSchema.parse(comando.cursor_id) } : {},
-      );
+      const resposta = await executar('api.listar_acessos_gerenciados', {
+        ...(comando.cursor_id ? { cursor_id: uuidSchema.parse(comando.cursor_id) } : {}),
+        ...(comando.incluir_casos_vigentes ? { incluir_casos_vigentes: true } : {}),
+      });
+      // A versão anterior do banco rejeita o opt-in. Só esse erro permite ao cliente
+      // consultar novamente a listagem antiga, sem presumir nenhum total.
+      if (
+        !resposta.ok &&
+        comando.incluir_casos_vigentes &&
+        resposta.erro.codigo === 'entrada_invalida'
+      )
+        return erro('entrada_invalida');
       if (!resposta.ok)
         return erro(
           resposta.erro.codigo === 'sem_permissao' ? 'sem_permissao' : 'servico_indisponivel',
@@ -255,7 +263,11 @@ export async function operarAcessosNativo(
       );
       const dados = listaAcessosSchema.parse({
         itens: await Promise.all(
-          pagina.itens.map((item) => abrir(item, mapa.get(item.operacao_id) ?? null)),
+          pagina.itens.map(async (item) => {
+            const acesso = await abrir(item, mapa.get(item.operacao_id) ?? null);
+            if (!comando.incluir_casos_vigentes || item.casos_vigentes === undefined) return acesso;
+            return { ...acesso, casos_vigentes: item.casos_vigentes };
+          }),
         ),
         proximo_cursor: pagina.proximo_cursor,
       });
@@ -413,11 +425,8 @@ export async function operarAcessosNativo(
     let usuario: User | null;
     if (podeCriar && email && senha) {
       // Única escrita externa. Nunca repetir nem executar updateUserById após colisão.
-      // `email_confirm: true` (Orca 27): o GoTrue APAGA a senha quando uma conta ainda não
-      // confirmada entra por código (proteção contra pre-account takeover), e a conta ficava
-      // sem senha. A prova de posse continua sendo o código: sem ele a reserva fica em
-      // `aguardando_confirmacao_email` e o banco recusa a entrada por senha
-      // (`identidade.contexto_acesso_vigente` exige `estado = 'ativo'`).
+      // O Auth aceita a senha temporária, mas a reserva só é ativada pela troca
+      // no primeiro acesso. A sessão usada para a troca nunca entra na aplicação.
       const resultado = await portas.auth.criar({
         id: reservado.usuario_id,
         email,

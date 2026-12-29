@@ -4,15 +4,8 @@ import { readFileSync } from 'node:fs';
 import { cleanup, render } from '@testing-library/react';
 import { createElement, createRef } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { ClienteFFCM } from './api.ts';
+import { ClienteFFCM, FalhaApi } from './api.ts';
 import { type ComandoLoginInterno, TelaLoginInterno } from './login-interno.js';
-const otp = vi.hoisted(() => ({
-  solicitar: vi.fn(),
-  verificar: vi.fn(),
-  cancelar: vi.fn(),
-  desmontar: vi.fn(),
-}));
-vi.mock('./servico-acessos-http.ts', () => ({ criarServicoConfirmacaoInterna: () => otp }));
 const id = '10000000-0000-4000-8000-000000000001';
 const sessao = {
   session_id: id,
@@ -63,33 +56,51 @@ it('descarta senha antes do envio e ignora entrada tardia depois de limpar tela'
   expect(p.aoEntrar).not.toHaveBeenCalled();
   expect(senha.value).toBe('');
 });
-it('ack OTP limpa código antes da chamada e orienta login sem declarar e-mail confirmado', async () => {
+
+it('só oferece a troca após validar a senha e envia as duas credenciais apenas ao servidor de entrada', async () => {
   const p = preparar();
-  const codigo = p.obter<HTMLInputElement>('interno-confirmacao-codigo');
-  p.obter<HTMLInputElement>('interno-confirmacao-email').value = 'pessoa@example.test';
-  codigo.value = '000000';
-  p.obter<HTMLInputElement>('interno-senha').value = 'senha-ficticia';
-  otp.verificar.mockImplementation(async () => {
-    expect(codigo.value).toBe('');
-    expect(p.obter<HTMLInputElement>('interno-senha').value).toBe('');
-  });
-  p.obter('interno-confirmacao-form').dispatchEvent(new Event('submit', { cancelable: true }));
-  await vi.waitFor(() =>
-    expect(p.obter('interno-confirmacao-feedback').textContent).toContain('Se for válido'),
-  );
-  expect(otp.verificar).toHaveBeenCalledWith('pessoa@example.test', '000000');
+  expect(document.getElementById('interno-confirmacao-form')).toBeNull();
+  const enviar = () =>
+    p.obter('interno-login-form').dispatchEvent(new Event('submit', { cancelable: true }));
+  const entrar = vi
+    .spyOn(p.api, 'entrarInterno')
+    .mockRejectedValueOnce(new FalhaApi('conflito', 409))
+    .mockResolvedValueOnce(sessao);
+  p.obter<HTMLInputElement>('interno-email').value = 'pessoa@example.test';
+  p.obter<HTMLInputElement>('interno-senha').value = 'temporaria-teste';
+  enviar();
+  await vi.waitFor(() => expect(p.obter('interno-nova')).toBeTruthy());
   expect(p.aoEntrar).not.toHaveBeenCalled();
-  expect(p.obter('interno-confirmacao-feedback').textContent).not.toContain('e-mail confirmado');
-});
-it('indisponibilidade do envio não anuncia entrega de código', async () => {
-  const p = preparar();
-  otp.solicitar.mockRejectedValueOnce(new Error('SMTP fictício indisponível'));
-  p.obter<HTMLInputElement>('interno-confirmacao-email').value = 'pessoa@example.test';
-  p.obter<HTMLButtonElement>('interno-confirmacao-solicitar').click();
-  await vi.waitFor(() =>
-    expect(p.obter('interno-confirmacao-feedback').textContent).toContain(
-      'pode estar indisponível',
-    ),
+  expect(p.obter<HTMLInputElement>('interno-senha').value).toBe('');
+  const nova = p.obter<HTMLInputElement>('interno-nova');
+  const repetir = p.obter<HTMLInputElement>('interno-repetir');
+  nova.value = repetir.value = 'temporaria-teste';
+  enviar();
+  expect(entrar).toHaveBeenCalledOnce();
+  nova.value = 'escolhida-teste';
+  enviar();
+  expect(entrar).toHaveBeenCalledOnce();
+  repetir.value = nova.value;
+  enviar();
+  expect(entrar).toHaveBeenLastCalledWith(
+    'pessoa@example.test',
+    'temporaria-teste',
+    undefined,
+    undefined,
+    'escolhida-teste',
   );
-  expect(p.obter('interno-confirmacao-feedback').textContent).not.toContain('código será enviado');
+  await vi.waitFor(() => expect(p.aoEntrar).toHaveBeenCalledOnce());
+  expect(nova.value).toBe('');
+  expect(repetir.value).toBe('');
+});
+it('limpar a entrada descarta a troca pendente', async () => {
+  const p = preparar();
+  vi.spyOn(p.api, 'entrarInterno').mockRejectedValueOnce(new FalhaApi('conflito', 409));
+  p.obter<HTMLInputElement>('interno-email').value = 'pessoa@example.test';
+  p.obter<HTMLInputElement>('interno-senha').value = 'temporaria-teste';
+  p.obter('interno-login-form').dispatchEvent(new Event('submit', { cancelable: true }));
+  await vi.waitFor(() => expect(p.obter('interno-nova')).toBeTruthy());
+  p.controle.limpar();
+  expect(document.getElementById('interno-nova')).toBeNull();
+  expect(p.obter<HTMLInputElement>('interno-senha').value).toBe('');
 });

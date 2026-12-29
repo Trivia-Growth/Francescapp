@@ -78,3 +78,43 @@ it.each([401, 403])(
     servico.desmontar();
   },
 );
+
+it('preserva o cursor e recua uma vez quando a versão anterior recusa a opção de contagem', async () => {
+  sessionStorage.setItem('modo-acesso', 'interno');
+  sessionStorage.setItem('fluxo-interno', 'a'.repeat(22));
+  const pagina = () =>
+    Response.json({ dados: { itens: [], proximo_cursor: null }, request_id: id });
+  const buscar = vi
+    .fn()
+    .mockResolvedValueOnce(pagina())
+    .mockResolvedValueOnce(
+      Response.json(criarErroPublicoSemCampos('entrada_invalida', id), { status: 422 }),
+    )
+    .mockResolvedValueOnce(pagina());
+  vi.stubGlobal('fetch', buscar);
+  const servico = criarServicoAcessosHttp(() => ({ usuario_id: id, session_id: id }));
+  await servico.listar();
+  await servico.listar(id, { incluirCasosVigentes: true });
+  expect(buscar.mock.calls.map(([url]) => url)).toEqual([
+    '/api/acessos',
+    `/api/acessos?cursor_id=${id}&incluir_casos_vigentes=true`,
+    `/api/acessos?cursor_id=${id}`,
+  ]);
+  servico.desmontar();
+});
+
+it('preserva a recusa de permissão sem repetir a listagem', async () => {
+  sessionStorage.setItem('modo-acesso', 'interno');
+  sessionStorage.setItem('fluxo-interno', 'a'.repeat(22));
+  const buscar = vi.fn(async () =>
+    Response.json(criarErroPublicoSemCampos('sem_permissao', id), { status: 403 }),
+  );
+  vi.stubGlobal('fetch', buscar);
+  const servico = criarServicoAcessosHttp(() => ({ usuario_id: id, session_id: id }));
+  await expect(servico.listar(undefined, { incluirCasosVigentes: true })).rejects.toMatchObject({
+    codigo: 'sem_permissao',
+    status: 403,
+  });
+  expect(buscar).toHaveBeenCalledOnce();
+  servico.desmontar();
+});

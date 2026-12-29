@@ -37,9 +37,25 @@ export function DialogoLinkConvite({
   aoFechar: () => void;
 }) {
   const campo = useRef<HTMLInputElement>(null);
+  const mensagem = useRef<HTMLTextAreaElement>(null);
   const [copiado, definirCopiado] = useState('');
   const idValidade = useId();
   const idAviso = useId();
+
+  async function copiarMensagem() {
+    const campoMensagem = mensagem.current;
+    if (!campoMensagem) return;
+    try {
+      await navigator.clipboard.writeText(campoMensagem.value);
+      if (mensagem.current === campoMensagem)
+        definirCopiado('Mensagem copiada. Confira o destinatário antes de enviar.');
+    } catch {
+      if (mensagem.current !== campoMensagem) return;
+      campoMensagem.focus();
+      campoMensagem.select();
+      definirCopiado('Mensagem selecionada. Use a opção Copiar do aparelho.');
+    }
+  }
 
   async function copiar() {
     if (!link) return;
@@ -62,17 +78,29 @@ export function DialogoLinkConvite({
         aoFechar();
       }}
       titulo="Link de convite pronto"
-      descricao="Envie este link para a pessoa da família, por exemplo pelo WhatsApp."
+      descricao="Revise a mensagem e envie em uma conversa privada com a pessoa da família."
       medida="formulario"
       acoes={[{ rotulo: 'Pronto', peso: 'principal', marca: 'fechar-link-convite' }]}
     >
       {link && (
         <div className="grid gap-sistema-3">
-          <ol className="m-0 grid list-decimal gap-sistema-1 ps-sistema-5">
-            <li>Copie o link abaixo.</li>
-            <li>Cole na conversa com a pessoa da família e envie.</li>
-            <li>Ela abre o link, cria uma senha e passa a acompanhar o caso.</li>
-          </ol>
+          <label className="grid gap-sistema-1">
+            <span className="font-semibold">Mensagem para a família</span>
+            <textarea
+              ref={mensagem}
+              rows={6}
+              spellCheck={false}
+              autoComplete="off"
+              className={classesCampo()}
+              defaultValue={`Olá! A equipe convida você a acompanhar o cuidado pelo aplicativo. Abra o link e crie sua senha com o e-mail combinado. Este convite é pessoal e vale ${descreverValidadeLink(link.expira_em)}. Guarde o link só para você.
+
+${link.url}`}
+            />
+          </label>
+          <Botao peso="principal" aoAtivar={() => void copiarMensagem()}>
+            Copiar mensagem
+          </Botao>
+
           <div className="grid gap-sistema-1">
             <span className="flex items-center gap-sistema-1 font-semibold">
               <label htmlFor={`${idValidade}-link`}>Link de convite</label>
@@ -89,7 +117,7 @@ export function DialogoLinkConvite({
                 onFocus={(evento) => evento.currentTarget.select()}
                 data-campo="link-convite"
               />
-              <Botao peso="principal" marca="copiar-link-convite" aoAtivar={() => void copiar()}>
+              <Botao peso="secundario" marca="copiar-link-convite" aoAtivar={() => void copiar()}>
                 Copiar link
               </Botao>
             </div>

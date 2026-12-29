@@ -1,6 +1,6 @@
 import { DicaContextual } from './componentes/ui/dica-contextual.js';
 import type { DicaDeUso } from './dicas-de-uso.js';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Botao } from './componentes/ui/botao.js';
 import { CampoData } from './componentes/ui/campo-data.js';
 import { Esqueleto } from './componentes/ui/esqueleto.js';
@@ -440,6 +440,15 @@ export function PainelMensal({
 }) {
   const atual = competenciaDe(new Date());
   const [competencia, definirCompetencia] = useState(competenciaInicial);
+  const [filtro, definirFiltro] = useState('todos');
+  const [emGravacao, contarGravacoes] = useState(0);
+  const gravacaoDaLinha = useCallback(
+    (ocupada: boolean) => {
+      contarGravacoes((n) => n + (ocupada ? 1 : -1));
+      aoGravar(ocupada);
+    },
+    [aoGravar],
+  );
   const ciclo = useCiclo<ExtratoReceita>();
   // Depois de um lançamento a lista é relida sem sumir da tela (o aviso fica no painel).
   const [recarga, definirRecarga] = useState({ ativa: false, aviso: '' });
@@ -468,6 +477,27 @@ export function PainelMensal({
         (nomes.get(a.paciente_id) ?? '').localeCompare(nomes.get(b.paciente_id) ?? '', 'pt-BR'),
       )
     : [];
+  const filtros = [
+    { valor: 'todos', rotulo: 'Todas', inclui: () => true },
+    {
+      valor: 'mensalidade',
+      rotulo: 'Mensalidade a lançar',
+      inclui: (caso: ExtratoCaso) => caso.contrato && !caso.mensalidade_lancada,
+    },
+    {
+      valor: 'receber',
+      rotulo: 'A receber',
+      inclui: (caso: ExtratoCaso) => caso.cobrado_centavos > caso.recebido_centavos,
+    },
+    {
+      valor: 'turnos',
+      rotulo: 'Turnos a decidir',
+      inclui: (caso: ExtratoCaso) => caso.turnos_sem_cobranca > 0,
+    },
+  ];
+  const visiveis = new Set(
+    casos.filter(filtros.find((item) => item.valor === filtro)?.inclui ?? (() => true)),
+  );
   const soma = (campo: 'cobrado_centavos' | 'recebido_centavos') =>
     casos.reduce((total, caso) => total + caso[campo], 0);
   const status =
@@ -524,6 +554,7 @@ export function PainelMensal({
             </p>
           ) : (
             <>
+              <p className="financeiro-competencia">Totais de {mesLegivel(dados.competencia)}</p>
               <Totais
                 itens={[
                   { rotulo: 'Cobrado', valor: formatarCentavos(soma('cobrado_centavos')) },
@@ -537,15 +568,39 @@ export function PainelMensal({
                   { rotulo: 'Famílias', valor: String(casos.length) },
                 ]}
               />
+              <fieldset
+                className="financeiro-filtros m-0 min-w-0 border-0 p-0"
+                aria-label="Filtrar famílias"
+                disabled={emGravacao > 0}
+              >
+                {filtros.map((item) => (
+                  <Botao
+                    key={item.valor}
+                    peso="discreto"
+                    className="m-0"
+                    aria-pressed={filtro === item.valor}
+                    aoAtivar={() => definirFiltro(item.valor)}
+                  >
+                    {item.rotulo}
+                    <span>{casos.filter(item.inclui).length}</span>
+                  </Botao>
+                ))}
+              </fieldset>
+              <output className={CLASSES_LINHA_META}>
+                {visiveis.size === 0
+                  ? 'Nenhuma família neste filtro.'
+                  : `Exibindo ${visiveis.size} de ${casos.length} · Totais de todas as famílias`}
+              </output>
               <ul className="m-0 grid min-w-0 list-none gap-sistema-3 p-0">
                 {casos.map((caso) => (
                   <LinhaMes
                     key={`${caso.paciente_id}-${dados.competencia}`}
+                    oculto={!visiveis.has(caso)}
                     caso={caso}
                     nome={nomes.get(caso.paciente_id) ?? 'Caso sem nome na lista'}
                     competencia={dados.competencia}
                     receita={receita}
-                    aoGravar={aoGravar}
+                    aoGravar={gravacaoDaLinha}
                     aoLancar={(mensagem) => void consultar(mensagem ?? '')}
                     abrirFamilia={() => abrirFamilia(caso.paciente_id, dados.competencia)}
                   />
@@ -560,6 +615,7 @@ export function PainelMensal({
 }
 
 function LinhaMes({
+  oculto,
   caso,
   nome,
   competencia,
@@ -568,6 +624,7 @@ function LinhaMes({
   aoLancar,
   abrirFamilia,
 }: {
+  oculto: boolean;
   caso: ExtratoCaso;
   nome: string;
   competencia: string;
@@ -588,7 +645,7 @@ function LinhaMes({
     );
   const contrato = caso.contrato;
   return (
-    <Linha destaque={nome} marca={marca}>
+    <Linha oculto={oculto} destaque={nome} marca={marca}>
       <Pares
         pares={[
           [

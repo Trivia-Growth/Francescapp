@@ -9,6 +9,10 @@ export const dicasDeUso = {
   periodicidade: 'Ainda não foi combinado de quanto em quanto tempo este caso deve ser atualizado.',
   diasEntreAtualizacoes:
     'De quantos em quantos dias alguém da equipe deve registrar algo. Em branco, o sistema não cobra.',
+  antecedenciaAvisoRevisao:
+    'Quantos dias antes da próxima revisão acordada aparece o aviso em Pendências.',
+  intervaloRevisaoPlano:
+    'Define de quanto em quanto tempo o plano deve ser revisto. A próxima data é calculada pelo sistema.',
   diasRetornoEncaminhamento:
     'Quantos dias esperar a resposta de um encaminhamento antes de avisar.',
   alterarEtapa:
@@ -38,6 +42,8 @@ export const dicasDeUso = {
     'Soma os turnos encerrados de um profissional no período para calcular o pagamento dele.',
   valorTurno:
     'Quanto cada profissional recebe por turno a partir de uma data. Mudou o valor? Registre um novo, o antigo fica no histórico.',
+  relatoEquipe:
+    'Responda só ao que quiser. A equipe recebe o relato quando você enviar para revisão.',
   avisosFamilia: 'Respostas e novidades da equipe aparecem aqui.',
   diarioFamilia:
     'Conte à equipe algo que você observou. Não é para emergências: nesses casos, ligue.',

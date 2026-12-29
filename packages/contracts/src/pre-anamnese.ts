@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { anamneseSchema } from './anamnese.ts';
+import { anamneseSchema, type RespostaAnamnese, type SecaoAnamnese } from './anamnese.ts';
 import { uuidSchema } from './comum.ts';
 
 export const caminhoPreAnamnesePublica = '/api/anamnese/pre-anamnese';
@@ -45,6 +45,35 @@ export const rotulosPreAnamnese: Readonly<Record<CampoPreAnamnese, string>> = {
   rede: 'Rede de apoio',
   expectativas: 'Expectativas e objetivos',
 };
+
+/** Mantém o rótulo original nos registros legados e identifica cópias com origem numa colisão. */
+export function destinoIncorporacaoPreAnamnese(
+  secao: SecaoAnamnese | undefined,
+  campo: CampoPreAnamnese,
+): { rotulo: string; vigente?: RespostaAnamnese } {
+  const rotulo = rotulosPreAnamnese[campo];
+  const canonica = secao?.respostas.find((resposta) => resposta.campo === rotulo);
+  if (!secao || !canonica?.pergunta) return { rotulo, vigente: canonica };
+
+  const alternativo = `${rotulo} (pré-anamnese)`;
+  const vigente = secao.respostas.find(
+    (resposta) =>
+      resposta.estado === 'informado' &&
+      resposta.origem_pre_anamnese &&
+      !resposta.pergunta &&
+      resposta.campo.startsWith(alternativo) &&
+      /^(?: [1-9]\d*)?$/.test(resposta.campo.slice(alternativo.length)),
+  );
+  if (vigente) return { rotulo: vigente.campo, vigente };
+
+  const reservados = new Set([
+    ...secao.camposEsperados,
+    ...secao.respostas.map((resposta) => resposta.campo),
+  ]);
+  let livre = alternativo;
+  for (let numero = 2; reservados.has(livre); numero += 1) livre = `${alternativo} ${numero}`;
+  return { rotulo: livre };
+}
 
 export const limiteRespostaPreAnamnese = 1000;
 const resposta = z.string().trim().min(1).max(limiteRespostaPreAnamnese);

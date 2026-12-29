@@ -27,15 +27,8 @@
 }
 
 .meus-casos-resumo {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-block: 0 8px;
-}
-
-.meus-casos-resumo svg {
-  flex: none;
-  color: var(--color-francescato-dourado);
+  color: var(--color-sistema-aviso);
+  font-weight: 600;
 }
 
 .meus-casos-tabela ul {
@@ -89,11 +82,10 @@
 
 .meus-casos-pessoa strong {
   display: block;
-  overflow: hidden;
-  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+  font-size: 1rem;
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .meus-casos-pessoa small,
@@ -140,22 +132,22 @@
 }
 
 .meus-casos-motivos {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  display: grid;
+  gap: 4px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .meus-casos-motivos a {
-  display: inline-flex;
-  align-items: baseline;
+  display: flex;
+  align-items: center;
   gap: 6px;
-  min-block-size: 32px;
-  padding: 5px 10px;
-  border-radius: var(--radius-pilula);
-  background: var(--color-sistema-fundo-aviso);
+  flex-wrap: wrap;
+  min-block-size: 44px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sistema-controle);
+  background: var(--color-sistema-hoje);
   color: var(--color-sistema-aviso);
   font-size: 0.8125rem;
   font-weight: 600;
@@ -286,7 +278,13 @@
   }
 }
 
-@media (max-width: 899px) {
+@container francescato (min-width: 48rem) {
+  .meus-casos-tabela[data-atencao] :is(.meus-casos-linha, .meus-casos-cabecalho) {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.8fr) minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+@container francescato (width < 48rem) {
   .meus-casos-cabecalho {
     display: none;
   }
@@ -314,5 +312,99 @@
     font-weight: 600;
     letter-spacing: 0.02em;
     text-transform: uppercase;
+  }
+}
+
+.meus-casos-motivos a > span:nth-of-type(2) {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  margin-inline-start: auto;
+  color: var(--color-francescato-oliva);
+}
+
+.meus-casos-linha > * {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.meus-casos-navegar {
+  display: flex;
+  gap: var(--spacing-sistema-4);
+  align-items: center;
+  flex-wrap: wrap;
+}
+.meus-casos-navegar .meus-casos-acoes {
+  margin: 0;
+}
+@container francescato (max-width: 36rem) {
+  .meus-casos-navegar {
+    gap: var(--spacing-sistema-2);
+    justify-content: space-between;
+    width: 100%;
+  }
+  .meus-casos-navegar button[data-peso] {
+    padding-inline: var(--spacing-sistema-2);
+  }
+}
+
+.francescato-home > .seu-dia-tarefas.francescato-painel {
+  padding-block: 14px;
+  border-inline-start: 4px solid var(--color-francescato-oliva);
+}
+
+.seu-dia-tarefas ul {
+  padding: 0;
+  list-style: none;
+}
+
+.seu-dia-tarefa {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px 24px;
+  padding-block: 10px;
+  color: inherit;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.seu-dia-tarefas li + li {
+  border-block-start: 1px solid var(--francescato-divisor);
+}
+
+.seu-dia-tarefa strong,
+.seu-dia-tarefa time {
+  display: block;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.seu-dia-tarefa small,
+.seu-dia-tarefa [id^="prazo-"] {
+  color: var(--francescato-texto-suave);
+  font-size: 0.875rem;
+}
+
+.seu-dia-tarefa time {
+  font-variant-numeric: tabular-nums;
+  color: var(--color-sistema-texto);
+}
+
+.seu-dia-tarefa [data-atraso],
+.seu-dia-tarefa [data-atraso] time {
+  color: var(--color-sistema-aviso);
+}
+
+.seu-dia-tarefa:hover .francescato-link {
+  text-decoration: underline;
+}
+
+@container francescato (width < 48rem) {
+  .seu-dia-tarefa {
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 12px;
+  }
+  .seu-dia-tarefa > :first-child {
+    grid-column: 1 / -1;
   }
 }

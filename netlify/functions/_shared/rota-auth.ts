@@ -13,7 +13,6 @@ import { encerrarSessaoNativa } from './auth-nativo/saida.ts';
 import { renovarAcessoNativo } from './auth-nativo/renovacao.ts';
 import { entrarTecnicaNativa } from './auth-nativo/tecnica.ts';
 import { entrarInternoNativo } from './auth-nativo/interno.ts';
-import { confirmarEmailInternoNativo } from './auth-nativo/confirmar-email-interno.ts';
 
 import type { FonteDeConfiguracao } from '../../../supabase/functions/_shared/configuracao.ts';
 import {
@@ -76,9 +75,8 @@ export function criarRotaAuth(
       case '/api/auth/interno':
         return entrarInternoNativo(request, fonte, obterDependencias);
       case '/api/auth/interno/confirmacao/solicitar':
-        return confirmarEmailInternoNativo(request, fonte, 'solicitar');
       case '/api/auth/interno/confirmacao/verificar':
-        return confirmarEmailInternoNativo(request, fonte, 'verificar');
+        return new Response(null, { status: 410, headers: { 'Cache-Control': 'no-store' } });
       case '/api/auth/familiar':
         return entrarFamiliarNativa(request, fonte, obterDependencias);
       case '/api/auth/familiar/ativar':

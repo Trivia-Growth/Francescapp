@@ -62,8 +62,27 @@ create function pg_temp.link_digest(token text) returns text language sql as $$
   select encode(extensions.digest(convert_to(token,'UTF8'),'sha256'),'hex');
 $$;
 
+-- Exercita a mesma RPC da ficha depois do aceite, com o HMAC de concessão.
+create function pg_temp.link_vincular(ator uuid, sessao uuid, caso uuid, endereco text, motivo jsonb)
+returns jsonb language plpgsql as $$
+declare pedido uuid := gen_random_uuid(); transporte jsonb; r jsonb; h text;
+begin
+  perform pg_temp.link_como(ator,sessao,'oauth');
+  set local role ffcmapp_vault_executor;
+  h := identidade.hmac_email_concessao_vault(endereco);
+  reset role;
+  transporte := pg_temp.link_transporte(jsonb_build_object('request_id',pedido,'operacao','vincular',
+    'paciente_id',caso,'acesso_id',gen_random_uuid(),'motivo_cifrado',motivo,'email_hmac',h),
+    'api.vinculo_familia',ator,sessao);
+  set local role authenticated;
+  r := api.vinculo_familia(sessao,pedido,transporte);
+  reset role;
+  return r;
+end $$;
+
 do $$
 declare
+  outro uuid := gen_random_uuid();
   admin uuid := gen_random_uuid(); familia uuid := gen_random_uuid(); cm uuid := gen_random_uuid();
   sessao_admin uuid := gen_random_uuid(); sessao_familia uuid := gen_random_uuid(); sessao_cm uuid := gen_random_uuid();
   concessao uuid := gen_random_uuid(); concessao_cm uuid := gen_random_uuid();
@@ -335,6 +354,38 @@ begin
   if r->>'ok' is distinct from 'true' then raise exception 'ACEITE_PELO_LINK %',r; end if;
   if pg_temp.link_resgatar(d3) is not null then raise exception 'LINK_USADO_ABRE'; end if;
   raise notice 'CONVITE_LINK_EXPIRACAO_CANCELAMENTO_USO_UNICO_OK';
+
+  -- A prova do convite não dá acesso a outro caso. O vínculo exige decisão da equipe.
+  insert into cadastro.paciente(id,nome_cifrado,criado_por_usuario_id) values(outro,env,admin);
+  if pg_temp.link_vincular(cm,sessao_cm,outro,email,env)#>>'{erro,codigo}' is distinct from 'sem_permissao'
+    then raise exception 'VF_CM_SEM_ALCADA'; end if;
+  set local role ffcmapp_vault_executor;
+  hmac := identidade.hmac_email_concessao_vault(email);
+  reset role;
+  update identidade.concessao_equipe set email_hmac=hmac where id=concessao_cm;
+  if pg_temp.link_vincular(admin,sessao_admin,outro,email,env)#>>'{erro,codigo}' is distinct from 'familiar_indisponivel'
+    then raise exception 'VF_EMAIL_EQUIPE'; end if;
+  update identidade.concessao_equipe set email_hmac=repeat('c',43), usuario_id=familia where id=concessao_cm;
+  if pg_temp.link_vincular(admin,sessao_admin,outro,email,env)#>>'{erro,codigo}' is distinct from 'familiar_indisponivel'
+    then raise exception 'VF_USUARIO_EQUIPE'; end if;
+  update identidade.concessao_equipe set usuario_id=cm where id=concessao_cm;
+  update auth.users set email_confirmed_at=null where id=familia;
+  if pg_temp.link_vincular(admin,sessao_admin,outro,email,env)#>>'{erro,codigo}' is distinct from 'familiar_indisponivel'
+    then raise exception 'VF_NAO_CONFIRMADA'; end if;
+  update auth.users set email_confirmed_at=now(), banned_until=now()+interval '1 day' where id=familia;
+  if pg_temp.link_vincular(admin,sessao_admin,outro,email,env)#>>'{erro,codigo}' is distinct from 'familiar_indisponivel'
+    then raise exception 'VF_BLOQUEADA'; end if;
+  update auth.users set banned_until=null, email='novo-endereco@example.test' where id=familia;
+  if pg_temp.link_vincular(admin,sessao_admin,outro,email,env)#>>'{erro,codigo}' is distinct from 'familiar_indisponivel'
+    or exists(select 1 from cadastro.acesso_paciente where paciente_id=outro)
+    then raise exception 'VF_ENDERECO_ANTIGO'; end if;
+  r := pg_temp.link_vincular(admin,sessao_admin,outro,' NOVO-ENDERECO@example.test ',env);
+  if r->>'repeticao' is distinct from 'false' then raise exception 'VF_CONVITE_ACEITO %',r; end if;
+  if pg_temp.link_vincular(admin,sessao_admin,outro,'novo-endereco@example.test',env)#>>'{erro,codigo}'
+      is distinct from 'acesso_ja_existente'
+    or (select count(*) from cadastro.acesso_paciente where paciente_id=outro and usuario_id=familia
+      and revogada_em is null) <> 1 then raise exception 'VF_CONVITE_DUPLICADO'; end if;
+  raise notice 'VINCULO_POR_EMAIL_APOS_ACEITE_OK';
 
   -- Auditoria: geração, revogação e resgate registrados, sem token nem digest em lugar algum.
   if (select count(*) from auditoria.evento where tipo_objeto='convite_familiar'

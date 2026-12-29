@@ -1,3 +1,4 @@
+import { nomeExibicao } from '../rotulo-exibicao.js';
 import { ChevronLeft, ChevronRight, ClipboardList, Layers3, Plus } from 'lucide-react';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import type { output } from 'zod';
@@ -129,7 +130,7 @@ function AtalhoPendencias({
   paciente: PacienteLista;
   aoAbrir: (paciente: PacienteLista, atalho: HTMLAnchorElement) => void;
 }) {
-  const nome = paciente.nome_preferencia || paciente.nome;
+  const nome = nomeExibicao(paciente.nome_preferencia || paciente.nome);
   return (
     <a
       href={hashFicha(paciente.id, 'pendencias')}
@@ -187,7 +188,7 @@ function BuscaIntegralCarteira({
           autoComplete="off"
           maxLength={120}
           aria-describedby={idEscopo}
-          placeholder="ex.: Helena ou CAS-123"
+          placeholder="Nome ou código"
           value={texto}
           onChange={(evento) => aoEditar(evento.currentTarget.value)}
         />
@@ -390,7 +391,6 @@ export function TelaListaPacientes({
           <Titulo id={idTitulo} ref={tituloCarteira} tabIndex={-1} data-titulo-carteira="">
             {seletor ? `Escolher caso para ${seletor.acao}` : 'Casos'}
           </Titulo>
-          {seletor ? null : <p>Consulte e acompanhe os casos disponíveis para sua conta.</p>}
         </div>
         {seletor ? (
           <Botao peso="secundario" aoAtivar={seletor.aoVoltar}>
@@ -403,7 +403,6 @@ export function TelaListaPacientes({
           </Botao>
         ) : null}
       </header>
-      {lembretesDeRevisao}
       <output className="sr-only" data-retorno-carteira="" />
       <div className="francescato-casos-grade">
         <div className="francescato-casos-principal">
@@ -603,6 +602,7 @@ export function TelaListaPacientes({
           </div>
         ) : null}
       </div>
+      {lembretesDeRevisao}
       {visiveis.some(({ sinal }) => sinal) ? (
         <p className="francescato-escopo francescato-atencao-aviso">{avisoSinalOperacional}</p>
       ) : null}

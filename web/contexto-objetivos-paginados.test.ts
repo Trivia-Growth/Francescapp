@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render } from '@testing-library/react';
+import { fireEvent, render } from '@testing-library/react';
 import { createElement, type ComponentProps } from 'react';
 import { expect, it, vi } from 'vitest';
 import { TelaContextoCuidado, type ConsultaObjetivosContexto } from './contexto-cuidado.tsx';
@@ -72,6 +72,10 @@ function botao(raiz: HTMLElement, texto: string) {
   return encontrado;
 }
 function enviar(raiz: HTMLElement) {
+  const editar = [...raiz.querySelectorAll('button')].find(
+    (item) => item.textContent === 'Editar rotina e recursos',
+  );
+  if (editar) fireEvent.click(editar);
   raiz
     .querySelector('form')
     ?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
@@ -154,6 +158,8 @@ it('mostra carregamento e ignora resposta depois de desmontar', async () => {
   );
   const { raiz, desmontar, acessoPerdido } = montar(consultar);
   await esperar();
+  // A leitura inicial omite o aviso de carregamento do editor.
+  fireEvent.click(botao(raiz, 'Editar rotina e recursos'));
   expect(raiz.textContent).toContain('Carregando objetivos do plano');
   desmontar();
   resolver({ itens: [{ id: primeiro, titulo: 'Não reaparecer' }], proximo_cursor: null });
@@ -170,5 +176,25 @@ it('encerra editor em perda de acesso à consulta, sem preservar escolhas de out
   await esperar();
   expect(acessoPerdido).toHaveBeenCalledOnce();
   expect(raiz.childElementCount).toBe(0);
+  expect(salvar).not.toHaveBeenCalled();
+});
+
+it('alterna entre a rotina salva e o rascunho sem perder a edição', async () => {
+  const { raiz, salvar } = montar(
+    async () => ({ itens: [{ id: primeiro, titulo: '[TESTE] Apoio' }], proximo_cursor: null }),
+    [primeiro],
+  );
+  await vi.waitFor(() =>
+    expect(raiz.querySelector('section')?.textContent).toContain('Objetivos relacionados: Apoio'),
+  );
+  fireEvent.click(botao(raiz, 'Editar rotina e recursos'));
+  const campo = raiz.querySelector('textarea');
+  if (!campo) throw new Error('Descrição ausente');
+  fireEvent.input(campo, { target: { value: 'Rascunho' } });
+  fireEvent.click(botao(raiz, 'Ver registros salvos'));
+  expect(raiz.querySelector('section')?.textContent).toContain('Rotina fictícia');
+  expect(raiz.querySelector('section')?.textContent).not.toContain('Rascunho');
+  fireEvent.click(botao(raiz, 'Editar rotina e recursos'));
+  expect(raiz.querySelector('textarea')?.value).toBe('Rascunho');
   expect(salvar).not.toHaveBeenCalled();
 });

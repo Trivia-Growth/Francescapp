@@ -1,3 +1,4 @@
+import { uuidSchema } from '../packages/contracts/src/comum.ts';
 import { Bell } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -11,6 +12,11 @@ export type ServicoAvisos = {
   listar(): Promise<ListaAvisos>;
   marcarLido(aviso: Pick<Aviso, 'paciente_id' | 'tipo' | 'chave_origem'>): Promise<ListaAvisos>;
 };
+
+function versaoDoRelato(chave: string) {
+  if (!chave.startsWith('relato:')) return undefined;
+  return uuidSchema.safeParse(chave.slice('relato:'.length)).data;
+}
 
 function formatarInstante(valor: string | null): string {
   if (!valor) return 'sem data registrada';
@@ -232,6 +238,15 @@ export function TelaAvisos({
                     onClick={(evento) => marcarAberturaPeloClique(evento, item.paciente_id)}
                   >
                     {item.destino_vinculo === 'tarefas' ? 'Ver tarefas' : 'Abrir caso'}
+                  </a>
+                ) : null}
+                {item.tipo === 'relato_em_atencao' ? (
+                  <a
+                    className="inline-flex min-h-alvo-toque items-center justify-self-start underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                    href={hashFicha(item.paciente_id, 'diario', versaoDoRelato(item.chave_origem))}
+                    onClick={(evento) => marcarAberturaPeloClique(evento, item.paciente_id)}
+                  >
+                    Abrir no Diário
                   </a>
                 ) : null}
                 {item.tipo === 'cadastro_familia' ? (

@@ -42,7 +42,10 @@ test('a entrada interna limpa a senha e mantém a área privada oculta após rec
   } finally {
     liberarResposta();
   }
-  await expect(interno.locator('#interno-feedback')).toContainText('Entrada não autorizada');
+  await expect(interno.locator('#interno-feedback')).toHaveText(
+    'Confira o e-mail, a senha e a liberação da conta pela Administração.',
+  );
+  await expect(senha).toHaveValue('');
   await expect(interno).toHaveAttribute('aria-busy', 'false');
   await expect(page.locator('#administracao-view')).toBeHidden();
 });
@@ -303,12 +306,14 @@ test('sair limpa os filtros mesmo com os responsáveis em consulta', async ({ pa
         url.pathname === '/api/pacientes' && url.searchParams.get('filtro_revisao') === 'vencida'
       );
     });
-    await filtros.getByLabel('Revisão').selectOption('vencida');
+    await filtros.getByLabel('Revisão do caso').selectOption('vencida');
     await filtragem;
     await expect(filtros.locator('summary')).toContainText('Filtros (1)');
     await filtros.locator('summary').press('Enter');
     await expect(filtros).not.toHaveAttribute('open', '');
-    const recorte = filtros.locator('summary').getByText('Revisão vencida', { exact: true });
+    const recorte = filtros
+      .locator('summary')
+      .getByText('Revisão do caso vencida', { exact: true });
     await expect(recorte).toBeVisible();
     await expect(recorte).toHaveCSS('clip-path', 'none');
     await page.getByRole('button', { name: 'Mais', exact: true }).click();
@@ -366,7 +371,7 @@ test('receber responsáveis mantém os filtros abertos e com foco', async ({ pag
   });
   const filtros = page.locator('.francescato-filtros');
   const painel = filtros;
-  const revisao = filtros.getByLabel('Revisão', { exact: true });
+  const revisao = filtros.getByLabel('Revisão do caso', { exact: true });
   const consultaEquipe = page.waitForRequest(
     (pedido) => new URL(pedido.url()).pathname === caminhoEquipe,
   );
@@ -1229,7 +1234,7 @@ test('buscar a seção atual conserva rascunho, histórico e foco sem confirmaç
   await campo.fill('Diário');
   await campo.press('Tab');
   await busca.getByRole('link', { name: 'Diário' }).press('Enter');
-  await expect(page.getByRole('tab', { name: 'Diário' })).toBeFocused({ timeout: 2000 });
+  await expect(page.getByRole('tabpanel', { name: 'Diário' })).toBeFocused({ timeout: 2000 });
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page).toHaveURL(/\/diario$/);
   await expect(atividade).toHaveValue('Rascunho fictício ainda aberto');
@@ -1265,7 +1270,7 @@ for (const { largura, origem } of [
       const tamanho = await page.evaluate(() => history.length);
       const ficha = page.locator('#ficha-view');
       const titulo = ficha.getByRole('heading', { level: 2, name: pacientes.itens[0].nome });
-      const diario = ficha.getByRole('tab', { name: 'Diário' });
+      const diario = ficha.getByRole(largura === 390 ? 'tabpanel' : 'tab', { name: 'Diário' });
       const plano = ficha.locator('#ficha-aba-plano');
       const atividade = ficha.locator('#ficha-painel textarea').first();
       const rascunho = 'Rascunho fictício ainda em edição';
@@ -1313,7 +1318,11 @@ for (const { largura, origem } of [
       await expect(titulo).toBeFocused({ timeout: 2000 });
       await expect(titulo).toBeInViewport();
       liberarPlano();
-      await expect(tituloPlano).toBeVisible();
+      await expect(
+        ficha
+          .getByRole('region', { name: 'Etapas do plano' })
+          .getByRole('heading', { name: 'Plano de cuidado', exact: true }),
+      ).toBeVisible();
       await expect(titulo).toBeFocused();
       expect(await page.evaluate(() => history.length)).toBe(tamanho + 1);
     } finally {

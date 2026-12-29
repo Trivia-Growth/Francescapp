@@ -8,12 +8,12 @@ Na fase Inicial, a Anamnese SHALL permitir ao CM titular com vínculo vigente, o
 
 - **WHEN** o CM titular ou a Administradora abre "Relatos enviados pela família" na Anamnese de um caso
 - **THEN** vê os relatos do caso com data de envio e marca de "já está na Anamnese", sem conteúdo na lista
-- **AND** ao ler um relato vê o texto original íntegro, com a explicação de que incorporar copia o texto e mantém o original.
+- **AND** ao ler um relato vê os enunciados e rótulos das escolhas conforme recebidos e a observação íntegra, com a explicação de que incorporar copia o relato e mantém o original. O formato narrativo anterior continua legível.
 
 #### Scenario: Incorporar o relato
 
 - **WHEN** quem tem a alçada confirma a incorporação de um relato ainda não incorporado
-- **THEN** a Anamnese ganha uma versão nova com uma entrada na seção "Relato da família durante o caso", com o texto íntegro, fonte "Portal da família", data do envio e referência imutável ao original
+- **THEN** a Anamnese ganha uma versão nova com uma entrada na seção "Relato da família durante o caso", com as perguntas respondidas, os rótulos selecionados e o texto da família, fonte "Portal da família", data do envio e referência imutável ao original
 - **AND** a marca de incorporação e a versão nova são gravadas juntas, ou nenhuma delas; a auditoria registra a operação sem conteúdo.
 
 #### Scenario: Incorporar de novo ou em disputa

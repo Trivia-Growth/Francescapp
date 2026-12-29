@@ -493,3 +493,217 @@ it('abre com foco no ajuste pedido, uma vez só', async () => {
     outra.remove();
   }
 });
+
+it('busca por efeito sem acento, conserva a edição oculta e abre o atalho sem perder o valor salvo', async () => {
+  const raiz = document.createElement('div');
+  document.body.append(raiz);
+  const itens = [
+    { ...ajuste, descricao: 'Define a localização dos arquivos.' },
+    ...Array.from({ length: 7 }, (_, indice) => ({
+      ...ajuste,
+      chave: `ffcm.agenda.turno_${indice}`,
+      rotulo: `Agenda ${indice}`,
+    })),
+  ];
+  const gravar = vi.fn();
+  const desmontar = montarConfiguracaoSistema(raiz, { listar: async () => itens, gravar });
+  try {
+    await vi.waitFor(() => expect(raiz.querySelector('input[type="search"]')).not.toBeNull());
+    const busca = raiz.querySelector('input[type="search"]');
+    const campo = raiz.querySelector<HTMLInputElement>('form input');
+    const lista = raiz.querySelector<HTMLUListElement>('ul.configuracao-ajustes');
+    if (!busca || !campo || !lista) throw new Error('Catálogo ausente');
+    expect(lista.hidden).toBe(true);
+    fireEvent.change(busca, { target: { value: 'localizacao' } });
+    expect(lista.querySelectorAll('li:not([hidden])')).toHaveLength(1);
+    const detalhes = campo.closest('details');
+    if (!detalhes) throw new Error('Resumo ausente');
+    detalhes.open = true;
+    fireEvent.input(campo, { target: { value: 'nova-pasta' } });
+    expect(detalhes.querySelector('.configuracao-vigente')?.textContent).toContain(ajuste.valor);
+    fireEvent.change(busca, { target: { value: 'inexistente' } });
+    expect(raiz.textContent).toContain('Nenhum ajuste corresponde');
+    pedirAjuste(ajuste.chave);
+    await vi.waitFor(() => expect(document.activeElement).toBe(campo));
+    expect(campo.value).toBe('nova-pasta');
+    expect(gravar).not.toHaveBeenCalled();
+  } finally {
+    desmontar();
+    raiz.remove();
+  }
+});
+
+it('explica os limites do roteiro e aponta a linha física antes de gravar', async () => {
+  const raiz = document.createElement('div');
+  document.body.append(raiz);
+  const gravar = vi.fn();
+  const desmontar = montarConfiguracaoSistema(raiz, {
+    listar: async () => [
+      {
+        ...ajuste,
+        chave: 'ffcm.anamnese.roteiro',
+        valor: ['Rotina :: Transporte'],
+        tipo: 'lista',
+      },
+    ],
+    gravar,
+  });
+  try {
+    await vi.waitFor(() =>
+      expect(raiz.querySelector<HTMLTextAreaElement>('textarea[name="valor"]')?.value).toBe(
+        'Rotina :: Transporte',
+      ),
+    );
+    raiz
+      .querySelector('.editor-roteiro details summary')
+      ?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    const roteiro = raiz.querySelector<HTMLTextAreaElement>('textarea[name="valor"]');
+    const formulario = raiz.querySelector('form');
+    if (!roteiro || !formulario) throw new Error('Editor ausente.');
+    for (const [valor, mensagem] of [
+      ['Avaliação de autonomia :: Atividade', 'seção reservada à matriz'],
+      [Array.from({ length: 51 }, (_, i) => `Seção :: Pergunta ${i}`).join('\n'), 'até 50 linhas'],
+      [`Rotina :: Transporte\n\nRotina :: ${'a'.repeat(205)}`, 'Linha 3 ultrapassa 200 caracteres'],
+    ] as const) {
+      fireEvent.input(roteiro, { target: { value: valor } });
+      fireEvent.submit(formulario);
+      expect(roteiro.getAttribute('aria-invalid')).toBe('true');
+      expect(document.activeElement).toBe(roteiro);
+      const descritores = roteiro.getAttribute('aria-describedby')?.split(' ') ?? [];
+      expect(descritores.map((id) => document.getElementById(id)?.textContent).join(' ')).toContain(
+        mensagem,
+      );
+    }
+    expect(gravar).not.toHaveBeenCalled();
+  } finally {
+    desmontar();
+    raiz.remove();
+  }
+});
+
+it('prepara a escolha por idade e mantém a simulação fora da gravação', async () => {
+  const item: ConfiguracaoSistema = {
+    ...ajuste,
+    chave: 'ffcm.anamnese.roteiro',
+    tipo: 'lista',
+    valor: ['Rotina :: Transporte', 'Rotina :: Refeições'],
+  };
+  const gravar = vi.fn(async (entrada: { valor: ConfiguracaoSistema['valor'] }) => ({
+    ...item,
+    valor: entrada.valor,
+    versao: item.versao + 1,
+  }));
+  const tela = render(
+    createElement(TelaConfiguracaoSistema, { servico: { listar: async () => [item], gravar } }),
+  );
+  try {
+    const mudar = (rotulo: string, value: string) =>
+      fireEvent.change(tela.getByLabelText(rotulo), { target: { value } });
+    await tela.findByDisplayValue('Transporte');
+    mudar('Pergunta', 'Refeições');
+    fireEvent.click(tela.getByText('Preparar alteração'));
+    tela.getByText(/Verifique se está repetida/);
+    mudar('Pergunta', 'Como chega?');
+    mudar('Aplicável a', 'adulto');
+    mudar('Tipo de resposta', 'unica');
+    mudar('Opção 1', 'A pé');
+    mudar('Opção 2', 'De carro');
+    tela.getByRole('radio', { name: 'A pé' });
+    fireEvent.click(tela.getByText('Preparar alteração'));
+    const modelo = tela.getByDisplayValue('Roteiro em uso');
+    fireEvent.change(modelo, { target: { value: 'proposta' } });
+    tela.getByRole('checkbox', { name: 'Higiene' });
+    mudar('Obrigatoriedade', 'sim');
+    fireEvent.click(tela.getByText('Atualizar prévia'));
+    const arquivo = tela.getByText('Baixar proposta para revisão').getAttribute('href') ?? '';
+    expect(
+      JSON.parse(decodeURIComponent(arquivo.split(',')[1] ?? '')).perguntas[0].obrigatoria,
+    ).toBe(true);
+    const form = modelo.closest('form');
+    if (!form) throw new Error('Sem formulário');
+    fireEvent.submit(form);
+    expect(gravar).not.toHaveBeenCalled();
+    fireEvent.change(modelo, { target: { value: 'vigente' } });
+    fireEvent.click(tela.getByRole('button', { name: 'Salvar' }));
+    await vi.waitFor(() =>
+      expect(gravar).toHaveBeenCalledExactlyOnceWith({
+        configuracao_chave: item.chave,
+        valor: [
+          'adulto | Rotina :: Como chega? :: @unica :: A pé | De carro',
+          'Rotina :: Refeições',
+        ],
+        versao_esperada: item.versao,
+      }),
+    );
+  } finally {
+    tela.unmount();
+  }
+});
+
+const espelhoGoogle: ConfiguracaoSistema = {
+  ...ajuste,
+  chave: 'ffcm.agenda_google.espelho_ativo',
+  rotulo: 'Espelho no Google Agenda',
+  tipo: 'booleano',
+  valor: false,
+};
+const estadoDesconectado = {
+  conectada: false,
+  pendentes: 0,
+  mais_antiga_em: null,
+  resultados: {},
+  despacho: null,
+  despacho_em: null,
+};
+
+it('mostra a conta desconectada com espelho desligado e mantém a conexão indisponível', async () => {
+  const raiz = document.createElement('div');
+  const conectar = vi.fn();
+  const gravar = vi.fn();
+  const desmontar = montarConfiguracaoSistema(raiz, {
+    listar: async () => [espelhoGoogle],
+    gravar,
+    agendaInstitucional: { consultar: async () => estadoDesconectado, conectar },
+  });
+  try {
+    await vi.waitFor(() =>
+      expect(raiz.textContent).toContain('Conta institucional ainda desconectada.'),
+    );
+    expect(raiz.textContent).not.toContain('Conectar agenda@');
+    expect(conectar).not.toHaveBeenCalled();
+    expect(gravar).not.toHaveBeenCalled();
+  } finally {
+    desmontar();
+  }
+});
+
+it('sair dos ajustes aborta o pedido e ignora o consentimento que chegou após a desmontagem', async () => {
+  const raiz = document.createElement('div');
+  const resposta = Promise.withResolvers<string>();
+  const conectar = vi.fn((_sinal?: AbortSignal) => resposta.promise);
+  const desmontar = montarConfiguracaoSistema(raiz, {
+    listar: async () => [{ ...espelhoGoogle, valor: true }],
+    gravar: vi.fn(),
+    agendaInstitucional: { consultar: async () => estadoDesconectado, conectar },
+  });
+  const botao = () =>
+    [...raiz.querySelectorAll('button')].find((item) => item.textContent === 'Conectar agenda@');
+  try {
+    await vi.waitFor(() => expect(botao()?.disabled).toBe(false));
+    expect(conectar).not.toHaveBeenCalled();
+    botao()?.click();
+    expect(conectar).toHaveBeenCalledOnce();
+  } finally {
+    desmontar();
+  }
+  const navegar = vi.fn();
+  try {
+    vi.stubGlobal('window', { location: { assign: navegar } });
+    resposta.resolve('https://accounts.google.com/o/oauth2/v2/auth');
+    await resposta.promise;
+    expect(conectar.mock.calls[0]?.[0]?.aborted).toBe(true);
+    expect(navegar).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

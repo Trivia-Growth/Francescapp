@@ -22,7 +22,7 @@ export type ServicoConfiguracaoSistema = {
   listar(): Promise<ConfiguracaoSistema[]>;
   agendaInstitucional?: Readonly<{
     consultar(sinal: AbortSignal): Promise<EstadoAgendaEspelho>;
-    conectar(): Promise<string>;
+    conectar(sinal?: AbortSignal): Promise<string>;
   }>;
   gravar(entrada: {
     configuracao_chave: string;
@@ -137,15 +137,18 @@ export function criarServicoConfiguracaoSistemaHttp(
     );
     cabecalhos(); // Impede seguir um consentimento aberto antes de trocar de sessão.
     if (!resposta.ok) throw new Error('Conexão institucional indisponível.');
-    return (await resposta.json()) as unknown;
+    const dados: unknown = await resposta.json();
+    sinal?.throwIfAborted();
+    cabecalhos(); // A leitura do corpo também pode atravessar uma troca de sessão.
+    return dados;
   };
   return {
     agendaInstitucional: {
       consultar: async (sinal) =>
         estadoAgendaEspelhoSchema.parse(await agendaInstitucional('GET', sinal)),
-      conectar: async () => {
+      conectar: async (sinal) => {
         const destino = new URL(
-          z.object({ url: z.string() }).parse(await agendaInstitucional('POST')).url,
+          z.object({ url: z.string() }).parse(await agendaInstitucional('POST', sinal)).url,
         );
         if (
           destino.origin !== 'https://accounts.google.com' ||

@@ -53,12 +53,13 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import assinatura from './assets/francescato-assinatura-branca.png';
+import { ROTA_PENDENCIAS, ROTA_REVISOES } from './atalhos-caso.js';
 import { useAnotacoesAjustes } from './anotacoes-ajustes-casca.js';
 import { telaAnotacao } from './anotacoes-ajustes.js';
 import { TelaAvisos, type ServicoAvisos } from './avisos.js';
 import { useTravaRolagem } from './componentes/ui/trava-rolagem.js';
 import { hashFicha, lerRotaFicha } from './ficha-paciente.js';
-import { MinhaFoto, type ServicoFotoPerfil } from './foto-perfil.js';
+import { AvatarConta, MinhaFoto, type ServicoFotoConta } from './foto-perfil.js';
 import {
   abaDaRotaFinanceira,
   assinarRota,
@@ -129,6 +130,7 @@ export type EstadoNavegacao = {
   visivel: boolean;
   destino: DestinoCasca;
   home: boolean;
+  coordenacao?: boolean;
   administracao: boolean;
   perfil: string;
   pessoa: string;
@@ -136,7 +138,8 @@ export type EstadoNavegacao = {
   rota?: string;
   revisaoAcesso?: number;
   contaAnotacoes?: string;
-  fotoConta?: { identidade: string; servico: ServicoFotoPerfil };
+  sessaoAnotacoes?: string;
+  fotoConta?: { identidade: string; servico: ServicoFotoConta };
   areaAdministrativa?: string;
   entradaAdministracao?: string;
   cadastro?: boolean;
@@ -782,11 +785,16 @@ export function NavegacaoCasca({
       instalacao: estado.rota === '#regras/instalar',
     }),
     aoSair,
+    // Só fecha o editor ao trocar de caso ou aba. O armazenamento recebe somente o rótulo.
+    JSON.stringify([estado.caso?.id, estado.rota]),
+    estado.visivel ? estado.sessaoAnotacoes : undefined,
+    estado.perfil === 'Administrador',
   );
 
   if (!estado.visivel) return null;
 
   const familia = navegacaoFamiliar(estado);
+  const fotoConta = familia ? undefined : estado.fotoConta;
   const destino =
     familia && (estado.destino === 'home' || estado.destino === 'administracao')
       ? 'carteira'
@@ -817,6 +825,18 @@ export function NavegacaoCasca({
   const gestaoDoCaso: LinkCasca[] = familia
     ? []
     : doCaso(secoesGestao).map((link) => ({ ...link, id: `caso-${link.id}` }));
+  const acompanhamentos: LinkCasca[] =
+    estado.coordenacao && estado.home && !familia && !somenteFinanceiro
+      ? [
+          { id: 'abertas', rotulo: 'Pendências abertas', hash: ROTA_PENDENCIAS, Icone: ListChecks },
+          {
+            id: 'revisoes',
+            rotulo: 'Revisões vencidas',
+            hash: ROTA_REVISOES,
+            Icone: CalendarRange,
+          },
+        ].map((link) => ({ ...link, ativo: destino === 'carteira' && estado.rota === link.hash }))
+      : [];
   const abaFinanceira = abaDaRotaFinanceira(enderecoAtual) ?? 'valores';
   const principais: LinkCasca[] = somenteFinanceiro
     ? destinosFinanceiro.map(({ aba, rotulo, curto, hash, foraDaBarra }) => ({
@@ -839,7 +859,10 @@ export function NavegacaoCasca({
           ...destinos.carteira,
           ...(familia ? { Icone: House, rotulo: 'Meu acompanhamento' } : {}),
           hash: acompanhamento ?? destinos.carteira.hash,
-          ativo: destino === 'carteira' && (!familia || !contextuais.some((link) => link.ativo)),
+          ativo:
+            destino === 'carteira' &&
+            !acompanhamentos.some((link) => link.ativo) &&
+            (!familia || !contextuais.some((link) => link.ativo)),
         },
       ];
   // Jornadas, fatia 1: a lateral só leva a telas próprias. Os atalhos "Escolher caso para…"
@@ -918,9 +941,25 @@ export function NavegacaoCasca({
   const frequentesFamilia = familia
     ? contextuais.filter(({ id }) => id === 'diario' || id === 'documentos')
     : [];
-  // Item 34, problema 8: para a equipe, as seções do caso vivem só nas abas da Ficha; a
-  // lateral e a gaveta deixam de repeti-las. A busca do topo continua achando-as.
-  const contextuaisNaLateral = familia ? contextuais : [];
+  const outrasSecoes = !familia
+    ? doCaso([
+        { id: 'anamnese', rotulo: 'Anamnese', Icone: ClipboardList },
+        { id: 'contexto', rotulo: 'Rotina e recursos', Icone: HeartHandshake },
+        { id: 'saude', rotulo: 'Saúde', Icone: HeartHandshake },
+        { id: 'linha-tempo', rotulo: 'Linha do tempo', Icone: CalendarRange },
+        { id: 'preferencias', rotulo: 'Preferências do caso', Icone: UserCog },
+      ])
+    : [];
+  // O índice completo continua na ficha. Estes são os atalhos de uso diário do caso confirmado.
+  const atalhos = [...contextuais, ...outrasSecoes, ...gestaoDoCaso];
+  const selecionar = (ids: readonly string[]) =>
+    ids.flatMap((id) => atalhos.filter((link) => link.id === id));
+  const contextuaisNaLateral = familia
+    ? contextuais
+    : selecionar(['visao', 'anamnese', 'tarefas', 'diario', 'meu-turno']);
+  const pessoasEAjustes = familia
+    ? []
+    : selecionar(['rede', 'caso-acesso-familia', 'preferencias']);
   const outrosContextuais = contextuaisNaLateral.filter(
     (link) => !frequentesFamilia.includes(link),
   );
@@ -928,7 +967,14 @@ export function NavegacaoCasca({
   const maisAtivo =
     principais.some(({ ativo, foraDaBarra }) => ativo && foraDaBarra) ||
     (!principais.some(({ ativo }) => ativo) &&
-      [...operacao, ...gestao, ...utilidades, ...outrosContextuais].some(({ ativo }) => ativo));
+      [
+        ...operacao,
+        ...acompanhamentos,
+        ...gestao,
+        ...utilidades,
+        ...outrosContextuais,
+        ...pessoasEAjustes,
+      ].some(({ ativo }) => ativo));
   const titulo = destino === 'carteira' ? principais.at(-1)?.rotulo : destinos[destino].rotulo;
   // Administração traz caminho e título da área no próprio painel (redesign 3.1).
   const tituloNoConteudo =
@@ -942,7 +988,9 @@ export function NavegacaoCasca({
   const buscaveis = [
     ...principais,
     ...operacao,
+    ...acompanhamentos,
     ...contextuais,
+    ...outrasSecoes,
     ...gestaoDoCaso,
     ...gestao,
     ...utilidades,
@@ -1071,16 +1119,16 @@ export function NavegacaoCasca({
                   evento.currentTarget.querySelector('summary')?.focus();
                 }}
               >
-                <summary aria-label="Conta" title="Conta">
+                <summary className="relative" aria-label="Conta" title="Conta">
                   <UserRound aria-hidden="true" size={20} strokeWidth={1.5} />
+                  {fotoConta ? (
+                    <AvatarConta key={fotoConta.identidade} servicoInicial={fotoConta.servico} />
+                  ) : null}
                 </summary>
                 <div className="casca-conta-painel">
                   <span id="session-role">{estado.perfil}</span>
-                  {estado.fotoConta ? (
-                    <MinhaFoto
-                      key={estado.fotoConta.identidade}
-                      servico={estado.fotoConta.servico}
-                    />
+                  {fotoConta ? (
+                    <MinhaFoto key={fotoConta.identidade} servico={fotoConta.servico} />
                   ) : null}
                   {anotacoes?.conta}
                   {sair}
@@ -1163,15 +1211,19 @@ export function NavegacaoCasca({
               <nav aria-label="Outros destinos" className="casca-destinos">
                 {links(principais.filter((link) => link.foraDaBarra))}
                 {links(operacao)}
-                {links(outrosContextuais)}
+                {links(acompanhamentos)}
+                {outrosContextuais.length && !familia
+                  ? lista('Neste caso', outrosContextuais)
+                  : links(outrosContextuais)}
+                {pessoasEAjustes.length ? lista('Pessoas e ajustes', pessoasEAjustes) : null}
                 {links(gestao)}
                 {links(utilidades)}
               </nav>
               <div className="casca-conta-movel">
                 <span>Conta</span>
                 <span id="session-role">{estado.perfil}</span>
-                {estado.fotoConta ? (
-                  <MinhaFoto key={estado.fotoConta.identidade} servico={estado.fotoConta.servico} />
+                {fotoConta ? (
+                  <MinhaFoto key={fotoConta.identidade} servico={fotoConta.servico} />
                 ) : null}
                 {anotacoes?.conta}
                 {sair}
@@ -1207,7 +1259,9 @@ export function NavegacaoCasca({
                 ...principais,
                 ...operacao,
               ])}
+              {acompanhamentos.length ? lista('Acompanhar', acompanhamentos) : null}
               {contextuaisNaLateral.length ? lista('Neste caso', contextuaisNaLateral) : null}
+              {pessoasEAjustes.length ? lista('Pessoas e ajustes', pessoasEAjustes) : null}
               {gestao.length ? lista('Gestão', gestao) : null}
               {lista('Utilidades', utilidades)}
             </nav>

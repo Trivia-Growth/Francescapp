@@ -1,3 +1,4 @@
+import { rotuloExibicao } from './rotulo-exibicao.js';
 import { DicaContextual } from './componentes/ui/dica-contextual.js';
 import { ChevronRight, Ellipsis } from 'lucide-react';
 import { type PointerEvent, type ReactNode, useEffect, useRef, useState } from 'react';
@@ -8,7 +9,7 @@ import { BarreiraDaLinha, mensagemFalhaLinha } from './componentes/ui/barreira-d
 import { MarcaEstado } from './componentes/ui/marca-estado.js';
 import { ConteudoPopover, GatilhoPopover, Popover } from './componentes/ui/popover.js';
 import { ListaRotulada } from './componentes/ui/tabela.js';
-import { hashFicha, iniciais } from './ficha-paciente.js';
+import { hashFicha, identificarCaso, iniciais } from './ficha-paciente.js';
 import { SinalCarteira } from './filtros-carteira.js';
 
 const dataCivil = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeZone: 'UTC' });
@@ -81,39 +82,50 @@ const colunasOperacionais: readonly ColunaOperacional[] = [
           <time dateTime={registro.em}>{dataRegistro.format(new Date(registro.em))}</time>
         </span>
       ) : (
-        'Sem registro elegível'
+        'Sem registro nessas fontes'
       ),
   },
   {
     campo: 'prazo',
-    rotulo: 'Próxima revisão',
+    rotulo: 'Revisão do objetivo',
     mostrar: ({ prazo }) =>
       prazo ? (
         <time dateTime={prazo}>{dataCivil.format(new Date(prazo))}</time>
       ) : (
-        'Sem revisão marcada'
+        'Sem revisão de objetivo prevista'
       ),
   },
 ];
 
+function DadoIndisponivel() {
+  return (
+    <span>
+      <span aria-hidden="true">—</span>
+      <span className="sr-only">Indisponível</span>
+    </span>
+  );
+}
+
 function DadoCaso({
   rotulo,
+  campo,
   children,
   secundario,
 }: {
   rotulo: string;
+  campo?: 'situacao';
   children: ReactNode;
   secundario?: { rotulo: string; valor: ReactNode };
 }) {
   return (
-    <td className="francescato-caso-dado">
+    <td className="francescato-caso-dado" data-campo={campo}>
       <span className="francescato-coluna-movel" aria-hidden="true">
         {rotulo}
       </span>
       <span className="francescato-caso-valor">{children}</span>
       {secundario ? (
         <div className="francescato-caso-secundario">
-          <strong>{secundario.rotulo}</strong>
+          <span>{secundario.rotulo}</span>
           {secundario.valor}
         </div>
       ) : null}
@@ -145,6 +157,7 @@ function LinhaCaso({
   acaoPessoa?: string;
 }) {
   const nome = paciente.nome_preferencia || paciente.nome;
+  const identificacao = identificarCaso(paciente.nome);
   const { sinal, situacao, responsavel_usuario_id: responsavel } = paciente;
   const nomeProjetado = modoRico ? paciente.responsavel_nome : undefined;
   const nomeResponsavel = mostrarResponsavel
@@ -154,9 +167,7 @@ function LinhaCaso({
         ? 'Sem responsável indicado'
         : ((responsavel && nomesResponsaveis.get(responsavel)) ?? 'Nome indisponível')
     : undefined;
-  const motivos =
-    sinal && sinal.estado !== 'informacao_insuficiente' ? sinal.motivos.join(' · ') : '';
-  const situacaoAgrupada = modoRico && mostrarResponsavel && mostrarSituacao;
+  const motivos = sinal?.motivos.join(' · ');
   const [leitura, definirLeitura] = useState<'previa' | 'fixa' | null>(null);
   const fecharPrevia = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const gatilho = useRef<HTMLButtonElement>(null);
@@ -262,23 +273,23 @@ function LinhaCaso({
             className="francescato-caso-pessoa"
             data-paciente-id={paciente.id}
             onClick={() => aoAbrir(paciente)}
-            onPointerMove={aoPassar}
-            onPointerLeave={aoSair}
           >
             <span className="francescato-avatar" aria-hidden="true">
               {iniciais(nome)}
             </span>
             <span className="francescato-caso-nomes">
               <span className="sr-only">{acaoPessoa} </span>
-              <strong className="francescato-caso-recorte">{nome}</strong>
+              <strong>{nome === paciente.nome ? identificacao.nome : rotuloExibicao(nome)}</strong>
               <span className="francescato-caso-identificadores">
-                {modoRico && paciente.codigo ? <small>{paciente.codigo}</small> : null}
-                {nome !== paciente.nome ? (
-                  <small className="francescato-caso-recorte">{paciente.nome}</small>
+                {nome !== paciente.nome && nome !== identificacao.nome ? (
+                  <small>{identificacao.nome}</small>
+                ) : null}
+                {identificacao.codigo ? <small>{identificacao.codigo}</small> : null}
+                {modoRico && paciente.codigo && paciente.codigo !== identificacao.codigo ? (
+                  <small>{paciente.codigo}</small>
                 ) : null}
               </span>
             </span>
-            <ChevronRight size={18} aria-hidden="true" />
           </button>
           <Popover open={leituraAberta} onOpenChange={(aberto) => !aberto && definirLeitura(null)}>
             <GatilhoPopover asChild>
@@ -351,7 +362,7 @@ function LinhaCaso({
                 {nome !== paciente.nome ? (
                   <div>
                     <dt>Nome civil</dt>
-                    <dd>{paciente.nome}</dd>
+                    <dd>{rotuloExibicao(paciente.nome)}</dd>
                   </div>
                 ) : null}
                 {motivos ? (
@@ -371,6 +382,11 @@ function LinhaCaso({
           </Popover>
         </div>
       </td>
+      {mostrarSituacao ? (
+        <DadoCaso rotulo="Situação" campo="situacao">
+          {seloSituacao}
+        </DadoCaso>
+      ) : null}
       <td className="francescato-caso-motivo" onPointerMove={aoPassar} onPointerLeave={aoSair}>
         {sinal?.estado === 'atencao_operacional' && aoAbrirPendencias ? (
           <a
@@ -391,28 +407,25 @@ function LinhaCaso({
             }}
           >
             <span className="sr-only">Abrir pendências de {nome}. </span>
-            <SinalCarteira sinal={sinal} />
+            <SinalCarteira sinal={sinal} naTabela />
             <ChevronRight size={18} aria-hidden="true" />
           </a>
         ) : sinal?.estado === 'informacao_insuficiente' ? (
           <div className="francescato-caso-com-ajuda">
-            <SinalCarteira sinal={sinal} />
+            <SinalCarteira sinal={sinal} naTabela />
             <DicaContextual
               dica="periodicidade"
               rotulo={`Frequência de atualização no caso de ${nome}`}
             />
           </div>
         ) : sinal ? (
-          <SinalCarteira sinal={sinal} />
+          <SinalCarteira sinal={sinal} naTabela />
         ) : (
           'Motivo indisponível'
         )}
       </td>
       {mostrarResponsavel ? (
-        <DadoCaso
-          rotulo="Responsável"
-          {...(situacaoAgrupada ? { secundario: { rotulo: 'Situação', valor: seloSituacao } } : {})}
-        >
+        <DadoCaso rotulo="Responsável">
           <span
             className="francescato-caso-recorte"
             onPointerMove={aoPassar}
@@ -431,19 +444,20 @@ function LinhaCaso({
                 secundario: {
                   rotulo: revisaoAgrupada.rotulo,
                   valor:
-                    paciente.prazo === undefined
-                      ? 'Indisponível'
-                      : revisaoAgrupada.mostrar(paciente),
+                    paciente.prazo === undefined ? (
+                      <DadoIndisponivel />
+                    ) : paciente.prazo === null ? (
+                      'Sem data prevista'
+                    ) : (
+                      revisaoAgrupada.mostrar(paciente)
+                    ),
                 },
               }
             : {})}
         >
-          {temProjecaoOperacional(paciente, campo) ? mostrar(paciente) : <span>Indisponível</span>}
+          {temProjecaoOperacional(paciente, campo) ? mostrar(paciente) : <DadoIndisponivel />}
         </DadoCaso>
       ))}
-      {mostrarSituacao && !situacaoAgrupada ? (
-        <DadoCaso rotulo="Situação">{seloSituacao}</DadoCaso>
-      ) : null}
     </>
   );
 }
@@ -491,8 +505,11 @@ export function TabelaCasos({
   const colunas = revisaoAgrupada
     ? projetadas.filter((coluna) => coluna !== revisaoAgrupada)
     : projetadas;
-  const situacaoSeparada = mostrarSituacao && (!modoRico || !mostrarResponsavel);
-  const totalColunas = 2 + Number(mostrarResponsavel) + colunas.length + Number(situacaoSeparada);
+  const mostrarFontes = colunas.some(({ campo }) => campo === 'ultimo_contato');
+  const temDadoIndisponivel = projetadas.some(({ campo }) =>
+    pacientes.some((caso) => !temProjecaoOperacional(caso, campo)),
+  );
+  const totalColunas = 2 + Number(mostrarResponsavel) + colunas.length + Number(mostrarSituacao);
   // O papel explícito preserva a semântica quando o CSS empilha as células.
   const semantica = { role: 'table' } as const;
   return (
@@ -503,10 +520,25 @@ export function TabelaCasos({
       className="francescato-casos-tabela"
       data-projecao-administrativa={administrador || undefined}
     >
+      {temDadoIndisponivel || mostrarFontes ? (
+        <caption className="francescato-casos-legenda">
+          {temDadoIndisponivel ? <span>— Dado indisponível</span> : null}{' '}
+          {mostrarFontes ? (
+            <span>O último registro considera Diário, turnos e compromissos.</span>
+          ) : null}
+        </caption>
+      ) : null}
       <thead>
         <tr>
           <th scope="col">Caso</th>
-          <th scope="col">Motivo de atenção</th>
+          {mostrarSituacao ? (
+            <th scope="col" data-campo="situacao">
+              Situação
+            </th>
+          ) : null}
+          <th scope="col" data-campo="motivo">
+            Motivo de atenção
+          </th>
           {mostrarResponsavel ? (
             <th scope="col" data-campo="responsavel">
               Responsável
@@ -517,11 +549,6 @@ export function TabelaCasos({
               {rotulo}
             </th>
           ))}
-          {situacaoSeparada ? (
-            <th scope="col" data-campo="situacao">
-              Situação
-            </th>
-          ) : null}
         </tr>
       </thead>
       <tbody>
@@ -580,10 +607,12 @@ export function LinhasCarteira({
                 {iniciais(paciente.nome)}
               </span>
               <span className="grid min-w-0 flex-1 justify-items-start gap-sistema-1 wrap-anywhere">
-                <span className="text-lg leading-6 font-semibold">{paciente.nome}</span>
+                <span className="text-lg leading-6 font-semibold">
+                  {rotuloExibicao(paciente.nome)}
+                </span>
                 <span className="text-meta font-normal text-sistema-texto-secundario">
                   {paciente.nome_preferencia
-                    ? `Preferência: ${paciente.nome_preferencia}`
+                    ? `Preferência: ${rotuloExibicao(paciente.nome_preferencia)}`
                     : 'Preferência não informada'}
                 </span>
                 {paciente.situacao === undefined ? null : (

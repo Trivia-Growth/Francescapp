@@ -1,3 +1,4 @@
+import { nomeExibicao } from './rotulo-exibicao.js';
 import { DicaContextual } from './componentes/ui/dica-contextual.js';
 import { ArrowRight, CalendarDays, Clock3, Folder, NotebookPen } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
@@ -168,22 +169,6 @@ export function HojeProfissional({
           <p className="hoje-profissional-data">{dataPorExtenso.format(agora)}</p>
         </div>
       </header>
-      <nav className="hoje-profissional-atalhos" aria-label="Atalhos do seu dia">
-        <a className="francescato-atalho" href="#carteira">
-          <span className="francescato-icone">
-            <Folder size={22} aria-hidden />
-          </span>
-          <strong>Meus casos</strong>
-          <ArrowRight className="francescato-atalho-seta" size={16} aria-hidden />
-        </a>
-        <a className="francescato-atalho" href="#agenda">
-          <span className="francescato-icone">
-            <CalendarDays size={22} aria-hidden />
-          </span>
-          <strong>Ver agenda</strong>
-          <ArrowRight className="francescato-atalho-seta" size={16} aria-hidden />
-        </a>
-      </nav>
       <div className="hoje-profissional-paineis">
         <section
           className="francescato-painel hoje-profissional-destaque"
@@ -219,7 +204,7 @@ export function HojeProfissional({
           {principal ? (
             <div className="hoje-profissional-turno-principal">
               <div>
-                <strong>{principal.paciente_nome}</strong>
+                <strong>{nomeExibicao(principal.paciente_nome)}</strong>
                 <p>
                   <HorarioDoTurno item={principal} />
                 </p>
@@ -231,28 +216,25 @@ export function HojeProfissional({
                 <Botao
                   peso="principal"
                   disabled={abrindo}
+                  aria-busy={abrindo || undefined}
                   aoAtivar={() => void abrirTurno(principal)}
                 >
-                  {abrindo
-                    ? 'Confirmando acesso…'
-                    : principal.tipo === 'aberto'
-                      ? 'Retomar turno'
-                      : 'Abrir turno'}
+                  {principal.tipo === 'aberto' ? 'Retomar turno' : 'Abrir turno'}
                 </Botao>
                 {principal.tipo === 'aberto' ? (
                   <>
-                    <Botao
-                      disabled={abrindo}
-                      aoAtivar={() => void abrirTurno(principal, 'encerrar')}
-                    >
-                      Encerrar turno
-                    </Botao>
                     <span className="inline-flex items-center">
                       <Botao disabled={abrindo} aoAtivar={abrirRegistroNoTurno}>
                         Registrar neste turno
                       </Botao>
                       <DicaContextual dica="registroTurno" rotulo="Registrar neste turno" />
                     </span>
+                    <Botao
+                      disabled={abrindo}
+                      aoAtivar={() => void abrirTurno(principal, 'encerrar')}
+                    >
+                      Encerrar turno
+                    </Botao>
                   </>
                 ) : null}
               </div>
@@ -293,7 +275,7 @@ export function HojeProfissional({
                   {proximos.slice(0, 5).map((item) => (
                     <li key={item.id}>
                       <time dateTime={item.inicio}>{diaCurto.format(new Date(item.inicio))}</time>
-                      <strong>{item.paciente_nome}</strong>
+                      <strong>{nomeExibicao(item.paciente_nome)}</strong>
                       <HorarioDoTurno item={item} />
                     </li>
                   ))}
@@ -316,6 +298,22 @@ export function HojeProfissional({
         </div>
       </div>
       {minhasTarefas}
+      <nav className="hoje-profissional-atalhos" aria-label="Atalhos do seu dia">
+        <a className="francescato-atalho" href="#carteira">
+          <span className="francescato-icone">
+            <Folder size={22} aria-hidden />
+          </span>
+          <strong>Meus casos</strong>
+          <ArrowRight className="francescato-atalho-seta" size={16} aria-hidden />
+        </a>
+        <a className="francescato-atalho" href="#agenda">
+          <span className="francescato-icone">
+            <CalendarDays size={22} aria-hidden />
+          </span>
+          <strong>Ver agenda</strong>
+          <ArrowRight className="francescato-atalho-seta" size={16} aria-hidden />
+        </a>
+      </nav>
       {meusCasos}
       {lembretesDeRevisao}
     </section>

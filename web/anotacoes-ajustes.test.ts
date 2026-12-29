@@ -44,7 +44,7 @@ it('isola adesão, notas e exportação e não sobrescreve entre abas', () => {
   segunda.salvar('Saúde', 'Rever um rótulo.', inicio + 1);
   segunda.definirAtiva(false, inicio);
   expect(primeira.consultar()).toEqual({ ativa: false, temNotas: true });
-  expect(outra.consultar()).toEqual({ ativa: false, temNotas: false });
+  expect(outra.consultar(inicio)).toEqual({ ativa: false, temNotas: false });
   expect(outra.lerNotas()).toEqual([]);
   const notas = primeira.lerNotas();
   expect(notas).toEqual([
@@ -73,6 +73,17 @@ it.each([
   expect(notas).toEqual([{ tela: atual, data, texto }]);
   expect(textoDasAnotacoes(notas)).toBe(`${atual}\n14/12/2026, 00:00 (Brasília)\n\n${texto}`);
   expect(localStorage.getItem(chave)).toBe(original);
+});
+
+it('abre a apresentação sem configuração, permite ocultar e mantém as notas por conta', () => {
+  const data = Date.parse('2026-12-29T12:00:00-03:00');
+  const caderno = abrirAnotacoes(localStorage, 'apresentacao');
+  expect(caderno.consultar(data)).toEqual({ ativa: true, temNotas: false });
+  expect(caderno.salvar('Casos', 'Rever a coluna', data)).toBe(true);
+  expect(caderno.definirAtiva(false, data)).toBe(true);
+  expect(caderno.salvar('Anamnese', 'Não gravar', data)).toBe(false);
+  expect(caderno.consultar(data)).toEqual({ ativa: false, temNotas: true });
+  expect(caderno.lerNotas()).toHaveLength(1);
 });
 
 it('não registra uma nota ao falhar por quota', () => {
@@ -106,4 +117,20 @@ it('distingue áreas de Administração e usa rótulo genérico para chaves desc
   expect(telaAnotacao({ destino: 'administracao', areaAdministrativa: 'desconhecida' })).toBe(
     'Administração',
   );
+});
+
+it('separa a fila compartilhada das notas privadas, preserva o identificador e confirma só a nota enviada', () => {
+  const caderno = abrirAnotacoes(localStorage, 'conta-teste');
+  const agora = Date.parse('2026-12-29T12:00:00-03:00');
+  const id = crypto.randomUUID();
+  caderno.salvar('Agenda', 'Nota privada de outro período.', agora);
+  caderno.salvar('Casos', ' Ajustar a largura. ', agora, id);
+  const fila = [{ id, tela: 'Casos', texto: 'Ajustar a largura.' }];
+  expect(caderno.pendentes()).toEqual(fila);
+  expect(abrirAnotacoes(localStorage, 'conta-teste').pendentes()).toEqual(fila);
+  expect(abrirAnotacoes(localStorage, 'outra').pendentes()).toEqual([]);
+  caderno.confirmar(id);
+  expect(caderno.pendentes()).toEqual([]);
+  expect(caderno.lerNotas()).toHaveLength(2);
+  expect(textoDasAnotacoes(caderno.lerNotas())).not.toContain(id);
 });

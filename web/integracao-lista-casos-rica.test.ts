@@ -233,6 +233,25 @@ it('aplica o responsável da Central ao entrar na lista rica e conserva o recort
   );
 }, 10_000);
 
+it('mantém o responsável escolhido na Central depois de abrir um atalho de acompanhamento', async () => {
+  const leitura = await montar({
+    rota: '#carteira/pendencias',
+    perfil: 'administrador',
+    integral: true,
+  });
+  const pendentes = await leitura.pedido(rotaRica);
+  expect(corpo(pendentes).filtros).toEqual({ pendencia: 'abertas' });
+  pendentes.responder(paginaBasica('Pessoa com pendência'));
+  await vi.waitFor(() => expect(props().pacientes[0]?.nome).toBe('Pessoa com pendência'));
+  irPara('#home');
+  const home = within(document.getElementById('home-view') as HTMLElement);
+  const linha = await vi.waitFor(() => home.getByRole('button', { name: /CM fictício/ }));
+  linha.click();
+  const pedido = await leitura.pedido(rotaRica, 2);
+  expect(corpo(pedido).filtros).toEqual({ responsavel: cm });
+  pedido.responder(paginaBasica('Pessoa do responsável'));
+}, 10_000);
+
 it('orienta a família sem vínculo na própria lista', async () => {
   const leitura = await montar({ perfil: 'familia' });
   (await leitura.pedido('/api/familiar/pacientes')).responder(
@@ -786,3 +805,29 @@ it('resumo recusado na tela da Lista não cai na rota do resumo', async () => {
   expect(trafego).not.toContain('/api/pacientes/resumo');
   expect(de(rotaEtapas)).toHaveLength(0);
 });
+
+it.each([true, false])(
+  'separa os recortes de revisão e pendência e volta à carteira completa (rica %s)',
+  async (flag) => {
+    const leitura = await montar({ flag, rota: '#carteira/revisoes' });
+    const rota = flag ? rotaRica : rotaBasica;
+    const revisoes = await leitura.pedido(rota);
+    if (flag) expect(corpo(revisoes)).toMatchObject({ filtros: { revisao: 'vencida' } });
+    else expect(revisoes.url.searchParams.get('filtro_revisao')).toBe('vencida');
+    revisoes.responder(paginaBasica('Pessoa com revisão vencida'));
+    await vi.waitFor(() => expect(props().pacientes[0]?.nome).toBe('Pessoa com revisão vencida'));
+    irPara('#carteira/pendencias');
+    const abertas = await leitura.pedido(rota, 2);
+    if (flag) expect(corpo(abertas).filtros).toEqual({ pendencia: 'abertas' });
+    else {
+      expect(abertas.url.searchParams.get('filtro_pendencia')).toBe('abertas');
+      expect(abertas.url.searchParams.has('filtro_revisao')).toBe(false);
+    }
+    abertas.responder(paginaBasica('Pessoa com pendência'));
+    irPara('#carteira');
+    const todos = await leitura.pedido(rota, 3);
+    if (flag) expect(corpo(todos).filtros ?? {}).toEqual({});
+    else expect(todos.url.searchParams.has('filtro_pendencia')).toBe(false);
+    todos.responder(paginaBasica('Pessoa da carteira'));
+  },
+);

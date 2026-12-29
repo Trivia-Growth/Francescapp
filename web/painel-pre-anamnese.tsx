@@ -7,6 +7,7 @@ import {
   paginaPreAnamnese,
   rotulosPreAnamnese,
   secaoDePreAnamnese,
+  destinoIncorporacaoPreAnamnese,
   secaoDoRelato,
   type CampoPreAnamnese,
   type DestinatarioPreAnamnese,
@@ -74,34 +75,56 @@ const perguntasAnteriores: Readonly<Record<CampoPreAnamnese, readonly string[]>>
 const normalizarPergunta = (texto: string) =>
   texto.normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase();
 
-function respostasProfissionais(secoes: readonly SecaoAnamnese[], campo: CampoPreAnamnese) {
+function respostasProfissionais(
+  secoes: readonly SecaoAnamnese[],
+  campo: CampoPreAnamnese,
+  secaoRelato: SecaoAnamnese | undefined,
+) {
+  const orientada = secaoRelato?.respostas.find(
+    (resposta) => resposta.pergunta && resposta.campo === rotulosPreAnamnese[campo],
+  );
+  const orientadas =
+    secaoRelato && orientada && orientada.estado !== 'pendente'
+      ? [{ secao: secaoRelato.id, resposta: orientada }]
+      : [];
+
   const profissionais = secoes.filter((secao) => !secaoDePreAnamnese(secao.id));
   const atuais = roteiroF1[campo].flatMap(([secao, pergunta]) => {
-    const resposta = profissionais
-      .find((item) => normalizarPergunta(item.id) === normalizarPergunta(secao))
-      ?.respostas.find((item) => normalizarPergunta(item.campo) === normalizarPergunta(pergunta));
-    return resposta && resposta.estado !== 'pendente' ? [resposta] : [];
-  });
-  if (atuais.length) return atuais;
-
-  const respostas = profissionais.flatMap((secao) => secao.respostas);
-  for (const pergunta of [rotulosPreAnamnese[campo], ...perguntasAnteriores[campo]]) {
-    const resposta = respostas.find(
-      (item) =>
-        item.estado !== 'pendente' &&
-        normalizarPergunta(item.campo) === normalizarPergunta(pergunta),
+    const grupo = profissionais.find(
+      (item) => normalizarPergunta(item.id) === normalizarPergunta(secao),
     );
-    if (resposta && resposta.estado !== 'pendente') return [resposta];
+    const resposta = grupo?.respostas.find(
+      (item) => normalizarPergunta(item.campo) === normalizarPergunta(pergunta),
+    );
+    return grupo && resposta && resposta.estado !== 'pendente'
+      ? [{ secao: grupo.id, resposta }]
+      : [];
+  });
+  if (atuais.length) return [...orientadas, ...atuais];
+
+  const respostas = profissionais.flatMap(({ id, respostas }) =>
+    respostas.map((resposta) => ({ secao: id, resposta })),
+  );
+  for (const pergunta of [rotulosPreAnamnese[campo], ...perguntasAnteriores[campo]]) {
+    const anterior = respostas.find(
+      ({ resposta }) =>
+        resposta.estado !== 'pendente' &&
+        normalizarPergunta(resposta.campo) === normalizarPergunta(pergunta),
+    );
+    if (anterior && anterior.resposta.estado !== 'pendente')
+      return [...orientadas, { secao: anterior.secao, resposta: anterior.resposta }];
   }
-  return [];
+  return orientadas;
 }
 
 export function PainelPreAnamnese({
   operar,
+  recolhivel = false,
   clinica,
   acessoPerdido,
 }: {
   operar: OperarPreAnamnese;
+  recolhivel?: boolean;
   clinica?: {
     versao: number;
     secoes: readonly SecaoAnamnese[];
@@ -160,10 +183,11 @@ export function PainelPreAnamnese({
   const original = relato?.relato.respostas[campo];
   const secoes = clinica?.secoes ?? [];
   const paciente = relato ? destinatarioDoRelato(relato.relato) === 'paciente' : false;
-  const profissionais = relato ? respostasProfissionais(secoes, campo) : [];
-  const vigente = secoes
-    .find((secao) => secao.id === secaoDoRelato(paciente ? 'paciente' : 'familia'))
-    ?.respostas.find((resposta) => resposta.campo === rotulosPreAnamnese[campo]);
+  const secaoRelato = secoes.find(
+    (secao) => secao.id === secaoDoRelato(paciente ? 'paciente' : 'familia'),
+  );
+  const { vigente } = destinoIncorporacaoPreAnamnese(secaoRelato, campo);
+  const profissionais = relato ? respostasProfissionais(secoes, campo, secaoRelato) : [];
   const campos = camposPreAnamnese.filter((item) => relato?.relato.respostas[item] !== undefined);
   const incorporado = relato?.campos_revisados.includes(campo);
   const incorporacaoDesteRelato =
@@ -301,14 +325,8 @@ export function PainelPreAnamnese({
   if (estado === 'carregando') return null;
   if (estado === 'oculto')
     return clinica ? null : <p>O envio por link está indisponível neste caso.</p>;
-  return (
-    <section
-      aria-labelledby="pre-anamnese-titulo"
-      className="mb-sistema-5 grid min-w-0 gap-sistema-3 rounded-superficie border border-sistema-divisor bg-sistema-superficie p-sistema-4 lateral:p-sistema-5"
-    >
-      <h3 className="m-0 text-secao" id="pre-anamnese-titulo">
-        Pré-anamnese
-      </h3>
+  const conteudo = (
+    <div className="grid min-w-0 gap-sistema-3">
       {estado === 'erro' ? <p className="m-0">Não foi possível consultar os relatos.</p> : null}
       {ativo ? (
         <p className="m-0">
@@ -448,8 +466,11 @@ export function PainelPreAnamnese({
             <div className="grid min-w-0 gap-sistema-2">
               <p className="m-0 text-item">Anamnese</p>
               {profissionais.length ? (
-                profissionais.map((profissional) => (
-                  <div key={profissional.campo} className="grid gap-sistema-1">
+                profissionais.map(({ secao, resposta: profissional }) => (
+                  <div
+                    key={JSON.stringify([secao, profissional.campo])}
+                    className="grid gap-sistema-1"
+                  >
                     <p className="m-0 text-meta">{profissional.campo}</p>
                     <p className="m-0 whitespace-pre-wrap wrap-anywhere">
                       {profissional.estado === 'informado'
@@ -537,6 +558,37 @@ export function PainelPreAnamnese({
         </div>
       ) : null}
       <output className="m-0 text-meta">{ocupado ? 'Aguarde…' : aviso}</output>
+    </div>
+  );
+  const classe =
+    'mb-sistema-5 grid min-w-0 gap-sistema-3 rounded-superficie border border-sistema-divisor bg-sistema-superficie p-sistema-4 lateral:p-sistema-5';
+  if (recolhivel) {
+    return (
+      <details
+        open={estado === 'erro' || undefined}
+        className="anamnese-canal min-w-0 rounded-superficie border border-sistema-divisor"
+      >
+        <summary className="cursor-pointer text-item text-sistema-acao">
+          Pré-anamnese ·{' '}
+          {estado === 'erro' ? (
+            'Falha na consulta'
+          ) : (
+            <>
+              {recebidos.length} {recebidos.length === 1 ? 'relato' : 'relatos'}
+              {ativo ? ' · Link ativo' : ' · Gerar link'}
+            </>
+          )}
+        </summary>
+        <div className="p-sistema-4">{conteudo}</div>
+      </details>
+    );
+  }
+  return (
+    <section aria-labelledby="pre-anamnese-titulo" className={classe}>
+      <h3 className="m-0 text-secao" id="pre-anamnese-titulo">
+        Pré-anamnese
+      </h3>
+      {conteudo}
     </section>
   );
 }
