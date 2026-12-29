@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, within } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { FormularioContato } from './contato-coordenacao.js';
+import { DialogoContatoCoordenacao, FormularioContato } from './contato-coordenacao.js';
+import { FalhaApi } from './api.js';
+import { bloquearDialogosDaSessao } from './bloqueio-dialogos-sessao.js';
 
 /** Caderno v2, CM-12: com um resultado de tarefa ainda não conferido, o contato com tarefa era
  *  recusado ("Confira o envio anterior em Tarefas…") e a pessoa perdia o texto ao ir a
@@ -22,12 +24,15 @@ const pendente = {
 };
 const limpa = { epoca: 3, reserva: null, resultado_pendente: null };
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  bloquearDialogosDaSessao(false);
+});
 
-function montar(api: Record<string, unknown>) {
+function montar(api: Record<string, unknown>, { dialogo = false, comTarefa = true } = {}) {
   const aoConcluir = vi.fn();
   const tela = render(
-    createElement(FormularioContato, {
+    createElement(dialogo ? DialogoContatoCoordenacao : FormularioContato, {
       pacienteId: paciente,
       portas: {
         api: api as never,
@@ -46,8 +51,10 @@ function montar(api: Record<string, unknown>) {
   fireEvent.change(tela.getByLabelText('Próximo passo'), {
     target: { value: 'Enviar cartões para a escola' },
   });
-  fireEvent.click(tela.getByLabelText('Criar tarefa para o próximo passo'));
-  fireEvent.change(tela.getByLabelText('Prazo'), { target: { value: '2026-12-10' } });
+  if (comTarefa) {
+    fireEvent.click(tela.getByLabelText('Criar tarefa para o próximo passo'));
+    fireEvent.change(tela.getByLabelText('Prazo'), { target: { value: '2026-12-10' } });
+  }
   return { tela, aoConcluir };
 }
 
@@ -105,3 +112,64 @@ it('envio de tarefa em curso noutra aba segura o contato sem encerrá-lo sozinho
     'Combinamos os cartões de rotina.',
   );
 });
+
+it.each([false, true])(
+  'ao ocultar o portal de Contato em voo, a conciliação conserva a chave (tarefa=%s)',
+  async (comTarefa) => {
+    const resposta = Promise.withResolvers<unknown>();
+    const registrar = vi
+      .fn<(...argumentos: unknown[]) => Promise<unknown>>()
+      .mockReturnValueOnce(resposta.promise)
+      .mockResolvedValueOnce({});
+    const api = {
+      consultarBarreiraTarefa: vi.fn().mockResolvedValue(limpa),
+      reconhecerBarreiraTarefa: vi.fn(),
+      encerrarBarreiraTarefa: vi.fn().mockResolvedValue({ estado: 'vazia' }),
+      reservarBarreiraTarefa: vi.fn().mockResolvedValue({ estado: 'aberta' }),
+      registrarContatoCoordenacao: registrar,
+    };
+    const { tela, aoConcluir } = montar(api, { dialogo: true, comTarefa });
+    const corpo = within(document.body);
+    const original = tela.getByRole('dialog', { name: 'Contato de coordenação' });
+    const formulario = original.querySelector('form');
+    if (!formulario) throw new Error('Formulário indisponível');
+    fireEvent.click(tela.getByRole('button', { name: 'Registrar contato' }));
+    await vi.waitFor(() => expect(registrar).toHaveBeenCalledTimes(1));
+
+    act(() => bloquearDialogosDaSessao(true));
+    expect(formulario.isConnected).toBe(false);
+    expect(corpo.queryByRole('dialog', { name: 'Contato de coordenação' })).toBeNull();
+    const [caso, entrada, chave, sinal] = registrar.mock.calls[0] ?? [];
+    expect((sinal as AbortSignal).aborted).toBe(false);
+    await act(async () => resposta.reject(new FalhaApi('servico_indisponivel', 503)));
+    expect(registrar).toHaveBeenCalledTimes(1);
+
+    act(() => bloquearDialogosDaSessao(false));
+    expect(formulario.isConnected).toBe(true);
+    expect(await corpo.findByText(/O envio ficou sem confirmação/)).toBeTruthy();
+    if (comTarefa && entrada && typeof entrada === 'object' && 'tarefa' in entrada) {
+      const tarefa = entrada.tarefa as {
+        reservaId: string;
+        tarefaId: string;
+        geracaoReserva: number;
+      };
+      api.consultarBarreiraTarefa.mockResolvedValue({
+        epoca: tarefa.geracaoReserva,
+        reserva: null,
+        resultado_pendente: {
+          ...pendente,
+          reserva_id: tarefa.reservaId,
+          tarefa_id: tarefa.tarefaId,
+        },
+      });
+    }
+    fireEvent.click(corpo.getByRole('button', { name: 'Confirmar envio' }));
+    await vi.waitFor(() => expect(aoConcluir).toHaveBeenCalledTimes(1));
+    expect(registrar).toHaveBeenCalledTimes(2);
+    expect(registrar.mock.calls[1]?.slice(0, 3)).toEqual([caso, entrada, chave]);
+    if (comTarefa) {
+      expect(api.reservarBarreiraTarefa).toHaveBeenCalledOnce();
+      expect(api.reconhecerBarreiraTarefa).toHaveBeenCalledWith({ comando_id: pendente.recibo_id });
+    }
+  },
+);

@@ -112,9 +112,13 @@ it('recupera o link Financeiro ao voltar à aba e encerra o acesso se a sessão 
   expect(consultasAudiencia).toBe(2);
 });
 
-it.each(['financeiro', 'profissional'] as const)(
-  'reconfirma audiência e o recorte antes de mostrar despesas do perfil %s',
-  async (perfil) => {
+it.each([
+  ['financeiro', false],
+  ['profissional', false],
+  ['financeiro', true],
+] as const)(
+  'reconfirma audiência e despesas do perfil %s (destino indireto=%s)',
+  async (perfil, indireto) => {
     document.documentElement.innerHTML = readFileSync('web/index.html', 'utf8');
     window.history.replaceState(null, '', '/#administracao/financeiro/despesas');
     sessionStorage.setItem('modo-acesso', 'google');
@@ -171,12 +175,19 @@ it.each(['financeiro', 'profissional'] as const)(
     fireEvent.click(within(document.body).getByRole('button', { name: 'Consultar despesas' }));
     await within(document.body).findByText(descricao);
 
-    voltarParaAba();
+    if (indireto) {
+      Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+      window.history.pushState(null, '', '#carteira');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+      Object.defineProperty(document, 'hidden', { configurable: true, value: false });
+      document.dispatchEvent(new Event('visibilitychange'));
+    } else voltarParaAba();
     await vi.waitFor(() => expect(sondagens).toBe(2));
     const protegida = document.getElementById('patients-view');
     expect(protegida?.hidden).toBe(true);
     expect(listas).toBe(1);
-    if (perfil === 'financeiro') {
+    if (perfil === 'financeiro' && !indireto) {
       novaAudiencia.resolve(new Response(null, { status: 503 }));
       await within(document.body).findByText('Não foi possível confirmar o acesso ao Financeiro.');
       expect(protegida?.hidden).toBe(true);
@@ -189,6 +200,7 @@ it.each(['financeiro', 'profissional'] as const)(
     novaLista.resolve(Response.json(criarErroPublico('sem_permissao', requestId), { status: 403 }));
     await vi.waitFor(() => expect(protegida?.hidden).toBe(false));
     expect(protegida?.textContent).not.toContain(descricao);
+    if (indireto) expect(window.location.hash).toContain('#administracao/financeiro');
     expect(
       await within(document.body).findByText('Sua conta não tem acesso ao financeiro.'),
     ).toBeTruthy();

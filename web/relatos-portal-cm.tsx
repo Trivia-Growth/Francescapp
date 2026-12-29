@@ -5,7 +5,15 @@
  * delicado. O servidor decide alçada e idempotência; a tela não guarda texto fora da memória e
  * descarta respostas antigas na troca de caso ou de sessão (a chave remonta o componente).
  * 403 e 404 dão a mesma mensagem e não derrubam a sessão; só 401 pede novo acesso. */
-import { cloneElement, type ReactElement, useEffect, useRef, useState } from 'react';
+import {
+  cloneElement,
+  type ReactElement,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import type {
   IncorporacaoRelatoPortal,
   ListaRelatosPortal,
@@ -13,6 +21,10 @@ import type {
 } from '../packages/contracts/src/cadastro-relato-portal.js';
 import { secaoRelatoPortal } from '../packages/contracts/src/cadastro-relato-portal.js';
 import { FalhaApi } from './api.js';
+import {
+  assinarBloqueioDosDialogos,
+  dialogosDaSessaoBloqueados,
+} from './bloqueio-dialogos-sessao.js';
 import { Botao } from './componentes/ui/botao.js';
 import { Esqueleto } from './componentes/ui/esqueleto.js';
 
@@ -61,6 +73,14 @@ export function PainelRelatosPortal({
   const [semPermissao, definirSemPermissao] = useState(false);
   const [recarga, definirRecarga] = useState(0);
   const pedido = useRef<AbortController | null>(null);
+  const gravacao = useRef<AbortController | null>(null);
+  const [incorporando, definirIncorporando] = useState(false);
+  const detalhes = useRef<HTMLDetailsElement>(null);
+  const revisaoDaLeitura = useRef(0);
+  const acessoEmRetomada = useSyncExternalStore(
+    assinarBloqueioDosDialogos,
+    dialogosDaSessaoBloqueados,
+  );
   const titulo = useRef<HTMLHeadingElement>(null);
   const servicoAtual = useRef(servico);
   servicoAtual.current = servico;
@@ -73,11 +93,30 @@ export function PainelRelatosPortal({
     pedido.current = controle;
     return controle;
   };
-  useEffect(() => () => pedido.current?.abort(), []);
+  useEffect(
+    () => () => {
+      pedido.current?.abort();
+      gravacao.current?.abort();
+    },
+    [],
+  );
+
+  useLayoutEffect(() => {
+    if (!acessoEmRetomada) return;
+    revisaoDaLeitura.current += 1;
+    pedido.current?.abort();
+    if (detalhes.current) detalhes.current.open = false;
+    definirAberto(false);
+    definirItens(null);
+    definirFase({ tipo: 'lista' });
+    definirMensagem('');
+    definirSemPermissao(false);
+    definirFalhou(false);
+  }, [acessoEmRetomada]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `recarga` é o gatilho de "Tentar novamente" e da lista depois de incorporar.
   useEffect(() => {
-    if (!aberto) return;
+    if (!aberto || acessoEmRetomada) return;
     const controle = novoPedido();
     definirFalhou(false);
     servicoAtual.current
@@ -93,7 +132,7 @@ export function PainelRelatosPortal({
           return definirSemPermissao(true);
         definirFalhou(true);
       });
-  }, [aberto, recarga]);
+  }, [aberto, acessoEmRetomada, recarga]);
 
   useEffect(() => {
     if (fase.tipo !== 'lista') titulo.current?.focus();
@@ -119,22 +158,33 @@ export function PainelRelatosPortal({
   };
 
   const incorporar = async (lido: RelatoParaIncorporar) => {
-    const controle = novoPedido();
+    if (gravacao.current || acessoEmRetomada) return;
+    pedido.current?.abort();
+    const controle = new AbortController();
+    gravacao.current = controle;
+    const revisao = revisaoDaLeitura.current;
+    definirIncorporando(true);
     definirFase({ tipo: 'gravando', lido });
     definirMensagem('Incorporando…');
     try {
       const recibo = await servico.incorporar(lido.relato.id, controle.signal);
       if (controle.signal.aborted) return;
-      definirMensagem(
-        recibo.repeticao
-          ? `Este relato já estava na Anamnese (versão ${recibo.anamnese_versao}).`
-          : `Pronto. O relato agora faz parte da Anamnese (versão ${recibo.anamnese_versao}).`,
-      );
-      definirFase({ tipo: 'lista' });
+      if (revisao === revisaoDaLeitura.current) {
+        definirMensagem(
+          recibo.repeticao
+            ? `Este relato já estava na Anamnese (versão ${recibo.anamnese_versao}).`
+            : `Pronto. O relato agora faz parte da Anamnese (versão ${recibo.anamnese_versao}).`,
+        );
+        definirFase({ tipo: 'lista' });
+      }
       definirRecarga((n) => n + 1);
       if (!recibo.repeticao) aoIncorporar();
     } catch (erro) {
       if (controle.signal.aborted) return;
+      if (revisao !== revisaoDaLeitura.current) {
+        if (sessaoPerdida(erro)) perder.current(erro);
+        return;
+      }
       definirFase({ tipo: 'confirmar', lido });
       if (codigo(erro) === 'conflito_versao')
         return recusa(
@@ -146,17 +196,23 @@ export function PainelRelatosPortal({
       if (erro instanceof FalhaApi && (erro.status === 403 || erro.status === 404))
         return recusa(erro, semAlcada);
       recusa(erro, 'Não foi possível incorporar agora. Tente de novo em instantes.');
+    } finally {
+      gravacao.current = null;
+      if (!controle.signal.aborted) definirIncorporando(false);
     }
   };
 
   const recebido = fase.tipo === 'lista' ? null : fase.lido;
   return (
     <details
+      ref={detalhes}
+      hidden={acessoEmRetomada}
       className="mb-sistema-5 rounded-superficie border border-sistema-divisor p-sistema-4"
       onToggle={(evento) => {
-        const abrir = evento.currentTarget.open;
+        const abrir = evento.currentTarget.open && !acessoEmRetomada;
         definirAberto(abrir);
         if (abrir) return;
+        revisaoDaLeitura.current += 1;
         pedido.current?.abort();
         definirItens(null);
         definirFase({ tipo: 'lista' });
@@ -267,7 +323,7 @@ export function PainelRelatosPortal({
                   <Botao
                     peso="principal"
                     salvando={fase.tipo === 'gravando'}
-                    disabled={fase.tipo === 'gravando'}
+                    disabled={incorporando}
                     aoAtivar={() => void incorporar(recebido)}
                   >
                     Incorporar

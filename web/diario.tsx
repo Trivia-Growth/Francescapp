@@ -22,7 +22,7 @@ import { DicaContextual } from './componentes/ui/dica-contextual.js';
  *
  */
 import { Phone } from 'lucide-react';
-import { Dialogo } from './componentes/ui/dialogo.js';
+import { dialogosDaSessaoBloqueados } from './bloqueio-dialogos-sessao.js';
 import type { PortasContato } from './contato-coordenacao.js';
 import {
   areaContatoCoordenacao,
@@ -1150,8 +1150,8 @@ function RegistroArtigo({
   );
 }
 
-const FormularioContato = lazy(async () => ({
-  default: (await import('./contato-coordenacao.js')).FormularioContato,
+const DialogoContatoCoordenacao = lazy(async () => ({
+  default: (await import('./contato-coordenacao.js')).DialogoContatoCoordenacao,
 }));
 
 type EditorFamiliar =
@@ -1478,23 +1478,21 @@ export function TelaDiario({
             <Phone size={17} aria-hidden="true" /> Registrar contato
           </Botao>
           {contatoAberto ? (
-            <Dialogo aberto titulo="Contato de coordenação" aoFechar={() => {}} comFechar={false}>
-              <Suspense fallback={<output>Abrindo registro de contato…</output>}>
-                <FormularioContato
-                  pacienteId={pacienteId}
-                  portas={contato}
-                  aoAlterar={(pendente) =>
-                    registrarPendenciaDaConversao('contato-coordenacao', pendente)
-                  }
-                  aoCancelar={() => abrirContato(false)}
-                  aoConcluir={(aviso) => {
-                    definirMensagemTopo(aviso);
-                    abrirContato(false);
-                    void consultar();
-                  }}
-                />
-              </Suspense>
-            </Dialogo>
+            <Suspense fallback={<output>Abrindo registro de contato…</output>}>
+              <DialogoContatoCoordenacao
+                pacienteId={pacienteId}
+                portas={contato}
+                aoAlterar={(pendente) =>
+                  registrarPendenciaDaConversao('contato-coordenacao', pendente)
+                }
+                aoCancelar={() => abrirContato(false)}
+                aoConcluir={(aviso) => {
+                  definirMensagemTopo(aviso);
+                  abrirContato(false);
+                  if (!dialogosDaSessaoBloqueados()) void consultar();
+                }}
+              />
+            </Suspense>
           ) : null}
         </div>
       ) : null}

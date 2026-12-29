@@ -410,6 +410,9 @@ for (const tipo of [
   document.addEventListener(tipo, aoIntencaoCarteira, { capture: true, passive: true });
 }
 
+// Depois de voltar à aba, só a leitura do mesmo recorte pode reabrir sua prévia.
+let recortesCarteiraConfirmados: Set<string> | undefined;
+
 async function lerGuardado<D>(
   recurso: readonly string[],
   consultar: (sinal: AbortSignal) => Promise<D>,
@@ -422,19 +425,24 @@ async function lerGuardado<D>(
   const identidade = api.identidadeAtual();
   if (!identidade) throw new FalhaApi('nao_autenticado', 401);
   const versao = revisao;
+  const recortes = recortesCarteiraConfirmados;
+  const chave = chaveDoRecurso(recurso);
   const { leituraPorSessao } = modConsultas ?? (await carregandoConsultas);
   sinal?.throwIfAborted();
   if (!sessao || versao !== revisao)
     throw new DOMException('A leitura perdeu seu escopo.', 'AbortError');
   const { consultar: ler, leitura } = leituraPorSessao(
     identidade,
-    chaveDoRecurso(recurso),
+    chave,
     consultar,
     gcTime,
     staleTime,
   );
   try {
-    return await ler(sinal);
+    const dados = await ler(sinal);
+    if (recurso[0] === 'carteira' && versao === revisao && !sinal?.aborted)
+      recortes?.add(JSON.stringify(chave));
+    return dados;
   } catch (erro) {
     // Falha transitória da página preserva somente a última resposta autorizada
     // da mesma chave. Cancelamento não descarta a leitura do novo consumidor.
@@ -587,10 +595,15 @@ function esquecerGuardado(recurso: readonly string[]): void {
 function lidoGuardado<D>(recurso: readonly string[], idadeMaximaMs?: number): D | undefined {
   const identidade = api.identidadeAtual();
   if (!identidade || !modConsultas) return undefined;
+  const chave = chaveDoRecurso(recurso);
+  if (
+    recurso[0] === 'carteira' &&
+    recortesCarteiraConfirmados &&
+    !recortesCarteiraConfirmados.has(JSON.stringify(chave))
+  )
+    return undefined;
   return modConsultas
-    .leituraPorSessao<D>(identidade, chaveDoRecurso(recurso), () =>
-      Promise.reject(new Error('sem consulta')),
-    )
+    .leituraPorSessao<D>(identidade, chave, () => Promise.reject(new Error('sem consulta')))
     .leitura.retida(idadeMaximaMs);
 }
 
@@ -4478,6 +4491,7 @@ function apagarPacientes(): void {
   fecharAgendaOperacao();
   ++revisaoAvisos;
   descarteDaVolta = null;
+  recortesCarteiraConfirmados = undefined;
   encerrarResumoCarteira();
   fecharAgenda();
   fecharFicha();
@@ -6047,12 +6061,15 @@ function mostrarCarteira(retornoFicha = false): void {
   if (!selecionando) atualizarAgenda();
 }
 
+function contaRedirecionaAoFinanceiro(perfil: Sessao['usuario']['perfil'] | undefined): boolean {
+  return perfil === 'financeiro' && !rotaDoFinanceiro(window.location.hash);
+}
+
 /** Fatia 7: a conta do Financeiro só abre a área financeira e Como funciona. Qualquer outro
  *  endereço (Seu dia, Pessoas acompanhadas, Ficha) volta para o Financeiro, sem ler casos. */
 let desviandoFinanceiro = false;
 function desviarFinanceiro(): boolean {
-  if (sessao?.usuario.perfil !== 'financeiro' || rotaDoFinanceiro(window.location.hash))
-    return false;
+  if (!contaRedirecionaAoFinanceiro(sessao?.usuario.perfil)) return false;
   // Sem reentrada: se nem a área financeira estiver disponível, a tela fica vazia em vez de
   // alternar entre Carteira e Administração.
   if (desviandoFinanceiro) return true;
@@ -6175,6 +6192,14 @@ function mostrarHome(): void {
 
 const ACESSO_NEGADO_ADMINISTRACAO = 'Você não tem acesso a esta área da Administração.';
 
+function escolherAreaAdministrativa(areaId: string, disponiveis: AreaAdministracao[]) {
+  return (
+    disponiveis.find((item) => item.id === areaId) ??
+    (areaId === '' ? disponiveis.find((item) => item.id === 'configuracao') : undefined) ??
+    disponiveis[0]
+  );
+}
+
 function mostrarAdministracao(areaId: string, focarTitulo = false): void {
   const atual = sessao;
   if (!atual) return;
@@ -6183,10 +6208,7 @@ function mostrarAdministracao(areaId: string, focarTitulo = false): void {
   const entradaGeral = areaId === '';
   const solicitada = disponiveis.find((item) => item.id === areaId);
   const areaConhecida = areasAdministracao.some((item) => item.id === areaId);
-  const area =
-    solicitada ??
-    (entradaGeral ? disponiveis.find((item) => item.id === 'configuracao') : undefined) ??
-    disponiveis[0];
+  const area = escolherAreaAdministrativa(areaId, disponiveis);
   if (!area) {
     trocarRota('#carteira');
     fecharFicha();
@@ -7677,9 +7699,14 @@ async function confirmarAudienciaDaSecao(
   }
 }
 
-function rotaNoFinanceiro(): boolean {
+function destinoFinanceiro(atual: Sessao): boolean {
+  if (contaRedirecionaAoFinanceiro(atual.usuario.perfil)) return true;
   const rota = lerRota();
-  return rota.tipo === 'administracao' && rota.area === 'financeiro';
+  return (
+    rota.tipo === 'administracao' &&
+    (rota.area === 'financeiro' ||
+      escolherAreaAdministrativa(rota.area, areasDisponiveis(atual))?.id === 'financeiro')
+  );
 }
 
 async function confirmarRetomadaFinanceira(versao: number, controle: AbortController) {
@@ -7729,6 +7756,15 @@ async function revalidarAcesso(): Promise<void> {
     return;
   }
   verificandoSessao = true;
+  recortesCarteiraConfirmados = new Set();
+  telaListaCompartilhada = null;
+  fecharHome();
+  interromperLeiturasCarteira();
+  const identidade = api.identidadeAtual();
+  if (identidade && modConsultas)
+    void modConsultas.clienteConsultas.cancelQueries({
+      queryKey: modConsultas.chaveDaSessao(identidade, 'carteira'),
+    });
   acoesRevalidacao.hidden = true;
   let versao = revisao;
   try {
@@ -7747,10 +7783,11 @@ async function revalidarAcesso(): Promise<void> {
       throw erro;
     }
     if (versao !== revisao || document.hidden) return;
-    const conferirFinanceiro = rotaNoFinanceiro();
+    const conferirFinanceiro = destinoFinanceiro(atual);
     const controleFinanceiro = conferirFinanceiro ? new AbortController() : undefined;
     retomadaFinanceiraEmVoo = controleFinanceiro;
     aplicarSessao(atual, conferirFinanceiro);
+    recortesCarteiraConfirmados ??= new Set();
     versao = revisao;
     if (controleFinanceiro && !(await confirmarRetomadaFinanceira(versao, controleFinanceiro)))
       return;
@@ -7859,16 +7896,18 @@ async function revalidarAcesso(): Promise<void> {
       }
     }
     if (versao !== revisao) return;
-    if (sessao && !document.hidden && rotaNoFinanceiro() && !conferirFinanceiro) {
+    if (sessao && !document.hidden && destinoFinanceiro(sessao) && !conferirFinanceiro) {
       revalidacaoPendente = true;
       return;
     }
     if (sessao && !document.hidden && !revalidacaoPendente) {
       acoesRevalidacao.hidden = true;
       suspenderLeituraDaVisao(false);
+      const rota = lerRota();
+      if (sessao.usuario.perfil === 'familia' && (rota.tipo === 'home' || rota.tipo === 'carteira'))
+        entradaFamiliar = null;
       patientsView.hidden = false;
       casca.atualizarNavegacao({ visivel: true, caso: navegacaoDoCaso, entradaFamiliar });
-      const rota = lerRota();
       if (rota.tipo === 'carteira' || (rota.tipo === 'home' && sessao.usuario.perfil === 'familia'))
         mostrarCarteira(true);
       else navegarPelaRota();

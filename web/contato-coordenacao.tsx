@@ -1,4 +1,13 @@
-import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
+import {
+  type ComponentProps,
+  type FormEvent,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
+import { createPortal } from 'react-dom';
 import {
   type EntradaContato,
   entradaContatoSchema,
@@ -19,6 +28,7 @@ import {
 import { conferirBarreiraTarefas, criarCicloTarefaCuidado } from './ciclo-tarefa-cuidado.js';
 import { AreaTexto } from './componentes/ui/area-texto.js';
 import { Botao } from './componentes/ui/botao.js';
+import { Dialogo } from './componentes/ui/dialogo.js';
 import { Campo, classesCampo, EnvelopeCampo } from './componentes/ui/campo.js';
 import { confirmarDescarte } from './confirmacao.js';
 import { criarServicoDiarioHttp } from './servico-diario-http.js';
@@ -38,6 +48,27 @@ export type PortasContato = {
 function agoraLocal() {
   const agora = new Date();
   return new Date(agora.getTime() - agora.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
+
+export function DialogoContatoCoordenacao(props: ComponentProps<typeof FormularioContato>) {
+  // O fechamento visual do Radix retira o hospedeiro do documento. A tentativa
+  // pertence ao Diário e continua viva até fechar o contato ou sair desta ficha.
+  const [hospedeiro] = useState(() => document.createElement('div'));
+  const anexar = useCallback(
+    (alvo: HTMLDivElement | null) => {
+      if (alvo) alvo.append(hospedeiro);
+      else hospedeiro.remove();
+    },
+    [hospedeiro],
+  );
+  return (
+    <>
+      <Dialogo aberto titulo="Contato de coordenação" aoFechar={() => {}} comFechar={false}>
+        <div ref={anexar} />
+      </Dialogo>
+      {createPortal(<FormularioContato {...props} />, hospedeiro)}
+    </>
+  );
 }
 
 export function FormularioContato({

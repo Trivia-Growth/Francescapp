@@ -291,3 +291,31 @@ it('descarta o preview expirado mesmo se o TanStack ainda mantém o pedido em vo
   retry.responder(pagina(null));
   await vi.waitFor(() => expect(vazio()).not.toBeNull());
 });
+
+it.each(['carteira', 'home'] as const)(
+  'reconfirma o recorte sem republicar o nome retido na volta para %s',
+  async (destino) => {
+    const emCasa = destino === 'home';
+    const leitura = await abrir(emCasa ? undefined : '#carteira');
+    const sessaoOriginal = () => sessaoDaEquipe(false, 'profissional');
+    (await leitura.sessoes(1)).responder(sessaoOriginal());
+    const nomeAnterior = '[TESTE] Pessoa do recorte anterior';
+    const nomeAtual = '[TESTE] Pessoa do recorte vigente';
+    const vista = () => document.getElementById(emCasa ? 'home-view' : 'lista-view');
+    const paginasIniciais = emCasa ? 2 : 1;
+    for (let n = 1; n <= paginasIniciais; n++)
+      (await leitura.paginas(n)).responder(pagina(nomeAnterior));
+    await vi.waitFor(() => expect(vista()?.textContent).toContain(nomeAnterior));
+
+    visibilidade(true);
+    visibilidade(false);
+    (await leitura.sessoes(2)).responder(sessaoOriginal());
+    await leitura.paginas(paginasIniciais + 1);
+    expect(vista()?.textContent).not.toContain(nomeAnterior);
+    for (let n = 1; n <= paginasIniciais; n++)
+      (await leitura.paginas(paginasIniciais + n)).responder(pagina(nomeAtual));
+    await vi.waitFor(() => expect(vista()?.textContent).toContain(nomeAtual));
+    expect(vista()?.textContent).not.toContain(nomeAnterior);
+  },
+  10_000,
+);
