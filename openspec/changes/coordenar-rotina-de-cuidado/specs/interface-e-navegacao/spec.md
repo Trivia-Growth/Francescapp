@@ -76,3 +76,32 @@ O sistema SHALL manter as 39 perguntas da carteira na mesma ordem e orientar o p
 - **WHEN** uma resposta já existe ou o roteiro chega durante uma edição
 - **THEN** a definição registrada, o texto anterior e a edição em curso mantêm o significado original
 - **AND** salvar outra resposta não associa uma definição nova a uma pendência intocada
+
+### Requirement: Rotinas por perfil e apresentação assistida
+
+O sistema SHALL guiar cada pessoa por objetivos, respeitar a audiência do caso e manter a navegação disponível no computador e no celular.
+
+#### Scenario: Abrir a ficha e decidir a próxima ação
+
+- **WHEN** a equipe abre um caso com tarefas
+- **THEN** vê primeiro a tarefa aberta com prazo mais próximo, a atribuição disponível e a ação para a lista completa
+- **AND** pode consultar a rede por ação explícita e navegar apenas entre as seções permitidas
+- **AND** o Portal permite localizar novidades sem marcá-las como lidas
+
+#### Scenario: Ajudar, anotar e preparar uma mensagem
+
+- **WHEN** a pessoa abre a ajuda ou anota um ajuste
+- **THEN** encontra roteiros por objetivo e pode revisar e exportar notas locais da própria conta sem identificadores automáticos de pacientes
+- **AND** a equipe pode editar e copiar uma mensagem por público e motivo sem envio pelo aplicativo
+
+#### Scenario: Preparar uma reunião
+
+- **WHEN** a coordenação autorizada escolhe uma síntese
+- **THEN** a prévia identifica caso, data, marca e limites das fontes
+- **AND** imprimir exige destinatário, propósito, confirmação do acesso e registro da exportação sem declarar entrega
+
+#### Scenario: Organizar os acessos e o financeiro
+
+- **WHEN** alguém abre a área do caso para vincular uma conta
+- **THEN** a concessão identifica conta e caso antes do envio e a criação pela ficha restringe o perfil à família
+- **AND** quem tem permissão financeira encontra período, pendências e fechamento sem alteração automática de valores

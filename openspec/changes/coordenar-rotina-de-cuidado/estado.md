@@ -57,3 +57,9 @@ A revisão independente do diff desde 96ab2ace apontou um recorte de acompanhame
 A autorização posterior substitui a decisão de manter todo o catálogo inalterado. O modelo de 18 perguntas continua em avaliação. O arquivo roteiro-coordenacao.json mantém as 39 chaves atuais, com 5 listas de escolha única, 12 grupos de caixas e 22 perguntas narrativas. Campos vazios recebem a sugestão e só adotam sua definição ao informar. A ficha preserva a edição em andamento e respostas anteriores. Uma observação adicional pode ter fonte e data próprias.
 
 Passaram os 37 testes focais da tela e os 21 do serviço, incluindo a primeira posição da lista, os estados anteriores, a manutenção de texto e a reabertura. Próximos passos são publicar a configuração com controle de versão, conferir as fichas de demonstração e validar a integração do Portal. O solicitante autorizou ajustar os três registros de teste em nova versão, mantendo o histórico.
+
+## Transição para as etapas 11 a 19 · 29/12
+
+A etapa 10 foi publicada em cac97849. A entrevista vigente tem 39 perguntas, com cinco listas e doze grupos de caixas, e a incorporação do relato usa confirmação de versão. A carteira de teste passou a ter apenas as três fichas autorizadas. Na segunda conferência, os seis contatos fictícios ausentes foram completados a partir do arquivo entregue pelo solicitante, por nome e identificador, com controle de versão e releitura da rede. Nenhuma publicação de contato para a família.
+
+A próxima entrega segue jornadas-apresentacao.md. A versão anterior segue disponível até a conclusão da revisão conjunta. O ensaio não depende da conexão externa com o Google Agenda.
