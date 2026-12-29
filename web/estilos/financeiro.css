@@ -1,0 +1,172 @@
+.administracao-financeiro {
+  font-variant-numeric: tabular-nums;
+}
+
+.administracao-financeiro [data-faixa="abas"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  background: none;
+}
+
+.administracao-financeiro [role="tab"] {
+  gap: 7px;
+  padding-inline: 10px;
+  border-radius: 8px 8px 0 0;
+}
+
+.administracao-financeiro [role="tab"][aria-selected="true"] {
+  background: var(--color-sistema-hoje);
+  color: var(--color-sistema-acao);
+}
+
+.financeiro-painel [data-financeiro="linha"][hidden] {
+  display: none;
+}
+
+.financeiro-painel [data-financeiro="linha"] {
+  padding-block: 18px;
+}
+
+.financeiro-painel [data-financeiro="linha"] > div:first-child > p,
+.financeiro-painel .financeiro-pares dd {
+  font-weight: 500;
+}
+
+.financeiro-painel [data-financeiro="totais"] {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: 8px;
+}
+
+.financeiro-painel [data-financeiro="totais"] > div {
+  align-content: space-between;
+}
+
+.financeiro-competencia {
+  margin: 0;
+  font-weight: 500;
+  color: var(--color-sistema-acao);
+}
+
+.financeiro-filtros,
+.financeiro-progresso {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.financeiro-filtros button {
+  border: 1px solid var(--color-sistema-divisor);
+  border-radius: 100px;
+  padding-inline: 14px;
+}
+
+.financeiro-filtros button[aria-pressed="true"] {
+  background: var(--color-sistema-hoje);
+  border-color: var(--color-sistema-acao);
+}
+
+.financeiro-filtros button span {
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.financeiro-progresso {
+  justify-content: space-between;
+  background: var(--color-sistema-hoje);
+  border-radius: var(--radius-campo);
+  padding: 14px 18px;
+  gap: 14px;
+}
+
+.financeiro-progresso > div {
+  display: grid;
+  gap: 6px;
+  flex: 1 1 14rem;
+  color: var(--color-sistema-acao);
+}
+
+.financeiro-progresso progress {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--color-sistema-acao);
+}
+
+.financeiro-painel
+  [data-situacao]:is([data-situacao="pronto"], [data-situacao="conferido"])
+  h4
+  button
+  > span:first-child {
+  background: var(--color-sistema-hoje);
+  color: var(--color-sistema-acao);
+}
+
+.financeiro-painel [data-situacao="falta"] h4 button > span:first-child {
+  color: var(--color-francescato-dourado-fundo);
+  background: var(--color-francescato-areia);
+}
+
+@container financeiro (max-width: 740px) {
+  .administracao-financeiro [data-faixa="abas"] {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  .administracao-financeiro [role="tab"] {
+    padding-inline: 4px;
+    text-align: center;
+    justify-content: center;
+    white-space: normal;
+  }
+
+  .financeiro-painel [data-financeiro="totais"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container financeiro (max-width: 520px) {
+  .administracao-financeiro [role="tab"] {
+    flex-direction: column;
+    gap: 4px;
+    font-size: 0.8125rem;
+    line-height: 1.25;
+  }
+
+  .financeiro-painel > section,
+  .financeiro-painel > form {
+    padding: 12px;
+  }
+
+  .financeiro-filtros {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .financeiro-filtros button {
+    padding-inline: 6px;
+    border-radius: var(--radius-campo);
+    font-size: 0.8125rem;
+  }
+
+  .financeiro-painel [data-financeiro="totais"] dd {
+    font-size: 1.125rem;
+  }
+
+  .financeiro-painel [data-passo] {
+    padding: 10px;
+  }
+}
+
+/* O Financeiro já tem entrada própria na lateral. Deixar o espaço de trabalho para as sete operações. */
+@media (min-width: 1024px) {
+  body:has(#nav-financeiro) .administracao-grade:has(.administracao-financeiro) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  body:has(#nav-financeiro)
+    .administracao-grade:has(.administracao-financeiro)
+    > .administracao-indice {
+    display: none;
+  }
+}

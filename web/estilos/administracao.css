@@ -737,7 +737,10 @@ textarea#configuracao-ffcm-anamnese-roteiro {
 @container financeiro (min-width: 860px) {
   .financeiro-painel:has(> :nth-child(2):last-child) {
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-    align-items: start;
+    align-items: stretch;
+  }
+  .financeiro-painel:has(> :nth-child(2):last-child) > :is(form, section) {
+    align-content: start;
   }
 }
 

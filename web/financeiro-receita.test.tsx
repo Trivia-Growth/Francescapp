@@ -138,6 +138,26 @@ describe('cobranças do mês', () => {
     },
   );
 
+  it('filtra as ações sem reler o mês nem descartar o lançamento que falhou', async () => {
+    const registrarCobranca = vi.fn().mockRejectedValue(new FalhaApi('servico_indisponivel', 503));
+    const servico = servicoCom({ registrarCobranca });
+    window.location.hash = '#administracao/financeiro/mensal';
+    const tela = render(createElement(TelaFinanceiro, { servico }));
+    fireEvent.click(await tela.findByRole('button', { name: 'Lançar mensalidade' }));
+    const filtros = tela.getByRole('group', { name: 'Filtrar famílias' });
+    expect(filtros.hasAttribute('disabled')).toBe(true);
+    await tela.findByText(/Não foi salvo/);
+    expect(filtros.hasAttribute('disabled')).toBe(false);
+    fireEvent.click(tela.getByRole('button', { name: /A receber 0/ }));
+    expect(tela.queryByRole('button', { name: 'Lançar mensalidade' })).toBeNull();
+    expect(tela.getByText('Nenhuma família neste filtro.')).toBeTruthy();
+    fireEvent.click(tela.getByRole('button', { name: /Turnos a decidir 1/ }));
+    fireEvent.click(tela.getByRole('button', { name: 'Lançar mensalidade' }));
+    await vi.waitFor(() => expect(registrarCobranca).toHaveBeenCalledTimes(2));
+    expect(registrarCobranca.mock.calls[0]).toEqual(registrarCobranca.mock.calls[1]);
+    expect(servico.receita?.consultarExtrato).toHaveBeenCalledTimes(1);
+  });
+
   it('mostra a família pelo nome e lança a mensalidade com o vencimento do contrato', async () => {
     const registrarCobranca = vi.fn(async () => ({}) as never);
     window.location.hash = '#administracao/financeiro/mensal';

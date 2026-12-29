@@ -29,7 +29,17 @@ import { Campo } from './componentes/ui/campo.js';
 import { paraVisivel } from './componentes/ui/data-civil.js';
 import { Esqueleto } from './componentes/ui/esqueleto.js';
 import { MarcaEstado, type TomMarcaEstado } from './componentes/ui/marca-estado.js';
-import { LoaderCircle } from 'lucide-react';
+import './estilos/financeiro.css';
+import {
+  CalendarCheck,
+  ReceiptText,
+  Users,
+  Clock3,
+  Wallet,
+  Calculator,
+  Files,
+  LoaderCircle,
+} from 'lucide-react';
 import type {
   ApuracaoRepasse,
   CatalogoFinanceiro,
@@ -103,6 +113,25 @@ export const CLASSES_TITULO_CARTAO = 'm-0 font-sans text-item text-sistema-texto
 export const CLASSES_RECADO = 'm-0 text-meta text-sistema-texto-secundario empty:hidden';
 
 type IdAba = Retomada['aba'];
+
+const SECOES = {
+  'fechar-mes': [CalendarCheck, 'Confira as pendências e os totais do mês em sete passos.'],
+  mensal: [
+    ReceiptText,
+    'Veja quem tem saldo a receber, mensalidades a lançar ou turnos a decidir.',
+  ],
+  familias: [Users, 'Consulte o contrato da família e registre cobranças e recebimentos.'],
+  valores: [
+    Clock3,
+    'Consulte o valor combinado com cada profissional e registre quando ele passa a valer.',
+  ],
+  despesas: [Wallet, 'Confira os gastos de cada caso e anexe os comprovantes.'],
+  apuracao: [
+    Calculator,
+    'Veja quanto pagar a cada profissional e quais turnos ainda precisam de revisão.',
+  ],
+  'notas-fiscais': [Files, 'Consulte e registre notas fiscais e recibos por mês.'],
+} as const;
 
 const ABAS_RECEITA: { id: IdAba; rotulo: string }[] = [
   { id: 'mensal', rotulo: 'Cobranças do mês' },
@@ -233,15 +262,18 @@ export function BotaoOcupavel({
  * a largura da página. */
 export function Linha({
   destaque,
+  oculto,
   marca,
   children,
 }: {
   destaque: ReactNode;
+  oculto?: boolean;
   marca?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <li
+      hidden={oculto}
       data-financeiro="linha"
       className="grid min-w-0 gap-sistema-1 rounded-campo border border-borda bg-superficie p-sistema-4 wrap-anywhere"
     >
@@ -1383,12 +1415,7 @@ function PainelFinanceiro({
       <header className="administracao-cabecalho">
         <div>
           <h2 id="tour-financeiro-titulo">Financeiro do cuidado</h2>
-          <p>
-            {receita
-              ? 'Cobranças e recebimentos de cada família, valores combinados por turno, despesas de cada caso e pagamentos por turno.'
-              : 'Valores combinados por turno, despesas de cada caso e pagamentos por turno.'}{' '}
-            Use o nome da pessoa para encontrar o caso.
-          </p>
+          <p>{SECOES[aba][1]}</p>
         </div>
       </header>
       <Abas
@@ -1401,16 +1428,20 @@ function PainelFinanceiro({
         }}
       >
         <FaixaAbas aria-label="Seções do financeiro" tabIndex={-1}>
-          {abas.map((item) => (
-            <Aba
-              key={item.id}
-              value={item.id}
-              disabled={gravando && item.id !== aba}
-              data-tour-aba-financeiro={item.id}
-            >
-              {item.rotulo}
-            </Aba>
-          ))}
+          {abas.map((item) => {
+            const Icone = SECOES[item.id][0];
+            return (
+              <Aba
+                key={item.id}
+                value={item.id}
+                disabled={gravando && item.id !== aba}
+                data-tour-aba-financeiro={item.id}
+              >
+                <Icone size={17} aria-hidden="true" />
+                {item.rotulo}
+              </Aba>
+            );
+          })}
         </FaixaAbas>
         {abas.map((item) => (
           // Consulta e registro lado a lado quando há largura útil (composição de R4).

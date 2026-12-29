@@ -71,3 +71,7 @@ Aguardar a integração final dos atalhos. Vitest comprovou a coleta e isolament
 ### 12 · Transforma Como funciona em guia por objetivo com busca e caminhos por perfil
 
 Mantidos os 44 artigos, com seis roteiros iniciais. Vitest de manual e Financeiro passou em 47 testes conjuntos após a revisão do guia. Confirmada a abertura da busca em celular e computador.
+
+### 13 · Organiza os períodos, filtros e próximos passos do Financeiro
+
+A conferência inclui fechamento, mês explícito, novo filtro e retenção de erros de lançamento. O filtro não muda durante a gravação. Testes do Financeiro e checagem visual com conta de administração em duas larguras, sem gravar valores.

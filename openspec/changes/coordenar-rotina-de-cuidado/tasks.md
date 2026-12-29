@@ -12,7 +12,7 @@
 - [x] 10. Orientar as 39 perguntas em uso, oferecer listas e caixas onde fizer sentido e proteger a leitura anterior.
 - [x] 11. Reabrir anotações locais por conta e oferecer o botão flutuante.
 - [x] 12. Organizar o guia por objetivo e orientar os destinos por perfil.
-- [ ] 13. Organizar consulta, lançamentos e fechamento financeiro.
+- [x] 13. Organizar consulta, lançamentos e fechamento financeiro.
 - [ ] 14. Reagrupar a navegação e suavizar as transições de entrada.
 - [ ] 15. Reunir próximo passo, contatos, preferências e história na Visão.
 - [ ] 16. Separar criação, vínculo e convite da família.

@@ -287,6 +287,13 @@ export default function PainelFecharMes({
     definirCompetencia(valor);
   };
   const nomeMes = mesLegivel(competencia);
+  const etapas = PASSOS.filter((item) => item.id !== 'resumo');
+  const concluidas = etapas.filter(({ id }) => ['pronto', 'conferido'].includes(estados[id].tipo));
+  const destino =
+    etapas.find(({ id }) => estados[id].tipo === 'erro') ??
+    etapas.find(({ id }) => estados[id].tipo === 'falta') ??
+    etapas.find(({ id }) => estados[id].tipo === 'conferir') ??
+    (estados.resumo.tipo === 'pronto' ? PASSOS.find(({ id }) => id === 'resumo') : undefined);
 
   return (
     <section className={CLASSES_CARTAO} aria-labelledby="fechar-mes-titulo">
@@ -298,8 +305,8 @@ export default function PainelFecharMes({
           <DicaContextual dica="fecharMes" rotulo="Fechar o mês" />
         </div>
         <p className={CLASSES_LINHA_META}>
-          Siga os passos na ordem. Cada um mostra o que falta; dá para voltar a qualquer passo, e
-          nada fica travado.
+          Abra qualquer passo para revisar o mês. Os lançamentos continuam disponíveis após a
+          conferência.
         </p>
       </div>
       <div className="max-w-sm min-w-0">
@@ -318,6 +325,26 @@ export default function PainelFecharMes({
             </option>
           ))}
         </SelecaoSimples>
+      </div>
+      <div className="financeiro-progresso">
+        <div>
+          <strong>
+            {concluidas.length} de {etapas.length} etapas conferidas
+          </strong>
+          <progress aria-label="Etapas conferidas" value={concluidas.length} max={etapas.length} />
+        </div>
+        {destino && destino.id !== passo ? (
+          <Botao
+            peso="secundario"
+            className="m-0"
+            disabled={gravando}
+            aoAtivar={() => abrir(destino.id, true)}
+          >
+            {destino.id === 'resumo'
+              ? 'Ver resumo do mês'
+              : `Ir ao passo ${PASSOS.indexOf(destino) + 1} · ${destino.titulo}`}
+          </Botao>
+        ) : null}
       </div>
       <ol
         className="m-0 grid min-w-0 list-none gap-sistema-3 p-0"
