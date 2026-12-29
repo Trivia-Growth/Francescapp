@@ -51,12 +51,12 @@ export type PlanoAcesso =
       motivo: string;
     }>;
 
-export type SituacaoPasso = 'feito' | 'incerto' | 'recusado' | 'nao_feito';
+export type SituacaoPasso = 'feito' | 'ja_tinha_acesso' | 'incerto' | 'recusado' | 'nao_feito';
 export type PassoExecutado = Readonly<{
   id: string;
   rotulo: string;
   situacao: SituacaoPasso;
-  /** Frase para a pessoa quando não foi feito. */
+  /** Contexto do resultado para quem enviou. */
   detalhe?: string;
 }>;
 
@@ -123,6 +123,12 @@ function recusaCoerente(
   if (!(erro instanceof FalhaApi) || erro.exigeReautenticacao) return false;
   const esperado = (statusErroHttp as Record<string, number | undefined>)[erro.codigo];
   return esperado !== undefined && esperado === erro.status && codigos.includes(erro.codigo);
+}
+
+/** Exclusivo do POST de vínculo da família. A rota reserva conflito para
+ * acesso_ja_existente. Id divergente e acesso revogado são conflito_idempotencia. */
+export function familiaJaTinhaAcesso(erro: unknown) {
+  return recusaCoerente(erro, ['conflito']) && !erro.semResposta;
 }
 
 const nomeDoCaso = (casos: readonly CasoEscolhido[], id: string) =>
@@ -293,7 +299,9 @@ function fraseDaRecusaDeConta(erro: FalhaApi): string {
 function fraseDaRecusaDeVinculo(erro: FalhaApi, familia: boolean): string {
   switch (erro.codigo) {
     case 'conflito':
-      return 'Esta pessoa já tem acesso a este caso.';
+      return familia
+        ? 'Não foi possível confirmar o vínculo com este caso.'
+        : 'Esta pessoa já tem acesso a este caso.';
     case 'nao_encontrado':
       return familia
         ? 'Não há uma conta da família ativa com este e-mail. Confira o endereço e se a pessoa já aceitou o convite ou confirmou o cadastro.'
@@ -398,6 +406,7 @@ export async function executarPlano(
   if (emailFamilia !== null) {
     const vincular = portas.vincularFamilia;
     for (const caso of plano.casos) {
+      sinal?.throwIfAborted();
       const id = `caso:${caso.id}`;
       try {
         if (!vincular) throw new Error('Acesso da família indisponível');
@@ -409,6 +418,10 @@ export async function executarPlano(
         });
         marcar(passos, id, 'feito');
       } catch (erro) {
+        if (familiaJaTinhaAcesso(erro)) {
+          marcar(passos, id, 'ja_tinha_acesso');
+          continue;
+        }
         return parar(id, erro, (e) => fraseDaRecusaDeVinculo(e, true));
       }
     }

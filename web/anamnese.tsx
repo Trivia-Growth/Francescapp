@@ -275,12 +275,16 @@ type CaminhosDoCaso = {
 
 type NavegacaoDoCaso = { caminhos: CaminhosDoCaso; pendente: boolean };
 
-function AbrirPlano({ caminhos, pendente }: NavegacaoDoCaso) {
+function AbrirPlano({ caminhos, pendente, criar }: NavegacaoDoCaso & { criar?: () => void }) {
   const visiveis = useSyncExternalStore(caminhos.assinar, caminhos.ler);
   if (!visiveis?.includes('plano')) return null;
   return (
-    <Botao peso="secundario" disabled={pendente} aoAtivar={() => caminhos.abrir('plano')}>
-      Plano de cuidado
+    <Botao
+      peso="secundario"
+      disabled={pendente}
+      aoAtivar={criar ?? (() => caminhos.abrir('plano'))}
+    >
+      {criar ? 'Criar objetivo a partir desta necessidade' : 'Plano de cuidado'}
     </Botao>
   );
 }
@@ -332,6 +336,7 @@ function ContinuarNoCaso({
 export function TelaAnamnese({
   pacienteId,
   caminhosDoCaso,
+  aoCriarObjetivo,
   nomeDoUsuario,
   servico,
   operarPreAnamnese,
@@ -344,6 +349,7 @@ export function TelaAnamnese({
 }: {
   pacienteId: string;
   caminhosDoCaso?: CaminhosDoCaso;
+  aoCriarObjetivo?: (necessidade: string) => void;
   nomeDoUsuario?: (id: string) => string | undefined;
   servico: Servico;
   operarPreAnamnese?: OperarPreAnamnese;
@@ -482,10 +488,6 @@ export function TelaAnamnese({
   const calcularResumo = useCallback((): string[] => {
     return entradas
       .filter((entrada) => {
-        const esperada = passoCadastro
-          ? perguntaObrigatoriaNoGuia(entrada, sugestoes)
-          : entrada.esperado;
-        if (!esperada) return false;
         if (somenteLeitura) return (entrada.inicial?.estado ?? 'pendente') === 'pendente';
         return (
           leitura(envelope.current, `${PREFIXO_ESTADO}${entrada.id}`) === 'pendente' ||
@@ -502,7 +504,7 @@ export function TelaAnamnese({
         );
       })
       .map((entrada) => entrada.id);
-  }, [somenteLeitura, entradas, respostaDe, passoCadastro, sugestoes]);
+  }, [somenteLeitura, entradas, respostaDe]);
 
   const resumoAgora = useRef(calcularResumo);
   resumoAgora.current = calcularResumo;
@@ -541,11 +543,35 @@ export function TelaAnamnese({
       if (alvo instanceof Element && alvo.closest('[data-navegacao-entrevista]')) return;
       // Aguarde o input nativo de CampoData para não renderizar antes do onChange do editor.
       if (alvo instanceof HTMLInputElement && alvo.hasAttribute('data-valor-visivel')) return;
+      // Só uma resposta efetiva muda o estado. Fonte, data e navegação nunca o fazem.
+      if (
+        !passoCadastro &&
+        (alvo instanceof HTMLInputElement ||
+          alvo instanceof HTMLSelectElement ||
+          alvo instanceof HTMLTextAreaElement)
+      ) {
+        const campo = alvo.name.startsWith('anamnese-escolhas-') ? alvo.name : alvo.id;
+        const id = campo.match(/^anamnese-(?:valor|escolhas)-([a-f0-9-]+)$/iu)?.[1];
+        const preenchido =
+          alvo instanceof HTMLInputElement ? alvo.checked : alvo.value.trim().length > 0;
+        const seletor = id && preenchido ? controle(no, `${PREFIXO_ESTADO}${id}`) : null;
+        if (id && seletor instanceof HTMLSelectElement && seletor.value === 'pendente') {
+          definirValorNativo(seletor, 'informado');
+          definirEstados((atuais) => ({ ...atuais, [id]: 'informado' }));
+        }
+      }
       limparErroEditado(alvo);
       avisarPendente.current(true);
       flushSync(() => definirPendencias(resumoAgora.current()));
     };
     const aoTrocar = (evento: Event) => {
+      if (
+        evento.target instanceof HTMLSelectElement &&
+        evento.target.id.startsWith('anamnese-valor-')
+      ) {
+        aoDigitar(evento);
+        return;
+      }
       if (evento.target instanceof Element && evento.target.closest('[data-navegacao-entrevista]'))
         return;
       limparErroEditado(evento.target);
@@ -565,7 +591,7 @@ export function TelaAnamnese({
       no.removeEventListener('input', aoDigitar);
       no.removeEventListener('change', aoTrocar);
     };
-  }, []);
+  }, [passoCadastro]);
 
   /** Carrega a anamnese. Também é o redesenho depois de um salvamento confirmado. */
   const aplicar = useCallback(
@@ -1023,31 +1049,72 @@ export function TelaAnamnese({
     definirPrevias((atuais) => ({ ...atuais, ...revisadas }));
   }
 
-  function usarEntrevista(entrada: Entrada) {
+  function origemDaResposta(entrada: Entrada) {
     const fonte = controle(envelope.current, `anamnese-fonte-${entrada.id}`);
     const data = controle(envelope.current, `anamnese-data-${entrada.id}`);
-    if (!(fonte instanceof HTMLInputElement && data instanceof HTMLInputElement)) return;
+    if (!(fonte instanceof HTMLInputElement && data instanceof HTMLInputElement)) return null;
+    return { fonte, data };
+  }
+
+  function usarEntrevista(entrada: Entrada) {
+    const origem = origemDaResposta(entrada);
+    if (!origem || travado) return;
+    const { fonte, data } = origem;
     if (!entrevista) {
-      if (!fonte.value.trim() || !data.value) {
+      if (!fonte.value.trim() || !doIso(data.value)) {
         definirAviso('Preencha a fonte e a data antes de reutilizá-las.');
         (fonte.value.trim() ? data : fonte).focus();
         return;
       }
-      definirEntrevista({ fonte: fonte.value, data: data.value });
+      flushSync(() => definirEntrevista({ fonte: fonte.value, data: data.value }));
+      fonte
+        .closest('.anamnese-grupo')
+        ?.querySelector<HTMLButtonElement>('.anamnese-aplicar-origem button')
+        ?.focus();
       definirAviso('Fonte e data disponíveis para outras respostas desta entrevista.');
       return;
     }
-    if (fonte.value || data.value || leitura(envelope.current, `${data.id}-texto`)) {
+    aplicarOrigem([entrada], 'resposta');
+  }
+
+  function aplicarOrigem(
+    destinos: readonly Entrada[],
+    alcance: 'resposta' | 'seção' | 'entrevista',
+  ) {
+    if (!entrevista || travado) return;
+    const alteradas: Entrada[] = [];
+    for (const entrada of destinos) {
+      if (entrada.inicial && entrada.inicial.estado !== 'pendente') continue;
+      const resposta = respostaDe(entrada);
+      if (resposta.estado === 'pendente' || ('valor' in resposta && !resposta.valor.trim()))
+        continue;
+      const origem = origemDaResposta(entrada);
+      if (!origem) continue;
+      const { fonte, data } = origem;
+      // O editor de data também pode conter uma data parcial, ainda sem valor ISO.
+      if (fonte.value || data.value || leitura(envelope.current, `${data.id}-texto`)) continue;
+      definirValorNativo(fonte, entrevista.fonte);
+      definirValorNativo(data, entrevista.data);
+      alteradas.push(entrada);
+    }
+    if (!alteradas.length) {
       definirAviso(
-        'Esta resposta já tem fonte ou data. Confira os campos antes de usar a entrevista.',
+        'Nenhuma resposta alterada. Confira se a resposta está preenchida e se a fonte e a data estão vazias.',
       );
       return;
     }
-    definirValorNativo(fonte, entrevista.fonte);
-    definirValorNativo(data, entrevista.data);
     avisarPendente.current(true);
+    definirErroEntrada((erro) =>
+      erro && erro.campo !== 'valor' && alteradas.some(({ id }) => id === erro.entrada)
+        ? null
+        : erro,
+    );
     definirPendencias(resumoAgora.current());
-    definirAviso('Fonte e data aplicadas à resposta.');
+    atualizarLeitura(alteradas);
+    const quantidade = alteradas.length === 1 ? '1 resposta' : `${alteradas.length} respostas`;
+    definirAviso(
+      `Fonte e data aplicadas a ${quantidade} nesta ${alcance}. Confira antes de salvar.`,
+    );
   }
 
   function desenharEntrada(entrada: Entrada, podeEditar: boolean) {
@@ -1060,6 +1127,7 @@ export function TelaAnamnese({
     const erroValor = erro?.campo === 'valor' ? erro.mensagem : undefined;
     const idErroValor = erroValor ? `${idValor}-erro` : undefined;
     const informado = estado === 'informado';
+    const aceitaResposta = informado || (estado === 'pendente' && !passoCadastro);
     return (
       <fieldset
         key={entrada.id}
@@ -1107,7 +1175,7 @@ export function TelaAnamnese({
                 id={idValor}
                 rotulo="Resposta"
                 classeEnvelope="mb-0 max-w-formulario"
-                disabled={!informado}
+                disabled={!aceitaResposta}
                 marcaRotulo={informado ? 'obrigatório' : undefined}
                 required={informado}
                 erro={erroValor}
@@ -1122,7 +1190,7 @@ export function TelaAnamnese({
               </SelecaoAprimorada>
             ) : pergunta && pergunta.tipo !== 'texto' ? (
               <fieldset
-                disabled={!informado}
+                disabled={!aceitaResposta}
                 aria-invalid={erroValor ? true : undefined}
                 aria-describedby={idErroValor}
                 className="m-0 grid min-w-0 max-w-formulario gap-sistema-1 border-0 p-0"
@@ -1163,7 +1231,7 @@ export function TelaAnamnese({
                   rotulo="Resposta"
                   classeEnvelope="mb-0 max-w-formulario"
                   linhas={3}
-                  disabled={!informado}
+                  disabled={!aceitaResposta}
                   defaultValue={inicial?.valor ?? ''}
                   marcaRotulo={informado ? 'obrigatório' : undefined}
                   erro={erroValor}
@@ -1198,20 +1266,15 @@ export function TelaAnamnese({
             {!passoCadastro &&
             estado !== 'pendente' &&
             (!entrada.inicial || entrada.inicial.estado === 'pendente') ? (
-              <div className="flex min-w-0 flex-wrap items-center gap-sistema-2 rounded-sistema-controle bg-sistema-hoje px-sistema-2 text-meta text-sistema-acao">
+              <div className="flex min-w-0 flex-wrap items-center gap-sistema-2 text-meta text-sistema-acao">
                 {entrevista ? (
                   <span className="wrap-anywhere">
                     {entrevista.fonte} · {exibirDataCivil(entrevista.data)}
                   </span>
                 ) : null}
-                <Botao peso="discreto" aoAtivar={() => usarEntrevista(entrada)}>
+                <Botao peso="discreto" disabled={travado} aoAtivar={() => usarEntrevista(entrada)}>
                   {entrevista ? 'Aplicar a esta resposta' : 'Reutilizar fonte e data na entrevista'}
                 </Botao>
-                {entrevista ? (
-                  <Botao peso="discreto" aoAtivar={() => definirEntrevista(null)}>
-                    Encerrar entrevista
-                  </Botao>
-                ) : null}
               </div>
             ) : null}
             <div className={passoCadastro ? 'contents' : 'anamnese-origem-pergunta'}>
@@ -1289,11 +1352,21 @@ export function TelaAnamnese({
       );
 
     const { podeEditar } = consulta;
-    const pendentes = new Set(pendencias);
+    const incompletas = new Set(pendencias);
+    const pendentes = new Set(
+      entradas
+        .filter(
+          (entrada) =>
+            incompletas.has(entrada.id) &&
+            (passoCadastro ? perguntaObrigatoriaNoGuia(entrada, sugestoes) : entrada.esperado),
+        )
+        .map(({ id }) => id),
+    );
     function situacao(perguntas: Entrada[]) {
       const total = perguntas.filter(({ id }) => pendentes.has(id)).length;
       const quantidade = perguntas.length === 1 ? '1 pergunta' : `${perguntas.length} perguntas`;
-      return `${quantidade} · ${total === 1 ? '1 pendência' : `${total} pendências`}`;
+      const completas = perguntas.filter(({ id }) => !incompletas.has(id)).length;
+      return `${quantidade} · ${total === 1 ? '1 pendência' : `${total} pendências`} · ${completas} de ${perguntas.length} ${perguntas.length === 1 ? 'concluída' : 'concluídas'}`;
     }
     const secoesPendentes = new Set(
       entradas.filter(({ id }) => pendentes.has(id)).map(({ secao }) => secao),
@@ -1323,6 +1396,11 @@ export function TelaAnamnese({
           secao === '[TESTE] Síntese do case manager') &&
         inicial?.estado === 'informado',
     );
+    const necessidade = sintese.find(
+      ({ secao, campo }) =>
+        secaoAnamneseDoPasso('sintese', secao) &&
+        ['Necessidades prioritárias', 'Necessidades'].includes(rotuloExibicao(campo)),
+    )?.inicial;
     const revisao = versaoRef.current || null;
     type Grupo = { secao: string; perguntas: Entrada[]; disponiveis: SugestaoAnamnese[] };
     function prioridade(grupo: Grupo) {
@@ -1357,6 +1435,10 @@ export function TelaAnamnese({
           return preenchidas.length ? [{ id, preenchidas }] : [];
         });
     const lendo = registradas.length > 0 && !editando;
+    const registrosSalvos = lendo ? registradas.flatMap(({ preenchidas }) => preenchidas) : [];
+    const informadas = registrosSalvos.filter(({ estado }) => estado === 'informado').length;
+    const desconhecidas = registrosSalvos.filter(({ estado }) => estado === 'desconhecido').length;
+    const naoAplicaveis = registrosSalvos.length - informadas - desconhecidas;
     const ids = registradas.map(({ id }) => id);
     const abertas = expandidas ?? new Set(ids.length >= 4 ? ids.slice(0, 1) : ids);
     const todasAbertas = ids.every((id) => abertas.has(id));
@@ -1476,8 +1558,50 @@ export function TelaAnamnese({
               {lendo && aviso ? <output>{aviso}</output> : null}
             </div>
           ) : null}
+          {lendo ? (
+            <section className="anamnese-resumo">
+              <h3 className="m-0 text-item">Resumo da entrevista</h3>
+              <p className="m-0 text-meta">
+                {registradas.length === 1
+                  ? '1 seção com registros'
+                  : `${registradas.length} seções com registros`}{' '}
+                ·{' '}
+                {rascunhoAberto
+                  ? 'Esta é a última versão salva.'
+                  : perguntasDoGuia.length && !secoesPendentes.size
+                    ? 'Há perguntas do cadastro guiado para completar.'
+                    : resumo}
+              </p>
+              <p className="m-0 text-meta">
+                {informadas === 1 ? '1 resposta informada' : `${informadas} respostas informadas`}
+                {desconhecidas ? ` · ${desconhecidas} com informação desconhecida` : ''}
+                {naoAplicaveis ? ` · ${naoAplicaveis} sem aplicação` : ''}
+              </p>
+              {sintese.length ? (
+                <LeituraDaSecao perguntas={sintese} />
+              ) : (
+                <p className="m-0 text-meta">A síntese ainda não foi registrada.</p>
+              )}
+              {podeEditar &&
+              caminhosDoCaso &&
+              aoCriarObjetivo &&
+              necessidade?.estado === 'informado' &&
+              necessidade.valor.trim() ? (
+                <>
+                  <AbrirPlano
+                    caminhos={caminhosDoCaso}
+                    pendente={rascunhoAberto || travado}
+                    criar={() => aoCriarObjetivo(necessidade.valor)}
+                  />
+                  {rascunhoAberto ? (
+                    <p className="m-0 text-meta">Salve as alterações antes de criar um objetivo.</p>
+                  ) : null}
+                </>
+              ) : null}
+            </section>
+          ) : null}
           <div hidden={lendo} className={lendo ? 'hidden' : 'contents'}>
-            {resumo && (!perguntasDoGuia.length || secoesPendentes.size > 0) ? (
+            {!lendo && resumo && (!perguntasDoGuia.length || secoesPendentes.size > 0) ? (
               <p className="m-0 max-w-texto text-corpo text-sistema-texto-secundario">{resumo}</p>
             ) : null}
             {!passoCadastro && (ordenados.length > 1 || permiteAutonomia || oferecerHistorico) ? (
@@ -1546,7 +1670,7 @@ export function TelaAnamnese({
                 ) : null}
               </div>
             ) : null}
-            {!passoCadastro && sintese.length > 0 ? (
+            {!lendo && !passoCadastro && sintese.length > 0 ? (
               <section className="grid gap-sistema-2 rounded-superficie bg-sistema-hoje pt-sistema-4 text-sistema-acao">
                 <h3 className="m-0 px-sistema-4 text-item">Síntese registrada</h3>
                 <LeituraDaSecao perguntas={sintese} />
@@ -1703,6 +1827,13 @@ export function TelaAnamnese({
               reserva e a confirmação, senão a chave de idempotência deixaria de descrever
               o que foi enviado. */}
             <div className="grid min-w-0 gap-sistema-4" inert={temPendente}>
+              {podeEditar && !passoCadastro && entradas.length ? (
+                <p className="m-0 text-meta text-sistema-texto-secundario">
+                  Escreva ou escolha uma resposta para marcar “Informado”. Para registrar
+                  “Desconhecido” ou “Não se aplica”, escolha o estado. Informe a fonte e a data em
+                  cada registro.
+                </p>
+              ) : null}
               {passoCadastro
                 ? entradas.map((entrada) => desenharEntrada(entrada, podeEditar))
                 : ordenados.map(({ secao, perguntas, disponiveis }) => (
@@ -1729,6 +1860,37 @@ export function TelaAnamnese({
                           {rotuloExibicao(secao)}
                         </summary>
                         <div className="grid min-w-0 gap-sistema-4 border-t border-sistema-divisor p-sistema-4 lateral:p-sistema-5">
+                          {perguntas.length ? (
+                            <p className="m-0 text-meta">{situacao(perguntas)}</p>
+                          ) : null}
+                          {entrevista && perguntas.length && podeEditar ? (
+                            <div className="anamnese-aplicar-origem">
+                              <strong>
+                                {entrevista.fonte} · {exibirDataCivil(entrevista.data)}
+                              </strong>
+                              <p>
+                                Aplicar somente às novas respostas com estado definido e sem fonte
+                                nem data. Confira se todas têm a mesma origem.
+                              </p>
+                              <Botao
+                                peso="secundario"
+                                disabled={travado}
+                                aoAtivar={() => aplicarOrigem(perguntas, 'seção')}
+                              >
+                                Aplicar nesta seção
+                              </Botao>
+                              <Botao
+                                peso="secundario"
+                                disabled={travado}
+                                aoAtivar={() => aplicarOrigem(entradas, 'entrevista')}
+                              >
+                                Aplicar em toda a entrevista
+                              </Botao>
+                              <Botao peso="discreto" aoAtivar={() => definirEntrevista(null)}>
+                                Encerrar entrevista
+                              </Botao>
+                            </div>
+                          ) : null}
                           {!perguntas.length && !disponiveis.length ? (
                             <p className="m-0 text-corpo text-sistema-texto-secundario">
                               Nenhuma pergunta registrada nesta seção.

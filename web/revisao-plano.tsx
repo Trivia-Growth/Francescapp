@@ -484,6 +484,5 @@ export function RevisaoEProgresso({
 /** Na família, só o publicado; nada aparece enquanto não houver medida ou nível publicado. */
 export function ProgressoFamilia({ api, pacienteId }: { api: ClienteFFCM; pacienteId: string }) {
   const { estado, tentarNovamente } = useProgresso(api, pacienteId, true);
-  if (estado.fase === 'lendo') return null;
   return <ProgressoDosObjetivos estado={estado} familia tentarNovamente={tentarNovamente} />;
 }

@@ -176,3 +176,32 @@ describe('Mensagens da equipe em página própria', () => {
     expect(screen.getByRole('link', { name: 'Ver conversas no Diário' })).toBeTruthy();
   });
 });
+
+it('mostra a previsão de revisão e o título de apresentação no resumo do plano', async () => {
+  render(
+    <PortalFamilia
+      pacienteId={caso}
+      acesso={{
+        ...acesso(async () => dados),
+        consultarPlano: async () => ({
+          itens: [
+            {
+              id: caso,
+              descricao: '[TESTE] Caminhar no parque',
+              estado: 'revisar',
+              dataRevisao: '2020-01-10',
+            },
+          ],
+          mais: false,
+        }),
+      }}
+      legado={null}
+      secoes={[...secoes, 'plano']}
+      pontos={undefined}
+    />,
+  );
+  await screen.findByText('Caminhar no parque');
+  expect(screen.getByText('A equipe precisa revisar este objetivo')).toBeTruthy();
+  expect(screen.getByText(/A revisão estava prevista para/)).toBeTruthy();
+  expect(screen.queryByText(/\[TESTE\]/)).toBeNull();
+});

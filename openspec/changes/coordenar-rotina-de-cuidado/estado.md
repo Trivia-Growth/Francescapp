@@ -207,3 +207,27 @@ O modelo Família → Resumo da semana identifica a atividade, o avanço, o pró
 ## Etapa 45 · 29/12
 
 A conta de demonstração entrou por convite e não aparecia na busca limitada a cadastros gerenciados. O vínculo usa o endereço atual confirmado, prova de origem e autorização do caso. Dar acesso permite informar uma conta Família existente sem novo cadastro. Revisão de padrões e especificação contra bee2bd2b resultou em ponte booleana privada, verificação de conflitos, opção administrativa e guia. Passaram 40 testes web e servidor, build web, OpenSpec estrito e pnpm run verificar:banco scripts/testar-vinculo-familia-local.sh, incluindo a base de referência de produção. A prova de aceite criou vínculo em outro caso fictício e recusou duplicidade, CM alheio, conta bloqueada, endereço antigo, ambíguo, não confirmado e conflitos com equipe. Ensaio remoto autorizado da migração 20261229114500 revertido com ausência confirmada. A aplicação e a validação final ficam no PR.
+
+## Etapa 46 · 29/12
+
+Plano em cinco etapas e seleção por versão. Aprovar e publicar são ações separadas. A prova local cobriu várias metas, nova publicação, negativa sem aprovação vigente e aviso inicial único. Integração da ficha passou em 43 cenários.
+
+## Etapa 47 · 29/12
+
+Visão do caso com ponto de partida, observação, meta e próximos passos. Somente medidas comparáveis recebem tendência. A consulta local separa a data do lançamento da data do fato.
+
+## Etapa 48 · 29/12
+
+Portal e relatório em linguagem familiar, com tradução de assinatura restrita à escala específica. Conteúdo de equipe permanece separado. Provas de apresentação e autorização executadas.
+
+## Etapa 49 · 29/12
+
+Objetivo na tarefa, responsáveis, filtros e até 20 versões sob demanda para a equipe. Vínculo entre casos, perfis sem autorização e histórico combinado com outra modalidade de leitura foram recusados no ensaio local. A família não consulta o histórico da equipe.
+
+## Etapa 50 · 29/12
+
+Fonte e data reaproveitadas por decisão explícita. Necessidade salva abre rascunho interno. 51 testes de entrevista e integração.
+
+## Etapa 51 · 29/12
+
+Pessoas, papéis, acesso vigente e datas no Diário. Testes de vínculo e revogação, convite, administração, leitura de histórico e manual de uso realizados.

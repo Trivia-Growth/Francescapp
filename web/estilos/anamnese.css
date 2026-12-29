@@ -125,3 +125,42 @@
     bottom: 0;
   }
 }
+
+.anamnese-resumo,
+.anamnese-aplicar-origem {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacing-sistema-2);
+  padding: var(--spacing-sistema-3);
+  border-radius: var(--radius-superficie);
+  background: var(--color-sistema-hoje);
+  overflow-wrap: anywhere;
+}
+
+.anamnese-resumo > :is(h3, dl, p),
+.anamnese-aplicar-origem > :is(strong, p) {
+  flex-basis: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+.anamnese-aplicar-origem button {
+  max-width: 100%;
+  white-space: normal;
+}
+
+.anamnese-pergunta .anamnese-estado > label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+@media print {
+  .anamnese-resumo button {
+    display: none;
+  }
+}

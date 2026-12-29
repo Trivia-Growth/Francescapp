@@ -862,3 +862,29 @@ it('cancelar resposta protege o texto, reconhece quando foi apagado e preserva a
   expect(pendencia).toHaveBeenLastCalledWith(true);
   expect(salvar).not.toHaveBeenCalled();
 });
+
+it('ordena o histórico pela data do atendimento e conserva a data de lançamento', async () => {
+  const raiz = document.createElement('div');
+  const atrasado = registro({
+    criado_em: '2026-11-09T12:00:00Z',
+    conteudo: { data: '2026-11-01', area: 'Psicologia', atividade: 'Primeiro encontro.' },
+  });
+  const recente = registro({ diario_registro_id: '20000000-0000-4000-8000-000000000008' });
+  montarDiario(
+    raiz,
+    pacienteId,
+    profissionalId,
+    servico(async () => [atrasado, recente]),
+    () => [],
+  );
+  const lista = await within(raiz).findByRole('list', { name: 'Registros no diário' });
+  const primeiro = () => lista.querySelector('article');
+  expect(primeiro()?.textContent).toContain('Data do atendimento 01/11/2026');
+  expect(primeiro()?.textContent).toContain('Registrado em 09/11/2026');
+  const ordem = raiz.querySelector('select[id^="ordem-diario"]') as HTMLSelectElement;
+  fireEvent.change(ordem, { target: { value: 'ocorrencia' } });
+  expect(primeiro()?.textContent).toContain('Encontro semanal.');
+  fireEvent.change(ordem, { target: { value: 'registro' } });
+  expect(primeiro()?.textContent).toContain('Primeiro encontro.');
+  expect(lista.textContent).not.toContain(profissionalId);
+});

@@ -1656,6 +1656,11 @@ async function comporSecaoTarefas(
           : null;
         const servico: ServicoTarefasCuidado = {
           consultarTarefas: servicoTarefas.consultarTarefas,
+          consultarHistorico: servicoTarefas.consultarHistorico,
+          consultarObjetivos: async (id: string, sinal: AbortSignal) => {
+            const { opcoesObjetivos } = await import('./plano-equipe.js');
+            return opcoesObjetivos(criarServicoPlanoHttp(identidadeAtual), id, sinal);
+          },
           // Responsável por conta: a alçada de atribuir é conferida no banco a cada pedido.
           responsaveis: {
             consultar: (id, sinal) => api.consultarResponsaveisTarefas(id, sinal),
@@ -1972,7 +1977,7 @@ function SecaoExecucaoTurno({
 
 type ComandosDetalheEquipe = {
   acoesEquipe: readonly AcaoFichaEquipe[];
-  aoAbrirDestino: (acao: AcaoFichaEquipe) => void;
+  aoAbrirDestino: (acao: AcaoFichaEquipe, necessidade?: string) => void;
 };
 
 type TelaVisao = typeof import('./visao-caso.js').TelaVisaoCaso;
@@ -2316,7 +2321,7 @@ function secoesDaFicha(
   paciente: PacienteFicha,
   atual: Sessao,
   acessoPerdido: (erro: unknown) => boolean,
-  intencao: { atual?: IntencaoFicha },
+  intencao: { atual?: IntencaoFicha; necessidade?: string },
   comandosEquipe: ComandosDetalheEquipe,
 ): SecaoFicha[] {
   const acessoPerdidoDocumentos = (erro: unknown) => {
@@ -2805,7 +2810,7 @@ function secoesDaFicha(
           },
         };
         const tarefasDaVisao =
-          atual.usuario.perfil === 'profissional'
+          atual.usuario.perfil === 'profissional' || atual.usuario.perfil === 'administrador'
             ? (await import('./servico-tarefas-http.js')).criarServicoTarefasHttp(identidadeAtual)
             : undefined;
         const visitaAtual = (sinal: AbortSignal) =>
@@ -3030,6 +3035,9 @@ function secoesDaFicha(
         const { TelaAnamnese } = await import('./anamnese.js');
         const anamnese = createElement(TelaAnamnese, {
           pacienteId: paciente.id,
+          aoCriarObjetivo: modoCadastro
+            ? undefined
+            : (texto: string) => comandosEquipe.aoAbrirDestino('novo-objetivo', texto),
           caminhosDoCaso: modoCadastro
             ? undefined
             : {
@@ -3113,7 +3121,11 @@ function secoesDaFicha(
       descarte: descartePlano,
       compor: async (pendente) => {
         const abrirCriacao = intencao.atual === 'novo-objetivo';
-        if (abrirCriacao) intencao.atual = undefined;
+        const necessidadeInicial = abrirCriacao ? intencao.necessidade : undefined;
+        if (abrirCriacao) {
+          intencao.atual = undefined;
+          intencao.necessidade = undefined;
+        }
         const servico = criarServicoPlanoHttp(identidadeAtual);
         const versaoPlano = revisao;
         const invalidarAndamento = (id: string) => {
@@ -3146,6 +3158,14 @@ function secoesDaFicha(
                 return estado;
               },
             },
+            ...(servico.compartilharObjetivo
+              ? {
+                  compartilharObjetivo: aoConfirmarGravacaoNaCarteira(
+                    servico.compartilharObjetivo,
+                    confirmarMudancaNoPlano,
+                  ),
+                }
+              : {}),
             revisarObjetivo: aoConfirmarGravacaoNaCarteira(
               servico.revisarObjetivo,
               confirmarMudancaNoPlano,
@@ -3160,7 +3180,15 @@ function secoesDaFicha(
               : {}),
           },
         };
-        return createElement((await import('./plano-cuidado.js')).TelaPlanoCuidado, {
+        const [{ PlanoEquipe }, { criarServicoTarefasHttp }] = await Promise.all([
+          import('./plano-equipe.js'),
+          import('./servico-tarefas-http.js'),
+        ]);
+        return createElement(PlanoEquipe, {
+          cliente: api,
+          iniciarObjetivo: (texto: string) => comandosEquipe.aoAbrirDestino('novo-objetivo', texto),
+          necessidadeInicial,
+          lerTarefas: criarServicoTarefasHttp(identidadeAtual).consultarTarefas,
           key: `${sessao?.session_id}:${aberto.pacienteId}`,
           pacienteId: aberto.pacienteId,
           servico: aberto.servico,
@@ -3171,13 +3199,14 @@ function secoesDaFicha(
           modelos: {
             api,
             mostrarEquipe: administraConcessoes || podeGerir,
-            comporTarefa: (descricao, tarefaId, confirmada, cancelar, titulo) =>
+            comporTarefa: (descricao, tarefaId, confirmada, cancelar, titulo, objetivoId) =>
               comporSecaoTarefas(aberto.pacienteId, pendente, acessoPerdido, {
                 descricao,
                 tarefaId,
                 confirmada,
                 cancelar,
                 ...(titulo ? { titulo } : {}),
+                ...(objetivoId ? { objetivoId } : {}),
               }),
           },
           nomeDoUsuario: autoriaNaFicha,
@@ -3297,6 +3326,11 @@ function secoesDaFicha(
         createElement((await import('./selecao-profissional.js')).TelaSelecaoProfissional, {
           pacienteId: paciente.id,
           destacarVinculo: itemDaRotaFicha(paciente.id, 'equipe'),
+          navegacao: {
+            assinar: assinarSecoesDaFicha,
+            ler: secoesDisponiveisDaFicha,
+            administracao: atual.usuario.perfil === 'administrador' && administraConcessoes,
+          },
           api,
           acessoPerdido,
           alteracaoPendente: pendente,
@@ -3789,7 +3823,7 @@ function abrirFicha(
   let primeira = empilhar;
   const abertura = consultaFicha;
   if (telaInicial) telaFichaDaAbertura(paciente.id, atual, abertura, telaInicial);
-  const intencao: { atual?: IntencaoFicha } = { atual: atalhoInicial };
+  const intencao: { atual?: IntencaoFicha; necessidade?: string } = { atual: atalhoInicial };
   const modo = modoDeAcessoAtual();
   const acoesEquipe: AcaoFichaEquipe[] =
     atual.usuario.perfil !== 'familia' && (modo === 'google' || modo === 'interno')
@@ -3799,7 +3833,7 @@ function abrirFicha(
     acoesEquipe.push('agendar-compromisso');
   const comandosEquipe: ComandosDetalheEquipe = {
     acoesEquipe,
-    aoAbrirDestino: (acao) => {
+    aoAbrirDestino: (acao, necessidade) => {
       if (!acoesEquipe.includes(acao) || abertura !== consultaFicha || patientsView.hidden) return;
       executarNaCasca(() => {
         const aberta = ficha;
@@ -3818,6 +3852,7 @@ function abrirFicha(
           return;
         }
         intencao.atual = acao;
+        intencao.necessidade = acao === 'novo-objetivo' ? necessidade : undefined;
         if (aberta.secaoAtual() === destino) {
           aberta.limparSecao();
           aberta.remontarSecao();

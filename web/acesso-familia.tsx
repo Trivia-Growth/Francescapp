@@ -1,3 +1,4 @@
+import { familiaJaTinhaAcesso } from './dar-acesso-execucao.js';
 import { rotuloExibicao } from './rotulo-exibicao.js';
 /* Acesso da família na Ficha (Orca 27, FR-037, decisão D3).
  *
@@ -43,8 +44,6 @@ function mensagemConcessao(erro: unknown): string {
   switch (codigo(erro)) {
     case 'nao_encontrado':
       return 'Não encontramos uma conta da família ativa com este e-mail. Confira o endereço usado para entrar e se a pessoa já aceitou o convite ou confirmou o cadastro.';
-    case 'conflito':
-      return 'Esta conta já acompanha o caso.';
     case 'limite_excedido':
       return 'Este caso já tem 20 contas da família com acesso. Encerre uma antes de dar outro acesso.';
     case 'sem_permissao':
@@ -335,10 +334,17 @@ export function TelaAcessoFamilia({
     });
     servicoAtual.current
       .vincular({ paciente_id: pacienteId, acesso_id: acessoId, email, motivo })
-      .then(async () => {
+      .then(
+        () => 'Acesso dado. A família já vê o caso ao entrar.',
+        (erro: unknown) => {
+          if (familiaJaTinhaAcesso(erro)) return 'Esta conta já tinha acesso ao caso.';
+          throw erro;
+        },
+      )
+      .then(async (mensagem) => {
         pedidoConcessao.current = null;
         formularioVinculo.current?.reset();
-        if (await carregar()) definirStatus('Acesso dado. A família já vê o caso ao entrar.');
+        if (await carregar()) definirStatus(mensagem);
       })
       .catch((erro: unknown) => {
         if (descartarAcesso(erro)) return;

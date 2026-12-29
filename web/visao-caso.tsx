@@ -4,6 +4,8 @@ import { MensagensDoCaso } from './mensagens-do-caso.js';
 import { RelatoriosCoordenacao } from './relatorios-coordenacao.js';
 import type { ServicoExportacao } from './exportacao.js';
 import { DicaContextual } from './componentes/ui/dica-contextual.js';
+import { areaContatoCoordenacao } from '../packages/contracts/src/contato-coordenacao.js';
+import { ProgressoVisao } from './progresso-visao.js';
 import { Plus } from 'lucide-react';
 import {
   type ReactNode,
@@ -96,7 +98,7 @@ export type FontesVisaoCaso = {
   pendencias?: { consultar(pacienteId: string, sinal: AbortSignal): Promise<SinalOperacional> };
 };
 
-const LIMITE_TAREFAS = 1;
+const ordemPrioridade = { alta: 0, media: 1, baixa: 2 };
 const LIMITE_PREVIA = 5;
 const fontesHistorico: Record<ItemLinhaTempo['fonte'], string> = {
   diario: 'Diário',
@@ -491,6 +493,9 @@ function ProximosPassos({
             <span className="visao-caso-prazo text-meta">
               Prazo: <time dateTime={tarefa.prazo}>{dataCivil(tarefa.prazo)}</time>
             </span>
+            <span className="text-meta" data-prioridade={tarefa.prioridade}>
+              Prioridade {tarefa.prioridade === 'media' ? 'média' : tarefa.prioridade}
+            </span>
             <MarcaEstado tom="suave" className="justify-self-start">
               {tarefa.estado === 'pendente' ? 'Pendente' : 'Em andamento'}
             </MarcaEstado>
@@ -856,7 +861,7 @@ export function TelaVisaoCaso({
   const comum = { pacienteId: paciente.id, aoPerderAcesso, guardadas, confirmarVinculoFonte };
 
   const temContexto = pendencias || etapaEAndamento || situacao;
-  const temPrincipal = linhaTempo || objetivos;
+  const temPrincipal = linhaTempo;
   const relatos = fontes.relatos ? (
     <Bloco
       {...comum}
@@ -909,52 +914,32 @@ export function TelaVisaoCaso({
   return (
     <div className="visao-caso">
       <h2 className="sr-only">Visão do caso</h2>
-      {tarefas || secoesAtivas?.length ? (
+      {objetivos || tarefas || secoesAtivas?.length ? (
         <div className="visao-caso-agora">
-          {tarefas === undefined ? null : (
-            <Bloco<RegistroTarefa[]>
-              {...comum}
-              id="tarefas"
-              titulo="Próximos passos"
-              origem={{ secao: 'tarefas', rotulo: 'Tarefas', acao: 'Ver tarefas' }}
-              consultar={(sinal) => tarefas.consultarTarefas(paciente.id, sinal)}
-              desenhar={(registros, confirmado) => {
-                const abertas = registros
-                  .filter(
-                    ({ tarefa }) =>
-                      tarefa.estado === 'pendente' || tarefa.estado === 'em_andamento',
-                  )
-                  .sort((a, b) => a.tarefa.prazo.localeCompare(b.tarefa.prazo));
-                const recente = maisRecente(registros.map((registro) => registro.data));
-                return {
-                  conteudo: abertas.length ? (
-                    <ProximosPassos
-                      key={paciente.id}
-                      pacienteId={paciente.id}
-                      tarefas={abertas.slice(0, LIMITE_TAREFAS)}
-                      consultar={confirmado ? tarefas.consultarResponsaveis : undefined}
-                      confirmarVinculoFonte={confirmarVinculoFonte}
-                      aoPerderAcesso={aoPerderAcesso}
-                    />
-                  ) : (
-                    <EstadoVazio titulo="Nenhuma tarefa em aberto." />
-                  ),
-                  ...(abertas.length > LIMITE_TAREFAS
-                    ? {
-                        aviso: `${abertas.length - LIMITE_TAREFAS} ${abertas.length === 2 ? 'outra tarefa aberta' : 'outras tarefas abertas'}.`,
-                      }
-                    : {}),
-                  ...(recente ? { atualizadoEm: recente } : {}),
-                };
-              }}
-            />
-          )}
           {secoesAtivas?.length ? (
             <div className="visao-caso-ferramentas">
               {mostrarRegistro ? (
                 <div ref={definirAlvoRegistro} className="visao-caso-recente" />
               ) : null}
               <div className="visao-caso-atalhos">
+                {aoAbrirDestino && acoesEquipe?.includes('registrar-evolucao') ? (
+                  <Botao
+                    peso="principal"
+                    className="visao-caso-evolucao"
+                    aoAtivar={() => aoAbrirDestino('registrar-evolucao')}
+                  >
+                    Registrar evolução
+                  </Botao>
+                ) : null}
+                {objetivos && secoesAtivas.includes('plano') ? (
+                  <a
+                    className={classesBotao({ peso: 'secundario' })}
+                    href={hashFicha(paciente.id, 'plano')}
+                    data-atalho-da-visao
+                  >
+                    Revisar plano
+                  </a>
+                ) : null}
                 {rede && confirmarVinculoFonte && secoesAtivas.includes('rede') ? (
                   <ContatosVisao
                     key={paciente.id}
@@ -984,6 +969,118 @@ export function TelaVisaoCaso({
               </div>
             </div>
           ) : null}
+          {objetivos === undefined ? null : (
+            <Bloco<PlanoDaVisao>
+              {...comum}
+              id="objetivos"
+              titulo="Progresso do plano"
+              origem={{
+                secao: 'plano',
+                rotulo: 'Plano de cuidado',
+                acao: 'Ver plano completo',
+              }}
+              acao={
+                aoAbrirDestino && acoesEquipe?.includes('novo-objetivo') ? (
+                  <Botao
+                    peso="secundario"
+                    className="justify-self-start"
+                    aoAtivar={() => aoAbrirDestino('novo-objetivo')}
+                  >
+                    <Plus size={16} aria-hidden="true" />
+                    Novo objetivo
+                  </Botao>
+                ) : null
+              }
+              consultar={(sinal) => objetivos.consultarObjetivos(paciente.id, undefined, sinal)}
+              previa={{
+                alvo: alvoFoco,
+                desenhar: (estado, tentarNovamente) => (
+                  <FocoDoPlano
+                    estado={estado}
+                    pacienteId={paciente.id}
+                    tentarNovamente={tentarNovamente}
+                  />
+                ),
+              }}
+              desenhar={(pagina) => {
+                const ativos = pagina.itens
+                  .filter(({ objetivo }) => !OBJETIVOS_ENCERRADOS.has(objetivo.estado))
+                  .sort((a, b) => a.objetivo.dataRevisao.localeCompare(b.objetivo.dataRevisao));
+
+                return {
+                  conteudo: ativos.length ? (
+                    <ul className="visao-caso-lista" aria-label="Objetivos ativos">
+                      {ativos.map(({ objetivo_id, objetivo, data }) => (
+                        <li key={objetivo_id} className="visao-caso-objetivo">
+                          <div className="flex flex-wrap items-baseline justify-between gap-sistema-2">
+                            <strong>{rotuloExibicao(objetivo.descricao)}</strong>
+                            <MarcaEstado tom="suave">{objetivo.estado}</MarcaEstado>
+                          </div>
+                          <ProgressoVisao objetivo={objetivo} />
+                          <div className="flex flex-wrap gap-x-sistema-4 gap-y-sistema-1 text-meta text-sistema-texto-secundario">
+                            <span>
+                              {objetivo.responsavel === 'Não informado na fonte'
+                                ? 'Responsável a definir'
+                                : `Responsável: ${rotuloExibicao(objetivo.responsavel)}`}
+                            </span>
+                            {dataDeInstante(data) ? (
+                              <span>Versão de {dataDeInstante(data)}</span>
+                            ) : null}
+                            <span>{`Revisão prevista: ${dataCivil(objetivo.dataRevisao)}`}</span>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <EstadoVazio titulo="Nenhum objetivo ativo nesta consulta." />
+                  ),
+                  ...(pagina.proximo_cursor
+                    ? {
+                        aviso:
+                          'Há mais objetivos no Plano de cuidado; esta visão mostra só os primeiros.',
+                      }
+                    : {}),
+                };
+              }}
+            />
+          )}
+          {tarefas === undefined ? null : (
+            <Bloco<RegistroTarefa[]>
+              {...comum}
+              id="tarefas"
+              titulo="Próximos passos"
+              origem={{ secao: 'tarefas', rotulo: 'Tarefas', acao: 'Ver tarefas' }}
+              consultar={(sinal) => tarefas.consultarTarefas(paciente.id, sinal)}
+              desenhar={(registros, confirmado) => {
+                const abertas = registros
+                  .filter(
+                    ({ tarefa }) =>
+                      tarefa.estado === 'pendente' || tarefa.estado === 'em_andamento',
+                  )
+                  .sort(
+                    (a, b) =>
+                      a.tarefa.prazo.localeCompare(b.tarefa.prazo) ||
+                      ordemPrioridade[a.tarefa.prioridade] - ordemPrioridade[b.tarefa.prioridade],
+                  );
+                const recente = maisRecente(registros.map((registro) => registro.data));
+                return {
+                  conteudo: abertas.length ? (
+                    <ProximosPassos
+                      key={paciente.id}
+                      pacienteId={paciente.id}
+                      tarefas={abertas}
+                      consultar={confirmado ? tarefas.consultarResponsaveis : undefined}
+                      confirmarVinculoFonte={confirmarVinculoFonte}
+                      aoPerderAcesso={aoPerderAcesso}
+                    />
+                  ) : (
+                    <EstadoVazio titulo="Nenhuma tarefa em aberto." />
+                  ),
+                  ...(recente ? { atualizadoEm: recente } : {}),
+                };
+              }}
+            />
+          )}
         </div>
       ) : null}
       {cadastroGuiado || temAbertura ? (
@@ -1219,24 +1316,51 @@ export function TelaVisaoCaso({
                       const recente = estado.dados.itens[0];
                       if (!recente) return null;
                       const dataRegistro = dataDeInstante(recente.registrado_em);
+                      const atendimento = estado.dados.itens
+                        .filter(
+                          (item) =>
+                            item.fonte === 'diario' &&
+                            item.subtipo === 'evolucao_profissional' &&
+                            item.tipo_evento !== 'rascunho' &&
+                            item.area !== areaContatoCoordenacao &&
+                            !item.detalhe.responde_registro_id &&
+                            item.aconteceu_em &&
+                            item.detalhe.estado !== 'indisponivel',
+                        )
+                        .sort((a, b) =>
+                          (b.aconteceu_em ?? '').localeCompare(a.aconteceu_em ?? ''),
+                        )[0];
                       return (
-                        <p className="m-0 text-meta">
-                          <a href={hashFicha(paciente.id, 'linha-tempo')} data-atalho-da-visao>
-                            Último registro
-                          </a>{' '}
-                          {fontesHistorico[recente.fonte]}
-                          {recente.tipo_evento !== 'registro'
-                            ? ` · ${tiposHistorico[recente.tipo_evento]}`
-                            : null}
-                          {recente.area ? ` · ${recente.area}` : ''} ·{' '}
-                          {dataRegistro ?? 'Data de registro indisponível'}
-                          {recente.aconteceu_em
-                            ? ` · Aconteceu em ${dataCivil(recente.aconteceu_em)}`
-                            : null}
-                          {recente.detalhe.estado === 'indisponivel'
-                            ? ' · Conteúdo indisponível'
-                            : null}
-                        </p>
+                        <>
+                          {atendimento?.aconteceu_em ? (
+                            <p className="m-0 text-meta">
+                              <strong>
+                                Último atendimento na prévia · {dataCivil(atendimento.aconteceu_em)}
+                              </strong>
+                              {atendimento.area ? ` · ${atendimento.area}` : ''}
+                              {estado.dados.proximo_cursor
+                                ? ' · Entre os cinco registros recentes'
+                                : null}
+                            </p>
+                          ) : null}
+                          <p className="m-0 text-meta">
+                            <a href={hashFicha(paciente.id, 'linha-tempo')} data-atalho-da-visao>
+                              Último registro
+                            </a>{' '}
+                            {fontesHistorico[recente.fonte]}
+                            {recente.tipo_evento !== 'registro'
+                              ? ` · ${tiposHistorico[recente.tipo_evento]}`
+                              : null}
+                            {recente.area ? ` · ${recente.area}` : ''} ·{' '}
+                            {dataRegistro ?? 'Data de registro indisponível'}
+                            {recente.aconteceu_em
+                              ? ` · Aconteceu em ${dataCivil(recente.aconteceu_em)}`
+                              : null}
+                            {recente.detalhe.estado === 'indisponivel'
+                              ? ' · Conteúdo indisponível'
+                              : null}
+                          </p>
+                        </>
                       );
                     },
                   }}
@@ -1284,81 +1408,6 @@ export function TelaVisaoCaso({
                   })}
                 />
               ) : null}
-              {objetivos === undefined ? null : (
-                <Bloco<PlanoDaVisao>
-                  {...comum}
-                  id="objetivos"
-                  titulo="Plano de cuidado"
-                  origem={{
-                    secao: 'plano',
-                    rotulo: 'Plano de cuidado',
-                    acao: 'Ver plano completo',
-                  }}
-                  acao={
-                    aoAbrirDestino && acoesEquipe?.includes('novo-objetivo') ? (
-                      <Botao
-                        peso="secundario"
-                        className="justify-self-start"
-                        aoAtivar={() => aoAbrirDestino('novo-objetivo')}
-                      >
-                        <Plus size={16} aria-hidden="true" />
-                        Novo objetivo
-                      </Botao>
-                    ) : null
-                  }
-                  consultar={(sinal) => objetivos.consultarObjetivos(paciente.id, undefined, sinal)}
-                  previa={{
-                    alvo: alvoFoco,
-                    desenhar: (estado, tentarNovamente) => (
-                      <FocoDoPlano
-                        estado={estado}
-                        pacienteId={paciente.id}
-                        tentarNovamente={tentarNovamente}
-                      />
-                    ),
-                  }}
-                  desenhar={(pagina) => {
-                    const ativos = pagina.itens
-                      .filter(({ objetivo }) => !OBJETIVOS_ENCERRADOS.has(objetivo.estado))
-                      .sort((a, b) => a.objetivo.dataRevisao.localeCompare(b.objetivo.dataRevisao));
-                    const recente = maisRecente(pagina.itens.map((item) => item.data));
-                    return {
-                      conteudo: ativos.length ? (
-                        <ul className="visao-caso-lista" aria-label="Objetivos ativos">
-                          {ativos.map(({ objetivo_id, objetivo }) => (
-                            <li key={objetivo_id} className="visao-caso-objetivo">
-                              <div className="flex flex-wrap items-baseline justify-between gap-sistema-2">
-                                <strong>{rotuloExibicao(objetivo.descricao)}</strong>
-                                <MarcaEstado tom="suave">{objetivo.estado}</MarcaEstado>
-                              </div>
-                              <span className="text-meta">
-                                Como acompanhar? {objetivo.observacaoProgresso}
-                              </span>
-                              <div className="flex flex-wrap gap-x-sistema-4 gap-y-sistema-1 text-meta text-sistema-texto-secundario">
-                                <span>
-                                  {objetivo.responsavel === 'Não informado na fonte'
-                                    ? 'Responsável a definir'
-                                    : `Responsável: ${rotuloExibicao(objetivo.responsavel)}`}
-                                </span>
-                                <span>{`Revisão prevista: ${dataCivil(objetivo.dataRevisao)}`}</span>
-                              </div>
-                            </li>
-                          ))}
-                        </ul>
-                      ) : (
-                        <EstadoVazio titulo="Nenhum objetivo ativo nesta consulta." />
-                      ),
-                      ...(pagina.proximo_cursor
-                        ? {
-                            aviso:
-                              'Há mais objetivos no Plano de cuidado; esta visão mostra só os primeiros.',
-                          }
-                        : {}),
-                      ...(recente ? { atualizadoEm: recente } : {}),
-                    };
-                  }}
-                />
-              )}
             </div>
           ) : null}
           {temApoio ? (

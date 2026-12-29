@@ -132,3 +132,57 @@ it('abre uma seção por vez pelo índice e permite comparar todas sem alterar r
   expect(consultarAnamnese).toHaveBeenCalledOnce();
   expect(alteracaoPendente).not.toHaveBeenCalledWith(true);
 });
+
+it('leva ao plano somente a necessidade salva e bloqueia a saída com rascunho', async () => {
+  const criar = vi.fn();
+  const visiveis = ['plano'];
+  const salvarAnamnese = vi.fn();
+  const tela = render(
+    <TelaAnamnese
+      pacienteId="teste"
+      caminhosDoCaso={{ assinar: () => () => {}, ler: () => visiveis, abrir: vi.fn() }}
+      aoCriarObjetivo={criar}
+      servico={{
+        consultarAnamnese: vi.fn().mockResolvedValue({
+          versao: 1,
+          secoes: [
+            {
+              id: 'Síntese e prioridades',
+              camposEsperados: ['Necessidades prioritárias'],
+              respostas: [
+                {
+                  campo: 'Necessidades prioritárias',
+                  estado: 'informado',
+                  valor: 'Preparar o lanche',
+                  fonte: 'Pessoa',
+                  data: '2026-01-01',
+                },
+              ],
+            },
+          ],
+        }),
+        salvarAnamnese,
+      }}
+      acessoPerdido={vi.fn()}
+      alteracaoPendente={vi.fn()}
+    />,
+  );
+  try {
+    const painel = within(tela.container);
+    const botao = await painel.findByRole('button', { name: /Criar objetivo a partir/ });
+    fireEvent.click(botao);
+    expect(criar).toHaveBeenCalledWith('Preparar o lanche');
+    fireEvent.click(painel.getByRole('button', { name: 'Editar respostas' }));
+    fireEvent.input(painel.getByDisplayValue('Preparar o lanche'), {
+      target: { value: 'Mudança local' },
+    });
+    fireEvent.click(painel.getByRole('button', { name: 'Ver respostas salvas' }));
+    const bloqueado = painel.getByRole('button', { name: /Criar objetivo a partir/ });
+    expect(bloqueado.hasAttribute('disabled')).toBe(true);
+    fireEvent.click(bloqueado);
+    expect(criar).toHaveBeenCalledOnce();
+    expect(salvarAnamnese).not.toHaveBeenCalled();
+  } finally {
+    tela.unmount();
+  }
+});

@@ -1347,3 +1347,89 @@ it('oferece listas apenas no vazio, preserva o texto antigo e reabre a primeira 
     desmontar();
   }
 });
+
+it('aplica a origem por seção ou entrevista sem completar ausências nem substituir dados parciais', async () => {
+  const raiz = document.createElement('div');
+  const pendente = vi.fn();
+  const registros = [
+    { id: 'Rotina', camposEsperados: ['Fonte', 'Atividade', 'Vazio', 'Parcial'], respostas: [] },
+    {
+      id: 'Rede',
+      camposEsperados: ['Apoio', 'Outra data', 'Anterior'],
+      respostas: [
+        { campo: 'Anterior', estado: 'desconhecido', fonte: 'Histórico', data: '2026-01-01' },
+      ],
+    },
+  ];
+  const desmontar = montarAnamnese(
+    raiz,
+    'teste',
+    {
+      consultarAnamnese: vi.fn().mockResolvedValue({ versao: 1, secoes: registros }),
+      salvarAnamnese: vi.fn(),
+    },
+    vi.fn(),
+    pendente,
+  );
+  try {
+    await vi.waitFor(() => expect(raiz.textContent).toContain('Editar respostas'));
+    iniciarEdicao(raiz);
+    const grupo = (nome: string) => {
+      const no = Array.from(raiz.querySelectorAll('fieldset')).find(
+        (c) => c.querySelector('legend')?.textContent === nome,
+      );
+      if (!no) throw Error(nome);
+      return no;
+    };
+    const campo = (nome: string, seletor: string) => {
+      const no = grupo(nome).querySelector<HTMLInputElement>(seletor);
+      if (!no) throw Error(seletor);
+      return no;
+    };
+    const fonte = (nome: string) => campo(nome, 'input[id^="anamnese-fonte-"]');
+    const data = (nome: string) => campo(nome, 'input[type=date]');
+    const estado = (nome: string) => campo(nome, 'select');
+    const secao = grupo('Rotina — Fonte').closest('details');
+    if (!secao) throw Error('Seção ausente');
+    const ativar = (texto: string) => {
+      const botao = Array.from(secao.querySelectorAll('button')).find(
+        (b) => b.textContent === texto,
+      );
+      if (!botao) throw Error(texto);
+      fireEvent.click(botao);
+    };
+    fireEvent.input(campo('Rotina — Fonte', 'textarea'), { target: { value: 'Relato' } });
+    expect(estado('Rotina — Fonte').value).toBe('informado');
+    fireEvent.input(fonte('Rotina — Fonte'), { target: { value: 'Entrevista' } });
+    data('Rotina — Fonte').value = '2026-12-10';
+    fireEvent.change(estado('Rotina — Atividade'), { target: { value: 'desconhecido' } });
+    fireEvent.change(estado('Rotina — Parcial'), { target: { value: 'informado' } });
+    fireEvent.input(campo('Rotina — Parcial', 'textarea'), { target: { value: 'Outra' } });
+    fonte('Rotina — Parcial').value = 'Família';
+    fireEvent.change(estado('Rede — Apoio'), { target: { value: 'nao_se_aplica' } });
+    fireEvent.change(estado('Rede — Outra data'), { target: { value: 'desconhecido' } });
+    const parcial = campo('Rede — Outra data', 'input[id$="-texto"]');
+    fireEvent.change(parcial, { target: { value: '03/1' } });
+    expect(parcial.value).toBe('03/1');
+    ativar('Reutilizar fonte e data na entrevista');
+    expect(fonte('Rotina — Atividade').value).toBe('');
+    expect(raiz.querySelector('form [role=status]')?.textContent).toContain('disponíveis');
+    ativar('Aplicar nesta seção');
+    expect(fonte('Rotina — Atividade').value).toBe('Entrevista');
+    expect(estado('Rotina — Atividade').value).toBe('desconhecido');
+    expect(fonte('Rede — Apoio').value).toBe('');
+    ativar('Aplicar em toda a entrevista');
+    expect(estado('Rede — Apoio').value).toBe('nao_se_aplica');
+    expect(data('Rede — Apoio').value).toBe('2026-12-10');
+    expect(estado('Rotina — Vazio').value).toBe('pendente');
+    expect(fonte('Rotina — Vazio').value).toBe('');
+    expect(fonte('Rotina — Parcial').value).toBe('Família');
+    expect(data('Rotina — Parcial').value).toBe('');
+    expect(fonte('Rede — Outra data').value).toBe('');
+    expect(parcial.value).toBe('03/1');
+    expect(fonte('Rede — Anterior').value).toBe('Histórico');
+    expect(pendente).toHaveBeenCalledWith(true);
+  } finally {
+    desmontar();
+  }
+});

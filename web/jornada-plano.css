@@ -1,0 +1,98 @@
+.jornada-plano {
+  display: grid;
+  min-width: 0;
+  gap: 1rem;
+  container-type: inline-size;
+  scroll-margin-top: 7rem;
+  color: var(--color-sistema-texto);
+}
+.jornada-cabecalho {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .5rem;
+}
+.jornada-plano nav {
+  display: flex;
+  gap: .375rem;
+  flex-wrap: wrap;
+}
+.jornada-plano button {
+  background: transparent;
+  border: 0;
+  color: var(--color-sistema-acao, var(--primary));
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  font: inherit;
+  font-size: .875rem;
+  font-weight: 600;
+  min-height: 2.75rem;
+  padding: .375rem .625rem;
+  border-radius: .75rem;
+}
+.jornada-plano button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.jornada-plano button:enabled:not([aria-current]):hover {
+  background: var(--color-sistema-hoje, var(--primary-suave));
+}
+.jornada-plano button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.jornada-plano nav button {
+  flex: 1 1 auto;
+  background: var(--color-sistema-superficie, var(--white));
+  border: 1px solid var(--color-sistema-divisor, var(--line));
+}
+.jornada-plano nav button[aria-current] {
+  background: var(--color-sistema-hoje, var(--primary-suave));
+  color: var(--color-sistema-acao, var(--primary));
+  border-color: currentColor;
+}
+.jornada-plano nav span {
+  display: grid;
+  place-items: center;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  width: 1.375rem;
+  height: 1.375rem;
+  font-size: .75rem;
+}
+.jornada-plano dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 1rem;
+  gap: 1rem;
+  border-radius: 1rem;
+  background: color-mix(
+    in srgb,
+    var(--color-sistema-hoje, var(--primary-suave)) 75%,
+    var(--color-sistema-superficie, var(--white))
+  );
+}
+.jornada-plano dt {
+  font-size: .875rem;
+  color: var(--color-sistema-texto-secundario);
+}
+.jornada-plano dd {
+  margin: .125rem 0 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+@container (min-width: 40rem) {
+  .jornada-plano dl {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .jornada-plano dl > div + div {
+    border-left: 1px solid var(--color-sistema-divisor, var(--line));
+    padding-left: 1rem;
+  }
+}

@@ -27,7 +27,7 @@ export function criarServicoTarefasHttp(identidadeAtual: () => Identidade | null
       geracao_reserva: number;
       versao_esperada?: number;
     },
-    disponibilidade = false,
+    consulta: 'lista' | 'disponibilidade' | { historico: string } = 'lista',
     sinalExterno?: AbortSignal,
   ) {
     const paciente = uuidSchema.safeParse(pacienteId);
@@ -78,12 +78,15 @@ export function criarServicoTarefasHttp(identidadeAtual: () => Identidade | null
     try {
       const prazo = AbortSignal.timeout(20_000);
       const sinal = sinalExterno ? AbortSignal.any([sinalExterno, prazo]) : prazo;
-      const caminho = disponibilidade
-        ? disponibilidadeTarefaCuidadoHttp.caminho.replace(
-            ':paciente_id',
-            encodeURIComponent(paciente.data),
-          )
-        : `/api/pacientes/${encodeURIComponent(paciente.data)}/tarefas`;
+      const parametros =
+        typeof consulta === 'object' ? `?historico=${encodeURIComponent(consulta.historico)}` : '';
+      const caminho =
+        consulta === 'disponibilidade'
+          ? disponibilidadeTarefaCuidadoHttp.caminho.replace(
+              ':paciente_id',
+              encodeURIComponent(paciente.data),
+            )
+          : `/api/pacientes/${encodeURIComponent(paciente.data)}/tarefas${parametros}`;
       const resposta = await buscarProtegido(caminho, {
         method: criacao ? 'POST' : 'GET',
         headers: {
@@ -158,9 +161,23 @@ export function criarServicoTarefasHttp(identidadeAtual: () => Identidade | null
           throw new Error();
         return registro;
       }
-      if (disponibilidade)
+      if (consulta === 'disponibilidade')
         return sucessoRespostaSchema(disponibilidadeTarefaCuidadoHttp.saida).parse(envelope).dados;
-      return sucessoRespostaSchema(registroTarefaCuidadoSchema.array()).parse(envelope).dados;
+      const itens = sucessoRespostaSchema(registroTarefaCuidadoSchema.array()).parse(
+        envelope,
+      ).dados;
+      if (
+        typeof consulta === 'object' &&
+        (itens.length > 20 ||
+          itens.some((item, indice) => {
+            const anterior = itens[indice - 1];
+            return (
+              item.tarefa_id !== consulta.historico || (anterior && item.versao >= anterior.versao)
+            );
+          }))
+      )
+        throw new Error('Histórico inválido');
+      return itens;
     } catch (erro) {
       if (erro instanceof FalhaApi) throw erro;
       throw new FalhaApi('servico_indisponivel');
@@ -168,13 +185,20 @@ export function criarServicoTarefasHttp(identidadeAtual: () => Identidade | null
   }
   return {
     async consultarDisponibilidade(pacienteId: string) {
-      const resultado = await solicitar(pacienteId, undefined, true);
+      const resultado = await solicitar(pacienteId, undefined, 'disponibilidade');
       if (Array.isArray(resultado) || !('escrita_disponivel' in resultado))
         throw new FalhaApi('servico_indisponivel');
       return resultado;
     },
     async consultarTarefas(pacienteId: string, sinal?: AbortSignal) {
-      const resultado = await solicitar(pacienteId, undefined, false, sinal);
+      const resultado = await solicitar(pacienteId, undefined, 'lista', sinal);
+      if (!Array.isArray(resultado)) throw new FalhaApi('servico_indisponivel');
+      return resultado;
+    },
+    async consultarHistorico(pacienteId: string, tarefaId: string, sinal: AbortSignal) {
+      const id = uuidSchema.safeParse(tarefaId);
+      if (!id.success) throw new FalhaApi('entrada_invalida', 422);
+      const resultado = await solicitar(pacienteId, undefined, { historico: id.data }, sinal);
       if (!Array.isArray(resultado)) throw new FalhaApi('servico_indisponivel');
       return resultado;
     },

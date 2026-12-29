@@ -465,7 +465,7 @@ it('apresenta cada bloco com dados consultados e a data da última atualização
   expect(bloco('objetivos').textContent).toContain('Caminhar todos os dias');
   expect(bloco('objetivos').textContent).not.toContain('Objetivo já encerrado');
   expect(bloco('objetivos').textContent).toContain('Revisão prevista: 01/12/2026');
-  expect(bloco('objetivos').textContent).toContain('Atualizado em 02/11/2026.');
+  expect(bloco('objetivos').textContent).toContain('Versão de 02/11/2026');
   expect(bloco('tarefas').textContent).toContain('Ligar para a família');
   expect(bloco('tarefas').textContent).not.toContain('Tarefa concluída');
   expect(bloco('tarefas').textContent).toContain('Atualizado em 05/11/2026.');
@@ -1363,4 +1363,112 @@ it('bloco que já nasce na vista lê sem esperar o observador', async () => {
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+it.each([
+  ['10', '6', '2', 'Mais perto da meta'],
+  ['0', '0,5', '1', 'Mais perto da meta'],
+  ['Não', 'Sim', 'Sim', 'Na meta'],
+  ['Sim', 'Sim', 'Não', 'Sem mudança'],
+  ['10 minutos com apoio', '6', '2', null],
+  ['10', '6 dias', '2', null],
+])(
+  'compara somente medidas compatíveis no painel (%s, %s, %s)',
+  async (inicial, atual, meta, tendencia) => {
+    const registro = objetivo('Organizar a rotina', 'em andamento');
+    montarVisaoCaso(
+      raiz,
+      paciente,
+      fontes({
+        objetivos: {
+          consultarObjetivos: async () => ({
+            itens: [
+              {
+                ...registro,
+                objetivo: {
+                  ...registro.objetivo,
+                  situacaoInicial: inicial,
+                  observacaoProgresso: `Indicador da equipe · Valor atual informado: ${atual}`,
+                  medida: { resultadoEsperado: meta },
+                },
+              },
+            ],
+            proximo_cursor: null,
+          }),
+        },
+      }),
+      () => false,
+    );
+    await vi.waitFor(() => expect(bloco('objetivos').textContent).toContain('Indicador da equipe'));
+    expect(
+      Array.from(bloco('objetivos').querySelectorAll('dd'), (item) => item.textContent),
+    ).toEqual([inicial, atual, meta]);
+    expect(bloco('objetivos').querySelector('.visao-medidas strong')?.textContent ?? null).toBe(
+      tendencia,
+    );
+  },
+);
+
+it('lista todas as tarefas abertas, desempata por prioridade e respeita o prazo primeiro', async () => {
+  const criar = (nome: string, prazo: string, prioridade: string) => {
+    const item = tarefa(nome, 'pendente');
+    return { ...item, tarefa_id: nome, tarefa: { ...item.tarefa, prazo, prioridade } };
+  };
+  montarVisaoCaso(
+    raiz,
+    paciente,
+    fontes({
+      tarefas: {
+        consultarTarefas: async () => [
+          criar('Conferir material', '2026-11-15', 'baixa'),
+          criar('Revisar agenda', '2026-11-15', 'alta'),
+          criar('Confirmar transporte', '2026-11-13', 'media'),
+          tarefa('Concluída', 'concluida'),
+        ],
+      },
+    }),
+    () => false,
+  );
+  await vi.waitFor(() => expect(bloco('tarefas').querySelectorAll('li')).toHaveLength(3));
+  expect(
+    Array.from(bloco('tarefas').querySelectorAll('strong'), (item) => item.textContent),
+  ).toEqual(['Confirmar transporte', 'Revisar agenda', 'Conferir material']);
+  expect(bloco('tarefas').textContent).toContain('Prioridade média');
+});
+
+it('separa o atendimento por ocorrência dos registros recentes e exclui rascunhos e relatos familiares', async () => {
+  const evento = {
+    fonte: 'diario',
+    subtipo: 'evolucao_profissional',
+    tipo_evento: 'registro',
+    registrado_em: '2026-11-20T12:00:00Z',
+    detalhe: {},
+  };
+  const itens = [
+    { ...evento, id: '1', fonte: 'tarefa', subtipo: null },
+    { ...evento, id: '2', tipo_evento: 'rascunho', aconteceu_em: '2026-11-19' },
+    { ...evento, id: '3', subtipo: 'relato_familiar', aconteceu_em: '2026-11-18' },
+    { ...evento, id: '4', aconteceu_em: '2026-11-04' },
+    { ...evento, id: '5', aconteceu_em: '2026-11-11', area: 'Rotina' },
+  ];
+  montarVisaoCaso(
+    raiz,
+    paciente,
+    fontes({
+      linhaTempo: {
+        consultar: async () => ({
+          paciente_id: id,
+          papel: 'colaborador',
+          itens,
+          proximo_cursor: {},
+        }),
+      },
+    }),
+    () => false,
+  );
+  const recente = raiz.querySelector('.visao-caso-recente');
+  await vi.waitFor(() =>
+    expect(recente?.textContent).toContain('Último atendimento na prévia · 11/11/2026 · Rotina'),
+  );
+  expect(recente?.textContent).toContain('Último registro Tarefa · 20/11/2026');
 });

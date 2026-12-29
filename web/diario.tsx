@@ -132,6 +132,11 @@ function diaCivil(valor: string | undefined): string | undefined {
   return partes ? `${partes[3]}/${partes[2]}/${partes[1]}` : valor;
 }
 
+function diaDoRegistro(registro: RegistroDiario) {
+  const conteudo = registro.conteudo;
+  return 'data' in conteudo ? conteudo.data : conteudo.dataAcontecimento;
+}
+
 function dataLegivel(iso: string): string {
   const instante = new Date(iso);
   return Number.isNaN(instante.getTime()) ? iso : instante.toLocaleString('pt-BR');
@@ -1025,6 +1030,7 @@ function RegistroArtigo({
   const conteudoEvolucao = registro.conteudo as ConteudoEvolucaoDiario;
   const contato = conteudoEvolucao.contatoCoordenacao;
   const ehProprio = registro.autor_usuario_id === usuarioId;
+  const dia = diaDoRegistro(registro);
 
   function aoConcluirLocal(aviso: string) {
     definirInlineAberto(null);
@@ -1066,6 +1072,19 @@ function RegistroArtigo({
             </MarcaEstado>
           </div>
           <div className="flex flex-wrap items-center gap-x-sistema-3 gap-y-sistema-1 text-meta text-sistema-texto-secundario">
+            <strong className="text-sistema-acao">
+              {registro.tipo === 'relato_familiar'
+                ? 'Aconteceu em'
+                : contato
+                  ? 'Contato em'
+                  : registro.responde_registro_id
+                    ? 'Resposta em'
+                    : 'Data do atendimento'}{' '}
+              <time dateTime={dia}>{diaCivil(dia)}</time>
+            </strong>
+            {registro.tipo === 'evolucao_profissional' && !contato ? (
+              <span>{rotuloExibicao(conteudoEvolucao.area)}</span>
+            ) : null}
             <span>
               Registrado em{' '}
               <time dateTime={registro.criado_em}>{dataLegivel(registro.criado_em)}</time>
@@ -1121,12 +1140,7 @@ function RegistroArtigo({
             {conteudoRelato.acaoTomada ? (
               <Trecho titulo="Ação tomada" texto={conteudoRelato.acaoTomada} />
             ) : null}
-            <CamposCurtos
-              itens={[
-                ['Aconteceu em', diaCivil(conteudoRelato.dataAcontecimento)],
-                ['Categoria', conteudoRelato.categoria],
-              ]}
-            />
+            <CamposCurtos itens={[['Categoria', conteudoRelato.categoria]]} />
           </>
         ) : (
           <>
@@ -1170,8 +1184,6 @@ function RegistroArtigo({
             ) : (
               <CamposCurtos
                 itens={[
-                  ['Área', conteudoEvolucao.area],
-                  ['Data do atendimento', diaCivil(conteudoEvolucao.data)],
                   [
                     'Objetivo relacionado',
                     conteudoEvolucao.objetivoRelacionado
@@ -1313,6 +1325,7 @@ export function TelaDiario({
   areasProntas?: Promise<void>;
 }) {
   const [contatoAberto, abrirContato] = useState(false);
+  const [porOcorrencia, ordenarPorOcorrencia] = useState(false);
   const guardados = ehFamilia ? undefined : retidos;
   const ativaRef = useRef(true);
   const geracaoRef = useRef(0);
@@ -1592,6 +1605,14 @@ export function TelaDiario({
     respostasPorRelato.set(origem, respostas);
     return false;
   });
+  // Cada resposta permanece junto ao relato que a originou.
+  if (porOcorrencia) {
+    principais.sort(
+      (a, b) =>
+        diaDoRegistro(b).localeCompare(diaDoRegistro(a)) ||
+        Date.parse(b.criado_em) - Date.parse(a.criado_em),
+    );
+  }
   const pendentes = ehFamilia
     ? []
     : principais.filter((r) =>
@@ -1720,6 +1741,25 @@ export function TelaDiario({
           <>
             {estadoLeituras === 'pronto' && registros.length === 0 ? (
               <EstadoVazio titulo="Ainda não há registros no diário deste caso." />
+            ) : null}
+            {estadoLeituras === 'pronto' && principais.length > 1 ? (
+              <div className="mb-sistema-3 flex min-w-0 flex-wrap items-center justify-between gap-sistema-2">
+                <h3 className="m-0 font-sans text-item">Histórico do diário</h3>
+                <SelecaoAprimorada
+                  id={`ordem-diario-${pacienteId}`}
+                  rotulo="Ordenar o diário por"
+                  classeEnvelope="mb-0 min-w-0 max-w-full"
+                  value={porOcorrencia ? 'ocorrencia' : 'registro'}
+                  onChange={(evento) =>
+                    ordenarPorOcorrencia(evento.currentTarget.value === 'ocorrencia')
+                  }
+                >
+                  <option value="registro">Registro mais recente</option>
+                  <option value="ocorrencia">
+                    {ehFamilia ? 'Quando aconteceu' : 'Data do atendimento ou relato'}
+                  </option>
+                </SelecaoAprimorada>
+              </div>
             ) : null}
             {estadoLeituras === 'pronto' && registros.length > 0 ? (
               <ul

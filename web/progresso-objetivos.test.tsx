@@ -90,10 +90,20 @@ it('sem nível, a revisão segue pela rota da J9', async () => {
 
 it('a família lê a rota familiar e não vê observação nem autor', async () => {
   const familia = structuredClone(progresso);
+  const primeiro = familia.objetivos[0];
+  if (!primeiro) throw Error('Objetivo de teste ausente');
+  familia.objetivos.push({
+    ...primeiro,
+    publico: false,
+    descricao: 'Objetivo interno',
+  });
   // Defesa em profundidade: mesmo que a resposta trouxesse a observação, a tela não a mostra.
   const api = cliente({ consultarProgressoObjetivos: vi.fn(async () => familia) } as never);
   render(<ProgressoFamilia api={api} pacienteId={paciente} />);
+  expect(screen.getByText(/Consultando o progresso/)).toBeTruthy();
   await screen.findByText('Abaixo do esperado');
+  expect(screen.queryByText('Objetivo interno')).toBeNull();
+  expect(screen.getByText(/Última avaliação publicada/)).toBeTruthy();
   await waitFor(() =>
     expect(api.consultarProgressoObjetivos).toHaveBeenCalledWith(
       paciente,

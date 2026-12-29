@@ -36,6 +36,9 @@ import './estilos/portal-familia.css';
 import { AvisosFamilia, type AcessoAvisosFamilia } from './avisos-familia.js';
 import { SecaoRedeFamilia, type AcessoRedeFamilia } from './rede-familia.js';
 
+import { estadoParaFamilia } from './marcos-familia.js';
+import { rotuloExibicao } from './rotulo-exibicao.js';
+
 type Publicacao = FeedPortalFamilia['itens'][number];
 
 const publicacoes = {
@@ -786,11 +789,13 @@ export function PortalFamilia({
                 <ul className="portal-familia-lista portal-familia-objetivos">
                   {objetivos.map(({ id, descricao, estado, dataRevisao }) => (
                     <li key={id}>
-                      <strong>{descricao}</strong>
-                      <span className="portal-familia-meta">{estado}</span>
+                      <strong>{rotuloExibicao(descricao)}</strong>
+                      <span className="portal-familia-meta">{estadoParaFamilia[estado]}</span>
                       {dataRevisao ? (
                         <span className="portal-familia-meta">
-                          {dataRevisao >= hoje ? 'Próxima revisão em ' : 'Revisão informada para '}
+                          {dataRevisao >= hoje
+                            ? 'Revisão prevista para '
+                            : 'A revisão estava prevista para '}
                           <time dateTime={dataRevisao}>
                             {diaRevisao.format(new Date(dataRevisao))}
                           </time>
@@ -816,7 +821,16 @@ export function PortalFamilia({
               <h2 id="portal-equipe">
                 <Users size={21} aria-hidden="true" /> Equipe de cuidado
               </h2>
-              <p>A equipe ainda não compartilhou informações por aqui.</p>
+              <p>Os nomes de quem acompanha o cuidado ainda não estão disponíveis nesta seção.</p>
+              {diarioLiberado && secoes.includes('falar-com-equipe') ? (
+                <LinkPortal
+                  pacienteId={pacienteId}
+                  secao="falar-com-equipe"
+                  className="portal-familia-link"
+                >
+                  Pedir retorno à equipe <ArrowRight size={16} aria-hidden="true" />
+                </LinkPortal>
+              ) : null}
             </section>
           ) : null}
         </div>

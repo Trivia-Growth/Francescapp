@@ -90,12 +90,14 @@ function LinhaObjetivo({
         <dl className="progresso-medida">
           <div>
             <dt>De onde partimos?</dt>
-            <dd>{objetivo.situacaoInicial}</dd>
+            <dd>{familia ? rotuloExibicao(objetivo.situacaoInicial) : objetivo.situacaoInicial}</dd>
           </div>
           {medida?.resultadoEsperado ? (
             <div>
               <dt>{familia ? 'Aonde queremos chegar' : 'Resultado esperado'}</dt>
-              <dd>{medida.resultadoEsperado}</dd>
+              <dd>
+                {familia ? rotuloExibicao(medida.resultadoEsperado) : medida.resultadoEsperado}
+              </dd>
             </div>
           ) : null}
           {medida?.prazo ? (
@@ -121,7 +123,8 @@ function LinhaObjetivo({
               {rotulosNivelAlcance[ultimo.nivel as NivelAlcance]}
             </span>
             <time dateTime={ultimo.registrado_em}>
-              Última avaliação · {dia.format(new Date(ultimo.registrado_em))}
+              {familia ? 'Última avaliação publicada' : 'Última avaliação'} ·{' '}
+              {dia.format(new Date(ultimo.registrado_em))}
             </time>
             <GraficoAlcance objetivo={objetivo} />
           </>
@@ -194,7 +197,9 @@ export function ProgressoDosObjetivos({
   const titulo = useId();
   if (estado.fase === 'pronto') {
     const visiveis = familia
-      ? estado.dados.objetivos.filter((item) => item.niveis.length || item.medida)
+      ? estado.dados.objetivos.filter(
+          (item) => item.publico !== false && (item.niveis.length || item.medida),
+        )
       : estado.dados.objetivos;
     if (!visiveis.length) return null;
     if (!familia && visiveis.every((objetivo) => objetivo.niveis.length === 0)) {
@@ -224,7 +229,7 @@ export function ProgressoDosObjetivos({
         </header>
         <p className="progresso-legenda">
           {familia
-            ? 'A cada revisão do plano, a equipe avalia como cada objetivo avançou.'
+            ? 'Na revisão, a equipe compara o que observou com a meta combinada. Zero significa que o resultado foi o esperado. Valores negativos indicam um resultado abaixo do esperado e positivos, acima. Abra “Ver evolução” para comparar as avaliações publicadas.'
             : 'Escala de −2 (muito abaixo do esperado) a +2 (muito acima), registrada na revisão do plano.'}
         </p>
         <ul className="progresso-lista">

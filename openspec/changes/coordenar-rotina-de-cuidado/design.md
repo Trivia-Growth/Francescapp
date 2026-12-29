@@ -64,3 +64,7 @@ A montagem conduz ao formulário após a verificação de escrita. A criação d
 ## 29/12 · Uma conta da família, dois caminhos de entrada
 
 O aceite prova a origem da conta pelo identificador do usuário. O endereço que vale é o confirmado hoje no Auth. A impressão do convite usa outra chave e não serve para consultar o endereço de entrada. O resolvedor privado usa a função de comparação do cadastro gerenciado, depois da autorização do caso. Um convite jamais concede acesso automático a outro caso. Permanecem o motivo, a auditoria, a repetição segura e a recusa de duplicidade. Não se copiam contatos, senhas ou registros de acesso.
+
+## 29/12 · Planejar, coordenar e devolver
+
+O plano é um conjunto de objetivos versionados. A validação em lote usa as operações vigentes por item, para preservar aprovação, alçada, auditoria e concorrência. Se houver erro, interrompe com contagem dos itens confirmados e recarrega a situação. A publicação usa uma cópia do conteúdo lido pelo servidor a partir da versão aprovada, sem atribuir uma aprovação fictícia à cópia. Apenas o primeiro compartilhamento preparado gera o aviso inicial. O portal não recupera versões retiradas. Cada versão de tarefa pode apontar para um objetivo do mesmo caso, sob autorização do banco, sem adivinhar vínculos pelo texto. A síntese da entrevista só orienta a equipe, sem copiar conteúdo privado para a família. Datas de atendimento e de registro mantêm finalidades distintas.

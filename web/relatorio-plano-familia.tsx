@@ -7,7 +7,8 @@ import {
 } from './bloqueio-dialogos-sessao.js';
 import { Botao } from './componentes/ui/botao.js';
 import { Dialogo } from './componentes/ui/dialogo.js';
-import { campoInformado, indicadorDoPlano } from './panorama-plano.js';
+import { campoInformado } from './panorama-plano.js';
+import { MarcosFamilia, estadoParaFamilia } from './marcos-familia.js';
 import type { ObjetivoAtual, ServicoPlanoCuidado } from './plano-cuidado.js';
 import { rotuloExibicao } from './rotulo-exibicao.js';
 
@@ -48,36 +49,17 @@ async function carregar({ pacienteId, servico, familia }: Props, sinal: AbortSig
 
 function Meta({ item }: { item: ObjetivoAtual }) {
   const o = item.objetivo;
-  const { indicador, observado } = indicadorDoPlano(o.observacaoProgresso);
-  const medida = (valor: string | undefined) =>
-    valor && observado ? `${valor} ${indicador}` : valor;
-  const linhas = [
-    ['De onde partimos?', medida(campoInformado(o.situacaoInicial))],
-    ['Última medida informada', medida(observado)],
-    ['Qual é a meta?', medida(o.medida?.resultadoEsperado)],
-    ['Como observar o progresso?', campoInformado(indicador)],
-    ['Quem acompanha?', campoInformado(o.responsavel)],
-    ['Até quando?', o.medida?.prazo && data(o.medida.prazo)],
-    ['Quando vamos revisar?', data(o.dataRevisao)],
-  ];
+  const responsavel = campoInformado(o.responsavel);
   return (
-    <article className="grid min-w-0 gap-sistema-3 rounded-cartao border border-sistema-divisor bg-sistema-fundo/60 p-sistema-4 wrap-anywhere">
+    <article className="meta-familia grid min-w-0 gap-sistema-3 rounded-cartao border border-sistema-divisor bg-sistema-fundo/60 p-sistema-4 wrap-anywhere">
       <div className="flex flex-wrap items-baseline justify-between gap-sistema-2">
         <h3 className="m-0 text-item">{rotuloExibicao(o.descricao)}</h3>
         <span className="text-meta text-sistema-acao">
-          {o.estado} · versão {item.versao}
+          {estadoParaFamilia[o.estado]} · versão {item.versao}
         </span>
       </div>
-      <dl className="m-0 grid min-w-0 gap-sistema-3 sm:grid-cols-2">
-        {linhas.map(([titulo, valor]) =>
-          valor ? (
-            <div key={titulo} className="min-w-0">
-              <dt className="text-meta text-sistema-texto-secundario">{titulo}</dt>
-              <dd className="m-0 whitespace-pre-wrap text-corpo">{rotuloExibicao(valor)}</dd>
-            </div>
-          ) : null,
-        )}
-      </dl>
+      <MarcosFamilia objetivo={o} />
+      {responsavel ? <p className="m-0 text-corpo">Quem acompanha · {responsavel}</p> : null}
     </article>
   );
 }
@@ -198,7 +180,7 @@ export function RelatorioPlanoFamilia(props: Props) {
                     <p className="m-0 text-meta">
                       {metas.length === 1 ? '1 objetivo' : `${metas.length} objetivos`}
                       {proxima
-                        ? ` · Próxima revisão prevista para ${data(proxima.objetivo.dataRevisao)}`
+                        ? ` · Revisão prevista para ${data(proxima.objetivo.dataRevisao)}`
                         : ''}
                     </p>
                   </div>

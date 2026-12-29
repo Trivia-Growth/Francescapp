@@ -307,6 +307,51 @@ describe('executarPlano', () => {
     expect(r.passos[1]?.detalhe).toMatch(/aceitou o convite ou confirmou o cadastro/);
   });
 
+  it('continua o lote se a família já tinha acesso confirmado ao primeiro caso', async () => {
+    const vincularFamilia = vi
+      .fn()
+      .mockRejectedValueOnce(new FalhaApi('conflito', 409))
+      .mockResolvedValueOnce(undefined);
+    const resultado = await executarPlano(
+      {
+        tipo: 'familia_existente',
+        rotulo: 'Família fictícia',
+        email: 'conta@example.test',
+        casos: [CASO_A, CASO_B],
+        motivo: 'Assistência',
+      },
+      portas({ vincularFamilia }),
+    );
+    expect(resultado.passos.map((passo) => passo.situacao)).toEqual(['ja_tinha_acesso', 'feito']);
+    expect(vincularFamilia).toHaveBeenCalledTimes(2);
+    expect(vincularFamilia).toHaveBeenLastCalledWith(
+      expect.objectContaining({ paciente_id: CASO_B.id }),
+    );
+  });
+
+  it.each([
+    [new FalhaApi('conflito_idempotencia', 409), 'recusado'],
+    [new FalhaApi('conflito', 503), 'incerto'],
+    [new FalhaApi('resultado_incerto', 503), 'incerto'],
+  ] as const)(
+    'interrompe os demais casos nas outras falhas de vínculo familiar (%s)',
+    async (erro, situacao) => {
+      const vincularFamilia = vi.fn().mockRejectedValue(erro);
+      const resultado = await executarPlano(
+        {
+          tipo: 'familia_existente',
+          rotulo: 'Família fictícia',
+          email: 'conta@example.test',
+          casos: [CASO_A, CASO_B],
+          motivo: 'Assistência',
+        },
+        portas({ vincularFamilia }),
+      );
+      expect(resultado.passos.map((passo) => passo.situacao)).toEqual([situacao, 'nao_feito']);
+      expect(vincularFamilia).toHaveBeenCalledTimes(1);
+    },
+  );
+
   it('sessão perdida sobe para a casca tratar (não vira situação de passo)', async () => {
     const criarConta = vi.fn(async () => {
       throw new FalhaApi('nao_autenticado', 401);

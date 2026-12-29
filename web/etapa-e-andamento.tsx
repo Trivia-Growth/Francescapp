@@ -619,14 +619,16 @@ export function EtapaEAndamento({
                   <p className="m-0">
                     {progresso.concluidos} de {progresso.total} objetivos vigentes atingidos
                   </p>
-                  <progress
-                    className="w-full"
-                    aria-label="Objetivos vigentes atingidos"
-                    value={progresso.concluidos}
-                    max={progresso.total}
-                  />
+                  {progresso.concluidos > 0 ? (
+                    <progress
+                      className="w-full"
+                      aria-label="Objetivos vigentes atingidos"
+                      value={progresso.concluidos}
+                      max={progresso.total}
+                    />
+                  ) : null}
                   <p className="m-0 text-meta text-sistema-texto-secundario">
-                    A barra conta metas atingidas. Consulte os avanços parciais no Plano de cuidado.
+                    Confira as medidas de cada objetivo no Plano de cuidado.
                   </p>
                 </>
               ) : (

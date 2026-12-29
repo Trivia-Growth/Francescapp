@@ -82,3 +82,26 @@ it('abre uma tarefa editável no objetivo, cancela sem criar e permite nova tent
   await screen.findByText('Objetivo do plano · Ler em dupla');
   expect(compor.mock.calls[0]?.[1]).not.toBe(compor.mock.calls[1]?.[1]);
 });
+
+it('traduz somente a assinatura binária reconhecida e preserva valores clínicos livres', async () => {
+  const assinatura = meta('[TESTE] Combinar o plano', true);
+  assinatura.objetivo.situacaoInicial = '0';
+  assinatura.objetivo.observacaoProgresso = 'Plano assinado (0 ou 1) · Valor atual informado: 1';
+  assinatura.objetivo.medida = { resultadoEsperado: '1' };
+  const leitura = meta('Ler em casa', true);
+  leitura.objetivo.situacaoInicial = '0';
+  leitura.objetivo.observacaoProgresso = 'Dias com leitura · Valor atual na fonte: 1';
+  leitura.objetivo.medida = { resultadoEsperado: '1 vez ao dia' };
+  const consultarObjetivos = vi
+    .fn()
+    .mockResolvedValue({ itens: [assinatura, leitura], proximo_cursor: null });
+  render(<RelatorioPlanoFamilia {...opcoes} familia servico={{ consultarObjetivos }} />);
+  fireEvent.click(screen.getByText('Relatório do plano'));
+  await screen.findByText('Combinar o plano');
+  expect(screen.getByText('Aguardando assinatura')).toBeTruthy();
+  expect(screen.getAllByText('Assinado')).toHaveLength(2);
+  expect(screen.getByText('0')).toBeTruthy();
+  expect(screen.getByText('1')).toBeTruthy();
+  expect(screen.getByText('1 vez ao dia')).toBeTruthy();
+  expect(assinatura.objetivo.descricao).toBe('[TESTE] Combinar o plano');
+});

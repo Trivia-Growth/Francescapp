@@ -292,3 +292,29 @@ it('página de "Carregar mais" que chega depois da troca de filtro não é anexa
   expect(raiz.textContent).not.toContain('Página antiga');
   expect(botao(raiz, 'Carregar mais').hidden).toBe(true);
 });
+
+it('ordena os itens carregados pela ocorrência, mantendo lançamentos sem data no fim', async () => {
+  const consultar = vi.fn().mockResolvedValue({
+    paciente_id: pacienteId,
+    papel: 'colaborador',
+    itens: [
+      item({ fonte: 'tarefa', aconteceu_em: null }),
+      item({ aconteceu_em: '2026-11-01' }),
+      item({ aconteceu_em: '2026-11-09', subtipo: 'evolucao_profissional', area: 'Rotina' }),
+    ],
+    proximo_cursor: { registrado_em: '2026-11-11T12:00:00Z', id: crypto.randomUUID() },
+  });
+  const { raiz } = montar(consultar);
+  await vi.waitFor(() => expect(linhas(raiz)).toHaveLength(3));
+  expect(linhas(raiz)[0]?.textContent).toContain('Tarefa');
+  fireEvent.change(campo(raiz, 'Ordenar a linha do tempo por'), {
+    target: { value: 'ocorrencia' },
+  });
+  expect(linhas(raiz)[0]?.textContent).toContain('Atendimento em 09/11/2026');
+  expect(linhas(raiz)[0]?.textContent).toContain('Registrado em 20/11/2026');
+  expect(linhas(raiz)[2]?.textContent).toContain('Tarefa');
+  expect(raiz.textContent).toContain('registros carregados');
+  fireEvent.change(campo(raiz, 'Ordenar a linha do tempo por'), { target: { value: 'registro' } });
+  expect(linhas(raiz)[0]?.textContent).toContain('Tarefa');
+  expect(consultar).toHaveBeenCalledTimes(1);
+});

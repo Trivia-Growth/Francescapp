@@ -301,37 +301,6 @@
     grid-template-columns: minmax(0, 55fr) minmax(0, 45fr);
   }
 
-  /* A primeira dupla compartilha a linha. O plano acompanha a pilha ao lado
-     sem alongar os cartões da rede e dos documentos até a altura dos objetivos. */
-  @supports (grid-template-rows: subgrid) {
-    .visao-caso-conteudo[data-duas-colunas="true"]:has(
-        [data-bloco="historico"] + [data-bloco="objetivos"]
-      ) {
-      grid-template-rows: auto 1fr;
-
-      &:has(> .visao-caso-coluna:last-child > :nth-child(3)) {
-        grid-template-rows: auto auto 1fr;
-      }
-
-      &:has(> .visao-caso-coluna:last-child > :nth-child(4)) {
-        grid-template-rows: auto auto auto 1fr;
-      }
-
-      > .visao-caso-coluna {
-        grid-row: 1 / -1;
-        grid-template-rows: subgrid;
-      }
-
-      > .visao-caso-coluna > .visao-caso-regiao:not(:first-child) {
-        align-self: start;
-      }
-
-      > .visao-caso-coluna > [data-bloco="objetivos"] {
-        grid-row: 2 / -1;
-      }
-    }
-  }
-
   .visao-caso-lista > .visao-caso-objetivo {
     padding-block: var(--espaco-3);
     gap: var(--espaco-1);
@@ -392,58 +361,98 @@
 }
 
 .visao-caso-agora {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--espaco-3) var(--espaco-5);
-  padding: var(--espaco-3) var(--espaco-4);
-  border: 1px solid var(--color-sistema-divisor);
-  border-inline-start: 3px solid
-    color-mix(in srgb, var(--color-francescato-ouro) 70%, var(--color-sistema-superficie));
-  border-radius: var(--radius-card);
-  background: var(--color-sistema-superficie);
+  display: grid;
+  gap: var(--espaco-4);
+  min-width: 0;
 }
 .visao-caso-agora > .visao-caso-regiao {
-  flex: 1 1 25rem;
-  padding: 0;
-  border: 0;
-  gap: var(--espaco-1);
-}
-.visao-caso-agora .visao-caso-lista > li {
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--espaco-1) var(--espaco-3);
-}
-.visao-caso-agora .visao-caso-lista strong {
-  flex: 1 1 100%;
+  padding: var(--espaco-3) var(--espaco-4);
+  border: 1px solid var(--color-sistema-divisor);
+  border-radius: var(--radius-card);
+  background: var(--color-sistema-superficie);
 }
 .visao-caso-agora .visao-caso-regiao > div {
   row-gap: var(--espaco-1);
 }
-.visao-caso-ferramentas {
-  flex: 1 1 22rem;
-  display: grid;
-  align-content: center;
-  min-width: 0;
-  gap: var(--espaco-1);
+.visao-caso-agora .visao-caso-lista > li:first-child {
+  padding-block-start: 0;
 }
+.visao-caso-agora .visao-caso-lista > li:last-child {
+  padding-block-end: 0;
+}
+.visao-caso-agora [data-bloco="tarefas"] .visao-caso-lista > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--espaco-1) var(--espaco-3);
+}
+.visao-caso-agora [data-bloco="tarefas"] :is(strong, .col-span-full) {
+  flex: 1 1 100%;
+}
+.visao-caso-agora [data-prioridade="alta"] {
+  color: var(--color-sistema-acao);
+  font-weight: 600;
+}
+.visao-caso-ferramentas,
 .visao-caso-atalhos {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--espaco-1);
+  gap: var(--espaco-1) var(--espaco-2);
+  min-width: 0;
 }
-.visao-caso-atalhos > button {
+.visao-caso-ferramentas {
+  grid-column: 1 / -1;
+  justify-content: space-between;
+}
+.visao-caso-atalhos > :is(button, a) {
   padding-inline: var(--espaco-2);
   white-space: normal;
   font-size: .875rem;
+}
+.visao-caso-atalhos > button:not(.visao-caso-evolucao) {
   border: 1px solid var(--color-sistema-divisor);
   font-weight: 500;
-  background: transparent;
+  background: var(--color-sistema-superficie);
+  color: var(--color-sistema-acao);
 }
-.visao-caso-atalhos > button:hover {
+.visao-caso-atalhos > button:not(.visao-caso-evolucao):hover {
   background: var(--color-sistema-hoje);
 }
-.visao-caso-recente:empty {
-  display: none;
+.visao-medidas {
+  display: grid;
+  gap: var(--espaco-1);
+  min-width: 0;
+}
+.visao-medidas strong {
+  color: var(--color-sistema-acao);
+}
+.visao-valores {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  border-radius: var(--radius-card);
+  background: color-mix(in srgb, var(--color-sistema-hoje) 45%, transparent);
+}
+.visao-valores > div {
+  min-width: 0;
+  padding: var(--espaco-1) var(--espaco-2);
+}
+.visao-valores > div:nth-child(2) {
+  background: var(--color-sistema-hoje);
+  color: var(--color-sistema-acao);
+}
+.visao-valores dt {
+  font-size: .8125rem;
+  color: var(--color-sistema-texto-secundario);
+}
+.visao-valores dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+@container (min-width: 48rem) {
+  .visao-caso-agora:has([data-bloco="objetivos"]):has([data-bloco="tarefas"]) {
+    grid-template-columns: minmax(0, 55fr) minmax(0, 45fr);
+  }
 }

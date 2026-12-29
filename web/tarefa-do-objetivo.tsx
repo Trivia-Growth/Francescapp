@@ -21,6 +21,7 @@ export function TarefaDoObjetivo({
     confirmar: () => void,
     cancelar: () => void,
     titulo?: string,
+    objetivoId?: string,
   ) => Promise<ReactElement>;
   aoAlterar: (aberta: boolean) => void;
   bloqueado: boolean;
@@ -76,6 +77,7 @@ export function TarefaDoObjetivo({
         () => concluir('Tarefa criada. Confira o responsável e acompanhe o andamento em Tarefas.'),
         () => concluir(''),
         'Tarefa do plano',
+        registro.objetivo_id,
       );
       if (tentativa.current === id) {
         exibir(formulario);

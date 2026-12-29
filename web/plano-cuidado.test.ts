@@ -1219,3 +1219,125 @@ it.each(['resumo', 'modelo', 'pendência'])(
     }
   },
 );
+
+it.each(['reserva-da-tela', 'outra-reserva'])(
+  'na criação guiada reconhece automaticamente só o próprio recibo confirmado (%s)',
+  async (reserva) => {
+    const livre = { epoca: 1, reserva: null, resultado_pendente: null };
+    const ciclo = {
+      consultar: vi
+        .fn()
+        .mockResolvedValue(livre)
+        .mockResolvedValueOnce(livre)
+        .mockResolvedValueOnce(livre)
+        .mockResolvedValueOnce({
+          ...livre,
+          resultado_pendente: {
+            recibo_id: 'recibo',
+            reserva_id: reserva,
+            paciente_id: 'paciente',
+            objetivo_id: 'objetivo',
+            resultado: 'confirmada',
+          },
+        }),
+      encerrar: vi.fn().mockResolvedValue('vazia'),
+      reconhecer: vi.fn().mockResolvedValue(undefined),
+      liberar: vi.fn(),
+      criar: vi.fn(async (_paciente, _dados, _acesso, reservar) => reservar('reserva-da-tela')),
+    };
+    const tela = render(
+      createElement(TelaPlanoCuidado, {
+        pacienteId: 'paciente',
+        publicacaoGuiada: true,
+        abrirCriacao: true,
+        necessidadeInicial: 'Apoiar a leitura',
+        servico: {
+          ciclo,
+          consultarObjetivos: vi.fn().mockResolvedValue({ itens: [], proximo_cursor: null }),
+          consultarHistorico: vi.fn(),
+          revisarObjetivo: vi.fn(),
+        },
+        acessoPerdido: vi.fn(),
+        alteracaoPendente: vi.fn(),
+        ehFamilia: false,
+        nomeDoUsuario: () => undefined,
+      }),
+    );
+    try {
+      await vi.waitFor(() =>
+        expect(tela.container.querySelector('form.editor-objetivo')).toBeTruthy(),
+      );
+      const form = tela.container.querySelector<HTMLFormElement>('form.editor-objetivo');
+      if (!form) throw new Error('Formulário ausente');
+      expect(form.querySelector('[name="visibilidade"]')).toBeNull();
+      expect(form.querySelector<HTMLTextAreaElement>('[name="descricao"]')?.value).toBe(
+        'Apoiar a leitura',
+      );
+      expect(ciclo.criar).not.toHaveBeenCalled();
+      for (const [nome, valor] of Object.entries(objetivo)) {
+        const campo = form.elements.namedItem(nome);
+        if (campo instanceof HTMLTextAreaElement || campo instanceof HTMLInputElement)
+          campo.value = valor;
+      }
+      form.requestSubmit();
+      await vi.waitFor(() =>
+        expect(tela.container.textContent).toContain('Versão salva para a equipe'),
+      );
+      expect(ciclo.criar).toHaveBeenCalledWith(
+        'paciente',
+        objetivo,
+        'interna',
+        expect.any(Function),
+      );
+      const proprio = reserva === 'reserva-da-tela';
+      expect(ciclo.reconhecer).toHaveBeenCalledTimes(proprio ? 1 : 0);
+      expect(ciclo.liberar).toHaveBeenCalledTimes(proprio ? 2 : 1);
+    } finally {
+      tela.unmount();
+    }
+  },
+);
+
+it('revisa em rascunho mesmo quando a versão anterior já aparece no Portal', async () => {
+  const revisarObjetivo = vi.fn().mockResolvedValue(undefined);
+  const registro = {
+    ...atual,
+    visibilidade: 'publica' as const,
+    objetivo: { ...objetivo, descricao: '[TESTE] Ler em casa' },
+  };
+  const tela = render(
+    createElement(TelaPlanoCuidado, {
+      pacienteId: 'paciente',
+      publicacaoGuiada: true,
+      servico: {
+        ciclo: {} as ServicoPlanoCuidado['ciclo'],
+        consultarObjetivos: vi.fn().mockResolvedValue({ itens: [registro], proximo_cursor: null }),
+        consultarHistorico: vi.fn(),
+        revisarObjetivo,
+      },
+      acessoPerdido: vi.fn(),
+      alteracaoPendente: vi.fn(),
+      ehFamilia: false,
+      nomeDoUsuario: () => undefined,
+    }),
+  );
+  try {
+    await vi.waitFor(() => expect(tela.container.textContent).toContain('Ler em casa'));
+    tela.getByText('Revisar objetivo').click();
+    expect(tela.container.textContent).toContain('sai do Portal');
+    const form = tela.container.querySelector<HTMLFormElement>('form.editor-objetivo');
+    const motivo = form?.elements.namedItem('motivo');
+    if (!form || !(motivo instanceof HTMLTextAreaElement)) throw new Error('Edição ausente');
+    motivo.value = 'Conferir a nova situação';
+    form.requestSubmit();
+    await vi.waitFor(() =>
+      expect(revisarObjetivo).toHaveBeenCalledWith('paciente', 'objetivo', 1, {
+        objetivo: registro.objetivo,
+        motivo: motivo.value,
+        visibilidade: 'interna',
+      }),
+    );
+  } finally {
+    tela.unmount();
+  }
+});

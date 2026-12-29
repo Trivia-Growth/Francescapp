@@ -1,3 +1,4 @@
+import { PessoasCaso, type NavegacaoPessoas } from './pessoas-caso.js';
 import { rotuloExibicao } from './rotulo-exibicao.js';
 /* Equipe com acesso ao caso: concessão, lista de vínculos e revogação (VIS-018).
  *
@@ -80,7 +81,9 @@ function ListaVinculos({
   vitrine,
   aoSelecionar,
   destacarVinculo,
+  coordenadorId,
 }: {
+  coordenadorId?: string | undefined;
   destacarVinculo?: string | undefined;
   vitrine: ReturnType<typeof criarVitrine>;
   aoSelecionar: (vinculo: VinculoExibido, nome: string) => void;
@@ -90,6 +93,10 @@ function ListaVinculos({
 
   const nomeDe = (vinculo: VinculoExibido) =>
     estado.nomes.get(vinculo.usuarioId.toLowerCase()) ?? NOME_INDISPONIVEL;
+  const coordena = (vinculo: VinculoExibido) =>
+    !vinculo.revogado &&
+    (estado.fixos.has(vinculo.usuarioId.toLowerCase()) ||
+      coordenadorId?.toLowerCase() === vinculo.usuarioId.toLowerCase());
   const colunas: ReadonlyArray<Coluna<VinculoExibido>> = [
     // Sem truncamento: numa ação de revogação, quem decide precisa ler o identificador
     // inteiro, não um prefixo cortado por reticência.
@@ -116,9 +123,14 @@ function ListaVinculos({
     {
       titulo: 'Situação do vínculo',
       celula: (vinculo) => (
-        <MarcaEstado tom={vinculo.revogado ? 'contorno' : 'padrao'}>
-          {vinculo.revogado ? 'Revogado' : 'Ativo'}
-        </MarcaEstado>
+        <span className="flex flex-wrap items-center gap-sistema-1">
+          <MarcaEstado tom={vinculo.revogado ? 'contorno' : 'padrao'}>
+            {vinculo.revogado ? 'Revogado' : 'Ativo'}
+          </MarcaEstado>
+          {coordena(vinculo) ? (
+            <strong className="text-meta text-sistema-acao">Coordena o caso</strong>
+          ) : null}
+        </span>
       ),
     },
     { titulo: 'Versão', celula: (vinculo) => valor(vinculo.versao), secundaria: true },
@@ -148,15 +160,24 @@ function ListaVinculos({
       },
     },
   ];
+  const ativos = estado.itens.filter((item) => !item.revogado);
   return (
-    <Lista
-      moldura={false}
-      itens={estado.itens}
-      colunas={colunas}
-      chave={(vinculo) => vinculo.id}
-      rotulo="Profissionais com acesso ao caso"
-      carregando={estado.consultando}
-    />
+    <>
+      {!estado.consultando && estado.itens.length ? (
+        <p className="m-0 text-meta text-sistema-texto-secundario">
+          {ativos.length === 1 ? '1 vínculo ativo' : `${ativos.length} vínculos ativos`} na lista
+          exibida.
+        </p>
+      ) : null}
+      <Lista
+        moldura={false}
+        itens={estado.itens}
+        colunas={colunas}
+        chave={(vinculo) => vinculo.id}
+        rotulo="Profissionais com acesso ao caso"
+        carregando={estado.consultando}
+      />
+    </>
   );
 }
 
@@ -284,7 +305,9 @@ export function TelaSelecaoProfissional({
   alteracaoPendente,
   catalogo,
   derivarId,
+  navegacao,
 }: {
+  navegacao?: NavegacaoPessoas;
   pacienteId: string;
   destacarVinculo?: string | undefined;
   api: ClienteFFCM;
@@ -795,11 +818,12 @@ export function TelaSelecaoProfissional({
 
   return (
     <div ref={envolucroRef} className="equipe-acessos-caso">
+      {navegacao ? <PessoasCaso pacienteId={pacienteId} navegacao={navegacao} /> : null}
       <section className="equipe-vinculos-caso">
         <h3 className="m-0 font-sans text-secao">Vínculos profissionais</h3>
         <p className="m-0 max-w-texto text-controle text-sistema-texto-secundario">
-          O vínculo permite abrir a ficha e registrar o cuidado. Defina as responsabilidades por
-          objetivo no Plano de cuidado.
+          O vínculo permite abrir a ficha e registrar o cuidado. A equipe define o responsável por
+          cada objetivo no Plano de cuidado.
         </p>
         {/* biome-ignore lint/a11y/useSemanticElements: `role="status"` em `<p>` é o que a tela já tinha. */}
         <p className={classeStatus} role="status">
@@ -808,6 +832,7 @@ export function TelaSelecaoProfissional({
         <div className="equipe-lista-caso">
           <ListaVinculos
             vitrine={p.vitrine}
+            coordenadorId={navegacao?.coordenadorId}
             aoSelecionar={p.selecionarParaRevogacao}
             destacarVinculo={destacarVinculo}
           />
@@ -834,6 +859,9 @@ export function TelaSelecaoProfissional({
       </section>
       <section className="equipe-conceder-caso">
         <h3 className="m-0 font-sans text-corpo font-semibold">Novo acesso</h3>
+        <p className="m-0 text-controle text-sistema-texto-secundario">
+          Escolha um profissional da equipe, informe o motivo e confirme o vínculo com este caso.
+        </p>
         {/* biome-ignore lint/a11y/useSemanticElements: idem. */}
         <p className={classeStatus} role="status" aria-live="polite">
           {e.status}

@@ -240,3 +240,22 @@ A equipe SHALL conseguir montar objetivos e iniciar tarefas sem perder a ediçã
 - **WHEN** a Administradora ou o CM responsável informa o e-mail atual confirmado de uma conta Família ativa e única, gerenciada ou com aceite comprovado de convite
 - **THEN** a concessão justificada vale somente para o caso escolhido e informa se a conta já o acompanha
 - **AND** um endereço antigo, convite pendente, perfil de equipe, bloqueio ou ambiguidade não concede acesso nem revela os dados da pessoa
+
+#### Scenario: Revisar e publicar metas em conjunto
+- **WHEN** a equipe registra ou altera uma meta
+- **THEN** ela fica interna e a publicação exige aprovação da versão vigente, alçada e confirmação explícita de quem publica
+- **AND** o primeiro aviso não se repete a cada meta, e uma interrupção identifica o que foi confirmado
+
+#### Scenario: Acompanhar uma meta do início à devolutiva
+- **WHEN** a coordenação abre a visão de um caso e seu plano
+- **THEN** distingue avanços parciais de objetivos atingidos, atendimento de lançamento, responsáveis e ações em aberto
+- **AND** pode usar a síntese da entrevista, vincular uma tarefa ao objetivo do mesmo caso e conferir o que a família pode ler sem enviar mensagens
+
+#### Scenario: Abrir o portal e reconhecer os próximos passos
+- **WHEN** uma família abre um caso vinculado
+- **THEN** vê somente o conteúdo compartilhado, medidas legíveis e estado de execução sem prefixos técnicos ou escala sem explicação
+
+#### Scenario: Conferir as alterações de uma tarefa
+- **WHEN** uma pessoa da equipe com acesso ao caso abre o histórico da tarefa
+- **THEN** consulta sob demanda até 20 versões da mesma tarefa, da mais recente para a mais antiga
+- **AND** a operação exige sessão válida, registra a consulta e recusa família, financeiro, outro caso e combinação com exportação

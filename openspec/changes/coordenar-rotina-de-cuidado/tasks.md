@@ -45,3 +45,10 @@
 - [x] 43. Unificar a navegação de pessoas, equipe e delegações e reduzir esperas visíveis preservando a verificação de acesso.
 - [x] 44. Oferecer resumo semanal revisável para WhatsApp com orientação ao Portal e validar as jornadas juntas.
 - [x] 45. Reconhecer pelo e-mail confirmado a conta Família ativa que já aceitou convite, preservar as regras de vínculo e validar o caminho do caso e da central de acessos.
+- [x] 46. Tornar a montagem e revisão do plano guiadas e publicar uma seleção de objetivos aprovados, inclusive após o primeiro compartilhamento.
+- [x] 47. Mostrar na Visão do caso os avanços, pendências e os acontecimentos recentes com datas distintas.
+- [x] 48. Apresentar à família os objetivos e medidas em linguagem comum e sem marcadores de teste.
+- [x] 49. Ligar tarefa ao objetivo do mesmo caso, acompanhar execução, notas e responsáveis.
+- [x] 50. Facilitar o uso da Anamnese no plano e o preenchimento em sequência.
+- [x] 51. Integrar consulta de pessoas, vínculos e papéis, clarificar duplicidade e o histórico do Diário.
+- [ ] 52. Conferir o conjunto em telas largas e estreitas, validar acesso e publicar em lote.

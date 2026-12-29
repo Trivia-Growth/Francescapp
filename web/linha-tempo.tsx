@@ -113,6 +113,7 @@ export function TelaLinhaTempo({
   const [carregandoMais, definirCarregandoMais] = useState(false);
   const [maisDisponivel, definirMaisDisponivel] = useState(false);
   const [falhou, definirFalhou] = useState(false);
+  const [porOcorrencia, ordenarPorOcorrencia] = useState(false);
 
   /* Fonte da verdade dos itens acumulados, para `carregar(true)` anexar sem depender do
      estado de um render que ainda não aconteceu — o mesmo papel do `acumulado` da versão
@@ -241,6 +242,10 @@ export function TelaLinhaTempo({
     [itens],
   );
 
+  // O cursor continua sendo o de lançamento. Reordene só a lista já autorizada.
+  const exibidos = porOcorrencia
+    ? [...itens].sort((a, b) => (b.aconteceu_em ?? '').localeCompare(a.aconteceu_em ?? ''))
+    : itens;
   return (
     <section
       className="grid min-w-0 gap-sistema-4"
@@ -298,19 +303,55 @@ export function TelaLinhaTempo({
         />
       </div>
 
+      {itens.length > 1 ? (
+        <div className="flex min-w-0 flex-wrap items-center gap-sistema-3">
+          <SelecaoAprimorada
+            id={`ordem-linha-tempo-${pacienteId}`}
+            rotulo="Ordenar a linha do tempo por"
+            classeEnvelope="mb-0 min-w-0 max-w-full"
+            value={porOcorrencia ? 'ocorrencia' : 'registro'}
+            onChange={(evento) => ordenarPorOcorrencia(evento.currentTarget.value === 'ocorrencia')}
+          >
+            <option value="registro">Registro mais recente</option>
+            <option value="ocorrencia">Acontecimento mais recente</option>
+          </SelecaoAprimorada>
+          {porOcorrencia ? (
+            <p className="m-0 max-w-texto text-meta text-sistema-texto-secundario">
+              {maisDisponivel ? 'A ordem considera os registros carregados. ' : ''}
+              Registros sem data de acontecimento ficam no fim.
+            </p>
+          ) : null}
+        </div>
+      ) : null}
       <Esqueleto ocupado={ocupado}>
         {itens.length > 0 ? (
           <ol
             aria-label="Registros na linha do tempo"
             className="ficha-secao-regiao ficha-secao-historico"
           >
-            {itens.map((item) => {
+            {exibidos.map((item) => {
               const registrado = dataDeInstante(item.registrado_em);
               return (
                 <li key={item.id}>
-                  <time dateTime={item.registrado_em} className="text-meta">
-                    {registrado ? `Registrado em ${registrado}` : 'Data de registro indisponível'}
-                  </time>
+                  <div className="grid min-w-0 gap-sistema-1 text-meta">
+                    {item.aconteceu_em ? (
+                      <time
+                        dateTime={item.aconteceu_em}
+                        className="font-semibold text-sistema-acao"
+                      >
+                        {item.fonte === 'diario' &&
+                        item.subtipo === 'evolucao_profissional' &&
+                        item.area !== areaContatoCoordenacao &&
+                        !item.detalhe.responde_registro_id
+                          ? 'Atendimento em'
+                          : 'Aconteceu em'}{' '}
+                        {dataCivil(item.aconteceu_em)}
+                      </time>
+                    ) : null}
+                    <time dateTime={item.registrado_em} className="text-sistema-texto-secundario">
+                      {registrado ? `Registrado em ${registrado}` : 'Data de registro indisponível'}
+                    </time>
+                  </div>
                   <div className="grid min-w-0 gap-sistema-2">
                     <div className="flex min-w-0 flex-wrap items-center gap-sistema-2">
                       <span className="text-item">
@@ -320,11 +361,6 @@ export function TelaLinhaTempo({
                       </span>
                       <MarcaEstado tom="contorno">{ROTULOS_EVENTO[item.tipo_evento]}</MarcaEstado>
                     </div>
-                    {item.aconteceu_em ? (
-                      <p className="m-0 text-corpo text-sistema-texto">
-                        {`Aconteceu em ${dataCivil(item.aconteceu_em)}`}
-                      </p>
-                    ) : null}
                     {item.area ? (
                       <p className="m-0 max-w-texto wrap-anywhere text-meta text-sistema-texto-secundario">
                         Área: {item.area}

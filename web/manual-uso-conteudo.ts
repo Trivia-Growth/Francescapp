@@ -408,6 +408,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
       },
       {
         id: 'visao',
+        palavrasChave: ['360', 'visão 360', 'progresso do plano', 'próximos passos'],
         titulo: 'Ler a Visão do caso',
         perfis: ['administracao', 'cm', 'profissional'],
         resumo:
@@ -417,10 +418,11 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         caminho: 'Casos › selecione a pessoa › Visão do caso.',
         passos: [
           'Confirme a pessoa no cabeçalho e observe a situação, o responsável, as pendências e a próxima revisão, quando exibidos.',
-          'Em Próximos passos, confira o prazo mais próximo e use Ver tarefas para a lista completa. Abra Contatos para consultar os canais registrados na rede.',
+          'Em Progresso do plano, compare os valores de Inicial, Atual e Meta. Confira quem acompanha e a data prevista de revisão. Quando faltarem medidas, consulte o registro de origem. Use Ver plano completo para consultar os demais objetivos ou Novo objetivo para preparar uma meta, se o botão estiver disponível.',
+          'Em Próximos passos, confira o prazo, a prioridade e quem recebeu a tarefa. Use Ver tarefas para abrir a lista completa. Em História do cuidado, consulte o motivo e o foco atual. Abra Contatos para conferir os canais registrados na rede.',
           'Para consultar um plano individualizado, abra Relatórios e escolha PTI · Terapêutico ou PFI · Funcional, quando disponível. Confira a classificação, o responsável, a intervenção, a frequência e a aprovação de cada versão. A prévia interna indica quantos objetivos ainda estão sem classificação.',
           'Para uma reunião, abra Relatórios e escolha Reunião e pendências ou Evolução dos objetivos. Em Evolução dos objetivos, compare as revisões com data passada, de hoje e futuras. Confira o histórico no Plano antes de concluir que uma revisão está pendente. A prévia identifica as fontes e pode ser fechada sem gravar. Para imprimir a síntese é preciso autorizar a exportação do caso completo, com destinatário e propósito. O histórico é preservado mesmo se a impressão for cancelada.',
-          'Em História do cuidado, confira o que motivou o acompanhamento, os objetivos e os pontos de atenção disponíveis para o seu acesso. Use Ver em Anamnese, quando aparecer, para consultar o registro completo.',
+          'Para entender o contexto, consulte os blocos de histórico, rede e documentos, conforme seu acesso. Use Ver histórico completo, Ver rede completa ou Ver documentos para abrir os registros de origem. Em História do cuidado, use Ver em Anamnese para consultar a entrevista completa.',
           'Para combinar um horário, abra Mensagem para WhatsApp, se disponível. Escolha Família ou Profissional e o motivo. Revise a prévia sem incluir nomes ou informações de saúde. Use Copiar mensagem e confira a conversa antes de colar. Para o Resumo da semana, substitua os três trechos entre colchetes pela atividade, pelo avanço e pelo próximo passo. Ao fechar, as edições são descartadas.',
           'Quando disponível, a ação Continuar cadastro é exclusiva do CM titular e retoma o próximo passo obrigatório pendente. Para conferir acontecimentos recentes, use Diário ou Linha do tempo.',
         ],
@@ -428,7 +430,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
           'Salve os dados nas seções de origem. O conteúdo visível depende do papel, do vínculo e da disponibilidade de cada seção.',
         ],
         conferir: [
-          'Confira a origem indicada para o foco: Síntese e prioridades na Anamnese ou um objetivo em andamento no Plano de cuidado. Use Pendências e próxima revisão para acompanhar os próximos passos.',
+          'Confira a origem indicada para o foco: Síntese e prioridades na Anamnese ou um objetivo em andamento no Plano de cuidado. Consulte as pendências e a próxima revisão antes de combinar uma ação com a equipe.',
         ],
         duvidas: [
           {
@@ -507,6 +509,9 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         id: 'anamnese',
         palavrasChave: [
           'entrevista',
+          'fonte e data',
+          'resumo da entrevista',
+          'necessidades prioritárias',
           'matriz de autonomia',
           'observação adicional',
           'escolha única',
@@ -521,10 +526,12 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         caminho:
           'Casos › abra o caso › aba Anamnese, que fica fixa logo depois da Visão. Use Saúde e Rotina e recursos no guia ou nas seções disponíveis.',
         passos: [
-          'Confira o nome. A entrevista preenchida abre nas respostas salvas. Use o índice para localizar um tema e abra Fontes e datas para conferir a origem. Se tiver permissão, use Editar esta seção ou Editar respostas. Ver respostas salvas permite consultar o registro sem perder o rascunho.',
-          'Confira o estado da resposta, a fonte e a data. Se a resposta for informada, siga a indicação de cada pergunta. Escolha uma opção, marque todas as alternativas pertinentes ou escreva a resposta em texto livre. Na ficha completa, use Adicionar observação quando disponível para detalhar uma escolha.',
+          'Confirme a pessoa e leia o Resumo da entrevista. Nas respostas salvas, use Ir para uma seção e abra Fontes e datas para conferir a origem. Para alterar, escolha Editar esta seção ou Editar respostas. Ver respostas salvas conserva o rascunho enquanto você consulta a versão salva.',
+          'Na ficha completa, escreva ou escolha uma resposta para marcar Informado. Para registrar Desconhecido ou Não se aplica, escolha o estado e indique a fonte e a data. Deixe como Pendente o que ainda precisa perguntar. O contador de cada seção mostra quantas perguntas estão concluídas.',
+          'Se a origem for a mesma, informe fonte e data em uma resposta nova e escolha Reutilizar fonte e data na entrevista. Confira os valores e use Aplicar a esta resposta, Aplicar nesta seção ou Aplicar em toda a entrevista. A aplicação preserva registros anteriores, perguntas pendentes e respostas com fonte ou data já preenchida. Use Encerrar entrevista para parar de reutilizar esses dados.',
           'Use Avaliar autonomia para começar ou Ver avaliação de autonomia para consultar o apoio por atividade. Escolha Independente, Parcial, Intensivo ou Não avaliado. Um campo em branco indica ausência de resposta. Registre a fonte e a data da avaliação. Em cada atividade, descreva o que observou e abra Contexto, responsável, meta e datas para completar o acompanhamento. A meta da entrevista não cria um objetivo no plano.',
-          'Confira a origem de cada relato antes de aproveitar o texto. Use Salvar e continuar no cadastro guiado ou Salvar anamnese na ficha. Reabra a seção e confira as respostas.',
+          'Confira a origem de cada relato. Use Salvar e continuar no cadastro guiado ou Salvar anamnese na ficha. Reabra a seção e confira as respostas.',
+          'Para levar uma necessidade ao Plano, salve a resposta em Síntese e prioridades. No Resumo da entrevista, use Criar objetivo a partir desta necessidade, quando disponível. Revise o texto no Plano de cuidado e escolha Salvar objetivo. Se houver um rascunho da entrevista, salve as alterações antes de sair.',
           'Use Saúde para organizar os registros disponíveis sobre condições e tratamentos. No cadastro guiado, Saúde é facultativa. Use Rotina e recursos para registrar hábitos, apoios e barreiras relevantes.',
         ],
         configurar: [
@@ -735,7 +742,16 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
     tarefas: [
       {
         id: 'plano',
-        palavrasChave: ['PTI', 'PFI', 'área terapêutica', 'área funcional'],
+        palavrasChave: [
+          'PTI',
+          'PFI',
+          'área terapêutica',
+          'área funcional',
+          'plano guiado',
+          'aprovar selecionadas',
+          'publicar para a família',
+          'tarefas por objetivo',
+        ],
         titulo: 'Montar e revisar o Plano de cuidado',
         perfis: ['administracao', 'cm', 'profissional'],
         resumo: 'Organiza objetivos, acompanhamento e trabalho combinado para o caso.',
@@ -743,11 +759,14 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
           'Após reunir contexto suficiente, em revisões periódicas ou ao mudar a prioridade do cuidado.',
         caminho: 'Casos › caso › Plano de cuidado.',
         passos: [
-          'Confira a etapa do caso e quem responde pelos objetivos. Se houver mais de uma área, filtre as revisões e escolha uma data para ir ao objetivo. Consulte a Anamnese se faltar contexto.',
-          'Escolha Montar o primeiro objetivo ou Montar ou ajustar o plano. Se houver um envio anterior pendente, confira o resultado antes de continuar. Informe a Área. Quando aparecer “A qual plano pertence?”, escolha PTI ou PFI sem alterar a Área. Na ausência dessa lista, os atalhos preenchem a própria Área. Para classificar uma meta existente, escolha Sem classificação e use Revisar objetivo. Descreva o ponto de partida, a mudança esperada, quem acompanha e como medir. Diferencie a data de revisão do prazo da meta.',
-          'Em Criar tarefa deste objetivo, transforme a meta em uma ação concreta. Confira a descrição, o prazo e quem vai executá-la. A tarefa guarda o texto da meta naquele momento. Revisões futuras não alteram a tarefa.',
-          'Abra Relatório para a família para conferir as metas compartilhadas. Simular com metas internas é uma prévia da equipe. Para liberar uma versão aprovada, use Compartilhar com a família no objetivo autorizado. No Portal, abra Plano de cuidado e Relatório do plano.',
-          'Use Revisar objetivo para mudar uma meta. Use Registrar revisão para avaliar o progresso dos objetivos e registrar observações. A confirmação da revisão atualiza o próximo prazo. Confira o histórico de avaliações.',
+          'Em Contexto, confira o que veio da entrevista, a fonte e a data. Use Abrir Anamnese para consultar a ficha ou Usar como ponto de partida para abrir um rascunho de objetivo. Revise o texto e retire informações reservadas antes de compartilhar.',
+          'Em Planejamento, escolha Montar o primeiro objetivo ou Adicionar objetivo. Confira o resultado de envios pendentes. Preencha a área, a situação inicial, o resultado esperado, a forma de acompanhar e o responsável. Diferencie o prazo da meta da data prevista de revisão. Use Salvar objetivo.',
+          'Quando aparecer “A qual plano pertence?”, escolha PTI ou PFI. Use Sem classificação e Revisar objetivo para classificar uma meta existente. Confira a área antes de salvar.',
+          'Em Validação e família, a Administração ou a coordenação habilitada do caso pode publicar metas. Abra Conferir conteúdo e confira o número da versão de cada meta interna. Marque as que deseja aprovar, use Aprovar selecionadas e confira a lista antes de usar Confirmar aprovação. As metas aprovadas continuam internas até a publicação.',
+          'Para liberar o acesso, selecione apenas as versões aprovadas que a família deve ler. Use Publicar para a família, confira as metas e versões na confirmação e escolha Publicar no portal. Se a operação parar, confira o resultado de cada meta antes de repetir. Se houver várias páginas, confira cada uma.',
+          'Em Relatório para a família, escolha No Portal para conferir o conteúdo publicado. Simular com metas internas mostra uma prévia restrita à equipe. A simulação não libera o conteúdo para a família.',
+          'Em Execução, confira as tarefas, os prazos e os responsáveis. No objetivo, use Criar tarefa deste objetivo. Revise a descrição, o vínculo e o prazo antes de criar. Use Gerenciar tarefas para atribuir ou atualizar o andamento.',
+          'Em Reavaliação, compare as medidas registradas e a próxima revisão. Para mudar a meta, use Revisar objetivo. Para registrar a avaliação do plano, volte a Planejamento e use Registrar revisão quando disponível.',
         ],
         configurar: [
           'A Administração mantém o Modelo do plano de cuidado. Use modelos como ponto de partida e adapte objetivos ao caso.',
@@ -762,10 +781,11 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
               'O objetivo é o resultado a atingir. A tarefa é um trabalho concreto que pode contribuir para ele.',
           },
         ],
-        relacionados: ['tarefas', 'pendencias', 'anamnese', 'modelos'],
+        relacionados: ['tarefas', 'pendencias', 'anamnese', 'visao', 'modelos'],
       },
       {
         id: 'tarefas',
+        palavrasChave: ['objetivo do plano', 'vincular tarefa', 'ação realizada'],
         titulo: 'Atribuir e acompanhar tarefas',
         perfis: ['administracao', 'cm', 'profissional'],
         resumo:
@@ -774,7 +794,8 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         caminho: 'Casos › caso › Tarefas. Confira também tarefas apresentadas em Seu dia.',
         passos: [
           'Abra a lista e confira se já existe uma tarefa para a mesma ação.',
-          'Na equipe vinculada, abra Nova tarefa, preencha descrição, prazo, prioridade e anotações. Se disponível, selecione a conta responsável e use Criar tarefa. Se a atribuição falhar, abra a tarefa criada para tentar atribuir novamente. Para atualizar o conteúdo ou o estado, use Editar tarefa e depois Salvar tarefa.',
+          'Abra Nova tarefa, preencha descrição, prazo, prioridade e anotações. Em Objetivo do plano, quando disponível, escolha a meta relacionada ou Sem vínculo com objetivo. Confira a conta responsável e use Criar tarefa. Se a atribuição falhar, abra a tarefa já criada para tentar atribuir novamente.',
+          'Para acompanhar a execução, use Editar tarefa e anotar andamento. Registre a Ação realizada, confira o estado e use Salvar tarefa. No Plano de cuidado, abra Execução para consultar a meta, o responsável e o prazo de cada tarefa.',
           'Para atribuir, a Administradora autorizada ou o CM que gere o caso seleciona Responsável (conta da equipe) numa tarefa já criada e usa Atribuir responsável. Se já houver alguém escolhido, use Trocar responsável.',
           'Ao executar, atualize o estado e registre a informação necessária para que a coordenação confira o resultado.',
         ],
@@ -1012,6 +1033,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
           'Abra Avisos para ver novidades. Acesse Documentos ou Orientações para consultar o conteúdo publicado.',
           'Em Círculo de relações, informe o nome, selecione Escola, Familiar ou Amigo e use Registrar relação. A indicação fica disponível para você e a equipe autorizada. Ela não cria uma conta ou um convite.',
           'Em Agenda, confira a data e o horário do compromisso compartilhado.',
+          'Em Objetivos do Plano, abra Ver Plano de cuidado ou Ver mais objetivos no Plano. Compare No início, Último registro e Nossa meta. A revisão prevista indica quando a equipe planeja reavaliar o objetivo. Em Relatório do plano, consulte os objetivos que a equipe publicou para você.',
           'Para registrar um acontecimento, abra Contar como foi o dia. Para solicitar contato, abra Pedir retorno, escreva o motivo e use Enviar mensagem. Confira a resposta no Diário junto do pedido. Essas opções dependem do acesso ao Diário.',
         ],
         configurar: [

@@ -50,6 +50,7 @@ import {
   procurarConta,
   type ResultadoExecucao,
 } from './dar-acesso-execucao.js';
+import { rotuloExibicao } from './rotulo-exibicao.js';
 import './estilos/tema.css';
 import { EsperaComForma } from './componentes/ui/espera-com-forma.js';
 import type { ServicoAcessos } from './servico-acessos-http.js';
@@ -239,12 +240,14 @@ function Passos({ rotulos, atual }: { rotulos: readonly string[]; atual: number 
 
 const ICONE_SITUACAO = {
   feito: CheckCircle2,
+  ja_tinha_acesso: CheckCircle2,
   incerto: CircleHelp,
   recusado: CircleAlert,
   nao_feito: CircleDashed,
 } as const;
 const TEXTO_SITUACAO = {
   feito: 'Feito',
+  ja_tinha_acesso: 'Já tinha acesso',
   incerto: 'Sem confirmação',
   recusado: 'Recusado',
   nao_feito: 'Não enviado',
@@ -476,7 +479,7 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
         for (let pagina = 0; pagina < 40; pagina += 1) {
           const lida = await api.listarPacientes(cursor);
           for (const item of lida.itens)
-            itens.push({ id: item.id, nome: item.nome_preferencia ?? item.nome });
+            itens.push({ id: item.id, nome: rotuloExibicao(item.nome) });
           if (!lida.proximo_cursor || vistos.has(lida.proximo_cursor)) break;
           vistos.add(lida.proximo_cursor);
           cursor = lida.proximo_cursor;
@@ -827,8 +830,14 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
   const titulo = 'Dar acesso a alguém';
   if (resultado) {
     const { plano, execucao } = resultado;
-    const tudo = execucao.passos.every((p) => p.situacao === 'feito');
-    const nada = execucao.passos.every((p) => p.situacao !== 'feito');
+    const tudo = execucao.passos.every(
+      (p) => p.situacao === 'feito' || p.situacao === 'ja_tinha_acesso',
+    );
+    const nada = execucao.passos.every(
+      (p) => p.situacao !== 'feito' && p.situacao !== 'ja_tinha_acesso',
+    );
+    const todosAtivos =
+      execucao.passos.length > 0 && execucao.passos.every((p) => p.situacao === 'ja_tinha_acesso');
     const frases = mensagemFinal(plano, execucao, ficha);
     return (
       <section
@@ -839,17 +848,19 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
         <header className="administracao-cabecalho">
           <div>
             <h2 ref={tituloRef} tabIndex={-1}>
-              {tudo && ficha && plano.tipo === 'nova'
-                ? 'Conta criada. Vínculo pendente'
-                : tudo
-                  ? 'Acesso dado'
-                  : nada
-                    ? 'O acesso não foi dado'
-                    : 'Acesso dado em parte'}
+              {todosAtivos
+                ? 'A família já tinha acesso'
+                : tudo && ficha && plano.tipo === 'nova'
+                  ? 'Conta criada. Vínculo pendente'
+                  : tudo
+                    ? 'Acesso dado'
+                    : nada
+                      ? 'O acesso não foi dado'
+                      : 'Confira o resultado por caso'}
             </h2>
           </div>
         </header>
-        <Superficie titulo="O que foi feito">
+        <Superficie titulo="Resultado por etapa">
           <ListaPassos passos={execucao.passos} />
         </Superficie>
         {frases.length ? (
@@ -940,7 +951,7 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
                   }}
                   className="h-5 w-5 flex-none accent-sistema-acao"
                 />
-                <span className="text-corpo leading-[1.4]">{caso.nome}</span>
+                <span className="min-w-0 wrap-anywhere text-corpo leading-[1.4]">{caso.nome}</span>
               </label>
             ))}
             {casosVisiveis.length === 0 ? (

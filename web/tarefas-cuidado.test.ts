@@ -208,3 +208,99 @@ it('reconhece também o resultado novo surgido no meio e avisa o que não foi sa
   expect(ciclo.reconhecer).toHaveBeenCalledTimes(2);
   expect(raiz.textContent).toContain('Alguma alteração enviada antes não foi salva.');
 });
+
+const registroVinculado = {
+  tarefa_id: pendenteBase.tarefa_id,
+  versao: 2,
+  data: '2026-12-01T10:20:00Z',
+  ator_usuario_id: '10000000-0000-4000-8000-000000000001',
+  tarefa: {
+    descricao: '[TESTE] Verificar o apoio',
+    prazo: '2026-12-02',
+    prioridade: 'media' as const,
+    estado: 'pendente' as const,
+    objetivo_id: '10000000-0000-4000-8000-000000000020',
+  },
+};
+
+it.each(['falha', 'carregando', 'troca'])(
+  'protege o vínculo e permite troca explícita na edição · %s',
+  async (modo) => {
+    const raiz = document.createElement('div');
+    const atualizarTarefa = vi.fn().mockResolvedValue(undefined);
+    const outraMeta = '10000000-0000-4000-8000-000000000021';
+    const consultarObjetivos = vi.fn();
+    if (modo === 'falha') consultarObjetivos.mockRejectedValue(new Error());
+    else if (modo === 'carregando') consultarObjetivos.mockReturnValue(new Promise(() => {}));
+    else
+      consultarObjetivos.mockResolvedValue([
+        { id: registroVinculado.tarefa.objetivo_id, descricao: '[TESTE] Caminhar no quintal' },
+        { id: outraMeta, descricao: 'Caminhar no parque' },
+      ]);
+    montarTarefasCuidado(
+      raiz,
+      pendenteBase.paciente_id,
+      {
+        consultarTarefas: vi.fn().mockResolvedValue([registroVinculado]),
+        consultarObjetivos,
+        atualizarTarefa,
+      },
+      vi.fn(),
+    );
+    const editor = () => raiz.querySelector('details form');
+    await vi.waitFor(() => expect(editor()).toBeTruthy());
+    const form = editor();
+    if (!(form instanceof HTMLFormElement)) throw new Error('Editor ausente');
+    if (modo === 'troca') {
+      expect(raiz.textContent).toContain('Caminhar no quintal');
+      const select = form.elements.namedItem('objetivo_id');
+      if (!(select instanceof HTMLSelectElement)) throw new Error('Escolha ausente');
+      expect(select.value).toBe(registroVinculado.tarefa.objetivo_id);
+      select.value = outraMeta;
+    }
+    form.requestSubmit();
+    await vi.waitFor(() =>
+      expect(atualizarTarefa).toHaveBeenCalledWith(
+        pendenteBase.paciente_id,
+        registroVinculado.tarefa_id,
+        2,
+        expect.any(String),
+        expect.objectContaining({
+          ...registroVinculado.tarefa,
+          objetivo_id: modo === 'troca' ? outraMeta : registroVinculado.tarefa.objetivo_id,
+        }),
+      ),
+    );
+  },
+);
+
+it('abre o histórico sob demanda e separa as anotações por versão', async () => {
+  const raiz = document.createElement('div');
+  const consultarHistorico = vi.fn().mockResolvedValue(
+    [2, 1].map((versao) => ({
+      ...registroVinculado,
+      versao,
+      tarefa: { ...registroVinculado.tarefa, justificativa: `Evolução ${versao}` },
+    })),
+  );
+  montarTarefasCuidado(
+    raiz,
+    pendenteBase.paciente_id,
+    { consultarTarefas: vi.fn().mockResolvedValue([registroVinculado]), consultarHistorico },
+    vi.fn(),
+  );
+  await vi.waitFor(() => expect(raiz.querySelector('summary')).toBeTruthy());
+  expect(consultarHistorico).not.toHaveBeenCalled();
+  raiz.querySelector('summary')?.click();
+  await vi.waitFor(() => expect(raiz.textContent).toContain('Evolução 1'));
+  expect(consultarHistorico).toHaveBeenCalledWith(
+    pendenteBase.paciente_id,
+    registroVinculado.tarefa_id,
+    expect.any(AbortSignal),
+  );
+  expect(
+    [...raiz.querySelectorAll('details ol li strong:first-child')]
+      .map((x) => x.textContent)
+      .filter((x) => x?.startsWith('Versão')),
+  ).toEqual(['Versão 2', 'Versão 1']);
+});

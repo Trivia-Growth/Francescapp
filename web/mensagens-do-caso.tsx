@@ -48,11 +48,14 @@ export function MensagensDoCaso() {
   );
 }
 
-function ComporMensagem({ aoFechar }: { aoFechar: () => void }) {
+export function ComporMensagem({
+  aoFechar,
+  resumo = false,
+}: { aoFechar: () => void; resumo?: boolean }) {
   const id = useId();
   const campo = useRef<HTMLTextAreaElement>(null);
   const [publico, definirPublico] = useState<Publico>('Família');
-  const [motivo, definirMotivo] = useState('Combinar horário');
+  const [motivo, definirMotivo] = useState(resumo ? 'Resumo da semana' : 'Combinar horário');
   const [rascunhos, definirRascunhos] = useState<Record<string, string>>({});
   const [aviso, definirAviso] = useState('');
   const [copiando, definirCopiando] = useState(false);

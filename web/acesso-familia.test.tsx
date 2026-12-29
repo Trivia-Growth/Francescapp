@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { VinculoFamilia } from '../packages/contracts/src/vinculo-familia.ts';
+import { responderConfirmacoes } from './confirmacao-prova.js';
 import { TelaAcessoFamilia } from './acesso-familia.tsx';
 import { type ClienteFFCM, FalhaApi } from './api.ts';
 import { AssistenteDarAcesso } from './dar-acesso.tsx';
@@ -275,14 +276,19 @@ it('a Administração revisa o vínculo da família convidada sem cadastrar pess
   const listar = vi.fn();
   const criar = vi.fn();
   const vincular = vi.fn();
-  const identidade = { usuario_id: 'admin', session_id: 'sessao' };
+  const identidade = {
+    usuario_id: '10000000-0000-4000-8000-000000000002',
+    session_id: '10000000-0000-4000-8000-000000000003',
+  };
   render(
     createElement(AssistenteDarAcesso, {
       modo: 'administracao',
       acessos: { listar, criar, desmontar: vi.fn() } as unknown as ServicoAcessos,
       api: {
         identidadeAtual: () => identidade,
-        listarPacientes: async () => ({ itens: [{ id: caso, nome: 'Marina Fictícia' }] }),
+        listarPacientes: async () => ({
+          itens: [{ id: caso, nome: 'Marina Fictícia', nome_preferencia: 'Mari' }],
+        }),
       } as unknown as ClienteFFCM,
       vinculoFamilia: { listar: vi.fn(), vincular, revogar: vi.fn() },
       acessoPerdido: vi.fn(),
@@ -304,4 +310,43 @@ it('a Administração revisa o vínculo da família convidada sem cadastrar pess
   expect(listar).not.toHaveBeenCalled();
   expect(criar).not.toHaveBeenCalled();
   expect(vincular).not.toHaveBeenCalled();
+  const confirmacoes = responderConfirmacoes();
+  try {
+    vincular.mockRejectedValueOnce(new FalhaApi('conflito', 409));
+    fireEvent.change(
+      screen.getByRole('textbox', { name: /Por que esta pessoa precisa de acesso/ }),
+      { target: { value: 'Acompanhar o cuidado' } },
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Continuar para confirmar' }));
+    expect(await screen.findByRole('heading', { name: 'A família já tinha acesso' })).toBeTruthy();
+    expect(screen.getByText('— Já tinha acesso')).toBeTruthy();
+    expect(vincular).toHaveBeenCalledTimes(1);
+    expect(criar).not.toHaveBeenCalled();
+  } finally {
+    confirmacoes.encerrar();
+  }
+});
+
+it('confere o vínculo já ativo, atualiza a lista e limpa o formulário', async () => {
+  const vincular = vi.fn().mockRejectedValue(new FalhaApi('conflito', 409));
+  const listar = vi.fn().mockResolvedValueOnce([]).mockResolvedValue([vinculo]);
+  montar({ vincular, listar });
+  await screen.findByText('Nenhuma conta da família acompanha este caso ainda.');
+  await conceder('pessoa@example.test', 'Retomar acompanhamento');
+  expect(await screen.findByText('Esta conta já tinha acesso ao caso.')).toBeTruthy();
+  expect(screen.getByText('Helena Fictícia')).toBeTruthy();
+  expect(vincular).toHaveBeenCalledTimes(1);
+  expect(listar).toHaveBeenCalledTimes(2);
+  expect((screen.getByLabelText('E-mail da conta da família') as HTMLInputElement).value).toBe('');
+});
+
+it('mantém a recusa de idempotência mesmo quando a lista traz o e-mail informado', async () => {
+  const vincular = vi.fn().mockRejectedValue(new FalhaApi('conflito_idempotencia', 409));
+  const listar = vi.fn().mockResolvedValue([vinculo]);
+  montar({ vincular, listar });
+  await screen.findByText('Helena Fictícia');
+  await conceder('helena@example.test', 'Rever o acompanhamento');
+  expect(await screen.findByText(/Não foi possível dar o acesso agora/)).toBeTruthy();
+  expect(screen.queryByText(/já tinha acesso/)).toBeNull();
+  expect(listar).toHaveBeenCalledTimes(1);
 });

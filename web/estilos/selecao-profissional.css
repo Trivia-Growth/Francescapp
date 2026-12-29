@@ -116,3 +116,42 @@
     padding: var(--espaco-3);
   }
 }
+
+.pessoas-caso {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: var(--espaco-2);
+}
+
+.pessoas-caso a {
+  display: grid;
+  align-content: start;
+  gap: var(--espaco-1);
+  padding: var(--espaco-3) var(--espaco-4);
+  border: 1px solid var(--color-sistema-divisor);
+  border-radius: var(--radius-card);
+  background: var(--color-sistema-superficie);
+  color: var(--color-sistema-acao);
+  text-decoration: none;
+}
+
+.pessoas-caso a:is(:hover, :focus-visible) {
+  background: var(--color-sistema-hoje);
+  border-color: var(--color-sistema-acao);
+}
+
+.pessoas-caso strong {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--espaco-2);
+}
+
+.pessoas-caso span {
+  color: var(--color-sistema-texto-secundario);
+  font-size: var(--texto-1);
+}
+
+.pessoas-caso svg {
+  flex-shrink: 0;
+}

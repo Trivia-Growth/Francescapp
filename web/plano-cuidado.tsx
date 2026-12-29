@@ -1,6 +1,15 @@
+import { PublicacaoPlano } from './publicacao-plano.js';
+import { MarcosFamilia, estadoParaFamilia } from './marcos-familia.js';
+import { JornadaPlano, type PassoPlano } from './jornada-plano.js';
 import { RelatorioPlanoFamilia } from './relatorio-plano-familia.js';
 import { TarefaDoObjetivo } from './tarefa-do-objetivo.js';
-import { PanoramaPlano, campoInformado, indicadorDoPlano } from './panorama-plano.js';
+import {
+  PanoramaPlano,
+  campoInformado,
+  indicadorDoPlano,
+  unidadeDoPlano,
+  valorDoPlano,
+} from './panorama-plano.js';
 import {
   areasPorPlano,
   campoDePlano,
@@ -162,10 +171,6 @@ const ESTADOS_OBJETIVO = [
   'pausado',
   'revisar',
   'encerrado',
-] as const;
-const VISIBILIDADES = [
-  ['interna', 'Interna (só a equipe vê)'],
-  ['publica', 'Pública (a família também vê)'],
 ] as const;
 
 function mostrarDataDeRevisao(iso: string): string {
@@ -406,10 +411,10 @@ function VisualizadorAtual({
           {conteudo.itens.map((registro) => (
             <article key={registro.objetivo_id} className="grid min-w-0 gap-1">
               <h5 className="m-0 font-semibold">{rotuloExibicao(registro.objetivo.descricao)}</h5>
-              <p className="m-0">{`Área: ${registro.objetivo.area}`}</p>
-              <p className="m-0">{`Responsável: ${registro.objetivo.responsavel}`}</p>
-              <p className="m-0">{`Situação inicial: ${registro.objetivo.situacaoInicial}`}</p>
-              <p className="m-0">{`Como observar o progresso: ${registro.objetivo.observacaoProgresso}`}</p>
+              <p className="m-0">{`Área: ${rotuloExibicao(registro.objetivo.area)}`}</p>
+              <p className="m-0">{`Responsável: ${rotuloExibicao(registro.objetivo.responsavel)}`}</p>
+              <p className="m-0">{`Situação inicial: ${rotuloExibicao(registro.objetivo.situacaoInicial)}`}</p>
+              <p className="m-0">{`Como observar o progresso: ${rotuloExibicao(registro.objetivo.observacaoProgresso)}`}</p>
               <p className="m-0">{`Data de revisão: ${mostrarDataDeRevisao(registro.objetivo.dataRevisao)}`}</p>
               <p className="m-0">{`Estado: ${registro.objetivo.estado}`}</p>
             </article>
@@ -636,6 +641,7 @@ function FormularioObjetivo({
   pacienteId,
   atual,
   sugestao,
+  necessidadeInicial,
   catalogo,
   servico,
   descartarAcesso,
@@ -647,12 +653,13 @@ function FormularioObjetivo({
   aoReservar,
   aoGravandoMudou,
   aoAlterado,
-  somenteInterno = false,
+
   focarAoAbrir = false,
 }: {
   pacienteId: string;
   atual?: ObjetivoAtual;
   sugestao?: ObjetivoSugerido;
+  necessidadeInicial?: string;
   catalogo: readonly CampoExtraCatalogo[];
   servico: Pick<ServicoPlanoCuidado, 'consultarObjetivos' | 'revisarObjetivo' | 'ciclo'>;
   descartarAcesso: (erro: unknown) => boolean;
@@ -662,7 +669,7 @@ function FormularioObjetivo({
    *  zera a paginação — diferente de `aoGravado`, que não mexe na trava. */
   aoDescartarEAbrirAtual: () => void;
   /** Gravação confirmada: `criacaoIncerta` volta a `true` quando é uma criação nova. */
-  aoGravado: (eraNovo: boolean) => void;
+  aoGravado: (eraNovo: boolean, salvo: boolean) => void;
   aoBloquear: (bloqueado: boolean) => void;
   /** Criação incerta: a barreira tranca de novo IMEDIATAMENTE, antes mesmo de
    *  "Descartar rascunho" — o envio ainda pode se confirmar sozinho no servidor. */
@@ -670,7 +677,7 @@ function FormularioObjetivo({
   aoReservar?: (reservaId: string) => void;
   aoGravandoMudou: (emCurso: boolean) => void;
   aoAlterado: () => void;
-  somenteInterno?: boolean;
+
   focarAoAbrir?: boolean;
 }) {
   const id = useId();
@@ -777,8 +784,7 @@ function FormularioObjetivo({
       estado: valorDe(formulario, 'estado'),
     });
     const motivo = atual ? valorDe(formulario, 'motivo').trim() : undefined;
-    const audiencia =
-      !somenteInterno && valorDe(formulario, 'visibilidade') === 'publica' ? 'publica' : 'interna';
+    const audiencia = 'interna';
     if (!validado.success || (atual && !motivo)) {
       const nome = validado.success ? 'motivo' : validado.error.issues[0]?.path.join('.');
       const campos: Record<string, [string, string]> = {
@@ -822,7 +828,7 @@ function FormularioObjetivo({
     operacao.then(
       () => {
         aoGravandoMudou(false);
-        aoGravado(!atual);
+        aoGravado(!atual, true);
       },
       (erro: unknown) => {
         aoGravandoMudou(false);
@@ -918,7 +924,13 @@ function FormularioObjetivo({
           placeholder="Caminhar até o jardim com apoio"
           area
           name="descricao"
-          defaultValue={atual ? rotuloExibicao(atual.objetivo.descricao) : sugestao?.descricao}
+          defaultValue={
+            atual
+              ? rotuloExibicao(atual.objetivo.descricao)
+              : sugestao?.descricao
+                ? rotuloExibicao(sugestao.descricao)
+                : necessidadeInicial && rotuloExibicao(necessidadeInicial)
+          }
           onInput={onDirty}
         />
         <div className="grid gap-sistema-1">
@@ -1068,7 +1080,7 @@ function FormularioObjetivo({
         </fieldset>
       </fieldset>
       <fieldset disabled={camposTravados} className={camposObjetivo}>
-        <legend className="mb-sistema-3 p-0 text-controle">3 · Situação e acesso</legend>
+        <legend className="mb-sistema-3 p-0 text-controle">3 · Situação do objetivo</legend>
         <SelecaoObjetivo
           rotulo="Estado"
           name="estado"
@@ -1081,21 +1093,11 @@ function FormularioObjetivo({
             </option>
           ))}
         </SelecaoObjetivo>
-        <SelecaoObjetivo
-          rotulo="Visibilidade para a família"
-          name="visibilidade"
-          defaultValue={somenteInterno ? 'interna' : (atual?.visibilidade ?? 'interna')}
-          onChange={onDirty}
-        >
-          {VISIBILIDADES.filter(([valor]) => !somenteInterno || valor === 'interna').map(
-            ([valor, rotulo]) => (
-              <option key={valor} value={valor}>
-                {rotulo}
-              </option>
-            ),
-          )}
-        </SelecaoObjetivo>
-
+        <p className="m-0 rounded-cartao bg-sistema-hoje p-sistema-3 text-corpo">
+          {atual?.visibilidade === 'publica'
+            ? 'Ao salvar, este objetivo sai do Portal da família. A nova versão fica interna até outra aprovação e publicação.'
+            : 'A equipe salva esta versão como rascunho interno. Após a aprovação, escolha se quer publicá-la no Portal da família.'}
+        </p>
         {demaisCampos.length || bloqueios.length ? (
           <CamposExtras bloqueios={bloqueios} ativos={demaisCampos} onDirty={onDirty} />
         ) : null}
@@ -1153,7 +1155,7 @@ function FormularioObjetivo({
         <Botao
           className="m-0 justify-self-start"
           peso="secundario"
-          aoAtivar={() => aoGravado(false)}
+          aoAtivar={() => aoGravado(false, false)}
         >
           Descartar rascunho e confirmar criação
         </Botao>
@@ -1184,6 +1186,8 @@ function DadosObjetivo({
   const adicionais = Object.entries(objetivo.camposExtras ?? {});
   const medida = objetivo.medida;
   const { indicador, observado } = indicadorDoPlano(objetivo.observacaoProgresso);
+  const unidade = unidadeDoPlano(indicador);
+  const sufixo = observado && unidade !== 'Assinatura do plano' ? unidade : null;
   return (
     <div className="roteiro-plano">
       <div className="flex flex-wrap items-center gap-sistema-2">
@@ -1192,9 +1196,7 @@ function DadosObjetivo({
           <small>Área · {rotuloExibicao(objetivo.area)}</small>
         ) : null}
         {mostrarVisibilidade ? (
-          <small>
-            {registro.visibilidade === 'publica' ? 'Visível à família' : 'Somente equipe'}
-          </small>
+          <small>{registro.visibilidade === 'publica' ? 'No Portal' : 'Somente equipe'}</small>
         ) : null}
       </div>
       <div>
@@ -1205,7 +1207,7 @@ function DadosObjetivo({
         <div>
           <dt>De onde partimos?</dt>
           <dd>
-            {objetivo.situacaoInicial} {observado ? indicador : null}
+            {valorDoPlano(indicador, objetivo.situacaoInicial)} {sufixo}
           </dd>
         </div>
         {observado ? (
@@ -1216,16 +1218,16 @@ function DadosObjetivo({
                 : 'Última medida informada na origem'}
             </dt>
             <dd>
-              {observado} {indicador}
+              {valorDoPlano(indicador, observado)} {sufixo}
             </dd>
           </div>
         ) : null}
         <div>
           <dt>Qual é o marco esperado?</dt>
           <dd>
-            {medida?.resultadoEsperado ||
+            {(medida?.resultadoEsperado && valorDoPlano(indicador, medida.resultadoEsperado)) ||
               (mostrarVisibilidade ? 'Sem medida definida' : 'Sem resultado informado')}{' '}
-            {observado && medida?.resultadoEsperado ? indicador : null}
+            {medida?.resultadoEsperado ? sufixo : null}
           </dd>
           {medida?.prazo ? (
             <dd>Prazo do resultado · {mostrarDataDeRevisao(medida.prazo)}</dd>
@@ -1251,7 +1253,7 @@ function DadosObjetivo({
         </div>
         <div>
           <dt>Como observar o progresso?</dt>
-          <dd>{indicador}</dd>
+          <dd>{unidade || 'A definir'}</dd>
         </div>
         {adicionais.map(([id, valor]) => (
           <div key={id} className="min-w-0">
@@ -1260,7 +1262,7 @@ function DadosObjetivo({
                 catalogo.find((campo) => campo.campo_id === id)?.nome ?? 'Campo adicional',
               )}
             </dt>
-            <dd className="m-0 min-w-0 wrap-anywhere">{valor}</dd>
+            <dd className="m-0 min-w-0 wrap-anywhere">{rotuloExibicao(valor)}</dd>
           </div>
         ))}
       </dl>
@@ -1306,6 +1308,10 @@ function ItemObjetivo({
   const [aprovando, definirAprovando] = useState(false);
   const [resultadoAprovacao, definirResultadoAprovacao] = useState('');
   const [aprovado, definirAprovado] = useState(false);
+  const aprovacoesAtuais = (registro.aprovacoes ?? []).filter(
+    (aprovacao) => aprovacao.registro_id === registro.registro_id,
+  );
+  const versaoAprovada = aprovado || aprovacoesAtuais.length > 0;
 
   function aprovar() {
     flushSync(() => {
@@ -1368,8 +1374,19 @@ function ItemObjetivo({
       hidden={oculto}
       className={oculto ? 'hidden' : cartaoObjetivo}
     >
-      <DadosObjetivo registro={registro} catalogo={catalogo} mostrarVisibilidade />
-      {(registro.aprovacoes ?? []).map((aprovacao) => (
+      <div className="flex flex-wrap gap-sistema-2 text-meta text-sistema-acao">
+        <strong>Versão {registro.versao}</strong>
+        {versaoAprovada ? (
+          <span>Aprovada</span>
+        ) : registro.visibilidade === 'interna' ? (
+          <span>Rascunho interno</span>
+        ) : null}
+        <span>
+          {registro.visibilidade === 'publica' ? 'No Portal da família' : 'Somente equipe'}
+        </span>
+      </div>
+      <DadosObjetivo registro={registro} catalogo={catalogo} />
+      {aprovacoesAtuais.map((aprovacao) => (
         <p key={`${aprovacao.registro_id}:${aprovacao.aprovador_usuario_id}`} className="m-0">
           {`Versão ${registro.versao} aprovada por ${rotuloExibicao(
             nomeDoUsuario(aprovacao.aprovador_usuario_id) ??
@@ -1377,7 +1394,7 @@ function ItemObjetivo({
           )} em ${new Date(aprovacao.aprovado_em).toLocaleString('pt-BR')}.`}
         </p>
       ))}
-      {servico.aprovarObjetivo && registro.registro_id ? (
+      {servico.aprovarObjetivo && registro.registro_id && !aprovacoesAtuais.length ? (
         <div className="flex flex-wrap items-center gap-3">
           <Botao
             className="m-0 justify-self-start"
@@ -1398,7 +1415,7 @@ function ItemObjetivo({
       {aoCompartilhar &&
       registro.registro_id &&
       registro.visibilidade === 'interna' &&
-      (aprovado || Boolean(registro.aprovacoes?.length)) ? (
+      versaoAprovada ? (
         <Botao
           peso="secundario"
           className="m-0 justify-self-start"
@@ -1607,6 +1624,11 @@ export function TelaPlanoCuidado({
   nomeDoUsuario,
   acompanharRevalidacao,
   abrirCriacao = false,
+  necessidadeInicial,
+  publicacaoGuiada = false,
+  contexto,
+  prepararDevolutiva,
+  execucao,
   modelos,
 }: {
   pacienteId: string;
@@ -1617,6 +1639,11 @@ export function TelaPlanoCuidado({
   nomeDoUsuario: (usuarioId: string) => string | undefined;
   acompanharRevalidacao?: () => () => void;
   abrirCriacao?: boolean;
+  necessidadeInicial?: string;
+  publicacaoGuiada?: boolean;
+  contexto?: ReactElement;
+  prepararDevolutiva?: () => void;
+  execucao?: ReactElement;
   modelos?: {
     api: ClienteFFCM;
     mostrarEquipe?: boolean;
@@ -1626,6 +1653,7 @@ export function TelaPlanoCuidado({
       confirmada: () => void,
       cancelar: () => void,
       titulo?: string,
+      objetivoId?: string,
     ) => Promise<ReactElement>;
   };
 }) {
@@ -1635,6 +1663,11 @@ export function TelaPlanoCuidado({
   const [catalogo, definirCatalogo] = useState<CampoExtraCatalogo[]>([]);
   const iniciarBarreira = useRef<(alvo: CriacaoObjetivo) => boolean>(null);
   const [visao, selecionarVisao] = useState<VisaoPlano>('todos');
+  const guiado = publicacaoGuiada && !ehFamilia;
+  const [passo, mudarPasso] = useState<PassoPlano>('planejamento');
+  const descricaoInicial = useRef(abrirCriacao ? necessidadeInicial : undefined);
+  const reservaEnviada = useRef<string | null>(null);
+  const [salvo, avisarSalvo] = useState('');
   const [criacaoIncerta, definirCriacaoIncerta] = useState(true);
   const [bloqueada, definirBloqueada] = useState(false);
   const [gravando, definirGravando] = useState(false);
@@ -1764,7 +1797,11 @@ export function TelaPlanoCuidado({
     }
   }
 
-  async function revalidarPublicacao(cursor: string | undefined, signal: AbortSignal) {
+  async function revalidarPublicacao(
+    cursor: string | undefined,
+    signal: AbortSignal,
+    resultado?: string,
+  ) {
     definirFase({ fase: 'carregando', revalidarPublicacao: true });
     try {
       let estado: PrimeiroCompartilhamentoPlano | undefined;
@@ -1788,7 +1825,7 @@ export function TelaPlanoCuidado({
             : estado
               ? 'Plano atualizado. Sua conta não pode compartilhar este objetivo.'
               : 'Plano atualizado. Não foi possível confirmar a permissão de publicar.';
-      anunciarPublicacao(mensagem);
+      anunciarPublicacao(resultado ?? mensagem);
       definirFase({ fase: 'pronta', pagina, cursorAtual: cursor });
     } catch (falhaLeitura) {
       if (signal.aborted || descartarAcesso(falhaLeitura)) return;
@@ -1878,12 +1915,18 @@ export function TelaPlanoCuidado({
       )
         return false;
       focarAoAbrir.current = true;
+      if (guiado) {
+        avisarSalvo('');
+        definirAvisoPublicacao('');
+        mudarPasso('planejamento');
+      }
       if (peloAtalho) definirFormAberto(alvo);
       else flushSync(() => definirFormAberto(alvo));
       return true;
     },
     [
       ehFamilia,
+      guiado,
       alterandoPublicacao,
       criacaoIncerta,
       gravando,
@@ -1935,20 +1978,49 @@ export function TelaPlanoCuidado({
   }
 
   const fecharFormulario = useCallback(() => {
+    descricaoInicial.current = undefined;
     avisarPendente.current(false);
     flushSync(() => definirFormAberto(null));
   }, []);
 
   const aoGravado = useCallback(
-    (eraNovo: boolean) => {
+    async (eraNovo: boolean, salvo: boolean) => {
+      descricaoInicial.current = undefined;
+      const reserva = reservaEnviada.current;
+      reservaEnviada.current = null;
+      let conferirCriacao = eraNovo;
+      if (eraNovo && reserva) {
+        definirOcupadoBarreira(true);
+        try {
+          const ciclo = servicoAtual.current.ciclo;
+          const { resultado_pendente: recibo } = await ciclo.consultar();
+          // Apenas o envio desta tela, com sucesso explícito e o recibo da mesma reserva.
+          if (
+            recibo?.resultado === 'confirmada' &&
+            recibo.reserva_id === reserva &&
+            recibo.paciente_id.toLowerCase() === pacienteId.toLowerCase()
+          ) {
+            await ciclo.reconhecer();
+            await ciclo.consultar();
+            ciclo.liberar();
+            conferirCriacao = false;
+          }
+        } catch (erro) {
+          if (descartarAcesso(erro)) return;
+          // A próxima criação exige a conferência normal da barreira.
+        } finally {
+          definirOcupadoBarreira(false);
+        }
+      }
       avisarPendente.current(false);
+      if (salvo) avisarSalvo('Versão salva para a equipe. Confira os objetivos antes de validar.');
       flushSync(() => {
         definirFormAberto(null);
-        if (eraNovo) definirCriacaoIncerta(true);
+        if (conferirCriacao) definirCriacaoIncerta(true);
       });
       consultar();
     },
-    [consultar],
+    [consultar, pacienteId, descartarAcesso],
   );
 
   const descartarEAbrirAtual = useCallback(() => {
@@ -1990,14 +2062,124 @@ export function TelaPlanoCuidado({
     formAberto !== null || gravando || alterandoPublicacao || ocupadoBarreira || tarefaAberta;
   function montarObjetivo(alvo: CriacaoObjetivo, peloModelo = false) {
     if (ehFamilia || acaoOcupada || bloqueada) return false;
+    if (guiado) mudarPasso('planejamento');
     if (criacaoIncerta) return iniciarBarreira.current?.(alvo) ?? false;
     return tentarAbrir(alvo, peloModelo);
   }
 
-  function comModelos(conteudo: ReactElement) {
+  function comModelos(conteudo: ReactElement, editor?: ReactElement) {
     return (
       <div className="grid min-w-0 gap-sistema-4">
-        {!ehFamilia && fase.fase === 'pronta' && (itens.length || visao !== 'todos') ? (
+        {guiado && fase.fase === 'pronta' ? (
+          <>
+            <JornadaPlano
+              passo={passo}
+              selecionar={(destino) => {
+                if (acaoOcupada) return;
+                definirAvisoPublicacao('');
+                avisarSalvo('');
+                selecionarVisao('todos');
+                mudarPasso(destino);
+              }}
+              itens={itens}
+              parcial={Boolean(fase.cursorAtual || fase.pagina.proximo_cursor)}
+              ocupado={acaoOcupada}
+              contexto={Boolean(contexto)}
+              execucao={Boolean(execucao)}
+            />
+            <output
+              className="empty:hidden text-corpo rounded-cartao bg-sistema-hoje p-sistema-3"
+              ref={saidaPublicacao}
+              tabIndex={-1}
+            >
+              {avisoPublicacao || salvo}
+            </output>
+            {passo === 'contexto' ? contexto : null}
+            {passo === 'planejamento' && modelos && !formAberto ? (
+              <div className="flex flex-wrap items-center gap-sistema-3">
+                <Botao
+                  peso="principal"
+                  disabled={acaoOcupada || bloqueada}
+                  aoAtivar={() => montarObjetivo('novo')}
+                >
+                  {itens.length ? 'Adicionar objetivo' : 'Montar o primeiro objetivo'}
+                </Botao>
+                <span className="text-meta text-sistema-texto-secundario">
+                  Cada objetivo começa como rascunho da equipe.
+                </span>
+              </div>
+            ) : null}
+            {passo === 'validacao' && cursoresAnterioresRef.current.length ? (
+              <Botao
+                className="m-0 justify-self-start"
+                peso="discreto"
+                disabled={acaoOcupada}
+                aoAtivar={voltarPagina}
+              >
+                Página anterior de objetivos
+              </Botao>
+            ) : null}
+            {passo === 'validacao' && fase.pagina.proximo_cursor ? (
+              <Botao
+                className="m-0 justify-self-start"
+                peso="discreto"
+                disabled={acaoOcupada}
+                aoAtivar={avancarPagina}
+              >
+                Próxima página de objetivos
+              </Botao>
+            ) : null}
+            {passo === 'execucao' ? execucao : null}
+            {passo === 'validacao' && (estadoPublicacaoIncerto || !primeiroPlano) ? (
+              <Botao
+                peso="secundario"
+                className="m-0 justify-self-start"
+                disabled={acaoOcupada}
+                aoAtivar={() =>
+                  void comPedidoPublicacao((signal) =>
+                    revalidarPublicacao(fase.cursorAtual, signal),
+                  )
+                }
+              >
+                Conferir permissão de publicar
+              </Botao>
+            ) : null}
+            {passo === 'validacao' && servico.compartilharObjetivo && !formAberto ? (
+              <PublicacaoPlano
+                key={pacienteId}
+                previa={(registro) => <DadosObjetivo registro={registro} catalogo={catalogo} />}
+                pacienteId={pacienteId}
+                itens={itens}
+                servico={servico}
+                ocupado={acaoOcupada || bloqueada}
+                aoOcupar={definirAlterandoPublicacao}
+                aoAtualizar={(mensagem: string) =>
+                  void comPedidoPublicacao((signal) =>
+                    revalidarPublicacao(fase.cursorAtual, signal, mensagem),
+                  )
+                }
+                descartarAcesso={descartarAcesso}
+                primeiroPlano={primeiroPlano}
+                temMais={Boolean(fase.cursorAtual || fase.pagina.proximo_cursor)}
+              />
+            ) : null}
+            {(passo === 'validacao' || passo === 'reavaliacao') && prepararDevolutiva ? (
+              <Botao
+                className="m-0 justify-self-start"
+                peso="secundario"
+                disabled={acaoOcupada}
+                aoAtivar={prepararDevolutiva}
+              >
+                Preparar devolutiva
+              </Botao>
+            ) : null}
+          </>
+        ) : null}
+        {guiado ? editor : null}
+        {!ehFamilia &&
+        (!guiado || passo === 'planejamento' || passo === 'reavaliacao') &&
+        fase.fase === 'pronta' &&
+        (itens.length || visao !== 'todos') ? (
           <PlanosIndividuais
             itens={itens}
             catalogo={catalogo}
@@ -2007,7 +2189,7 @@ export function TelaPlanoCuidado({
             bloqueado={acaoOcupada}
           />
         ) : null}
-        {fase.fase === 'pronta' ? (
+        {fase.fase === 'pronta' && (!guiado || passo === 'validacao') ? (
           <RelatorioPlanoFamilia
             itens={itens}
             parcial={Boolean(fase.cursorAtual || fase.pagina.proximo_cursor)}
@@ -2017,13 +2199,16 @@ export function TelaPlanoCuidado({
             perder={acessoPerdido}
           />
         ) : null}
-        {modelos && !ehFamilia && fase.fase === 'pronta' ? (
+        {modelos &&
+        !ehFamilia &&
+        (!guiado || passo === 'planejamento' || passo === 'reavaliacao') &&
+        fase.fase === 'pronta' ? (
           <PanoramaPlano
             key={pacienteId}
             api={modelos.api}
             pacienteId={pacienteId}
             mostrarEquipe={modelos.mostrarEquipe}
-            abrirMontagem={() => montarObjetivo('novo')}
+            abrirMontagem={guiado ? undefined : () => montarObjetivo('novo')}
             ocupado={acaoOcupada || bloqueada}
             revisar={(item) => tentarAbrir(item)}
             itens={objetivos}
@@ -2033,27 +2218,44 @@ export function TelaPlanoCuidado({
             perder={descartarAcesso}
           />
         ) : null}
-        {modelos ? (
-          <RevisaoPlanoAssincrona
-            api={modelos.api}
-            pacienteId={pacienteId}
-            nomeDoUsuario={nomeDoUsuario}
-            aoConsultar={atualizarAplicacaoDeModelo}
-          />
-        ) : null}
-        {podeAplicar && modelos ? (
-          <AplicarModeloPlano
-            api={modelos.api}
-            pacienteId={pacienteId}
-            objetivoAberto={acaoOcupada || !!reservaModelo.current || bloqueada}
-            abrirObjetivo={(sugestao, confirmada) =>
-              fase.fase === 'pronta' && montarObjetivo({ sugestao, confirmada }, true)
-            }
-            aoAlterarTarefa={definirTarefaAberta}
-            comporTarefa={modelos.comporTarefa}
-          />
-        ) : null}
-        {conteudo}
+        <div
+          className={guiado && passo !== 'planejamento' ? 'hidden' : 'grid min-w-0 gap-sistema-3'}
+        >
+          {modelos && !ehFamilia ? (
+            <RevisaoPlanoAssincrona
+              api={modelos.api}
+              pacienteId={pacienteId}
+              nomeDoUsuario={nomeDoUsuario}
+              aoConsultar={atualizarAplicacaoDeModelo}
+            />
+          ) : null}
+          {podeAplicar && modelos && !ehFamilia ? (
+            <AplicarModeloPlano
+              api={modelos.api}
+              pacienteId={pacienteId}
+              objetivoAberto={acaoOcupada || !!reservaModelo.current || bloqueada}
+              abrirObjetivo={(sugestao, confirmada) =>
+                fase.fase === 'pronta' && montarObjetivo({ sugestao, confirmada }, true)
+              }
+              aoAlterarTarefa={definirTarefaAberta}
+              comporTarefa={modelos.comporTarefa}
+            />
+          ) : null}
+        </div>
+        <div
+          className={
+            guiado &&
+            fase.fase === 'pronta' &&
+            passo !== 'planejamento' &&
+            passo !== 'reavaliacao' &&
+            passo !== 'execucao'
+              ? 'hidden'
+              : 'grid min-w-0 gap-sistema-4'
+          }
+        >
+          {!guiado ? editor : null}
+          {conteudo}
+        </div>
       </div>
     );
   }
@@ -2102,7 +2304,7 @@ export function TelaPlanoCuidado({
   if (visao === 'PTI' || visao === 'PFI') vazio = `Nenhum objetivo do ${visao} nesta página.`;
 
   const servicoComumItem = {
-    aprovarObjetivo: servico.aprovarObjetivo,
+    aprovarObjetivo: guiado && servico.compartilharObjetivo ? undefined : servico.aprovarObjetivo,
     consultarObjetivos: servico.consultarObjetivos,
     consultarHistorico: servico.consultarHistorico,
   };
@@ -2114,28 +2316,17 @@ export function TelaPlanoCuidado({
 
   return comModelos(
     <section className="grid min-w-0 gap-sistema-4 lateral:gap-sistema-5">
-      <h2 className="m-0 scroll-mt-24 font-sans text-secao">
-        {modelos && !ehFamilia ? 'Objetivos e responsáveis' : 'Plano de cuidado'}
-      </h2>
-      <p className="m-0 max-w-texto text-corpo text-sistema-texto-secundario">
-        {ehFamilia
-          ? 'Confira o que foi combinado e quando a equipe vai rever cada objetivo.'
-          : 'Defina a mudança desejada, quem vai acompanhá-la e como medir o resultado. Para ajustar uma meta existente, escolha Revisar objetivo.'}
-      </p>
-
-      {criacaoIncerta && !ehFamilia ? (
-        <BarreiraPlano
-          direta={Boolean(modelos) && !bloqueada}
-          ciclo={servico.ciclo}
-          iniciar={iniciarBarreira}
-          pacienteId={pacienteId}
-          descartarAcesso={descartarAcesso}
-          formAberto={formAberto !== null || tarefaAberta || alterandoPublicacao}
-          ocupado={ocupadoBarreira}
-          definirOcupado={definirOcupadoBarreira}
-          aoLiberar={aoLiberarBarreira}
-          aoResolverModelo={resolverModelo}
-        />
+      {!guiado ? (
+        <h2 className="m-0 scroll-mt-24 font-sans text-secao">
+          {modelos && !ehFamilia ? 'Objetivos e responsáveis' : 'Plano de cuidado'}
+        </h2>
+      ) : null}
+      {!guiado ? (
+        <p className="m-0 max-w-texto text-corpo text-sistema-texto-secundario">
+          {ehFamilia
+            ? 'Confira o que foi combinado e quando a equipe vai rever cada objetivo.'
+            : 'Defina a mudança desejada, quem vai acompanhá-la e como medir o resultado. Para ajustar uma meta existente, escolha Revisar objetivo.'}
+        </p>
       ) : null}
 
       {!objetivos.length ? (
@@ -2148,7 +2339,8 @@ export function TelaPlanoCuidado({
           }
         />
       ) : null}
-      {primeiroPlano?.estado === 'disponivel' &&
+      {!guiado &&
+      primeiroPlano?.estado === 'disponivel' &&
       primeiroPlano.pode_publicar &&
       servico.prepararPrimeiroCompartilhamento ? (
         <Botao
@@ -2160,10 +2352,12 @@ export function TelaPlanoCuidado({
           Preparar primeiro compartilhamento
         </Botao>
       ) : null}
-      <output ref={saidaPublicacao} tabIndex={-1} className="text-corpo empty:hidden">
-        {avisoPublicacao}
-      </output>
-      {estadoPublicacaoIncerto ? (
+      {!guiado ? (
+        <output ref={saidaPublicacao} tabIndex={-1} className="text-corpo empty:hidden">
+          {avisoPublicacao}
+        </output>
+      ) : null}
+      {estadoPublicacaoIncerto && !guiado ? (
         <Botao
           peso="secundario"
           className="m-0 justify-self-start"
@@ -2176,63 +2370,25 @@ export function TelaPlanoCuidado({
         </Botao>
       ) : null}
 
-      {ehFamilia ? null : (
-        <>
-          <Botao
-            className="m-0 justify-self-start"
-            peso="principal"
-            disabled={(!modelos && criacaoIncerta) || acaoOcupada || bloqueada}
-            aoAtivar={() => montarObjetivo('novo')}
-          >
-            Adicionar objetivo
-          </Botao>
-          {formAberto !== null ? (
-            <FormularioObjetivo
-              pacienteId={pacienteId}
-              atual={
-                typeof formAberto === 'object' && 'objetivo' in formAberto ? formAberto : undefined
-              }
-              sugestao={
-                typeof formAberto === 'object' && 'sugestao' in formAberto
-                  ? formAberto.sugestao
-                  : undefined
-              }
-              focarAoAbrir={focarAoAbrir.current}
-              somenteInterno={
-                primeiroPlano?.estado === 'preparando' || primeiroPlano?.estado === 'compartilhado'
-              }
-              catalogo={catalogo}
-              servico={servicoComumForm}
-              descartarAcesso={descartarAcesso}
-              aoFechar={fecharFormulario}
-              aoDescartarEAbrirAtual={descartarEAbrirAtual}
-              aoGravado={(eraNovo) => {
-                if (eraNovo && typeof formAberto === 'object' && 'confirmada' in formAberto)
-                  formAberto.confirmada();
-                if (eraNovo) reservaModelo.current = undefined;
-                aoGravado(eraNovo);
-              }}
-              aoBloquear={definirBloqueada}
-              aoCriacaoIncerta={() => definirCriacaoIncerta(true)}
-              aoReservar={
-                typeof formAberto === 'object' && 'confirmada' in formAberto
-                  ? (id) => {
-                      reservaModelo.current = { id, confirmada: formAberto.confirmada };
-                    }
-                  : undefined
-              }
-              aoGravandoMudou={definirGravando}
-              aoAlterado={() => avisarPendente.current(true)}
-            />
-          ) : null}
-        </>
-      )}
       <div className="grid min-w-0 gap-4">
         {/* Manter o cartão montado preserva o resultado da aprovação durante a troca de plano. */}
         {itens.map((registro) =>
           ehFamilia ? (
             <article key={registro.objetivo_id} className={cartaoObjetivo}>
-              <DadosObjetivo registro={registro} catalogo={catalogo} />
+              <h3 className={classeTituloObjetivo}>
+                {rotuloExibicao(registro.objetivo.descricao)}
+              </h3>
+              <MarcaEstado>{estadoParaFamilia[registro.objetivo.estado]}</MarcaEstado>
+              <p className="m-0 text-meta">Área · {rotuloExibicao(registro.objetivo.area)}</p>
+              <MarcosFamilia objetivo={registro.objetivo} />
+              <p className="m-0">
+                Quem acompanha · {campoInformado(registro.objetivo.responsavel) || 'A definir'}
+              </p>
+              {Object.entries(registro.objetivo.camposExtras ?? {}).map(([id, valor]) => (
+                <p className="m-0 wrap-anywhere" key={id}>
+                  {rotuloExibicao(valor)}
+                </p>
+              ))}
             </article>
           ) : (
             <ItemObjetivo
@@ -2258,6 +2414,7 @@ export function TelaPlanoCuidado({
                 ) : undefined
               }
               aoCompartilhar={
+                !guiado &&
                 primeiroPlano?.estado === 'preparando' &&
                 primeiroPlano.pode_publicar &&
                 servico.compartilharObjetivo
@@ -2270,16 +2427,85 @@ export function TelaPlanoCuidado({
         )}
       </div>
 
-      {cursoresAnterioresRef.current.length ? (
+      {cursoresAnterioresRef.current.length && !(guiado && passo === 'validacao') ? (
         <Botao className="m-0 justify-self-start" peso="discreto" aoAtivar={voltarPagina}>
           Página anterior de objetivos
         </Botao>
       ) : null}
-      {pagina.proximo_cursor ? (
+      {pagina.proximo_cursor && !(guiado && passo === 'validacao') ? (
         <Botao className="m-0 justify-self-start" peso="discreto" aoAtivar={avancarPagina}>
           Próxima página de objetivos
         </Botao>
       ) : null}
     </section>,
+    <>
+      {criacaoIncerta && !ehFamilia && (!guiado || passo === 'planejamento') ? (
+        <BarreiraPlano
+          direta={Boolean(modelos || guiado) && !bloqueada}
+          ciclo={servico.ciclo}
+          iniciar={iniciarBarreira}
+          pacienteId={pacienteId}
+          descartarAcesso={descartarAcesso}
+          formAberto={formAberto !== null || tarefaAberta || alterandoPublicacao}
+          ocupado={ocupadoBarreira}
+          definirOcupado={definirOcupadoBarreira}
+          aoLiberar={aoLiberarBarreira}
+          aoResolverModelo={resolverModelo}
+        />
+      ) : null}
+
+      {ehFamilia || (guiado && passo !== 'planejamento') ? null : (
+        <>
+          {guiado && modelos ? null : (
+            <Botao
+              className="m-0 justify-self-start"
+              peso="principal"
+              disabled={(!modelos && !guiado && criacaoIncerta) || acaoOcupada || bloqueada}
+              aoAtivar={() => montarObjetivo('novo')}
+            >
+              Adicionar objetivo
+            </Botao>
+          )}
+          {formAberto !== null ? (
+            <FormularioObjetivo
+              pacienteId={pacienteId}
+              atual={
+                typeof formAberto === 'object' && 'objetivo' in formAberto ? formAberto : undefined
+              }
+              sugestao={
+                typeof formAberto === 'object' && 'sugestao' in formAberto
+                  ? formAberto.sugestao
+                  : undefined
+              }
+              necessidadeInicial={formAberto === 'novo' ? descricaoInicial.current : undefined}
+              focarAoAbrir={focarAoAbrir.current || guiado}
+              catalogo={catalogo}
+              servico={servicoComumForm}
+              descartarAcesso={descartarAcesso}
+              aoFechar={fecharFormulario}
+              aoDescartarEAbrirAtual={descartarEAbrirAtual}
+              aoGravado={(eraNovo, salvo) => {
+                if (eraNovo && typeof formAberto === 'object' && 'confirmada' in formAberto)
+                  formAberto.confirmada();
+                if (eraNovo) reservaModelo.current = undefined;
+                void aoGravado(eraNovo, salvo);
+              }}
+              aoBloquear={definirBloqueada}
+              aoCriacaoIncerta={() => {
+                reservaEnviada.current = null;
+                definirCriacaoIncerta(true);
+              }}
+              aoReservar={(id) => {
+                reservaEnviada.current = id;
+                if (formAberto && typeof formAberto === 'object' && 'confirmada' in formAberto)
+                  reservaModelo.current = { id, confirmada: formAberto.confirmada };
+              }}
+              aoGravandoMudou={definirGravando}
+              aoAlterado={() => avisarPendente.current(true)}
+            />
+          ) : null}
+        </>
+      )}
+    </>,
   );
 }

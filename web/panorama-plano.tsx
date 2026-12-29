@@ -29,6 +29,19 @@ export function indicadorDoPlano(observacao: string) {
   return { indicador: partes?.[1] ?? observacao, observado: partes?.[2] };
 }
 
+/** Traduz somente a escala explícita de assinatura. Mantém os dados originais na edição. */
+export function unidadeDoPlano(indicador: string) {
+  const nome = campoInformado(indicador);
+  return /^plano assinado \(0 ou 1\)$/iu.test(nome) ? 'Assinatura do plano' : nome;
+}
+export function valorDoPlano(indicador: string, valor: string) {
+  const texto = rotuloExibicao(valor).trim();
+  if (/^plano assinado \(0 ou 1\)$/iu.test(indicador.trim())) {
+    if (texto === '0') return 'Aguardando assinatura';
+    if (texto === '1') return 'Assinado';
+  }
+  return /^-?\d+\.\d+$/u.test(texto) ? texto.replace('.', ',') : texto;
+}
 export function PanoramaPlano({
   api,
   pacienteId,
@@ -254,7 +267,13 @@ function RevisoesPorArea({
                   {campoInformado(o.responsavel) || 'Responsável a definir'}
                 </small>
                 {o.medida?.resultadoEsperado ? (
-                  <small className="text-meta">Meta · {o.medida.resultadoEsperado}</small>
+                  <small className="text-meta">
+                    Meta ·{' '}
+                    {valorDoPlano(
+                      indicadorDoPlano(o.observacaoProgresso).indicador,
+                      o.medida.resultadoEsperado,
+                    )}
+                  </small>
                 ) : null}
                 {campos.map((campo) => (
                   <small className="text-meta" key={campo.nome}>
