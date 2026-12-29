@@ -794,3 +794,62 @@ it('a família encontra a resposta publicada logo após o seu relato mesmo com o
   ]);
   expect(raiz.textContent).not.toContain('Responder');
 });
+
+it('cancelar resposta protege o texto, reconhece quando foi apagado e preserva a evolução em edição', async () => {
+  const pedido = registro({
+    tipo: 'relato_familiar',
+    autor_usuario_id: familiaId,
+    audiencia: 'equipe',
+    retorno_solicitado: true,
+    conteudo: { dataAcontecimento: '2026-11-05', descricao: 'Pergunta fictícia.' },
+  });
+  const pendencia = vi.fn();
+  const salvar = vi.fn(async () => registro());
+  const tela = render(
+    createElement(TelaDiario, {
+      pacienteId,
+      usuarioId: profissionalId,
+      servico: servico(async () => [pedido], salvar),
+      obterAreas: () => ['Psicologia'],
+      acessoPerdido: vi.fn(),
+      alteracaoPendente: pendencia,
+      ehFamilia: false,
+    }),
+  );
+  const confirmacao = responderConfirmacoes(false);
+  onTestFinished(() => {
+    confirmacao.encerrar();
+    tela.unmount();
+  });
+  const relato = await tela.findByRole('article');
+  const acoes = within(relato);
+  const abrir = () => fireEvent.click(acoes.getByRole('button', { name: 'Responder' }));
+  const cancelar = () => fireEvent.click(acoes.getByRole('button', { name: 'Cancelar' }));
+  abrir();
+  const campo = acoes.getByLabelText(/Atividade \(obrigatória para publicar\)/);
+  fireEvent.input(campo, { target: { value: 'Texto provisório' } });
+  expect(pendencia).toHaveBeenLastCalledWith(true);
+  cancelar();
+  await vi.waitFor(() => expect(confirmacao.chamadas).toHaveLength(1));
+  expect(acoes.getByDisplayValue('Texto provisório')).toBe(campo);
+  fireEvent.input(campo, { target: { value: '' } });
+  expect(pendencia).toHaveBeenLastCalledWith(false);
+  cancelar();
+  expect(document.activeElement).toBe(relato);
+  expect(confirmacao.chamadas).toHaveLength(1);
+
+  const evolucao = tela.getByLabelText(/Atividade \(obrigatória para publicar\)/);
+  fireEvent.input(evolucao, { target: { value: 'Evolução pendente' } });
+  abrir();
+  fireEvent.input(acoes.getByLabelText(/Atividade \(obrigatória para publicar\)/), {
+    target: { value: 'Resposta a descartar' },
+  });
+  confirmacao.resposta = true;
+  cancelar();
+  await vi.waitFor(() => expect(acoes.queryByText('Cancelar')).toBeNull());
+  expect(document.activeElement).toBe(relato);
+  expect(confirmacao.chamadas).toHaveLength(2);
+  expect(tela.getByDisplayValue('Evolução pendente')).toBe(evolucao);
+  expect(pendencia).toHaveBeenLastCalledWith(true);
+  expect(salvar).not.toHaveBeenCalled();
+});

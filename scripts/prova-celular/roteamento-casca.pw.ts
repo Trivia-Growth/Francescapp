@@ -303,12 +303,14 @@ test('sair limpa os filtros mesmo com os responsáveis em consulta', async ({ pa
         url.pathname === '/api/pacientes' && url.searchParams.get('filtro_revisao') === 'vencida'
       );
     });
-    await filtros.getByLabel('Revisão').selectOption('vencida');
+    await filtros.getByLabel('Revisão do caso').selectOption('vencida');
     await filtragem;
     await expect(filtros.locator('summary')).toContainText('Filtros (1)');
     await filtros.locator('summary').press('Enter');
     await expect(filtros).not.toHaveAttribute('open', '');
-    const recorte = filtros.locator('summary').getByText('Revisão vencida', { exact: true });
+    const recorte = filtros
+      .locator('summary')
+      .getByText('Revisão do caso vencida', { exact: true });
     await expect(recorte).toBeVisible();
     await expect(recorte).toHaveCSS('clip-path', 'none');
     await page.getByRole('button', { name: 'Mais', exact: true }).click();
@@ -366,7 +368,7 @@ test('receber responsáveis mantém os filtros abertos e com foco', async ({ pag
   });
   const filtros = page.locator('.francescato-filtros');
   const painel = filtros;
-  const revisao = filtros.getByLabel('Revisão', { exact: true });
+  const revisao = filtros.getByLabel('Revisão do caso', { exact: true });
   const consultaEquipe = page.waitForRequest(
     (pedido) => new URL(pedido.url()).pathname === caminhoEquipe,
   );

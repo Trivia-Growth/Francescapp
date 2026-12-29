@@ -65,6 +65,7 @@ import { SelecaoAprimorada } from './componentes/ui/selecao-aprimorada.js';
 import { confirmar, confirmarDescarte } from './confirmacao.js';
 import type { ComandoConversaoDiario } from './conversao-diario.js';
 import {
+  CAMPOS_SINTESE,
   CamposSintese,
   type ValoresSintese,
   controleSintese,
@@ -505,6 +506,7 @@ function FormularioRelatoFamiliar({
  * à mão num contêiner com ref, a direção que produziu os `NotFoundError` da migração. */
 function FormularioEvolucao({
   responde,
+  aoCancelar,
   obterAreas,
   montarEntradaPorAudio,
   gravar,
@@ -513,6 +515,7 @@ function FormularioEvolucao({
   descartarAcesso,
 }: {
   responde?: RegistroDiario;
+  aoCancelar?: () => void;
   obterAreas: () => readonly string[];
   montarEntradaPorAudio?: EntradaPorAudio;
   gravar: Gravar;
@@ -542,12 +545,30 @@ function FormularioEvolucao({
   );
   const idAtencao = `${idBase}-atencao`;
 
+  function respostaEditada() {
+    const no = envelope.current;
+    if (no?.querySelector<HTMLInputElement>(`[id="${idAtencao}"]`)?.checked) return true;
+    return CAMPOS_SINTESE.some((campo) => {
+      const atual = controleSintese(no, idBase, campo)?.value ?? '';
+      if (campo === 'data') return atual !== hoje;
+      if (campo === 'area') return atual !== (areas[0] ?? '');
+      return atual.trim() !== '';
+    });
+  }
+
+  async function cancelarResposta() {
+    if (respostaEditada() && !(await confirmarDescarte('as alterações da resposta'))) return;
+    if (!envelope.current) return;
+    onAlterar(false);
+    aoCancelar?.();
+  }
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: `onAlterar` é callback fixo desta montagem; `idAudiencia` é derivado de `idBase`, estável.
   useEffect(() => {
     const no = envelope.current;
     if (!no) return;
     const aoEditar = () => {
-      onAlterar(true);
+      onAlterar(!responde || respostaEditada());
       definirAviso('');
     };
     const aoTrocarAudiencia = (evento: Event) => {
@@ -561,9 +582,11 @@ function FormularioEvolucao({
       destinatariosRef.current.textContent = `Ao publicar, este registro ficará visível para: ${rotuloAudiencia[alvo.value as AudienciaDiario]}.`;
     };
     no.addEventListener('input', aoEditar);
+    if (responde) no.addEventListener('change', aoEditar);
     no.addEventListener('change', aoTrocarAudiencia);
     return () => {
       no.removeEventListener('input', aoEditar);
+      no.removeEventListener('change', aoEditar);
       no.removeEventListener('change', aoTrocarAudiencia);
     };
   }, []);
@@ -721,7 +744,16 @@ function FormularioEvolucao({
           {aviso}
         </p>
         <div className={classeAcoes}>
-          {responde ? null : (
+          {responde ? (
+            <Botao
+              className="m-0"
+              peso="discreto"
+              disabled={enviando !== null}
+              aoAtivar={() => void cancelarResposta()}
+            >
+              Cancelar
+            </Botao>
+          ) : (
             <Botao
               className="m-0"
               peso="discreto"
@@ -1188,6 +1220,10 @@ function RegistroArtigo({
           registro.estado !== 'rascunho' ? (
           <FormularioEvolucao
             responde={registro}
+            aoCancelar={() => {
+              definirInlineAberto(null);
+              focarRegistro(registro.diario_registro_id);
+            }}
             obterAreas={obterAreas}
             montarEntradaPorAudio={montarEntradaPorAudio}
             gravar={gravar}
@@ -1229,12 +1265,15 @@ export function TelaDiario({
   focarEvolucao = false,
   solicitarRetorno = false,
   areasProntas,
-  destacarRegistro,
+  destacarRegistro: destaqueInicial,
   contato,
   registrarRevalidacao,
 }: {
   contato?: PortasContato;
-  registrarRevalidacao?: (revalidar: (sinal: AbortSignal) => Promise<void>) => () => void;
+  registrarRevalidacao?: (
+    revalidar: (sinal: AbortSignal) => Promise<void>,
+    destacar: (item: string | undefined) => void,
+  ) => () => void;
   /** Entrada aberta a partir de Mensagens da equipe; recebe foco quando estiver na lista. */
   destacarRegistro?: string;
   pacienteId: string;
@@ -1311,6 +1350,7 @@ export function TelaDiario({
       envelopeEditorRef.current?.querySelector<HTMLElement>('input, textarea')?.focus();
   }, [ehFamilia, estadoLeituras, relendo, areasCarregadas]);
 
+  const [destacarRegistro, definirDestaque] = useState(destaqueInicial);
   const destaqueId = registros.find(
     (r) =>
       destacarRegistro &&
@@ -1319,10 +1359,10 @@ export function TelaDiario({
   const destaquePendente = useRef(destacarRegistro);
   useLayoutEffect(() => {
     const alvo = destaquePendente.current;
-    if (!alvo || estadoLeituras !== 'pronto' || relendo) return;
+    if (!alvo || alvo !== destacarRegistro || estadoLeituras !== 'pronto' || relendo) return;
     destaquePendente.current = undefined;
     if (destaqueId) focarRegistro(destaqueId);
-  }, [estadoLeituras, destaqueId, relendo]);
+  }, [estadoLeituras, destaqueId, relendo, destacarRegistro]);
 
   useEffect(() => {
     if (ehFamilia || !audio) return;
@@ -1449,7 +1489,14 @@ export function TelaDiario({
   const consultarNaRetomada = useRef(consultar);
   consultarNaRetomada.current = consultar;
   useLayoutEffect(
-    () => registrarRevalidacao?.((sinal) => consultarNaRetomada.current(sinal)),
+    () =>
+      registrarRevalidacao?.(
+        (sinal) => consultarNaRetomada.current(sinal),
+        (item) => {
+          destaquePendente.current = item;
+          definirDestaque(item);
+        },
+      ),
     [registrarRevalidacao],
   );
 

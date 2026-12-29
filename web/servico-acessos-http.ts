@@ -133,11 +133,25 @@ export function criarServicoAcessosHttp(identidadeAtual: () => Identidade | null
     }
   }
   return {
-    listar: (cursor?: string) =>
-      enviar(
-        `/api/acessos${cursor ? `?cursor_id=${encodeURIComponent(uuidSchema.parse(cursor))}` : ''}`,
-        listaAcessosSchema,
-      ),
+    async listar(cursor?: string, opcoes?: { incluirCasosVigentes: true }) {
+      const parametros = new URLSearchParams();
+      if (cursor) parametros.set('cursor_id', uuidSchema.parse(cursor));
+      const listarPagina = () =>
+        enviar(`/api/acessos${parametros.size ? `?${parametros}` : ''}`, listaAcessosSchema);
+      if (!opcoes?.incluirCasosVigentes) return listarPagina();
+      parametros.set('incluir_casos_vigentes', 'true');
+      try {
+        return await listarPagina();
+      } catch (erro) {
+        // Versões anteriores recusam parâmetros desconhecidos.
+        if (
+          !(erro instanceof FalhaApi && erro.status === 422 && erro.codigo === 'entrada_invalida')
+        )
+          throw erro;
+        parametros.delete('incluir_casos_vigentes');
+        return listarPagina();
+      }
+    },
     criar: (entrada: CriarAcesso, chave: string) =>
       enviar('/api/acessos', acessoSchema, criarAcessoSchema.parse(entrada), chave),
     consultarOperacao: (id: string) =>

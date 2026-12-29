@@ -62,7 +62,11 @@ type PropsComuns = {
   acessoPerdido(erro: unknown): void;
 };
 export type PropsDarAcesso =
-  | (PropsComuns & { modo: 'administracao'; acessos: ServicoAcessos })
+  | (PropsComuns & {
+      modo: 'administracao';
+      acessos: ServicoAcessos;
+      pessoaInicial?: { usuarioId: string; nome: string; email: string };
+    })
   | (PropsComuns & {
       modo: 'case_manager';
       /** Casos que o CM gere, já confirmados por `meus-casos` (titular ou substituto). */
@@ -370,8 +374,11 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
   );
 
   // Passo 1 (Administradora)
-  const [nome, definirNome] = useState('');
-  const [email, definirEmail] = useState('');
+  const [origem, definirOrigem] = useState(
+    props.modo === 'administracao' ? props.pessoaInicial : undefined,
+  );
+  const [nome, definirNome] = useState(origem?.nome ?? '');
+  const [email, definirEmail] = useState(origem?.email ?? '');
   const [existente, definirExistente] = useState<ContaExistente | null>(null);
   // Passo 1 (CM)
   const [quem, definirQuem] = useState<'equipe' | 'familia' | ''>('');
@@ -602,6 +609,7 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
       try {
         const achada = await procurarConta(email, {
           listarAcessos: (cursor) => servicoAcessos.listar(cursor),
+          usuarioEsperado: origem?.usuarioId,
           listarEquipe: (cursor) => api.listarProfissionais(cursor),
         });
         if (!mesmaSessao()) return;
@@ -762,6 +770,7 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
 
   function recomecar() {
     definirResultado(null);
+    definirOrigem(undefined);
     definirNome('');
     definirEmail('');
     definirExistente(null);
@@ -915,6 +924,7 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
           autoComplete="off"
           maxLength={200}
           value={nome}
+          readOnly={Boolean(origem)}
           erro={erros.nome}
           onChange={(evento) => definirNome(evento.currentTarget.value)}
           classeEnvelope="mb-0"
@@ -931,6 +941,7 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
           spellCheck={false}
           maxLength={254}
           value={email}
+          readOnly={Boolean(origem)}
           erro={erros.email}
           onChange={(evento) => definirEmail(evento.currentTarget.value)}
           classeEnvelope="mb-0"

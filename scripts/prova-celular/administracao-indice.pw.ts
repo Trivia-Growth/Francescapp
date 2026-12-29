@@ -54,7 +54,9 @@ test('entrada geral a 390 px abre o índice compacto na área padrão, com URL e
   await abrir(page, '#administracao');
   await expect(page).toHaveURL(/#administracao\/configuracao$/);
   const indice = page.getByRole('navigation', { name: 'Áreas da administração' });
-  await expect(indice.locator('summary')).toHaveText('SistemaConfiguração');
+  await expect(indice.locator('summary')).toHaveText(
+    'Regras de funcionamentoConfiguração do sistema',
+  );
   await expect(indice.getByRole('link', { name: 'Financeiro', exact: true })).toBeVisible();
   await expect(indice.getByRole('link', { name: 'Equipe', exact: true })).toBeVisible();
 });

@@ -17,6 +17,7 @@
 @import "./espera-com-forma.css" layer(components);
 @import "./francescato-telas.css";
 @import "./administracao.css";
+@import "./pessoas-acessos.css";
 @import "./anamnese.css";
 @import "./autonomia-anamnese.css";
 @import "./editor-roteiro.css";

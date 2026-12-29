@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { ItemAgendaOperacao } from '../packages/contracts/src/agenda-operacao.js';
+import { FalhaApi } from './api.js';
 import { Confirmacoes } from './confirmacao.js';
 import { TelaHoje } from './hoje-profissional-vinculo.js';
 
@@ -34,28 +35,38 @@ const turno: ItemAgendaOperacao = {
   tipo: 'aberto',
 };
 
-function montar(pessoas: { id: string; nome: string }[]) {
+function montar(
+  pessoas: { id: string; nome: string }[],
+  lerCasoDoTurno: (
+    id: string,
+    sinal: AbortSignal,
+  ) => Promise<(typeof ana & { nome_preferencia: string | null }) | undefined> = async () =>
+    undefined,
+) {
   const listarCasos = vi.fn(async () => ({
     itens: pessoas.map((pessoa) => ({ ...pessoa, nome_preferencia: null })),
     proximo_cursor: 'segunda-pagina',
   }));
   const aoAbrir = vi.fn(async () => {});
+  const lerAgenda = vi.fn(async () => [turno]);
   const aoRegistrar = vi.fn();
+  const acessoPerdido = vi.fn();
   render(
     <>
       <Confirmacoes />
       <TelaHoje
         usuarioId={turno.profissional_id}
-        lerAgenda={async () => [turno]}
+        lerAgenda={lerAgenda}
         identidadeAtual={() => null}
         listarCasos={listarCasos}
-        acessoPerdido={vi.fn()}
+        lerCasoDoTurno={lerCasoDoTurno}
+        acessoPerdido={acessoPerdido}
         aoAbrir={aoAbrir}
         aoRegistrar={aoRegistrar}
       />
     </>,
   );
-  return { listarCasos, aoAbrir, aoRegistrar };
+  return { listarCasos, aoAbrir, aoRegistrar, acessoPerdido, lerAgenda };
 }
 
 it('abre o Registro rápido para a pessoa da primeira página e mantém o ingresso geral vazio', async () => {
@@ -138,7 +149,7 @@ it('deixa a escolha manual quando o turno não consta na página autorizada', as
   const pessoa = dialogo.getByRole('combobox', { name: 'Pessoa acompanhada' });
   await vi.waitFor(() => expect(pessoa.textContent).toContain('Selecione uma pessoa'));
   expect(
-    await dialogo.findByText(/A pessoa do turno não aparece nas opções carregadas/),
+    await dialogo.findByText(/Não foi possível confirmar o acesso à pessoa do turno/),
   ).toBeDefined();
   fireEvent.click(pessoa);
   await dialogo.findByRole('option', { name: bruno.nome });
@@ -154,5 +165,103 @@ it('abre diretamente o encerramento do turno em andamento', async () => {
     { ...ana, nome_preferencia: null },
     { turnoParaEncerrar: turno.id },
     false,
+  );
+});
+
+it('seleciona o caso pelo ID autorizado fora da primeira página e preserva as outras opções', async () => {
+  const usuario = userEvent.setup();
+  const lerCaso = vi.fn(async () => ({ ...ana, nome: 'Nome confirmado', nome_preferencia: null }));
+  const { listarCasos, aoAbrir } = montar([bruno], lerCaso);
+  await usuario.click(await screen.findByRole('button', { name: 'Registrar neste turno' }));
+  const dialogo = within(await screen.findByRole('dialog'));
+  const pessoa = dialogo.getByRole('combobox', { name: 'Pessoa acompanhada' });
+  await vi.waitFor(() => expect(pessoa.textContent).toContain('Nome confirmado'));
+  expect(lerCaso).toHaveBeenCalledExactlyOnceWith(ana.id, expect.any(AbortSignal));
+  expect(listarCasos).toHaveBeenCalledTimes(1);
+  await usuario.click(pessoa);
+  await usuario.click(dialogo.getByRole('option', { name: bruno.nome }));
+  await usuario.click(dialogo.getByRole('button', { name: 'Registrar neste turno' }));
+  await vi.waitFor(() => expect(pessoa.textContent).toContain('Nome confirmado'));
+  await usuario.click(dialogo.getByRole('button', { name: 'Abrir formulário completo' }));
+  expect(aoAbrir).toHaveBeenCalledWith(
+    { ...ana, nome: 'Nome confirmado', nome_preferencia: null },
+    'registrar-evolucao',
+  );
+  expect(lerCaso).toHaveBeenCalledTimes(1);
+});
+
+it('não usa o nome da agenda nem o de outro caso quando a resposta não corresponde ao turno', async () => {
+  montar([], async () => ({ ...bruno, nome_preferencia: null }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Registrar neste turno' }));
+  const dialogo = within(await screen.findByRole('dialog'));
+  await dialogo.findByText(/Não foi possível confirmar o acesso/);
+  expect(dialogo.queryByText(ana.nome)).toBeNull();
+  expect(dialogo.queryByText(bruno.nome)).toBeNull();
+  expect(dialogo.getByRole('button', { name: 'Abrir formulário completo' })).toHaveProperty(
+    'disabled',
+    true,
+  );
+});
+
+it('cancela a consulta do turno ao sair do Hoje', async () => {
+  const lerCaso = vi.fn((_id: string, _sinal: AbortSignal) => new Promise<undefined>(() => {}));
+  montar([bruno], lerCaso);
+  fireEvent.click(await screen.findByRole('button', { name: 'Registrar neste turno' }));
+  await vi.waitFor(() => expect(lerCaso).toHaveBeenCalledTimes(1));
+  const sinal = lerCaso.mock.calls[0]?.[1];
+  expect(sinal?.aborted).toBe(false);
+  cleanup();
+  expect(sinal?.aborted).toBe(true);
+});
+
+it('trata a sessão expirada sem preencher a seleção com o nome da agenda', async () => {
+  const erro = new FalhaApi('nao_autenticado', 401);
+  const { acessoPerdido } = montar([bruno], async () => {
+    throw erro;
+  });
+  fireEvent.click(await screen.findByRole('button', { name: 'Registrar neste turno' }));
+  const dialogo = within(await screen.findByRole('dialog'));
+  await vi.waitFor(() => expect(acessoPerdido).toHaveBeenCalledExactlyOnceWith(erro));
+  expect(dialogo.queryByText(ana.nome)).toBeNull();
+});
+
+it('distingue a falha de leitura de um vínculo recusado e permite tentar novamente', async () => {
+  const usuario = userEvent.setup();
+  const lerCaso = vi
+    .fn(async () => ({ ...ana, nome_preferencia: null }))
+    .mockRejectedValueOnce(new FalhaApi('servico_indisponivel', 503));
+  const { acessoPerdido } = montar([bruno], lerCaso);
+  await usuario.click(await screen.findByRole('button', { name: 'Registrar neste turno' }));
+  const dialogo = within(await screen.findByRole('dialog'));
+  await vi.waitFor(() => expect(lerCaso).toHaveBeenCalledTimes(1));
+  expect(dialogo.queryByText(ana.nome)).toBeNull();
+  expect(acessoPerdido).not.toHaveBeenCalled();
+  await usuario.click(dialogo.getByRole('button', { name: 'Registrar neste turno' }));
+  await vi.waitFor(() =>
+    expect(dialogo.getByRole('combobox', { name: 'Pessoa acompanhada' }).textContent).toContain(
+      ana.nome,
+    ),
+  );
+  expect(lerCaso).toHaveBeenCalledTimes(2);
+});
+
+it('revalida a agenda após a recusa do caso e mantém a seleção manual sem o nome recusado', async () => {
+  const { acessoPerdido, lerAgenda } = montar([bruno], async () => {
+    throw new FalhaApi('sem_permissao', 403);
+  });
+  fireEvent.click(await screen.findByRole('button', { name: 'Registrar neste turno' }));
+  const dialogo = within(await screen.findByRole('dialog'));
+  await vi.waitFor(() =>
+    expect(dialogo.getByRole('combobox', { name: 'Pessoa acompanhada' })).toHaveProperty(
+      'disabled',
+      false,
+    ),
+  );
+  expect(acessoPerdido).not.toHaveBeenCalled();
+  expect(lerAgenda).toHaveBeenCalledTimes(2);
+  expect(dialogo.queryByText(ana.nome)).toBeNull();
+  expect(dialogo.getByRole('button', { name: 'Abrir formulário completo' })).toHaveProperty(
+    'disabled',
+    true,
   );
 });

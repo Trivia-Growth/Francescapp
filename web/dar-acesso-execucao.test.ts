@@ -424,6 +424,29 @@ describe('procurarConta', () => {
     });
   });
 
+  it('o atalho da pessoa exige a mesma conta ativa mesmo que o e-mail tenha outro titular', async () => {
+    for (const itens of [
+      [],
+      [
+        conta('ativo', {
+          email: 'ana@example.test',
+          usuario_id: '90000000-0000-4000-8000-000000000006',
+        }),
+      ],
+    ]) {
+      expect(
+        await procurarConta('ana@example.test', {
+          listarAcessos: pagina(itens),
+          listarEquipe: pagina([equipe('vinculada')]),
+          usuarioEsperado: PESSOA,
+        }),
+      ).toMatchObject({
+        tipo: 'sem_casos',
+        motivo: expect.stringMatching(/conta selecionada mudou/),
+      });
+    }
+  });
+
   it('cadastro recusado antes não prende o e-mail: a busca o ignora', async () => {
     const recusado = conta('falha_confirmada', { email: 'ana@example.test' });
     expect(

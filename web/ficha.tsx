@@ -599,7 +599,16 @@ export function TelaFicha({
               ref={titulo}
               tabIndex={-1}
             >
-              {paciente.nome}
+              {equipe && / · CM-\d{4}-\d+$/.test(paciente.nome) ? (
+                <>
+                  {paciente.nome.slice(0, paciente.nome.lastIndexOf(' · CM-'))}
+                  <span className="block font-sans text-meta text-sistema-texto-secundario">
+                    {paciente.nome.slice(paciente.nome.lastIndexOf(' · CM-') + 3)}
+                  </span>
+                </>
+              ) : (
+                paciente.nome
+              )}
             </Titulo>
             {!equipe ||
             (paciente.nome_preferencia && paciente.nome_preferencia !== paciente.nome) ? (

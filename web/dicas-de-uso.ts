@@ -9,6 +9,10 @@ export const dicasDeUso = {
   periodicidade: 'Ainda não foi combinado de quanto em quanto tempo este caso deve ser atualizado.',
   diasEntreAtualizacoes:
     'De quantos em quantos dias alguém da equipe deve registrar algo. Em branco, o sistema não cobra.',
+  antecedenciaAvisoRevisao:
+    'Quantos dias antes da próxima revisão acordada aparece o aviso em Pendências.',
+  intervaloRevisaoPlano:
+    'Define de quanto em quanto tempo o plano deve ser revisto. A próxima data é calculada pelo sistema.',
   diasRetornoEncaminhamento:
     'Quantos dias esperar a resposta de um encaminhamento antes de avisar.',
   alterarEtapa:

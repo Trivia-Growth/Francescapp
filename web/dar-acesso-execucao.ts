@@ -559,6 +559,7 @@ export async function procurarConta(
   email: string,
   portas: {
     listarAcessos(cursor?: string): Promise<Pagina<Acesso>>;
+    usuarioEsperado?: string;
     listarEquipe(cursor?: string): Promise<Pagina<ItemEquipe>>;
   },
 ): Promise<ContaExistente | null> {
@@ -574,6 +575,19 @@ export async function procurarConta(
     ),
     todasAsPaginas(portas.listarEquipe, (item) => item.email.toLowerCase() === alvo),
   ]);
+  // O atalho de uma conta ativa nunca pode virar criação nem trocar de titular.
+  if (
+    portas.usuarioEsperado &&
+    (acesso?.usuario_id !== portas.usuarioEsperado ||
+      acesso.estado !== 'ativo' ||
+      (equipe?.usuario_id && equipe.usuario_id !== portas.usuarioEsperado))
+  )
+    return {
+      tipo: 'sem_casos',
+      rotulo: alvo,
+      perfil: 'Conta a conferir',
+      motivo: 'A conta selecionada mudou. Volte a Pessoas e acessos e confira o cadastro.',
+    };
   if (!acesso && !equipe) return null;
   const rotulo = acesso ? `${acesso.nome} (${acesso.email})` : alvo;
   const perfil = acesso?.funcao ?? equipe?.perfil ?? 'profissional';

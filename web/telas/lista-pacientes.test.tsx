@@ -213,7 +213,7 @@ it('mantém visível o recorte ativo com o painel recolhido e entrega mudanças 
   revisao.value = 'vencida';
   fireEvent(revisao, new Event('change'));
   expect(props.aoFiltrar).toHaveBeenCalledWith({ pendencia: 'abertas', revisao: 'vencida' });
-  expect(resumo?.textContent).toContain('Revisão vencida');
+  expect(resumo?.textContent).toContain('Revisão do caso vencida');
 });
 
 it('restaura busca, filtro, página e foco com contexto autorizado e anuncia uma linha ausente', () => {
@@ -224,7 +224,7 @@ it('restaura busca, filtro, página e foco com contexto autorizado e anuncia uma
   });
   expect(screen.getByText('Página 2')).toBeTruthy();
   expect(screen.getByRole('searchbox')).toHaveProperty('value', 'aninha');
-  expect(container.querySelector('summary')?.textContent).toContain('Revisão próxima');
+  expect(container.querySelector('summary')?.textContent).toContain('Revisão do caso próxima');
   expect(restaurarFocoCarteira(container, ANA.id)).toBeTruthy();
   expect(document.activeElement).toBe(
     screen.getByRole('button', { name: /Abrir ficha de Aninha/ }),
@@ -419,7 +419,7 @@ it('combina filtros rápidos com os refinamentos e espelha o recorte restaurado'
   atualizar({ filtros: { revisao: 'vencida' } });
   expect(pendencias.getAttribute('aria-pressed')).toBe('false');
   expect(
-    rapidos.getByRole('button', { name: 'Revisão vencida' }).getAttribute('aria-pressed'),
+    rapidos.getByRole('button', { name: 'Revisão do caso vencida' }).getAttribute('aria-pressed'),
   ).toBe('true');
   await usuario.click(todos);
   expect(props.aoFiltrar).toHaveBeenLastCalledWith({});
@@ -586,7 +586,7 @@ it('apresenta os campos ricos projetados, com fonte, datas e ausência conhecida
   expect(celulaResponsavel?.textContent).not.toContain('Ativo');
   const proximaAcao = linhaAna.getByText('04/12/2026', { exact: true }).closest('td');
   expect(linhaAna.getByText('08/12/2026', { exact: true }).closest('td')).toBe(proximaAcao);
-  expect(proximaAcao?.textContent).toContain('Próxima revisão');
+  expect(proximaAcao?.textContent).toContain('Revisão do objetivo');
   expect(proximaAcao?.querySelector('strong')).toBeNull();
   expect(ana?.textContent).toContain('CASO-0001');
   expect(ana?.textContent).toContain('Carla Fictícia');
@@ -595,7 +595,7 @@ it('apresenta os campos ricos projetados, com fonte, datas e ausência conhecida
   expect(ana?.textContent).toContain('Turno01/12/2026');
   expect(ana?.textContent).toContain('08/12/2026');
   expect(bruno?.textContent).toContain('Sem ação prevista');
-  expect(bruno?.textContent).toContain('Sem revisão marcada');
+  expect(bruno?.textContent).toContain('Sem revisão de objetivo prevista');
   expect(bruno?.textContent).toContain('Sem etapa definida');
   expect(bruno?.textContent).toContain('Último registroIndisponível');
   expect(inconclusiva?.textContent).toContain('Próxima açãoNão foi possível confirmar');

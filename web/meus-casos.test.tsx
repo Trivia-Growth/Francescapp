@@ -57,6 +57,11 @@ it('mostra só os casos sob responsabilidade, na ordem do servidor; os de atuaç
       .getByRole('link', { name: /Pendência vencida/ })
       .getAttribute('href'),
   ).toContain('pendencias');
+  expect(
+    within(demais)
+      .getByRole('link', { name: 'Combinar intervalo de revisão de Davi fictício' })
+      .getAttribute('href'),
+  ).toBe('#paciente/10000000-0000-4000-8000-000000000002/preferencias');
   // FR-102: o caso de outro responsável não entra em "Meus casos"; fica na carteira.
   expect(screen.queryByText('Eva fictícia')).toBeNull();
   expect(screen.getByText(/também atua em 1 caso de outro responsável/)).toBeTruthy();
@@ -134,4 +139,21 @@ it('não apresenta ausência de atenção quando um caso veio sem motivos', asyn
   );
   expect(await screen.findByText(/regra de atenção ainda não está disponível/)).toBeTruthy();
   expect(screen.queryByText(/pede atenção agora/)).toBeNull();
+});
+
+it('mantém o caso visível mesmo sem alerta e não repete o que está fora do resumo', async () => {
+  const casos = ['1', '2', '3', '4'].map((id) => caso(id, 'titular', `Paciente ${id}`));
+  render(
+    <PainelMeusCasos
+      ler={async () => ({ ...dados, casos })}
+      acessoPerdido={vi.fn()}
+      sempreVisivel
+    />,
+  );
+  const lista = await screen.findByRole('list', { name: 'Casos sob sua responsabilidade' });
+  expect(within(lista).getByText('Paciente 1')).toBeTruthy();
+  expect(within(lista).queryByText('Paciente 4')).toBeNull();
+  fireEvent.click(screen.getByText(/Outros casos sob sua responsabilidade/));
+  expect(screen.getAllByText('Paciente 1')).toHaveLength(1);
+  expect(screen.getByText('Paciente 4')).toBeTruthy();
 });

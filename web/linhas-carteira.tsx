@@ -86,12 +86,12 @@ const colunasOperacionais: readonly ColunaOperacional[] = [
   },
   {
     campo: 'prazo',
-    rotulo: 'Próxima revisão',
+    rotulo: 'Revisão do objetivo',
     mostrar: ({ prazo }) =>
       prazo ? (
         <time dateTime={prazo}>{dataCivil.format(new Date(prazo))}</time>
       ) : (
-        'Sem revisão marcada'
+        'Sem revisão de objetivo prevista'
       ),
   },
 ];

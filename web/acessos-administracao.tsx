@@ -22,7 +22,7 @@
  */
 import { type FormEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import type { Acesso, FuncaoConta } from '../packages/contracts/src/acessos.js';
+import type { Acesso, FuncaoConta, ListaAcessos } from '../packages/contracts/src/acessos.js';
 import { uuidSchema } from '../packages/contracts/src/comum.js';
 import { criarAcessoSchema } from '../packages/contracts/src/acessos.js';
 import { statusErroHttp } from '../packages/contracts/src/erros.js';
@@ -37,7 +37,7 @@ import { type ColunaTabela, ListaRotulada, Tabela } from './componentes/ui/tabel
 import { MarcaEstado } from './componentes/ui/marca-estado.js';
 import { SelecaoAprimorada } from './componentes/ui/selecao-aprimorada.js';
 import { Superficie } from './componentes/ui/superficie.js';
-import './estilos/tema.css';
+import { ArrowUpRight, Plus, RefreshCw } from 'lucide-react';
 import type { ServicoAcessos } from './servico-acessos-http.js';
 
 const funcoes: Record<FuncaoConta, string> = {
@@ -92,7 +92,27 @@ function traduzir(mapa: Record<string, string>, chave: string, campo: string): s
 type Opcoes = {
   identidadeAtual(): { usuario_id: string; session_id: string } | null;
   acessoPerdido(erro: unknown): void;
+  abrirCasos?(pessoa?: { usuarioId: string; nome: string; email: string }): void;
 };
+
+type Pessoa = ListaAcessos['itens'][number];
+
+function normalizar(valor: string) {
+  return valor.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('pt-BR').trim();
+}
+
+function aceitaVinculo(item: Pessoa) {
+  return (
+    item.estado === 'ativo' &&
+    item.usuario_id !== null &&
+    item.funcao !== 'financeiro' &&
+    item.funcao !== 'administrador'
+  );
+}
+
+function totalCasos(item: Pessoa) {
+  return aceitaVinculo(item) ? item.casos_vigentes : undefined;
+}
 
 export function TelaAcessos({
   servico,
@@ -101,11 +121,15 @@ export function TelaAcessos({
   servico: ServicoAcessos;
   opcoes: Opcoes;
 }) {
-  const [itens, definirItens] = useState<readonly Acesso[]>([]);
+  const [itens, definirItens] = useState<readonly Pessoa[]>([]);
   const [status, definirStatus] = useState('Consultando acessos…');
   const [ocupada, marcarOcupada] = useState(true);
   const [pendente, marcarPendente] = useState<string | null>(null);
   const [temMais, definirTemMais] = useState(false);
+
+  const [busca, definirBusca] = useState('');
+  const [filtroFuncao, definirFiltroFuncao] = useState('');
+  const [filtroSituacao, definirFiltroSituacao] = useState('');
 
   const [nome, definirNome] = useState('');
   const [email, definirEmail] = useState('');
@@ -126,7 +150,7 @@ export function TelaAcessos({
   }, []);
 
   const cursorRef = useRef<string | null>(null);
-  const itensRef = useRef<readonly Acesso[]>([]);
+  const itensRef = useRef<readonly Pessoa[]>([]);
   const listaConfirmadaRef = useRef(false);
   const [listaConfirmada, marcarListaConfirmada] = useState(false);
   const definirListaConfirmada = useCallback((valor: boolean) => {
@@ -192,7 +216,10 @@ export function TelaAcessos({
     async (adicionar = false): Promise<void> => {
       definirListaConfirmada(false);
       definirStatus('Consultando acessos…');
-      const pagina = await servico.listar(adicionar ? (cursorRef.current ?? undefined) : undefined);
+      const pagina = await servico.listar(
+        adicionar ? (cursorRef.current ?? undefined) : undefined,
+        { incluirCasosVigentes: true },
+      );
       if (!atual()) return;
       definirListaConfirmada(true);
       const todos = adicionar ? [...itensRef.current, ...pagina.itens] : [...pagina.itens];
@@ -433,54 +460,141 @@ export function TelaAcessos({
     });
   }
 
+  function vincularCaso(item: Pessoa) {
+    if (item.estado === 'ativo' && item.usuario_id && item.email) {
+      opcoes.abrirCasos?.({ usuarioId: item.usuario_id, nome: item.nome, email: item.email });
+    }
+  }
+
+  const termo = normalizar(busca);
+  const visiveis = itens.filter((item) => {
+    if (filtroFuncao && item.funcao !== filtroFuncao) return false;
+    if (termo && !normalizar(item.nome).includes(termo) && !normalizar(item.email).includes(termo))
+      return false;
+    switch (filtroSituacao) {
+      case 'aguardando':
+        return (
+          item.estado === 'aguardando_google' || item.estado === 'aguardando_confirmacao_email'
+        );
+      case 'sem_caso':
+        return totalCasos(item) === 0;
+      case 'pendencia':
+        return (
+          item.estado === 'reservado' ||
+          item.estado === 'conflito' ||
+          item.estado === 'falha_confirmada'
+        );
+      default:
+        return !filtroSituacao || item.estado === filtroSituacao;
+    }
+  });
+
+  const porUsuario = new Map(
+    itens.filter((item) => item.usuario_id).map((item) => [item.usuario_id, item.nome]),
+  );
   // Tabela em eixo único que vira lista rotulada sem largura (SC-VIS-025-B), como Equipe.
-  const colunas: ReadonlyArray<ColunaTabela<Acesso>> = [
+  const colunas: ReadonlyArray<ColunaTabela<Pessoa>> = [
     {
       titulo: 'Pessoa',
-      largura: 'w-[26%]',
+      largura: 'w-[27%]',
       celula: (item) => (
         <span className="administracao-pessoa-bloco">
           <span className="administracao-pessoa-email">{item.nome}</span>
           <span className="administracao-pessoa-detalhe">{item.email}</span>
-        </span>
-      ),
-    },
-    {
-      titulo: 'Função e entrada',
-      largura: 'w-[20%]',
-      celula: (item) => (
-        <span className="administracao-pessoa-bloco">
-          <span>{traduzir(funcoes, item.funcao, 'função')}</span>
           <span className="administracao-pessoa-detalhe">
-            {item.metodo === 'interno' ? 'E-mail e senha' : 'Google da organização'}
+            Cadastro em <time dateTime={item.criado_em}>{formatarInstante(item.criado_em)}</time>
           </span>
         </span>
       ),
     },
     {
+      titulo: 'Função',
+      largura: 'w-[15%]',
+      celula: (item) => traduzir(funcoes, item.funcao, 'função'),
+    },
+    {
+      titulo: 'Entrada',
+      largura: 'w-[11%]',
+      celula: (item) => (item.metodo === 'interno' ? 'E-mail' : 'Google'),
+    },
+    {
+      titulo: 'Casos',
+      largura: 'w-[11%]',
+      celula: (item) => {
+        if (!aceitaVinculo(item)) {
+          return <span aria-label="Não se aplica">—</span>;
+        }
+        const total = totalCasos(item);
+        if (total !== undefined) return total;
+        return opcoes.abrirCasos ? (
+          <Botao
+            tamanho="linha"
+            peso="discreto"
+            disabled={ocupada}
+            aoAtivar={() => opcoes.abrirCasos?.()}
+            rotuloLeitura={`Ver na ficha os casos de ${item.nome}`}
+          >
+            Ver na ficha
+          </Botao>
+        ) : (
+          'Indisponível'
+        );
+      },
+    },
+    {
       titulo: 'Situação',
-      largura: 'w-[22%]',
+      largura: 'w-[20%]',
       celula: (item) => (
         <span className="administracao-pessoa-bloco">
-          <MarcaEstado data-situacao={item.estado} className="whitespace-normal">
+          <MarcaEstado
+            data-situacao={item.estado}
+            tom={
+              item.estado === 'ativo'
+                ? 'padrao'
+                : item.estado === 'revogado'
+                  ? 'contorno'
+                  : 'aguardando'
+            }
+            className="whitespace-normal"
+          >
             {traduzir(estados, item.estado, 'estado')}
           </MarcaEstado>
+          {item.estado === 'aguardando_google' ? (
+            <span className="administracao-pessoa-detalhe">
+              Peça que entre com o Google da organização.
+            </span>
+          ) : null}
+          {item.estado === 'aguardando_confirmacao_email' ? (
+            <span className="administracao-pessoa-detalhe">
+              Peça que confirme o código recebido por e-mail.
+            </span>
+          ) : null}
+          {totalCasos(item) === 0 ? (
+            opcoes.abrirCasos ? (
+              <Botao
+                peso="discreto"
+                tamanho="linha"
+                disabled={ocupada}
+                aoAtivar={() => vincularCaso(item)}
+                rotuloLeitura={`Vincular caso a ${item.nome}`}
+              >
+                <span>Vincular caso</span>
+                <ArrowUpRight size={14} aria-hidden="true" />
+              </Botao>
+            ) : (
+              <span className="administracao-pessoa-detalhe">Vincular caso na ficha</span>
+            )
+          ) : null}
           {item.estado === 'revogado' && item.revogacao ? (
             <span className="administracao-pessoa-detalhe" data-revogacao={item.operacao_id}>
               <time dateTime={item.revogacao.em}>{formatarInstante(item.revogacao.em)}</time>
               {`, por ${
-                itens.find((outro) => outro.usuario_id === item.revogacao?.por_usuario_id)?.nome ??
-                'outra conta da Administração'
+                porUsuario.get(item.revogacao.por_usuario_id) ?? 'outra conta da Administração'
               }. Motivo: ${item.revogacao.motivo}`}
             </span>
           ) : null}
         </span>
       ),
-    },
-    {
-      titulo: 'Cadastro',
-      largura: 'w-[16%]',
-      celula: (item) => <time dateTime={item.criado_em}>{formatarInstante(item.criado_em)}</time>,
     },
     {
       titulo: 'Ações',
@@ -489,13 +603,19 @@ export function TelaAcessos({
         item.estado === 'conflito' || item.estado === 'falha_confirmada' ? (
           '—'
         ) : (
-          <span className="flex flex-wrap gap-2">
-            <Botao peso="discreto" disabled={ocupada} aoAtivar={() => conferirLinha(item)}>
+          <span className="pessoas-acoes">
+            <Botao
+              peso="discreto"
+              tamanho="linha"
+              disabled={ocupada}
+              aoAtivar={() => conferirLinha(item)}
+            >
               Conferir situação
             </Botao>
             {revogavel(item) ? (
               <Botao
                 peso="discreto"
+                tamanho="linha"
                 disabled={ocupada}
                 marca="revogar-acesso"
                 aria-label={`Revogar acesso de ${item.nome}`}
@@ -507,6 +627,7 @@ export function TelaAcessos({
             {item.estado === 'revogado' ? (
               <Botao
                 peso="discreto"
+                tamanho="linha"
                 disabled={ocupada}
                 marca="reativar-acesso"
                 aria-label={`Reativar acesso de ${item.nome}`}
@@ -527,31 +648,97 @@ export function TelaAcessos({
       aria-busy={ocupada}
       className="francescato-tela administracao-colecao"
     >
-      {/* Cabeçalho da página (redesign 3.2): o escopo da operação vem antes da lista. */}
       <header className="administracao-cabecalho">
         <div>
-          <h2>Acessos ao sistema</h2>
+          <h2>Pessoas e acessos</h2>
           <p>
-            Crie contas autorizadas. Cada pessoa terá uma função e um método de entrada. Casos e
-            permissões clínicas continuam sendo concedidos separadamente, na Ficha.
+            O acesso permite entrar no aplicativo. Para vincular a pessoa, escolha o caso e abra a
+            ficha.
           </p>
         </div>
+        <Botao
+          disabled={criacaoFechada}
+          aoAtivar={() => nomeRef.current?.querySelector('input')?.focus()}
+        >
+          <Plus size={16} aria-hidden="true" /> Novo acesso
+        </Botao>
       </header>
-      <Superficie
-        titulo="Contas criadas por esta administração"
-        acao={
-          <Botao
-            peso="secundario"
-            disabled={ocupada}
-            aoAtivar={() => void executar(() => carregar())}
-          >
-            Atualizar acessos
-          </Botao>
-        }
-      >
+      <Superficie className="pessoas-diretorio">
         <div className="grid gap-4">
+          <div className="pessoas-filtros">
+            <Campo
+              id="pessoas-busca"
+              rotulo="Buscar pessoa"
+              tipo="search"
+              placeholder="Nome ou e-mail"
+              autoComplete="off"
+              value={busca}
+              onChange={(evento) => definirBusca(evento.currentTarget.value)}
+              classeEnvelope="mb-0"
+            />
+            <SelecaoAprimorada
+              id="pessoas-funcao"
+              rotulo="Filtrar por função"
+              classeEnvelope="mb-0"
+              value={filtroFuncao}
+              onChange={(evento) => definirFiltroFuncao(evento.currentTarget.value)}
+            >
+              <option value="">Todas as funções</option>
+              {Object.entries(funcoes).map(([valor, texto]) => (
+                <option key={valor} value={valor}>
+                  {texto}
+                </option>
+              ))}
+            </SelecaoAprimorada>
+            <SelecaoAprimorada
+              id="pessoas-situacao"
+              rotulo="Filtrar por situação"
+              classeEnvelope="mb-0"
+              value={filtroSituacao}
+              onChange={(evento) => definirFiltroSituacao(evento.currentTarget.value)}
+            >
+              <option value="">Todas as situações</option>
+              <option value="ativo">Ativos</option>
+              <option value="aguardando">Aguardando entrada</option>
+              {itens.some((item) => totalCasos(item) !== undefined) ||
+              filtroSituacao === 'sem_caso' ? (
+                <option value="sem_caso">Vincular caso</option>
+              ) : null}
+              <option value="revogado">Revogados</option>
+              <option value="pendencia">Cadastro a conferir</option>
+            </SelecaoAprimorada>
+            <Botao
+              peso="discreto"
+              disabled={ocupada}
+              aoAtivar={() => void executar(() => carregar())}
+            >
+              <RefreshCw size={15} aria-hidden="true" />
+              <span>Atualizar acessos</span>
+            </Botao>
+          </div>
+          <div className="pessoas-resumo">
+            <span aria-live="polite">
+              {visiveis.length} de {itens.length}{' '}
+              {itens.length === 1 ? 'pessoa carregada' : 'pessoas carregadas'}
+              {temMais ? ' · Há mais acessos para carregar' : ''}
+            </span>
+            {opcoes.abrirCasos ? (
+              <Botao
+                peso="discreto"
+                tamanho="linha"
+                disabled={ocupada}
+                aoAtivar={() => opcoes.abrirCasos?.()}
+              >
+                Abrir casos <ArrowUpRight size={15} aria-hidden="true" />
+              </Botao>
+            ) : null}
+          </div>
           <output
-            className="m-0 block text-(length:--texto-1) text-texto-suave empty:hidden"
+            className={
+              status === 'Acessos consultados.'
+                ? 'sr-only'
+                : 'm-0 block text-(length:--texto-1) text-texto-suave empty:hidden'
+            }
             aria-live="polite"
           >
             {status}
@@ -571,17 +758,35 @@ export function TelaAcessos({
               texto="Preencha o novo acesso abaixo."
             />
           ) : null}
-          <Esqueleto ocupado={ocupada} hidden={listaConfirmada && !ocupada && itens.length === 0}>
+          {listaConfirmada && !ocupada && itens.length > 0 && visiveis.length === 0 ? (
+            <div className="grid justify-items-center gap-2">
+              <p className="m-0">Nenhuma pessoa encontrada entre os acessos carregados.</p>
+              <Botao
+                peso="discreto"
+                aoAtivar={() => {
+                  definirBusca('');
+                  definirFiltroFuncao('');
+                  definirFiltroSituacao('');
+                }}
+              >
+                Limpar filtros
+              </Botao>
+            </div>
+          ) : null}
+          <Esqueleto
+            ocupado={ocupada}
+            hidden={listaConfirmada && !ocupada && visiveis.length === 0}
+          >
             <div className="@container/acessos min-w-0">
               <ListaRotulada
-                itens={itens}
+                itens={visiveis}
                 colunas={colunas}
                 chave={(item) => item.operacao_id}
                 rotulo="Acessos criados por esta administração"
                 className="administracao-registros-lista @tabela/acessos:hidden"
               />
               <Tabela
-                itens={itens}
+                itens={visiveis}
                 colunas={colunas}
                 chave={(item) => item.operacao_id}
                 rotulo="Acessos criados por esta administração"

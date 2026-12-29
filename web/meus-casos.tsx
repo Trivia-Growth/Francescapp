@@ -131,7 +131,7 @@ function Revisao({ caso, disponivel }: { caso: MeuCaso; disponivel: boolean }) {
       {gere ? (
         <a
           className="meus-casos-acao"
-          href={hashFicha(caso.paciente_id, 'plano')}
+          href={hashFicha(caso.paciente_id, 'preferencias')}
           data-paciente-id={caso.paciente_id}
         >
           <CalendarCog size={15} aria-hidden="true" /> Combinar intervalo de revisão
@@ -277,6 +277,8 @@ export function PainelMeusCasos({
   const prioritarios = responsaveis.filter((caso) => caso.motivos?.length);
   const demais = responsaveis.filter((caso) => !caso.motivos?.length);
   const emAtencao = prioritarios.length;
+  const visiveis = emAtencao ? prioritarios : demais.slice(0, 3);
+  const outros = emAtencao ? demais : demais.slice(visiveis.length);
 
   return (
     <section
@@ -346,14 +348,16 @@ export function PainelMeusCasos({
           {responsaveis.length ? (
             regraCompleta ? (
               <>
-                {emAtencao ? (
-                  <Lista casos={prioritarios} dados={dados} rotulo="Casos que pedem atenção" />
-                ) : null}
-                {demais.length ? (
+                <Lista
+                  casos={visiveis}
+                  dados={dados}
+                  rotulo={emAtencao ? 'Casos que pedem atenção' : 'Casos sob sua responsabilidade'}
+                />
+                {outros.length ? (
                   <details className="seu-dia-carteira">
-                    <summary>Outros casos sob sua responsabilidade ({demais.length})</summary>
+                    <summary>Outros casos sob sua responsabilidade ({outros.length})</summary>
                     <Lista
-                      casos={demais}
+                      casos={outros}
                       dados={dados}
                       rotulo="Demais casos sob sua responsabilidade"
                     />

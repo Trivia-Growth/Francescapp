@@ -831,6 +831,7 @@ export function desmontarCamposDeCadastro(): void {
   retomadaFinanceiraEmVoo?.abort();
   encerrarTour();
   encerrarConviteAvisos();
+  pessoaParaVincular = undefined;
   sessao = null;
   esquecerAberturaPeloAviso();
   cancelarTransicao();
@@ -1171,11 +1172,18 @@ let reconfirmacaoDocumentos: AbortController | null = null;
 let etapaAberta: { id: string; revalidar: (sinal: AbortSignal) => Promise<void> } | null = null;
 let visaoSuspensa = false;
 let visaoSemPrevia = false;
-let diarioAberto: { id: string; revalidar: (sinal: AbortSignal) => Promise<void> } | null = null;
+let diarioAberto: {
+  id: string;
+  revalidar: (sinal: AbortSignal) => Promise<void>;
+  destacar: (item: string | undefined) => void;
+} | null = null;
 
 function acompanharRevalidacaoDoDiario(id: string) {
-  return (revalidar: (sinal: AbortSignal) => Promise<void>) => {
-    const aberto = { id, revalidar };
+  return (
+    revalidar: (sinal: AbortSignal) => Promise<void>,
+    destacar: (item: string | undefined) => void,
+  ) => {
+    const aberto = { id, revalidar, destacar };
     diarioAberto = aberto;
     return () => {
       if (diarioAberto === aberto) diarioAberto = null;
@@ -3316,6 +3324,17 @@ function secoesDaFicha(
         );
       },
     });
+  secoes.push({
+    id: 'preferencias',
+    rotulo: 'Preferências do caso',
+    compor: async () =>
+      createElement((await import('./preferencias-caso.js')).PreferenciasCaso, {
+        pacienteId: paciente.id,
+        servico: servicoPendenciasGuardado(),
+        api,
+        acessoPerdido,
+      }),
+  });
   secoes.push(
     {
       id: 'pendencias',
@@ -3460,14 +3479,12 @@ function secoesDaFicha(
     rotulo: 'Diário',
     descarte: descarteDiario,
     compor: async (pendente) => {
-      const destaque =
-        itemDaRotaFicha(paciente.id, 'diario') ??
-        (retornoEmDestaque?.pacienteId === paciente.id ? retornoEmDestaque.registroId : undefined);
+      const retorno =
+        retornoEmDestaque?.pacienteId === paciente.id ? retornoEmDestaque.registroId : undefined;
       retornoEmDestaque = undefined;
       const focarEvolucao = intencao.atual === 'registrar-evolucao';
       const caminhoDoEditor = focarEvolucao || intencao.atual === 'diario';
       if (caminhoDoEditor) intencao.atual = undefined;
-      const confirmarLeituraAntesDoEditor = caminhoDoEditor || Boolean(destaque);
       const areasProntas = pedirAreasDoDiario();
       const modo = modoDeAcessoAtual();
       const usaContaDaEquipe = modo === 'google' || modo === 'interno';
@@ -3484,6 +3501,9 @@ function secoesDaFicha(
         ? (origem, alteracao, concluido, comando) =>
             comporConversaoDaFicha(conversao, paciente.id, origem, alteracao, concluido, comando)
         : undefined;
+      // A rota pode mudar enquanto os módulos do Diário estão chegando.
+      const destaque = itemDaRotaFicha(paciente.id, 'diario') ?? retorno;
+      const confirmarLeituraAntesDoEditor = caminhoDoEditor || Boolean(destaque);
       const servicoDiario = criarServicoDiarioHttp(identidadeAtual);
       const recursoDiario = ['diario', paciente.id];
       return createElement(TelaDiario, {
@@ -4618,6 +4638,7 @@ function mostrarAcesso(mensagem = '', tom: 'error' | 'success' | 'neutral' = 'ne
   esquecerRetomada();
   encerrarTour();
   encerrarConviteAvisos();
+  pessoaParaVincular = undefined;
   sessao = null;
   esquecerAberturaPeloAviso();
   cancelarTransicao();
@@ -4912,6 +4933,10 @@ const audienciaFinanceira = criarAudienciaFinanceira(
   },
 );
 
+// O atalho é consumido uma vez na mesma sessão. Nenhum nome ou e-mail entra na URL.
+let pessoaParaVincular:
+  | { sessao: Sessao; pessoa: { usuarioId: string; nome: string; email: string } }
+  | undefined;
 const areasAdministracao: AreaAdministracao[] = [
   {
     id: 'plano-cuidado',
@@ -4978,7 +5003,15 @@ const areasAdministracao: AreaAdministracao[] = [
     carregar: async () =>
       createElement((await import('./acessos-administracao.js')).TelaAcessos, {
         servico: criarServicoAcessosHttp(identidadeAtual),
-        opcoes: { identidadeAtual, acessoPerdido },
+        opcoes: {
+          identidadeAtual,
+          acessoPerdido,
+          abrirCasos: (pessoa) => {
+            if (!sessao) return;
+            pessoaParaVincular = pessoa ? { sessao, pessoa } : undefined;
+            irPara(pessoa ? '#administracao/dar-acesso' : '#carteira');
+          },
+        },
       }),
   },
   {
@@ -5035,12 +5068,16 @@ const areasAdministracao: AreaAdministracao[] = [
       atual.usuario.perfil === 'administrador' &&
       atual.capacidades.includes('administrar_concessoes'),
     carregar: async () => {
+      const pessoaInicial =
+        pessoaParaVincular?.sessao === sessao ? pessoaParaVincular?.pessoa : undefined;
+      pessoaParaVincular = undefined;
       const [{ AssistenteDarAcesso }, { criarServicoVinculoFamiliaHttp }] = await Promise.all([
         import('./dar-acesso.js'),
         import('./servico-vinculo-familia-http.js'),
       ]);
       return createElement(AssistenteDarAcesso, {
         modo: 'administracao',
+        pessoaInicial,
         api,
         acessos: criarServicoAcessosHttp(identidadeAtual),
         vinculoFamilia: criarServicoVinculoFamiliaHttp(identidadeAtual),
@@ -6279,6 +6316,13 @@ function mostrarHome(): void {
         api.consultarCompromissosCaso(filtros, AbortSignal.any([sinal, controle.signal])),
       listarCasos: (cursor, sinal) =>
         api.listarPacientes(cursor, undefined, AbortSignal.any([sinal, controle.signal])),
+      lerCasoDoTurno: async (id, sinal) => {
+        const leitura = AbortSignal.any([sinal, controle.signal]);
+        const { paciente } = await lerAberturaFichaProfissional(id, leitura, {
+          meuCaso: (paciente_id, signal) => api.consultarMeusCasos({ paciente_id }, signal),
+        });
+        return paciente;
+      },
       acessoPerdido: homeEditorial.acessoPerdido,
       aoAbrir: async (pessoa, destino, confirmarAbertura) => {
         await api.confirmarVinculoPaciente(pessoa.id, controle.signal);
@@ -6594,7 +6638,15 @@ function navegarPelaRota(focarTitulo: boolean | Element = false): void {
       fecharRegras();
       if (ficha && fichaPaciente?.id !== rota.ficha.id) fecharFicha();
       if (!ficha) void abrirFichaPelaRota();
-      else if (ficha.secaoAtual() !== rota.ficha.secao) {
+      else if (
+        ficha.secaoAtual() === 'diario' &&
+        rota.ficha.secao === 'diario' &&
+        diarioAberto?.id === rota.ficha.id
+      ) {
+        // A troca de aviso é dentro do Diário. Remontar a seção perderia os editores em uso.
+        consumirAberturaPeloAviso(rota.ficha.id);
+        diarioAberto.destacar(rota.ficha.item);
+      } else if (ficha.secaoAtual() !== rota.ficha.secao) {
         const aberta = ficha;
         void aberta.selecionar(rota.ficha.secao, { confirmar: false }).then((selecionada) => {
           if (ficha !== aberta) return;
@@ -7666,6 +7718,7 @@ async function sair(): Promise<void> {
   esquecerRetomada();
   encerrarTour();
   encerrarConviteAvisos();
+  pessoaParaVincular = undefined;
   sessao = null;
   esquecerAberturaPeloAviso();
   cancelarTransicao();

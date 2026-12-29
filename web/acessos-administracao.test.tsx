@@ -8,7 +8,7 @@ import { TelaAcessos } from './acessos-administracao.js';
 import { criarServicoAcessosHttp } from './servico-acessos-http.js';
 import { FalhaApi } from './api.js';
 import { criarErroPublicoSemCampos } from '../packages/contracts/src/erros.js';
-import type { Acesso } from '../packages/contracts/src/acessos.js';
+import type { Acesso, ListaAcessos } from '../packages/contracts/src/acessos.js';
 
 function montarAcessosAdministracao(
   raiz: HTMLElement,
@@ -40,7 +40,11 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
-function preparar(falhaLista = false, itens: Acesso[] = [acesso]) {
+function preparar(
+  falhaLista = false,
+  itens: ListaAcessos['itens'] = [acesso],
+  opcoes: Partial<ComponentProps<typeof TelaAcessos>['opcoes']> = {},
+) {
   const identidadeAtual = () => ({ usuario_id: usuario, session_id: sessao });
   const servico = criarServicoAcessosHttp(identidadeAtual);
   const listar = vi.spyOn(servico, 'listar').mockResolvedValue({ itens, proximo_cursor: null });
@@ -51,6 +55,7 @@ function preparar(falhaLista = false, itens: Acesso[] = [acesso]) {
   desmontar = montarAcessosAdministracao(raiz, servico, {
     identidadeAtual,
     acessoPerdido: vi.fn(),
+    ...opcoes,
   });
   return { raiz, criar, consultar, servico };
 }
@@ -207,7 +212,7 @@ it('paginação consulta próximo cursor sem perder acessos anteriores', async (
   botao(p.raiz, 'Carregar mais acessos').click();
   await vi.waitFor(() => expect(p.raiz.textContent).toContain('Outra pessoa fictícia'));
   expect(p.raiz.textContent).toContain('Pessoa fictícia');
-  expect(p.servico.listar).toHaveBeenLastCalledWith(operacao);
+  expect(p.servico.listar).toHaveBeenLastCalledWith(operacao, { incluirCasosVigentes: true });
 });
 it('rejeição definitiva libera novo cadastro, mas GET nulo após incerteza não libera', async () => {
   const p = preparar();
@@ -458,4 +463,48 @@ it('a própria conta avisa que a sessão será encerrada', async () => {
   await vi.waitFor(() => expect(p.raiz.textContent).toContain('Acesso ativo'));
   botao(p.raiz, 'Revogar acesso').click();
   await vi.waitFor(() => expect(document.body.textContent).toContain('Esta é a sua conta'));
+});
+
+it('distingue vínculos confirmados de total ausente e filtra sem consultar fichas', async () => {
+  const abrirCasos = vi.fn();
+  const p = preparar(
+    false,
+    [
+      { ...ativo, nome: 'Célia Teste', funcao: 'profissional', casos_vigentes: 0 },
+      { ...ativo, nome: 'Lia Teste', operacao_id: usuario, usuario_id: usuario, funcao: 'familia' },
+      {
+        ...ativo,
+        nome: 'Rita Teste',
+        casos_vigentes: 3,
+        operacao_id: sessao,
+        usuario_id: sessao,
+        funcao: 'profissional',
+      },
+    ],
+    {
+      abrirCasos,
+    },
+  );
+  await vi.waitFor(() => expect(linhas(p.raiz)).toHaveLength(3));
+  const [celia, lia, rita] = linhas(p.raiz);
+  expect(celia?.textContent).toContain('Vincular caso');
+  expect(lia?.textContent).toContain('Ver na ficha');
+  expect(lia?.textContent).not.toContain('Vincular caso');
+  expect(rita?.textContent).toContain('Casos3');
+  expect(p.servico.listar).toHaveBeenCalledWith(undefined, { incluirCasosVigentes: true });
+  preencher(p.raiz, 'Buscar pessoa', 'CELIA');
+  expect(linhas(p.raiz)).toHaveLength(1);
+  botao(p.raiz, 'Vincular caso').click();
+  expect(abrirCasos).toHaveBeenCalledWith({
+    usuarioId: ativo.usuario_id,
+    nome: 'Célia Teste',
+    email: ativo.email,
+  });
+  preencher(p.raiz, 'Filtrar por função', 'familia');
+  expect(linhas(p.raiz)).toHaveLength(0);
+  botao(p.raiz, 'Limpar filtros').click();
+  preencher(p.raiz, 'Filtrar por situação', 'sem_caso');
+  expect(linhas(p.raiz)).toHaveLength(1);
+  expect(linhas(p.raiz)[0]?.textContent).toContain('Célia Teste');
+  expect(p.servico.listar).toHaveBeenCalledOnce();
 });

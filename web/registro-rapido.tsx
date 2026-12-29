@@ -27,19 +27,22 @@ const Audio = lazy(async () => ({
 }));
 
 export type AbrirContatoRapido = (
-  pessoa: PacienteLista,
+  pessoa: PessoaRegistro,
   aoCancelar: () => void,
   aoConcluir: (aviso: string) => void,
 ) => void;
+
+type PessoaRegistro = Pick<PacienteLista, 'id' | 'nome' | 'nome_preferencia'>;
 
 type Props = {
   abrirContato?: AbrirContatoRapido;
   aoAbrirNoTurno?: () => void;
 
   listarCasos(cursor: string | undefined, sinal: AbortSignal): Promise<PaginaCarteira>;
+  lerCasoDoTurno?(id: string, sinal: AbortSignal): Promise<PessoaRegistro | undefined>;
   gravar: ServicoDiario['salvar'];
   criarTranscricao(): ServicoTranscricao;
-  aoCompleto(pessoa: PacienteLista): Promise<void>;
+  aoCompleto(pessoa: PessoaRegistro): Promise<void>;
   acessoPerdido(erro: unknown): void;
   aoRecusarCaso(): void;
 };
@@ -54,11 +57,12 @@ const opcoesAudio = {
     'A transcrição não ficou pronta a tempo. O texto que você já digitou continua aqui. Você pode concluir o registro por escrito.',
 };
 const contextoIndisponivel =
-  'A pessoa do turno não aparece nas opções carregadas. Escolha uma pessoa disponível.';
+  'Não foi possível confirmar o acesso à pessoa do turno. Escolha uma pessoa disponível ou tente novamente.';
 const idSelecaoPessoa = 'rapido-pessoa';
 
 function Editor({
   listarCasos,
+  lerCasoDoTurno,
   gravar,
   criarTranscricao,
   aoCompleto,
@@ -74,11 +78,9 @@ function Editor({
   const enviando = useRef(false);
   const textoRef = useRef<HTMLTextAreaElement>(null);
   const pessoaRef = useRef<HTMLSelectElement>(null);
-  const primeiraPagina = useRef<readonly PacienteLista[]>([]);
-  const ultimaAbertura = useRef(abertura);
+  const ultimaAbertura = useRef<AberturaRegistro | null>(null);
   const confirmandoTroca = useRef(false);
-  const [pacienteInicial] = useState(abertura.pacienteId);
-  const [pessoas, definirPessoas] = useState<PacienteLista[]>();
+  const [pessoas, definirPessoas] = useState<PessoaRegistro[]>();
   const [cursor, definirCursor] = useState<string>();
   const [pacienteId, definirPacienteId] = useState<string>();
   const [disponibilidade, definirDisponibilidade] =
@@ -114,23 +116,22 @@ function Editor({
     void listarCasos(undefined, pedido.signal).then(
       ({ itens, proximo_cursor }) => {
         if (pedido.signal.aborted) return;
-        primeiraPagina.current = itens;
         definirPessoas(itens);
-        const inicial = itens.some(({ id }) => id === pacienteInicial) ? pacienteInicial : '';
-        definirPacienteId((atual) => atual ?? inicial);
-        if (pacienteInicial && !inicial) definirAvisoContexto(contextoIndisponivel);
         definirCursor(proximo_cursor ?? undefined);
         definirCarregando(false);
       },
       (erro: unknown) => {
         if (pedido.signal.aborted) return;
-        if (exigeNovoAcesso(erro)) acessoPerdido(erro);
+        if (exigeNovoAcesso(erro)) {
+          acessoPerdido(erro);
+          return;
+        }
         definirAviso(mensagemFalha(erro));
         definirCarregando(false);
       },
     );
     return () => pedido.abort();
-  }, [acessoPerdido, listarCasos, pacienteInicial]);
+  }, [acessoPerdido, listarCasos]);
 
   const pessoa = pessoas?.find(({ id }) => id === pacienteId);
   const escolhido = disponibilidade?.modelos.find(({ tipo }) => tipo === modelo);
@@ -144,13 +145,27 @@ function Editor({
     const sinal = controle.current?.signal;
     if (!sinal || sinal.aborted || bloquearContexto || confirmandoTroca.current) return;
 
-    if (
-      !primeiraPagina.current.some(({ id }) => id === alvo) ||
-      !pessoas?.some(({ id }) => id === alvo)
-    ) {
-      definirAvisoContexto(contextoIndisponivel);
-      pessoaRef.current?.focus();
-      return;
+    if (!pessoas?.some(({ id }) => id === alvo)) {
+      definirCarregando(true);
+      definirAvisoContexto('');
+      try {
+        const caso = await lerCasoDoTurno?.(alvo, sinal);
+        if (sinal.aborted) return;
+        if (caso?.id !== alvo) {
+          definirAvisoContexto(contextoIndisponivel);
+          aoRecusarCaso();
+          return;
+        }
+        definirPessoas((atuais) => [...(atuais ?? []), caso]);
+      } catch (erro) {
+        if (sinal.aborted) return;
+        if (semPermissao(erro)) aoRecusarCaso();
+        else if (exigeNovoAcesso(erro)) acessoPerdido(erro);
+        definirAvisoContexto(mensagemFalha(erro));
+        return;
+      } finally {
+        if (!sinal.aborted) definirCarregando(false);
+      }
     }
     if (pacienteId === alvo) {
       (textoRef.current ?? pessoaRef.current)?.focus();
@@ -187,10 +202,10 @@ function Editor({
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: Effect Event lê o rascunho atual sem disparar o efeito.
   useEffect(() => {
-    if (carregando || abertura === ultimaAbertura.current) return;
+    if (carregando || !pessoas || abertura === ultimaAbertura.current) return;
     ultimaAbertura.current = abertura;
     if (abertura.pacienteId) void aplicarContextoDoTurno(abertura.pacienteId);
-  }, [abertura, carregando]);
+  }, [abertura, carregando, pessoas]);
 
   async function carregarMais() {
     const sinal = controle.current?.signal;
@@ -231,7 +246,7 @@ function Editor({
 
   async function salvar() {
     const sinal = controle.current?.signal;
-    if (!sinal || sinal.aborted || enviando.current || !pessoa || semVinculo) return;
+    if (!sinal || sinal.aborted || enviando.current || carregando || !pessoa || semVinculo) return;
     const entrada = salvarRegistroDiarioSchema.safeParse({
       tipo: 'evolucao_profissional',
       estado: 'publicado',
@@ -311,17 +326,19 @@ function Editor({
     });
   };
 
-  const motivoBloqueio = ocupada
-    ? 'Aguarde a confirmação do envio.'
-    : !pessoa
-      ? 'Escolha a pessoa acompanhada.'
-      : !disponibilidade?.disponivel
-        ? 'Aguarde o Diário ficar disponível para registrar.'
-        : !(escolhido?.area ?? area).trim()
-          ? 'Escolha ou informe a área do atendimento.'
-          : !texto.trim()
-            ? 'Descreva a atividade realizada.'
-            : '';
+  const motivoBloqueio = carregando
+    ? 'Aguarde a consulta das pessoas acompanhadas.'
+    : ocupada
+      ? 'Aguarde a confirmação do envio.'
+      : !pessoa
+        ? 'Escolha a pessoa acompanhada.'
+        : !disponibilidade?.disponivel
+          ? 'Aguarde o Diário ficar disponível para registrar.'
+          : !(escolhido?.area ?? area).trim()
+            ? 'Escolha ou informe a área do atendimento.'
+            : !texto.trim()
+              ? 'Descreva a atividade realizada.'
+              : '';
 
   return (
     <Dialogo
@@ -360,7 +377,8 @@ function Editor({
               {
                 rotulo: 'Abrir formulário completo',
                 peso: 'discreto',
-                desligada: !pessoa || ocupada || Boolean(texto.trim()) || Boolean(transcricao),
+                desligada:
+                  !pessoa || carregando || ocupada || Boolean(texto.trim()) || Boolean(transcricao),
                 fecha: false,
                 aoAtivar: () => void completo(),
               },
@@ -380,7 +398,11 @@ function Editor({
                 classeEnvelope="[&_[role=listbox]]:static [&_[role=listbox]]:mt-sistema-1"
                 value={pessoa?.id ?? ''}
                 disabled={
-                  !pessoas?.length || ocupada || Boolean(texto.trim()) || Boolean(transcricao)
+                  carregando ||
+                  !pessoas?.length ||
+                  ocupada ||
+                  Boolean(texto.trim()) ||
+                  Boolean(transcricao)
                 }
                 onChange={({ currentTarget }) => {
                   definirPacienteId(currentTarget.value);
@@ -429,7 +451,7 @@ function Editor({
               {pessoa && disponibilidade?.disponivel ? (
                 <fieldset
                   className="hoje-registro-formulario"
-                  disabled={ocupada || tentativa.current !== null}
+                  disabled={carregando || ocupada || tentativa.current !== null}
                 >
                   {disponibilidade.modelos.length ? (
                     <SelecaoAprimorada

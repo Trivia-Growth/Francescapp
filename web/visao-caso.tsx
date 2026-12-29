@@ -275,7 +275,10 @@ function MotivoEFoco({
   const usarPlano = destinoFoco && estado?.fase !== 'carregando' && !sintese;
 
   return (
-    <dl className="visao-caso-motivo-foco">
+    <dl
+      className="visao-caso-motivo-foco"
+      style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 14rem), 1fr))' }}
+    >
       <div>
         <CampoVisao
           rotulo="Motivo do acompanhamento"
@@ -311,14 +314,14 @@ function MotivoEFoco({
         </div>
       )}
       {dados?.resumo?.estado === 'informado' ? (
-        <div className="visao-caso-sintese">
+        <div>
           <CampoVisao rotulo="Resumo do case manager" origem="Anamnese · Síntese do case manager">
             {dados.resumo.valor}
           </CampoVisao>
         </div>
       ) : null}
       {dados?.alertas?.estado === 'informado' ? (
-        <div className="visao-caso-sintese">
+        <div>
           <CampoVisao rotulo="Alertas registrados" origem="Anamnese · Síntese do case manager">
             {dados.alertas.valor}
           </CampoVisao>
@@ -379,15 +382,17 @@ function ProximosPassos({
   pacienteId,
   tarefas,
   consultar,
+  confirmarVinculoFonte,
   aoPerderAcesso,
 }: {
   pacienteId: string;
   tarefas: RegistroTarefa[];
   consultar: NonNullable<FontesVisaoCaso['tarefas']>['consultarResponsaveis'];
+  confirmarVinculoFonte: ((sinal: AbortSignal) => Promise<unknown>) | undefined;
   aoPerderAcesso: (erro: unknown) => void;
 }) {
   // Uma leitura por lista confirmada. Os prazos continuam disponíveis enquanto chegam os nomes.
-  const [equipe, definirEquipe] = useState<ResponsaveisTarefas | null>(null);
+  const [equipe, definirEquipe] = useState<ResponsaveisTarefas | null>();
   useEffect(() => {
     if (!consultar) return;
     const controle = new AbortController();
@@ -396,14 +401,22 @@ function ProximosPassos({
       (dados) => {
         if (!signal.aborted) definirEquipe(dados);
       },
-      (erro: unknown) => {
+      async (erro: unknown) => {
         if (signal.aborted) return;
+        definirEquipe(null);
+        if (semPermissao(erro) && confirmarVinculoFonte) {
+          try {
+            await confirmarVinculoFonte(signal);
+          } catch (falha) {
+            if (!signal.aborted && exigeNovoAcesso(falha)) aoPerderAcesso(falha);
+          }
+          return;
+        }
         if (exigeNovoAcesso(erro)) aoPerderAcesso(erro);
-        else definirEquipe(null);
       },
     );
     return () => controle.abort();
-  }, [consultar, pacienteId, aoPerderAcesso]);
+  }, [consultar, pacienteId, confirmarVinculoFonte, aoPerderAcesso]);
 
   return (
     <ul className="visao-caso-lista">
@@ -412,7 +425,9 @@ function ProximosPassos({
         const nome = atribuicao
           ? (equipe?.contas.find((conta) => conta.id === atribuicao.responsavel_usuario_id)?.nome ??
             'Conta da equipe')
-          : tarefa.responsavel;
+          : equipe === null
+            ? undefined
+            : tarefa.responsavel;
         return (
           <li key={tarefa_id}>
             <strong>{tarefa.descricao}</strong>
@@ -734,6 +749,7 @@ export function TelaVisaoCaso({
     fontes;
   const destinoFoco = objetivos ? definirAlvoFoco : undefined;
   const temAbertura = anamnese || objetivos;
+  const mostrarRegistro = linhaTempo && temAbertura;
   const comum = { pacienteId: paciente.id, aoPerderAcesso, guardadas, confirmarVinculoFonte };
 
   const temContexto = pendencias || tarefas || etapaEAndamento || situacao;
@@ -789,11 +805,22 @@ export function TelaVisaoCaso({
     <div className="visao-caso">
       <h2 className="sr-only">Visão do caso</h2>
       {cadastroGuiado || temAbertura ? (
-        <div
-          className="visao-caso-abertura"
-          data-dois-blocos={Boolean(cadastroGuiado && temAbertura)}
-        >
-          {cadastroGuiado}
+        <div className="visao-caso-abertura">
+          {cadastroGuiado || mostrarRegistro ? (
+            <div className="flex min-w-0 flex-wrap items-center gap-x-sistema-5 gap-y-sistema-1 has-[>:only-child:empty]:hidden">
+              {cadastroGuiado ? (
+                <div className="min-w-0 flex-[2_1_36rem] [&>section]:flex [&>section]:flex-wrap [&>section]:items-center [&>section]:gap-x-sistema-4 [&>section]:gap-y-sistema-2 [&>section]:py-sistema-2 [&>section]:shadow-none [&>section>div:has(progress)]:flex-auto">
+                  {cadastroGuiado}
+                </div>
+              ) : null}
+              {mostrarRegistro ? (
+                <div
+                  ref={definirAlvoRegistro}
+                  className="visao-caso-recente min-w-0 flex-[1_1_18rem]"
+                />
+              ) : null}
+            </div>
+          ) : null}
           {anamnese ? (
             <Bloco<Anamnese | null>
               {...comum}
@@ -840,16 +867,13 @@ export function TelaVisaoCaso({
           ) : null}
         </div>
       ) : null}
-      {linhaTempo && temAbertura ? (
-        <div ref={definirAlvoRegistro} className="visao-caso-recente" />
-      ) : null}
       {temContexto ? (
         <div className="visao-caso-contexto">
           {pendencias === undefined ? null : (
             <Bloco<SinalOperacional>
               {...comum}
               id="pendencias"
-              titulo="Pendências e próxima revisão"
+              titulo="Pendências e revisão do caso"
               origem={{ secao: 'pendencias', rotulo: 'Pendências' }}
               consultar={(sinal) => pendencias.consultar(paciente.id, sinal)}
               desenhar={(sinal) => {
@@ -866,7 +890,7 @@ export function TelaVisaoCaso({
                     <>
                       {revisao ? (
                         <p className="m-0 text-corpo">
-                          Próxima revisão:{' '}
+                          Revisão do caso:{' '}
                           <strong>
                             <time dateTime={revisao}>{dataCivil(revisao)}</time>
                           </strong>
@@ -892,11 +916,19 @@ export function TelaVisaoCaso({
                         <ListaDeLeitura itens={linhas} />
                       ) : revisao ? null : (
                         <p className="m-0 text-corpo">
-                          {sinal.estado === 'informacao_insuficiente'
-                            ? 'Combine a frequência na seção Pendências.'
-                            : cadastroGuiado
-                              ? 'Consulte o progresso do cadastro na abertura do caso.'
-                              : 'Nenhuma pendência em aberto.'}
+                          {sinal.estado !== 'informacao_insuficiente' ? (
+                            cadastroGuiado ? (
+                              'Consulte o progresso do cadastro na abertura do caso.'
+                            ) : (
+                              'Nenhuma pendência em aberto.'
+                            )
+                          ) : sinal.perfil_escrita_acordo ? (
+                            <a href={hashFicha(paciente.id, 'preferencias')} data-atalho-da-visao>
+                              Combinar a frequência em Preferências do caso
+                            </a>
+                          ) : (
+                            'Falta combinar a frequência de atualização do caso.'
+                          )}
                         </p>
                       )}
                     </>
@@ -933,6 +965,7 @@ export function TelaVisaoCaso({
                       pacienteId={paciente.id}
                       tarefas={abertas.slice(0, LIMITE_TAREFAS)}
                       consultar={confirmado ? tarefas.consultarResponsaveis : undefined}
+                      confirmarVinculoFonte={confirmarVinculoFonte}
                       aoPerderAcesso={aoPerderAcesso}
                     />
                   ) : (

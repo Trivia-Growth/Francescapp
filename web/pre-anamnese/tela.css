@@ -148,3 +148,38 @@ button:disabled {
 .alerta {
   color: #843329;
 }
+form {
+  grid-template-columns: minmax(0, 1fr);
+}
+dl {
+  overflow-wrap: anywhere;
+}
+dt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+.editar {
+  flex-shrink: 0;
+  padding: 0.35rem;
+  border: 0;
+  border-radius: var(--radius-field);
+  background: transparent;
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.editar:hover {
+  background: var(--soft);
+}
+footer button[type="submit"] {
+  margin-left: auto;
+}
+@media (max-width: 30rem) {
+  footer button {
+    flex: 1 1 auto;
+    padding-inline: 0.75rem;
+  }
+}

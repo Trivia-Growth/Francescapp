@@ -402,7 +402,6 @@ export function TelaListaPacientes({
           </Botao>
         ) : null}
       </header>
-      {lembretesDeRevisao}
       <output className="sr-only" data-retorno-carteira="" />
       <div className="francescato-casos-grade">
         <div className="francescato-casos-principal">
@@ -602,6 +601,7 @@ export function TelaListaPacientes({
           </div>
         ) : null}
       </div>
+      {lembretesDeRevisao}
       {visiveis.some(({ sinal }) => sinal) ? (
         <p className="francescato-escopo francescato-atencao-aviso">{avisoSinalOperacional}</p>
       ) : null}

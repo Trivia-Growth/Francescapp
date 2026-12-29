@@ -422,7 +422,7 @@ for (const largura of [390, 1440]) {
       });
       await expect(page.locator('#ficha-title')).toHaveText(preenchido.nome);
       await expect(
-        page.getByRole('heading', { name: 'Pendências e próxima revisão' }),
+        page.getByRole('heading', { name: 'Pendências e revisão do caso' }),
       ).toBeVisible();
       const abertura = page.locator('.visao-caso-abertura');
       await expect(abertura.getByText('Operação não permitida.')).toBeVisible();
@@ -582,7 +582,7 @@ test('mostra nova tentativa para erro e omite a prévia após recusa da seção 
   expect(consultas.filter((pedido) => pedido === caminho)).toHaveLength(pedidosAntes + 1);
   await expect(page.getByRole('heading', { name: tarefaProxima.tarefa.descricao })).toHaveCount(0);
   await page.getByRole('tab', { name: 'Visão do caso' }).click();
-  await expect(page.getByRole('heading', { name: 'Pendências e próxima revisão' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Pendências e revisão do caso' })).toBeVisible();
   await expect(tarefas).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Ver tarefas' })).toHaveCount(0);
 });

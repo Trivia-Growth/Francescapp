@@ -103,6 +103,41 @@ const fontes = (parcial: Record<string, unknown> = {}) =>
 const bloco = (nome: string) => raiz.querySelector(`[data-bloco="${nome}"]`) as HTMLElement;
 const aguardar = () => new Promise((resolve) => setTimeout(resolve, 0));
 
+it.each([false, true])(
+  'preserva o sinal e só oferece ajuste da frequência a quem pode editar (%s)',
+  async (podeEditar) => {
+    desmontarAtual = montarVisaoCaso(
+      raiz,
+      paciente,
+      {
+        pendencias: {
+          consultar: async () => ({
+            paciente_id: id,
+            estado: 'informacao_insuficiente',
+            acordo: null,
+            ultima_atualizacao_em: null,
+            pendencias: [],
+            perfil_escrita_acordo: podeEditar,
+          }),
+        },
+      },
+      vi.fn(),
+    );
+    await vi.waitFor(() =>
+      expect(bloco('pendencias').textContent).toContain('Frequência a combinar'),
+    );
+    expect(
+      bloco('pendencias').querySelector(`a[href="${hashFicha(id, 'pendencias')}"]`),
+    ).toBeTruthy();
+    const atalho = bloco('pendencias').querySelector(`a[href="${hashFicha(id, 'preferencias')}"]`);
+    if (podeEditar) expect(atalho?.textContent).toContain('Preferências do caso');
+    else {
+      expect(atalho).toBeNull();
+      expect(bloco('pendencias').textContent).toContain('Falta combinar a frequência');
+    }
+  },
+);
+
 it('mostra somente respostas informadas do motivo e do foco nos campos de origem', async () => {
   const informado = (campo: string, valor: string) =>
     ({ campo, valor, estado: 'informado', fonte: 'Equipe', data: '2026-11-01' }) as const;
@@ -253,23 +288,64 @@ it('exibe o prazo enquanto confirma a atribuição e dá precedência à conta a
   expect(bloco('tarefas').textContent).not.toContain('Responsável: Equipe');
 });
 
-it('não expõe dados do caso se o acesso for revogado na leitura de atribuições', async () => {
-  const perder = vi.fn(() => false);
-  montarVisaoCaso(
-    raiz,
-    paciente,
-    fontes({
-      tarefas: {
-        consultarTarefas: async () => [tarefa('Combinar a visita', 'pendente')],
-        consultarResponsaveis: async () => {
-          throw new FalhaApi('sem_permissao', 403);
+function montarComAtribuicoesRecusadas(
+  confirmarVinculoFonte: (sinal: AbortSignal) => Promise<unknown>,
+) {
+  const perdeu = vi.fn(() => false);
+  const painel = render(
+    createElement(TelaVisaoCaso, {
+      paciente,
+      acessoPerdido: perdeu,
+      confirmarVinculoFonte,
+      fontes: fontes({
+        tarefas: {
+          consultarTarefas: async () => [tarefa('Combinar a visita', 'pendente')],
+          consultarResponsaveis: async () => {
+            throw new FalhaApi('sem_permissao', 403);
+          },
         },
-      },
+      }),
     }),
-    perder,
+    { container: raiz },
   );
-  await vi.waitFor(() => expect(perder).toHaveBeenCalledTimes(1));
+  return { painel, perdeu };
+}
+
+it('mantém as tarefas e orienta consultar a atribuição em Tarefas quando o vínculo continua válido', async () => {
+  const confirmar = vi.fn(async () => true);
+  const { perdeu } = montarComAtribuicoesRecusadas(confirmar);
+  await vi.waitFor(() => expect(confirmar).toHaveBeenCalledTimes(1));
+  expect(bloco('tarefas').textContent).toContain('Consulte o responsável em Tarefas');
+  expect(bloco('tarefas').textContent).not.toContain('Responsável: Equipe');
+  expect(bloco('tarefas').textContent).toContain('Prazo: 20/11/2026');
+  expect(bloco('objetivos').textContent).toContain('Caminhar todos os dias');
+  expect(perdeu).not.toHaveBeenCalled();
+});
+
+it('limpa a ficha quando a confirmação após a recusa de atribuições detecta revogação', async () => {
+  const falha = new FalhaApi('sem_permissao', 403);
+  const { perdeu } = montarComAtribuicoesRecusadas(async () => {
+    throw falha;
+  });
+  await vi.waitFor(() => expect(perdeu).toHaveBeenCalledExactlyOnceWith(falha));
   expect(raiz.textContent).toBe('');
+});
+
+it('aborta a confirmação das atribuições ao sair e ignora a revogação tardia', async () => {
+  let controle: AbortSignal | undefined;
+  let recusar!: (erro: unknown) => void;
+  const { painel, perdeu } = montarComAtribuicoesRecusadas((sinal) => {
+    controle = sinal;
+    return new Promise((_, rejeitar) => {
+      recusar = rejeitar;
+    });
+  });
+  await vi.waitFor(() => expect(controle?.aborted).toBe(false));
+  painel.unmount();
+  expect(controle?.aborted).toBe(true);
+  recusar(new FalhaApi('sem_permissao', 403));
+  await aguardar();
+  expect(perdeu).not.toHaveBeenCalled();
 });
 
 it('distingue a data do registro da data do relato sem ler o conteúdo privado', async () => {
@@ -367,7 +443,13 @@ it('pendências e situação também linkam para a origem (Pendências e Cadastr
         consultar: async () => ({
           paciente_id: id,
           estado: 'em_dia' as const,
-          acordo: null,
+          acordo: {
+            versao: 1,
+            dias_entre_atualizacoes: 30,
+            dias_antecedencia_revisao: 14,
+            dias_retorno_encaminhamento: 21,
+            proxima_revisao_em: '2027-01-12',
+          },
           ultima_atualizacao_em: '2026-11-04T10:00:00Z',
           pendencias: [],
           perfil_escrita_acordo: false,
@@ -378,6 +460,7 @@ it('pendências e situação também linkam para a origem (Pendências e Cadastr
     () => false,
   );
   await vi.waitFor(() => expect(bloco('pendencias').textContent).toContain('Atualizado em'));
+  expect(bloco('pendencias').textContent).toContain('Revisão do caso: 12/01/2027');
   expect(bloco('pendencias').querySelector('a')?.getAttribute('href')).toBe(
     hashFicha(id, 'pendencias'),
   );
@@ -396,7 +479,7 @@ it('omite o que não tem fonte, sem anunciar a ausência nem inventar valor de e
   expect(texto).not.toContain('indisponíveis');
   expect(texto).not.toContain('Atenção sinalizada');
   expect(texto).not.toContain('Agenda');
-  expect(texto).not.toContain('Próxima revisão');
+  expect(texto).not.toContain('Revisão do caso:');
   // Sem fonte de situação o bloco nem é montado; nada afirma responsável.
   expect(raiz.querySelector('[data-bloco="situacao"]')).toBeNull();
 });
@@ -812,7 +895,13 @@ it('monta Etapas uma vez e entrega as prévias autorizadas sem esperar pelo hist
     createElement(TelaVisaoCaso, {
       paciente,
       acessoPerdido: () => false,
-      cadastroGuiado: createElement('a', { href: '#cadastro' }, 'Continuar cadastro'),
+      cadastroGuiado: createElement(
+        'section',
+        { 'aria-labelledby': 'resumo-cadastro' },
+        createElement('h3', { id: 'resumo-cadastro' }, 'Cadastro do caso'),
+        createElement('div', null, createElement('progress', { value: 1, max: 6 })),
+        createElement('a', { href: '#cadastro' }, 'Continuar cadastro'),
+      ),
       etapaEAndamento: createElement('section', null, 'Etapa e andamento'),
       acoesEquipe: ['novo-objetivo'],
       aoAbrirDestino,
@@ -863,11 +952,20 @@ it('monta Etapas uma vez e entrega as prévias autorizadas sem esperar pelo hist
     expect(bloco('documentos').textContent).toContain('Anexo fictício');
     expect(bloco('objetivos').querySelector('button')?.textContent).toBe('Novo objetivo');
   });
+  // A retomada fica disponível junto do progresso, sem aguardar a prévia nem ocupar a coluna da história.
+  const cadastro = raiz.querySelector('section[aria-labelledby="resumo-cadastro"]');
+  expect(cadastro?.querySelector('progress')?.value).toBe(1);
+  expect(cadastro?.querySelector('a')?.hash).toBe('#cadastro');
+  expect(cadastro?.parentElement?.closest('.visao-caso-abertura')).toBe(
+    bloco('anamnese').parentElement,
+  );
+  expect(bloco('anamnese').contains(cadastro)).toBe(false);
+  expect(bloco('tarefas').textContent).toContain('Ligar para a família');
   expect(bloco('historico').querySelector('[aria-busy="true"]')).not.toBeNull();
   expect(bloco('pendencias').nextElementSibling).toBe(bloco('tarefas'));
   expect(bloco('tarefas').nextElementSibling).toBe(raiz.querySelector('.visao-caso-etapa'));
   expect(raiz.textContent).toMatch(
-    /Continuar cadastro.*História do cuidado.*Pendências e próxima revisão.*Próximos passos.*Etapa e andamento.*Linha do tempo do acompanhamento/s,
+    /Continuar cadastro.*História do cuidado.*Pendências e revisão do caso.*Próximos passos.*Etapa e andamento.*Linha do tempo do acompanhamento/s,
   );
   expect(raiz.textContent?.match(/Etapa e andamento/g)).toHaveLength(1);
   expect(raiz.textContent).not.toContain('Contato interno de teste');

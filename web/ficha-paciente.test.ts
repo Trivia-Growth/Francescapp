@@ -176,6 +176,7 @@ it('gera iniciais de nome simples, composto e vazio', () => {
   expect(iniciais('  lena ')).toBe('L');
   expect(iniciais('')).toBe('?');
   // Caderno v2 (ADM-11, CM-11): sinais no começo não viram inicial.
+  expect(iniciais('[TESTE] Adriana Rocha · CM-2026-0097')).toBe('AR');
   expect(iniciais('[TESTE] Família')).toBe('TF');
   expect(iniciais('(Escola) — Ana')).toBe('EA');
   expect(iniciais('[ ] ?')).toBe('?');

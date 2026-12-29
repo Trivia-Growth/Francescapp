@@ -31,6 +31,7 @@ export type PropsHoje = Pick<
   abrirContato?: AbrirContatoRapido;
   identidadeAtual(): { usuario_id: string; session_id: string } | null;
   listarCasos(cursor: string | undefined, sinal: AbortSignal): Promise<PaginaCarteira>;
+  lerCasoDoTurno(id: string, sinal: AbortSignal): Promise<Pessoa | undefined>;
   aoAbrir(
     pessoa: Pessoa,
     destino: 'meu-turno' | 'registrar-evolucao' | EncerrarTurnoDoHoje,
@@ -71,6 +72,7 @@ function useCompromissosDaSemana(ler: PropsHoje['lerCompromissos']) {
 export function TelaHoje({
   identidadeAtual,
   listarCasos,
+  lerCasoDoTurno,
   aoAbrir,
   aoRegistrar,
   abrirContato,
@@ -80,6 +82,7 @@ export function TelaHoje({
   const compromissos = useCompromissosDaSemana(lerCompromissos);
   return (
     <HojeProfissional
+      key={props.usuarioId}
       {...props}
       compromissos={props.compromissos ?? compromissos}
       aoTurno={(item, acao) =>
@@ -94,6 +97,7 @@ export function TelaHoje({
           {...controle}
           {...(abrirContato ? { abrirContato } : {})}
           listarCasos={listarCasos}
+          lerCasoDoTurno={lerCasoDoTurno}
           acessoPerdido={props.acessoPerdido}
           aoCompleto={(pessoa) => aoAbrir(pessoa, 'registrar-evolucao')}
           criarTranscricao={() => criarServicoTranscricaoHttp(identidadeAtual, 25_000)}

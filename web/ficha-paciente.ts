@@ -127,6 +127,7 @@ const SECOES_CONHECIDAS = new Set([
   'linha-tempo',
   'diario',
   'pendencias',
+  'preferencias',
   'tarefas',
   'documentos',
   'plano',
@@ -220,6 +221,7 @@ export function hashCompromissoFamilia(pacienteId: string, compromissoId: string
 export function iniciais(nome: string): string {
   // Só letras e números contam (caderno v2, ADM-11/CM-11): "[TESTE] Família" virava "[F".
   const partes = nome
+    .replace(/^\[TESTE\]\s+(.+) · CM-\d{4}-\d+$/, '$1')
     .trim()
     .split(/\s+/)
     .map((parte) => /[\p{L}\p{N}]/u.exec(parte)?.[0] ?? '')

@@ -31,9 +31,9 @@ export type AoFiltrar = (filtros: FiltrosCarteira) => void;
 export type FiltrosListaCasos = NonNullable<output<typeof consultaListaCasosSchema>['filtros']>;
 
 const REVISAO: [NonNullable<FiltrosCarteira['revisao']>, string][] = [
-  ['vencida', 'Revisão vencida'],
-  ['proxima', 'Revisão próxima'],
-  ['sem_data', 'Sem revisão marcada'],
+  ['vencida', 'Revisão do caso vencida'],
+  ['proxima', 'Revisão do caso próxima'],
+  ['sem_data', 'Sem revisão do caso marcada'],
 ];
 const PENDENCIA: [NonNullable<FiltrosCarteira['pendencia']>, string][] = [
   ['abertas', 'Com pendência em aberto'],
@@ -43,7 +43,7 @@ const PENDENCIA: [NonNullable<FiltrosCarteira['pendencia']>, string][] = [
 const FILTROS_RAPIDOS = [
   { nome: 'situacao', valor: 'ativo', rotulo: 'Ativos' },
   { nome: 'pendencia', valor: 'abertas', rotulo: 'Pendências abertas' },
-  { nome: 'revisao', valor: 'vencida', rotulo: 'Revisão vencida' },
+  { nome: 'revisao', valor: 'vencida', rotulo: 'Revisão do caso vencida' },
 ] as const satisfies readonly {
   [Nome in keyof Required<FiltrosCarteira>]: {
     nome: Nome;
@@ -91,7 +91,7 @@ function recortes(
     );
   }
   lista.push(
-    { nome: 'revisao', rotulo: 'Revisão', vazio: 'Qualquer revisão', opcoes: REVISAO },
+    { nome: 'revisao', rotulo: 'Revisão do caso', vazio: 'Qualquer revisão', opcoes: REVISAO },
     { nome: 'pendencia', rotulo: 'Pendências', vazio: 'Com ou sem pendência', opcoes: PENDENCIA },
   );
   if (modoRico) {

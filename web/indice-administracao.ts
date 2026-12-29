@@ -10,12 +10,14 @@
  * A apresentação não autoriza nada: quem recebe a lista de áreas já filtrou pelo acesso
  * vigente, e o servidor continua decidindo cada leitura e escrita. */
 
+import { BIBLIOTECA_PLANOS, pedirAjuste, ROTEIRO_ANAMNESE } from './foco-ajuste.js';
+
 export type GrupoAdministracao =
   | 'Pessoas e acessos'
   | 'Modelos de cuidado'
   | 'Operação financeira'
   | 'Registros e privacidade'
-  | 'Sistema';
+  | 'Regras de funcionamento';
 
 type Lugar = {
   grupo: GrupoAdministracao;
@@ -29,18 +31,18 @@ type Lugar = {
 const ORDEM_GRUPOS: readonly GrupoAdministracao[] = [
   'Pessoas e acessos',
   'Modelos de cuidado',
+  'Regras de funcionamento',
   'Operação financeira',
   'Registros e privacidade',
-  'Sistema',
 ];
 
 /** Ordem dentro de cada grupo = ordem desta tabela. */
 const LUGARES: Readonly<Record<string, Lugar>> = {
-  'dar-acesso': { grupo: 'Pessoas e acessos' },
+  'dar-acesso': { grupo: 'Pessoas e acessos', rotulo: 'Dar acesso a alguém' },
   equipe: { grupo: 'Pessoas e acessos' },
   'convidar-equipe': { grupo: 'Pessoas e acessos', dentroDe: 'equipe' },
-  acessos: { grupo: 'Pessoas e acessos' },
-  'financeiro-concessao': { grupo: 'Pessoas e acessos' },
+  acessos: { grupo: 'Pessoas e acessos', rotulo: 'Pessoas e contas' },
+  'financeiro-concessao': { grupo: 'Pessoas e acessos', rotulo: 'Delegar acesso financeiro' },
   'plano-cuidado': { grupo: 'Modelos de cuidado', rotulo: 'Campos do plano de cuidado' },
   'modelo-ficha-plantao': { grupo: 'Modelos de cuidado', rotulo: 'Modelo da ficha de plantão' },
   'papel-declarado': { grupo: 'Modelos de cuidado', rotulo: 'Papéis na rede de cuidado' },
@@ -49,8 +51,8 @@ const LUGARES: Readonly<Record<string, Lugar>> = {
   financeiro: { grupo: 'Operação financeira' },
   auditoria: { grupo: 'Registros e privacidade', rotulo: 'Histórico de ações' },
   solicitacoes: { grupo: 'Registros e privacidade', rotulo: 'Pedidos de dados pessoais' },
-  configuracao: { grupo: 'Sistema' },
-  integracoes: { grupo: 'Sistema', rotulo: 'Integrações' },
+  configuracao: { grupo: 'Regras de funcionamento', rotulo: 'Configuração do sistema' },
+  integracoes: { grupo: 'Regras de funcionamento', rotulo: 'Integrações' },
 };
 
 export type AreaIndice = { id: string; rotulo: string };
@@ -60,9 +62,9 @@ export type SecaoIndice = {
   areas: { id: string; rotulo: string }[];
 };
 
-/** Áreas fora do mapa caem em Sistema, para nunca sumirem do índice por esquecimento. */
+/** Áreas fora do mapa caem em Regras de funcionamento, para nunca sumirem do índice por esquecimento. */
 function lugarDe(id: string): Lugar {
-  return LUGARES[id] ?? { grupo: 'Sistema' };
+  return LUGARES[id] ?? { grupo: 'Regras de funcionamento' };
 }
 
 export function grupoDaArea(id: string): GrupoAdministracao {
@@ -91,7 +93,11 @@ export function agruparAreas(areas: readonly AreaIndice[]): SecaoIndice[] {
       })
       .sort((a, b) => posicao(a.id) - posicao(b.id))
       .map(({ id, rotulo }) => ({ id, rotulo: lugarDe(id).rotulo ?? rotulo })),
-  })).filter(({ areas: doGrupo }) => doGrupo.length > 0);
+  })).filter(
+    ({ grupo, areas: doGrupo }) =>
+      doGrupo.length > 0 ||
+      (grupo === 'Modelos de cuidado' && ids.has('configuracao') && ids.size > 1),
+  );
 }
 
 function criar<K extends keyof HTMLElementTagNameMap>(
@@ -107,6 +113,7 @@ function criar<K extends keyof HTMLElementTagNameMap>(
 
 function listaAgrupada(secoes: readonly SecaoIndice[], prefixo: string): HTMLElement {
   const raiz = criar('div', 'administracao-indice-grupos');
+  const configuracao = secoes.some(({ areas }) => areas.some(({ id }) => id === 'configuracao'));
   for (const [posicao, secao] of secoes.entries()) {
     const id = `${prefixo}-${posicao}`;
     const bloco = criar('div', 'administracao-indice-grupo');
@@ -120,8 +127,41 @@ function listaAgrupada(secoes: readonly SecaoIndice[], prefixo: string): HTMLEle
       const link = criar('a', 'administracao-indice-link', area.rotulo);
       link.href = `#administracao/${area.id}`;
       link.dataset.area = area.id;
+      if (area.id === 'dar-acesso') {
+        link.setAttribute('aria-label', area.rotulo);
+        link.append(criar('span', 'administracao-indice-escopo', 'Conta e vínculo com casos'));
+      }
       item.append(link);
       lista.append(item);
+    }
+    if (configuracao && secao.grupo === 'Modelos de cuidado') {
+      for (const [rotulo, chave] of [
+        ['Roteiro de anamnese', ROTEIRO_ANAMNESE],
+        ['Modelos de plano', BIBLIOTECA_PLANOS],
+      ] as const) {
+        const item = document.createElement('li');
+        const link = criar('a', 'administracao-indice-link', rotulo);
+        link.href = '#administracao/configuracao';
+        link.addEventListener('click', (evento) => {
+          if (
+            evento.button !== 0 ||
+            evento.ctrlKey ||
+            evento.metaKey ||
+            evento.altKey ||
+            evento.shiftKey
+          )
+            return;
+          const nav = link.closest('nav, #administracao-abas');
+          if (nav?.querySelector('a[data-area="configuracao"][aria-current="page"]')) {
+            evento.preventDefault();
+            const seletor = link.closest('details');
+            if (seletor && nav.getAttribute('data-modo') === 'compacto') seletor.open = false;
+          }
+          pedirAjuste(chave);
+        });
+        item.append(link);
+        lista.append(item);
+      }
     }
     bloco.append(titulo, lista);
     raiz.append(bloco);

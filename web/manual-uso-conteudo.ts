@@ -750,11 +750,11 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         passos: [
           'Leia o motivo da pendência, o responsável e o prazo. Abra a seção de origem antes de marcar como tratada.',
           'Em Casos, a etiqueta Frequência a combinar indica que ainda falta combinar de quanto em quanto tempo atualizar o caso. Abra a ajuda Frequência de atualização junto da etiqueta para entender o aviso.',
-          'Em Pendências na ficha, ajuste periodicidade, próxima revisão e avisos ou prazos de encaminhamento quando sua conta oferecer essas ações.',
+          'Em Mais › Outras seções › Preferências do caso, ajuste a frequência de atualização, a próxima revisão acordada, a antecedência do aviso e o prazo de retorno de encaminhamentos, conforme a permissão da sua conta.',
           'Use a ação de etapa na Visão se o acompanhamento mudou de fase. Consulte o histórico quando precisar entender uma passagem.',
         ],
         configurar: [
-          'A regra geral de dias sem registro fica em Administração › Configuração. Os combinados do caso são ajustados na ficha conforme as opções de seu perfil.',
+          'A regra geral de dias sem registro fica em Administração › Configuração. Em Preferências do caso também se ajusta o intervalo de revisão do plano, conforme a permissão da conta.',
         ],
         conferir: [
           'Próxima revisão, etapa e motivos de atenção refletem apenas o que foi confirmado.',
@@ -782,7 +782,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
           'Para orientação à família, confira a audiência e a ação de compartilhamento. Nos encaminhamentos, atualize o retorno quando ele acontecer.',
         ],
         configurar: [
-          'Se houver um prazo de cobrança aplicável ao caso, confira a configuração em Pendências.',
+          'Se houver um prazo de retorno aplicável ao caso, confira o prazo em Preferências do caso.',
         ],
         conferir: [
           'A orientação aparece no caso e o encaminhamento indica a situação. Se foi compartilhado, confira o destino previsto.',

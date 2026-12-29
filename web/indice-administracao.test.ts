@@ -43,19 +43,22 @@ describe('agruparAreas', () => {
         grupo: 'Pessoas e acessos',
         areas: [
           { id: 'equipe', rotulo: 'Equipe' },
-          { id: 'acessos', rotulo: 'Acessos' },
+          { id: 'acessos', rotulo: 'Pessoas e contas' },
         ],
       },
       {
         grupo: 'Modelos de cuidado',
         areas: [{ id: 'plano-cuidado', rotulo: 'Campos do plano de cuidado' }],
       },
+      {
+        grupo: 'Regras de funcionamento',
+        areas: [{ id: 'configuracao', rotulo: 'Configuração do sistema' }],
+      },
       { grupo: 'Operação financeira', areas: [{ id: 'financeiro', rotulo: 'Financeiro' }] },
       {
         grupo: 'Registros e privacidade',
         areas: [{ id: 'auditoria', rotulo: 'Histórico de ações' }],
       },
-      { grupo: 'Sistema', areas: [{ id: 'configuracao', rotulo: 'Configuração' }] },
     ]);
   });
 
@@ -96,7 +99,7 @@ describe('desenharIndiceAdministracao', () => {
     const { nav, caminho } = montar();
     desenharIndiceAdministracao(nav, caminho, TODAS, area('configuracao'));
     const link = nav.querySelector('a[href="#administracao/auditoria"]');
-    expect(nav.querySelectorAll('a')).toHaveLength(TODAS.length - 1);
+    expect(nav.querySelectorAll('a[data-area]')).toHaveLength(TODAS.length - 1);
     expect(nav.querySelector('a[aria-current="page"]')?.getAttribute('href')).toBe(
       '#administracao/configuracao',
     );
@@ -141,4 +144,18 @@ describe('desenharIndiceAdministracao', () => {
     desenharIndiceAdministracao(nav, caminho, TODAS, area('auditoria'));
     expect(nav.querySelector('details')?.open).toBe(false);
   });
+});
+
+it('só oferece roteiro e biblioteca com a configuração autorizada', () => {
+  const { nav, caminho } = montar();
+  desenharIndiceAdministracao(nav, caminho, TODAS, area('equipe'));
+  expect(nav.textContent).toContain('Roteiro de anamnese');
+  expect(nav.textContent).toContain('Modelos de plano');
+  desenharIndiceAdministracao(
+    nav,
+    caminho,
+    TODAS.filter(({ id }) => id !== 'configuracao'),
+    area('equipe'),
+  );
+  expect(nav.querySelector('a[href="#administracao/configuracao"]')).toBeNull();
 });
