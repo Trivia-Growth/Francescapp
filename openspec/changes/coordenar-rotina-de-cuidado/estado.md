@@ -2,7 +2,7 @@
 
 ## Onde está
 
-Etapas 1 a 23 integradas em 29/12 sobre 6e729a13, versão publicada da branch codex/site-lote3. A referência da página, CSS, JavaScript e service worker foi conferida antes dos lotes. A função api usa o conjunto publicado da v65 com as mudanças isoladas de entrevista, identificação e contagem de casos. A aplicação não depende das migrações de Agenda ou Círculo.
+Etapas 1 a 24 integradas em 29/12 sobre 6e729a13, versão publicada da branch codex/site-lote3. A referência da página, CSS, JavaScript e service worker foi conferida antes dos lotes. A função api usa o conjunto publicado da v65 com as mudanças isoladas de entrevista, identificação e contagem de casos. A aplicação não depende das migrações de Agenda ou Círculo.
 
 ## Próximo passo
 
@@ -115,3 +115,7 @@ Conferida a navegação da data ao objetivo em duas larguras. O panorama usa a e
 ### 23 · Explica os registros de rotina e separa consulta e edição na ficha
 
 Validação conjunta com 190 testes em 15 arquivos, build web, revisão independente e conferência local em 390 e 1366 px de Visão, Plano, Saúde, Contexto e Anamnese. Teste navegável com gravações de dados bloqueadas. Sem mudança nos serviços ou esquema. A seguir conferir o artefato e o deploy vigente antes da publicação.
+
+### 24 · Leva à montagem do plano e compara início, última medida informada e meta
+
+Após a conferência visual, o plano oferece acesso direto à montagem, explica as cinco etapas disponíveis e reúne medidas com unidade. Antes da primeira avaliação, o histórico informa que ainda não há avaliações. A barra da Visão conta metas atingidas. Os 46 testes direcionados passaram em cinco arquivos, incluindo revisão com e sem avaliação, acesso familiar e troca de etapa. Próximo passo é conferir o atalho e a sequência no artefato final.

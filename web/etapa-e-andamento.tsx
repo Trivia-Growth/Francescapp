@@ -623,6 +623,9 @@ export function EtapaEAndamento({
                     value={progresso.concluidos}
                     max={progresso.total}
                   />
+                  <p className="m-0 text-meta text-sistema-texto-secundario">
+                    A barra conta metas atingidas. Consulte os avanços parciais no Plano de cuidado.
+                  </p>
                 </>
               ) : (
                 <p className="m-0">Sem objetivos vigentes.</p>

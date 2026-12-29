@@ -146,3 +146,12 @@ article[id^="objetivo-plano-"] {
     align-items: baseline;
   }
 }
+@container (min-width: 38rem) {
+  .roteiro-plano .marcos-plano[data-medida] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.marcos-plano[data-medida] > div:nth-child(2)::before {
+  background-color: var(--color-sistema-acao);
+  color: var(--color-sistema-acao);
+}

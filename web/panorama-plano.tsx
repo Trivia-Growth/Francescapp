@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { ClienteFFCM } from './api.js';
 import { exigeNovoAcesso, semPermissao } from './api.js';
+import { Botao } from './componentes/ui/botao.js';
 import { hashFicha } from './ficha-paciente.js';
 import type { ObjetivoAtual } from './plano-cuidado.js';
 import { rotuloExibicao } from './rotulo-exibicao.js';
@@ -31,6 +32,7 @@ export function PanoramaPlano({
   itens,
   parcial,
   mostrarEquipe,
+  abrirMontagem,
   perder,
 }: {
   api: Pick<ClienteFFCM, 'consultarEtapaDaEquipe'>;
@@ -38,6 +40,7 @@ export function PanoramaPlano({
   itens: readonly ObjetivoAtual[];
   parcial: boolean;
   mostrarEquipe?: boolean;
+  abrirMontagem?: () => void;
   perder: (erro: unknown) => void;
 }) {
   const [etapa, definir] = useState<Etapa | 'erro'>();
@@ -74,6 +77,13 @@ export function PanoramaPlano({
           {itens.length === 1 ? '1 objetivo' : `${itens.length} objetivos`} · {emCurso} em andamento
         </span>
       </div>
+      {abrirMontagem ? (
+        <div>
+          <Botao peso="secundario" aoAtivar={abrirMontagem}>
+            {itens.length || parcial ? 'Montar ou ajustar o plano' : 'Montar o primeiro objetivo'}
+          </Botao>
+        </div>
+      ) : null}
       <dl className="panorama-decisoes">
         <div>
           <dt>Em que etapa está o caso?</dt>
@@ -86,8 +96,35 @@ export function PanoramaPlano({
                   ? rotulosEtapa[etapa.etapa]
                   : 'Etapa a definir'}
           </dd>
+          <dd>
+            <details>
+              <summary className="cursor-pointer py-sistema-2 text-meta text-sistema-acao">
+                Quais são as etapas do caso?
+              </summary>
+              <ul className="m-0 pl-sistema-4 text-meta">
+                <li>
+                  <strong>{rotulosEtapa.diagnostico}</strong> · O que precisamos entender?
+                </li>
+                <li>
+                  <strong>{rotulosEtapa.planejamento}</strong> · O que combinar e com quem?
+                </li>
+                <li>
+                  <strong>{rotulosEtapa.implementacao}</strong> · Que ações vão começar?
+                </li>
+                <li>
+                  <strong>{rotulosEtapa.coordenacao}</strong> · Como alinhar equipe e família?
+                </li>
+                <li>
+                  <strong>{rotulosEtapa.monitoramento}</strong> · O que mudou e o que precisa de
+                  ajuste?
+                </li>
+              </ul>
+            </details>
+          </dd>
           {etapa && etapa !== 'erro' && etapa.pode_alterar ? (
-            <a href={hashFicha(pacienteId, 'visao')}>Gerenciar na Visão do caso</a>
+            <dd>
+              <a href={hashFicha(pacienteId, 'visao')}>Gerenciar na Visão do caso</a>
+            </dd>
           ) : null}
         </div>
         <div>

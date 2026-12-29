@@ -816,3 +816,39 @@ it('família consulta objetivo público com extras sem acessar catálogo adminis
   expect(raiz.textContent).not.toContain('Revisar objetivo');
   expect(raiz.textContent).not.toContain('Aprovar esta versão');
 });
+
+it('ordena as medidas informadas entre o ponto de partida e a meta, sem criar uma avaliação', async () => {
+  const raiz = document.createElement('div');
+  const registro = {
+    ...atual,
+    objetivo: {
+      ...objetivo,
+      situacaoInicial: '2',
+      observacaoProgresso: 'vezes por semana · Valor atual na fonte: 3',
+      medida: { resultadoEsperado: '4' },
+    },
+  };
+  const desmontar = montarPlanoCuidado(
+    raiz,
+    'paciente',
+    {
+      consultarHistorico: vi.fn(),
+      consultarObjetivos: vi.fn().mockResolvedValue({ itens: [registro], proximo_cursor: null }),
+      criarObjetivo: vi.fn(),
+      revisarObjetivo: vi.fn(),
+    },
+    vi.fn(),
+  );
+  try {
+    await vi.waitFor(() =>
+      expect(
+        [...raiz.querySelectorAll('.marcos-plano dd')]
+          .map((el) => el.textContent?.trim())
+          .slice(0, 3),
+      ).toEqual(['2 vezes por semana', '3 vezes por semana', '4 vezes por semana']),
+    );
+    expect(raiz.textContent).toContain('Última medida informada na origem');
+  } finally {
+    desmontar();
+  }
+});

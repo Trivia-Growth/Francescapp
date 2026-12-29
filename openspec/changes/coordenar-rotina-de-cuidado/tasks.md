@@ -23,3 +23,4 @@
 - [x] 21. Abrir a Anamnese em leitura de respostas salvas, com entrada explícita na edição.
 - [x] 22. Orientar a construção e a revisão do plano com participantes, marcos datados e histórico.
 - [x] 23. Dar contexto aos registros de rotina e conferir a ficha integrada em duas larguras.
+- [x] 24. Levar à montagem do plano pelo panorama e comparar medidas sem confundi-las com avaliações.

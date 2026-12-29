@@ -135,3 +135,17 @@ it('permite escolher o 21º objetivo e limita a confirmação a 20 avaliações'
     expect.any(AbortSignal),
   );
 });
+
+it('distingue falta de avaliações de um resultado abaixo do esperado', async () => {
+  const api = cliente({
+    consultarProgressoObjetivos: vi.fn(async () => ({
+      objetivos: progresso.objetivos.map((o) => ({ ...o, niveis: [] })),
+    })),
+  });
+  render(<RevisaoEProgresso api={api} pacienteId={paciente} />);
+  await screen.findByText(
+    'A equipe ainda não avaliou o progresso dos objetivos nas revisões deste plano.',
+  );
+  expect(screen.queryByText('Abaixo do esperado')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Registrar revisão' })).toBeTruthy();
+});

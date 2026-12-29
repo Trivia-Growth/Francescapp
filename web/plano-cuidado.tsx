@@ -947,13 +947,21 @@ function DadosObjetivo({
         <small>O que queremos alcançar?</small>
         <h3 className={classeTituloObjetivo}>{rotuloExibicao(objetivo.descricao)}</h3>
       </div>
-      <dl className="marcos-plano">
+      <dl className="marcos-plano" data-medida={observado ? 'sim' : undefined}>
         <div>
           <dt>De onde partimos?</dt>
           <dd>
             {objetivo.situacaoInicial} {observado ? indicador : null}
           </dd>
         </div>
+        {observado ? (
+          <div>
+            <dt>Última medida informada na origem</dt>
+            <dd>
+              {observado} {indicador}
+            </dd>
+          </div>
+        ) : null}
         <div>
           <dt>Qual é o marco esperado?</dt>
           <dd>
@@ -982,7 +990,6 @@ function DadosObjetivo({
         <div>
           <dt>Como observar o progresso?</dt>
           <dd>{indicador}</dd>
-          {observado ? <dd>Último valor informado na origem · {observado}</dd> : null}
         </div>
         {adicionais.map(([id, valor]) => (
           <div key={id} className="grid min-w-0 gap-sistema-1 intermediaria:grid-cols-2">
@@ -1318,6 +1325,7 @@ export function TelaPlanoCuidado({
   const [descartada, definirDescartada] = useState(false);
   const [fase, definirFase] = useState<Fase>({ fase: 'carregando' });
   const [catalogo, definirCatalogo] = useState<CampoExtraCatalogo[]>([]);
+  const montagem = useRef<HTMLHeadingElement>(null);
   const [criacaoIncerta, definirCriacaoIncerta] = useState(true);
   const [bloqueada, definirBloqueada] = useState(false);
   const [gravando, definirGravando] = useState(false);
@@ -1649,6 +1657,10 @@ export function TelaPlanoCuidado({
             api={modelos.api}
             pacienteId={pacienteId}
             mostrarEquipe={modelos.mostrarEquipe}
+            abrirMontagem={() => {
+              montagem.current?.focus({ preventScroll: true });
+              montagem.current?.scrollIntoView({ block: 'start' });
+            }}
             itens={fase.pagina.itens}
             parcial={Boolean(fase.cursorAtual || fase.pagina.proximo_cursor)}
             perder={descartarAcesso}
@@ -1734,11 +1746,13 @@ export function TelaPlanoCuidado({
 
   return comModelos(
     <section className="grid min-w-0 gap-sistema-4 lateral:gap-sistema-5">
-      <h2 className="m-0 font-sans text-secao">
+      <h2 ref={montagem} tabIndex={-1} className="m-0 scroll-mt-24 font-sans text-secao">
         {modelos && !ehFamilia ? 'Objetivos e responsáveis' : 'Plano de cuidado'}
       </h2>
       <p className="m-0 max-w-texto text-corpo text-sistema-texto-secundario">
-        Cada objetivo mostra em que fase está, quem o acompanha e quando rever o resultado.
+        {ehFamilia
+          ? 'Confira o que foi combinado e quando a equipe vai rever cada objetivo.'
+          : 'Defina a mudança desejada, quem vai acompanhá-la e como medir o resultado. Para ajustar uma meta existente, escolha Revisar objetivo.'}
       </p>
 
       {criacaoIncerta && !ehFamilia ? (

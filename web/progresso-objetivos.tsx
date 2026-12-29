@@ -197,6 +197,24 @@ export function ProgressoDosObjetivos({
       ? estado.dados.objetivos.filter((item) => item.niveis.length || item.medida)
       : estado.dados.objetivos;
     if (!visiveis.length) return null;
+    if (!familia && visiveis.every((objetivo) => objetivo.niveis.length === 0)) {
+      return (
+        <section className="francescato-painel progresso-painel" aria-labelledby={titulo}>
+          <header className="francescato-painel-cabecalho">
+            <h3 id={titulo}>
+              <ChartLine size={18} aria-hidden="true" /> Progresso dos objetivos
+            </h3>
+          </header>
+          <p className="progresso-legenda">
+            A equipe ainda não avaliou o progresso dos objetivos nas revisões deste plano.
+          </p>
+          <p className="m-0 text-meta">
+            A primeira avaliação abre o histórico com a data, o nível alcançado e as observações da
+            equipe.
+          </p>
+        </section>
+      );
+    }
     return (
       <section className="francescato-painel progresso-painel" aria-labelledby={titulo}>
         <header className="francescato-painel-cabecalho">
