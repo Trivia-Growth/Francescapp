@@ -19,7 +19,13 @@ import { Esqueleto } from './componentes/ui/esqueleto.js';
 import { EstadoErro } from './componentes/ui/estado-erro.js';
 import { juntar } from './componentes/ui/juntar.js';
 import { MarcaEstado } from './componentes/ui/marca-estado.js';
-import { iniciais, type Ficha, type OpcoesFicha, type SecaoFicha } from './ficha-paciente.js';
+import {
+  identificarCaso,
+  iniciais,
+  type Ficha,
+  type OpcoesFicha,
+  type SecaoFicha,
+} from './ficha-paciente.js';
 import { LimiteErroPainel } from './limite-erro-painel.js';
 import { RetratoEquipe } from './retrato-equipe.js';
 import './estilos/ficha-equipe.css';
@@ -132,6 +138,7 @@ export function TelaFicha({
   const botoes = useRef(new Map<string, HTMLButtonElement>()).current;
   const porId = new Map(secoes.map((secao) => [secao.id, secao]));
   const equipe = porId.has('visao');
+  const identificacao = identificarCaso(paciente.nome);
   const primariosEncontrados = (primarias ?? [])
     .map((id) => porId.get(id))
     .filter((secao): secao is SecaoFicha => secao !== undefined);
@@ -599,11 +606,11 @@ export function TelaFicha({
               ref={titulo}
               tabIndex={-1}
             >
-              {equipe && / · CM-\d{4}-\d+$/.test(paciente.nome) ? (
+              {equipe && identificacao.codigo ? (
                 <>
-                  {paciente.nome.slice(0, paciente.nome.lastIndexOf(' · CM-'))}
+                  {identificacao.nome}
                   <span className="block font-sans text-meta text-sistema-texto-secundario">
-                    {paciente.nome.slice(paciente.nome.lastIndexOf(' · CM-') + 3)}
+                    {identificacao.codigo}
                   </span>
                 </>
               ) : (

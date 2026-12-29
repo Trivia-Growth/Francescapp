@@ -443,11 +443,20 @@ async function contexto(width, conta, n = cm) {
   }
   return resultado;
 }
+async function abrirRelatos(pagina) {
+  const painel = pagina.locator('details').filter({
+    has: pagina.locator('summary').filter({ hasText: /^Pré-anamnese ·/ }),
+  });
+  await painel.locator('summary').click();
+  await expect(painel).toHaveAttribute('open', '');
+  return painel;
+}
+
 try {
   const telaCm = await contexto(1440, contaCm);
   const anamnese = await telaCm.newPage();
   await anamnese.goto(`${origem}/#paciente/${caso}/anamnese`);
-  const painel = anamnese.getByRole('region', { name: 'Pré-anamnese', exact: true });
+  const painel = await abrirRelatos(anamnese);
   const gerarLinkFamiliar = painel.getByRole('button', {
     name: 'Gerar link para a família',
     exact: true,
@@ -543,7 +552,7 @@ try {
   const cmCelular = await contexto(390, contaCm);
   const anamneseCelular = await cmCelular.newPage();
   await anamneseCelular.goto(`${origem}/#paciente/${caso}/anamnese`);
-  const painelCelular = anamneseCelular.getByRole('region', { name: 'Pré-anamnese', exact: true });
+  const painelCelular = await abrirRelatos(anamneseCelular);
   await painelCelular.getByRole('button', { name: /^Relato de/ }).click();
   await painelCelular.getByLabel('Resposta para revisar').selectOption('saude');
   await expect(painelCelular.getByText(tratamentoProfissional, { exact: true })).toBeVisible();
@@ -653,6 +662,7 @@ try {
   assert.equal(historicoReal.criado_por_usuario_id, pessoa(cm));
 
   await anamnese.reload();
+  await abrirRelatos(anamnese);
   await painel.getByRole('button', { name: /^Relato de/ }).click();
   await painel.getByLabel('Resposta para revisar').selectOption('motivo');
   await expect(
@@ -888,7 +898,7 @@ try {
         try {
           const pagina = await t.newPage();
           await pagina.goto(`${origem}/#paciente/${caso}/anamnese`);
-          const painel146 = pagina.getByRole('region', { name: 'Pré-anamnese', exact: true });
+          const painel146 = await abrirRelatos(pagina);
           const relatos = painel146.getByRole('button', {
             name: tipo === 'paciente' ? /^Relato do paciente de/ : /^Relato de/,
           });

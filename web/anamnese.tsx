@@ -663,10 +663,9 @@ export function TelaAnamnese({
     }
     const agrupadas = new Map<
       string,
-      { id: string; camposEsperados: string[]; respostas: unknown[] }
+      { id: string; camposEsperados: string[]; respostas: { campo: string }[] }
     >();
     for (const secao of secoes) {
-      if (permiteAutonomia && secao === autonomia) continue;
       const foraDoPasso = passoCadastro && !secaoAnamneseDoPasso(passoCadastro, secao.id);
       agrupadas.set(secao.id, {
         id: secao.id,
@@ -763,6 +762,16 @@ export function TelaAnamnese({
           respostas: [...avaliacao.respostas],
         });
       }
+    }
+    // A ordem do roteiro pode diferir da sequência registrada. Uma edição em outra
+    // seção não deve reordenar o histórico. Novos campos ficam no fim, na ordem de entrada.
+    for (const anterior of secoes) {
+      const atual = agrupadas.get(anterior.id);
+      if (!atual || anterior.respostas.length < 2) continue;
+      const ordem = new Map(anterior.respostas.map((r, i) => [r.campo, i]));
+      atual.respostas.sort(
+        (a, b) => (ordem.get(a.campo) ?? ordem.size) - (ordem.get(b.campo) ?? ordem.size),
+      );
     }
     const validada = salvarAnamneseSchema.safeParse({
       versao_esperada: versaoRef.current,

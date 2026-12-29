@@ -15,7 +15,7 @@ import {
 } from '../packages/contracts/src/meus-casos.js';
 import { exigeNovoAcesso, mensagemFalha } from './api.js';
 import { Botao } from './componentes/ui/botao.js';
-import { hashFicha, iniciais } from './ficha-paciente.js';
+import { hashFicha, identificarCaso, iniciais } from './ficha-paciente.js';
 import { acoesMotivo } from './acoes-motivo.js';
 import './estilos/meus-casos.css';
 
@@ -167,6 +167,9 @@ function Agenda({ caso }: { caso: MeuCaso }) {
 }
 
 function Linha({ caso, dados }: { caso: MeuCaso; dados: MeusCasos }) {
+  const { nome, codigo } = identificarCaso(caso.paciente_nome);
+  const [preferencia, ...restante] = nome.split(' · ');
+  const completo = restante.join(' · ');
   return (
     <li className="meus-casos-linha" data-papel={caso.papel}>
       <a
@@ -175,11 +178,13 @@ function Linha({ caso, dados }: { caso: MeuCaso; dados: MeusCasos }) {
         data-paciente-id={caso.paciente_id}
       >
         <span className="francescato-avatar" aria-hidden="true">
-          {iniciais(caso.paciente_nome)}
+          {iniciais(completo && codigo ? `${completo} · ${codigo}` : caso.paciente_nome)}
         </span>
         <span>
           <span className="sr-only">Abrir ficha de </span>
-          <strong>{caso.paciente_nome}</strong>
+          <strong>{completo ? preferencia : nome}</strong>
+          {completo ? <small className="wrap-anywhere">{completo}</small> : null}
+          {codigo ? <small>{codigo}</small> : null}
           <small>{rotuloPapel[caso.papel]}</small>
         </span>
         <ChevronRight className="meus-casos-seta" size={16} aria-hidden="true" />

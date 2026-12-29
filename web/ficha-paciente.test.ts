@@ -9,6 +9,7 @@ import { aguardarConfirmacao } from './confirmacao-prova.js';
 import {
   destinosPrimarios,
   hashFicha,
+  identificarCaso,
   iniciais,
   lerRotaFicha,
   secaoAguardaGestao,
@@ -696,4 +697,12 @@ describe('seção de gestão pedida pelo endereço', () => {
   it('seção que não é de gestão recusa na hora', () => {
     expect(secaoAguardaGestao('cadastro', undefined)).toBe(false);
   });
+});
+
+it('separa apenas o código externo no fim e mantém o nome de exibição', () => {
+  expect(identificarCaso('Ana · Ana Maria · CM-2026-0021')).toEqual({
+    nome: 'Ana · Ana Maria',
+    codigo: 'CM-2026-0021',
+  });
+  expect(identificarCaso('Ana · CM-XX · Ferreira').nome).toBe('Ana · CM-XX · Ferreira');
 });

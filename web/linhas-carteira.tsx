@@ -8,7 +8,7 @@ import { BarreiraDaLinha, mensagemFalhaLinha } from './componentes/ui/barreira-d
 import { MarcaEstado } from './componentes/ui/marca-estado.js';
 import { ConteudoPopover, GatilhoPopover, Popover } from './componentes/ui/popover.js';
 import { ListaRotulada } from './componentes/ui/tabela.js';
-import { hashFicha, iniciais } from './ficha-paciente.js';
+import { hashFicha, identificarCaso, iniciais } from './ficha-paciente.js';
 import { SinalCarteira } from './filtros-carteira.js';
 
 const dataCivil = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeZone: 'UTC' });
@@ -147,6 +147,7 @@ function LinhaCaso({
   acaoPessoa?: string;
 }) {
   const nome = paciente.nome_preferencia || paciente.nome;
+  const identificacao = identificarCaso(paciente.nome);
   const { sinal, situacao, responsavel_usuario_id: responsavel } = paciente;
   const nomeProjetado = modoRico ? paciente.responsavel_nome : undefined;
   const nomeResponsavel = mostrarResponsavel
@@ -269,10 +270,15 @@ function LinhaCaso({
             </span>
             <span className="francescato-caso-nomes">
               <span className="sr-only">{acaoPessoa} </span>
-              <strong>{nome}</strong>
+              <strong>{nome === paciente.nome ? identificacao.nome : nome}</strong>
               <span className="francescato-caso-identificadores">
-                {nome !== paciente.nome ? <small>{paciente.nome}</small> : null}
-                {modoRico && paciente.codigo ? <small>{paciente.codigo}</small> : null}
+                {nome !== paciente.nome && nome !== identificacao.nome ? (
+                  <small>{identificacao.nome}</small>
+                ) : null}
+                {identificacao.codigo ? <small>{identificacao.codigo}</small> : null}
+                {modoRico && paciente.codigo && paciente.codigo !== identificacao.codigo ? (
+                  <small>{paciente.codigo}</small>
+                ) : null}
               </span>
             </span>
           </button>

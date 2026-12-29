@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { Anamnese, SalvarAnamnese } from '../packages/contracts/src/anamnese.js';
+import { reconheceAutonomia } from './autonomia-anamnese.js';
 import { TelaAnamnese } from './anamnese.js';
 
 afterEach(cleanup);
@@ -201,4 +202,31 @@ it('limpar a última escolha não apaga a avaliação salva, mesmo sem fonte e d
   await waitFor(() =>
     expect(salvarAnamnese.mock.calls[0]?.[1]).toEqual({ versao_esperada: 4, secoes }),
   );
+});
+
+it('não converte em matriz respostas com definição ou origem própria', () => {
+  const resposta = {
+    campo: 'Alimentação',
+    estado: 'informado' as const,
+    valor: 'Independente',
+    fonte: 'Relato',
+    data: '2026-11-02',
+  };
+  const origem = { relato_id: '35f06d99-59cf-477e-bb38-945252e5fba1', versao: 1 as const };
+  for (const metadados of [
+    {
+      pergunta: { tipo: 'unica' as const, versao: 1 as const, opcoes: ['Independente', 'Ajuda'] },
+      escolhas: [0],
+    },
+    { origem_portal: origem },
+    { origem_pre_anamnese: origem },
+  ]) {
+    expect(
+      reconheceAutonomia({
+        id: 'Avaliação de autonomia',
+        camposEsperados: [],
+        respostas: [{ ...resposta, ...metadados }],
+      }),
+    ).toBe(false);
+  }
 });

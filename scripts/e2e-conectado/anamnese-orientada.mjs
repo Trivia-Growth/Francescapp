@@ -122,13 +122,12 @@ export async function provarAnamneseOrientada({
   for (const largura of [390, 1440]) {
     const contexto = await contextoCm(largura);
     try {
-      const pagina = await contexto.newPage();
       for (const modo of ['ficha', 'guia']) {
+        const pagina = await contexto.newPage();
         // Reinicia só os três campos da fixture. Cada modo é salvo e reaberto no servidor real.
         atual = await gravar(atual, trocarCampos(atual, preparadas));
         const url = `${origem}/#paciente/${caso}/${modo === 'ficha' ? 'anamnese' : 'cadastro-guiado/funcionalidade'}`;
         await pagina.goto(url);
-        await pagina.reload();
         const botao = await preencherAnamneseOrientada(pagina, modo, largura);
         await pagina.screenshot({ path: join(evidencias, `orientada-${modo}-${largura}.png`) });
         const patch = pagina.waitForResponse(
@@ -145,14 +144,15 @@ export async function provarAnamneseOrientada({
           outrasSecoes,
         );
 
-        await pagina.goto(`${origem}/#paciente/${caso}/anamnese`);
-        await pagina.reload();
-        await pagina
+        // Uma nova aba não disputa a navegação automática do guia após o PATCH.
+        const consulta = await contexto.newPage();
+        await consulta.goto(`${origem}/#paciente/${caso}/anamnese`);
+        await consulta
           .locator('summary')
           .filter({ hasText: /^Funcionalidade$/ })
           .click();
         const reaberta = (campo) =>
-          pagina.getByRole('group', {
+          consulta.getByRole('group', {
             name: `${secao} — ${campo}`,
             exact: true,
           });
@@ -165,6 +165,8 @@ export async function provarAnamneseOrientada({
         await expect(
           reaberta(camposProvaAnamnese.texto).getByRole('textbox', { name: /Resposta/ }),
         ).toHaveValue(observacaoProvaAnamnese);
+        await consulta.close();
+        await pagina.close();
       }
       antes = atual;
     } finally {
@@ -236,5 +238,44 @@ export async function provarAnamneseOrientada({
   atual = await gravar(atual, trocarCampos(atual, conclusivas));
   for (const resposta of conclusivas) assert.deepEqual(campo(atual, resposta.campo), resposta);
   console.log('ANAMNESE_146_FICHA_GUIA_HISTORICO_OK');
-  return atual;
+  const avaliacao = await contextoCm(1440);
+  try {
+    const pagina = await avaliacao.newPage();
+    await pagina.goto(`${origem}/#paciente/${caso}/anamnese`);
+    await pagina.getByText('Ir à matriz de autonomia', { exact: true }).click();
+    await pagina.getByLabel('Alimentação · Apoio pontual', { exact: true }).check();
+    await pagina.getByLabel('Vestuário · Desconhecido', { exact: true }).check();
+    await pagina.getByLabel('Deslocamento · Não se aplica', { exact: true }).check();
+    await pagina.getByLabel('Observações · Vestuário').fill('Confirmar na próxima visita');
+    await pagina.getByLabel('Fonte da avaliação').fill('Equipe fictícia');
+    await pagina.getByRole('textbox', { name: 'Data da avaliação' }).fill('28/02/2026');
+    const patch = pagina.waitForResponse(
+      (resp) => new URL(resp.url()).pathname === caminho && resp.request().method() === 'PATCH',
+    );
+    await pagina.getByRole('button', { name: 'Salvar anamnese', exact: true }).click();
+    assert.equal((await patch).status(), 200);
+    const gravada = await ler();
+    const ehMatriz = (s) => s.id === 'Avaliação de autonomia';
+    assert.deepEqual(
+      gravada.secoes.filter((s) => !ehMatriz(s)),
+      atual.secoes,
+    );
+    assert.equal(gravada.secoes.find(ehMatriz).respostas.length, 4);
+    await pagina.reload();
+    await pagina.getByText('Ir à matriz de autonomia', { exact: true }).click();
+    await expect(pagina.getByLabel('Alimentação · Apoio pontual', { exact: true })).toBeChecked();
+    await expect(pagina.getByLabel('Vestuário · Desconhecido', { exact: true })).toBeChecked();
+    await expect(pagina.getByLabel('Deslocamento · Não se aplica', { exact: true })).toBeChecked();
+    await expect(pagina.getByLabel('Observações · Vestuário')).toHaveValue(
+      'Confirmar na próxima visita',
+    );
+    await expect(pagina.getByLabel('Fonte da avaliação')).toHaveValue('Equipe fictícia');
+    await expect(pagina.getByRole('textbox', { name: 'Data da avaliação' })).toHaveValue(
+      '28/02/2026',
+    );
+    console.log('AUTONOMIA_GRAVADA_E_REABERTA_OK');
+    return gravada;
+  } finally {
+    await avaliacao.close();
+  }
 }

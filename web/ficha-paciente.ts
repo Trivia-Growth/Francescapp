@@ -218,6 +218,14 @@ export function hashCompromissoFamilia(pacienteId: string, compromissoId: string
   return `#paciente/${pacienteId}/agenda-familiar/${compromissoId}`;
 }
 
+/** O código externo continua visível, em uma linha própria, sem mudar o nome cadastrado. */
+export function identificarCaso(texto: string) {
+  const partes = /^(.+) · (CM-\d{4}-\d+)$/.exec(texto);
+  return partes
+    ? { nome: partes[1] ?? texto, codigo: partes[2] }
+    : { nome: texto, codigo: undefined };
+}
+
 export function iniciais(nome: string): string {
   // Só letras e números contam (caderno v2, ADM-11/CM-11): "[TESTE] Família" virava "[F".
   const partes = nome

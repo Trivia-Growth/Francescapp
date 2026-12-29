@@ -40,6 +40,8 @@ export function reconheceAutonomia(secao: SecaoAnamnese) {
     if (
       r.estado === 'pendente' ||
       r.sugestao_etaria ||
+      r.pergunta ||
+      (r.estado === 'informado' && (r.origem_portal || r.origem_pre_anamnese || r.escolhas)) ||
       r.fonte !== primeira.fonte ||
       r.data !== primeira.data
     )
