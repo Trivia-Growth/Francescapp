@@ -54,6 +54,7 @@ const opcoesAudio = {
 };
 const contextoIndisponivel =
   'A pessoa do turno não aparece nas opções carregadas. Escolha uma pessoa disponível.';
+const idSelecaoPessoa = 'rapido-pessoa';
 
 function Editor({
   listarCasos,
@@ -325,6 +326,17 @@ function Editor({
     <Dialogo
       aberto
       aoFechar={registrandoContato ? () => {} : fechar}
+      aoEsc={(evento) => {
+        const alvo = evento.target;
+        // Radix recebe Esc em captura, antes de a seleção recolher a lista no gatilho.
+        if (
+          alvo instanceof HTMLElement &&
+          alvo.getAttribute('aria-controls') === `${idSelecaoPessoa}-lista` &&
+          alvo.getAttribute('aria-expanded') === 'true'
+        ) {
+          evento.preventDefault();
+        }
+      }}
       comFechar={!registrandoContato}
       titulo={registrandoContato ? 'Contato de coordenação' : 'Registro rápido'}
       descricao={
@@ -375,11 +387,14 @@ function Editor({
           ) : (
             <>
               <SelecaoAprimorada
-                id="rapido-pessoa"
+                id={idSelecaoPessoa}
                 ref={pessoaRef}
                 rotulo="Pessoa acompanhada"
+                classeEnvelope="[&_[role=listbox]]:static [&_[role=listbox]]:mt-sistema-1"
                 value={pessoa?.id ?? ''}
-                disabled={ocupada || Boolean(texto.trim()) || Boolean(transcricao)}
+                disabled={
+                  !pessoas?.length || ocupada || Boolean(texto.trim()) || Boolean(transcricao)
+                }
                 onChange={({ currentTarget }) => {
                   definirPacienteId(currentTarget.value);
                   definirCompartilhar(false);
@@ -408,7 +423,13 @@ function Editor({
               ) : null}
               {avisoContexto ? <output aria-live="polite">{avisoContexto}</output> : null}
               {carregando ? <output>Consultando pessoas acompanhadas…</output> : null}
-              {pessoas?.length === 0 ? <p>Nenhuma pessoa acompanhada disponível.</p> : null}
+              {!carregando && pessoas?.length === 0 ? (
+                <output>
+                  {cursor
+                    ? 'Nenhuma pessoa nesta página. Carregue mais pessoas.'
+                    : 'Nenhuma pessoa acompanhada disponível.'}
+                </output>
+              ) : null}
               {cursor ? (
                 <Botao
                   peso="discreto"
