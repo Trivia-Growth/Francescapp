@@ -155,3 +155,7 @@ Seleção explícita no catálogo preserva a área e mantém objetivos sem class
 ## Etapa 32 · 29/12
 
 Previas de PTI e PFI reconsultam catálogo, versões, vínculo e cobertura. Impressão exige consentimento explícito de exportação e não prossegue em recusa. Duas revisões identificaram campos homônimos, troca de área, renomeação e perda de acesso após registro. Corrigidos e cobertos por testes. Focais 69/69 em seis suítes, mais 39/39 em plano e relatórios após ajustes. Próximo passo é validar o lote no navegador e concluir a avaliação funcional.
+
+## Etapa 33 · 29/12
+
+Amostra neutra em PDF enviada ao Drive pela equipe, versão única. Os bytes coincidiram em nova sessão. Portal sem o documento na lista e 403 no acesso direto. PDF de período conferido em 20 páginas, com marca, atribuição, data e versões. Sem plantões assinados nos três casos fictícios. Não há prova do conteúdo de um consolidado diário ou semanal preenchido. Próximo passo é verificar a conexão institucional e o Círculo.
