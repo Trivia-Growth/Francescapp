@@ -45,17 +45,17 @@ const publicacoes = {
 } as const;
 
 const atalhos = [
-  { rotulo: 'Relatar no Diário', secao: 'diario', Icone: NotebookPen },
+  { rotulo: 'Contar como foi o dia', secao: 'diario', Icone: NotebookPen },
   { rotulo: 'Documentos', secao: 'documentos', Icone: FileText },
   { rotulo: 'Orientações', secao: 'orientacoes', Icone: BookOpen },
   { rotulo: 'Relatórios do cuidado', secao: 'relatorios-turno', Icone: ClipboardList },
 ] as const;
 
-// Mesma ordem das pranchas R6/R7: ação principal, Documentos, Agenda e Falar com a equipe.
+// Mesma ordem das pranchas R6/R7: ação principal, Documentos, Agenda e Pedir retorno.
 const atalhosAcompanhamento = [
   ...atalhos.slice(0, 2),
   { rotulo: 'Agenda', secao: 'agenda-familiar', Icone: CalendarDays },
-  { rotulo: 'Falar com a equipe', secao: 'falar-com-equipe', Icone: MessageSquareText },
+  { rotulo: 'Pedir retorno', secao: 'falar-com-equipe', Icone: MessageSquareText },
 ] as const;
 
 const zona = 'America/Sao_Paulo';
@@ -435,7 +435,7 @@ export function PortalFamilia({
   const exibirAgenda = comAcompanhamento;
   const exibirTurno = comAcompanhamento || turno.fase !== 'negada';
   const diarioLiberado = secoes.includes('diario');
-  // Falar com a equipe depende do Diário e do Portal ativo, não da leitura da agenda.
+  // Pedir retorno depende do Diário e do Portal ativo, não da leitura da agenda.
   const atalhosDisponiveis = (comAcompanhamento ? atalhosAcompanhamento : atalhos).filter(
     ({ secao }) => secoes.includes(secao) && (secao !== 'falar-com-equipe' || diarioLiberado),
   );

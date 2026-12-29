@@ -148,7 +148,7 @@ test('navegação por teclado chega ao relato textual, preserva rascunho e abre 
   if (!baseURL) throw new Error('Servidor local necessário.');
   const { estado } = await instalarPortal(page.context(), baseURL, { modo: 'interno' });
   await page.goto(`/web/index.html${dados}`);
-  const primeiroLink = page.getByRole('link', { name: 'Relatar no Diário' });
+  const primeiroLink = page.getByRole('link', { name: 'Contar como foi o dia' });
   await expect(primeiroLink).toHaveAttribute('href', `#paciente/${gabriel.id}/diario`);
   const novaGuia = page.context().waitForEvent('page');
   await primeiroLink.click({ modifiers: ['Control'] });
@@ -163,7 +163,7 @@ test('navegação por teclado chega ao relato textual, preserva rascunho e abre 
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/diario$/);
   await expect(page.locator('#ficha-title')).toBeFocused();
-  await expect(page.getByRole('heading', { name: 'Registrar no diário' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Contar como foi o dia' })).toBeVisible();
   const descricao = page.getByLabel('O que aconteceu? (obrigatória)', { exact: true });
   await descricao.fill(relato);
   await page.getByRole('tab', { name: 'Dados da pessoa acompanhada' }).click();
@@ -435,7 +435,7 @@ test('negações do Plano e do Diário removem também a prévia e as ações co
   await expect(painel.getByRole('tab', { name: 'Plano de cuidado' })).toHaveCount(0);
 
   estado.diarioNegado = true;
-  await painel.getByRole('link', { name: 'Relatar no Diário' }).press('Enter');
+  await painel.getByRole('link', { name: 'Contar como foi o dia' }).press('Enter');
   await expect(page.locator('#workspace-feedback')).toContainText('Esta área não está liberada');
   await dados.click();
   const feed = painel.getByRole('region', { name: 'Atualizações do caso' });

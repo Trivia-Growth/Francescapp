@@ -4,7 +4,7 @@ import { instalarPortal } from './portal-familia-fixture-ui.mjs';
 /** Item 35, I11 (caderno v2, FAM-02): depois de digitar uma data em "Informar data",
  * selecionar tudo e apagar (ou o preenchimento automático) não limpava o campo. Dados
  * fictícios; o portal é a fixture da prova de acompanhamento. */
-test('Falar com a equipe: selecionar tudo e apagar limpa a data informada', async ({
+test('Pedir retorno: selecionar tudo e apagar limpa a data informada', async ({
   browser,
   baseURL,
 }) => {
@@ -28,7 +28,7 @@ test('Falar com a equipe: selecionar tudo e apagar limpa a data informada', asyn
     await page.goto(`${baseURL}/web/index.html`);
     await page
       .getByRole('navigation', { name: 'Ações do acompanhamento' })
-      .getByRole('link', { name: 'Falar com a equipe' })
+      .getByRole('link', { name: 'Pedir retorno' })
       .click();
     await page.getByText('Informar data (opcional)').click();
     const data = page.getByRole('textbox', { name: 'Data do acontecimento' });

@@ -29,7 +29,7 @@ export const ROTEIROS_INICIAIS = [
     titulo: 'Família',
     passos: [
       'Entre com sua conta Família e abra a pessoa que a equipe vinculou ao seu acesso. No portal, consulte o que ela compartilhou, como documentos e compromissos, quando disponíveis.',
-      'Para contar algo do dia a dia, abra Relatar no Diário, quando disponível. Informe quando aconteceu, escreva o que observou e toque em Publicar para enviar à equipe.',
+      'Para contar algo do dia a dia, abra Contar como foi o dia, quando disponível. Informe quando aconteceu, escreva o que observou e toque em Publicar para enviar à equipe.',
     ],
     acao: 'Ver roteiro do relato familiar',
     tarefa: 'familia-diario',
@@ -956,7 +956,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         passos: [
           'Se houver mais de uma pessoa na carteira, escolha a correta e confirme o nome.',
           'Abra Avisos para ver novidades. Acesse Documentos ou Orientações para consultar o conteúdo publicado.',
-          'Use Agenda para consultar o que foi disponibilizado e Falar com a equipe quando a opção estiver presente.',
+          'Use Agenda para consultar o que foi disponibilizado e Pedir retorno quando a opção estiver presente.',
         ],
         configurar: [
           'A equipe autorizada vincula a conta Família depois de a pessoa confirmar seu e-mail por código. A equipe publica cada conteúdo para a audiência correspondente.',
@@ -980,7 +980,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         resumo: 'Registra um acontecimento do dia a dia no Diário para a equipe acompanhar.',
         quando:
           'Para comunicar algo que ocorreu, uma dúvida ou mudança de rotina dentro dos canais combinados.',
-        caminho: 'Portal da família › selecione a pessoa › Relatar no Diário.',
+        caminho: 'Portal da família › selecione a pessoa › Contar como foi o dia.',
         passos: [
           'Confira a pessoa e a data. Escreva o que aconteceu, quando, e o que você observou ou fez.',
           'Use o áudio ou anexos apenas se a sua tela oferecer a função e fizer sentido para o relato. Se houver transcrição, leia e corrija o texto.',

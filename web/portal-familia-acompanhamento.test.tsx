@@ -77,8 +77,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('Portal da família · agenda, mensagens e Falar com a equipe', () => {
-  it('reserva as regiões antes da primeira leitura e conserva Falar com a equipe em 503', async () => {
+describe('Portal da família · agenda, mensagens e Pedir retorno', () => {
+  it('reserva as regiões antes da primeira leitura e conserva Pedir retorno em 503', async () => {
     let falhar!: (erro: unknown) => void;
     const leitura = vi.fn(
       () =>
@@ -93,7 +93,7 @@ describe('Portal da família · agenda, mensagens e Falar com a equipe', () => {
     expect(agenda.querySelector('[aria-busy="true"]')).not.toBeNull();
     expect(screen.getByRole('region', { name: 'Mensagens da equipe' })).toBeTruthy();
     const ordem = atalhos();
-    expect(ordem).toEqual(['Relatar no Diário', 'Documentos', 'Agenda', 'Falar com a equipe']);
+    expect(ordem).toEqual(['Contar como foi o dia', 'Documentos', 'Agenda', 'Pedir retorno']);
 
     await act(async () => falhar(indisponivel()));
     // O Diário é independente da leitura da agenda: comunicação e histórico continuam.
@@ -113,7 +113,7 @@ describe('Portal da família · agenda, mensagens e Falar com a equipe', () => {
     expect(destino.dataset.registroDiario).toBe(retorno);
   });
 
-  it('recolhe Falar com a equipe quando o Diário não está liberado', async () => {
+  it('recolhe Pedir retorno quando o Diário não está liberado', async () => {
     render(
       <PortalFamilia
         pacienteId={caso}

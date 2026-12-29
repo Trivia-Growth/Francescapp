@@ -50,7 +50,7 @@ const secoes = {
   'gestao-caso': 'Complexidade e responsável',
   dados: 'Dados da pessoa acompanhada',
   'agenda-familiar': 'Agenda',
-  'falar-com-equipe': 'Falar com a equipe',
+  'falar-com-equipe': 'Pedir retorno',
   'mensagens-familia': 'Mensagens',
   diario: 'Diário',
   pendencias: 'Pendências',

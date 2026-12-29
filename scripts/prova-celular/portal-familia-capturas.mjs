@@ -56,7 +56,7 @@ try {
       const corpo = pagina.locator('[data-portal-familia]');
       const acao = pagina
         .locator('#ficha-view')
-        .getByRole('link', { name: 'Relatar no Diário', exact: true });
+        .getByRole('link', { name: 'Contar como foi o dia', exact: true });
       const item = corpo.getByRole('link', { name: /Orientação compartilhada/ });
       await expect(acao).toBeVisible();
       carregar = false;
@@ -148,7 +148,7 @@ try {
       await pagina.keyboard.press('Enter');
       await expect(pagina).toHaveURL(/\/diario$/);
       await expect(pagina.locator('#ficha-title')).toBeFocused();
-      await expect(pagina.getByRole('heading', { name: 'Registrar no diário' })).toBeVisible();
+      await expect(pagina.getByRole('heading', { name: 'Contar como foi o dia' })).toBeVisible();
       assert.deepEqual(falhas, []);
       medidas.push({
         width,

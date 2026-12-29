@@ -223,7 +223,7 @@ export const tours: Record<Tour, DefinicaoTour> = {
       {
         id: 'relatar',
         alvo: '[data-atalho-do-portal][href$="/diario"]',
-        titulo: 'Relatar no Diário',
+        titulo: 'Contar como foi o dia',
         texto: 'Conte à equipe algo que você observou no dia a dia do cuidado.',
       },
       {

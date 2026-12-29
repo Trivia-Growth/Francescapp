@@ -19,3 +19,7 @@ Fila principal, nomes, seleção da ficha, atalhos e ações de Equipe integrado
 ## Etapa 3 · 29/12
 
 A visão reconhece seções legadas, distingue foco e origem, antecipa tarefas abertas e vincula o responsável autorizado. Passaram 36 testes focais de Visão e a verificação do vínculo no painel integrado. A ficha no navegador mostrou motivo, foco, pendência e próxima tarefa antes da rolagem. A próxima entrega é o retorno do Diário. Entrevista e matriz permanecem em implementação.
+
+## Etapa 5 · 29/12
+
+Portal, Diário e aviso integrados. A família escolhe entre contar o dia e pedir retorno. A equipe encontra a versão por identificador validado e só nas linhas autorizadas. Um rascunho de evolução sobrevive à resposta. Passaram 30 testes focais do Diário e Portal e os testes de avisos, incluindo identificador inválido. Não foi enviada mensagem a terceiros. Aguardando integração da entrevista e revisão da configuração.

@@ -2270,7 +2270,7 @@ function acessoPortalFamiliar(pacienteId: string, atual: Sessao): AcessoPortalFa
   };
 }
 
-/** Falar com a equipe abre o formulário de mensagem com o Portal confirmado no feed (mesma leitura
+/** Pedir retorno abre o formulário de mensagem com o Portal confirmado no feed (mesma leitura
  * guardada da página inicial). 404, recusa ou falha devolvem o Diário comum. */
 async function comunicacaoDoPortalAtiva(portal: AcessoPortalFamilia): Promise<boolean> {
   try {
@@ -2424,7 +2424,7 @@ function secoesDaFicha(
       ...(['diario', 'falar-com-equipe'] as const).map(
         (id): SecaoFicha => ({
           id,
-          rotulo: id === 'diario' ? 'Diário' : 'Falar com a equipe',
+          rotulo: id === 'diario' ? 'Diário' : 'Pedir retorno',
           destinoPortal: id === 'falar-com-equipe' ? true : undefined,
           descarte: descarteDiario,
           compor: async (pendente) => {
@@ -3461,7 +3461,8 @@ function secoesDaFicha(
     descarte: descarteDiario,
     compor: async (pendente) => {
       const destaque =
-        retornoEmDestaque?.pacienteId === paciente.id ? retornoEmDestaque.registroId : undefined;
+        itemDaRotaFicha(paciente.id, 'diario') ??
+        (retornoEmDestaque?.pacienteId === paciente.id ? retornoEmDestaque.registroId : undefined);
       retornoEmDestaque = undefined;
       const focarEvolucao = intencao.atual === 'registrar-evolucao';
       const caminhoDoEditor = focarEvolucao || intencao.atual === 'diario';

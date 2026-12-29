@@ -157,7 +157,7 @@ test('Diário da Família mantém rótulos dos campos e não oferece comandos da
 }) => {
   await preparar(page, 'familia');
   const diario = page.locator('[data-secao=diario]');
-  await expect(diario.getByRole('heading', { name: 'Registrar no diário' })).toBeVisible();
+  await expect(diario.getByRole('heading', { name: 'Contar como foi o dia' })).toBeVisible();
   await conferirAlinhamentoDaData(diario.locator('[data-aprimorada=data]:visible'));
   const categoria = diario.getByRole('textbox', { name: 'Categoria (opcional)' });
   await expect(categoria).toHaveCSS('border-radius', '8px');
