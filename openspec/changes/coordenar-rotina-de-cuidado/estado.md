@@ -83,3 +83,7 @@ A suíte da barra cobre a gaveta, links contextuais, mudança de caso e isolamen
 ### 16 · Separa convite, criação e vínculo da família com confirmação da pessoa e do caso
 
 Na revisão, a troca de e-mail podia manter a senha inicial anterior. Corrigido o descarte, com prova de retorno, troca de pessoa e canal de convite indisponível. Vitest focado em cinco arquivos, 34 testes aprovados. Confirmada a abertura do assistente sem enviar convites.
+
+### 17 · Prepara mensagens editáveis por destinatário com cópia manual ou assistida
+
+Sete modelos para dois públicos. Testes de edição por motivo, retorno de foco e cópia manual passaram. Sem integração externa. Montagem na Visão na etapa 15.
