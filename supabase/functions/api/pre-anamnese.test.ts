@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { calcularIdade } from '../../../packages/cadastro/src/idade.ts';
-import { validarSecoesAnamnese } from '../../../packages/contracts/src/anamnese.ts';
 import {
+  type RespostaAnamnese,
+  validarSecoesAnamnese,
+} from '../../../packages/contracts/src/anamnese.ts';
+import {
+  destinoIncorporacaoPreAnamnese,
   pedidoPreAnamnesePublicaSchema,
   pedidoPreAnamneseCmSchema,
   secaoRelatoFamiliar,
@@ -74,6 +78,96 @@ describe('pré-anamnese por link', () => {
         },
       ],
     });
+  });
+
+  it.each(['familiar', 'paciente'] as const)(
+    'preserva resposta profissional orientada com o mesmo rótulo do relato (%s)',
+    (vinculo) => {
+      const id = vinculo === 'paciente' ? secaoRelatoPaciente : secaoRelatoFamiliar;
+      const profissional: RespostaAnamnese = {
+        campo: 'Rotina',
+        estado: 'informado',
+        pergunta: { versao: 1, tipo: 'multipla', opcoes: ['Em casa', 'Fora', 'Com companhia'] },
+        escolhas: [0, 2],
+        valor: 'Em casa\nCom companhia',
+        fonte: 'Registro fictício da profissional',
+        data: '2026-12-01',
+        sugestao_etaria: true,
+      };
+      const camposEsperados = [profissional.campo, 'Rotina (pré-anamnese)'];
+      const entrada = [{ id, camposEsperados, respostas: [profissional] }];
+      const relatoComRotina = {
+        ...original,
+        relato: {
+          informante: { nome: 'Marta Exemplo', vinculo },
+          respostas: { ...relato.respostas, rotina: 'Rotina narrada no link.' },
+        },
+      };
+
+      const secoes = validarSecoesAnamnese(
+        prepararIncorporacao({ versao: 7, secoes: entrada }, relatoComRotina, 'rotina'),
+      );
+      expect(secoes[0]?.camposEsperados).toEqual(camposEsperados);
+      expect(secoes[0]?.respostas[0]).toEqual(profissional);
+      const copia = secoes[0]?.respostas[1];
+      expect(copia).toMatchObject({
+        estado: 'informado',
+        valor: 'Rotina narrada no link.',
+        fonte: expect.stringMatching(vinculo === 'paciente' ? /^Paciente/ : /^Família/),
+        data: '2026-12-06',
+        origem_pre_anamnese: { relato_id: original.id, versao: 1 },
+      });
+      expect(camposEsperados).not.toContain(copia?.campo);
+      expect(copia?.pergunta).toBeUndefined();
+      expect(destinoIncorporacaoPreAnamnese(secoes[0], 'rotina').vigente).toEqual(copia);
+
+      const outro = { ...relatoComRotina, id: 'c5700000-0000-4000-8000-000000000004' };
+      const posterior = prepararIncorporacao(
+        { versao: 8, secoes },
+        outro,
+        'rotina',
+        'Segunda rotina revisada.',
+      );
+      expect(posterior?.[0]?.respostas).toMatchObject([
+        profissional,
+        {
+          campo: copia?.campo,
+          valor: 'Segunda rotina revisada.',
+          origem_pre_anamnese: { relato_id: outro.id, versao: 1 },
+        },
+      ]);
+    },
+  );
+
+  it('mantém a substituição pelo rótulo canônico quando a entrada anterior é legada', () => {
+    const anterior: RespostaAnamnese = {
+      campo: 'Motivo da procura',
+      estado: 'informado',
+      valor: 'Texto legado.',
+      fonte: 'Registro fictício anterior',
+      data: '2026-12-01',
+    };
+    const resultado = prepararIncorporacao(
+      {
+        versao: 1,
+        secoes: [
+          {
+            id: secaoRelatoFamiliar,
+            camposEsperados: [anterior.campo],
+            respostas: [anterior],
+          },
+        ],
+      },
+      original,
+      'motivo',
+    );
+    expect(resultado?.[0]?.respostas).toMatchObject([
+      {
+        campo: anterior.campo,
+        valor: relato.respostas.motivo,
+        origem_pre_anamnese: { relato_id: original.id, versao: 1 },
+      },
+    ]);
   });
 
   it('incorpora apenas o campo selecionado, com origem familiar, data civil e texto revisado', () => {

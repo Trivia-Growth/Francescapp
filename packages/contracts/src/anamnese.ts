@@ -1,6 +1,12 @@
 import { z } from 'zod';
 import { uuidSchema } from './comum.ts';
 import { campoCifradoSchema } from './rpc.ts';
+import {
+  limiteTextoOrientadoAnamnese,
+  perguntaAnamneseSchema,
+  valorDasEscolhas,
+  type PerguntaOrientadaAnamnese,
+} from './pergunta-anamnese.ts';
 
 export const faixaEtariaAnamneseSchema = z.enum(['infantil', 'adolescente', 'adulto']);
 export type FaixaEtariaAnamnese = z.infer<typeof faixaEtariaAnamneseSchema>;
@@ -16,11 +22,15 @@ const origemPreAnamneseSchema = z
 const origemPortalSchema = origemPreAnamneseSchema;
 
 /** Fonte e data são preservadas como fornecidas; validação ocorre na fronteira de entrada. */
-export type RespostaAnamnese = { sugestao_etaria?: true } & (
+export type RespostaAnamnese = {
+  sugestao_etaria?: true;
+  pergunta?: PerguntaOrientadaAnamnese;
+} & (
   | {
       campo: string;
       estado: 'informado';
       valor: string;
+      escolhas?: number[];
       fonte: string;
       data: string;
       origem_pre_anamnese?: z.infer<typeof origemPreAnamneseSchema>;
@@ -78,15 +88,48 @@ export function validarSecoesAnamnese(
         resposta.sugestao_etaria === undefined
           ? {}
           : { sugestao_etaria: z.literal(true).parse(resposta.sugestao_etaria) };
+      const pergunta =
+        resposta.pergunta === undefined
+          ? undefined
+          : perguntaAnamneseSchema.parse(resposta.pergunta);
+      const definicao = pergunta ? { pergunta } : {};
+      if (resposta.estado !== 'informado' && resposta.escolhas !== undefined) return invalida();
       switch (resposta.estado) {
         case 'pendente':
-          return { campo, estado: 'pendente', ...origemRoteiro };
-        case 'informado':
+          return { campo, estado: 'pendente', ...origemRoteiro, ...definicao };
+        case 'informado': {
+          const valor = texto(resposta.valor);
+          let escolhas: number[] | undefined;
+          if (pergunta && pergunta.tipo !== 'texto') {
+            escolhas = z
+              .array(
+                z
+                  .number()
+                  .int()
+                  .min(0)
+                  .max(pergunta.opcoes.length - 1),
+              )
+              .min(1)
+              .max(pergunta.tipo === 'unica' ? 1 : pergunta.opcoes.length)
+              .parse(resposta.escolhas);
+            if (
+              new Set(escolhas).size !== escolhas.length ||
+              valor !== valorDasEscolhas(pergunta, escolhas)
+            )
+              return invalida();
+          } else if (
+            resposta.escolhas !== undefined ||
+            (pergunta && valor.length > limiteTextoOrientadoAnamnese)
+          ) {
+            return invalida();
+          }
           return {
             campo,
             estado: 'informado',
             ...origemRoteiro,
-            valor: texto(resposta.valor),
+            ...definicao,
+            valor,
+            ...(escolhas ? { escolhas } : {}),
             fonte: texto(resposta.fonte),
             data: data(resposta.data),
             ...(!incluirOrigem || resposta.origem_pre_anamnese === undefined
@@ -98,12 +141,14 @@ export function validarSecoesAnamnese(
               ? {}
               : { origem_portal: origemPortalSchema.parse(resposta.origem_portal) }),
           };
+        }
         case 'desconhecido':
         case 'nao_se_aplica':
           return {
             campo,
             estado: resposta.estado,
             ...origemRoteiro,
+            ...definicao,
             fonte: texto(resposta.fonte),
             data: data(resposta.data),
           };

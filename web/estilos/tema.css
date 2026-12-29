@@ -17,6 +17,9 @@
 @import "./espera-com-forma.css" layer(components);
 @import "./francescato-telas.css";
 @import "./administracao.css";
+@import "./anamnese.css";
+@import "./autonomia-anamnese.css";
+@import "./editor-roteiro.css";
 @import "tailwindcss/theme.css" layer(legado);
 @import "tailwindcss/utilities.css" layer(utilities);
 /* A demonstração local tem folha própria (`web/demonstracao.css`): suas utilitárias

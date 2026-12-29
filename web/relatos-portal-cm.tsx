@@ -207,7 +207,7 @@ export function PainelRelatosPortal({
     <details
       ref={detalhes}
       hidden={acessoEmRetomada}
-      className="mb-sistema-5 rounded-superficie border border-sistema-divisor p-sistema-4"
+      className="anamnese-canal rounded-superficie border border-sistema-divisor"
       onToggle={(evento) => {
         const abrir = evento.currentTarget.open && !acessoEmRetomada;
         definirAberto(abrir);
@@ -219,10 +219,10 @@ export function PainelRelatosPortal({
         definirMensagem('');
       }}
     >
-      <summary className="cursor-pointer text-corpo font-semibold">
+      <summary className="cursor-pointer text-item text-sistema-acao">
         Relatos enviados pela família
       </summary>
-      <div className="mt-sistema-3 grid max-w-texto gap-sistema-3">
+      <div className="grid max-w-texto gap-sistema-3 p-sistema-4">
         {fase.tipo === 'lista' ? (
           semPermissao ? (
             <p className="m-0 text-sistema-texto-secundario">{semAlcada}</p>

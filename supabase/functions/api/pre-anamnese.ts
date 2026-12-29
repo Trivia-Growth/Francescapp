@@ -25,7 +25,7 @@ import {
   relatoParaRevisaoSchema,
   relatoPreAnamneseSchema,
   revogacaoPreAnamneseSchema,
-  rotulosPreAnamnese,
+  destinoIncorporacaoPreAnamnese,
   secaoDoRelato,
   type CampoPreAnamnese,
   type RelatoParaRevisao,
@@ -90,7 +90,7 @@ export function prepararIncorporacao(
   const secoes = atual?.secoes ?? [];
   const secaoId = secaoDoRelato(destinatarioDoRelato(origem.relato));
   const existente = secoes.find((secao) => secao.id === secaoId);
-  const rotulo = rotulosPreAnamnese[campo];
+  const { rotulo } = destinoIncorporacaoPreAnamnese(existente, campo);
   const { nome, vinculo } = origem.relato.informante;
   const informacao =
     vinculo === 'paciente'

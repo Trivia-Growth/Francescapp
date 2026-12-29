@@ -1,9 +1,16 @@
+import {
+  limiteTextoOrientadoAnamnese,
+  valorDasEscolhas,
+  type PerguntaOrientadaAnamnese,
+} from '../packages/contracts/src/pergunta-anamnese.js';
 import type { FaixaEtariaAnamnese } from '../packages/contracts/src/anamnese.js';
 import {
   lerRoteiroAnamnese,
   type SugestaoAnamnese,
 } from '../packages/contracts/src/roteiro-anamnese.js';
 import {
+  PASSOS_CADASTRO,
+  passoDaAnamnese,
   perguntaObrigatoriaNoGuia,
   roteiroConfiguradoDoGuia,
   secaoAnamneseDoPasso,
@@ -36,7 +43,7 @@ import {
  * invólucro próprio: a delegação do React não enxerga a atribuição crua de `.value`,
  * porque o rastreador dele já considera o valor conhecido e não anuncia mudança nenhuma.
  */
-import { LoaderCircle } from 'lucide-react';
+import { LoaderCircle, PencilLine } from 'lucide-react';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import {
@@ -45,14 +52,22 @@ import {
   type SalvarAnamnese,
 } from '../packages/contracts/src/anamnese.js';
 import { FalhaApi, exigeNovoAcesso, mensagemFalha, resultadoIncerto } from './api.js';
+import {
+  MatrizAutonomia,
+  lerAutonomia,
+  reconheceAutonomia,
+  secaoAutonomia,
+} from './autonomia-anamnese.js';
 import { AreaTexto } from './componentes/ui/area-texto.js';
 import { Botao } from './componentes/ui/botao.js';
+import { CaixaMarcar } from './componentes/ui/caixa-marcar.js';
 import { CampoData } from './componentes/ui/campo-data.js';
-import { Campo } from './componentes/ui/campo.js';
+import { Campo, descritores } from './componentes/ui/campo.js';
+import { doIso } from './componentes/ui/data-civil.js';
 import { Esqueleto } from './componentes/ui/esqueleto.js';
 import { SelecaoAprimorada } from './componentes/ui/selecao-aprimorada.js';
 import { PainelPreAnamnese, type OperarPreAnamnese } from './painel-pre-anamnese.js';
-import './estilos/tema.css';
+import { definirValorNativo } from './componentes/ui/valor-nativo.js';
 import { Formulario } from './telas/formulario.js';
 
 type Servico = (
@@ -80,6 +95,7 @@ type Entrada = {
   campo: string;
   esperado: boolean;
   inicial?: RespostaServidor;
+  pergunta?: PerguntaOrientadaAnamnese;
   sugestao_etaria?: true;
 };
 
@@ -89,6 +105,8 @@ const ESTADOS = [
   ['desconhecido', 'Desconhecido'],
   ['nao_se_aplica', 'Não se aplica'],
 ] as const;
+
+type ErroEntrada = { entrada: string; campo: 'valor' | 'fonte' | 'data'; mensagem: string };
 
 const PREFIXO_ESTADO = 'anamnese-estado-';
 const ID_NOVA_SECAO = 'anamnese-nova-secao';
@@ -122,8 +140,9 @@ function entradaDe(
   esperado: boolean,
   inicial?: RespostaServidor,
   sugestao_etaria = inicial?.sugestao_etaria,
+  pergunta = inicial?.pergunta,
 ): Entrada {
-  return { id: crypto.randomUUID(), secao, campo, esperado, inicial, sugestao_etaria };
+  return { id: crypto.randomUUID(), secao, campo, esperado, inicial, sugestao_etaria, pergunta };
 }
 
 /** O indicador de ação em curso que `iniciarAcao` acrescentava ao botão. A mensagem
@@ -143,6 +162,46 @@ const formatoDaVersao = new Intl.DateTimeFormat('pt-BR', {
 function exibirDataCivil(iso: string): string {
   const [ano, mes, dia] = iso.split('-');
   return ano && mes && dia ? `${dia}/${mes}/${ano}` : iso;
+}
+
+function LeituraDaSecao({
+  perguntas,
+  previas = {},
+}: { perguntas: Entrada[]; previas?: Record<string, RespostaServidor | null> }) {
+  if (!perguntas.length) return null;
+  return (
+    <dl className="m-0 grid min-w-0 gap-sistema-3 px-sistema-4 pb-sistema-4 wrap-anywhere">
+      {perguntas.map(({ id, campo, inicial: salva }) => {
+        const inicial = previas[id] === undefined ? salva : previas[id];
+        return (
+          <div
+            key={id}
+            className="anamnese-linha grid min-w-0 gap-sistema-1 border-t border-sistema-divisor pt-sistema-3"
+          >
+            <dt className="text-controle">{campo}</dt>
+            <dd className="m-0 whitespace-pre-wrap text-corpo">
+              {inicial === null
+                ? 'Rascunho incompleto'
+                : inicial?.estado === 'informado'
+                  ? inicial.valor
+                  : ESTADOS.find(([valor]) => valor === (inicial?.estado ?? 'pendente'))?.[1]}
+            </dd>
+            {inicial && inicial.estado !== 'pendente' ? (
+              <dd className="m-0 text-meta text-sistema-texto-secundario">
+                {inicial.fonte} · {exibirDataCivil(inicial.data)}
+                {inicial.estado === 'informado' && inicial.origem_portal
+                  ? ' · Portal da família'
+                  : null}
+                {inicial.estado === 'informado' && inicial.origem_pre_anamnese
+                  ? ' · Pré-anamnese'
+                  : null}
+              </dd>
+            ) : null}
+          </div>
+        );
+      })}
+    </dl>
+  );
 }
 
 type Consulta =
@@ -184,12 +243,16 @@ export function TelaAnamnese({
   /** Espelho do `select` de estado de cada pergunta. Governa só o que fica desabilitado;
    *  o valor continua sendo o do DOM, e o espelho é alimentado LENDO o DOM no evento. */
   const [estados, definirEstados] = useState<Record<string, string>>({});
-  const [resumo, definirResumo] = useState('');
+  const [entrevista, definirEntrevista] = useState<{ fonte: string; data: string } | null>(null);
+  // A leitura acompanha o rascunho ao recolher a seção. A versão recebida segue intacta.
+  const [previas, definirPrevias] = useState<Record<string, RespostaServidor | null>>({});
+  const [pendencias, definirPendencias] = useState<string[]>([]);
   const [aviso, definirAviso] = useState('');
-  const [roteiro, definirRoteiro] = useState<readonly string[]>([]);
+  const [erroEntrada, definirErroEntrada] = useState<ErroEntrada | null>(null);
+  const [roteiro, definirRoteiro] = useState<readonly string[] | null>(null);
   const faixa = consulta.fase === 'pronta' ? consulta.faixa : null;
   const sugestoes = useMemo(() => {
-    const vigente = lerRoteiroAnamnese(roteiro, faixa);
+    const vigente = lerRoteiroAnamnese(roteiro ?? [], faixa);
     return passoCadastro ? roteiroConfiguradoDoGuia(vigente) : vigente;
   }, [roteiro, faixa, passoCadastro]);
   const [historicoDisponivel, definirHistoricoDisponivel] = useState(false);
@@ -208,6 +271,7 @@ export function TelaAnamnese({
   /* Decisões SÍNCRONAS no meio de fluxo assíncrono: lidas dentro de tratadores e de
      continuações de promessa, onde o `useState` devolveria o valor do render anterior. */
   const versaoRef = useRef(0);
+  const [ultimaRevisao, definirUltimaRevisao] = useState('');
   const pendenteRef = useRef<{ entrada: SalvarAnamnese; chave: string } | null>(null);
   const [temPendente, marcarPendente] = useState(false);
   const definirPendente = useCallback(
@@ -221,10 +285,18 @@ export function TelaAnamnese({
   /* O invólucro é a raiz de busca desta tela: tudo que lê o DOM parte daqui, nunca de
      `document`, porque a raiz pode estar destacada do documento. */
   const envelope = useRef<HTMLDivElement>(null);
+  const escolhaGuia = useRef<HTMLSelectElement>(null);
+  const autonomia = secoes.find(reconheceAutonomia);
+  const permiteAutonomia =
+    !passoCadastro &&
+    consulta.fase === 'pronta' &&
+    consulta.podeEditar &&
+    !entradas.some((e) => e.secao === secaoAutonomia) &&
+    (!secoes.some((s) => s.id === secaoAutonomia) || !!autonomia);
 
   const avisarPendente = useRef(alteracaoPendente);
   avisarPendente.current = (pendente) => {
-    if (operarPreAnamnese) definirRascunhoAberto(pendente);
+    definirRascunhoAberto(pendente);
     alteracaoPendente(pendente);
   };
   const avisarPerda = useRef(acessoPerdido);
@@ -244,11 +316,29 @@ export function TelaAnamnese({
   /** A resposta corrente de uma pergunta, montada a partir do DOM. */
   const respostaDe = useCallback((entrada: Entrada) => {
     const estado = leitura(envelope.current, `${PREFIXO_ESTADO}${entrada.id}`);
-    const campo = { campo: entrada.campo, sugestao_etaria: entrada.sugestao_etaria };
+    const campo = {
+      campo: entrada.campo,
+      sugestao_etaria: entrada.sugestao_etaria,
+      pergunta: entrada.pergunta,
+    };
     if (estado === 'pendente') return { ...campo, estado: 'pendente' };
     const fonte = leitura(envelope.current, `anamnese-fonte-${entrada.id}`);
     const data = leitura(envelope.current, `anamnese-data-${entrada.id}`);
     if (estado !== 'informado') return { ...campo, estado, fonte, data };
+    if (entrada.pergunta && entrada.pergunta.tipo !== 'texto') {
+      const marcadas = envelope.current?.querySelectorAll<HTMLInputElement>(
+        `input[name="anamnese-escolhas-${entrada.id}"]:checked`,
+      );
+      const escolhas = Array.from(marcadas ?? [], (opcao) => Number(opcao.value));
+      return {
+        ...campo,
+        estado,
+        escolhas,
+        valor: valorDasEscolhas(entrada.pergunta, escolhas),
+        fonte,
+        data,
+      };
+    }
     const valor = leitura(envelope.current, `anamnese-valor-${entrada.id}`);
     return { ...campo, estado, valor, fonte, data };
   }, []);
@@ -256,40 +346,30 @@ export function TelaAnamnese({
   const somenteLeitura = consulta.fase === 'pronta' && !consulta.podeEditar;
 
   /** O rascunho vive no DOM. Na leitura, as entradas vêm da versão persistida. */
-  const calcularResumo = useCallback((): string => {
-    if (somenteLeitura && !entradas.length) return '';
-    if (!entradas.length && !secoes.length)
-      return 'Escolha uma pergunta sugerida ou crie a sua para começar.';
-    const secoesPendentes = [
-      ...new Set(
-        entradas
-          .filter((entrada) => {
-            const esperada = passoCadastro
-              ? perguntaObrigatoriaNoGuia(entrada, sugestoes)
-              : entrada.esperado;
-            if (!esperada) return false;
-            if (somenteLeitura) return (entrada.inicial?.estado ?? 'pendente') === 'pendente';
-            return (
-              leitura(envelope.current, `${PREFIXO_ESTADO}${entrada.id}`) === 'pendente' ||
-              !salvarAnamneseSchema.safeParse({
-                versao_esperada: versaoRef.current,
-                secoes: [
-                  {
-                    id: entrada.secao,
-                    camposEsperados: [entrada.campo],
-                    respostas: [respostaDe(entrada)],
-                  },
-                ],
-              }).success
-            );
-          })
-          .map((entrada) => entrada.secao),
-      ),
-    ];
-    return secoesPendentes.length
-      ? `Seções com pendências: ${secoesPendentes.join(', ')}.`
-      : 'Nenhuma pendência identificada nos campos informados.';
-  }, [somenteLeitura, entradas, secoes, respostaDe, passoCadastro, sugestoes]);
+  const calcularResumo = useCallback((): string[] => {
+    return entradas
+      .filter((entrada) => {
+        const esperada = passoCadastro
+          ? perguntaObrigatoriaNoGuia(entrada, sugestoes)
+          : entrada.esperado;
+        if (!esperada) return false;
+        if (somenteLeitura) return (entrada.inicial?.estado ?? 'pendente') === 'pendente';
+        return (
+          leitura(envelope.current, `${PREFIXO_ESTADO}${entrada.id}`) === 'pendente' ||
+          !salvarAnamneseSchema.safeParse({
+            versao_esperada: versaoRef.current,
+            secoes: [
+              {
+                id: entrada.secao,
+                camposEsperados: [entrada.campo],
+                respostas: [respostaDe(entrada)],
+              },
+            ],
+          }).success
+        );
+      })
+      .map((entrada) => entrada.id);
+  }, [somenteLeitura, entradas, respostaDe, passoCadastro, sugestoes]);
 
   const resumoAgora = useRef(calcularResumo);
   resumoAgora.current = calcularResumo;
@@ -297,7 +377,7 @@ export function TelaAnamnese({
   /* A edição recalcula o resumo depois que os novos controles estão montados. */
   // biome-ignore lint/correctness/useExhaustiveDependencies: os valores disparam o recálculo pela referência viva quando mudam as entradas, o roteiro ou o modo de leitura.
   useEffect(() => {
-    definirResumo(resumoAgora.current());
+    definirPendencias(resumoAgora.current());
   }, [entradas, secoes, sugestoes, somenteLeitura]);
 
   /* Os ouvintes NATIVOS. Ficam no invólucro de fora, e não no `<form>`, porque assim
@@ -308,14 +388,31 @@ export function TelaAnamnese({
   useEffect(() => {
     const no = envelope.current;
     if (!no) return;
+    const limparErroEditado = (alvo: EventTarget | null) => {
+      if (!(alvo instanceof HTMLElement)) return;
+      definirErroEntrada((erro) => {
+        if (!erro) return null;
+        const id = `anamnese-${erro.campo}-${erro.entrada}`;
+        const editouErro =
+          alvo.id === id ||
+          alvo.id === `${id}-texto` ||
+          alvo.id === `${PREFIXO_ESTADO}${erro.entrada}` ||
+          (erro.campo === 'valor' &&
+            alvo instanceof HTMLInputElement &&
+            alvo.name === `anamnese-escolhas-${erro.entrada}`);
+        return editouErro ? null : erro;
+      });
+    };
     const aoDigitar = (evento: Event) => {
-      // O editor de data também dispara input no controle nativo, já com o ISO atualizado.
       const alvo = evento.target;
+      // Aguarde o input nativo de CampoData para não renderizar antes do onChange do editor.
       if (alvo instanceof HTMLInputElement && alvo.hasAttribute('data-valor-visivel')) return;
+      limparErroEditado(alvo);
       avisarPendente.current(true);
-      flushSync(() => definirResumo(resumoAgora.current()));
+      flushSync(() => definirPendencias(resumoAgora.current()));
     };
     const aoTrocar = (evento: Event) => {
+      limparErroEditado(evento.target);
       avisarPendente.current(true);
       const alvo = evento.target;
       if (!(alvo instanceof HTMLSelectElement) || !alvo.id.startsWith(PREFIXO_ESTADO)) return;
@@ -323,7 +420,7 @@ export function TelaAnamnese({
       const valor = alvo.value;
       flushSync(() => {
         definirEstados((atuais) => ({ ...atuais, [id]: valor }));
-        definirResumo(resumoAgora.current());
+        definirPendencias(resumoAgora.current());
       });
     };
     no.addEventListener('input', aoDigitar);
@@ -336,12 +433,16 @@ export function TelaAnamnese({
 
   /** Carrega a anamnese. Também é o redesenho depois de um salvamento confirmado. */
   const aplicar = useCallback(
-    (resultado: Anamnese | null) => {
+    (resultado: Anamnese | null, editavel = true) => {
       versaoRef.current = resultado?.versao ?? 0;
+      definirUltimaRevisao(
+        resultado?.criado_em ? formatoDaVersao.format(new Date(resultado.criado_em)) : '',
+      );
       const recebidas = resultado?.secoes ?? [];
       const novas: Entrada[] = [];
       const marcas: Record<string, string> = {};
       for (const secao of recebidas) {
+        if (editavel && !passoCadastro && reconheceAutonomia(secao)) continue;
         if (passoCadastro && !secaoAnamneseDoPasso(passoCadastro, secao.id)) continue;
         const campos = new Set([
           ...secao.camposEsperados,
@@ -359,8 +460,11 @@ export function TelaAnamnese({
           marcas[entrada.id] = inicial?.estado ?? 'pendente';
         }
       }
+      definirPrevias({});
+      definirEntrevista(null);
       definirSecoes(recebidas);
       definirEntradas(novas);
+      definirErroEntrada(null);
       definirEstados(marcas);
     },
     [passoCadastro],
@@ -381,7 +485,7 @@ export function TelaAnamnese({
       .then(({ dados, podeEditar, faixa = null }) => {
         if (!valida) return;
         flushSync(() => {
-          aplicar(dados);
+          aplicar(dados, podeEditar);
           definirAviso('');
           definirRetryVisivel(false);
           definirConflitoVersao(false);
@@ -438,8 +542,8 @@ export function TelaAnamnese({
      conta com isso: adicionar e salvar em seguida — na tela ou na prova — não pode pegar
      a lista do render anterior e gravar uma anamnese sem o campo recém-criado. */
   function acrescentar(novas: readonly SugestaoAnamnese[]) {
-    const criadas = novas.map(({ secao, campo, sugestao_etaria }) =>
-      entradaDe(secao, campo, true, undefined, sugestao_etaria),
+    const criadas = novas.map(({ secao, campo, sugestao_etaria, pergunta }) =>
+      entradaDe(secao, campo, true, undefined, sugestao_etaria, pergunta),
     );
     flushSync(() => {
       definirEntradas((atuais) => [...atuais, ...criadas]);
@@ -460,12 +564,18 @@ export function TelaAnamnese({
 
   const faltantes = sugestoes.filter(
     ({ secao, campo }) =>
-      (!passoCadastro || secaoAnamneseDoPasso(passoCadastro, secao)) && !existe(secao, campo),
+      (!permiteAutonomia || secao !== secaoAutonomia) &&
+      (!passoCadastro || secaoAnamneseDoPasso(passoCadastro, secao)) &&
+      !existe(secao, campo),
   );
 
   function adicionarDigitado() {
     const secao = leitura(envelope.current, ID_NOVA_SECAO).trim();
     const campo = leitura(envelope.current, ID_NOVO_CAMPO).trim();
+    if (permiteAutonomia && secao === secaoAutonomia) {
+      definirAviso('Use Avaliar autonomia ou escolha outro nome para a seção.');
+      return;
+    }
     if (!secao || !campo || existe(secao, campo)) {
       definirAviso('Informe seção e campo ainda não cadastrado.');
       return;
@@ -528,15 +638,22 @@ export function TelaAnamnese({
         definirAviso(
           conflito
             ? 'A anamnese foi alterada por outra pessoa. Copie seu rascunho antes de recarregar a página para consultar a versão atual; suas alterações ainda não foram salvas.'
-            : mensagemFalha(erro),
+            : erro instanceof FalhaApi &&
+                erro.codigo === 'entrada_invalida' &&
+                reservado.entrada.secoes.some(({ respostas }) =>
+                  respostas.some(({ pergunta }) => pergunta),
+                )
+              ? 'O roteiro pode ter mudado. Confira as respostas e, se precisar recarregar, copie o rascunho antes.'
+              : mensagemFalha(erro),
         );
       });
     }
   }, [pacienteId, definirPendente, descartarAcesso, aplicar, aoSalvarNoGuia, faixa]);
 
-  function enviarFormulario(_formulario: HTMLFormElement) {
+  function enviarFormulario(formulario: HTMLFormElement) {
     if (consulta.fase !== 'pronta' || !consulta.podeEditar) return;
     if (pendenteRef.current || conflitoVersao) return;
+    definirErroEntrada(null);
     const novaSecao = leitura(envelope.current, ID_NOVA_SECAO).trim();
     const novoCampo = leitura(envelope.current, ID_NOVO_CAMPO).trim();
     if (novaSecao || novoCampo) {
@@ -549,6 +666,7 @@ export function TelaAnamnese({
       { id: string; camposEsperados: string[]; respostas: unknown[] }
     >();
     for (const secao of secoes) {
+      if (permiteAutonomia && secao === autonomia) continue;
       const foraDoPasso = passoCadastro && !secaoAnamneseDoPasso(passoCadastro, secao.id);
       agrupadas.set(secao.id, {
         id: secao.id,
@@ -564,23 +682,87 @@ export function TelaAnamnese({
       };
       if (entrada.esperado) secao.camposEsperados.push(entrada.campo);
       const resposta = respostaDe(entrada);
-      if (!passoCadastro && resposta.estado !== 'pendente') {
-        const campoInvalido =
-          'valor' in resposta && !resposta.valor.trim()
-            ? 'valor'
-            : 'fonte' in resposta && !resposta.fonte.trim()
-              ? 'fonte'
-              : 'data' in resposta && !resposta.data
-                ? 'data'
-                : null;
-        if (campoInvalido) {
-          definirAviso(AVISO_RESPOSTA_INVALIDA);
-          revelarCampo(`anamnese-${campoInvalido}-${entrada.id}`)?.focus();
+      if (resposta.estado !== 'pendente') {
+        let erro: Omit<ErroEntrada, 'entrada'> | undefined;
+        if ('valor' in resposta && !resposta.valor.trim()) {
+          const mensagem =
+            entrada.pergunta?.tipo === 'multipla'
+              ? 'Marque pelo menos uma opção.'
+              : entrada.pergunta?.tipo === 'unica'
+                ? 'Escolha uma opção.'
+                : 'Preencha a resposta.';
+          erro = { campo: 'valor', mensagem };
+        } else if (
+          'valor' in resposta &&
+          entrada.pergunta?.tipo === 'texto' &&
+          resposta.valor.length > limiteTextoOrientadoAnamnese
+        ) {
+          erro = {
+            campo: 'valor',
+            mensagem: `Use até ${limiteTextoOrientadoAnamnese} caracteres na resposta.`,
+          };
+        } else if ('fonte' in resposta && !resposta.fonte.trim()) {
+          erro = { campo: 'fonte', mensagem: 'Informe a fonte.' };
+        } else if ('data' in resposta && !doIso(resposta.data)) {
+          erro = { campo: 'data', mensagem: 'Informe uma data válida no formato dia, mês e ano.' };
+        }
+
+        if (erro) {
+          const erroComEntrada = { ...erro, entrada: entrada.id };
+          flushSync(() => {
+            definirAviso('');
+            definirErroEntrada(erroComEntrada);
+          });
+          const campo = `anamnese-${erro.campo}-${entrada.id}`;
+          const alvo = revelarCampo(erro.campo === 'data' ? `${campo}-texto` : campo);
+          if (
+            alvo instanceof HTMLInputElement &&
+            (alvo.type === 'radio' || alvo.type === 'checkbox')
+          ) {
+            // O rótulo é a área visível da opção e precisa sair de trás do cabeçalho fixo.
+            alvo.focus({ preventScroll: true });
+            alvo.labels?.[0]?.scrollIntoView?.({
+              block: 'center',
+              inline: 'nearest',
+              behavior: 'instant',
+            });
+          } else {
+            alvo?.focus();
+          }
           return;
         }
       }
       secao.respostas.push(resposta);
       agrupadas.set(entrada.secao, secao);
+    }
+    if (permiteAutonomia) {
+      const avaliacao = lerAutonomia(formulario);
+      if (avaliacao || autonomia) {
+        if (
+          !avaliacao?.respostas.length ||
+          !salvarAnamneseSchema.safeParse({ versao_esperada: 0, secoes: [avaliacao] }).success
+        ) {
+          const avisoVazio = autonomia
+            ? 'Registre uma escolha ou observação por atividade avaliada ou restaure a avaliação salva.'
+            : 'Registre uma escolha ou observação ou limpe a fonte e a data para descartar o rascunho de autonomia.';
+          definirAviso(
+            avaliacao?.respostas.length
+              ? 'Informe a fonte e uma data válida para a avaliação de autonomia.'
+              : avisoVazio,
+          );
+          const detalhes = formulario.querySelector('details.autonomia');
+          if (detalhes instanceof HTMLDetailsElement) {
+            detalhes.open = true;
+            detalhes.querySelector<HTMLInputElement>('input[name="autonomia-fonte"]')?.focus();
+          }
+          return;
+        }
+        agrupadas.set(avaliacao.id, {
+          ...avaliacao,
+          camposEsperados: [],
+          respostas: [...avaliacao.respostas],
+        });
+      }
     }
     const validada = salvarAnamneseSchema.safeParse({
       versao_esperada: versaoRef.current,
@@ -653,9 +835,67 @@ export function TelaAnamnese({
       });
   }
 
+  function atualizarLeitura(perguntas: Entrada[]) {
+    const revisadas: Record<string, RespostaServidor | null> = {};
+    for (const entrada of perguntas) {
+      const resposta = respostaDe(entrada);
+      const validada = salvarAnamneseSchema.safeParse({
+        versao_esperada: versaoRef.current,
+        secoes: [{ id: entrada.secao, camposEsperados: [], respostas: [resposta] }],
+      });
+      const nova = validada.data?.secoes[0]?.respostas[0];
+      if (nova) {
+        const inicial = entrada.inicial;
+        revisadas[entrada.id] =
+          inicial?.estado === 'informado' &&
+          nova.estado === 'informado' &&
+          inicial.valor === nova.valor &&
+          inicial.fonte === nova.fonte &&
+          inicial.data === nova.data
+            ? inicial
+            : nova;
+      } else revisadas[entrada.id] = null;
+    }
+    definirPrevias((atuais) => ({ ...atuais, ...revisadas }));
+  }
+
+  function usarEntrevista(entrada: Entrada) {
+    const fonte = controle(envelope.current, `anamnese-fonte-${entrada.id}`);
+    const data = controle(envelope.current, `anamnese-data-${entrada.id}`);
+    if (!(fonte instanceof HTMLInputElement && data instanceof HTMLInputElement)) return;
+    if (!entrevista) {
+      if (!fonte.value.trim() || !data.value) {
+        definirAviso('Preencha a fonte e a data antes de reutilizá-las.');
+        (fonte.value.trim() ? data : fonte).focus();
+        return;
+      }
+      definirEntrevista({ fonte: fonte.value, data: data.value });
+      definirAviso('Fonte e data disponíveis para outras respostas desta entrevista.');
+      return;
+    }
+    if (fonte.value || data.value || leitura(envelope.current, `${data.id}-texto`)) {
+      definirAviso(
+        'Esta resposta já tem fonte ou data. Confira os campos antes de usar a entrevista.',
+      );
+      return;
+    }
+    definirValorNativo(fonte, entrevista.fonte);
+    definirValorNativo(data, entrevista.data);
+    avisarPendente.current(true);
+    definirPendencias(resumoAgora.current());
+    definirAviso('Fonte e data aplicadas à resposta.');
+  }
+
   function desenharEntrada(entrada: Entrada, podeEditar: boolean) {
     const estado = estados[entrada.id] ?? 'pendente';
     const tituloDoGrupo = `${entrada.secao} — ${entrada.campo}`;
+    const pergunta = entrada.pergunta;
+    const inicial = entrada.inicial?.estado === 'informado' ? entrada.inicial : undefined;
+    const idValor = `anamnese-valor-${entrada.id}`;
+    const erro = erroEntrada?.entrada === entrada.id ? erroEntrada : null;
+    const erroValor = erro?.campo === 'valor' ? erro.mensagem : undefined;
+    const idErroValor = erroValor ? `${idValor}-erro` : undefined;
+    const informado = estado === 'informado';
     return (
       <fieldset
         key={entrada.id}
@@ -696,17 +936,86 @@ export function TelaAnamnese({
                 </option>
               ))}
             </SelecaoAprimorada>
-            <AreaTexto
-              id={`anamnese-valor-${entrada.id}`}
-              rotulo="Resposta"
-              classeEnvelope="mb-0 max-w-formulario"
-              linhas={3}
-              disabled={estado !== 'informado'}
-              defaultValue={entrada.inicial?.estado === 'informado' ? entrada.inicial.valor : ''}
-            />
+            {pergunta && pergunta.tipo !== 'texto' ? (
+              <fieldset
+                disabled={!informado}
+                aria-invalid={erroValor ? true : undefined}
+                aria-describedby={idErroValor}
+                className="m-0 grid min-w-0 max-w-formulario gap-sistema-1 border-0 p-0"
+              >
+                <legend className="text-controle">
+                  {pergunta.tipo === 'unica'
+                    ? 'Escolha uma opção'
+                    : 'Marque as opções que se aplicam'}
+                  {informado ? <span className="sr-only">. Obrigatório.</span> : null}
+                </legend>
+                {pergunta.opcoes.map((opcao, indice) => (
+                  <CaixaMarcar
+                    key={opcao}
+                    rotulo={opcao}
+                    tipo={pergunta.tipo === 'unica' ? 'radio' : 'checkbox'}
+                    id={indice === 0 ? idValor : undefined}
+                    name={`anamnese-escolhas-${entrada.id}`}
+                    value={indice}
+                    defaultChecked={inicial?.escolhas?.includes(indice) ?? false}
+                    required={pergunta.tipo === 'unica' && informado}
+                    aria-invalid={erroValor ? true : undefined}
+                    aria-describedby={idErroValor}
+                    className="wrap-anywhere"
+                  />
+                ))}
+                {erroValor ? (
+                  <p id={idErroValor} className="m-0 text-meta text-sistema-erro">
+                    {erroValor}
+                  </p>
+                ) : null}
+              </fieldset>
+            ) : (
+              <>
+                <AreaTexto
+                  id={idValor}
+                  rotulo="Resposta"
+                  classeEnvelope="mb-0 max-w-formulario"
+                  linhas={3}
+                  disabled={!informado}
+                  defaultValue={inicial?.valor ?? ''}
+                  marcaRotulo={informado ? 'obrigatório' : undefined}
+                  erro={erroValor}
+                  placeholder={pergunta ? `ex.: ${pergunta.exemplo}` : undefined}
+                  aria-describedby={descritores(idValor, pergunta?.exemplo)}
+                  maxLength={pergunta ? limiteTextoOrientadoAnamnese : undefined}
+                />
+                {pergunta ? (
+                  <span id={`${idValor}-dica`} className="sr-only">
+                    Exemplo. {pergunta.exemplo}
+                  </span>
+                ) : null}
+              </>
+            )}
+            {!passoCadastro &&
+            estado !== 'pendente' &&
+            (!entrada.inicial || entrada.inicial.estado === 'pendente') ? (
+              <div className="flex min-w-0 flex-wrap items-center gap-sistema-2 rounded-sistema-controle bg-sistema-hoje px-sistema-2 text-meta text-sistema-acao">
+                {entrevista ? (
+                  <span className="wrap-anywhere">
+                    {entrevista.fonte} · {exibirDataCivil(entrevista.data)}
+                  </span>
+                ) : null}
+                <Botao peso="discreto" aoAtivar={() => usarEntrevista(entrada)}>
+                  {entrevista ? 'Aplicar a esta resposta' : 'Reutilizar fonte e data na entrevista'}
+                </Botao>
+                {entrevista ? (
+                  <Botao peso="discreto" aoAtivar={() => definirEntrevista(null)}>
+                    Encerrar entrevista
+                  </Botao>
+                ) : null}
+              </div>
+            ) : null}
             <Campo
               id={`anamnese-fonte-${entrada.id}`}
               rotulo="Fonte"
+              marcaRotulo={estado === 'pendente' ? undefined : 'obrigatório'}
+              erro={erro?.campo === 'fonte' ? erro.mensagem : undefined}
               classeEnvelope="mb-0 max-w-formulario"
               disabled={estado === 'pendente'}
               defaultValue={
@@ -718,6 +1027,8 @@ export function TelaAnamnese({
             <CampoData
               id={`anamnese-data-${entrada.id}`}
               rotulo="Data"
+              required={estado !== 'pendente'}
+              erro={erro?.campo === 'data' ? erro.mensagem : undefined}
               classeEnvelope="mb-0 max-w-formulario"
               disabled={estado === 'pendente'}
               defaultValue={
@@ -771,7 +1082,47 @@ export function TelaAnamnese({
       );
 
     const { podeEditar } = consulta;
+    const pendentes = new Set(pendencias);
+    function situacao(perguntas: Entrada[]) {
+      const total = perguntas.filter(({ id }) => pendentes.has(id)).length;
+      const quantidade = perguntas.length === 1 ? '1 pergunta' : `${perguntas.length} perguntas`;
+      return `${quantidade} · ${total === 1 ? '1 pendência' : `${total} pendências`}`;
+    }
+    const secoesPendentes = new Set(
+      entradas.filter(({ id }) => pendentes.has(id)).map(({ secao }) => secao),
+    );
+    const perguntasDoGuia =
+      podeEditar && !passoCadastro && roteiro && entradas.length > 0
+        ? roteiroConfiguradoDoGuia(sugestoes).filter(
+            ({ secao, campo }) =>
+              (!permiteAutonomia || secao !== secaoAutonomia) &&
+              PASSOS_CADASTRO.some(
+                ({ id }) => passoDaAnamnese(id) && secaoAnamneseDoPasso(id, secao),
+              ) &&
+              !existe(secao, campo),
+          )
+        : [];
+    const resumo = !entradas.length
+      ? somenteLeitura
+        ? ''
+        : 'Escolha uma pergunta sugerida ou crie a sua para começar.'
+      : secoesPendentes.size
+        ? `Seções com pendências: ${[...secoesPendentes].join(', ')}.`
+        : 'Nenhuma pendência identificada nos campos informados.';
+    const sintese = entradas.filter(
+      ({ secao, inicial }) =>
+        (secaoAnamneseDoPasso('sintese', secao) ||
+          secao === 'Síntese do case manager' ||
+          secao === '[TESTE] Síntese do case manager') &&
+        inicial?.estado === 'informado',
+    );
+    const revisao = versaoRef.current || null;
     type Grupo = { secao: string; perguntas: Entrada[]; disponiveis: SugestaoAnamnese[] };
+    function prioridade(grupo: Grupo) {
+      return grupo.perguntas.some(({ inicial }) => inicial && inicial.estado !== 'pendente')
+        ? 0
+        : 1;
+    }
     const grupos = new Map<string, Grupo>();
     if (!passoCadastro) {
       function grupo(secao: string) {
@@ -781,10 +1132,10 @@ export function TelaAnamnese({
         grupos.set(secao, novo);
         return novo;
       }
-      // O roteiro vem primeiro. As demais seções registradas seguem a ordem recebida.
+      // Preserve a ordem do roteiro dentro de cada conjunto de seções.
       if (podeEditar) {
         for (const { secao } of sugestoes) grupo(secao);
-        for (const { id } of secoes) grupo(id);
+        for (const secao of secoes) if (!permiteAutonomia || secao !== autonomia) grupo(secao.id);
       }
       for (const entrada of entradas) grupo(entrada.secao).perguntas.push(entrada);
       if (podeEditar)
@@ -793,12 +1144,94 @@ export function TelaAnamnese({
 
     return (
       <div className="grid min-w-0 gap-sistema-4">
-        <header className="grid min-w-0 gap-sistema-2">
+        <header className="grid min-w-0 gap-sistema-2 wrap-anywhere">
           {passoCadastro ? null : (
-            <h2 className="m-0 font-sans text-secao">Anamnese de coordenação</h2>
+            <div className="flex flex-wrap items-baseline justify-between gap-sistema-2">
+              <h2 className="m-0 text-secao">Anamnese de coordenação</h2>
+              {revisao ? (
+                <p className="m-0 text-meta text-sistema-texto-secundario">
+                  Versão {revisao}
+                  {ultimaRevisao ? ` · Última revisão em ${ultimaRevisao}` : ''}
+                </p>
+              ) : null}
+            </div>
           )}
-          {!somenteLeitura || resumo ? (
+          {resumo && (!perguntasDoGuia.length || secoesPendentes.size > 0) ? (
             <p className="m-0 max-w-texto text-corpo text-sistema-texto-secundario">{resumo}</p>
+          ) : null}
+          {!passoCadastro && sintese.length > 0 ? (
+            <section className="grid gap-sistema-2 rounded-superficie bg-sistema-hoje pt-sistema-4 text-sistema-acao">
+              <h3 className="m-0 px-sistema-4 text-item">Síntese registrada</h3>
+              <LeituraDaSecao perguntas={sintese} />
+            </section>
+          ) : null}
+          {permiteAutonomia ? (
+            <Botao
+              className="m-0 justify-self-start"
+              peso="secundario"
+              disabled={travado}
+              aoAtivar={() => {
+                const matriz =
+                  envelope.current?.querySelector<HTMLDetailsElement>('details.autonomia');
+                if (!matriz) return;
+                matriz.open = true;
+                matriz.querySelector('summary')?.focus();
+                matriz.scrollIntoView?.({ block: 'start' });
+              }}
+            >
+              Ir à matriz de autonomia
+            </Botao>
+          ) : null}
+          {perguntasDoGuia.length ? (
+            <details className="min-w-0 rounded-superficie border border-sistema-divisor px-sistema-3">
+              <summary className="min-h-alvo-toque cursor-pointer py-sistema-3 text-item text-sistema-acao">
+                Cadastro guiado ·{' '}
+                {perguntasDoGuia.length === 1
+                  ? '1 pergunta a adicionar'
+                  : `${perguntasDoGuia.length} perguntas a adicionar`}
+              </summary>
+              <div className="grid min-w-0 gap-sistema-2 pb-sistema-3">
+                <p className="m-0 text-meta text-sistema-texto-secundario">
+                  Escolha uma pergunta e salve a resposta para atualizar o guia.
+                </p>
+                <div className="flex min-w-0 flex-wrap items-end gap-sistema-2">
+                  <label className="grid min-w-0 max-w-full flex-1 gap-sistema-1 text-meta">
+                    Pergunta por seção
+                    <select
+                      ref={escolhaGuia}
+                      className="min-h-alvo-toque min-w-0 w-full rounded-superficie border border-sistema-divisor bg-sistema-superficie px-sistema-2 text-corpo"
+                      disabled={travado}
+                    >
+                      {[...new Set(perguntasDoGuia.map(({ secao }) => secao))].map((secao) => (
+                        <optgroup key={secao} label={secao}>
+                          {perguntasDoGuia.map((pergunta, indice) =>
+                            pergunta.secao === secao ? (
+                              <option key={pergunta.campo} value={indice}>
+                                {pergunta.campo}
+                              </option>
+                            ) : null,
+                          )}
+                        </optgroup>
+                      ))}
+                    </select>
+                  </label>
+                  <Botao
+                    className="m-0"
+                    peso="secundario"
+                    disabled={travado}
+                    aoAtivar={(evento) => {
+                      const pergunta = perguntasDoGuia[Number(escolhaGuia.current?.value)];
+                      if (!pergunta) return;
+                      const bloco = evento.currentTarget.closest('details');
+                      if (bloco) bloco.open = false;
+                      acrescentar([pergunta]);
+                    }}
+                  >
+                    Continuar
+                  </Botao>
+                </div>
+              </div>
+            </details>
           ) : null}
           {consulta.podeEditar && !faixa ? (
             <p className="m-0 text-corpo text-sistema-texto-secundario">
@@ -827,43 +1260,74 @@ export function TelaAnamnese({
           <div className="grid min-w-0 gap-sistema-4" inert={temPendente}>
             {passoCadastro
               ? entradas.map((entrada) => desenharEntrada(entrada, podeEditar))
-              : [...grupos.values()].map(({ secao, perguntas, disponiveis }) => (
-                  <details
-                    key={secao}
-                    className="min-w-0 rounded-superficie border border-sistema-divisor bg-sistema-superficie"
-                  >
-                    <summary className="min-h-alvo-toque cursor-pointer rounded-superficie px-sistema-4 py-sistema-3 wrap-anywhere font-semibold text-item text-sistema-acao">
-                      {secao}
-                    </summary>
-                    <div className="grid min-w-0 gap-sistema-4 border-t border-sistema-divisor p-sistema-4 lateral:p-sistema-5">
-                      {!perguntas.length && !disponiveis.length ? (
-                        <p className="m-0 text-corpo text-sistema-texto-secundario">
-                          Nenhuma pergunta registrada nesta seção.
-                        </p>
-                      ) : null}
-                      {perguntas.map((entrada) => desenharEntrada(entrada, podeEditar))}
-                      {disponiveis.length ? (
-                        <div className="grid min-w-0 gap-sistema-2">
-                          <h3 className="m-0 font-sans text-controle">Perguntas sugeridas</h3>
-                          <ul className="m-0 grid min-w-0 list-none gap-sistema-2 p-0">
-                            {disponiveis.map((sugestao) => (
-                              <li key={sugestao.campo}>
-                                <Botao
-                                  peso="secundario"
-                                  className="m-0 max-w-full justify-start wrap-anywhere text-left"
-                                  disabled={travado}
-                                  aoAtivar={() => acrescentar([sugestao])}
-                                >
-                                  Adicionar {sugestao.campo}
-                                </Botao>
-                              </li>
-                            ))}
-                          </ul>
+              : [...grupos.values()]
+                  .sort((a, b) => prioridade(a) - prioridade(b))
+                  .map(({ secao, perguntas, disponiveis }) => (
+                    <div
+                      key={secao}
+                      className="anamnese-grupo relative min-w-0 rounded-superficie border border-sistema-divisor bg-sistema-superficie"
+                    >
+                      <details
+                        className="min-w-0"
+                        onToggle={(evento) => {
+                          if (!evento.currentTarget.open && podeEditar && perguntas.length)
+                            atualizarLeitura(perguntas);
+                        }}
+                      >
+                        <summary
+                          aria-label={podeEditar ? `${secao} · Editar seção` : secao}
+                          className="min-h-alvo-toque cursor-pointer rounded-superficie bg-sistema-hoje py-sistema-3 pr-24 pl-sistema-4 wrap-anywhere font-semibold text-item text-sistema-acao"
+                        >
+                          {secao}
+                        </summary>
+                        <div className="grid min-w-0 gap-sistema-4 border-t border-sistema-divisor p-sistema-4 lateral:p-sistema-5">
+                          {!perguntas.length && !disponiveis.length ? (
+                            <p className="m-0 text-corpo text-sistema-texto-secundario">
+                              Nenhuma pergunta registrada nesta seção.
+                            </p>
+                          ) : null}
+                          {perguntas.map((entrada) => desenharEntrada(entrada, podeEditar))}
+                          {disponiveis.length ? (
+                            <div className="grid min-w-0 gap-sistema-2">
+                              <h3 className="m-0 font-sans text-controle">Perguntas sugeridas</h3>
+                              <ul className="m-0 flex min-w-0 list-none flex-wrap gap-sistema-2 p-0">
+                                {disponiveis.map((sugestao) => (
+                                  <li key={sugestao.campo}>
+                                    <Botao
+                                      peso="discreto"
+                                      className="m-0 max-w-full justify-start wrap-anywhere text-left"
+                                      disabled={travado}
+                                      aoAtivar={() => acrescentar([sugestao])}
+                                    >
+                                      Adicionar {sugestao.campo}
+                                    </Botao>
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          ) : null}
+                        </div>
+                      </details>
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute top-sistema-3 right-sistema-4 flex items-center gap-sistema-1 text-meta text-sistema-acao"
+                      >
+                        {podeEditar ? <PencilLine size={15} /> : null}
+                        <span className="anamnese-recolhida">{podeEditar ? 'Editar' : 'Ler'}</span>
+                        <span className="anamnese-aberta">Fechar</span>
+                      </span>
+                      {perguntas.length ? (
+                        <div className="anamnese-recolhida">
+                          <p className="m-0 px-sistema-4 py-sistema-2 text-meta text-sistema-texto-secundario">
+                            {situacao(perguntas)}
+                          </p>
+                          {podeEditar ? (
+                            <LeituraDaSecao perguntas={perguntas} previas={previas} />
+                          ) : null}
                         </div>
                       ) : null}
                     </div>
-                  </details>
-                ))}
+                  ))}
           </div>
 
           {consulta.podeEditar ? (
@@ -901,7 +1365,6 @@ export function TelaAnamnese({
                   </Botao>
                 </div>
               ) : null}
-
               <div className="grid min-w-0 gap-sistema-3 rounded-superficie bg-sistema-superficie p-sistema-4 shadow-cartao lateral:p-sistema-5">
                 <Campo
                   id={ID_NOVA_SECAO}
@@ -915,53 +1378,76 @@ export function TelaAnamnese({
                   classeEnvelope="mb-0 max-w-formulario"
                   disabled={temPendente}
                 />
-              </div>
-
-              <div className="flex min-w-0 flex-wrap justify-end gap-sistema-3">
                 <Botao
-                  className="m-0"
+                  className="m-0 justify-self-start"
                   peso="secundario"
                   disabled={travado}
                   aoAtivar={adicionarDigitado}
                 >
                   Adicionar campo
                 </Botao>
-                <Botao
-                  className="m-0"
-                  id="anamnese-salvar"
-                  peso="principal"
-                  tipo="submit"
-                  disabled={travado || conflitoVersao}
-                  aria-busy={(enviando && !retryVisivel) || undefined}
+              </div>
+              {permiteAutonomia ? (
+                <details
+                  className="autonomia"
+                  inert={temPendente}
+                  key={versaoRef.current}
+                  open={!!autonomia}
                 >
-                  {passoCadastro ? 'Salvar e continuar' : 'Salvar anamnese'}
-                  {enviando && !retryVisivel ? <Indicador /> : null}
-                </Botao>
-                {retryVisivel ? (
+                  <summary>{autonomia ? 'Avaliação de autonomia' : 'Avaliar autonomia'}</summary>
+                  <MatrizAutonomia secao={autonomia} />
+                </details>
+              ) : null}
+              <div
+                className={
+                  passoCadastro
+                    ? ''
+                    : 'sticky bottom-0 z-10 rounded-superficie border border-sistema-divisor bg-sistema-superficie p-sistema-2 shadow-cartao'
+                }
+              >
+                <div className="flex min-w-0 flex-wrap items-center justify-end gap-sistema-2">
+                  {!passoCadastro && rascunhoAberto ? (
+                    <span className="mr-auto text-meta text-sistema-acao">
+                      Alterações em rascunho
+                    </span>
+                  ) : null}
                   <Botao
                     className="m-0"
-                    peso="secundario"
-                    disabled={enviando}
-                    aria-busy={enviando || undefined}
-                    aoAtivar={() => void enviar()}
+                    id="anamnese-salvar"
+                    peso="principal"
+                    tipo="submit"
+                    disabled={travado || conflitoVersao}
+                    aria-busy={(enviando && !retryVisivel) || undefined}
                   >
-                    Tentar confirmar salvamento
-                    {enviando ? <Indicador /> : null}
+                    {passoCadastro ? 'Salvar e continuar' : 'Salvar anamnese'}
+                    {enviando && !retryVisivel ? <Indicador /> : null}
                   </Botao>
-                ) : null}
-              </div>
+                  {retryVisivel ? (
+                    <Botao
+                      className="m-0"
+                      peso="secundario"
+                      disabled={enviando}
+                      aria-busy={enviando || undefined}
+                      aoAtivar={() => void enviar()}
+                    >
+                      Tentar confirmar salvamento
+                      {enviando ? <Indicador /> : null}
+                    </Botao>
+                  ) : null}
+                </div>
 
-              {/* Um recado por vez, no mesmo nó de antes: é onde as provas e os leitores de
+                {/* Um recado por vez, no mesmo nó de antes: é onde as provas e os leitores de
               tela já procuram. */}
-              {/* biome-ignore lint/a11y/useSemanticElements: `role="status"` em `<p>` é o gancho que as provas procuram dentro do formulário. */}
-              <p
-                role="status"
-                aria-live="polite"
-                data-tone={conflitoVersao ? 'error' : undefined}
-                className="m-0 max-w-texto wrap-anywhere text-meta text-sistema-texto-secundario empty:hidden"
-              >
-                {aviso}
-              </p>
+                {/* biome-ignore lint/a11y/useSemanticElements: `role="status"` em `<p>` é o gancho que as provas procuram dentro do formulário. */}
+                <p
+                  role="status"
+                  aria-live="polite"
+                  data-tone={conflitoVersao ? 'error' : undefined}
+                  className="m-0 max-w-texto wrap-anywhere text-meta text-sistema-texto-secundario empty:hidden"
+                >
+                  {erroEntrada?.mensagem ?? aviso}
+                </p>
+              </div>
             </>
           ) : null}
           {consulta.podeEditar && oferecerHistorico ? (
@@ -1015,6 +1501,7 @@ export function TelaAnamnese({
     <>
       {operarPreAnamnese && (!passoCadastro || passoCadastro === 'historia') ? (
         <PainelPreAnamnese
+          recolhivel={!passoCadastro}
           operar={operarPreAnamnese}
           acessoPerdido={descartarAcesso}
           clinica={{

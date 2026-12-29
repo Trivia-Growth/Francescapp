@@ -4,6 +4,12 @@ import { createServer, type ViteDevServer } from 'vite';
 import { envelope } from '../../web/fixtures/comum.js';
 import { responder } from '../../web/fixtures/despachante.js';
 import { PACIENTE_IDS, pacientes, sessaoAdministrador } from '../../web/fixtures/sessao.js';
+import {
+  camposProvaAnamnese,
+  escolhaLonga,
+  provarFocoMultiplaAnamnese,
+  provarFocoRadioAnamnese,
+} from './anamnese-orientada.js';
 import { conferirAxe } from './axe.js';
 import { conferirAlinhamentoDaData } from './controles-nativos.js';
 
@@ -60,6 +66,14 @@ const roteiro = [
   'adulto | Funcionalidade :: Trabalho',
   'infantil | Infância :: Brincadeira',
 ];
+const perguntasOrientadas = [
+  { campo: camposProvaAnamnese.unica, tipo: 'unica', opcoes: ['Com apoio', 'Por conta própria'] },
+  {
+    campo: camposProvaAnamnese.multipla,
+    tipo: 'multipla',
+    opcoes: [escolhaLonga, 'Usar lembretes'],
+  },
+] as const;
 
 async function preparar(
   pagina: Page,
@@ -68,6 +82,7 @@ async function preparar(
     novo?: boolean;
     composta?: boolean;
     guia?: boolean;
+    orientada?: 'radio' | 'multipla';
   } = {},
 ) {
   const modo = opcoes.perfil === 'familia' ? 'familiar' : 'tecnica';
@@ -84,12 +99,29 @@ async function preparar(
     { id: sessaoAdministrador.session_id, modo },
   );
   const consultas: string[] = [];
+  const orientadas = perguntasOrientadas.slice(
+    0,
+    opcoes.orientada === 'multipla' ? 2 : opcoes.orientada === 'radio' ? 1 : 0,
+  );
   const dadosAtuais = opcoes.novo
     ? null
     : {
         versao: 2,
         secoes: [
           ...secoes('Leitura em conjunto.'),
+          ...(orientadas.length
+            ? [
+                {
+                  id: 'Funcionalidade',
+                  camposEsperados: orientadas.map(({ campo }) => campo),
+                  respostas: orientadas.map(({ campo, tipo, opcoes }) => ({
+                    campo,
+                    estado: 'pendente',
+                    pergunta: { versao: 1, tipo, opcoes },
+                  })),
+                },
+              ]
+            : []),
           ...(opcoes.composta
             ? [
                 secaoVazia,
@@ -147,7 +179,16 @@ async function preparar(
       return rota.fulfill({ json: envelope({ links: [] }) });
     if (pathname === '/api/anamnese/historico/disponibilidade')
       return rota.fulfill({
-        json: envelope({ disponivel: true, roteiro }),
+        json: envelope({
+          disponivel: true,
+          roteiro: [
+            ...roteiro,
+            ...orientadas.map(
+              ({ campo, tipo, opcoes }) =>
+                `Funcionalidade :: ${campo} :: @${tipo} :: ${opcoes.join(' | ')}`,
+            ),
+          ],
+        }),
       });
     if (pathname === anamnese)
       return rota.fulfill({
@@ -168,11 +209,102 @@ async function preparar(
       ? rota.fulfill({ json })
       : rota.fulfill({ status: 404, json: { codigo: 'nao_encontrado' } });
   });
+  const passo = opcoes.orientada ? 'funcionalidade' : 'historia';
   await pagina.goto(
-    `${origem}/#paciente/${caso}/${opcoes.guia ? 'cadastro-guiado/historia' : 'anamnese'}`,
+    `${origem}/#paciente/${caso}/${opcoes.guia ? `cadastro-guiado/${passo}` : 'anamnese'}`,
   );
   return consultas;
 }
+
+for (const largura of [390, 1440]) {
+  test.describe(`Alvo visual da Anamnese a ${largura} px`, () => {
+    test.use({
+      viewport: { width: largura, height: largura === 390 ? 844 : 1000 },
+      hasTouch: largura === 390,
+    });
+    for (const modo of ['ficha', 'guia'] as const) {
+      test(`foco do rádio nativo e alvo visual na ${modo}`, async ({ page }) => {
+        const gravacoes: string[] = [];
+        page.on('request', (pedido) => {
+          if (pedido.method() === 'PATCH' && new URL(pedido.url()).pathname === anamnese)
+            gravacoes.push(anamnese);
+        });
+        await preparar(page, { guia: modo === 'guia', orientada: 'radio' });
+        await provarFocoRadioAnamnese(page, modo);
+        expect(gravacoes).toEqual([]);
+      });
+    }
+  });
+}
+
+test.describe('Precedência de erros na ficha a 390 px', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test('transfere o erro da data corrigida para a caixa nativa', async ({ page }, testInfo) => {
+    let gravacoes = 0;
+    page.on('request', (pedido) => {
+      if (pedido.method() === 'PATCH' && new URL(pedido.url()).pathname === anamnese) gravacoes++;
+    });
+    await preparar(page, { orientada: 'multipla' });
+    const eventos = await page.evaluateHandle(() => {
+      const descrever = (alvo: EventTarget | null) =>
+        alvo instanceof HTMLElement
+          ? { tag: alvo.tagName, id: alvo.id, tipo: alvo.getAttribute('type') }
+          : null;
+      const registros: {
+        evento: string;
+        alvo: ReturnType<typeof descrever>;
+        ativo: ReturnType<typeof descrever>;
+        relacionado: ReturnType<typeof descrever>;
+        status: string;
+      }[] = [];
+      const registrar = (evento: Event) => {
+        const form = evento.target instanceof Element ? evento.target.closest('form') : null;
+        if (!form?.querySelector('#anamnese-salvar')) return;
+        registros.push({
+          evento: evento.type,
+          alvo: descrever(evento.target),
+          ativo: descrever(document.activeElement),
+          relacionado: descrever(evento instanceof FocusEvent ? evento.relatedTarget : null),
+          status: form.querySelector('p[role="status"]')?.textContent?.trim() ?? '',
+        });
+      };
+      document.addEventListener('focusin', registrar, true);
+      document.addEventListener('focusout', registrar, true);
+      document.addEventListener('submit', registrar);
+      return registros;
+    });
+    try {
+      await provarFocoMultiplaAnamnese(page, 'ficha', { verificarPrecedencia: true });
+      const envios = (await eventos.jsonValue()).filter(({ evento }) => evento === 'submit');
+      expect(envios.slice(-3)).toMatchObject([
+        {
+          ativo: { tipo: 'text', id: expect.stringMatching(/^anamnese-data-.+-texto$/) },
+          status: expect.stringContaining('Informe uma data válida'),
+        },
+        ...Array.from({ length: 2 }, () => ({
+          ativo: { tipo: 'checkbox', id: expect.stringMatching(/^anamnese-valor-/) },
+          status: expect.stringContaining('Marque pelo menos uma opção'),
+        })),
+      ]);
+      const unica = page.getByRole('group', {
+        name: `Funcionalidade — ${camposProvaAnamnese.unica}`,
+        exact: true,
+      });
+      const data = unica.getByRole('textbox', { name: 'Data', exact: true });
+      await data.fill('');
+      await expect(data).toHaveValue('');
+      await expect(unica.locator('input[type="date"]')).toHaveValue('');
+      expect(gravacoes).toBe(0);
+    } finally {
+      await testInfo.attach('transicoes-de-foco-da-anamnese', {
+        body: JSON.stringify({ gravacoes, eventos: await eventos.jsonValue() }, null, 2),
+        contentType: 'application/json',
+      });
+      await eventos.dispose();
+    }
+  });
+});
 
 test('Anamnese conserva histórico integral, fonte e data no envio a 320 px', async ({ page }) => {
   await preparar(page);
@@ -197,7 +329,7 @@ test('Anamnese conserva histórico integral, fonte e data no envio a 320 px', as
     alinhamento.recuo,
   );
   await expect(painel.getByRole('textbox', { name: 'Fonte' })).toHaveCSS('border-radius', '8px');
-  await conferirAlinhamentoDaData(painel.locator('[data-aprimorada=data]'));
+  await conferirAlinhamentoDaData(grupo.locator('[data-aprimorada=data]'));
   const salvar = painel.getByRole('button', { name: 'Salvar anamnese', exact: true });
   expect(await salvar.evaluate((no) => no.getBoundingClientRect().height)).toBeGreaterThanOrEqual(
     44,
@@ -296,8 +428,13 @@ for (const largura of [390, 1440]) {
       const painel = page.locator('[data-secao=anamnese]');
       const sessoes = painel.locator('form details');
       const titulos = sessoes.locator('summary');
-      await expect(titulos).toHaveText(['Rotina', 'História clínica', 'Funcionalidade']);
-      await expect(painel.getByRole('heading', { name: 'Pré-anamnese' })).toBeVisible();
+      await expect(titulos).toHaveText([
+        'Rotina',
+        'História clínica',
+        'Funcionalidade',
+        'Avaliar autonomia',
+      ]);
+      await expect(painel.locator('summary').filter({ hasText: /Pré-anamnese/ })).toBeVisible();
       await expect(painel.getByText('Nenhuma pergunta registrada ainda.')).toBeVisible();
       await expect(painel.getByRole('button', { name: 'Adicionar Trabalho' })).toBeHidden();
       expect(
@@ -337,10 +474,11 @@ for (const largura of [390, 1440]) {
       const painel = page.locator('[data-secao=anamnese]');
       await expect(painel.locator('form details summary')).toHaveText([
         'Rotina',
+        'Seção personalizada',
         'História clínica',
         'Funcionalidade',
         secaoVazia.id,
-        'Seção personalizada',
+        'Avaliar autonomia',
       ]);
       const registrada = painel.locator('details').filter({
         has: page.locator('summary').filter({ hasText: secaoVazia.id }),

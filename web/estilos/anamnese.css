@@ -1,0 +1,35 @@
+.anamnese-grupo:has(> details[open]) .anamnese-recolhida,
+.anamnese-grupo:has(> details:not([open])) .anamnese-aberta {
+  display: none;
+}
+
+.anamnese-grupo :is(input, textarea, select, button, summary) {
+  scroll-margin-block: 6rem;
+}
+
+@container (min-width: 37rem) {
+  .anamnese-linha {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    column-gap: var(--spacing-sistema-4);
+  }
+
+  .anamnese-linha > dd {
+    grid-column: 2;
+  }
+}
+
+.anamnese-canal {
+  margin: 0 0 8px;
+  background: var(--white);
+}
+.anamnese-canal > summary {
+  min-height: 44px;
+  padding: 11px 16px;
+  line-height: 1.45;
+}
+.anamnese-canal[open] > summary {
+  border-bottom: 1px solid var(--color-sistema-divisor);
+}
+.anamnese-canal + div:has(h2) {
+  margin-top: 18px;
+}

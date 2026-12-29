@@ -156,6 +156,18 @@ async function limitesDeFoco(alvo: Locator) {
 
 const testeDeToque = test.extend({ hasTouch: true });
 
+async function abrirFormatoAvancado(linha: Locator) {
+  await expect(linha.getByRole('textbox', { name: 'Pergunta', exact: true })).toHaveValue(
+    'Demanda',
+  );
+  const campo = linha.locator('textarea[name="valor"]');
+  await expect(campo).toBeHidden();
+  await linha.getByText('Formato avançado', { exact: true }).click();
+  await expect(campo).toHaveAccessibleName('Roteiro em formato avançado');
+  await expect(campo).toHaveValue(sugestoes.join('\n'));
+  return campo;
+}
+
 for (const largura of [390, 1440]) {
   const toque = largura === 390;
   const provar = toque ? testeDeToque : test;
@@ -163,7 +175,7 @@ for (const largura of [390, 1440]) {
     await page.setViewportSize({ width: largura, height: largura === 390 ? 844 : 900 });
     await page.goto('/web/index.html#administracao/configuracao');
     const linha = page.locator('.configuracao-ajuste').filter({ hasText: roteiro });
-    const campo = linha.getByRole('textbox', { name: roteiro });
+    const campo = await abrirFormatoAvancado(linha);
     await expect(campo).toBeVisible();
     await expect.poll(async () => (await medir(campo)).height).toBeGreaterThanOrEqual(84);
     expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(toque);
@@ -182,7 +194,10 @@ for (const largura of [390, 1440]) {
       .poll(() => marca.evaluate((img: HTMLImageElement) => img.naturalWidth))
       .toBeGreaterThan(0);
     await expect(marca).toHaveCSS('mix-blend-mode', 'normal');
-    await expect(marca).toHaveCSS('filter', 'none');
+    await expect(marca).toHaveCSS(
+      'filter',
+      'brightness(0) saturate(1) invert(0.36) sepia(0.13) saturate(7.37) hue-rotate(69deg)',
+    );
     const proporcao = await medir(marca);
     expect(proporcao.width / proporcao.height).toBeCloseTo(1980 / 575, 2);
 
@@ -193,7 +208,7 @@ for (const largura of [390, 1440]) {
         titulo: page.getByRole('heading', { name: 'Configuração do sistema' }),
         lista: page.locator('.configuracao-ajustes'),
         linha,
-        rotulo: linha.locator('label'),
+        rotulo: linha.locator('.configuracao-ajuste-contexto > label'),
         descricao: linha.locator('.configuracao-ajuste-contexto p'),
         campo,
         botao,
@@ -258,6 +273,7 @@ for (const largura of [390, 1440]) {
     if (capturas) await page.screenshot({ path: join(capturas, `anamnese-${largura}.png`) });
 
     await page.goto('/web/index.html#administracao/configuracao');
+    await abrirFormatoAvancado(linha);
     await expect(campo).toBeVisible();
     await campo.focus();
     await expect(campo).toBeFocused();
@@ -298,7 +314,7 @@ for (const largura of [390, 1440]) {
     });
     const alternativa = page.locator('.casca-marca-texto:visible').first();
     await expect(alternativa).toHaveText('Francescato');
-    await expect(alternativa).toHaveCSS('color', 'rgb(253, 251, 247)');
+    await expect(alternativa).toHaveCSS('color', 'rgb(80, 103, 78)');
     await caber(page);
     const tamanho = await medir(alternativa);
     // Ampliação apenas de texto nesta prova, sem alterar viewport, DPR ou zoom do navegador.
@@ -349,13 +365,18 @@ test.describe('roteiro em tela de toque', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
   test('mantém fonte de digitação do Sistema e permite ler linha longa', async ({ page }) => {
     await page.goto('/web/index.html#administracao/configuracao');
-    const campo = page.getByRole('textbox', { name: roteiro });
+    const linha = page.locator('.configuracao-ajuste').filter({ hasText: roteiro });
+    const campo = await abrirFormatoAvancado(linha);
     await expect(campo).toBeVisible();
     expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(true);
     await expect(campo).toHaveCSS('font-size', '16px');
     await expect(campo).toHaveCSS('font-weight', '400');
     await expect.poll(async () => (await medir(campo)).height).toBeGreaterThanOrEqual(84);
     const linhaLonga = `Identificação e contexto :: ${'Descrição fictícia com detalhes de rotina e rede de apoio. '.repeat(9)}`;
+    await campo.fill('Família :: Rede de apoio\nAdulto | :: Sem seção');
+    await linha.getByRole('button', { name: 'Salvar', exact: true }).click();
+    await expect(campo).toHaveAttribute('aria-invalid', 'true');
+    await expect(linha.getByText(/Confira a pergunta na linha 2/)).toBeVisible();
     await campo.fill(linhaLonga);
     await expect(campo).toHaveValue(linhaLonga);
     expect(await campo.evaluate((elemento) => elemento.scrollWidth <= elemento.clientWidth)).toBe(

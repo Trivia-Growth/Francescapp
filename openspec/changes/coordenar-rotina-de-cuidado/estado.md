@@ -27,3 +27,7 @@ Portal, Diário e aviso integrados. A família escolhe entre contar o dia e pedi
 ## Etapa 8 · 29/12
 
 Revisão independente da RPC e da tabela sobre 6e729a13. A nova política limita a leitura ao papel interno e aos vínculos não revogados. O ensaio com o esquema de referência passou pelos 149 arquivos, incluindo CONTAGEM_VIGENTE_OK, negativa financeira e consulta antiga. Verificar banco passou com duas suítes verdes e a falha esperada da cadeia histórica sem superusuário. A revisão encontrou a conversão de 422 para 503 no serviço novo contra um banco anterior. O tratamento específico e sua prova passaram no lote de 67 testes. O navegador recuperou a listagem sem inventar totais quando consultou a versão anterior. Próxima etapa é conferir o candidato de serviço isolado sobre v65 e ensaiar a recuperação antes de expor os totais.
+
+## Etapa 4 · 29/12
+
+A entrevista mostra síntese, fonte, sugestões do guia por seção, perguntas orientadas, atalho para a matriz e uso explícito da origem. A avaliação é opcional, sem pontuação, com negativas de descarte involuntário. O editor separa a versão em uso da proposta local com 18 perguntas. A prévia e o download foram verificados com Administradora. Testes de anamnese e matriz passaram em 44 cenários, seguidos de 36 de entrevista após o ajuste de foco. As provas em 320, 390 e 1440 confirmaram a edição, o histórico, o guia, a leitura, os controles nativos e o formato avançado após adequação dos seletores. A publicação das respostas orientadas depende da composição validada do serviço sobre v65.

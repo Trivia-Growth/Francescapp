@@ -31,7 +31,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 FFCM_PILHA_COFRE=pooler "$local_dir/pilha.sh" servir api \
   FFCM_PRE_ANAMNESE_ATIVADA=true FFCM_ANAMNESE_ATIVADA=true FFCM_AUTH_ATIVADO=true \
-  FFCM_PACIENTES_ATIVADO=true >"$log" 2>&1 9>&- &
+  FFCM_PACIENTES_ATIVADO=true FFCM_FAMILIAR_PACIENTES_ATIVO=true >"$log" 2>&1 9>&- &
 servidor=$!
 for tentativa in $(seq 1 90); do
   kill -0 "$servidor"
