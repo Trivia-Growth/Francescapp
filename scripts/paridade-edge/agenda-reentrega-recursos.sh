@@ -11,10 +11,13 @@ conferir_pedidos_concluidos() {
 
 conciliar_pedidos() {
   set -- "$recibo"/docker-*.pendente
-  [ -e "$1" ] || return 0
+  [ -e "$1" ] || [ -e "$recibo/cancelamento-atestado.json" ] || return 0
   inventariar_projeto > "$recibo/recursos-conciliacao" || return 1
   if ! "$FFCM_AGENDA_NODE" "$dir/agenda-reentrega-docker.mjs" --conciliar \
     "$projeto" "$temporario/pilha" "$recibo/recursos-conciliacao"; then
+    if [ -e "$recibo/cancelamento-atestado.json" ]; then
+      echo 'agenda: cancelamento sem exec_die conciliado para o pedido observado; manter a posse' >&2
+    fi
     conferir_pedidos_concluidos || :
     return 1
   fi

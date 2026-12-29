@@ -161,6 +161,26 @@ test('recusa cancelamento sem o cliente exato e o exec do daemon em andamento', 
   );
 });
 
+test('o supervisor registra o HUP do cancelamento antes da baixa', (t) => {
+  const recibo = mkdtempSync(join(tmpdir(), 'agenda-hup-ficticio.'));
+  t.after(() => rmSync(recibo, { recursive: true, force: true }));
+  writeFileSync(join(recibo, 'cancelamento-atestado.json'), '{}');
+  const biblioteca = fileURLToPath(new URL('./agenda-reentrega-escopo.sh', import.meta.url));
+  const resultado = spawnSync(
+    '/bin/bash',
+    [
+      '-ec',
+      'recibo=$2; FFCM_AGENDA_MODO=bootstrap-cancelamento; . "$1"; finalizar() { test -s "$recibo/cancelamento-hup"; }; instalar_cancelamento; kill -HUP "$$"',
+      'bash',
+      biblioteca,
+      recibo,
+    ],
+    { encoding: 'utf8' },
+  );
+  assert.equal(resultado.status, 129, resultado.stderr);
+  assert.match(readFileSync(join(recibo, 'cancelamento-hup'), 'utf8').trim(), /^\d{19}$/);
+});
+
 test('o bootstrap delegado usa o config do slot 3 e termina antes do restore e das fixtures', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'agenda-bootstrap-ficticio.'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));

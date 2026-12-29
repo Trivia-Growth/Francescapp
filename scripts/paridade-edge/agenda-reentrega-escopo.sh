@@ -48,9 +48,16 @@ conferir_trava() {
 
 instalar_cancelamento() {
   trap finalizar EXIT
-  trap 'exit 129' HUP
+  trap receber_hup HUP
   trap 'exit 130' INT
   trap 'exit 143' TERM
+}
+
+receber_hup() {
+  if [ "${FFCM_AGENDA_MODO:-}" = bootstrap-cancelamento ] && [ -s "$recibo/cancelamento-atestado.json" ]; then
+    (set -C; /usr/bin/date +%s%N > "$recibo/cancelamento-hup") || exit 1
+  fi
+  exit 129
 }
 
 drenar() {

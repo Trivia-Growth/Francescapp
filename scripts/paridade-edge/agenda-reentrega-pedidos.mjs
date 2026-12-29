@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 export const rotuloPedido = 'com.francescapp.agenda.pedido';
@@ -158,10 +158,46 @@ function comprovar(registro, eventos, inventario, conferirRotulo) {
   if (evento && (operacao === 'rm' ? !presente(alvo) : presente(alvo))) return { evento };
 }
 
+function lerCancelamento(recibo) {
+  const arquivo = join(recibo, 'cancelamento-atestado.json');
+  if (!existsSync(arquivo)) return undefined;
+  const { pedido, execId, alvo, eventoInicio } = JSON.parse(readFileSync(arquivo, 'utf8'));
+  const hup = readFileSync(join(recibo, 'cancelamento-hup'), 'utf8').trim();
+  assert.equal(readFileSync(join(recibo, 'saida-runner'), 'utf8').trim(), '129');
+  assert.match(pedido, /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/);
+  assert.match(execId, idLongo);
+  assert.match(alvo, idLongo);
+  assert.match(eventoInicio, /^\d{19}$/);
+  assert.match(hup, /^\d{19}$/);
+  assert.ok(eventoInicio < hup, 'o HUP precisa seguir o início observado do exec');
+  return { pedido, execId, alvo, hup };
+}
+
+function cancelamentoConfirmado(registro, cancelamento) {
+  const { evento } = registro;
+  return (
+    registro.resultado === 'evento-confirmado' &&
+    registro.operacao === 'exec' &&
+    registro.tipo === 'container' &&
+    registro.pedido === cancelamento.pedido &&
+    registro.alvo === cancelamento.alvo &&
+    evento?.acao === 'exec_die' &&
+    evento.tipo === 'container' &&
+    evento.id === cancelamento.alvo &&
+    evento.execId === cancelamento.execId &&
+    evento.projeto === registro.projeto &&
+    evento.workdir === registro.workdir &&
+    /^\d+$/.test(evento.exitCode) &&
+    /^\d{19}$/.test(evento.tempo) &&
+    evento.tempo > cancelamento.hup
+  );
+}
+
 export function conciliarPedidos(
   recibo,
   { projeto, workdir, eventos, inventario, conferirRotulo },
 ) {
+  const cancelamento = lerCancelamento(recibo);
   const arquivos = pendentes(recibo);
   assert.ok(arquivos.length <= 1, 'edição concorrente do diário Docker');
   for (const arquivo of arquivos) {
@@ -180,12 +216,43 @@ export function conciliarPedidos(
           'evento-confirmado',
         ].includes(registro.resultado),
       );
+      if (
+        cancelamento?.pedido === registro.pedido &&
+        !cancelamentoConfirmado(registro, cancelamento)
+      )
+        return false;
       renameSync(join(recibo, arquivo), join(recibo, arquivo.replace(/\.pendente$/, '.concluido')));
       continue;
     }
     const evidencia = comprovar(registro, eventos(registro), inventario, conferirRotulo);
     if (!evidencia) return false;
-    fechar(recibo, arquivo, { ...registro, ...evidencia, resultado: 'evento-confirmado' });
+    const concluido = { ...registro, ...evidencia, resultado: 'evento-confirmado' };
+    if (
+      cancelamento?.pedido === registro.pedido &&
+      !cancelamentoConfirmado(concluido, cancelamento)
+    )
+      return false;
+    fechar(recibo, arquivo, concluido);
+  }
+  if (cancelamento) {
+    const concluido = join(recibo, `docker-${cancelamento.pedido}.concluido`);
+    if (!existsSync(concluido)) return false;
+    const registro = JSON.parse(readFileSync(concluido, 'utf8'));
+    if (
+      registro.projeto !== projeto ||
+      registro.workdir !== workdir ||
+      !cancelamentoConfirmado(registro, cancelamento)
+    )
+      return false;
+    const arquivo = join(recibo, 'cancelamento-conciliado.json');
+    const evidencia = { ...cancelamento, execDie: registro.evento.tempo };
+    if (existsSync(arquivo)) assert.deepEqual(JSON.parse(readFileSync(arquivo, 'utf8')), evidencia);
+    else
+      writeFileSync(arquivo, `${JSON.stringify(evidencia)}\n`, {
+        flag: 'wx',
+        mode: 0o600,
+        flush: true,
+      });
   }
   return true;
 }

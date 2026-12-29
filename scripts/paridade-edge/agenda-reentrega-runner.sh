@@ -66,6 +66,7 @@ devolver() {
       fi
       rede conferir || return 1
     else
+      test ! -e "$recibo/cancelamento-atestado.json" || return 1
       conferir_pedidos_concluidos || return 1
     fi
     if [ -e "$recibo/projeto-sem-recursos" ]; then
@@ -74,6 +75,7 @@ devolver() {
     conferir_recursos_devolvidos || return 1
   else
     test ! -e "$recibo/clone-registrado" || return 1
+    test ! -e "$recibo/cancelamento-atestado.json" || return 1
     conferir_pedidos_concluidos || return 1
   fi
   for tentativa in {1..24}; do

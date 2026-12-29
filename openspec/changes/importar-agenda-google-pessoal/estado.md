@@ -2,6 +2,12 @@
 
 ## Retomada pelo item 62
 
+### 28/12/2026 — aceite do cancelamento e prazo da trava Docker
+
+O supervisor grava o instante do HUP antes de drenar. A baixa e a retomada exigem que o pedido observado tenha sido conciliado por um `exec_die` posterior ao HUP, do mesmo contêiner e execID. Resposta normal, evento anterior, evento alheio ou ausência de evento conservam a devolução incompleta. Com evidência suficiente, `cancelamento-conciliado.json` registra o pedido, contêiner, execID e instantes de HUP e `exec_die`. A posse ainda depende do inventário e da baixa final. A espera da trava de mutações tem limite de 10 s e sai com 75 sem iniciar outro cliente, mantendo pedidos e posse já registrados.
+
+Os dois focais da corrida falharam em `e7daa910` e passaram com a correção. Passaram 17 focais inertes de bootstrap e conciliação. A preparação autorizada depois da demo e com capacidade medida ainda aguarda janela. O plano do convidado discrimina os recibos de bootstrap funcional no host, bootstrap real no convidado, egress e cancelamento. A janela de reentrega A/B permanece pendente. Nenhum disco, mídia ou convidado foi criado.
+
 ### 28/12/2026 — bootstrap independente da reentrega
 
 O comando `agenda-reentrega.sh bootstrap <recibo-privado> <sha256-da-atestacao>` usa um manifesto de perfil `bootstrap-local` e o socket rootless da bancada. O launcher mantém o slot 3, a posse contínua, o filtro por ID e a devolução por rótulos e IDs. As publicações ficam em 127.0.0.1 nas portas 55461, 55462 e 55465. O clone começa com volume vazio e termina as sondas de API, PostgreSQL e Supavisor antes da restauração do esquema Francescapp, fixture ou troca A/B. O observador guarda apenas eventos estruturados do bootstrap, incluindo a conclusão dos três jobs efêmeros. O recibo registra a prova funcional, egress como `nao-exercitado` e a devolução separadamente.

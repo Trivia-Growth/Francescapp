@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -165,23 +173,8 @@ test('normaliza cp e exec para IDs do clone, recusando workdir alheio', () => {
   );
 });
 
-test('a função de baixa combina inventário e evento do daemon fictício sem registrar o argv', (t) => {
-  const recibo = pasta(t);
+function baixarComDubles(recibo) {
   const docker = join(recibo, 'docker');
-  const esperado = { tipo: 'container', operacao: 'cp', alvo: id, projeto, workdir };
-  const eventoDocker = {
-    Type: 'container',
-    Action: 'extract-to-dir',
-    Actor: {
-      ID: id,
-      Attributes: {
-        'com.supabase.cli.project': projeto,
-        'com.supabase.cli.workdir': workdir,
-        irrelevante: 'conteudo-nao-registravel',
-      },
-    },
-  };
-  rastrearPedido(recibo, esperado, () => ({ status: null }), { relogio: () => momento });
   writeFileSync(
     docker,
     `#!/bin/sh
@@ -196,8 +189,9 @@ test('a função de baixa combina inventário e evento do daemon fictício sem r
   `,
     { mode: 0o700 },
   );
+  writeFileSync(join(recibo, 'eventos'), '');
   const dir = fileURLToPath(new URL('.', import.meta.url));
-  const baixar = () =>
+  return () =>
     spawnSync(
       '/bin/bash',
       [
@@ -218,15 +212,164 @@ test('a função de baixa combina inventário e evento do daemon fictício sem r
         },
       },
     );
-  writeFileSync(join(recibo, 'eventos'), '');
+}
+
+function eventoDocker(acao, atributos = {}) {
+  return {
+    Type: 'container',
+    Action: acao,
+    Actor: {
+      ID: id,
+      Attributes: {
+        'com.supabase.cli.project': projeto,
+        'com.supabase.cli.workdir': workdir,
+        ...atributos,
+      },
+    },
+  };
+}
+
+test('a função de baixa combina inventário e evento do daemon fictício sem registrar o argv', (t) => {
+  const recibo = pasta(t);
+  const baixar = baixarComDubles(recibo);
+  rastrearPedido(recibo, { ...candidato, operacao: 'cp' }, () => ({ status: null }), {
+    relogio: () => momento,
+  });
   assert.notEqual(baixar().status, 0);
-  writeFileSync(join(recibo, 'eventos'), `1766000000000001000\t${JSON.stringify(eventoDocker)}\n`);
+  writeFileSync(
+    join(recibo, 'eventos'),
+    `1766000000000001000\t${JSON.stringify(
+      eventoDocker('extract-to-dir', {
+        irrelevante: 'conteudo-nao-registravel',
+      }),
+    )}\n`,
+  );
   const resultado = baixar();
   assert.equal(resultado.status, 0, resultado.stderr.toString());
   const arquivo = readdirSync(recibo).find((nome) => nome.endsWith('.concluido'));
   const conteudo = readFileSync(join(recibo, arquivo), 'utf8');
   assert.doesNotMatch(conteudo, /conteudo-nao-registravel/);
   assert.match(conteudo, /extract-to-dir/);
+});
+
+function simularCancelamento(recibo, status) {
+  let pedido;
+  rastrearPedido(
+    recibo,
+    candidato,
+    (identificador) => {
+      pedido = identificador;
+      return { status };
+    },
+    { relogio: () => momento },
+  );
+  const eventoInicio = '1766000000000002000';
+  const hup = '1766000000000004000';
+  writeFileSync(
+    join(recibo, 'cancelamento-atestado.json'),
+    JSON.stringify({ pedido, execId, alvo: id, eventoInicio }),
+  );
+  writeFileSync(join(recibo, 'cancelamento-hup'), `${hup}\n`);
+  writeFileSync(join(recibo, 'saida-runner'), '129\n');
+  return pedido;
+}
+
+function publicarFim(recibo, identificador, fim) {
+  const antes = eventoDocker('exec_create: argv fictício', { execID: identificador });
+  const depois = eventoDocker('exec_die', { execID: identificador, exitCode: '0' });
+  writeFileSync(
+    join(recibo, 'eventos'),
+    `1766000000000001000\t${JSON.stringify(antes)}\n${fim}\t${JSON.stringify(depois)}\n`,
+  );
+}
+
+test('a baixa recusa a corrida em que o exec respondeu antes do HUP e não há pendente', (t) => {
+  const recibo = pasta(t);
+  const baixar = baixarComDubles(recibo);
+  const pedido = simularCancelamento(recibo, 0);
+  publicarFim(recibo, execId, '1766000000000003000');
+  assert.equal(baixar().status, 1);
+  assert.equal(existsSync(join(recibo, 'cancelamento-conciliado.json')), false);
+  const registro = JSON.parse(readFileSync(join(recibo, `docker-${pedido}.concluido`), 'utf8'));
+  assert.equal(registro.resultado, 'resposta-confirmada');
+});
+
+test('a baixa só concilia o exec observado com exec_die do mesmo ID depois do HUP', (t) => {
+  const recibo = pasta(t);
+  const baixar = baixarComDubles(recibo);
+  const pedido = simularCancelamento(recibo, null);
+  const pendente = join(recibo, `docker-${pedido}.pendente`);
+  for (const [identificador, fim] of [
+    [outro, '1766000000000005000'],
+    [execId, '1766000000000003000'],
+  ]) {
+    publicarFim(recibo, identificador, fim);
+    assert.equal(baixar().status, 1);
+    assert.equal(existsSync(pendente), true);
+  }
+  publicarFim(recibo, execId, '1766000000000005000');
+  assert.equal(baixar().status, 0);
+  assert.equal(existsSync(pendente), false);
+  assert.equal(baixar().status, 0);
+  const evidencia = JSON.parse(readFileSync(join(recibo, 'cancelamento-conciliado.json'), 'utf8'));
+  assert.deepEqual(evidencia, {
+    pedido,
+    execId,
+    alvo: id,
+    hup: '1766000000000004000',
+    execDie: '1766000000000005000',
+  });
+});
+
+test('a disputa da trava Docker expira sem iniciar cliente ou tocar posse e pedido', (t) => {
+  const recibo = pasta(t);
+  const socket = join(recibo, 'socket-ficticio');
+  const dono = join(recibo, '.dono');
+  const pendente = join(recibo, 'docker-11111111-2222-4333-8444-555555555555.pendente');
+  const iniciou = join(recibo, 'cliente-executado');
+  const cliente = join(recibo, 'cliente');
+  writeFileSync(socket, '');
+  writeFileSync(dono, 'posse preservada');
+  writeFileSync(pendente, 'pedido anterior');
+  writeFileSync(
+    cliente,
+    '#!/bin/sh\n/usr/bin/touch "$FFCM_AGENDA_REENTREGA_RECIBO/cliente-executado"\n',
+    { mode: 0o700 },
+  );
+  const { dev, ino } = statSync(socket);
+  const wrapper = fileURLToPath(new URL('./agenda-reentrega-docker.sh', import.meta.url));
+  const resultado = spawnSync(
+    '/bin/sh',
+    [
+      '-ec',
+      'exec 8>>"$1"; /usr/bin/flock -n 8; shift; exec "$@"',
+      'sh',
+      join(recibo, 'docker-pedidos.lock'),
+      wrapper,
+      'container',
+      'rm',
+      '--force',
+      id,
+    ],
+    {
+      env: {
+        PATH: '/usr/bin:/bin',
+        FFCM_AGENDA_ADMISSAO: '1',
+        FFCM_AGENDA_SOCKET: socket,
+        FFCM_AGENDA_SOCKET_ID: `${dev}:${ino}`,
+        FFCM_AGENDA_REENTREGA_RECIBO: recibo,
+        FFCM_AGENDA_NODE: cliente,
+        FFCM_AGENDA_BAIXA: '1',
+      },
+      timeout: 15_000,
+      killSignal: 'SIGKILL',
+      encoding: 'utf8',
+    },
+  );
+  assert.equal(resultado.status, 75, resultado.error?.message ?? resultado.stderr);
+  assert.equal(existsSync(iniciou), false);
+  assert.equal(readFileSync(dono, 'utf8'), 'posse preservada');
+  assert.equal(readFileSync(pendente, 'utf8'), 'pedido anterior');
 });
 
 test('o filtro grava o ID de um job em primeiro plano sem depender do stdout', (t) => {
