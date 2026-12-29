@@ -1,12 +1,21 @@
 # Prova focal do título “Modelos de plano”
 
-Executar uma vez, após a conclusão do #117 e da Anamnese e a liberação explícita da vaga. A bancada local monta `BibliotecaModelosPlano` com o tema e as fontes do repositório. O componente vem dos blobs Git de `b2fd39d8` e `b8b4c984`. A prova confere que o restante do produto é idêntico entre os dois e que o checkout serve as dependências do candidato. O dublê da biblioteca devolve uma lista vazia. A rota de bancada usa loopback e o teste bloqueia API e rede externa.
+Executar uma vez, após a conclusão do #117 e da Anamnese e a liberação explícita do slot 3. A bancada extrai duas árvores Git em raízes temporárias distintas, uma para `b2fd39d8` e outra para `b8b4c984`. Cada lado usa seu próprio Vite e cache de transformação e lê CSS, fontes e módulos da sua árvore sob o mesmo HTML de bancada. Os dois lados reutilizam a instalação de pacotes do checkout do roteiro e o lockfile de cada árvore precisa corresponder a essa instalação. O dublê local da consulta da biblioteca devolve uma lista vazia.
 
 ```sh
-scripts/local/com-trava.sh testes node reports/francescapp-visual-4b/provar-titulo.mjs
+(
+  exec 8>>"${XDG_RUNTIME_DIR:-/tmp}/ffcm-testes-3.lock"
+  flock -n 8 || exit 75
+  . scripts/local/memoria-local.sh
+  memoria_ok || exit 75
+  FFCM_TESTES_SLOT=3 FFCM_TRAVA_DETIDA_TESTES=1 \
+    scripts/local/com-trava.sh testes node reports/francescapp-visual-4b/provar-titulo.mjs
+)
 ```
 
-A pasta `test-results/visual-4b-*/` recebe os PNGs e `medidas.json` com o SHA do roteiro, os SHAs testados, fonte computada e carregada, tamanho, peso, presença de ícone e medidas do encaixe. Usar a pasta nova impressa pelo comando. Se a prova falhar, guardar o resultado e encaminhar para revisão antes de qualquer nova rodada.
+A trava do slot 3 permanece no descritor 8 durante a rodada. O runner verifica o arquivo e o bloqueio do descritor em `/proc`. Um servidor HTTP do próprio Node reserva exclusivamente `127.0.0.1:26003`. Os dois Vites entram como middleware, um por vez. Antes de cada captura, a resposta precisa vir do IP e da porta exatos, devolver o identificador aleatório do middleware em uso e informar a árvore Git esperada. A bancada bloqueia requisições de página a API ou a outras origens.
+
+A pasta `test-results/visual-4b-*/` recebe os PNGs, `medidas.json` e `limpeza.json`. O recibo inclui o SHA do roteiro, os SHAs e árvores testados, as raízes de execução, os blobs conferidos e a origem confirmada. O runner fecha o contexto, o Vite de cada lado, o navegador que abriu e o listener próprio. A baixa do Chromium registra o PID do wrapper que executa o binário e verifica o desaparecimento do grupo daquele PID após o fechamento pelo Playwright. O recibo comprova que foi possível reassumir e fechar a porta ainda sob a trava, e que a pasta temporária privada, com as duas árvores, caches e perfil, deixou de existir. A limpeza também roda após falha ou sinal tratável. Se a prova falhar, guardar o resultado e encaminhar para revisão antes de qualquer nova rodada.
 
 | Capturas | Critérios |
 | --- | --- |
@@ -16,9 +25,9 @@ A pasta `test-results/visual-4b-*/` recebe os PNGs e `medidas.json` com o SHA do
 
 Nas duas larguras e nas duas revisões, clicar em “Abrir biblioteca” depois da captura precisa exibir “Novo modelo” a partir do dublê. Os PNGs também passam por leitura visual para conferir alinhamento e ausência de recorte.
 
-**Previsão de carga.** Uma vaga `ffcm-testes`, um processo Vite, uma instância Chromium em modo headless e quatro contextos sequenciais. Reservar 2 minutos para execução e mais 1 minuto para inspeção dos PNGs, além do tempo de espera pela vaga. Estimativa sem medição prévia de 30–90 segundos de execução, pico de aproximadamente 0,5–1,5 GiB de memória adicional e atividade breve de CPU durante a transformação do CSS e dos primeiros módulos. O runner encerra os processos que criou ao final.
+**Previsão de carga.** Slot 3 de `ffcm-testes`, dois Vites sequenciais, uma instância Chromium headless e quatro contextos sequenciais. Reservar 2 minutos para execução e mais 1 minuto para inspeção dos PNGs, além do tempo de espera pela vaga. Estimativa sem medição prévia de 30–90 segundos de execução, pico de aproximadamente 0,5–1,5 GiB de memória adicional e atividade breve de CPU durante a transformação do CSS e dos primeiros módulos. O runner encerra os processos que criou ao final.
 
-**Preparação estática.** `pnpm exec biome check reports/francescapp-visual-4b/provar-titulo.mjs`, `node --check reports/francescapp-visual-4b/provar-titulo.mjs` e `node reports/francescapp-visual-4b/provar-titulo.mjs --preparar`. O último comando resolve e transforma os módulos das duas revisões em middleware Vite sem abrir porta HTTP. Os três comandos saíram com código 0. O executável Chromium está disponível no cache local. A execução utilizou Node 24.22.3, enquanto o manifesto declara Node 22.
+**Preparação estática.** `pnpm exec biome check reports/francescapp-visual-4b/provar-titulo.mjs`, `node --check reports/francescapp-visual-4b/provar-titulo.mjs` e `node reports/francescapp-visual-4b/provar-titulo.mjs --preparar`. O último comando extrai e confere as duas árvores, transforma seus módulos e CSS em middleware Vite e confirma a limpeza dos temporários, sem abrir porta HTTP. Os três comandos saíram com código 0. Um SIGTERM dirigido ao PID do preparo resultou em saída 1 e remoção verificada do temporário. Os recibos de Chromium e da porta ficam para a rodada autorizada. O executável Chromium está disponível no cache local. A execução utilizou Node 24.22.3, enquanto o manifesto declara Node 22.
 
 ## Texto do PR draft
 
@@ -30,9 +39,9 @@ Ajuste **PEQUENO** em Administração › Configuração do sistema. “Modelos 
 
 ### Como testar
 
-Ambiente local. A bancada representa a biblioteca com um dublê de Administradora e um catálogo fictício vazio.
+Ambiente local. A consulta da biblioteca usa um dublê local com catálogo fictício vazio.
 
-1. Rode `scripts/local/com-trava.sh testes node reports/francescapp-visual-4b/provar-titulo.mjs` na worktree.
+1. Após a liberação do slot 3, rode o bloco de comandos acima na worktree e confira `limpeza.json`.
 2. Confira os pares antes/depois em 390 e 1440 px. O candidato apresenta o título em Cormorant Garamond, sem ícone. A 390 px, o controle muda de linha no exemplo estreito e permanece inteiro. A 1440 px, título e ação ficam na mesma linha.
 3. Confira a abertura da biblioteca nos registros da prova. “Novo modelo” aparece após acionar “Abrir biblioteca”.
 4. Na futura conferência de acesso em ambiente de teste autorizado, abra `#administracao/configuracao` com o profissional fictício sem alçada administrativa. A aplicação deve recusar a entrada e manter a biblioteca indisponível. Essa prova de autorização fica pendente no draft.
