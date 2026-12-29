@@ -2572,6 +2572,9 @@ function secoesDaFicha(
       },
     ];
   }
+  const autoriaNaFicha = (usuarioId: string) =>
+    nomeDoUsuarioNaEquipe.consultar(usuarioId) ??
+    (usuarioId === atual.usuario.id ? 'Sua conta' : undefined);
   const administraCadastro =
     atual.usuario.perfil === 'administrador' && atual.capacidades.includes('administrar_cadastro');
   const administraConcessoes =
@@ -3066,6 +3069,7 @@ function secoesDaFicha(
                 );
               }
             : undefined,
+          nomeDoUsuario: autoriaNaFicha,
           historicoHabilitado: disponibilidade
             .then((resultado) => resultado.disponivel)
             .catch(() => false),
@@ -3174,7 +3178,7 @@ function secoesDaFicha(
                 cancelar,
               }),
           },
-          nomeDoUsuario: nomeDoUsuarioNaEquipe.consultar,
+          nomeDoUsuario: autoriaNaFicha,
           acompanharRevalidacao: () => {
             planoAberto = aberto;
             return () => {

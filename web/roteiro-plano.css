@@ -158,3 +158,19 @@ article[id^="objetivo-plano-"] {
   background-color: var(--color-sistema-acao);
   color: var(--color-sistema-acao);
 }
+.historico-meta {
+  display: grid;
+  min-width: 0;
+  gap: .5rem;
+  padding-block: .875rem;
+  border-top: 1px solid var(--color-sistema-divisor);
+  overflow-wrap: anywhere;
+}
+.historico-meta summary {
+  color: var(--color-sistema-acao);
+  cursor: pointer;
+  padding-block: .5rem;
+}
+.historico-meta strong {
+  font-size: .875rem;
+}

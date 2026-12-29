@@ -13,6 +13,7 @@ function montar(
   acessoPerdido: (erro: unknown) => void,
   alteracaoPendente: (pendente: boolean) => void = () => {},
   ehFamilia = false,
+  nomeDoUsuario: (id: string) => string | undefined = () => undefined,
 ) {
   const painel = render(
     createElement(TelaPlanoCuidado, {
@@ -21,7 +22,7 @@ function montar(
       acessoPerdido,
       alteracaoPendente,
       ehFamilia,
-      nomeDoUsuario: () => undefined,
+      nomeDoUsuario,
     }),
     { container: raiz },
   );
@@ -439,10 +440,13 @@ it('consulta histórico sob demanda e limpa dados ao perder acesso', async () =>
       itens: [
         {
           ...atual,
+          versao: 2,
+          objetivo: { ...objetivo, responsavel: 'Coordenação', dataRevisao: '2026-12-10' },
           ator_usuario_id: 'autor',
           data: '2026-11-04T12:00:00Z',
           motivo: '<script>motivo</script>',
         },
+        { ...atual, ator_usuario_id: 'autor', data: '2026-11-02T13:00:00Z' },
       ],
       proximo_cursor: null,
     })
@@ -465,11 +469,63 @@ it('consulta histórico sob demanda e limpa dados ao perder acesso', async () =>
   );
   botao?.click();
   await vi.waitFor(() => expect(raiz.textContent).toContain('<script>motivo</script>'));
+  expect(raiz.textContent).toContain('Mudou desde a versão 1');
+  expect(raiz.textContent).toContain('Responsável e data de revisão');
+  expect(raiz.textContent).toContain('04/11/2026');
+  expect(raiz.textContent).toContain('09:00');
+  expect(raiz.querySelector('details[data-autoria]')?.textContent).toContain('autor');
+  expect(raiz.querySelectorAll('details[data-registro]').length).toBe(2);
   expect(consultarHistorico).toHaveBeenCalledWith('paciente', 'objetivo', undefined);
   expect(raiz.querySelector('script')).toBeNull();
   botao?.click();
   await vi.waitFor(() => expect(acessoPerdido).toHaveBeenCalledOnce());
   expect(raiz.childElementCount).toBe(0);
+});
+
+it('preserva a autoria e os valores originais e não compara versões com lacunas', async () => {
+  const raiz = document.createElement('div');
+  const versoes = [3, 1].map((versao) => ({
+    ...atual,
+    versao,
+    ator_usuario_id: 'id-autor',
+    data: '2026-11-02T13:00:00Z',
+    objetivo:
+      versao === 1
+        ? { ...objetivo, responsavel: 'Não informado na fonte', area: 'Não informada na fonte' }
+        : objetivo,
+  }));
+  const desmontar = montar(
+    raiz,
+    'paciente',
+    {
+      consultarObjetivos: vi.fn().mockResolvedValue({ itens: [versoes[0]], proximo_cursor: null }),
+      consultarHistorico: vi.fn().mockResolvedValue({ itens: versoes, proximo_cursor: null }),
+      revisarObjetivo: vi.fn(),
+      ciclo: {
+        consultar: vi.fn(),
+        encerrar: vi.fn(),
+        reconhecer: vi.fn(),
+        liberar: vi.fn(),
+        criar: vi.fn(),
+      },
+    },
+    vi.fn(),
+    vi.fn(),
+    false,
+    (id) => (id === 'id-autor' ? '[Teste] Ana' : undefined),
+  );
+  await vi.waitFor(() => expect(raiz.textContent).toContain('Consultar histórico'));
+  Array.from(raiz.querySelectorAll('button'))
+    .find((b) => b.textContent === 'Consultar histórico')
+    ?.click();
+  await vi.waitFor(() => expect(raiz.querySelectorAll('details[data-registro]')).toHaveLength(2));
+  expect(raiz.querySelector('details[data-autoria] summary')?.textContent).toContain(
+    'Autoria · Ana',
+  );
+  expect(raiz.textContent).not.toContain('Mudou desde');
+  expect(raiz.textContent).toContain('Não informado na fonte');
+  expect(raiz.textContent).toContain('Não informada na fonte');
+  desmontar();
 });
 
 it('remove dados quando acesso é revogado após redesenho durante consulta de histórico', async () => {

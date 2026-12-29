@@ -401,7 +401,40 @@ type EstadoHistorico = {
   erro?: string;
 };
 
+const horaVersao = new Intl.DateTimeFormat('pt-BR', {
+  dateStyle: 'short',
+  timeStyle: 'short',
+  timeZone: 'America/Sao_Paulo',
+});
+const listaDeMudancas = new Intl.ListFormat('pt-BR');
+
+function mudancasNoObjetivo(antes: VersaoHistoricoObjetivo, depois: VersaoHistoricoObjetivo) {
+  const a = antes.objetivo;
+  const b = depois.objetivo;
+  const mudancas: string[] = [];
+  if (a.descricao !== b.descricao) mudancas.push('objetivo');
+  if (a.area !== b.area) mudancas.push('área');
+  if (a.responsavel !== b.responsavel) mudancas.push('responsável');
+  if (a.situacaoInicial !== b.situacaoInicial) mudancas.push('situação inicial');
+  if (a.observacaoProgresso !== b.observacaoProgresso) mudancas.push('indicador ou medida');
+  if (a.medida?.resultadoEsperado !== b.medida?.resultadoEsperado)
+    mudancas.push('resultado esperado');
+  if (a.medida?.prazo !== b.medida?.prazo) mudancas.push('prazo da meta');
+  if (a.dataRevisao !== b.dataRevisao) mudancas.push('data de revisão');
+  if (a.estado !== b.estado) mudancas.push('situação');
+  if (antes.visibilidade !== depois.visibilidade) mudancas.push('visibilidade');
+  const extras = new Set([
+    ...Object.keys(a.camposExtras ?? {}),
+    ...Object.keys(b.camposExtras ?? {}),
+  ]);
+  if ([...extras].some((id) => a.camposExtras?.[id] !== b.camposExtras?.[id]))
+    mudancas.push('campos adicionais');
+  const texto = listaDeMudancas.format(mudancas);
+  return texto.charAt(0).toLocaleUpperCase('pt-BR') + texto.slice(1);
+}
+
 function HistoricoObjetivo({
+  nomeDoUsuario,
   pacienteId,
   objetivoId,
   catalogo,
@@ -412,6 +445,7 @@ function HistoricoObjetivo({
   pacienteId: string;
   objetivoId: string;
   catalogo: readonly CampoExtraCatalogo[];
+  nomeDoUsuario: (id: string) => string | undefined;
   consultarHistorico: ServicoPlanoCuidado['consultarHistorico'];
   descartarAcesso: (erro: unknown) => boolean;
   children: React.ReactNode;
@@ -497,28 +531,53 @@ function HistoricoObjetivo({
               {estado.erro}
             </p>
           ) : null}
-          {estado.linhas.map((versao) => (
-            <section key={`${versao.objetivo_id}-${versao.versao}`} className="grid min-w-0 gap-1">
-              <h5 className="m-0 font-semibold">{`Versão ${versao.versao}`}</h5>
-              <p className="m-0">{`Objetivo: ${rotuloExibicao(versao.objetivo.descricao)}`}</p>
-              <p className="m-0">{`Área: ${versao.objetivo.area}`}</p>
-              <p className="m-0">{`Responsável: ${versao.objetivo.responsavel}`}</p>
-              <p className="m-0">{`Situação inicial: ${versao.objetivo.situacaoInicial}`}</p>
-              <p className="m-0">{`Como observar o progresso: ${versao.objetivo.observacaoProgresso}`}</p>
-              <p className="m-0">{`Data de revisão: ${mostrarDataDeRevisao(versao.objetivo.dataRevisao)}`}</p>
-              <p className="m-0">{`Estado: ${versao.objetivo.estado}`}</p>
-              <p className="m-0">{`Registrado por: ${versao.ator_usuario_id}`}</p>
-              <p className="m-0">{`Data do registro: ${versao.data}`}</p>
-              {versao.motivo ? (
-                <p className="m-0">{`Motivo da revisão: ${versao.motivo}`}</p>
-              ) : null}
-              {Object.entries(versao.objetivo.camposExtras ?? {}).map(([id, valor]) => (
-                <p key={id} className="m-0">
-                  {`${rotuloExibicao(catalogo.find((campo) => campo.campo_id === id)?.nome ?? 'Campo adicional')}: ${valor}`}
+          {estado.linhas.map((versao) => {
+            const anterior = estado.linhas.find(
+              (v) => v.objetivo_id === versao.objetivo_id && v.versao === versao.versao - 1,
+            );
+            const mudancas = anterior && mudancasNoObjetivo(anterior, versao);
+            const autor = nomeDoUsuario(versao.ator_usuario_id);
+            return (
+              <section key={`${versao.objetivo_id}-${versao.versao}`} className="historico-meta">
+                <h5 className="m-0 text-item font-semibold">Versão {versao.versao}</h5>
+                <p className="m-0 text-meta text-sistema-texto-secundario">
+                  <time dateTime={versao.data}>
+                    {horaVersao.format(new Date(versao.data))} (Brasília)
+                  </time>
                 </p>
-              ))}
-            </section>
-          ))}
+                <details data-autoria="">
+                  <summary>
+                    Autoria ·{' '}
+                    {autor && autor !== versao.ator_usuario_id
+                      ? rotuloExibicao(autor)
+                      : 'Consultar identificador'}
+                  </summary>
+                  <span>Identificador da conta · {versao.ator_usuario_id}</span>
+                </details>
+                {mudancas ? (
+                  <div>
+                    <strong>Mudou desde a versão {versao.versao - 1}</strong>
+                    <p className="m-0">{mudancas}</p>
+                  </div>
+                ) : null}
+                {versao.motivo ? (
+                  <div>
+                    <strong>Por que foi revisado?</strong>
+                    <p className="m-0">{rotuloExibicao(versao.motivo)}</p>
+                  </div>
+                ) : null}
+                <details data-registro="">
+                  <summary>Ver objetivo na versão {versao.versao}</summary>
+                  <DadosObjetivo
+                    registro={versao}
+                    catalogo={catalogo}
+                    mostrarVisibilidade
+                    historico
+                  />
+                </details>
+              </section>
+            );
+          })}
         </div>
       ) : null}
     </div>
@@ -955,10 +1014,12 @@ function DadosObjetivo({
   registro,
   catalogo,
   mostrarVisibilidade = false,
+  historico = false,
 }: {
   registro: ObjetivoAtual;
   catalogo: readonly CampoExtraCatalogo[];
   mostrarVisibilidade?: boolean;
+  historico?: boolean;
 }) {
   const { objetivo } = registro;
   const adicionais = Object.entries(objetivo.camposExtras ?? {});
@@ -968,7 +1029,7 @@ function DadosObjetivo({
     <div className="roteiro-plano">
       <div className="flex flex-wrap items-center gap-sistema-2">
         <MarcaEstado>{objetivo.estado}</MarcaEstado>
-        {campoInformado(objetivo.area) ? (
+        {historico || campoInformado(objetivo.area) ? (
           <small>Área · {rotuloExibicao(objetivo.area)}</small>
         ) : null}
         {mostrarVisibilidade ? (
@@ -1019,14 +1080,18 @@ function DadosObjetivo({
       <dl>
         <div>
           <dt>Quem acompanha este objetivo?</dt>
-          <dd>{campoInformado(objetivo.responsavel) || 'Responsável a definir'}</dd>
+          <dd>
+            {historico
+              ? rotuloExibicao(objetivo.responsavel)
+              : campoInformado(objetivo.responsavel) || 'Responsável a definir'}
+          </dd>
         </div>
         <div>
           <dt>Como observar o progresso?</dt>
           <dd>{indicador}</dd>
         </div>
         {adicionais.map(([id, valor]) => (
-          <div key={id} className="grid min-w-0 gap-sistema-1 intermediaria:grid-cols-2">
+          <div key={id} className="min-w-0">
             <dt className="wrap-anywhere text-sistema-texto-secundario">
               {rotuloExibicao(
                 catalogo.find((campo) => campo.campo_id === id)?.nome ?? 'Campo adicional',
@@ -1170,6 +1235,7 @@ function ItemObjetivo({
         </Botao>
       ) : null}
       <HistoricoObjetivo
+        nomeDoUsuario={nomeDoUsuario}
         pacienteId={pacienteId}
         objetivoId={registro.objetivo_id}
         catalogo={catalogo}

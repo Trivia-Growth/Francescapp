@@ -135,3 +135,7 @@ Em Chromium com dependências locais em memória, a função usada pelo serviço
 ## Etapa 28 · 29/12
 
 A pauta usa o instante de geração no fuso de Brasília, sem aumentar o conjunto de campos clínicos impressos. Manual atualizado para a nova jornada. Passaram 7 testes de relatórios, 10 do manual, verificação OpenSpec estrita, revisão independente e prévias no navegador. Impressão com registro simulado em teste, sem gravar exportação no site.
+
+## Etapa 30 · 29/12
+
+A entrevista usa perguntas, respostas e fontes da versão consultada. O histórico de metas compara apenas revisões consecutivas do mesmo objetivo e deixa a ficha de cada versão acessível em detalhes. A revisão independente encontrou uma perda de distinção entre valores ausentes na consulta antiga. Corrigida, com regressão específica para nome resolvido e versões não consecutivas. Passaram 40 testes focais de entrevista e leitura e 26 de metas e panorama. O navegador abriu as duas versões e a frequência opcional nas duas larguras. Autoria usa a conta atual ou os nomes já autorizados e oferece o identificador em detalhes.

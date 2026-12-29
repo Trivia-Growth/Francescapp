@@ -143,3 +143,9 @@ A aplicação SHALL distinguir ausência de avaliação, respostas explícitas e
 - **WHEN** a coordenação consulta a síntese de evolução dos objetivos
 - **THEN** distingue datas passadas, de hoje e futuras dos objetivos ativos, sem inferir que a meta foi atingida ou que uma revisão deixou de acontecer
 - **AND** a síntese informa sua cobertura e não acrescenta campos de texto clínico à impressão
+
+#### Scenario: Comparar versões sem substituir o registro atual
+
+- **WHEN** a equipe autorizada consulta o histórico do objetivo ou da entrevista
+- **THEN** identifica cada versão, data e autoria disponíveis e pode ler os dados da época sem gravar
+- **AND** as diferenças entre objetivos só são indicadas quando as duas versões consecutivas estão presentes

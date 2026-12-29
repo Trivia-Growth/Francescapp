@@ -400,16 +400,20 @@ it('navega histórico sem substituir rascunho nem interpretar conteúdo como HTM
       criado_por_usuario_id: 'autor',
       secoes: [
         {
-          id: 'História',
+          id: '[Teste] História clínica',
           camposEsperados: ['Relato'],
           respostas: [
             {
-              campo: 'Relato',
+              campo: '[Teste] Sintomas relatados',
               estado: 'informado',
               valor: '<img src=x>',
-              fonte: 'Família',
+              fonte: '[Teste] Família',
+              origem_portal: { relato_id: 'relato', versao: 1 },
               data: '2026-01-01',
             },
+            { campo: 'Outro', estado: 'nao_se_aplica', fonte: 'Relato', data: '2026-01-01' },
+            { campo: 'Origem', estado: 'desconhecido', fonte: 'Relato', data: '2026-01-01' },
+            { campo: 'Medida', estado: 'pendente' },
           ],
         },
       ],
@@ -435,10 +439,57 @@ it('navega histórico sem substituir rascunho nem interpretar conteúdo como HTM
   botao.click();
   await vi.waitFor(() => expect(raiz.textContent).toContain('<img src=x>'));
   expect(raiz.querySelector('img')).toBeNull();
+  const historico = raiz.querySelector('[data-historico]');
+  if (!historico) throw new Error('Histórico ausente');
+  expect(historico.querySelector('h4')?.textContent).toBe('História clínica');
+  expect(historico.querySelector('dt')?.textContent).toBe('Quais sintomas foram relatados?');
+  expect([...historico.querySelectorAll('dd')].map((item) => item.textContent)).toEqual([
+    '<img src=x>',
+    'Não se aplica',
+    'Desconhecido',
+    'Pendente',
+  ]);
+  expect(historico.textContent).toContain('Família · 01/01/2026 · Portal da família');
+  expect(historico.textContent).not.toContain('[Teste]');
+  expect(historico.querySelector('details')?.open).toBe(false);
+  expect(historico.querySelector('details')?.textContent).toContain(
+    'Identificador da conta · autor',
+  );
+  expect(historico.querySelector('[role="status"]')?.textContent).not.toContain('autor');
   expect(raiz.querySelector('form')).not.toBeNull();
   botao.click();
   await vi.waitFor(() => expect(raiz.textContent).toContain('Não há outras versões.'));
   expect(consultarHistoricoAnamnese).toHaveBeenLastCalledWith('paciente', 2);
+  expect(historico.querySelector('details')).toBeNull();
+});
+
+it('mostra o nome disponível na autoria e preserva o identificador nos detalhes', async () => {
+  const raiz = document.createElement('div');
+  const nomeDoUsuario = vi.fn(() => '[Teste] Joana');
+  render(
+    createElement(TelaAnamnese, {
+      pacienteId: 'paciente',
+      servico: {
+        consultarAnamnese: vi.fn().mockResolvedValue(null),
+        consultarHistoricoAnamnese: vi.fn().mockResolvedValue({
+          versao: 3,
+          criado_por_usuario_id: 'conta-1',
+          secoes: [],
+        }),
+        salvarAnamnese: vi.fn(),
+      },
+      acessoPerdido: vi.fn(),
+      alteracaoPendente: vi.fn(),
+      historicoHabilitado: true,
+      roteiroSugerido: [],
+      nomeDoUsuario,
+    }),
+    { container: raiz },
+  );
+  fireEvent.click(await within(raiz).findByRole('button', { name: 'Consultar histórico' }));
+  const autoria = await within(raiz).findByText('Autoria · Joana');
+  expect(nomeDoUsuario).toHaveBeenCalledWith('conta-1');
+  expect(autoria.closest('details')?.textContent).toContain('Identificador da conta · conta-1');
 });
 
 it('não oferece histórico enquanto integração não está habilitada', async () => {

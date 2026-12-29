@@ -222,7 +222,48 @@ type Consulta =
   | { fase: 'carregando' }
   | { fase: 'pronta'; podeEditar: boolean; faixa: FaixaEtariaAnamnese | null }
   | { fase: 'erro'; erro: unknown };
-type LinhaHistorico = { chave: string; tipo: 'secao' | 'resposta'; texto: string };
+function RespostasParaLeitura({
+  secao,
+  respostas,
+}: { secao: string; respostas: RespostaServidor[] }) {
+  return (
+    <>
+      <dl className="m-0">
+        {respostas.map((resposta) => (
+          <div key={resposta.campo}>
+            <dt className="text-controle">{perguntaParaLeitura(secao, resposta.campo)}</dt>
+            <dd className="m-0 whitespace-pre-wrap text-corpo">
+              {resposta.estado === 'informado'
+                ? resposta.valor
+                : ESTADOS.find(([valor]) => valor === resposta.estado)?.[1]}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {respostas.some((resposta) => resposta.estado !== 'pendente') ? (
+        <details className="mx-sistema-4 text-meta text-sistema-texto-secundario">
+          <summary className="min-h-alvo-toque cursor-pointer py-sistema-2 text-sistema-acao">
+            Fontes e datas
+          </summary>
+          {respostas.map((resposta) =>
+            resposta.estado === 'pendente' ? null : (
+              <p key={resposta.campo} className="m-0 pb-sistema-2">
+                <strong>{rotuloExibicao(resposta.campo)}</strong> · {rotuloExibicao(resposta.fonte)}{' '}
+                · {exibirDataCivil(resposta.data)}
+                {resposta.estado === 'informado' && resposta.origem_portal
+                  ? ' · Portal da família'
+                  : null}
+                {resposta.estado === 'informado' && resposta.origem_pre_anamnese
+                  ? ' · Pré-anamnese'
+                  : null}
+              </p>
+            ),
+          )}
+        </details>
+      ) : null}
+    </>
+  );
+}
 
 type CaminhosDoCaso = {
   assinar: (ouvinte: () => void) => () => void;
@@ -289,6 +330,7 @@ function ContinuarNoCaso({
 export function TelaAnamnese({
   pacienteId,
   caminhosDoCaso,
+  nomeDoUsuario,
   servico,
   operarPreAnamnese,
   acessoPerdido,
@@ -300,6 +342,7 @@ export function TelaAnamnese({
 }: {
   pacienteId: string;
   caminhosDoCaso?: CaminhosDoCaso;
+  nomeDoUsuario?: (id: string) => string | undefined;
   servico: Servico;
   operarPreAnamnese?: OperarPreAnamnese;
   acessoPerdido: (erro: unknown) => void;
@@ -341,7 +384,9 @@ export function TelaAnamnese({
   const [conflitoVersao, definirConflitoVersao] = useState(false);
 
   const [historicoStatus, definirHistoricoStatus] = useState('');
-  const [historicoLinhas, definirHistoricoLinhas] = useState<LinhaHistorico[]>([]);
+  const [versaoConsultada, definirVersaoConsultada] = useState<Anamnese | null>(null);
+  const autorId = versaoConsultada?.criado_por_usuario_id;
+  const autor = autorId ? nomeDoUsuario?.(autorId)?.trim() : undefined;
   const [historicoRotulo, definirHistoricoRotulo] = useState('Consultar histórico');
   const [historicoTravado, definirHistoricoTravado] = useState(false);
   const [historicoOcupado, definirHistoricoOcupado] = useState(false);
@@ -900,13 +945,13 @@ export function TelaAnamnese({
     if (!servicoAtual.current.consultarHistoricoAnamnese) return;
     definirHistoricoTravado(true);
     definirHistoricoOcupado(true);
+    definirVersaoConsultada(null);
     definirHistoricoStatus('Carregando histórico…');
     void servicoAtual.current
       .consultarHistoricoAnamnese(pacienteId, cursorHistorico.current)
       .then((pagina) => {
         flushSync(() => {
           definirHistoricoOcupado(false);
-          definirHistoricoLinhas([]);
           if (!pagina) {
             /* Sem página o botão PERMANECE travado: a navegação chegou ao fim e repetir a
                consulta devolveria o mesmo nada. Comportamento idêntico ao de antes. */
@@ -917,28 +962,10 @@ export function TelaAnamnese({
           const instante = pagina.criado_em ? new Date(pagina.criado_em) : null;
           const dataDaVersao =
             instante && !Number.isNaN(instante.getTime()) ? formatoDaVersao.format(instante) : null;
-          const metadados = [
-            `Versão ${pagina.versao}`,
-            ...(dataDaVersao ? [dataDaVersao] : []),
-            ...(pagina.criado_por_usuario_id ? [`autor ${pagina.criado_por_usuario_id}`] : []),
-          ];
-          definirHistoricoStatus(metadados.join(' — '));
-          const linhas: LinhaHistorico[] = [];
-          for (const secao of pagina.secoes) {
-            linhas.push({ chave: `s-${secao.id}`, tipo: 'secao', texto: secao.id });
-            for (const resposta of secao.respostas) {
-              const detalhe =
-                resposta.estado === 'pendente'
-                  ? 'Pendente'
-                  : `${resposta.estado}${resposta.estado === 'informado' ? `: ${resposta.valor}` : ''} — ${resposta.fonte} — ${exibirDataCivil(resposta.data)}`;
-              linhas.push({
-                chave: `r-${secao.id}-${resposta.campo}`,
-                tipo: 'resposta',
-                texto: `${resposta.campo}: ${detalhe}`,
-              });
-            }
-          }
-          definirHistoricoLinhas(linhas);
+          definirHistoricoStatus(
+            dataDaVersao ? `Versão ${pagina.versao} · ${dataDaVersao}` : `Versão ${pagina.versao}`,
+          );
+          definirVersaoConsultada(pagina);
           definirHistoricoRotulo('Versão anterior');
           definirHistoricoTravado(false);
         });
@@ -1600,39 +1627,7 @@ export function TelaAnamnese({
                     </div>
                   </>
                 ) : (
-                  <>
-                    <dl className="m-0">
-                      {preenchidas.map((resposta) => (
-                        <div key={resposta.campo}>
-                          <dt className="text-controle">
-                            {perguntaParaLeitura(id, resposta.campo)}
-                          </dt>
-                          <dd className="m-0 whitespace-pre-wrap text-corpo">
-                            {resposta.estado === 'informado'
-                              ? resposta.valor
-                              : ESTADOS.find(([valor]) => valor === resposta.estado)?.[1]}
-                          </dd>
-                        </div>
-                      ))}
-                    </dl>
-                    <details className="mx-sistema-4 text-meta text-sistema-texto-secundario">
-                      <summary className="min-h-alvo-toque cursor-pointer py-sistema-2 text-sistema-acao">
-                        Fontes e datas
-                      </summary>
-                      {preenchidas.map((resposta) => (
-                        <p key={resposta.campo} className="m-0 pb-sistema-2">
-                          <strong>{rotuloExibicao(resposta.campo)}</strong> ·{' '}
-                          {rotuloExibicao(resposta.fonte)} · {exibirDataCivil(resposta.data)}
-                          {resposta.estado === 'informado' && resposta.origem_portal
-                            ? ' · Portal da família'
-                            : null}
-                          {resposta.estado === 'informado' && resposta.origem_pre_anamnese
-                            ? ' · Pré-anamnese'
-                            : null}
-                        </p>
-                      ))}
-                    </details>
-                  </>
+                  <RespostasParaLeitura secao={id} respostas={preenchidas} />
                 )}
               </div>
             ))}
@@ -1875,25 +1870,27 @@ export function TelaAnamnese({
               >
                 {historicoStatus}
               </p>
-              <div className="grid w-full min-w-0 gap-sistema-2 rounded-superficie bg-sistema-superficie p-sistema-4 shadow-cartao empty:hidden lateral:p-sistema-5">
-                {historicoLinhas.map((linha) =>
-                  linha.tipo === 'secao' ? (
-                    <h4
-                      key={linha.chave}
-                      className="m-0 mt-sistema-2 wrap-anywhere text-item first:mt-0"
-                    >
-                      {linha.texto}
-                    </h4>
-                  ) : (
-                    <p
-                      key={linha.chave}
-                      className="m-0 max-w-texto wrap-anywhere whitespace-pre-wrap text-corpo"
-                    >
-                      {linha.texto}
-                    </p>
-                  ),
-                )}
-              </div>
+              {versaoConsultada ? (
+                <div className="leitura-anamnese w-full min-w-0 rounded-superficie bg-sistema-superficie p-sistema-4 shadow-cartao lateral:p-sistema-5">
+                  {autorId ? (
+                    <details className="text-meta text-sistema-texto-secundario">
+                      <summary className="min-h-alvo-toque cursor-pointer py-sistema-2 text-sistema-acao">
+                        Autoria ·{' '}
+                        {autor && autor !== autorId
+                          ? rotuloExibicao(autor)
+                          : 'Consultar identificador'}
+                      </summary>
+                      Identificador da conta · {autorId}
+                    </details>
+                  ) : null}
+                  {versaoConsultada.secoes.map(({ id, respostas }) => (
+                    <div key={id}>
+                      <h4 className="titulo-leitura m-0 text-item">{rotuloExibicao(id)}</h4>
+                      <RespostasParaLeitura secao={id} respostas={respostas} />
+                    </div>
+                  ))}
+                </div>
+              ) : null}
             </section>
           ) : null}
         </Formulario>
