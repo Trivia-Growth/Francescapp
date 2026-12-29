@@ -1,5 +1,5 @@
 import { AcolhimentoInstitucional } from './acolhimento-institucional.tsx';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ItemComoFunciona } from '../packages/contracts/src/regras-atendimento.ts';
 import type { ServicoRegrasAtendimento } from './servico-regras-atendimento-http.ts';
 import { Botao, classesBotao } from './componentes/ui/botao.js';
@@ -8,6 +8,8 @@ import { MolduraTela } from './telas/moldura-tela.js';
 import { pedirReaberturaDoTour, useTourDisponivel } from './tour-estado.js';
 import { ROTA_INSTALACAO } from './instalacao.js';
 import { ManualDeUso } from './manual-uso.js';
+import { PROPOSITO_MANUAL } from './manual-uso-conteudo.js';
+import { gerarManualMarkdown } from './manual-uso-markdown.js';
 
 const formatadorData = new Intl.DateTimeFormat('pt-BR', {
   dateStyle: 'long',
@@ -118,11 +120,15 @@ export function TelaRegrasAtendimento({
   const ajuda = useRef<HTMLDivElement>(null);
   // J13: o tour de primeiro acesso pode ser revisto aqui; só aparece com o interruptor ligado.
   const tourDisponivel = useTourDisponivel();
+  const downloadGuia = useMemo(
+    () => `data:text/markdown;charset=utf-8,${encodeURIComponent(gerarManualMarkdown())}`,
+    [],
+  );
 
   return (
     <MolduraTela
       titulo="Como funciona e onde pedir ajuda"
-      explicacao="O Francescapp reúne o acompanhamento de cada pessoa entre atendimentos. Aqui, o Case Manager organiza os próximos passos, a equipe registra o cuidado e a família acompanha o que foi compartilhado e conta o que observa no dia a dia."
+      explicacao={PROPOSITO_MANUAL}
       acao={
         <div className="flex flex-wrap gap-x-1">
           <a
@@ -130,6 +136,13 @@ export function TelaRegrasAtendimento({
             className={classesBotao({ peso: 'discreto', tamanho: 'linha' })}
           >
             Instalar o app
+          </a>
+          <a
+            href={downloadGuia}
+            download="francescapp-guia-para-ia.md"
+            className={classesBotao({ peso: 'discreto', tamanho: 'linha' })}
+          >
+            Baixar guia para IA (.md)
           </a>
           {regras.length > 0 ? (
             <Botao peso="discreto" tamanho="linha" aoAtivar={() => ajuda.current?.focus()}>
