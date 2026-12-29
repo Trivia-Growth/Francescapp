@@ -881,6 +881,7 @@
 
 .francescato-casos-busca-integral {
   grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
   gap: 4px 6px;
 }
 
@@ -922,7 +923,7 @@
   outline-offset: var(--recuo-foco);
 }
 
-.francescato-busca-campo input:focus-visible {
+.francescato-casos .francescato-busca-campo input:focus {
   outline: none;
 }
 
@@ -941,6 +942,7 @@
 .francescato-filtros-gatilho {
   display: flex;
   flex-wrap: wrap;
+  align-content: center;
   align-items: center;
   gap: 6px 8px;
   padding: 8px 12px;
@@ -1013,6 +1015,7 @@
   table-layout: fixed;
   border-collapse: separate;
   border-spacing: 0;
+  overflow-wrap: normal;
 }
 
 .francescato-casos-tabela :is(th, td) {
@@ -1035,12 +1038,12 @@
   width: 32%;
 }
 
-.francescato-casos-tabela[data-projecao-administrativa] th:nth-child(3) {
-  width: 19%;
+.francescato-casos-tabela th[data-campo="responsavel"] {
+  width: max(8.5rem, 19%);
 }
 
-.francescato-casos-tabela[data-projecao-administrativa] th:nth-child(4) {
-  width: 16%;
+.francescato-casos-tabela th[data-campo="situacao"] {
+  width: max(8rem, 16%);
 }
 
 .francescato-casos[data-modo-rico] .francescato-casos-tabela th:first-child {
@@ -1048,11 +1051,17 @@
 }
 
 .francescato-casos[data-modo-rico] .francescato-casos-tabela th:nth-child(2) {
-  width: 17%;
+  width: 21%;
 }
 
-.francescato-casos[data-modo-rico] .francescato-casos-tabela th:nth-child(n + 3) {
-  width: auto;
+.francescato-casos[data-modo-rico]
+  .francescato-casos-tabela:has(th[data-campo="responsavel"])
+  th:first-child {
+  width: 26%;
+}
+
+.francescato-casos[data-modo-rico] .francescato-casos-tabela th[data-campo="responsavel"] {
+  width: max(8.5rem, 17%);
 }
 
 .francescato-caso-dado {
@@ -1083,6 +1092,7 @@
 }
 
 .francescato-casos-tabela td {
+  padding-block: 2px;
   border-bottom: 1px solid var(--francescato-divisor);
 }
 
@@ -1138,7 +1148,6 @@
   display: -webkit-box;
   min-inline-size: 0;
   overflow: hidden;
-  overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
 }
@@ -1207,11 +1216,13 @@
 
 .francescato-caso-motivo [data-estado] {
   display: flex;
+  row-gap: 2px;
   column-gap: var(--espaco-1);
+  overflow-wrap: normal;
 }
 
-.francescato-caso-motivo [data-estado="informacao_insuficiente"] > [data-tom] {
-  overflow-wrap: normal;
+.francescato-caso-motivo [data-estado] > span:not([data-tom], .sr-only) {
+  flex: 1 1 8rem;
 }
 
 .francescato-caso-motivo [data-estado="atencao_operacional"] > [data-tom] {
@@ -1383,11 +1394,11 @@
 
 @container francescato (min-width: 1041px) {
   .francescato-casos[data-modo-rico] .francescato-casos-tabela th[data-campo="etapa"] {
-    width: 13%;
+    width: 11%;
   }
 
   .francescato-casos[data-modo-rico] .francescato-casos-tabela th[data-campo="proxima_acao"] {
-    width: 15%;
+    width: 13%;
   }
 
   .francescato-casos[data-modo-rico] .francescato-casos-tabela td {
@@ -1402,7 +1413,7 @@
 
   .francescato-filtros:not([open]) .francescato-filtros-gatilho:has(.francescato-filtros-recorte) {
     gap: 3px 6px;
-    padding-inline: 8px;
+    padding: 4px 8px;
   }
 
   .francescato-filtros:not([open])
@@ -1453,7 +1464,7 @@
   }
 
   .francescato-casos-tabela tr {
-    padding: 6px 0 8px;
+    padding-block: var(--espaco-1);
     border-block-start: 1px solid var(--francescato-divisor);
   }
 
@@ -1502,7 +1513,7 @@
   .francescato-casos[data-modo-rico] .francescato-casos-tabela tr {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    padding: var(--espaco-1) 0;
+    padding-block: 3px;
     border-block-start: 1px solid var(--francescato-divisor);
   }
 
@@ -1527,6 +1538,7 @@
     align-content: flex-start;
     column-gap: var(--espaco-1);
     font-size: var(--text-meta);
+    line-height: 1.3;
   }
 
   .francescato-casos[data-modo-rico]

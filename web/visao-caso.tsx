@@ -284,7 +284,7 @@ function MotivoEFoco({
   const usarPlano = destinoFoco && estado?.fase !== 'carregando' && !sintese;
 
   return (
-    <dl className="m-0 grid min-w-0 gap-sistema-2">
+    <dl className="visao-caso-motivo-foco">
       <div>
         <CampoVisao rotulo="Motivo do acompanhamento">
           {motivo?.estado === 'informado'

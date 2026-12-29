@@ -27,6 +27,17 @@
   white-space: normal;
 }
 
+.visao-caso-abertura > .visao-caso-regiao {
+  container: historia-do-cuidado / inline-size;
+}
+
+.visao-caso-motivo-foco {
+  display: grid;
+  min-width: 0;
+  margin: 0;
+  gap: var(--espaco-2);
+}
+
 .visao-caso-lista,
 .visao-caso-linha-tempo {
   list-style: none;
@@ -107,6 +118,13 @@
 .visao-caso-data {
   color: var(--color-sistema-texto-secundario);
   font-variant-numeric: tabular-nums;
+}
+
+@container historia-do-cuidado (min-width: 32rem) {
+  .visao-caso-motivo-foco {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--espaco-5);
+  }
 }
 
 @container (min-width: 48rem) {

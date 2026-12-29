@@ -1,0 +1,11 @@
+.francescato-tela > .francescato-hero.seu-dia-saudacao {
+  min-height: clamp(120px, 10vw, 144px);
+}
+
+.francescato-hero.seu-dia-saudacao > div {
+  padding-block: var(--espaco-4);
+}
+
+.francescato-hero.seu-dia-saudacao > div::after {
+  margin-top: var(--espaco-2);
+}

@@ -376,6 +376,15 @@ for (const largura of [390, 1440]) {
       await expect(abertura.getByText(focoPlano)).toHaveCount(0);
       await expect(abertura.getByText(privado)).toHaveCount(0);
       await expect(abertura.getByRole('link', { name: 'Ver em Anamnese' })).toBeVisible();
+      const blocoMotivo = await abertura.getByText(motivo).boundingBox();
+      const blocoFoco = await abertura.getByText(foco).boundingBox();
+      if (!blocoMotivo || !blocoFoco) throw new Error('Motivo e foco precisam estar visíveis.');
+      if (largura === 1440) {
+        expect(blocoFoco.y).toBeCloseTo(blocoMotivo.y, 0);
+        expect(blocoFoco.x).toBeGreaterThanOrEqual(blocoMotivo.x + blocoMotivo.width);
+      } else {
+        expect(blocoFoco.y).toBeGreaterThanOrEqual(blocoMotivo.y + blocoMotivo.height);
+      }
       await capturar(page, `visao-preenchido-${largura}`);
     });
 

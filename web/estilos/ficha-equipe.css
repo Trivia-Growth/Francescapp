@@ -156,7 +156,7 @@ body:has(#ficha-view:not([hidden]) .ficha-equipe-cabecalho) #titulo-casca:not(:f
 
 @container (min-width: 48rem) {
   .ficha-equipe-retrato {
-    width: 5.5rem;
+    width: 4rem;
   }
 }
 

@@ -507,13 +507,21 @@ export function TabelaCasos({
         <tr>
           <th scope="col">Caso</th>
           <th scope="col">Motivo de atenção</th>
-          {mostrarResponsavel ? <th scope="col">Responsável</th> : null}
+          {mostrarResponsavel ? (
+            <th scope="col" data-campo="responsavel">
+              Responsável
+            </th>
+          ) : null}
           {colunas.map(({ campo, rotulo }) => (
             <th key={campo} scope="col" data-campo={campo}>
               {rotulo}
             </th>
           ))}
-          {situacaoSeparada ? <th scope="col">Situação</th> : null}
+          {situacaoSeparada ? (
+            <th scope="col" data-campo="situacao">
+              Situação
+            </th>
+          ) : null}
         </tr>
       </thead>
       <tbody>

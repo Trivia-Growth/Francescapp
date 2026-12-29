@@ -54,6 +54,8 @@ export type PedidoDialogo = {
   aberto: boolean;
   /** Chamado quando o diálogo fecha, por qualquer caminho, inclusive `Esc`. */
   aoFechar: () => void;
+  /** Pode cancelar o fechamento quando um controle interno consome `Esc`. */
+  aoEsc?: (evento: KeyboardEvent) => void;
   titulo: string;
   /** O que mais quem decide precisa saber antes de responder. */
   descricao?: string;
@@ -70,6 +72,7 @@ export type PedidoDialogo = {
 export function Dialogo({
   aberto,
   aoFechar,
+  aoEsc,
   titulo,
   descricao,
   medida = 'formulario',
@@ -173,6 +176,7 @@ export function Dialogo({
             // Clique fora não fecha: era assim na camada anterior, e um formulário
             // preenchido não pode sumir por um clique de passagem.
             onInteractOutside={(evento) => evento.preventDefault()}
+            onEscapeKeyDown={aoEsc}
             onOpenAutoFocus={(evento) => {
               if (indiceFoco < 0) return;
               evento.preventDefault();

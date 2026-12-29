@@ -121,23 +121,37 @@ export function TelaRegrasAtendimento({
 
   return (
     <MolduraTela
-      titulo={
-        acolhimento.length > 0 ? 'Central de acolhimento' : 'Como funciona e onde pedir ajuda'
-      }
+      titulo="Como funciona e onde pedir ajuda"
+      explicacao="O Francescapp reúne o acompanhamento de cada pessoa entre atendimentos. Aqui, o Case Manager organiza os próximos passos, a equipe registra o cuidado e a família acompanha o que foi compartilhado e conta o que observa no dia a dia."
       acao={
-        <div className="flex flex-wrap gap-2">
-          <a href={ROTA_INSTALACAO} className={classesBotao({ peso: 'secundario' })}>
+        <div className="flex flex-wrap gap-x-1">
+          <a
+            href={ROTA_INSTALACAO}
+            className={classesBotao({ peso: 'discreto', tamanho: 'linha' })}
+          >
             Instalar o app
           </a>
-          {acolhimento.length > 0 && regras.length > 0 ? (
-            <Botao aoAtivar={() => ajuda.current?.focus()}>Ir para regras e canais de ajuda</Botao>
+          {regras.length > 0 ? (
+            <Botao peso="discreto" tamanho="linha" aoAtivar={() => ajuda.current?.focus()}>
+              Ir para regras e canais de ajuda
+            </Botao>
           ) : null}
           {tourDisponivel ? (
-            <Botao marca="rever-tour" aoAtivar={pedirReaberturaDoTour}>
+            <Botao
+              peso="discreto"
+              tamanho="linha"
+              marca="rever-tour"
+              aoAtivar={pedirReaberturaDoTour}
+            >
               Rever o tour
             </Botao>
           ) : null}
-          <Botao disabled={tela.carregando} aoAtivar={() => void carregar()}>
+          <Botao
+            peso="discreto"
+            tamanho="linha"
+            disabled={tela.carregando}
+            aoAtivar={() => void carregar()}
+          >
             Recarregar
           </Botao>
         </div>
