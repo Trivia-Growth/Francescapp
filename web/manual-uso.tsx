@@ -128,15 +128,15 @@ export function ManualDeUso({ perfilGuia }: { perfilGuia?: Tour }) {
           </Botao>
         </header>
         <p className="m-0 max-w-[68ch] text-texto-suave">{ORIENTACAO_MANUAL}</p>
-        <div className="grid min-w-0 gap-x-6 md:grid-cols-2">
+        <div className="grid min-w-0 gap-3 md:grid-cols-2">
           {ROTEIROS_INICIAIS.map((roteiro) => (
             <section
               key={roteiro.tarefa}
-              className="grid min-w-0 content-start gap-2 border-t border-borda py-3"
+              className="grid min-w-0 grid-rows-[auto_auto_1fr_auto] gap-2 rounded-cartao border border-sistema-divisor/70 bg-sistema-fundo/60 p-4"
             >
               <p className="m-0 text-meta font-semibold text-sistema-acao">{roteiro.titulo}</p>
-              <h4 className="m-0 font-serifada text-item font-semibold">{roteiro.objetivo}</h4>
-              <ol className="m-0 grid list-decimal gap-1 ps-5 text-corpo">
+              <h4 className="m-0 font-serifada text-xl font-medium">{roteiro.objetivo}</h4>
+              <ol className="m-0 grid list-decimal content-start gap-1 ps-5 text-corpo">
                 {roteiro.passos.map((passo) => (
                   <li key={passo}>{passo}</li>
                 ))}
@@ -188,7 +188,7 @@ export function ManualDeUso({ perfilGuia }: { perfilGuia?: Tour }) {
             >
               Voltar ao índice
             </Botao>
-            <section className="grid gap-2 border-t border-borda pt-4">
+            <section className="grid gap-2 rounded-cartao bg-sistema-hoje/70 p-4">
               <h4 className={subtitulo}>Quando usar</h4>
               <p className="m-0">{artigo.quando}</p>
               <h4 className={subtitulo}>Caminho no app</h4>
@@ -213,7 +213,7 @@ export function ManualDeUso({ perfilGuia }: { perfilGuia?: Tour }) {
                 </ul>
               </section>
             ) : null}
-            <section className="grid gap-2">
+            <section className="grid gap-2 rounded-cartao border border-sistema-divisor/70 bg-sistema-fundo/60 p-4">
               <h4 className={subtitulo}>Como conferir</h4>
               <ul className="m-0 grid list-disc gap-2 ps-5">
                 {artigo.conferir.map((item) => (
@@ -237,7 +237,7 @@ export function ManualDeUso({ perfilGuia }: { perfilGuia?: Tour }) {
             {artigo.relacionados?.length ? (
               <nav
                 aria-label="Tarefas relacionadas"
-                className="grid gap-2 border-t border-borda pt-4"
+                className="grid gap-2 rounded-cartao bg-sistema-hoje/70 p-4"
               >
                 <h4 className={subtitulo}>Tarefas relacionadas</h4>
                 <ul className="m-0 list-none p-0">

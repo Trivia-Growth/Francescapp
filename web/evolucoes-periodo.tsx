@@ -133,7 +133,7 @@ function Consulta({ registros, abrirRegistro }: Props) {
           {itens.map(({ registro, dados }) => (
             <li
               key={registro.diario_registro_id}
-              className="min-w-0 border-t border-sistema-divisor pt-sistema-3 wrap-anywhere"
+              className="min-w-0 rounded-cartao bg-sistema-fundo/80 p-sistema-3 wrap-anywhere"
             >
               <h3 className="m-0 text-item">
                 {paraVisivel(dados.data)} · {rotuloExibicao(dados.area)}

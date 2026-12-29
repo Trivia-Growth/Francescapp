@@ -28,12 +28,44 @@
   white-space: normal;
 }
 
+.visao-caso-abertura > .visao-caso-regiao,
+.visao-caso-conteudo > .visao-caso-coluna > .visao-caso-regiao {
+  background: var(--color-sistema-superficie);
+  border: 1px solid var(--color-sistema-divisor);
+  border-radius: var(--radius-card);
+  box-shadow: none;
+  padding: var(--espaco-3) var(--espaco-4) var(--espaco-4);
+}
+
 .visao-caso-abertura > .visao-caso-regiao {
   container: historia-do-cuidado / inline-size;
-  background: var(--color-sistema-hoje);
-  border: 0;
-  border-radius: var(--radius-card);
-  padding: var(--espaco-4);
+}
+
+.visao-caso-conteudo,
+.visao-caso-conteudo > .visao-caso-coluna {
+  gap: var(--espaco-4);
+}
+
+.visao-caso-coluna .visao-caso-lista > li:first-child {
+  padding-block-start: 0;
+}
+
+.visao-caso-coluna .visao-caso-lista > li + li {
+  padding-block-start: var(--espaco-3);
+}
+
+.visao-caso-coluna .visao-caso-lista > li:not(:last-child) {
+  padding-block-end: var(--espaco-3);
+  border-bottom-color: color-mix(in srgb, var(--color-sistema-divisor) 68%, transparent);
+}
+
+.visao-caso-coluna [data-bloco="contexto"] dl > div {
+  display: grid;
+  gap: var(--espaco-1);
+}
+
+.visao-caso-coluna [data-bloco="contexto"] dd + dd {
+  margin-block-start: var(--espaco-1);
 }
 
 .visao-caso-abertura > section[aria-labelledby] {
@@ -48,10 +80,10 @@
   gap: var(--espaco-1);
 }
 
-.visao-caso-motivo-foco > div {
-  border-top: 1px solid var(--color-sistema-divisor);
-  padding-block: var(--espaco-3) var(--espaco-1);
+.visao-caso-motivo-foco dd + dd {
+  margin-block-start: var(--espaco-1);
 }
+
 .visao-caso-motivo-foco dt {
   color: var(--color-sistema-acao);
 }
@@ -115,8 +147,7 @@
   margin-inline-end: var(--espaco-2);
 }
 
-.visao-caso-contexto,
-.visao-caso-conteudo {
+.visao-caso-contexto {
   column-gap: var(--espaco-5);
 }
 
@@ -267,7 +298,38 @@
   }
 
   .visao-caso-conteudo[data-duas-colunas="true"] {
-    grid-template-columns: minmax(0, 57fr) minmax(0, 43fr);
+    grid-template-columns: minmax(0, 55fr) minmax(0, 45fr);
+  }
+
+  /* A primeira dupla compartilha a linha. O plano acompanha a pilha ao lado
+     sem alongar os cartões da rede e dos documentos até a altura dos objetivos. */
+  @supports (grid-template-rows: subgrid) {
+    .visao-caso-conteudo[data-duas-colunas="true"]:has(
+        [data-bloco="historico"] + [data-bloco="objetivos"]
+      ) {
+      grid-template-rows: auto 1fr;
+
+      &:has(> .visao-caso-coluna:last-child > :nth-child(3)) {
+        grid-template-rows: auto auto 1fr;
+      }
+
+      &:has(> .visao-caso-coluna:last-child > :nth-child(4)) {
+        grid-template-rows: auto auto auto 1fr;
+      }
+
+      > .visao-caso-coluna {
+        grid-row: 1 / -1;
+        grid-template-rows: subgrid;
+      }
+
+      > .visao-caso-coluna > .visao-caso-regiao:not(:first-child) {
+        align-self: start;
+      }
+
+      > .visao-caso-coluna > [data-bloco="objetivos"] {
+        grid-row: 2 / -1;
+      }
+    }
   }
 
   .visao-caso-lista > .visao-caso-objetivo {
@@ -284,6 +346,11 @@
   .visao-caso-linha-tempo li {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--espaco-1);
+  }
+
+  .visao-caso-coluna .visao-caso-titulo > a,
+  .visao-caso-abertura .visao-caso-titulo > a {
+    padding-inline: 0;
   }
 }
 

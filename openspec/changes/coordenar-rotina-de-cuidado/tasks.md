@@ -39,3 +39,4 @@
 - [x] 37. Oferecer no Diário da equipe uma síntese semanal ou mensal das evoluções registradas, com período e fonte visíveis.
 - [x] 38. Reduzir perda acidental ao responder a pré-anamnese por link e explicitar os limites de origem, versão e envio textual.
 - [x] 39. Evitar que uma resposta tardia de conexão institucional abra o Google após saída da tela ou mudança de sessão.
+- [x] 40. Reduzir a densidade de leitura com cartões discretos na entrevista, na visão do caso, no plano, no diário, no guia e nas sínteses. Reservar espaço para anotações na barra móvel sem cobrir respostas.

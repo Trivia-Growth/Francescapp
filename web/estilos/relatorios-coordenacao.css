@@ -155,3 +155,34 @@
   color: var(--color-sistema-acao);
   font-weight: 600;
 }
+
+@media screen {
+  .relatorio-interno section {
+    margin-top: .875rem;
+    padding: .875rem 1rem;
+    border: 1px solid color-mix(in srgb, var(--color-sistema-divisor) 70%, transparent);
+    border-radius: .875rem;
+    background: color-mix(in srgb, var(--color-sistema-hoje) 30%, var(--color-sistema-superficie));
+  }
+
+  .relatorio-interno[data-individual] ul {
+    column-gap: 1.25rem;
+    row-gap: .25rem;
+  }
+
+  .relatorio-interno[data-individual] li:first-child {
+    margin-bottom: .25rem;
+    font-size: .8125rem;
+  }
+
+  .relatorio-interno footer {
+    border-top: 0;
+    padding-top: 0;
+  }
+
+  @media (max-width: 30rem) {
+    .relatorio-interno section {
+      padding: .75rem;
+    }
+  }
+}

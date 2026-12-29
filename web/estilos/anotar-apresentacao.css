@@ -60,6 +60,13 @@
     bottom: calc(7.8rem + env(safe-area-inset-bottom));
     right: .6rem;
   }
+  body:has(.anotar-flutuante) .casca-barra-movel:not([data-familia]) {
+    padding-right: calc(52px + max(.5rem, env(safe-area-inset-right)));
+  }
+  body:has(.casca-barra-movel:not([data-familia])) .anotar-flutuante {
+    bottom: calc(9px + env(safe-area-inset-bottom));
+    right: max(.5rem, env(safe-area-inset-right));
+  }
   .anotar-flutuante button {
     width: 44px;
     padding: 0;
@@ -72,6 +79,11 @@
     position: absolute;
     right: -.15rem;
     top: -.35rem;
+  }
+}
+@media (max-width: 1023px) and (pointer: coarse) {
+  body:has(:is(input, textarea, [contenteditable="true"]):focus) .anotar-flutuante {
+    visibility: hidden;
   }
 }
 @media print {

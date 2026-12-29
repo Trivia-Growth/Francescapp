@@ -48,3 +48,7 @@ Mostrar uma consulta interna por período usando somente as evoluções profissi
 O relato por link permanece em memória até o envio textual. Orientar sobre o progresso e avisar ao tentar sair com respostas em curso, sem prometer recuperação. Informante, data de recebimento e versão referem-se ao envio inteiro. A revisão do CM é uma operação distinta da resposta familiar.
 
 A reconferência da conta institucional alcança também a leitura do corpo da resposta. O redirecionamento ao Google requer uma ação ainda ativa na mesma tela e sessão. A consulta de estado não cria consentimento ou evento.
+
+### Leitura por grupos
+
+Depois do ensaio, o solicitante pediu quebras visuais discretas para reduzir o cansaço. Separar perguntas com suas respostas, blocos de contexto, revisões do plano e seções de relatório. Nas telas largas, alinhar cartões da mesma linha. Em tela estreita, priorizar a ordem natural, sem comprimir os nomes nem esconder respostas. A quebra visual não altera audiência, ordenação, exportação, consentimento ou edição.

@@ -198,3 +198,13 @@ A Agenda SHALL descartar respostas de conexão que já não pertencem à sessão
 #### Scenario: Administradora deixa a configuração durante uma conexão
 - **WHEN** o retorno do Google chega depois que a pessoa saiu da tela ou trocou de sessão
 - **THEN** a interface não inicia o redirecionamento tardio
+
+### Requirement: Leitura em grupos discretos
+
+A consulta do caso SHALL agrupar informação relacionada em superfícies discretas, com título e conteúdo em ordem natural.
+
+#### Scenario: Revisão durante a conversa com a família
+- **WHEN** a equipe consulta o contexto, a entrevista, as revisões ou as sínteses em celular e computador
+- **THEN** a pergunta permanece junto à resposta, cartões da mesma linha são alinhados e o texto pode crescer sem corte ou rolagem horizontal
+- **AND** o acesso às fontes, à edição e ao histórico continua disponível para quem tem permissão
+- **AND** quando o atalho de anotações está ativo no celular da equipe, a barra inferior reserva espaço para ele sem cobrir respostas
