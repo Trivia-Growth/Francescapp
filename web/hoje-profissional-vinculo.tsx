@@ -5,13 +5,12 @@ import {
   type FiltrosCompromissosCaso,
   rotuloTipoCompromisso,
 } from '../packages/contracts/src/compromisso-caso.js';
-import type { PortasContato } from './contato-coordenacao.js';
 import {
   HojeProfissional,
   type EncerrarTurnoDoHoje,
   type PropsHojeProfissional,
 } from './hoje-profissional.js';
-import { RegistroRapido } from './registro-rapido.js';
+import { type AbrirContatoRapido, RegistroRapido } from './registro-rapido.js';
 import { criarServicoDiarioHttp } from './servico-diario-http.js';
 import { criarServicoTranscricaoHttp } from './servico-transcricao-http.js';
 import type { PaginaCarteira } from './home-profissional.js';
@@ -29,7 +28,7 @@ export type PropsHoje = Pick<
   | 'minhasTarefas'
   | 'lembretesDeRevisao'
 > & {
-  contato?: PortasContato;
+  abrirContato?: AbrirContatoRapido;
   identidadeAtual(): { usuario_id: string; session_id: string } | null;
   listarCasos(cursor: string | undefined, sinal: AbortSignal): Promise<PaginaCarteira>;
   aoAbrir(
@@ -74,7 +73,7 @@ export function TelaHoje({
   listarCasos,
   aoAbrir,
   aoRegistrar,
-  contato,
+  abrirContato,
   lerCompromissos,
   ...props
 }: PropsHoje) {
@@ -93,7 +92,7 @@ export function TelaHoje({
       registro={(controle) => (
         <RegistroRapido
           {...controle}
-          {...(contato ? { contato } : {})}
+          {...(abrirContato ? { abrirContato } : {})}
           listarCasos={listarCasos}
           acessoPerdido={props.acessoPerdido}
           aoCompleto={(pessoa) => aoAbrir(pessoa, 'registrar-evolucao')}

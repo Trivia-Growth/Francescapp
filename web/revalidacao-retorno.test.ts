@@ -3,6 +3,10 @@ import { readFileSync } from 'node:fs';
 import { fireEvent, within } from '@testing-library/dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import { criarErroPublico } from '../packages/contracts/src/comum.js';
+import {
+  areaContatoCoordenacao,
+  modeloContatoCoordenacao,
+} from '../packages/contracts/src/contato-coordenacao.js';
 import { envelope, id } from './fixtures/comum.js';
 import { sessaoAdministrador } from './fixtures/sessao.js';
 import { montarCascaParaTeste } from './teste-casca.js';
@@ -32,7 +36,11 @@ afterEach(() => {
 });
 
 function preparar(
-  responder?: (caminho: string, consulta: number) => Response | Promise<Response> | undefined,
+  responder?: (
+    caminho: string,
+    consulta: number,
+    init?: RequestInit,
+  ) => Response | Promise<Response> | undefined,
 ) {
   document.documentElement.innerHTML = readFileSync('web/index.html', 'utf8');
   sessionStorage.setItem('modo-acesso', 'google');
@@ -46,11 +54,11 @@ function preparar(
     removeEventListener() {},
   }));
   const consultas = new Map<string, number>();
-  vi.stubGlobal('fetch', async (url: URL | string) => {
+  vi.stubGlobal('fetch', async (url: URL | string, init?: RequestInit) => {
     const caminho = new URL(url, location.origin).pathname;
     const numero = (consultas.get(caminho) ?? 0) + 1;
     consultas.set(caminho, numero);
-    const resposta = responder?.(caminho, numero);
+    const resposta = responder?.(caminho, numero, init);
     if (resposta) return resposta;
     if (caminho === '/api/sessao') return Response.json(envelope(sessao));
     if (caminho === '/api/pacientes') return Response.json(envelope(carteira));
@@ -281,6 +289,119 @@ it('bloqueia o portal de Contato de coordenação enquanto confirma o acesso', a
   await vi.waitFor(() => expect(login()?.hidden).toBe(false));
   expect(corpo.queryByRole('dialog', { name: 'Contato de coordenação' })).toBeNull();
 });
+
+it.each(['envio inconclusivo', 'envio confirmado', 'vínculo revogado'] as const)(
+  'concilia o Contato do Registro rápido depois de revalidar o vínculo (%s)',
+  async (cenario) => {
+    const novaSessao = Promise.withResolvers<Response>();
+    const novoVinculo = Promise.withResolvers<Response>();
+    const resposta = Promise.withResolvers<Response>();
+    const perfil = { ...sessao, usuario: { ...sessao.usuario, perfil: 'profissional' } };
+    const recibo = () =>
+      Response.json(envelope({ diario_registro_id: id(20, 2), tarefa_id: null }));
+    const envios: {
+      sinal?: AbortSignal | null;
+      chave: string | null;
+      corpo: BodyInit | null | undefined;
+    }[] = [];
+    const consultas = preparar((caminho, consulta, init) => {
+      if (caminho === '/api/sessao')
+        return consulta === 1 ? Response.json(envelope(perfil)) : novaSessao.promise;
+      if (caminho === '/api/diario/disponibilidade')
+        return Response.json(
+          envelope({
+            disponivel: true,
+            areas: [areaContatoCoordenacao],
+            modelos: [
+              {
+                tipo: modeloContatoCoordenacao,
+                area: areaContatoCoordenacao,
+                orientacao: 'Coordenação',
+              },
+            ],
+          }),
+        );
+      if (caminho === vinculoCaso) return novoVinculo.promise;
+      if (caminho === `/api/contatos-coordenacao/${caso.id}`) {
+        envios.push({
+          sinal: init?.signal ?? null,
+          chave: new Headers(init?.headers).get('x-chave-idempotencia'),
+          corpo: init?.body,
+        });
+        return consulta === 1 ? resposta.promise : recibo();
+      }
+    });
+    await montarCascaParaTeste();
+    const corpo = within(document.body);
+    fireEvent.click(
+      await corpo.findByRole('button', { name: 'Registrar atendimento' }, { timeout: 6_000 }),
+    );
+    const editor = within(await corpo.findByRole('dialog', { name: 'Registro rápido' }));
+    const seletorPessoa = await editor.findByRole('combobox', { name: 'Pessoa acompanhada' });
+    await vi.waitFor(() => expect(seletorPessoa).toHaveProperty('disabled', false));
+    fireEvent.click(seletorPessoa);
+    fireEvent.click(await editor.findByRole('option', { name: caso.nome }));
+    fireEvent.click(await editor.findByRole('combobox', { name: 'Modelo de atendimento' }));
+    fireEvent.click(await editor.findByRole('option', { name: modeloContatoCoordenacao }));
+    const dialogo = await corpo.findByRole('dialog', { name: 'Contato de coordenação' });
+    const contato = within(dialogo);
+    const form = dialogo.querySelector('form');
+    if (!form) throw new Error('Formulário indisponível');
+    fireEvent.change(contato.getByLabelText('Com quem'), { target: { value: '[TESTE] Escola' } });
+    fireEvent.change(contato.getByLabelText('Meio'), { target: { value: 'ligacao' } });
+    const resumo = contato.getByLabelText('Resumo');
+    fireEvent.change(resumo, { target: { value: '[TESTE] Cartões da rotina' } });
+    fireEvent.click(contato.getByRole('button', { name: 'Registrar contato' }));
+    await vi.waitFor(() => expect(envios).toHaveLength(1));
+    expect(envios[0]?.chave).toBeTruthy();
+
+    voltarParaAba();
+    expect(form.isConnected).toBe(false);
+    expect(envios[0]?.sinal?.aborted).toBe(false);
+    novaSessao.resolve(Response.json(envelope(perfil)));
+    await vi.waitFor(() => expect(consultas.get(vinculoCaso)).toBe(1));
+    expect(pacientes()?.hidden).toBe(true);
+    expect(corpo.queryByRole('dialog', { name: 'Contato de coordenação' })).toBeNull();
+    if (cenario === 'envio inconclusivo') {
+      resposta.resolve(
+        Response.json(criarErroPublico('servico_indisponivel', caso.id), { status: 503 }),
+      );
+    } else if (cenario === 'envio confirmado') {
+      resposta.resolve(recibo());
+      await vi.waitFor(() => expect(resumo).toHaveProperty('value', ''));
+      expect(corpo.queryByText('Contato registrado para a equipe.')).toBeNull();
+    }
+    novoVinculo.resolve(
+      cenario === 'vínculo revogado'
+        ? Response.json(criarErroPublico('sem_permissao', caso.id), { status: 403 })
+        : Response.json(envelope({ paciente_id: caso.id })),
+    );
+    await vi.waitFor(() => expect(pacientes()?.hidden).toBe(false));
+    expect(envios).toHaveLength(1);
+
+    if (cenario === 'vínculo revogado') {
+      await vi.waitFor(() => expect(envios[0]?.sinal?.aborted).toBe(true));
+      resposta.resolve(recibo());
+      expect(form.isConnected).toBe(false);
+      expect(corpo.queryByRole('dialog', { name: 'Contato de coordenação' })).toBeNull();
+      expect(elemento('workspace-feedback')?.textContent).toContain('não tem mais acesso');
+      return;
+    }
+    if (cenario === 'envio confirmado') {
+      await corpo.findByText('Contato registrado para a equipe.');
+      expect(form.isConnected).toBe(false);
+      expect(envios).toHaveLength(1);
+      return;
+    }
+    expect(form.isConnected).toBe(true);
+    fireEvent.click(await corpo.findByRole('button', { name: 'Confirmar envio' }));
+    await vi.waitFor(() => expect(envios).toHaveLength(2));
+    expect(envios[1]?.chave).toBe(envios[0]?.chave);
+    expect(envios[1]?.corpo).toBe(envios[0]?.corpo);
+    await corpo.findByText('Contato registrado para a equipe.');
+  },
+  10_000,
+);
 
 it.each([
   ['sessão revogada', () => new Response(null, { status: 401 })],

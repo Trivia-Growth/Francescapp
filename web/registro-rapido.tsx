@@ -1,7 +1,6 @@
 import { DicaContextual } from './componentes/ui/dica-contextual.js';
 import { Mic, PencilLine } from 'lucide-react';
 import { areaContatoCoordenacao } from '../packages/contracts/src/contato-coordenacao.js';
-import type { PortasContato } from './contato-coordenacao.js';
 import { lazy, Suspense, useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { PacienteLista } from '../packages/contracts/src/cadastro.js';
 import {
@@ -27,12 +26,14 @@ const Audio = lazy(async () => ({
   default: (await import('./transcricao-audio.js')).TelaTranscricaoAudio,
 }));
 
-const Contato = lazy(async () => ({
-  default: (await import('./contato-coordenacao.js')).FormularioContato,
-}));
+export type AbrirContatoRapido = (
+  pessoa: PacienteLista,
+  aoCancelar: () => void,
+  aoConcluir: (aviso: string) => void,
+) => void;
 
 type Props = {
-  contato?: PortasContato;
+  abrirContato?: AbrirContatoRapido;
   aoAbrirNoTurno?: () => void;
 
   listarCasos(cursor: string | undefined, sinal: AbortSignal): Promise<PaginaCarteira>;
@@ -66,7 +67,7 @@ function Editor({
   aoFechar,
   abertura,
   aoAbrirNoTurno,
-  contato,
+  abrirContato,
 }: Props & { abertura: AberturaRegistro; aoFechar(aviso?: string): void }) {
   const controle = useRef<AbortController>(null);
   const tentativa = useRef<{ chave: string; entrada: SalvarRegistroDiario } | null>(null);
@@ -134,7 +135,7 @@ function Editor({
   const pessoa = pessoas?.find(({ id }) => id === pacienteId);
   const escolhido = disponibilidade?.modelos.find(({ tipo }) => tipo === modelo);
   const registrandoContato = Boolean(
-    contato && pessoa && escolhido?.area === areaContatoCoordenacao,
+    abrirContato && pessoa && escolhido?.area === areaContatoCoordenacao,
   );
 
   const bloquearContexto =
@@ -324,8 +325,8 @@ function Editor({
 
   return (
     <Dialogo
-      aberto
-      aoFechar={registrandoContato ? () => {} : fechar}
+      aberto={!registrandoContato}
+      aoFechar={fechar}
       aoEsc={(evento) => {
         const alvo = evento.target;
         // Radix recebe Esc em captura, antes de a seleção recolher a lista no gatilho.
@@ -337,13 +338,8 @@ function Editor({
           evento.preventDefault();
         }
       }}
-      comFechar={!registrandoContato}
-      titulo={registrandoContato ? 'Contato de coordenação' : 'Registro rápido'}
-      descricao={
-        registrandoContato
-          ? (pessoa?.nome_preferencia ?? pessoa?.nome ?? '')
-          : 'Registre o atendimento de hoje no Diário do caso.'
-      }
+      titulo="Registro rápido"
+      descricao="Registre o atendimento de hoje no Diário do caso."
       avisoAcoes={semVinculo || registrandoContato ? undefined : motivoBloqueio}
       acoes={
         semVinculo || registrandoContato
@@ -371,16 +367,7 @@ function Editor({
             ]
       }
     >
-      {registrandoContato && pessoa && contato ? (
-        <Suspense fallback={<output>Abrindo registro de contato…</output>}>
-          <Contato
-            pacienteId={pessoa.id}
-            portas={contato}
-            aoCancelar={() => definirModelo('')}
-            aoConcluir={aoFechar}
-          />
-        </Suspense>
-      ) : (
+      {registrandoContato ? null : (
         <Formulario noValidate className="hoje-registro-formulario" aoEnviar={() => void salvar()}>
           {semVinculo ? (
             <AreaTexto id="rapido-rascunho" rotulo="Seu rascunho" readOnly value={texto} />
@@ -451,11 +438,20 @@ function Editor({
                       dica="Use um modelo para preencher a área ou escolha a área abaixo."
                       value={modelo}
                       disabled={Boolean(texto.trim()) || Boolean(transcricao)}
-                      onChange={({ currentTarget }) => definirModelo(currentTarget.value)}
+                      onChange={({ currentTarget }) => {
+                        const tipo = currentTarget.value;
+                        definirModelo(tipo);
+                        if (
+                          disponibilidade.modelos.some(
+                            (item) => item.tipo === tipo && item.area === areaContatoCoordenacao,
+                          )
+                        )
+                          abrirContato?.(pessoa, () => definirModelo(''), aoFechar);
+                      }}
                     >
                       <option value="">Sem modelo</option>
                       {disponibilidade.modelos
-                        .filter(({ area }) => contato || area !== areaContatoCoordenacao)
+                        .filter(({ area }) => abrirContato || area !== areaContatoCoordenacao)
                         .map(({ tipo }) => (
                           <option key={tipo}>{tipo}</option>
                         ))}

@@ -5330,7 +5330,8 @@ function atualizarResumoCarteira(redesenhar = true, renovarApartir?: string): vo
   );
 }
 
-function fecharHome(): void {
+function fecharHome(preservarContato = false): void {
+  if (!preservarContato) fecharContatoRapido();
   cancelarRetornoHome?.();
   cancelarIntencaoCarteira();
   leituraHome?.abort();
@@ -5466,6 +5467,116 @@ async function abrirDarAcessoCm(
       aoFechar: fechar,
     }),
   );
+}
+
+type ContatoRapidoAberto = {
+  pacienteId: string;
+  fechar(): void;
+  concluir(aviso: string): void;
+  aviso?: string;
+  prova: AbortController | undefined;
+};
+
+let contatoRapido: ContatoRapidoAberto | undefined;
+
+function fecharContatoRapido(): void {
+  const aberto = contatoRapido;
+  contatoRapido = undefined;
+  aberto?.prova?.abort();
+  aberto?.fechar();
+}
+
+const abrirContatoRapido: NonNullable<PropsHoje['abrirContato']> = async (
+  pessoa,
+  aoCancelar,
+  aoConcluir,
+) => {
+  const origem = leituraHome;
+  const abertura = revisaoDosDialogos;
+  if (!origem || contatoRapido || !podeAbrirDialogo(abertura)) return;
+  const { DialogoContatoCoordenacao } = await import('./contato-coordenacao.js').catch(() => ({
+    DialogoContatoCoordenacao: undefined,
+  }));
+  if (origem !== leituraHome || contatoRapido || !podeAbrirDialogo(abertura)) return;
+  if (!DialogoContatoCoordenacao) {
+    aoCancelar();
+    aviso('workspace-feedback', 'Não foi possível abrir o contato. Tente novamente.', 'error');
+    return;
+  }
+  // Seu dia é desmontado na espera. O formulário fica preso à sessão e ao vínculo do caso.
+  const destino = document.body.appendChild(document.createElement('div'));
+  const raiz = createRoot(destino);
+  const aberto: ContatoRapidoAberto = {
+    pacienteId: pessoa.id,
+    prova: undefined,
+    fechar: () => {
+      raiz.unmount();
+      destino.remove();
+    },
+    concluir: (mensagem) => {
+      fecharContatoRapido();
+      if (origem === leituraHome) aoConcluir(mensagem);
+      else aviso('workspace-feedback', mensagem, 'success');
+    },
+  };
+  contatoRapido = aberto;
+  raiz.render(
+    createElement(DialogoContatoCoordenacao, {
+      descricao: pessoa.nome_preferencia ?? pessoa.nome,
+      pacienteId: pessoa.id,
+      portas: {
+        api,
+        identidadeAtual: () => (contatoRapido === aberto ? identidadeAtual() : null),
+        acessoPerdido,
+        sugerirResponsavel: () => {
+          const identidade = identidadeAtual();
+          return identidade ? equipePorSessao.nome(identidade.usuario_id) : undefined;
+        },
+        aoConfirmar: (id) => {
+          esquecerGuardado(['diario', id]);
+          esquecerGuardado(['linha-tempo', id]);
+        },
+      },
+      aoCancelar: () => {
+        fecharContatoRapido();
+        if (origem === leituraHome) aoCancelar();
+      },
+      aoConcluir: (mensagem) => {
+        if (contatoRapido !== aberto) return;
+        if (patientsView.hidden || document.hidden) aberto.aviso = mensagem;
+        else aberto.concluir(mensagem);
+      },
+    }),
+  );
+};
+
+async function confirmarRetomadaDoContato(versao: number): Promise<boolean> {
+  const aberto = contatoRapido;
+  if (!aberto) return true;
+  if (lerRota().tipo !== 'home') {
+    fecharContatoRapido();
+    return true;
+  }
+  const prova = new AbortController();
+  aberto.prova = prova;
+  const vigente = () =>
+    contatoRapido === aberto && revisao === versao && !prova.signal.aborted && !document.hidden;
+  try {
+    await api.confirmarVinculoPaciente(aberto.pacienteId, prova.signal);
+    return vigente();
+  } catch (erro) {
+    if (!vigente()) return false;
+    if (semPermissao(erro)) {
+      fecharContatoRapido();
+      aviso('workspace-feedback', 'Você não tem mais acesso ao caso deste contato.', 'error');
+      return true;
+    }
+    if (exigeNovoAcesso(erro)) acessoPerdido(erro);
+    else aguardarRevalidacao('Não foi possível confirmar o acesso ao caso deste contato.', false);
+    return false;
+  } finally {
+    if (aberto.prova === prova) aberto.prova = undefined;
+  }
 }
 
 function painelMeusCasos() {
@@ -6166,17 +6277,7 @@ function mostrarHome(): void {
           confirmarAbertura ? 'abrir-turno-hoje' : destino,
         );
       },
-      contato: {
-        api,
-        identidadeAtual,
-        acessoPerdido: homeEditorial.acessoPerdido,
-        sugerirResponsavel: () =>
-          identidade ? equipePorSessao.nome(identidade.usuario_id) : undefined,
-        aoConfirmar: (id) => {
-          esquecerGuardado(['diario', id]);
-          esquecerGuardado(['linha-tempo', id]);
-        },
-      },
+      abrirContato: abrirContatoRapido,
       aoRegistrar: (id) => {
         esquecerGuardado(['diario', id]);
         esquecerGuardado(['linha-tempo', id]);
@@ -7758,7 +7859,7 @@ async function revalidarAcesso(): Promise<void> {
   verificandoSessao = true;
   recortesCarteiraConfirmados = new Set();
   telaListaCompartilhada = null;
-  fecharHome();
+  fecharHome(true);
   interromperLeiturasCarteira();
   const identidade = api.identidadeAtual();
   if (identidade && modConsultas)
@@ -7776,7 +7877,10 @@ async function revalidarAcesso(): Promise<void> {
       const { tipo } = lerRota();
       const emCarteira =
         tipo === 'carteira' || (tipo === 'home' && sessao.usuario.perfil === 'familia');
-      if (!exigeNovoAcesso(erro) && (ficha || (emCarteira && resultadoIncerto(erro)))) {
+      if (
+        !exigeNovoAcesso(erro) &&
+        (ficha || contatoRapido || (emCarteira && resultadoIncerto(erro)))
+      ) {
         aguardarRevalidacao('Não foi possível confirmar a sessão.', false);
         return;
       }
@@ -7791,6 +7895,7 @@ async function revalidarAcesso(): Promise<void> {
     versao = revisao;
     if (controleFinanceiro && !(await confirmarRetomadaFinanceira(versao, controleFinanceiro)))
       return;
+    if (contatoRapido && !(await confirmarRetomadaDoContato(versao))) return;
     const fichaRevalidada = ficha;
     const pacienteRevalidado = fichaPaciente;
     let secaoNegada = false;
@@ -7915,6 +8020,7 @@ async function revalidarAcesso(): Promise<void> {
       if (ficha && ficha === fichaRevalidada && !secaoNegada) {
         ficha.remontarSecao();
       }
+      if (contatoRapido?.aviso) contatoRapido.concluir(contatoRapido.aviso);
       encerrarEsperaDeAcesso('retomada');
       if (focoAposLoginOculto) {
         focoAposLoginOculto = false;
@@ -8194,9 +8300,10 @@ document.addEventListener('visibilitychange', () => {
     acoesRevalidacao.hidden = true;
     if (document.hidden) {
       retomadaFinanceiraEmVoo?.abort();
+      contatoRapido?.prova?.abort();
       fecharAgendaOperacao();
       fecharAgenda();
-      fecharHome();
+      fecharHome(true);
       fecharCarteiraEditorial();
       fecharSondagensCadastro();
       interromperLeiturasCarteira();

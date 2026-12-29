@@ -50,9 +50,12 @@ function agoraLocal() {
   return new Date(agora.getTime() - agora.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 }
 
-export function DialogoContatoCoordenacao(props: ComponentProps<typeof FormularioContato>) {
-  // O fechamento visual do Radix retira o hospedeiro do documento. A tentativa
-  // pertence ao Diário e continua viva até fechar o contato ou sair desta ficha.
+export function DialogoContatoCoordenacao({
+  descricao,
+  ...props
+}: ComponentProps<typeof FormularioContato> & { descricao?: string }) {
+  // O Radix retira o hospedeiro do documento enquanto a saída do contexto de acesso
+  // desmonta também o formulário e cancela suas operações.
   const [hospedeiro] = useState(() => document.createElement('div'));
   const anexar = useCallback(
     (alvo: HTMLDivElement | null) => {
@@ -63,7 +66,13 @@ export function DialogoContatoCoordenacao(props: ComponentProps<typeof Formulari
   );
   return (
     <>
-      <Dialogo aberto titulo="Contato de coordenação" aoFechar={() => {}} comFechar={false}>
+      <Dialogo
+        aberto
+        titulo="Contato de coordenação"
+        {...(descricao ? { descricao } : {})}
+        aoFechar={() => {}}
+        comFechar={false}
+      >
         <div ref={anexar} />
       </Dialogo>
       {createPortal(<FormularioContato {...props} />, hospedeiro)}
