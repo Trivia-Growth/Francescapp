@@ -31,3 +31,20 @@ A interface SHALL usar seleção sálvia de contraste legível, texto e foco vis
 - **WHEN** a pessoa alterna entre ficha, navegação global, pessoas, acessos e padrões
 - **THEN** a navegação da ficha tem nome próprio e a tabela de pessoas reserva espaço para foto, perfil, conta e acesso
 - **AND** controles administrativos indisponíveis ao perfil não são oferecidos como se estivessem liberados
+
+### Requirement: Contas e vínculos na administração
+
+O serviço SHALL oferecer somente à administração autorizada a contagem opcional de casos distintos com vínculo não revogado, sem revelar quais são os pacientes no agregado.
+
+#### Scenario: Consulta de contas
+
+- **WHEN** a Administradora solicita a página com totais
+- **THEN** a lista distingue zero confirmado, total conhecido, perfil não aplicável e ausência do dado
+- **AND** o filtro e o atalho de vincular caso dependem de uma conta ativa de perfil elegível e total zero confirmado
+- **AND** o assistente revalida o titular sem criar nem conceder automaticamente
+
+#### Scenario: Recusa e compatibilidade
+
+- **WHEN** a solicitação vem de perfil financeiro ou de uma sessão sem alçada
+- **THEN** o servidor recusa sem dados
+- **AND** a consulta de consumidores antigos preserva o formato sem a nova propriedade

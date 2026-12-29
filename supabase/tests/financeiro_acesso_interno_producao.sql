@@ -295,6 +295,13 @@ begin
  if sessao#>>'{usuario,perfil}' is distinct from 'profissional' then raise exception 'A_SESSAO_PROFISSIONAL %',sessao; end if;
  sessao:=pg_temp.fai_criar_interno(a,sa,'familia','familia.interna@example.test',opg,g,sg);
  if sessao#>>'{usuario,perfil}' is distinct from 'familia' then raise exception 'A_SESSAO_FAMILIA %',sessao; end if;
+ -- Compatibilidade, recusa por perfil e ausência de identificadores clínicos.
+ r:=pg_temp.fai_ok(pg_temp.fai_rpc(a,sa,'acesso_gerenciado_privado','api.listar_acessos_gerenciados','{}'::jsonb),'LISTA_ANTIGA');
+ if exists(select from jsonb_array_elements(r#>'{dados,itens}') x where x ? 'casos_vigentes') then
+   raise exception 'LISTA_ANTIGA_ALTERADA';
+ end if;
+ r:=pg_temp.fai_rpc(f,sf,'acesso_gerenciado_privado','api.listar_acessos_gerenciados','{"incluir_casos_vigentes":true}'::jsonb);
+ perform pg_temp.fai_negado(r,'FINANCEIRO_CONTAGEM');
  -- A própria conta Financeiro não administra Acessos: nem lista, nem reserva válida.
  r:=pg_temp.fai_rpc(f,sf,'acesso_gerenciado_privado','api.listar_acessos_gerenciados','{}'::jsonb);
  perform pg_temp.fai_negado(r,'A_FINANCEIRO_LISTA_ACESSOS');
@@ -376,6 +383,19 @@ begin
  -- Financeiro), ambos vinculados a P1: a negativa abaixo isola o perfil, não o método.
  insert into cadastro.acesso_paciente(id,paciente_id,usuario_id,concedido_por_usuario_id,motivo_concessao_cifrado)
   values('65000000-0000-4000-8000-0000000000b1',p1,p,'61000000-0000-4000-8000-00000000000a',pg_temp.fai_env());
+ -- Duas concessões, uma revogada. Família sem vínculo e Financeiro com vínculo forçado.
+ insert into cadastro.acesso_paciente(id,paciente_id,usuario_id,concedido_por_usuario_id,motivo_concessao_cifrado)
+ values(gen_random_uuid(),p2,p,'61000000-0000-4000-8000-00000000000a',pg_temp.fai_env());
+ update cadastro.acesso_paciente set revogada_em=clock_timestamp(),
+  revogado_por_usuario_id='61000000-0000-4000-8000-00000000000a', motivo_revogacao_cifrado=pg_temp.fai_env()
+  where paciente_id=p2 and usuario_id=p;
+ r:=pg_temp.fai_ok(pg_temp.fai_rpc('61000000-0000-4000-8000-00000000000a','62000000-0000-4000-8000-00000000000a',
+  'acesso_gerenciado_privado','api.listar_acessos_gerenciados','{"incluir_casos_vigentes":true}'::jsonb),'CONTAGEM');
+ if not exists(select from jsonb_array_elements(r#>'{dados,itens}') x where x->>'usuario_id'=p::text and x->'casos_vigentes'='1'::jsonb)
+  or not exists(select from jsonb_array_elements(r#>'{dados,itens}') x where x->>'funcao'='familia' and x->'casos_vigentes'='0'::jsonb)
+  or exists(select from jsonb_array_elements(r#>'{dados,itens}') x where x->>'usuario_id'=f::text and x ? 'casos_vigentes')
+  or position(p1::text in r::text)>0 or position(p2::text in r::text)>0 then raise exception 'CONTAGEM_INCORRETA'; end if;
+ raise notice 'CONTAGEM_VIGENTE_OK';
  r:=pg_temp.fai_clinicas(q,sq,p1);
  for k in select jsonb_object_keys(r) loop
   if r#>>array[k,'ok'] is distinct from 'true' then raise exception 'B_CONTRAPROVA_%: %',upper(k),r->k; end if;

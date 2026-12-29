@@ -23,3 +23,7 @@ A visão reconhece seções legadas, distingue foco e origem, antecipa tarefas a
 ## Etapa 5 · 29/12
 
 Portal, Diário e aviso integrados. A família escolhe entre contar o dia e pedir retorno. A equipe encontra a versão por identificador validado e só nas linhas autorizadas. Um rascunho de evolução sobrevive à resposta. Passaram 30 testes focais do Diário e Portal e os testes de avisos, incluindo identificador inválido. Não foi enviada mensagem a terceiros. Aguardando integração da entrevista e revisão da configuração.
+
+## Etapa 8 · 29/12
+
+Revisão independente da RPC e da tabela sobre 6e729a13. A nova política limita a leitura ao papel interno e aos vínculos não revogados. O ensaio com o esquema de referência passou pelos 149 arquivos, incluindo CONTAGEM_VIGENTE_OK, negativa financeira e consulta antiga. Verificar banco passou com duas suítes verdes e a falha esperada da cadeia histórica sem superusuário. A revisão encontrou a conversão de 422 para 503 no serviço novo contra um banco anterior. O tratamento específico e sua prova passaram no lote de 67 testes. O navegador recuperou a listagem sem inventar totais quando consultou a versão anterior. Próxima etapa é conferir o candidato de serviço isolado sobre v65 e ensaiar a recuperação antes de expor os totais.

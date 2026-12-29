@@ -423,3 +423,56 @@ it('reativar: devolve a conta sem revogação e a lista só consulta revogaçõe
   await operarAcessosNativo(pedido(), { operacao: 'listar' }, portas);
   expect(funcoes).toEqual(['acesso_gerenciado_privado']);
 });
+
+it('lista a contagem em lote só com opt-in, inclusive quando o total é zero', async () => {
+  registro = { ...registro, estado: 'ativo' };
+  portas.executar = vi.fn<PortasAcessos['executar']>(async ({ entrada }) => ({
+    ok: true,
+    repeticao: false,
+    dados: { itens: [{ ...registro, casos_vigentes: 0 }], proximo_cursor: null },
+    request_id: entrada.request_id,
+  }));
+  const legada = await operarAcessosNativo(pedido(), { operacao: 'listar' }, portas);
+  expect((await legada.json()).dados.itens[0]).not.toHaveProperty('casos_vigentes');
+  const lista = await operarAcessosNativo(
+    pedido(),
+    { operacao: 'listar', incluir_casos_vigentes: true },
+    portas,
+  );
+  expect((await lista.json()).dados.itens[0].casos_vigentes).toBe(0);
+  expect(portas.executar).toHaveBeenCalledTimes(2);
+  expect(vi.mocked(portas.executar).mock.calls[1]?.[0].entrada.incluir_casos_vigentes).toBe(true);
+});
+
+it('recusa contagem enviada para conta ainda reservada', async () => {
+  portas.executar = vi.fn<PortasAcessos['executar']>(async ({ entrada }) => ({
+    ok: true,
+    repeticao: false,
+    request_id: entrada.request_id,
+    dados: { itens: [{ ...registro, casos_vigentes: 3 }], proximo_cursor: null },
+  }));
+  const resposta = await operarAcessosNativo(
+    pedido(),
+    { operacao: 'listar', incluir_casos_vigentes: true },
+    portas,
+  );
+  expect(resposta.status).toBe(503);
+});
+
+it('preserva a recusa do opt-in pelo banco anterior sem confundir bloqueio de acesso', async () => {
+  for (const codigo of ['entrada_invalida', 'sem_permissao'] as const) {
+    portas.executar = vi.fn<PortasAcessos['executar']>(async ({ entrada }) => ({
+      ok: false,
+      erro: { codigo },
+      request_id: entrada.request_id,
+    }));
+    const resp = await operarAcessosNativo(
+      pedido(),
+      { operacao: 'listar', incluir_casos_vigentes: true },
+      portas,
+    );
+    expect(resp.status).toBe(codigo === 'entrada_invalida' ? 422 : 403);
+    expect((await resp.json()).erro.codigo).toBe(codigo);
+    expect(portas.executar).toHaveBeenCalledTimes(1);
+  }
+});

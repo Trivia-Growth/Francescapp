@@ -47,7 +47,12 @@ export function criarRotaAcessos(
     if (url.hash) return erro('entrada_invalida', 422);
     if (request.method === 'GET' && url.pathname === '/api/acessos') {
       if (
-        Array.from(url.searchParams.keys()).some((k) => k !== 'cursor_id') ||
+        Array.from(url.searchParams.keys()).some(
+          (k) => k !== 'cursor_id' && k !== 'incluir_casos_vigentes',
+        ) ||
+        url.searchParams.getAll('incluir_casos_vigentes').length > 1 ||
+        (url.searchParams.has('incluir_casos_vigentes') &&
+          url.searchParams.get('incluir_casos_vigentes') !== 'true') ||
         url.searchParams.getAll('cursor_id').length > 1
       )
         return erro('entrada_invalida', 422);
@@ -56,7 +61,13 @@ export function criarRotaAcessos(
         return erro('entrada_invalida', 422);
       return comporAcessosNativo(
         request,
-        { operacao: 'listar', ...(cursor ? { cursor_id: cursor.toLowerCase() } : {}) },
+        {
+          operacao: 'listar',
+          ...(cursor ? { cursor_id: cursor.toLowerCase() } : {}),
+          ...(url.searchParams.has('incluir_casos_vigentes')
+            ? { incluir_casos_vigentes: true as const }
+            : {}),
+        },
         ambiente,
         dependencias,
       );

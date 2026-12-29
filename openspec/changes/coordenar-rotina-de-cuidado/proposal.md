@@ -13,4 +13,8 @@ A Case Manager precisa identificar quem aguarda retorno e entender o próximo pa
 
 ## Impact
 
-Delta de interface-e-navegacao na Fase Inicial. Complementa VIS-019, VIS-020, VIS-025 e VIS-029 a VIS-033 do redesign. A orientação do solicitante em 29/12 substitui o uso obrigatório da lateral oliva escura e seleção dourada nas telas internas. FR-005, FR-006, FR-027, FR-028 e FR-072 conservam fontes e alçadas. Sem ampliar audiência, implementar prognóstico ou mudar políticas do banco.
+Delta de interface-e-navegacao na Fase Inicial. Complementa VIS-019, VIS-020, VIS-025 e VIS-029 a VIS-033 do redesign. A orientação do solicitante em 29/12 substitui o uso obrigatório da lateral oliva escura e seleção dourada nas telas internas. FR-005, FR-006, FR-027, FR-028 e FR-072 conservam fontes e alçadas. Sem ampliar audiência, implementar prognóstico. A contagem administrativa tem recorte próprio de autorização abaixo.
+
+### Vínculos administrativos
+
+A Administradora precisa distinguir quem tem conta ativa de quem já foi vinculado a um caso. A listagem gerenciada pode trazer um agregado por pessoa, sem enumerar pacientes nem consultar cada ficha. A entrega inclui um opt-in no contrato, na Edge e no banco, com revisão e recuperação próprias.
