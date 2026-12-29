@@ -26,6 +26,6 @@
 - [x] 24. Levar à montagem do plano pelo panorama e comparar medidas sem confundi-las com avaliações.
 - [x] 25. Consultar autonomia salva por atividade e chegar ao plano com permissão.
 - [x] 26. Organizar as revisões por área declarada e orientar a criação de metas terapêuticas ou funcionais no plano único.
-- [ ] 27. Documentar as provas de idade, fonte, rascunho e histórico e seus limites.
+- [x] 27. Documentar as provas de idade, fonte, rascunho e histórico e seus limites.
 - [ ] 28. Mostrar a agenda das revisões na síntese interna sem exportar texto clínico adicional.
 - [ ] 29. Conferir os limites de acesso, arquivos, emissão e compartilhamento, revisar e ensaiar o lote em duas larguras.

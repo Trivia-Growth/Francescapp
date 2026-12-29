@@ -127,3 +127,7 @@ A consulta preserva respostas com observação isolada, mostra ausência de aval
 ## Etapa 26 · 29/12
 
 O filtro usa a área declarada, mostra o responsável da meta e foca o objetivo selecionado. Os dois atalhos preenchem o campo editável. Sem mudança de contrato ou de aprovações. Revisão independente, 25 testes focais e ensaio da montagem com dados da versão anterior em 390 e 1366 px. Repetir o filtro sobre a carteira complementada no fechamento.
+
+## Etapa 27 · 29/12
+
+Em Chromium com dependências locais em memória, a função usada pelo serviço determinou as três faixas a partir de nascimentos fictícios, a consulta abriu uma versão anterior e a retomada do relato preservou o texto após recarregar. Infantil e adulto também observados no site. O teste isolado de PostgreSQL testar-cadastro-relato-portal-producao-local.sh positivo recuperou o envelope pela mesma conta em outra sessão, recusou a anterior e uma atualização defasada, sem exercer decifração pelo navegador. A Anamnese ainda em edição é temporária. Não confundir com o rascunho do Portal. Capturas ficam no material privado de ensaio.
