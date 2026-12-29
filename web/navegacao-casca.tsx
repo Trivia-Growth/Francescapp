@@ -138,6 +138,7 @@ export type EstadoNavegacao = {
   rota?: string;
   revisaoAcesso?: number;
   contaAnotacoes?: string;
+  sessaoAnotacoes?: string;
   fotoConta?: { identidade: string; servico: ServicoFotoConta };
   areaAdministrativa?: string;
   entradaAdministracao?: string;
@@ -786,6 +787,8 @@ export function NavegacaoCasca({
     aoSair,
     // Só fecha o editor ao trocar de caso ou aba. O armazenamento recebe somente o rótulo.
     JSON.stringify([estado.caso?.id, estado.rota]),
+    estado.visivel ? estado.sessaoAnotacoes : undefined,
+    estado.perfil === 'Administrador',
   );
 
   if (!estado.visivel) return null;

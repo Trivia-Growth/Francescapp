@@ -20,6 +20,7 @@ import {
   caminhoPreAnamnesePublica,
 } from '../../../packages/contracts/src/pre-anamnese.ts';
 import { caminhoContatoCoordenacao } from '../../../packages/contracts/src/contato-coordenacao.ts';
+import { caminhoAnotacoes } from '../../../packages/contracts/src/anotacoes-ajustes.ts';
 import { caminhoComplexidadeCaso } from '../../../packages/contracts/src/complexidade-caso.ts';
 import {
   caminhoMinhasTarefas,
@@ -80,6 +81,7 @@ import { prefixoDaAssinatura } from '../../../supabase/functions/_shared/edge/as
 // E12: domínios novos sem uma função legada para reversão por caminho.
 export const dominiosExclusivosDaApi: readonly string[] = [
   'agenda',
+  'anotacoes-ajustes',
   'avisos-aparelho',
   'avisos-familia',
   'busca',
@@ -870,6 +872,7 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
   },
   // ── Jornadas — J4a (Meus casos) ───────────────────────────────────────────────────────────
   { padrao: caminhoContatoCoordenacao, funcao: 'contatos-coordenacao', destino: 'api' },
+  { padrao: caminhoAnotacoes, funcao: 'anotacoes-ajustes', destino: 'api' },
   { padrao: caminhoComplexidadeCaso, funcao: 'complexidade-caso', destino: 'api' },
   { padrao: caminhoMeusCasos, funcao: 'meus-casos', destino: 'api' },
   { padrao: caminhoMinhasTarefas, funcao: 'meus-casos', destino: 'api' },

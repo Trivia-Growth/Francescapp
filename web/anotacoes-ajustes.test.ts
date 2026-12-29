@@ -118,3 +118,19 @@ it('distingue áreas de Administração e usa rótulo genérico para chaves desc
     'Administração',
   );
 });
+
+it('separa a fila compartilhada das notas privadas, preserva o identificador e confirma só a nota enviada', () => {
+  const caderno = abrirAnotacoes(localStorage, 'conta-teste');
+  const agora = Date.parse('2026-12-29T12:00:00-03:00');
+  const id = crypto.randomUUID();
+  caderno.salvar('Agenda', 'Nota privada de outro período.', agora);
+  caderno.salvar('Casos', ' Ajustar a largura. ', agora, id);
+  const fila = [{ id, tela: 'Casos', texto: 'Ajustar a largura.' }];
+  expect(caderno.pendentes()).toEqual(fila);
+  expect(abrirAnotacoes(localStorage, 'conta-teste').pendentes()).toEqual(fila);
+  expect(abrirAnotacoes(localStorage, 'outra').pendentes()).toEqual([]);
+  caderno.confirmar(id);
+  expect(caderno.pendentes()).toEqual([]);
+  expect(caderno.lerNotas()).toHaveLength(2);
+  expect(textoDasAnotacoes(caderno.lerNotas())).not.toContain(id);
+});

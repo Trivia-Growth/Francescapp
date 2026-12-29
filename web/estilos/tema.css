@@ -12,6 +12,7 @@
 @import "../public/convite-familiar/fundamentos.css" layer(legado);
 @import "../styles.css" layer(legado);
 @import "./casca.css" layer(components);
+@import "./anotar-apresentacao.css";
 @import "./acesso.css" layer(components);
 @import "./abertura.css" layer(components);
 @import "./espera-com-forma.css" layer(components);
