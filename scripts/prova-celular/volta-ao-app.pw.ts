@@ -620,6 +620,10 @@ for (const [cenario, modo] of [
     await page.goto('/web/index.html#carteira');
     await expect(nomeNaTela(page, NOME_A)).toBeVisible({ timeout: 15_000 });
 
+    // O tour inicial é importado sob demanda e também atende o perfil familiar.
+    // Aguarde essa consulta antes de medir os pedidos da retomada.
+    await expect.poll(() => api.pedidos).toContain('/api/tour');
+
     if (cenario === 'antiga') {
       // A página envelhece antes da ocultação. Voltar logo depois não renova a
       // idade da leitura, mesmo com os timers congelados.

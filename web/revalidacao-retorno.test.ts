@@ -87,9 +87,15 @@ function mudarVisibilidade(oculta: boolean): void {
   document.dispatchEvent(new Event('visibilitychange'));
 }
 
-function voltarParaAba(): void {
+function voltarParaAba(pausaMs = 0): void {
   mudarVisibilidade(true);
-  mudarVisibilidade(false);
+  const agora = Date.now;
+  const relogio = vi.spyOn(Date, 'now').mockImplementation(() => agora() + pausaMs);
+  try {
+    mudarVisibilidade(false);
+  } finally {
+    relogio.mockRestore();
+  }
 }
 
 async function abrirCarteira(): Promise<void> {
@@ -97,7 +103,7 @@ async function abrirCarteira(): Promise<void> {
   await vi.waitFor(() => expect(pacientes()?.textContent).toContain(caso.nome));
 }
 
-it('mantém a tela ao focar e navega no histórico sem consultar a sessão', async () => {
+it('mantém a tela quando só a janela recebe foco', async () => {
   const consultas = preparar();
   await abrirCarteira();
   const linha = pacientes()?.querySelector(`[data-paciente-id="${caso.id}"]`);
@@ -108,20 +114,73 @@ it('mantém a tela ao focar e navega no histórico sem consultar a sessão', asy
   expect(pacientes()?.querySelector(`[data-paciente-id="${caso.id}"]`)).toBe(linha);
   expect(document.documentElement.hasAttribute('data-retomada')).toBe(false);
   expect(consultas.get('/api/sessao')).toBe(1);
-
-  const home = document.querySelector<HTMLAnchorElement>('#patients-sidebar a[href="#home"]');
-  expect(home).toBeTruthy();
-  home?.click();
-  await vi.waitFor(() => expect(elemento('home-view')?.hidden).toBe(false));
-  window.history.back();
-  await vi.waitFor(() => expect(elemento('lista-view')?.hidden).toBe(false));
-  expect(window.location.hash).toBe('#carteira');
-  window.history.forward();
-  await vi.waitFor(() => expect(elemento('home-view')?.hidden).toBe(false));
-  expect(consultas.get('/api/sessao')).toBe(1);
 }, 10_000);
 
-it('só reexibe a ficha depois de confirmar sessão e vínculo, mantendo a rota e a navegação bloqueada', async () => {
+it.each(['botão da ficha', 'histórico do navegador'] as const)(
+  'volta da ficha a Casos pelo %s sem revalidar a sessão',
+  async (origem) => {
+    const consultas = preparar();
+    await abrirCarteira();
+    const barra = elemento('casca-barra');
+    const linha = () =>
+      pacientes()?.querySelector<HTMLButtonElement>(`button[data-paciente-id="${caso.id}"]`);
+    expect(linha()).toBeTruthy();
+    linha()?.focus();
+    linha()?.click();
+    await vi.waitFor(() => expect(elemento('ficha-view')?.hidden).toBe(false));
+    const rotaFicha = window.location.hash;
+    expect(rotaFicha).toContain(`#paciente/${caso.id}/`);
+
+    if (origem === 'botão da ficha') elemento('ficha-voltar')?.click();
+    else window.history.back();
+    await vi.waitFor(() => expect(elemento('lista-view')?.hidden).toBe(false));
+    await vi.waitFor(() => expect(linha()).toBeTruthy());
+    expect(document.activeElement).toBe(linha());
+    expect(window.location.hash).toBe('#carteira');
+    expect(elemento('casca-barra')).toBe(barra);
+    expect(document.documentElement.dataset.abertura).toBeUndefined();
+    expect(document.documentElement.dataset.retomada).toBeUndefined();
+    expect(login()?.hidden).toBe(true);
+    expect(pacientes()?.hidden).toBe(false);
+    expect(consultas.get('/api/sessao')).toBe(1);
+
+    if (origem === 'histórico do navegador') {
+      window.history.forward();
+      await vi.waitFor(() => expect(elemento('ficha-view')?.hidden).toBe(false));
+      expect(window.location.hash).toBe(rotaFicha);
+      expect(consultas.get('/api/sessao')).toBe(1);
+    }
+  },
+  10_000,
+);
+
+it('inicia um documento novo na rota Casos e espera uma sessão e um recorte válidos', async () => {
+  const novaSessao = Promise.withResolvers<Response>();
+  const novoRecorte = Promise.withResolvers<Response>();
+  const consultas = preparar((caminho) => {
+    if (caminho === '/api/sessao') return novaSessao.promise;
+    if (caminho === '/api/pacientes') return novoRecorte.promise;
+  });
+  await montarCascaParaTeste('#carteira');
+  await vi.waitFor(() => expect(consultas.get('/api/sessao')).toBe(1));
+  expect(window.location.hash).toBe('#carteira');
+  expect(document.documentElement.dataset.abertura).toMatch(/^sessao/);
+  expect(document.documentElement.dataset.retomada).toBeUndefined();
+  expect(login()?.hidden).toBe(true);
+  expect(pacientes()?.hidden).toBe(true);
+  expect(pacientes()?.textContent).not.toContain(caso.nome);
+
+  novaSessao.resolve(Response.json(envelope(sessao)));
+  await vi.waitFor(() => expect(consultas.get('/api/pacientes')).toBe(1));
+  expect(pacientes()?.textContent).not.toContain(caso.nome);
+  novoRecorte.resolve(Response.json(envelope(carteira)));
+  await vi.waitFor(() => expect(pacientes()?.textContent).toContain(caso.nome));
+  expect(pacientes()?.hidden).toBe(false);
+  expect(window.location.hash).toBe('#carteira');
+  expect(document.documentElement.dataset.abertura).toBeUndefined();
+});
+
+it('após 31 s, reexibe a ficha e restaura o foco somente com sessão e vínculo confirmados', async () => {
   const respostaSessao = Promise.withResolvers<Response>();
   const respostaVinculo = Promise.withResolvers<Response>();
   let retomando = false;
@@ -139,9 +198,12 @@ it('só reexibe a ficha depois de confirmar sessão e vínculo, mantendo a rota 
   await vi.waitFor(() => expect(elemento('ficha-view')?.hidden).toBe(false));
   const rota = window.location.hash;
   const vinculosAntes = consultas.get(vinculoCaso) ?? 0;
+  const voltarDaFicha = elemento('ficha-voltar');
+  voltarDaFicha?.focus();
+  expect(document.activeElement).toBe(voltarDaFicha);
 
   retomando = true;
-  voltarParaAba();
+  voltarParaAba(31_000);
   await vi.waitFor(() => expect(consultas.get('/api/sessao')).toBe(2));
   expect(document.documentElement.dataset.abertura).toBeUndefined();
   expect(document.documentElement.hasAttribute('data-retomada')).toBe(true);
@@ -160,6 +222,7 @@ it('só reexibe a ficha depois de confirmar sessão e vínculo, mantendo a rota 
   expect(elemento('revalidacao-status')?.hidden).toBe(true);
   expect(navegacao()).not.toBeNull();
   expect(window.location.hash).toBe(rota);
+  expect(document.activeElement).toBe(voltarDaFicha);
 
   const revogar = Promise.withResolvers<Response>();
   // Uma nova espera de sessão dá tempo de trocar apenas a resposta de vínculo.
