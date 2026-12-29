@@ -147,3 +147,7 @@ Conferidas as 12 metas internas nas três fichas fictícias. A v2 registra taref
 ### Conferência de tipos da etapa 30
 
 O verificador identificou que o componente compartilhado de leitura da entrevista exigia uma lista mutável, embora apenas a percorra. Aceita agora a lista somente leitura do histórico sem converter nem copiar respostas. Repetir o controle de tipos e conferir o pacote final em relação à prévia.
+
+## Etapa 31 · 29/12
+
+Seleção explícita no catálogo preserva a área e mantém objetivos sem classificação visíveis. Vitest 28/28 nos dois arquivos. Dois objetivos internos fictícios foram revistos como exemplos PTI e PFI, versão 3, sem criar aprovações. Próximo passo é conferir os relatórios separados e a navegação.

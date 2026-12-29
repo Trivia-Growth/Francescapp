@@ -30,3 +30,8 @@
 - [x] 28. Mostrar a agenda das revisões na síntese interna sem exportar texto clínico adicional.
 - [x] 29. Conferir os limites de acesso, arquivos, emissão e compartilhamento, revisar e ensaiar o lote em duas larguras.
 - [x] 30. Tornar o histórico legível na entrevista e nas metas, com autoria disponível, data local, alterações e acesso aos registros completos.
+- [x] 31. Oferecer PTI e PFI com classificação explícita, consulta por plano e tratamento dos objetivos ainda sem classificação.
+- [ ] 32. Preparar duas sínteses internas distintas, com intervenção, frequência, responsável, resultado, revisão e situação da aprovação de cada versão.
+- [ ] 33. Conferir a emissão do caso e o ciclo real de arquivo interno com recusa à família.
+- [ ] 34. Verificar a disponibilidade do Círculo familiar e da conexão institucional de Agenda sem alterar o acesso amplo da Administração.
+- [ ] 35. Integrar, revisar e ensaiar o lote nas duas larguras, atualizando o material da apresentação.

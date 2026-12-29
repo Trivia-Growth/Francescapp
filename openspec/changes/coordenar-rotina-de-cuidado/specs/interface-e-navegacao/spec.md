@@ -149,3 +149,19 @@ A aplicação SHALL distinguir ausência de avaliação, respostas explícitas e
 - **WHEN** a equipe autorizada consulta o histórico do objetivo ou da entrevista
 - **THEN** identifica cada versão, data e autoria disponíveis e pode ler os dados da época sem gravar
 - **AND** as diferenças entre objetivos só são indicadas quando as duas versões consecutivas estão presentes
+
+### Requirement: Organizar e consultar os planos individuais
+
+O sistema SHALL separar o Plano Terapêutico Individualizado do Plano Funcional Individualizado para consulta e emissão interna pela coordenação, preservando a área, o histórico e as aprovações de cada objetivo.
+
+#### Scenario: Selecionar uma perspectiva do cuidado
+
+- **WHEN** a equipe abre o plano e escolhe PTI ou PFI
+- **THEN** aparecem os objetivos explicitamente classificados nessa perspectiva com o responsável e revisão disponíveis
+- **AND** a equipe pode localizar metas ainda sem classificação e revisar a informação sem atribuir plano automaticamente nem trocar a área livre
+
+#### Scenario: Preparar cada documento interno
+
+- **WHEN** a coordenação solicita a síntese de PTI ou PFI na Visão do caso
+- **THEN** a prévia com a marca distingue escopo, versão das metas e existência de aprovação individual, informa lacunas e inclui somente dados pertinentes ao plano escolhido
+- **AND** se a fonte mudar antes da impressão a síntese anterior não é impressa e não há publicação familiar

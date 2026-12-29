@@ -1,4 +1,12 @@
 import { PanoramaPlano, campoInformado, indicadorDoPlano } from './panorama-plano.js';
+import {
+  areasPorPlano,
+  campoDePlano,
+  planoIndividual,
+  PlanosIndividuais,
+  type VisaoPlano,
+} from './planos-individuais.js';
+import { definirValorNativo } from './componentes/ui/valor-nativo.js';
 import './roteiro-plano.css';
 import { rotuloExibicao } from './rotulo-exibicao.js';
 /* Plano de cuidado no painel React da ficha, com objetivos, campos extras (ESP-06),
@@ -249,6 +257,34 @@ function reconstruirCamposExtras(
   return resultado;
 }
 
+function ListaAdicional({
+  campo,
+  valorInicial,
+  opcaoAntiga,
+  onDirty,
+}: Pick<CampoExtraRenderizavel, 'campo' | 'valorInicial' | 'opcaoAntiga'> & {
+  onDirty: () => void;
+}) {
+  return (
+    <SelecaoObjetivo
+      rotulo={rotuloExibicao(campo.nome)}
+      name={`extra-${campo.campo_id}`}
+      defaultValue={valorInicial}
+      onChange={onDirty}
+    >
+      <option value="">Não preenchido</option>
+      {(campo.opcoes ?? []).map((valor) => (
+        <option key={valor} value={valor}>
+          {valor}
+        </option>
+      ))}
+      {opcaoAntiga ? (
+        <option value={opcaoAntiga}>{`${opcaoAntiga} (opção indisponível)`}</option>
+      ) : null}
+    </SelecaoObjetivo>
+  );
+}
+
 function CamposExtras({
   bloqueios,
   ativos,
@@ -273,23 +309,13 @@ function CamposExtras({
       ))}
       {ativos.map(({ campo, valorInicial, comoTexto, opcaoAntiga }) =>
         campo.tipo === 'lista' ? (
-          <SelecaoObjetivo
+          <ListaAdicional
             key={campo.campo_id}
-            rotulo={rotuloExibicao(campo.nome)}
-            name={`extra-${campo.campo_id}`}
-            defaultValue={valorInicial}
-            onChange={onDirty}
-          >
-            <option value="">Não preenchido</option>
-            {(campo.opcoes ?? []).map((valor) => (
-              <option key={valor} value={valor}>
-                {valor}
-              </option>
-            ))}
-            {opcaoAntiga ? (
-              <option value={opcaoAntiga}>{`${opcaoAntiga} (opção indisponível)`}</option>
-            ) : null}
-          </SelecaoObjetivo>
+            campo={campo}
+            valorInicial={valorInicial}
+            opcaoAntiga={opcaoAntiga}
+            onDirty={onDirty}
+          />
         ) : campo.tipo === 'data' && !comoTexto ? (
           <CampoData
             key={campo.campo_id}
@@ -643,6 +669,9 @@ function FormularioObjetivo({
     [atual, catalogo],
   );
   const valoresAnteriores = atual?.objetivo.camposExtras ?? {};
+  const campoPlano = campoDePlano(catalogo);
+  const selecaoPlano = ativos.find(({ campo }) => campo === campoPlano);
+  const demaisCampos = ativos.filter((item) => item !== selecaoPlano);
 
   const [fase, definirFase] = useState<FaseFormulario>('editando');
   const [aviso, definirAviso] = useState('');
@@ -832,11 +861,16 @@ function FormularioObjetivo({
             classeEnvelope="mb-0"
             defaultValue={atual?.objetivo.area ?? sugestao?.area}
             onInput={onDirty}
-            dica="Digite uma área ou use um atalho para preencher este campo."
+            dica={
+              campoPlano
+                ? 'Informe a área de atuação. Os atalhos abaixo escolhem o plano e preservam a área.'
+                : 'Digite uma área ou use um atalho para preencher este campo.'
+            }
             ref={campoArea}
           />
+          {selecaoPlano ? <ListaAdicional {...selecaoPlano} onDirty={onDirty} /> : null}
           <div className="flex flex-wrap gap-sistema-2">
-            {['Terapêutica (PTI)', 'Funcional (PFI)'].map((area) => (
+            {Object.entries(areasPorPlano).map(([sigla, area]) => (
               <Botao
                 key={area}
                 peso="secundario"
@@ -844,6 +878,14 @@ function FormularioObjetivo({
                 aoAtivar={() => {
                   const campo = campoArea.current;
                   if (!campo) return;
+                  if (campoPlano) {
+                    const selecao = campo.form?.elements.namedItem(`extra-${campoPlano.campo_id}`);
+                    if (selecao instanceof HTMLSelectElement && selecao.value !== sigla) {
+                      definirValorNativo(selecao, sigla);
+                      onDirty();
+                    }
+                    return;
+                  }
                   if (campo.value !== area) {
                     campo.value = area;
                     onDirty();
@@ -939,7 +981,9 @@ function FormularioObjetivo({
             onInput={onDirty}
           />
         </fieldset>
-        <CamposExtras bloqueios={bloqueios} ativos={ativos} onDirty={onDirty} />
+        {demaisCampos.length || bloqueios.length ? (
+          <CamposExtras bloqueios={bloqueios} ativos={demaisCampos} onDirty={onDirty} />
+        ) : null}
         {atual ? (
           <CampoObjetivo
             rotulo="Motivo da revisão"
@@ -1108,6 +1152,7 @@ function DadosObjetivo({
 /* --- Um objetivo da lista: exibição, aprovação e histórico. --- */
 
 function ItemObjetivo({
+  oculto,
   pacienteId,
   registro,
   catalogo,
@@ -1118,6 +1163,7 @@ function ItemObjetivo({
   aoCompartilhar,
   compartilhamentoOcupado,
 }: {
+  oculto: boolean;
   pacienteId: string;
   registro: ObjetivoAtual;
   catalogo: readonly CampoExtraCatalogo[];
@@ -1193,7 +1239,12 @@ function ItemObjetivo({
   }
 
   return (
-    <article id={`objetivo-plano-${registro.objetivo_id}`} tabIndex={-1} className={cartaoObjetivo}>
+    <article
+      id={`objetivo-plano-${registro.objetivo_id}`}
+      tabIndex={-1}
+      hidden={oculto}
+      className={oculto ? 'hidden' : cartaoObjetivo}
+    >
       <DadosObjetivo registro={registro} catalogo={catalogo} mostrarVisibilidade />
       {(registro.aprovacoes ?? []).map((aprovacao) => (
         <p key={`${aprovacao.registro_id}:${aprovacao.aprovador_usuario_id}`} className="m-0">
@@ -1426,6 +1477,7 @@ export function TelaPlanoCuidado({
   const [fase, definirFase] = useState<Fase>({ fase: 'carregando' });
   const [catalogo, definirCatalogo] = useState<CampoExtraCatalogo[]>([]);
   const montagem = useRef<HTMLHeadingElement>(null);
+  const [visao, selecionarVisao] = useState<VisaoPlano>('todos');
   const [criacaoIncerta, definirCriacaoIncerta] = useState(true);
   const [bloqueada, definirBloqueada] = useState(false);
   const [gravando, definirGravando] = useState(false);
@@ -1748,9 +1800,33 @@ export function TelaPlanoCuidado({
     consultar();
   }, [consultar]);
 
+  const itens = fase.fase === 'pronta' ? fase.pagina.itens : [];
+  const objetivos =
+    ehFamilia || visao === 'todos'
+      ? itens
+      : itens.filter(({ objetivo }) => planoIndividual(objetivo, catalogo) === visao);
+
+  const visiveis = objetivos === itens ? null : new Set(objetivos);
+
   function comModelos(conteudo: ReactElement) {
     return (
       <div className="grid min-w-0 gap-sistema-4">
+        {!ehFamilia && fase.fase === 'pronta' && (itens.length || visao !== 'todos') ? (
+          <PlanosIndividuais
+            itens={itens}
+            catalogo={catalogo}
+            visao={visao}
+            selecionar={selecionarVisao}
+            parcial={Boolean(fase.cursorAtual || fase.pagina.proximo_cursor)}
+            bloqueado={
+              formAberto !== null ||
+              gravando ||
+              alterandoPublicacao ||
+              ocupadoBarreira ||
+              tarefaAberta
+            }
+          />
+        ) : null}
         {modelos && !ehFamilia && fase.fase === 'pronta' ? (
           <PanoramaPlano
             key={pacienteId}
@@ -1761,7 +1837,9 @@ export function TelaPlanoCuidado({
               montagem.current?.focus({ preventScroll: true });
               montagem.current?.scrollIntoView({ block: 'start' });
             }}
-            itens={fase.pagina.itens}
+            itens={objetivos}
+            visao={visao}
+            catalogo={catalogo}
             parcial={Boolean(fase.cursorAtual || fase.pagina.proximo_cursor)}
             perder={descartarAcesso}
           />
@@ -1830,7 +1908,10 @@ export function TelaPlanoCuidado({
   }
 
   const { pagina } = fase;
-  const objetivos = pagina.itens;
+  let vazio = 'Nenhum objetivo nesta página.';
+  if (visao === '') vazio = 'Todos os objetivos desta página já têm plano.';
+  if (visao === 'PTI' || visao === 'PFI') vazio = `Nenhum objetivo do ${visao} nesta página.`;
+
   const publicacaoOcupada =
     alterandoPublicacao || formAberto !== null || gravando || ocupadoBarreira;
   const servicoComumItem = {
@@ -1868,7 +1949,16 @@ export function TelaPlanoCuidado({
         />
       ) : null}
 
-      {!objetivos.length ? <EstadoVazio titulo="Nenhum objetivo nesta página." /> : null}
+      {!objetivos.length ? (
+        <EstadoVazio
+          titulo={vazio}
+          texto={
+            visao !== 'todos' && itens.length
+              ? 'Selecione “Todos” para ver os demais objetivos desta página.'
+              : undefined
+          }
+        />
+      ) : null}
       {primeiroPlano?.estado === 'disponivel' &&
       primeiroPlano.pode_publicar &&
       servico.prepararPrimeiroCompartilhamento ? (
@@ -1949,7 +2039,8 @@ export function TelaPlanoCuidado({
         </>
       )}
       <div className="grid min-w-0 gap-4">
-        {objetivos.map((registro) =>
+        {/* Manter o cartão montado preserva o resultado da aprovação durante a troca de plano. */}
+        {itens.map((registro) =>
           ehFamilia ? (
             <article key={registro.objetivo_id} className={cartaoObjetivo}>
               <DadosObjetivo registro={registro} catalogo={catalogo} />
@@ -1957,6 +2048,7 @@ export function TelaPlanoCuidado({
           ) : (
             <ItemObjetivo
               key={registro.objetivo_id}
+              oculto={Boolean(visiveis && !visiveis.has(registro))}
               pacienteId={pacienteId}
               registro={registro}
               catalogo={catalogo}

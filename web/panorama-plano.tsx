@@ -4,6 +4,8 @@ import { exigeNovoAcesso, semPermissao } from './api.js';
 import { Botao } from './componentes/ui/botao.js';
 import { classesCampo } from './componentes/ui/campo.js';
 import { hashFicha } from './ficha-paciente.js';
+import type { CampoExtraCatalogo } from '../packages/contracts/src/plano-cuidado.js';
+import { titulosPlano, type VisaoPlano } from './planos-individuais.js';
 import type { ObjetivoAtual } from './plano-cuidado.js';
 import { rotuloExibicao } from './rotulo-exibicao.js';
 import { rotulosEtapa } from './rotulos-etapa.js';
@@ -33,6 +35,8 @@ export function PanoramaPlano({
   itens,
   parcial,
   mostrarEquipe,
+  visao = 'todos',
+  catalogo = [],
   abrirMontagem,
   perder,
 }: {
@@ -41,6 +45,8 @@ export function PanoramaPlano({
   itens: readonly ObjetivoAtual[];
   parcial: boolean;
   mostrarEquipe?: boolean;
+  visao?: VisaoPlano;
+  catalogo?: readonly CampoExtraCatalogo[];
   abrirMontagem?: () => void;
   perder: (erro: unknown) => void;
 }) {
@@ -69,10 +75,15 @@ export function PanoramaPlano({
   const pessoas = abertos.map(({ objetivo: o }) => campoInformado(o.responsavel)).filter(Boolean);
   const faltam = abertos.length - pessoas.length;
   const emCurso = abertos.filter(({ objetivo: o }) => o.estado === 'em andamento').length;
+  const campos = catalogo.filter(
+    (campo) =>
+      campo.ativo &&
+      (campo.nome === 'Qual intervenção foi combinada?' || campo.nome === 'Com que frequência?'),
+  );
   return (
     <section className="panorama-plano" aria-label="Resumo do plano">
       <div className="panorama-topo">
-        <h2 className="m-0 font-serifada text-secao">Plano de cuidado</h2>
+        <h2 className="m-0 font-serifada text-secao">{titulosPlano[visao]}</h2>
         <span>
           {parcial ? 'Nesta página · ' : ''}
           {itens.length === 1 ? '1 objetivo' : `${itens.length} objetivos`} · {emCurso} em andamento
@@ -81,7 +92,9 @@ export function PanoramaPlano({
       {abrirMontagem ? (
         <div>
           <Botao peso="secundario" aoAtivar={abrirMontagem}>
-            {itens.length || parcial ? 'Montar ou ajustar o plano' : 'Montar o primeiro objetivo'}
+            {itens.length || parcial || visao !== 'todos'
+              ? 'Montar ou ajustar o plano'
+              : 'Montar o primeiro objetivo'}
           </Botao>
         </div>
       ) : null}
@@ -150,6 +163,7 @@ export function PanoramaPlano({
         <RevisoesPorArea
           key={JSON.stringify(abertos.map((item) => [item.objetivo_id, item.versao]))}
           abertos={abertos}
+          campos={visao === 'PTI' || visao === 'PFI' ? campos : []}
           parcial={parcial}
         />
       ) : null}
@@ -157,7 +171,11 @@ export function PanoramaPlano({
   );
 }
 
-function RevisoesPorArea({ abertos, parcial }: { abertos: ObjetivoAtual[]; parcial: boolean }) {
+function RevisoesPorArea({
+  abertos,
+  parcial,
+  campos,
+}: { abertos: ObjetivoAtual[]; parcial: boolean; campos: readonly CampoExtraCatalogo[] }) {
   const [filtro, filtrar] = useState('');
   const marcos = abertos.map(({ objetivo, objetivo_id }) => ({
     objetivo,
@@ -213,6 +231,12 @@ function RevisoesPorArea({ abertos, parcial }: { abertos: ObjetivoAtual[]; parci
                   {area || 'Sem área informada'} ·{' '}
                   {campoInformado(o.responsavel) || 'Responsável a definir'}
                 </small>
+                {campos.map((campo) => (
+                  <small className="text-meta" key={campo.campo_id}>
+                    {campo.nome === 'Com que frequência?' ? 'Frequência' : 'Intervenção'} ·{' '}
+                    {campoInformado(o.camposExtras?.[campo.campo_id] ?? '') || 'A definir'}
+                  </small>
+                ))}
               </span>
               <span>
                 {o.estado} <span aria-hidden="true">›</span>

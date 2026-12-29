@@ -919,3 +919,91 @@ it('ordena as medidas informadas entre o ponto de partida e a meta, sem criar um
     desmontar();
   }
 });
+
+const classificacao = {
+  ...campoExtra,
+  tipo: 'lista' as const,
+  nome: 'A qual plano pertence?',
+  opcoes: ['PTI', 'PFI'],
+};
+
+it('separa planos pela escolha explícita ou atalho anterior e preserva a área na revisão', async () => {
+  const raiz = document.createElement('div');
+  const revisarObjetivo = vi.fn().mockResolvedValue(undefined);
+  const itens = [
+    {
+      ...atual,
+      objetivo: { ...objetivo, descricao: 'Ajustar a rotina', area: 'Rotina funcional' },
+    },
+    {
+      ...atual,
+      objetivo_id: 'outro',
+      objetivo: { ...objetivo, descricao: 'Ampliar percurso', area: 'Funcional (PFI)' },
+    },
+    {
+      ...atual,
+      objetivo_id: 'terceiro',
+      registro_id: 'versao-teste',
+      objetivo: {
+        ...objetivo,
+        descricao: 'Melhorar conforto',
+        area: 'Funcional (PFI)',
+        camposExtras: { [campoExtraId]: 'PTI' },
+      },
+    },
+  ];
+  montarPlanoCuidado(
+    raiz,
+    'paciente',
+    {
+      aprovarObjetivo: vi.fn().mockResolvedValue({
+        registro_id: 'versao-teste',
+        aprovador_usuario_id: 'equipe',
+        aprovado_em: '2026-12-10T12:00:00Z',
+      }),
+      consultarCatalogo: vi.fn().mockResolvedValue([classificacao]),
+      consultarHistorico: vi.fn(),
+      consultarObjetivos: vi.fn().mockResolvedValue({ itens, proximo_cursor: null }),
+      criarObjetivo: vi.fn(),
+      revisarObjetivo,
+    },
+    vi.fn(),
+  );
+  const botao = (texto: string) => {
+    const alvo = [...raiz.querySelectorAll('button')].find(
+      (item) => item.textContent === texto && !item.closest('[hidden]'),
+    );
+    if (!alvo) throw new Error(`Botão ausente: ${texto}`);
+    return alvo;
+  };
+  await vi.waitFor(() => expect(raiz.querySelectorAll('article')).toHaveLength(3));
+  const descricoes = () =>
+    [...raiz.querySelectorAll('article:not([hidden]) h3')].map((titulo) => titulo.textContent);
+  botao('PTI · Terapêutico (1)').click();
+  await vi.waitFor(() => expect(descricoes()).toEqual(['Melhorar conforto']));
+  botao('Aprovar esta versão').click();
+  await vi.waitFor(() => expect(raiz.textContent).toContain('Versão 1 aprovada por'));
+  botao('PFI · Funcional (1)').click();
+  await vi.waitFor(() => expect(descricoes()).toEqual(['Ampliar percurso']));
+  botao('PTI · Terapêutico (1)').click();
+  await vi.waitFor(() => expect(botao('Aprovar esta versão').disabled).toBe(true));
+  botao('Sem classificação (1)').click();
+  await vi.waitFor(() => expect(descricoes()).toEqual(['Ajustar a rotina']));
+  botao('Revisar objetivo').click();
+  expect(botao('Todos (3)').matches(':disabled')).toBe(true);
+  botao('Funcional (PFI)').click();
+  expect(raiz.querySelector<HTMLSelectElement>(`select[name="extra-${campoExtraId}"]`)?.value).toBe(
+    'PFI',
+  );
+  const motivo = raiz.querySelector('textarea[name="motivo"]');
+  if (!(motivo instanceof HTMLTextAreaElement)) throw new Error('Motivo ausente');
+  motivo.value = 'Classificação pela equipe';
+  raiz.querySelector('form')?.requestSubmit();
+  await vi.waitFor(() =>
+    expect(revisarObjetivo).toHaveBeenCalledWith('paciente', 'objetivo', 1, {
+      objetivo: { ...itens[0]?.objetivo, camposExtras: { [campoExtraId]: 'PFI' } },
+      motivo: 'Classificação pela equipe',
+      visibilidade: 'interna',
+    }),
+  );
+});

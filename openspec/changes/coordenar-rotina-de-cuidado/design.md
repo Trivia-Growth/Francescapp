@@ -28,3 +28,9 @@ Aplicar formatação somente na apresentação. Preservar chaves, nomes brutos, 
 ### Consulta e apresentação da especificação v1
 
 A matriz salva mantém os níveis do registro original. Uma atividade ausente permanece sem avaliação. A equipe decide a área de cada objetivo e se deve relacioná-lo a uma observação. Atalhos de PTI e PFI são modelos de preenchimento do campo Área, sem aprovações independentes. A síntese de objetivos organiza a reunião pela data civil de Brasília e usa os mesmos dados já impressos. As medidas e anotações clínicas continuam na ficha. Provas isoladas com dependências simuladas têm identificação própria e não substituem a verificação das integrações externas.
+
+### Documentos de plano e provas reais
+
+O responsável pelo produto reiterou o acesso amplo da Administração. O controle de acesso da equipe e da família continua nas operações existentes. A equipe pode classificar cada meta pelo campo de lista opcional “A qual plano pertence?” sem substituir a área. A leitura também reconhece os dois atalhos exatos existentes. As separações de PTI e PFI utilizam as versões vigentes das metas. Não há uma aprovação coletiva inferida. A síntese de plano é interna, separada da entrega familiar, e identifica a abrangência. Uma prévia não pode imprimir uma classificação antiga depois de mudança de acesso ou de fonte. Somente valores pertinentes ao modelo são projetados, sem nomes de arquivos ou identificadores de acesso. Não registrar conteúdo de prontuário em evidência de repositório.
+
+O teste do anexo usa um documento fictício sem informação de paciente, com acesso exclusivo da equipe. Comparar os bytes em uma nova sessão e conferir a recusa do serviço à família. Para a emissão do prontuário, preservar finalidade e destinatário internos e verificar o recibo sem expor o PDF em artefatos públicos.

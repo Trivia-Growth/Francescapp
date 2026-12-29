@@ -101,3 +101,29 @@ it('filtra só áreas declaradas nesta página e leva o foco ao objetivo datado'
   fireEvent.change(filtro, { target: { value: '' } });
   expect(tela.container.querySelectorAll('ol button')).toHaveLength(3);
 });
+
+it('destaca os combinados do plano individual só para campos ativos no catálogo', async () => {
+  const item = meta('Participar da rotina', 'em andamento', '14', 'Equipe');
+  item.objetivo.camposExtras = { acao: 'Orientar a sequência', antigo: 'Valor anterior' };
+  const campo = { tipo: 'texto' as const, opcoes: null, ativo: true, versao: 1 };
+  const tela = render(
+    <PanoramaPlano
+      api={{ consultarEtapaDaEquipe: vi.fn().mockRejectedValue(new Error()) }}
+      pacienteId="abc"
+      perder={vi.fn()}
+      parcial={false}
+      itens={[item]}
+      visao="PFI"
+      catalogo={[
+        { ...campo, campo_id: 'acao', nome: 'Qual intervenção foi combinada?' },
+        { ...campo, campo_id: 'ritmo', nome: 'Com que frequência?' },
+        { ...campo, campo_id: 'antigo', nome: 'Com que frequência?', ativo: false },
+      ]}
+    />,
+  );
+  await tela.findByText('Etapa indisponível');
+  expect(tela.getByRole('heading', { name: 'Plano funcional individualizado (PFI)' })).toBeTruthy();
+  expect(tela.getByText('Intervenção · Orientar a sequência')).toBeTruthy();
+  expect(tela.getByText('Frequência · A definir')).toBeTruthy();
+  expect(tela.queryByText(/Valor anterior/)).toBeNull();
+});
