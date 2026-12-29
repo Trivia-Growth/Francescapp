@@ -159,7 +159,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
           'Para a equipe, comece em Seu dia ou Casos. Consulte a Agenda quando disponível. Em Casos, clique no nome da pessoa para abrir a ficha e confira o cabeçalho.',
           'A Família acompanha a pessoa vinculada no portal. Quem tem acesso administrativo entra em Administração. Quem atua no Financeiro abre Financeiro, quando disponível.',
           'Abra Como funciona para consultar o Manual de uso, as regras publicadas e os canais de ajuda.',
-          'Abra a aba desejada. No celular, as abas que não cabem ficam em Mais › Seções da ficha. Em Mais, você também pode abrir Configuração do caso ou expandir um grupo de seções.',
+          'Na ficha da equipe, abra a aba desejada. Se não estiver visível, use Seções ao lado das abas e procure em Seções da ficha ou nos grupos. A família usa Mais seções. O menu Mais na barra inferior do celular reúne destinos do aplicativo. Mais ações no cabeçalho reúne atalhos da pessoa selecionada.',
           'Na busca, digite o nome ou termo conhecido. Verifique caso, tipo de resultado e seção antes de selecionar.',
           'Abra Avisos pelo sino. Leia a atualização e confira na ficha ou na agenda o item a que ela se refere.',
           'Em uma conta da equipe, abra Conta › Minha foto. No celular, encontre Conta em Mais. Use Escolher foto ou Escolher outra foto e depois Salvar foto. Use Remover foto se preferir ficar sem imagem.',
@@ -191,12 +191,13 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         passos: [
           'Abra Como funciona e localize as regras e os canais de ajuda da Francescato.',
           'Escolha um objetivo ou use Buscar no manual. Filtre pelo que você quer fazer e abra um roteiro para ver o caminho, os passos e como conferir o resultado.',
+          'Para consultar uma IA autorizada pela organização, use Baixar guia para IA (.md) em Como funciona. Substitua a edição anterior pelo arquivo novo na base da IA. O arquivo inclui instruções de uso, sem prontuários nem valores configurados pela instituição.',
           'Durante uma demonstração, use Anotar ajuste. Registre apenas sugestões sobre o sistema. Abra o botão de novo para revisar e exportar o arquivo antes de sair da conta. As notas ficam neste navegador e são removidas ao sair.',
           'Use Instalar o app e siga as instruções do seu navegador e aparelho.',
           'Se aparecer Rever o tour, siga o roteiro do seu perfil. Abra o módulo desejado para praticar a tarefa.',
         ],
         configurar: [
-          'A Administração publica os textos e canais em Administração › Configuração. Uma opção de instalação depende do navegador.',
+          'A Administração publica os textos e canais em Administração › Regras de funcionamento › Configuração do sistema. Uma opção de instalação depende do navegador.',
         ],
         conferir: [
           'O atalho abre o mesmo Francescapp. O canal de ajuda mostrado corresponde ao que a equipe publicou.',
@@ -234,12 +235,22 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
           'No painel Texto completo da linha, confira o nome e, quando disponíveis para seu acesso, o motivo de atenção e o responsável. Para abrir a ficha, use o nome da pessoa. Para abrir Pendências, use o atalho quando ele aparecer.',
         ],
         configurar: [
-          'Em Administração › Configuração, o ajuste Dias sem registro para pedir atenção regula um dos sinais da Central.',
+          'Em Administração › Regras de funcionamento › Configuração do sistema, o ajuste Dias sem registro para pedir atenção regula um dos sinais da Central.',
         ],
         conferir: [
           'Depois de resolver a tarefa ou atualizar a situação do caso, confira o motivo mostrado na fila.',
         ],
         duvidas: [
+          {
+            pergunta: 'A tarefa do caso não aparece em Minhas tarefas. Foi apagada?',
+            resposta:
+              'Minhas tarefas reúne as abertas atribuídas à sua conta. Em Casos, abra a ficha e entre em Tarefas. Confira estado, filtros e responsável. Se estiver concluída ou atribuída a outra conta, acompanhe pela lista do caso.',
+          },
+          {
+            pergunta: 'Preciso falar com quem está com revisões atrasadas. Onde começo?',
+            resposta:
+              'Abra Revisões vencidas, escolha um caso e confira a data em Plano de cuidado › Reavaliação. Leia a última revisão antes de combinar uma nova data. Uma data passada é um motivo para conferir o registro.',
+          },
           {
             pergunta: 'Pedem atenção indica urgência clínica?',
             resposta:
@@ -258,9 +269,9 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         caminho:
           'Agenda no menu principal. Na ficha, use Verificar disponibilidade para agendar quando presente.',
         passos: [
-          'Selecione o período e o recorte de equipe, caso ou agenda que o seu perfil oferece.',
+          'Escolha Dia, Semana ou Lista. Use Hoje para voltar à data atual. Confira o recorte de equipe, caso ou agenda que o seu perfil oferece.',
           'Abra um evento para confirmar dia, horário, responsável e caso vinculado. Antes de cadastrar, verifique se o compromisso já existe.',
-          'Se tiver permissão de edição, use o comando de novo compromisso da tela e revise os dados antes de salvar. Para cobrir plantões, use a Escala do caso.',
+          'Se puder editar, abra Novo compromisso. Use título genérico, confira Início e Fim no horário de São Paulo e escolha Salvar compromisso. Se houver dúvida sobre o envio, use Verificar situação no Google quando oferecido, antes de repetir. Para plantões, use a Escala do caso.',
         ],
         configurar: [
           'A Administração pode conceder consulta ou edição da agenda global separadamente do vínculo clínico. Para conectar a agenda pessoal ou conferir a conexão da conta institucional, consulte Conectar ou desconectar Google Agenda.',
@@ -286,7 +297,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         quando:
           'Para consultar ou sincronizar compromissos em uma agenda autorizada, se essa configuração estiver disponível.',
         caminho:
-          'Agenda individual: Seu dia › Conectar agenda, quando o cartão estiver disponível. Agenda global: Administração › Sistema › Configuração › Espelho no Google Agenda, quando o ajuste estiver disponível.',
+          'Agenda individual: Seu dia › Conectar agenda, quando o cartão estiver disponível. Agenda global: Administração › Regras de funcionamento › Configuração do sistema › Espelho no Google Agenda, quando o ajuste estiver disponível.',
         passos: [
           'Confira qual conta e qual agenda pretende vincular antes de autorizar o Google.',
           'Use Conectar agenda Google no painel individual, siga a autorização e volte ao Francescapp. Confira o estado do vínculo antes de depender de sincronização.',
@@ -315,7 +326,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         resumo:
           'A escala organiza o horário previsto e quem cobre o plantão. O registro de execução é feito durante o turno.',
         quando: 'Ao distribuir plantões, verificar uma cobertura ou preparar uma substituição.',
-        caminho: 'Casos › abra o caso › Mais › Trabalho e plantão › Escala de turnos.',
+        caminho: 'Casos › abra o caso › Seções › Trabalho e plantão › Escala de turnos.',
         passos: [
           'Confira caso, datas e turnos já previstos. Abra os detalhes antes de confirmar qualquer troca.',
           'Se tiver alçada de edição, indique o profissional e a janela prevista na ação de escala e salve.',
@@ -434,6 +445,16 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         ],
         duvidas: [
           {
+            pergunta: 'Como mostrar avanço sem expor uma anotação interna?',
+            resposta:
+              'Para a equipe, use Progresso do plano na Visão do caso. Para a família, abra Plano de cuidado › Validação e família › Relatório para a família › No Portal. Confira o conteúdo publicado antes de mostrar a tela. Evite projetar a ficha interna.',
+          },
+          {
+            pergunta: 'Copiar mensagem avisa a família automaticamente?',
+            resposta:
+              'A mensagem vai para a área de transferência. Confira a conversa correta no WhatsApp, cole, revise e decida se deseja enviar. Não há confirmação de entrega no Francescapp. Para orientar a consulta, você pode escrever “Os detalhes compartilhados estão no portal, em Plano de cuidado”.',
+          },
+          {
             pergunta: 'Onde leio o motivo e o foco atual?',
             resposta:
               'O motivo vem de Demanda na Anamnese ou, se esse campo não estiver informado, de O que trouxe a família quando esse campo estiver informado. O foco usa a primeira resposta informada de Síntese e prioridades, na ordem Prioridades, Objetivos e Necessidades. Se nenhuma estiver informada, pode mostrar o primeiro objetivo em andamento da consulta autorizada ao Plano de cuidado.',
@@ -454,7 +475,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
           'A Administradora com permissão de administrar cadastro atualiza o nome, os contatos, a situação do acompanhamento e quem acompanha o caso.',
         quando:
           'Quando houver mudança confirmada de contato, nome de preferência, situação ou profissional responsável.',
-        caminho: 'Casos › abra o caso › Mais › Configuração do caso › Cadastro.',
+        caminho: 'Casos › abra o caso › Seções › Configuração do caso › Cadastro.',
         passos: [
           'Identifique a pessoa e confira os dados atuais e o motivo da alteração.',
           'A Administradora edita os campos que a sua conta oferece. Se a alteração envolver situação, siga as confirmações que a tela pedir.',
@@ -483,7 +504,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         quando:
           'Na chegada do caso ou ao mudar familiar, cuidador, profissional de referência ou contato de emergência.',
         caminho:
-          'Casos › abra o caso › Rede de cuidado. Confira Mais › Saúde e contexto se a aba estiver recolhida.',
+          'Casos › abra o caso › Rede de cuidado. Confira Seções › Saúde e contexto se a aba estiver recolhida.',
         passos: [
           'Em Círculo de relações, consulte as indicações da família. Use Identificar conta autora para distinguir as contribuições. Confira os dados com a família antes de incluí-los na rede.',
           'Veja se a pessoa já aparece na rede. Compare o nome, a relação e o contato.',
@@ -535,12 +556,27 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
           'Use Saúde para organizar os registros disponíveis sobre condições e tratamentos. No cadastro guiado, Saúde é facultativa. Use Rotina e recursos para registrar hábitos, apoios e barreiras relevantes.',
         ],
         configurar: [
-          'Administração › Configuração › Roteiro sugerido da anamnese. O roteiro oferece perguntas por seção, com complemento por faixa etária conforme o nascimento conhecido. Sem nascimento aplicável, confirme o roteiro comum indicado.',
+          'Administração › Modelos de cuidado › Roteiro de anamnese. O roteiro oferece perguntas por seção, com complemento por faixa etária conforme o nascimento conhecido. Sem nascimento aplicável, confirme o roteiro comum indicado.',
         ],
         conferir: [
           'Reabra a versão atual e confira estado, fonte e data. Na Anamnese completa, use Consultar histórico e Versão anterior quando estiverem disponíveis para o seu acesso. Se o histórico apresentar falha, consulte a versão atual e informe o erro à equipe.',
         ],
         duvidas: [
+          {
+            pergunta: 'A entrevista abre em leitura. Como completo uma resposta?',
+            resposta:
+              'Use Ir para uma seção e Editar esta seção. Revise a pergunta, selecione as opções válidas e complete apenas o necessário. Confira a fonte e a data, salve e volte às respostas salvas. Para verificar a origem, abra Fontes e datas.',
+          },
+          {
+            pergunta: 'O que faço se outra pessoa alterou a entrevista enquanto eu escrevia?',
+            resposta:
+              'Proteja seu rascunho no ambiente autorizado antes de recarregar. Confira a versão atual, compare as respostas com a equipe e reaplique somente o que ainda falta. Não cole o relato no chat.',
+          },
+          {
+            pergunta: 'Qual a diferença entre Pendente, Desconhecido e Não se aplica?',
+            resposta:
+              'Pendente indica que a resposta ainda precisa ser obtida. Desconhecido registra que a fonte consultada não soube responder. Não se aplica indica que a pergunta é inadequada à situação. Use fonte e data nos estados informados. Uma resposta em branco nunca prova independência ou ausência de necessidade.',
+          },
           {
             pergunta: 'Não tenho confirmação do diagnóstico.',
             resposta:
@@ -682,7 +718,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         quando:
           'Quando a sua rotina de atendimento exigir ficha de plantão ou complemento ao registro do turno.',
         caminho:
-          'Casos › caso › Meu turno ou Mais › Trabalho e plantão › Execução e relatórios. Abra a ficha associada ao turno quando disponível.',
+          'Casos › caso › Meu turno ou Seções › Trabalho e plantão › Execução e relatórios. Abra a ficha associada ao turno quando disponível.',
         passos: [
           'Abra a ficha do turno correto. Preencha os campos obrigatórios e indique como obteve a informação.',
           'Use as opções de nota interna e de conteúdo marcado para compartilhamento conforme a orientação da equipe.',
@@ -690,7 +726,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
           'Em uma correção, preserve o registro publicado e use Publicar correção quando disponível.',
         ],
         configurar: [
-          'Administração › Modelos de cuidado › Modelo da ficha de plantão e Estado emocional observado.',
+          'Administração › Modelos de cuidado › Modelo da ficha de plantão e Opções de estado emocional.',
         ],
         conferir: [
           'A equipe autorizada consegue abrir a ficha publicada para o mesmo turno. Confirme a audiência do conteúdo antes de compartilhá-lo com a família.',
@@ -715,9 +751,9 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         caminho:
           'Na equipe, ficha › Execução e relatórios ou Relatórios do cuidado. Na família, abra Relatórios do cuidado na área da pessoa.',
         passos: [
-          'Selecione pessoa e período. Abra o turno ou relatório pertinente.',
+          'Abra a pessoa antes de consultar. Em Relatórios do cuidado › Relatório, escolha Consolidado diário ou Consolidado de sete dias, informe Início do período e use Consultar relatório. Para ver um turno do período consultado, escolha Relatório de um turno, selecione Turno consultado e consulte novamente.',
           'Confira os registros que sustentam o relatório, a autoria, o estado da publicação e a audiência.',
-          'Se a sua função oferece emissão ou compartilhamento, confira o conteúdo autorizado e use a ação mostrada para o relatório selecionado.',
+          'Se a equipe tiver autorização de exportação, confira o intervalo, preencha Destinatário da exportação e Propósito da exportação e escolha Emitir PDF do período consultado. Se a resposta demorar, use Conferir emissão anterior de PDF antes de repetir a emissão.',
         ],
         configurar: [
           'O que chega à família depende da audiência e da publicação pela equipe. Os formatos de relatório obedecem aos modelos e permissões disponíveis.',
@@ -769,12 +805,42 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
           'Em Reavaliação, compare as medidas registradas e a próxima revisão. Para mudar a meta, use Revisar objetivo. Para registrar a avaliação do plano, volte a Planejamento e use Registrar revisão quando disponível.',
         ],
         configurar: [
-          'A Administração mantém o Modelo do plano de cuidado. Use modelos como ponto de partida e adapte objetivos ao caso.',
+          'A Administração mantém Modelos de plano e Campos do plano de cuidado em Modelos de cuidado. Use modelos como ponto de partida e adapte objetivos ao caso.',
         ],
         conferir: [
           'Objetivos ativos, estado e próximos prazos aparecem no caso. A revisão tem uma próxima ação identificável.',
         ],
         duvidas: [
+          {
+            pergunta: 'Como escrevo uma meta que dê para acompanhar?',
+            resposta:
+              'Exemplo fictício de organização, sujeito à validação da equipe. Em Objetivo, escreva “Realizar uma rotina combinada”. Em Situação inicial, registre “2 dias por semana”. Em Como observar o progresso, descreva a contagem semanal. Em Valor atual observado, informe 3 somente se medido. Em Resultado esperado, indique “4 dias por semana”. Escolha Responsável, Data de revisão e Prazo do resultado conforme o combinado. Compare valores na mesma unidade.',
+          },
+          {
+            pergunta: 'PTI, PFI, plano de crise ou tarefa?',
+            resposta:
+              'PTI organiza objetivos terapêuticos e PFI organiza objetivos funcionais. A equipe decide a classificação. O Plano de crise tem fluxo e aprovação próprios. Para uma ação com prazo e responsável que contribui para a meta, crie uma tarefa do objetivo.',
+          },
+          {
+            pergunta: 'Se eu revisar uma meta, a família vê o novo texto imediatamente?',
+            resposta:
+              'Confira a versão em Validação e família. Uma revisão interna precisa de nova aprovação e publicação para aparecer no portal. Confira No Portal antes de informar à família qual versão está disponível. A aprovação não envia a revisão.',
+          },
+          {
+            pergunta: 'Como compartilhar uma meta ou várias? Quem recebe?',
+            resposta:
+              'No objetivo individual, procure Compartilhar com a família se disponível. Em lote, selecione as versões aprovadas em Validação e família e use Publicar para a família. Confira cada descrição e versão antes de Publicar no portal. Todas as famílias vinculadas ao caso poderão ler. Se houver informação reservada, suspenda a publicação e revise com a equipe.',
+          },
+          {
+            pergunta: 'A publicação parou depois da segunda meta. Posso repetir todas?',
+            resposta:
+              'Confira quantas foram confirmadas e quais aparecem em No Portal. Compare as versões e as páginas. Retome apenas as que ficaram internas e ainda devem ser publicadas. Se o resultado estiver incerto, consulte novamente antes de repetir.',
+          },
+          {
+            pergunta: 'Concluir todas as tarefas encerra o plano?',
+            resposta:
+              'Confira as tarefas em Execução e as medidas em Reavaliação. Uma atividade concluída não comprova o resultado do objetivo. Registre com a equipe a medida observada e a decisão sobre o plano na revisão.',
+          },
           {
             pergunta: 'Objetivo e tarefa significam a mesma coisa?',
             resposta:
@@ -796,6 +862,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
           'Abra a lista e confira se já existe uma tarefa para a mesma ação.',
           'Abra Nova tarefa, preencha descrição, prazo, prioridade e anotações. Em Objetivo do plano, quando disponível, escolha a meta relacionada ou Sem vínculo com objetivo. Confira a conta responsável e use Criar tarefa. Se a atribuição falhar, abra a tarefa já criada para tentar atribuir novamente.',
           'Para acompanhar a execução, use Editar tarefa e anotar andamento. Registre a Ação realizada, confira o estado e use Salvar tarefa. No Plano de cuidado, abra Execução para consultar a meta, o responsável e o prazo de cada tarefa.',
+          'Em Tarefas, abra Histórico de alterações na tarefa para consultar as versões disponíveis à equipe. No Plano de cuidado › Execução, expanda Progresso e anotações. Confira o estado e a data de cada registro antes de repetir uma anotação. O histórico interno fica restrito à equipe autorizada.',
           'Para atribuir, a Administradora autorizada ou o CM que gere o caso seleciona Responsável (conta da equipe) numa tarefa já criada e usa Atribuir responsável. Se já houver alguém escolhido, use Trocar responsável.',
           'Ao executar, atualize o estado e registre a informação necessária para que a coordenação confira o resultado.',
         ],
@@ -804,6 +871,21 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         ],
         conferir: ['A tarefa aparece no caso certo, com responsável, estado e prazo esperados.'],
         duvidas: [
+          {
+            pergunta: 'Como vinculo uma tarefa já existente sem criar outra?',
+            resposta:
+              'Abra Tarefas e localize a ação. Em Editar tarefa e anotar andamento, confira Objetivo do plano, escolha a meta do mesmo caso e use Salvar tarefa. Reabra Execução no plano e confira o vínculo. Se a opção estiver indisponível, confira a leitura dos objetivos com o CM.',
+          },
+          {
+            pergunta: 'A tarefa foi criada, mas ficou sem responsável. Como corrigir?',
+            resposta:
+              'Mantenha a tarefa criada. A Administração autorizada ou o CM que gerencia o caso pode selecionar Responsável (conta da equipe) e usar Atribuir responsável. Se a pessoa faltar na lista, confirme a conta e o vínculo com o caso antes de tentar novamente.',
+          },
+          {
+            pergunta: 'Onde encontro o que estava anotado antes?',
+            resposta:
+              'Para a equipe autorizada, abra Histórico de alterações na tarefa. Compare as versões disponíveis com o estado atual. O histórico é limitado e pode não conter todas as versões antigas. A família não recebe essas notas pelo relatório do plano.',
+          },
           {
             pergunta: 'A tarefa saiu da minha lista.',
             resposta: 'Confira o estado, os filtros e o responsável atual no caso.',
@@ -824,11 +906,11 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         passos: [
           'Leia o motivo da pendência, o responsável e o prazo. Abra a seção de origem antes de marcar como tratada.',
           'Em Casos, a etiqueta Frequência a combinar indica que ainda falta combinar de quanto em quanto tempo atualizar o caso. Abra a ajuda Frequência de atualização junto da etiqueta para entender o aviso.',
-          'Em Mais › Outras seções › Preferências do caso, ajuste a frequência de atualização, a próxima revisão acordada, a antecedência do aviso e o prazo de retorno de encaminhamentos, conforme a permissão da sua conta.',
+          'Em Pessoas e ajustes › Preferências do caso, ajuste a frequência de atualização, a próxima revisão acordada, a antecedência do aviso e o prazo de retorno de encaminhamentos, conforme a permissão da sua conta.',
           'Use a ação de etapa na Visão se o acompanhamento mudou de fase. Consulte o histórico quando precisar entender uma passagem.',
         ],
         configurar: [
-          'A regra geral de dias sem registro fica em Administração › Configuração. Em Preferências do caso também se ajusta o intervalo de revisão do plano, conforme a permissão da conta.',
+          'A regra geral de dias sem registro fica em Administração › Regras de funcionamento › Configuração do sistema. Em Preferências do caso também se ajusta o intervalo de revisão do plano, conforme a permissão da conta.',
         ],
         conferir: [
           'Próxima revisão, etapa e motivos de atenção refletem apenas o que foi confirmado.',
@@ -849,7 +931,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         resumo:
           'Orientações documentam o que foi combinado. Encaminhamentos registram uma ação ou retorno esperado de outra pessoa ou serviço.',
         quando: 'Depois de orientar a família ou encaminhar uma demanda durante o acompanhamento.',
-        caminho: 'Casos › caso › Mais › Acompanhamento › Orientações ou Encaminhamentos.',
+        caminho: 'Casos › caso › Seções › Acompanhamento › Orientações ou Encaminhamentos.',
         passos: [
           'Abra a seção apropriada e confira o contexto e as pendências já existentes.',
           'Registre o conteúdo autorizado, a data, quem recebeu e o retorno esperado nos campos disponíveis.',
@@ -877,7 +959,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         resumo: 'Reúne combinados, sinais e contatos do plano de crise para a equipe autorizada.',
         quando: 'Em revisões de planejamento e ao consultar a conduta registrada para o caso.',
         caminho:
-          'Casos › caso › Mais › Saúde e contexto › Plano de crise, quando habilitado para o caso e o perfil.',
+          'Casos › caso › Seções › Saúde e contexto › Plano de crise, quando habilitado para o caso e o perfil.',
         passos: [
           'Confira se o caso está correto e leia a situação do plano.',
           'Se tiver alçada, revise sinais, ações, contatos e demais campos conforme o padrão da organização.',
@@ -919,7 +1001,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
           'Para compartilhar, use o fluxo e a audiência previstos na tela. No cadastro guiado, Consentimentos e autorizações fixa a categoria Termo e a audiência Só a equipe para o termo assinado.',
         ],
         configurar: [
-          'Administração › Configuração › Pasta raiz dos documentos e Administração › Sistema › Credenciais das integrações, conforme o acesso. A pasta institucional e as credenciais são gerenciadas pela organização.',
+          'Administração › Regras de funcionamento › Configuração do sistema › Pasta raiz dos documentos e Administração › Regras de funcionamento › Integrações, conforme o acesso. A pasta institucional e as credenciais são gerenciadas pela organização.',
         ],
         conferir: ['O documento aparece no caso correto e abre para a audiência autorizada.'],
         duvidas: [
@@ -969,7 +1051,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
           'Permite ao CM reunir o que a família deve receber sobre um período de acompanhamento.',
         quando: 'Na revisão periódica ou para entregar à família o resumo previsto pela equipe.',
         caminho:
-          'Equipe › caso › Mais › Documentos e relatórios › Relatório à família. Família › área da pessoa › relatório disponibilizado.',
+          'Equipe › caso › Seções › Documentos e relatórios › Relatório à família. Família › área da pessoa › relatório disponibilizado.',
         passos: [
           'Confira o caso, o período e o que a família já recebeu.',
           'Revise as informações que serão apresentadas e confirme o conteúdo com a equipe quando necessário.',
@@ -980,6 +1062,11 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
           'Data, período e público do relatório estão corretos, e o estado indica que a publicação foi concluída.',
         ],
         duvidas: [
+          {
+            pergunta: 'Qual relatório devo escolher para uma reunião?',
+            resposta:
+              'Para discutir prioridades com a equipe, use Visão do caso › Relatórios › Reunião e pendências. Para metas já compartilhadas, use o Relatório para a família no Plano de cuidado. Para a devolutiva do mês, use Relatório à família. Para plantões, use Relatórios do cuidado. Antes de projetar ou exportar, confira o público de cada documento.',
+          },
           {
             pergunta: 'O rascunho fica visível à família?',
             resposta:
@@ -996,14 +1083,14 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
           'Permite preparar uma cópia dos dados e documentos que o fluxo de exportação autoriza para o caso.',
         quando: 'Em uma solicitação justificada de cópia ou tratamento formal de dados.',
         caminho:
-          'Casos › caso › Mais › Documentos e relatórios › Exportação, quando disponível ao perfil.',
+          'Casos › caso › Seções › Documentos e relatórios › Exportação, quando disponível ao perfil.',
         passos: [
           'Confira caso, finalidade, pessoa solicitante e direitos de acesso antes de abrir a exportação.',
           'Se autorizado, indique as opções de escopo oferecidas, siga a confirmação e aguarde o resultado.',
           'Confira o conteúdo e registre a entrega no fluxo institucional. Use o canal e o destinatário autorizados.',
         ],
         configurar: [
-          'A exportação depende de vínculo ou alçada e da finalidade. Solicitações formais seguem Administração › Governança › Solicitações do titular.',
+          'A exportação depende de vínculo ou alçada e da finalidade. Solicitações formais seguem Administração › Registros e privacidade › Pedidos de dados pessoais.',
         ],
         conferir: [
           'O pacote gerado corresponde ao caso, à finalidade e às categorias autorizadas.',
@@ -1032,6 +1119,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
           'Se houver mais de uma pessoa na carteira, escolha a correta e confirme o nome.',
           'Abra Avisos para ver novidades. Acesse Documentos ou Orientações para consultar o conteúdo publicado.',
           'Em Círculo de relações, informe o nome, selecione Escola, Familiar ou Amigo e use Registrar relação. A indicação fica disponível para você e a equipe autorizada. Ela não cria uma conta ou um convite.',
+          'Quando aparecer Pedir acesso para outra pessoa, confira o caso, informe E-mail da pessoa e use Enviar pedido. Acompanhe pelo recibo. A equipe avalia o pedido e a pessoa convidada precisa aceitar o convite para obter acesso.',
           'Em Agenda, confira a data e o horário do compromisso compartilhado.',
           'Em Objetivos do Plano, abra Ver Plano de cuidado ou Ver mais objetivos no Plano. Compare No início, Último registro e Nossa meta. A revisão prevista indica quando a equipe planeja reavaliar o objetivo. Em Relatório do plano, consulte os objetivos que a equipe publicou para você.',
           'Para registrar um acontecimento, abra Contar como foi o dia. Para solicitar contato, abra Pedir retorno, escreva o motivo e use Enviar mensagem. Confira a resposta no Diário junto do pedido. Essas opções dependem do acesso ao Diário.',
@@ -1043,6 +1131,16 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
           'Você vê os itens enviados para o seu acesso. Confirme a pessoa no cabeçalho antes de enviar um relato.',
         ],
         duvidas: [
+          {
+            pergunta: 'Sou familiar. Onde vejo as metas e os próximos passos?',
+            resposta:
+              'Abra Meu acompanhamento, confira a pessoa e use Ver plano ou Plano de cuidado. Em cada objetivo publicado, compare No início, Último registro e Nossa meta. Consulte a revisão prevista e o que foi combinado. O Relatório do plano reúne os objetivos compartilhados.',
+          },
+          {
+            pergunta: 'Outra pessoa da família pode usar meu acesso?',
+            resposta:
+              'Cada pessoa deve usar a própria conta. Se estiver disponível, abra Pedir acesso para outra pessoa. Registrar uma relação no Círculo informa a equipe e não autoriza a entrada. Se a opção faltar, peça à equipe que confira o vínculo pelo canal institucional.',
+          },
           {
             pergunta: 'Não vejo uma orientação que me disseram ter sido enviada.',
             resposta:
@@ -1063,8 +1161,8 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         passos: [
           'Se quiser conversar com a equipe, abra Pedir retorno no portal e use Enviar mensagem. A resposta fica junto do pedido no Diário. Para registrar um acontecimento, continue em Contar como foi o dia.',
           'Confira a pessoa e a data. Escreva o que aconteceu, quando, e o que você observou ou fez.',
-          'Use o áudio ou anexos apenas se a sua tela oferecer a função e fizer sentido para o relato. Se houver transcrição, leia e corrija o texto.',
-          'Revise a informação e a audiência indicada, e envie pelo Diário.',
+          'No Diário, preencha Quando aconteceu? e O que aconteceu?. Se quiser resposta, marque Gostaria de um retorno da coordenação quando disponível.',
+          'A equipe do caso poderá ler o relato publicado. Escolha Salvar rascunho para continuar depois ou Publicar para enviar o relato.',
           'Abra o Diário novamente para confirmar o registro. Em caso de urgência, siga as orientações de atendimento em Como funciona.',
         ],
         configurar: [
@@ -1126,7 +1224,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         resumo: 'Identifica a equipe vinculada a um caso e o contexto de suas atribuições.',
         quando:
           'Ao planejar cobertura, repassar uma tarefa ou conferir quem ainda precisa de acesso.',
-        caminho: 'Casos › caso › Mais › Configuração do caso › Equipe com acesso.',
+        caminho: 'Casos › caso › Seções › Configuração do caso › Equipe com acesso.',
         passos: [
           'Confira o nome do caso e compare a equipe vinculada com as pessoas que executam o cuidado.',
           'Identifique o Case Manager de referência e os profissionais responsáveis. Use os comandos oferecidos para os ajustes que seu perfil permite.',
@@ -1159,6 +1257,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
           'Casos › abra o caso › Pessoas e ajustes › Acesso da família. No celular, abra Mais. Para administrar contas, abra Administração › Pessoas e acessos › Contas e permissões.',
         passos: [
           'Se a família já usa o portal, inclusive após um convite, escolha Vincular uma conta existente no caso. Em Dar acesso, a Administradora também pode marcar Vincular familiar que já usa o portal, informar o e-mail confirmado e escolher os casos. Não crie outra senha.',
+          'Se houver Pedidos de acesso familiar, a Administração ou o CM titular confere o destinatário e escolhe Aprovar ou Recusar. Após aprovação, a Administradora reabre Acesso da família, verifica a pessoa e copia o link individual para entrega pelo canal autorizado.',
           'Se a opção estiver disponível em Acesso da família, a Administradora confere o caso, informa o e-mail da pessoa da família, marca a autorização e escolhe Autorizar e criar link de convite.',
           'Confira a validade e use Copiar link antes de fechar a janela. Envie o link pessoal pelo canal combinado somente à pessoa convidada. Quem tiver o link poderá usá-lo.',
           'A pessoa abre o link. Se a conta é nova, cria uma senha, confirma o convite e entra com o e-mail indicado. Se já tem conta Família nesse e-mail, entra com a senha habitual para confirmar o convite. O aceite vincula a conta ao caso autorizado e o link não pode ser reutilizado.',
@@ -1176,6 +1275,12 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         ],
         duvidas: [
           {
+            pergunta:
+              'A pessoa já acompanha outro caso e o e-mail não foi localizado. Crio outra conta?',
+            resposta:
+              'Confira no sistema se a conta é do perfil Família, está ativa e usa o mesmo e-mail confirmado. Uma conta já aceita por convite pode ser vinculada. Verifique Revisar acessos no caso correto. Persistindo a dúvida, peça à Administração para conferir a conta sem divulgar endereço ou código no chat.',
+          },
+          {
             pergunta: 'Já registrei o e-mail do contato em Novo caso. Ele já recebe acesso?',
             resposta:
               'O contato cadastrado serve à ficha. O acesso depende do aceite do convite ou do vínculo concedido em Dar acesso ao caso.',
@@ -1191,9 +1296,11 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
           'Padroniza opções e estruturas para o plano, a ficha de plantão e as funções relacionadas ao cuidado.',
         quando: 'Ao ajustar o padrão de coleta ou adicionar uma opção aprovada para a equipe.',
         caminho:
-          'Administração › Modelos de cuidado › Modelo do plano de cuidado, Modelo da ficha de plantão, Papéis declarados ou Estado emocional observado. Para definir quem aprova o plano de crise, abra Administração › Pessoas e acessos › Contas e permissões › Plano de crise.',
+          'Administração › Modelos de cuidado › Roteiro de anamnese, Modelos de plano, Campos do plano de cuidado, Modelo da ficha de plantão, Papéis na rede de cuidado ou Opções de estado emocional. Para definir quem aprova o plano de crise, abra Administração › Pessoas e acessos › Contas e permissões › Plano de crise.',
         passos: [
           'Abra o modelo adequado e leia o estado vigente e o alcance da alteração.',
+          'No Roteiro de anamnese, escolha a Pergunta do roteiro ou Nova pergunta. Confira Seção, Pergunta, Tipo de resposta e Aplicável a. Para listas, revise as Opções. Observe a Prévia para o profissional antes de decidir.',
+          'Se aparecer Em validação, Permitir complemento e Obrigatoriedade fazem parte da simulação. Use Baixar proposta para revisão antes de sair. A prévia é temporária e mantém o roteiro em uso.',
           'Edite os itens aprovados com a coordenação. Antes de salvar ou publicar, confira quais campos são obrigatórios e as consequências para a equipe.',
           'Confira como o modelo aparece na tela que o usa, com caso e conta fictícios quando estiver homologando.',
         ],
@@ -1220,7 +1327,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
           'Altera parâmetros da operação, sugestões do roteiro e conteúdo institucional que a equipe consulta.',
         quando:
           'Ao manter as regras de atendimento, ajustar catálogos ou habilitar funções autorizadas.',
-        caminho: 'Administração › Sistema › Configuração.',
+        caminho: 'Administração › Regras de funcionamento › Configuração do sistema.',
         passos: [
           'Localize o ajuste e leia sua descrição antes de mudar. Confira o valor atual e quem registrou a última alteração, quando exibido.',
           'Para o Roteiro sugerido da anamnese, escreva uma pergunta por linha, com Seção :: Pergunta. Para sugestão etária, siga o formato mostrado na própria tela para infantil, adolescente ou adulto.',
@@ -1251,7 +1358,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         quando:
           'Se documentos, agenda ou áudio estiverem indisponíveis ou antes de mudar uma configuração institucional.',
         caminho:
-          'Administração › Sistema › Credenciais das integrações, quando disponível, e Administração › Configuração.',
+          'Administração › Regras de funcionamento › Integrações, quando disponível, e Administração › Regras de funcionamento › Configuração do sistema.',
         passos: [
           'Identifique qual função falhou e a mensagem apresentada. Compare com o estado da integração na área autorizada.',
           'Para documentos, confira a pasta raiz e se a equipe responsável pelo Drive já atribuiu as permissões institucionais necessárias.',
@@ -1281,7 +1388,8 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
           'A auditoria permite conferir ações do sistema. Solicitações de titular organizam pedidos formais relacionados aos dados.',
         quando:
           'Ao investigar mudança de acesso, esclarecer autoria ou receber um pedido que precise de registro institucional.',
-        caminho: 'Administração › Governança › Auditoria ou Solicitações do titular.',
+        caminho:
+          'Administração › Registros e privacidade › Histórico de ações ou Pedidos de dados pessoais.',
         passos: [
           'Em Auditoria, selecione período e filtros disponíveis. Confira a ação, a pessoa responsável e a referência do caso ou recurso permitido.',
           'Se houver pedido formal, registre ou abra a solicitação do titular correspondente, com finalidade e identificação necessárias.',
@@ -1359,6 +1467,11 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         ],
         duvidas: [
           {
+            pergunta: 'Posso corrigir um valor lançando de novo?',
+            resposta:
+              'Confira competência, filtros, caso, vigência e situação. Compare Cobranças do mês e Extrato da família. Se a origem for um turno, verifique o valor vigente na data. Se for despesa, confira o comprovante. Evite duplicar a cobrança e peça ao responsável financeiro para decidir o ajuste.',
+          },
+          {
             pergunta: 'Uma cobrança não apareceu.',
             resposta:
               'Confira mês, filtros, elegibilidade do turno e situação. Investigue antes de cadastrar um lançamento adicional.',
@@ -1376,7 +1489,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         caminho: 'Financeiro › Valor por turno ou Despesas do caso.',
         passos: [
           'Para valor por turno, use Registrar novo valor por turno e confira o alvo, vigência e valor nos campos disponíveis.',
-          'Para despesas, abra Registrar despesa, selecione o caso e informe os dados e documento comprobatório quando solicitado.',
+          'Para despesas, selecione o caso e informe responsável, descrição, data e valor. Confira Comprovante e Autorização aplicável antes de usar Registrar despesa.',
           'Revise o que já existe para evitar lançamentos duplicados. Salve e confira na lista correspondente.',
         ],
         configurar: [
@@ -1405,7 +1518,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         passos: [
           'Selecione a competência e confira cobranças, recebimentos, despesas e turnos considerados.',
           'Na Apuração, compare a lista de profissionais e valores com as bases de conferência autorizadas. Abra divergências antes de confirmar.',
-          'Em Fechar o mês, siga as etapas disponíveis, leia os bloqueios, revise o resumo e execute somente a confirmação apropriada.',
+          'Em Fechar o mês, percorra as etapas e abra os itens com divergência para corrigir na origem. É um roteiro de conferência. A conclusão dessa lista não bloqueia novos lançamentos na competência.',
           'Registre comprovantes ou notas na área correspondente conforme o fluxo da equipe.',
         ],
         configurar: [
@@ -1434,8 +1547,8 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         caminho: 'Financeiro › Notas fiscais › Registrar nota ou recibo.',
         passos: [
           'Localize a competência e o profissional ou lançamento correspondente.',
-          'Abra Registrar nota ou recibo, preencha o número, datas, valor e outras informações que a tela solicitar, e inclua o comprovante quando houver esse campo.',
-          'Revise e salve. Confira a situação e a associação na lista antes do fechamento.',
+          'Abra Registrar nota ou recibo e preencha os campos solicitados. Em Anexo, inclua o documento em PDF, JPEG, PNG ou WebP de até 5 MB.',
+          'Use Salvar registro fiscal. Confira a situação e a associação na lista antes do fechamento.',
         ],
         configurar: [
           'Use as categorias e as regras fiscais da organização. A permissão de Financeiro limita a operação aos fluxos autorizados.',
@@ -1467,7 +1580,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         quando: 'Quando você perdeu uma ação, não encontrou um caso ou o salvamento ficou incerto.',
         caminho: 'Confira a conta, o menu Mais, os filtros e Como funciona.',
         passos: [
-          'Confirme e-mail, perfil e pessoa acompanhada. No celular, procure o item em Mais. No caso, confira também Mais da ficha.',
+          'Confirme e-mail, perfil e pessoa acompanhada. No celular, procure o item em Mais. No caso, abra Seções na equipe ou Mais seções na área familiar.',
           'Se a lista estiver vazia, confira os filtros, o período e o vínculo. Se a mensagem pedir recarregar ou entrar de novo, siga somente a ação indicada.',
           'Se a gravação ficou incerta, verifique a lista ou o status da operação antes de repetir. Preserve rascunhos e observe avisos ao sair.',
           'Se persistir, relate horário, caminho percorrido, perfil, comportamento esperado e mensagem recebida ao canal autorizado. Use um exemplo fictício quando possível.',

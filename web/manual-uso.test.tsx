@@ -208,7 +208,18 @@ it('oferece Markdown UTF-8 navegável com o catálogo inteiro e sem dados do ate
   const [indice, conteudo] = markdown.split('<a id="roteiros"></a>');
 
   expect(indice).toContain('## Índice');
-  expect(indice).toContain('eb805cb1');
+  expect(indice).toContain('Edição 2');
+  expect(indice).toContain('não consulta dados');
+  expect(indice).toContain('Todas as famílias vinculadas');
+  expect(conteudo).toContain('Histórico de alterações');
+  expect(conteudo).toContain('Pedir acesso para outra pessoa');
+  expect(conteudo).toContain('Baixar proposta para revisão');
+  expect(conteudo).not.toMatch(
+    /Mais › (Configuração do caso|Saúde e contexto|Trabalho e plantão)|Administração › (Sistema|Governança) ›/,
+  );
+  for (const [, alvo] of markdown.matchAll(/\]\(#([a-z0-9-]+)\)/g)) {
+    expect(markdown).toContain(`<a id="${alvo}"></a>`);
+  }
   expect(indice).toContain('PT-BR');
   expect(indice).toContain('Não invente recursos');
   expect(indice).toContain('Não peça dados sensíveis');

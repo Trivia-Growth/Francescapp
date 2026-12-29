@@ -52,3 +52,4 @@
 - [x] 50. Facilitar o uso da Anamnese no plano e o preenchimento em sequência.
 - [x] 51. Integrar consulta de pessoas, vínculos e papéis, clarificar duplicidade e o histórico do Diário.
 - [x] 52. Conferir o conjunto em telas largas e estreitas, validar acesso e publicar em lote.
+- [x] 53. Atualizar a orientação por perfil e o guia para IA com cenários de uso, conferência e recuperação sem dados da pessoa.
