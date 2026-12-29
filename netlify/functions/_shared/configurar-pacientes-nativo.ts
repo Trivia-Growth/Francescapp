@@ -1,4 +1,6 @@
 import type { FonteDeConfiguracao } from '../../../supabase/functions/_shared/configuracao.ts';
+import { conviteLinkAtivo } from './auth-nativo/link-convite-familiar.ts';
+import { pedidosFamiliaresAtivos } from './configuracao-servidor.ts';
 import { comporPacientesNativo } from './compor-pacientes-nativo.ts';
 import {
   configurarDependenciasNativas,
@@ -12,9 +14,15 @@ export function configurarPacientesNativo(
    * na mesma instância eram dois handshakes TLS ao Supavisor no frio. */
   dependencias: DependenciasNativas = configurarDependenciasNativas(fonte),
 ) {
+  const pacientes = {
+    ...dependencias,
+    pedidosDisponiveis: conviteLinkAtivo(fonte)
+      ? () => pedidosFamiliaresAtivos(dependencias.pool)
+      : undefined,
+  };
   return {
     executar: (request: Request, rota: Parameters<typeof comporPacientesNativo>[1]) =>
-      comporPacientesNativo(request, rota, dependencias),
+      comporPacientesNativo(request, rota, pacientes),
     // O pool da Netlify fecha; a conexão por operação da Edge (D8) não tem o que fechar.
     encerrar: async () => {
       const conexao = dependencias.pool;

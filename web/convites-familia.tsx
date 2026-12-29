@@ -109,8 +109,8 @@ export function TelaConvitesFamilia({
       <h3 id="convites-familia-titulo">Convites da família</h3>
       {porLink && (
         <p className="m-0 max-w-texto text-meta text-sistema-texto-secundario">
-          Você cria um link e envia para a pessoa da família pelo meio que preferir. Ela abre o
-          link, cria uma senha e passa a acompanhar o caso.
+          Esta lista também pode incluir pedidos aprovados da família. Antes de copiar o link,
+          confirme o destinatário e se o acesso ainda é adequado. Envie o link diretamente à pessoa.
         </p>
       )}
       <form ref={formulario} onSubmit={autorizar} className="grid gap-sistema-2">

@@ -59,6 +59,7 @@ export async function comporPacientesNativo(
     pool: ConexaoCofrePostgres;
     referencias: ReferenciasCifraCofre;
     keyIdAtestado: string;
+    pedidosDisponiveis?: (() => Promise<boolean>) | undefined;
   },
 ): Promise<Response> {
   const controle = new AbortController();
@@ -94,7 +95,9 @@ export async function comporPacientesNativo(
     });
     const contexto = criarContextoAuthNativo(pedidoContexto, dependencias.fonte);
     if (rota === 'portal-familia')
-      return await noPrazo(() => atenderPortalFamilia(pedidoContexto, contexto));
+      return await noPrazo(() =>
+        atenderPortalFamilia(pedidoContexto, contexto, dependencias.pedidosDisponiveis),
+      );
     // Tela da Lista (tela-lista-uma-admissao): só o token na Edge, como a tela da ficha. A RPC
     // da tela admite a sessão uma vez, na transação da leitura, e devolve o perfil.
     if (rota === 'tela-lista') {
