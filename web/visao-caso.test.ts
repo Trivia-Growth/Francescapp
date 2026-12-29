@@ -102,6 +102,41 @@ const fontes = (parcial: Record<string, unknown> = {}) =>
 const bloco = (nome: string) => raiz.querySelector(`[data-bloco="${nome}"]`) as HTMLElement;
 const aguardar = () => new Promise((resolve) => setTimeout(resolve, 0));
 
+it.each([false, true])(
+  'preserva o sinal e só oferece ajuste da frequência a quem pode editar (%s)',
+  async (podeEditar) => {
+    desmontarAtual = montarVisaoCaso(
+      raiz,
+      paciente,
+      {
+        pendencias: {
+          consultar: async () => ({
+            paciente_id: id,
+            estado: 'informacao_insuficiente',
+            acordo: null,
+            ultima_atualizacao_em: null,
+            pendencias: [],
+            perfil_escrita_acordo: podeEditar,
+          }),
+        },
+      },
+      vi.fn(),
+    );
+    await vi.waitFor(() =>
+      expect(bloco('pendencias').textContent).toContain('Frequência a combinar'),
+    );
+    expect(
+      bloco('pendencias').querySelector(`a[href="${hashFicha(id, 'pendencias')}"]`),
+    ).toBeTruthy();
+    const atalho = bloco('pendencias').querySelector(`a[href="${hashFicha(id, 'preferencias')}"]`);
+    if (podeEditar) expect(atalho?.textContent).toContain('Preferências do caso');
+    else {
+      expect(atalho).toBeNull();
+      expect(bloco('pendencias').textContent).toContain('Falta combinar a frequência');
+    }
+  },
+);
+
 it('mostra somente respostas informadas do motivo e do foco nos campos de origem', async () => {
   const informado = (campo: string, valor: string) =>
     ({ campo, valor, estado: 'informado', fonte: 'Equipe', data: '2026-11-01' }) as const;

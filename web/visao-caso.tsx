@@ -799,9 +799,15 @@ export function TelaVisaoCaso({
                         <ListaDeLeitura itens={linhas} />
                       ) : (
                         <p className="m-0 text-corpo">
-                          {sinal.estado === 'informacao_insuficiente'
-                            ? 'Combine a frequência na seção Pendências.'
-                            : 'Nenhuma pendência em aberto.'}
+                          {sinal.estado !== 'informacao_insuficiente' ? (
+                            'Nenhuma pendência em aberto.'
+                          ) : sinal.perfil_escrita_acordo ? (
+                            <a href={hashFicha(paciente.id, 'preferencias')} data-atalho-da-visao>
+                              Combinar a frequência em Preferências do caso
+                            </a>
+                          ) : (
+                            'Falta combinar a frequência de atualização do caso.'
+                          )}
                         </p>
                       )}
                     </>

@@ -129,7 +129,7 @@ function Revisao({ caso, disponivel }: { caso: MeuCaso; disponivel: boolean }) {
       {gere ? (
         <a
           className="meus-casos-acao"
-          href={hashFicha(caso.paciente_id, 'plano')}
+          href={hashFicha(caso.paciente_id, 'preferencias')}
           data-paciente-id={caso.paciente_id}
         >
           <CalendarCog size={15} aria-hidden="true" /> Combinar intervalo de revisão
