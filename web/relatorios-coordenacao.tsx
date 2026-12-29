@@ -22,6 +22,7 @@ const dataHora = new Intl.DateTimeFormat('pt-BR', {
   dateStyle: 'long',
   timeStyle: 'short',
 });
+const diaBrasilia = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' });
 const dataCivil = (iso: string) => iso.split('-').reverse().join('/');
 const modelos = {
   reuniao: {
@@ -52,7 +53,8 @@ async function preparar(
   fontes: FontesVisaoCaso,
   sinal: AbortSignal,
 ): Promise<Relatorio> {
-  const gerado = dataHora.format(new Date());
+  const instante = new Date();
+  const gerado = dataHora.format(instante);
   if (modelo === 'reuniao' && fontes.pendencias) {
     const [operacao, tarefas] = await Promise.all([
       fontes.pendencias.consultar(id, sinal),
@@ -114,6 +116,24 @@ async function preparar(
   const ativos = objetivos
     .filter(({ estado }) => estado !== 'atingido' && estado !== 'encerrado')
     .sort((a, b) => a.dataRevisao.localeCompare(b.dataRevisao));
+  const hoje = diaBrasilia.format(instante);
+  const agenda = [
+    {
+      titulo: 'Com data de revisão anterior a hoje',
+      itens: ativos.filter((o) => o.dataRevisao < hoje),
+    },
+    { titulo: 'Revisão prevista para hoje', itens: ativos.filter((o) => o.dataRevisao === hoje) },
+    { titulo: 'Próximas revisões', itens: ativos.filter((o) => o.dataRevisao > hoje) },
+  ];
+  const revisoes = agenda
+    .filter(({ itens }) => itens.length)
+    .map(({ titulo, itens }) => ({
+      titulo: `${titulo} (${itens.length})`,
+      linhas: itens.map(
+        ({ descricao, dataRevisao, estado, versao }) =>
+          `${rotuloExibicao(descricao)} · Revisão em ${dataCivil(dataRevisao)} · ${estado} (v${versao})`,
+      ),
+    }));
   const estados = new Map<string, number>();
   for (const { estado } of objetivos) estados.set(estado, (estados.get(estado) ?? 0) + 1);
   return {
@@ -129,15 +149,9 @@ async function preparar(
             )
           : ['Nenhum objetivo nesta consulta.'],
       },
-      {
-        titulo: 'Próximas revisões dos objetivos ativos',
-        linhas: ativos.length
-          ? ativos.map(
-              ({ descricao, dataRevisao, estado, versao }) =>
-                `${rotuloExibicao(descricao)} · Revisão em ${dataCivil(dataRevisao)} · ${estado} (v${versao})`,
-            )
-          : ['Nenhum objetivo ativo nesta consulta.'],
-      },
+      ...(revisoes.length
+        ? revisoes
+        : [{ titulo: 'Agenda de revisões', linhas: ['Nenhum objetivo ativo nesta consulta.'] }]),
     ],
     cobertura: plano.proximo_cursor
       ? `Plano de cuidado · Cobertura parcial. A primeira página contém ${objetivos.length} ${objetivos.length === 1 ? 'objetivo' : 'objetivos'}. Há mais itens no plano.`

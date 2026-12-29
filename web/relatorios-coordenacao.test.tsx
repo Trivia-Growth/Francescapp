@@ -90,6 +90,7 @@ afterEach(() => {
   cleanup();
   bloquearDialogosDaSessao(false);
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 async function abrirReuniao() {
@@ -166,6 +167,30 @@ it('indica cobertura parcial e descarta a prévia no bloqueio da sessão', async
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   bloquearDialogosDaSessao(false);
   expect(screen.queryByText('Caso fictício')).toBeNull();
+});
+
+it('ordena as revisões ativas pelo dia de Brasília sem indicar cumprimento do objetivo', async () => {
+  vi.setSystemTime(new Date('2026-11-11T01:30:00Z'));
+  const { consultarObjetivos } = montar();
+  const [item] = (await consultarObjetivos()).itens;
+  const datas = ['2026-11-11', '2026-11-10', '2026-11-09'];
+  consultarObjetivos.mockResolvedValueOnce({
+    itens: datas.map((dataRevisao, i) => ({
+      ...item,
+      objetivo_id: String(i),
+      objetivo: { ...item.objetivo, dataRevisao },
+    })),
+    proximo_cursor: '',
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Evolução dos objetivos' }));
+  await screen.findByText('Revisão prevista para hoje (1)');
+  const titulos = screen.getAllByRole('heading', { level: 4 }).map((el) => el.textContent);
+  expect(titulos.slice(-3)).toEqual([
+    'Com data de revisão anterior a hoje (1)',
+    'Revisão prevista para hoje (1)',
+    'Próximas revisões (1)',
+  ]);
+  expect(screen.queryByText(/Conteúdo reservado/)).toBeNull();
 });
 
 it('ignora uma resposta da ficha anterior depois de trocar de caso', async () => {
