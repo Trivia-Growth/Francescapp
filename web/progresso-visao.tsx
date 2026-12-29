@@ -5,6 +5,8 @@ import {
   unidadeDoPlano,
   valorDoPlano,
 } from './panorama-plano.js';
+import type { ObservacaoObjetivo } from './evolucao-objetivo.js';
+import { paraVisivel } from './componentes/ui/data-civil.js';
 import type { ObjetivoAtual } from './plano-cuidado.js';
 
 // Só medidas escalares completas. Uma frase com números pode descrever várias
@@ -42,14 +44,20 @@ function comparar(inicial: string, atual: string, meta: string) {
     : 'Mais longe da meta';
 }
 
-export function ProgressoVisao({ objetivo }: { objetivo: ObjetivoAtual['objetivo'] }) {
+export function ProgressoVisao({
+  objetivo,
+  observacao,
+}: { objetivo: ObjetivoAtual['objetivo']; observacao?: ObservacaoObjetivo }) {
   const { indicador, observado } = indicadorDoPlano(objetivo.observacaoProgresso);
   const unidade = campoInformado(indicador);
   const inicial = campoInformado(objetivo.situacaoInicial.split(SEPARADOR_LINHA_BASE).at(-1) ?? '');
-  const atual = campoInformado(observado ?? '');
+  const mesmaMedida =
+    !observacao ||
+    observacao.medida.toLocaleLowerCase('pt-BR') === unidade.toLocaleLowerCase('pt-BR');
+  const atual = observacao?.valor ?? campoInformado(observado ?? '');
   const meta = campoInformado(objetivo.medida?.resultadoEsperado ?? '');
   const extensa = [inicial, atual, meta].some((v) => valorDoPlano(unidade, v).length > 8);
-  const tendencia = unidade && comparar(inicial, atual, meta);
+  const tendencia = mesmaMedida && unidade && comparar(inicial, atual, meta);
   return (
     <div className="visao-medidas">
       <div className="flex flex-wrap items-baseline justify-between gap-x-sistema-2 text-meta">
@@ -63,13 +71,22 @@ export function ProgressoVisao({ objetivo }: { objetivo: ObjetivoAtual['objetivo
         </div>
         <div>
           <dt>Atual</dt>
-          <dd>{valorDoPlano(unidade, atual) || 'Sem dado'}</dd>
+          <dd>{mesmaMedida ? valorDoPlano(unidade, atual) || 'Sem dado' : atual}</dd>
         </div>
         <div>
           <dt>Meta</dt>
           <dd>{valorDoPlano(unidade, meta) || 'A definir'}</dd>
         </div>
       </dl>
+      {observacao ? (
+        <div className="grid min-w-0 gap-sistema-1 wrap-anywhere">
+          <p className="m-0 text-meta text-sistema-texto-secundario">
+            Diário da equipe · {paraVisivel(observacao.data)} · {observacao.area}
+          </p>
+          <p className="m-0 text-corpo">Medida: {observacao.medida}</p>
+          <p className="m-0 whitespace-pre-wrap text-corpo">{observacao.detalhes}</p>
+        </div>
+      ) : null}
     </div>
   );
 }

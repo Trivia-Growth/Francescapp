@@ -1,3 +1,4 @@
+import { tituloObjetivoDiario } from './evolucao-objetivo.js';
 import { useId, useState } from 'react';
 import {
   conteudoEvolucaoDiarioSchema,
@@ -146,7 +147,7 @@ function Consulta({ registros, abrirRegistro }: Props) {
               </p>
               <dl className="my-sistema-2 grid min-w-0 gap-sistema-2">
                 {[
-                  ['Objetivo relacionado', dados.objetivoRelacionado],
+                  ['Objetivo relacionado', tituloObjetivoDiario(dados.objetivoRelacionado)],
                   ['Atividade', dados.atividade],
                   ['Progresso registrado', dados.progresso],
                   ['Observações compartilháveis', dados.observacoesCompartilhaveis],

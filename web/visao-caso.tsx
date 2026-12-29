@@ -5,6 +5,7 @@ import { RelatoriosCoordenacao } from './relatorios-coordenacao.js';
 import type { ServicoExportacao } from './exportacao.js';
 import { DicaContextual } from './componentes/ui/dica-contextual.js';
 import { areaContatoCoordenacao } from '../packages/contracts/src/contato-coordenacao.js';
+import { EvolucoesObjetivos, type FonteEvolucaoObjetivos } from './registrar-evolucao-objetivo.js';
 import { ProgressoVisao } from './progresso-visao.js';
 import { Plus } from 'lucide-react';
 import {
@@ -437,12 +438,14 @@ function FocoDoPlano({
 function ProximosPassos({
   pacienteId,
   tarefas,
+  aoAbrirTarefa,
   consultar,
   confirmarVinculoFonte,
   aoPerderAcesso,
 }: {
   pacienteId: string;
   tarefas: RegistroTarefa[];
+  aoAbrirTarefa?: (tarefaId: string) => void;
   consultar: NonNullable<FontesVisaoCaso['tarefas']>['consultarResponsaveis'];
   confirmarVinculoFonte: ((sinal: AbortSignal) => Promise<unknown>) | undefined;
   aoPerderAcesso: (erro: unknown) => void;
@@ -489,7 +492,20 @@ function ProximosPassos({
             : tarefa.responsavel;
         return (
           <li key={tarefa_id}>
-            <strong className="col-span-full">{rotuloExibicao(tarefa.descricao)}</strong>
+            {aoAbrirTarefa ? (
+              <button
+                type="button"
+                className="col-span-full flex min-h-11 min-w-0 cursor-pointer flex-wrap items-center justify-between gap-sistema-2 text-left text-sistema-acao"
+                onClick={() => aoAbrirTarefa(tarefa_id)}
+              >
+                <strong className="min-w-0 wrap-anywhere underline underline-offset-4">
+                  {rotuloExibicao(tarefa.descricao)}
+                </strong>
+                <span className="text-controle">Atualizar tarefa</span>
+              </button>
+            ) : (
+              <strong className="col-span-full">{rotuloExibicao(tarefa.descricao)}</strong>
+            )}
             <span className="visao-caso-prazo text-meta">
               Prazo: <time dateTime={tarefa.prazo}>{dataCivil(tarefa.prazo)}</time>
             </span>
@@ -811,6 +827,8 @@ export function TelaVisaoCaso({
   aoRecusarDocumentos,
   acoesEquipe,
   aoAbrirDestino,
+  aoAbrirTarefa,
+  evolucaoObjetivos,
   diarioDisponivel = true,
   secoesAtivas,
   registrarExportacao,
@@ -827,6 +845,8 @@ export function TelaVisaoCaso({
   aoRecusarDocumentos?: () => void;
   acoesEquipe?: readonly AcaoFichaEquipe[];
   aoAbrirDestino?: (acao: AcaoFichaEquipe) => void;
+  aoAbrirTarefa?: (tarefaId: string) => void;
+  evolucaoObjetivos?: FonteEvolucaoObjetivos;
   diarioDisponivel?: boolean;
   secoesAtivas?: readonly string[];
   fontesDiretas?: FontesVisaoCaso;
@@ -1000,28 +1020,58 @@ export function TelaVisaoCaso({
 
                 return {
                   conteudo: ativos.length ? (
-                    <ul className="visao-caso-lista" aria-label="Objetivos ativos">
-                      {ativos.map(({ objetivo_id, objetivo, data }) => (
-                        <li key={objetivo_id} className="visao-caso-objetivo">
-                          <div className="flex flex-wrap items-baseline justify-between gap-sistema-2">
-                            <strong>{rotuloExibicao(objetivo.descricao)}</strong>
-                            <MarcaEstado tom="suave">{objetivo.estado}</MarcaEstado>
-                          </div>
-                          <ProgressoVisao objetivo={objetivo} />
-                          <div className="flex flex-wrap gap-x-sistema-4 gap-y-sistema-1 text-meta text-sistema-texto-secundario">
-                            <span>
-                              {objetivo.responsavel === 'Não informado na fonte'
-                                ? 'Responsável a definir'
-                                : `Responsável: ${rotuloExibicao(objetivo.responsavel)}`}
-                            </span>
-                            {dataDeInstante(data) ? (
-                              <span>Versão de {dataDeInstante(data)}</span>
-                            ) : null}
-                            <span>{`Revisão prevista: ${dataCivil(objetivo.dataRevisao)}`}</span>
-                          </div>
-                        </li>
-                      ))}
-                    </ul>
+                    <EvolucoesObjetivos
+                      key={paciente.id}
+                      pacienteId={paciente.id}
+                      fonte={
+                        diarioDisponivel && (!secoesAtivas || secoesAtivas.includes('diario'))
+                          ? evolucaoObjetivos
+                          : undefined
+                      }
+                      aoPerderAcesso={aoPerderAcesso}
+                    >
+                      {(abrir, leituras) => (
+                        <ul className="visao-caso-lista" aria-label="Objetivos ativos">
+                          {ativos.map(({ objetivo_id, objetivo, data }) => (
+                            <li key={objetivo_id} className="visao-caso-objetivo">
+                              <div className="flex flex-wrap items-baseline justify-between gap-sistema-2">
+                                {abrir ? (
+                                  <button
+                                    type="button"
+                                    className="min-h-alvo-toque min-w-0 cursor-pointer text-left font-semibold text-sistema-acao underline underline-offset-4 wrap-anywhere focus-visible:outline-2 focus-visible:outline-sistema-foco"
+                                    aria-haspopup="dialog"
+                                    onClick={() => abrir({ objetivo_id, objetivo })}
+                                  >
+                                    {rotuloExibicao(objetivo.descricao)}
+                                    <span className="block text-meta font-normal">
+                                      Registrar evolução
+                                    </span>
+                                  </button>
+                                ) : (
+                                  <strong>{rotuloExibicao(objetivo.descricao)}</strong>
+                                )}
+                                <MarcaEstado tom="suave">{objetivo.estado}</MarcaEstado>
+                              </div>
+                              <ProgressoVisao
+                                objetivo={objetivo}
+                                observacao={leituras.get(objetivo_id)}
+                              />
+                              <div className="flex flex-wrap gap-x-sistema-4 gap-y-sistema-1 text-meta text-sistema-texto-secundario">
+                                <span>
+                                  {objetivo.responsavel === 'Não informado na fonte'
+                                    ? 'Responsável a definir'
+                                    : `Responsável: ${rotuloExibicao(objetivo.responsavel)}`}
+                                </span>
+                                {dataDeInstante(data) ? (
+                                  <span>Versão de {dataDeInstante(data)}</span>
+                                ) : null}
+                                <span>{`Revisão prevista: ${dataCivil(objetivo.dataRevisao)}`}</span>
+                              </div>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </EvolucoesObjetivos>
                   ) : (
                     <EstadoVazio titulo="Nenhum objetivo ativo nesta consulta." />
                   ),
@@ -1060,6 +1110,7 @@ export function TelaVisaoCaso({
                       key={paciente.id}
                       pacienteId={paciente.id}
                       tarefas={abertas}
+                      aoAbrirTarefa={confirmado ? aoAbrirTarefa : undefined}
                       consultar={confirmado ? tarefas.consultarResponsaveis : undefined}
                       confirmarVinculoFonte={confirmarVinculoFonte}
                       aoPerderAcesso={aoPerderAcesso}

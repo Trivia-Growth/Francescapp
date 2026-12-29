@@ -1,3 +1,4 @@
+import { tituloObjetivoDiario } from './evolucao-objetivo.js';
 import { EvolucoesPeriodo } from './evolucoes-periodo.js';
 import { rotuloExibicao } from './rotulo-exibicao.js';
 import { DicaContextual } from './componentes/ui/dica-contextual.js';
@@ -1187,7 +1188,9 @@ function RegistroArtigo({
                   [
                     'Objetivo relacionado',
                     conteudoEvolucao.objetivoRelacionado
-                      ? rotuloExibicao(conteudoEvolucao.objetivoRelacionado)
+                      ? rotuloExibicao(
+                          tituloObjetivoDiario(conteudoEvolucao.objetivoRelacionado) ?? '',
+                        )
                       : undefined,
                   ],
                 ]}

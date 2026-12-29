@@ -616,12 +616,14 @@ export function TelaTarefasCuidado({
   acessoPerdido,
   alteracaoPendente,
   sugestao,
+  tarefaInicialId,
 }: {
   pacienteId: string;
   servico: ServicoTarefasCuidado;
   acessoPerdido: (erro: unknown) => void;
   alteracaoPendente: (pendente: boolean) => void;
   sugestao?: TarefaSugerida;
+  tarefaInicialId?: string;
 }) {
   const [descartada, definirDescartada] = useState(false);
   const [fase, definirFase] = useState<Fase>({ fase: 'carregando' });
@@ -650,6 +652,29 @@ export function TelaTarefasCuidado({
   avisarPendente.current = alteracaoPendente;
   const formulariosAlteradosRef = useRef(new Set<string>());
   const tarefaDoModelo = useRef<string | null>(null);
+
+  const destinoInicial = useRef<HTMLElement>(null);
+  const destinoAtendido = useRef(false);
+
+  useEffect(() => {
+    if (
+      !tarefaInicialId ||
+      sugestao ||
+      descartada ||
+      fase.fase !== 'pronta' ||
+      destinoAtendido.current
+    )
+      return;
+    const artigo = destinoInicial.current;
+    if (!artigo) return;
+    // A conferência pode remontar a lista. Até lá só o cartão de leitura está disponível.
+    const editor = artigo.querySelector('details[data-edicao-tarefa]');
+    if (editor) editor.setAttribute('open', '');
+    const foco = editor?.querySelector<HTMLElement>('[name="estado"]:not(:disabled)') ?? artigo;
+    foco.focus();
+    foco.scrollIntoView?.({ block: 'center' });
+    destinoAtendido.current = !bloqueada;
+  }, [tarefaInicialId, sugestao, descartada, fase, bloqueada]);
 
   const definirStatusDoForm = useCallback((idForm: string, texto: string) => {
     definirStatusPorForm((atual) => ({ ...atual, [idForm]: texto }));
@@ -1136,6 +1161,8 @@ export function TelaTarefasCuidado({
             {registros.map((registro) => (
               <article
                 key={registro.tarefa_id}
+                ref={registro.tarefa_id === tarefaInicialId ? destinoInicial : undefined}
+                tabIndex={registro.tarefa_id === tarefaInicialId ? -1 : undefined}
                 hidden={!corresponde(registro)}
                 className={`grid gap-sistema-2 wrap-anywhere ${classeCartao}`}
               >
@@ -1217,7 +1244,10 @@ export function TelaTarefasCuidado({
                   />
                 ) : null}
                 {!sugestao && servico.atualizarTarefa && !bloqueada ? (
-                  <details className="min-w-0 border-t border-sistema-divisor pt-sistema-2">
+                  <details
+                    data-edicao-tarefa
+                    className="min-w-0 border-t border-sistema-divisor pt-sistema-2"
+                  >
                     <summary className="w-fit cursor-pointer py-sistema-2 text-controle text-sistema-acao">
                       Editar tarefa e anotar andamento
                     </summary>

@@ -1597,6 +1597,7 @@ async function comporSecaoTarefas(
   pendente: (valor: boolean) => void,
   acessoPerdido: (erro: unknown) => boolean,
   sugestao?: import('./tarefas-cuidado.js').TarefaSugerida,
+  tarefaInicialId?: string,
 ): Promise<ReactElement> {
   const [
     { TarefasComDisponibilidade },
@@ -1678,6 +1679,7 @@ async function comporSecaoTarefas(
         }
         return createElement(TelaTarefasCuidado, {
           pacienteId,
+          tarefaInicialId,
           servico,
           acessoPerdido,
           alteracaoPendente: pendente,
@@ -2712,6 +2714,7 @@ function secoesDaFicha(
       if (passos[id] !== 'indisponivel') anteriores[id] = passos[id];
     progressoDoGuia = resumirProgressoCadastro(anteriores);
   }
+  let tarefaDaVisao: string | undefined;
   const secoes: SecaoFicha[] = [
     {
       id: 'visao',
@@ -2852,6 +2855,36 @@ function secoesDaFicha(
           assinaturaSessao(sessao) === assinaturaSessao(atual);
         const visao = {
           ...comandosEquipe,
+          evolucaoObjetivos: tarefasDaVisao
+            ? {
+                servico: criarServicoDiarioHttp(identidadeAtual),
+                obterAreas: async () => {
+                  await pedirAreasDoDiario();
+                  return areasDiario;
+                },
+              }
+            : undefined,
+          aoAbrirTarefa: tarefasDaVisao
+            ? (tarefaId: string) => {
+                executarNaCasca(() => {
+                  const aberta = ficha;
+                  if (
+                    !aberta ||
+                    aberturaDaVisao !== consultaFicha ||
+                    visaoSuspensa ||
+                    aberta.secaoAtual() !== 'visao' ||
+                    fichaPaciente?.id !== id ||
+                    sessao?.session_id !== atual.session_id ||
+                    !navegacaoDoCaso?.secoes.includes('tarefas')
+                  )
+                    return;
+                  tarefaDaVisao = tarefaId;
+                  void aberta.selecionar('tarefas', { confirmar: false }).finally(() => {
+                    if (tarefaDaVisao === tarefaId) tarefaDaVisao = undefined;
+                  });
+                });
+              }
+            : undefined,
           etapaEAndamento,
           cadastroGuiado: podeConduzirCadastro
             ? createElement((await import('./cadastro-guiado-painel.js')).ResumoCadastroGuiado, {
@@ -3264,7 +3297,14 @@ function secoesDaFicha(
       id: 'tarefas',
       rotulo: 'Tarefas',
       descarte: descarteTarefa,
-      compor: async (pendente) => comporSecaoTarefas(paciente.id, pendente, acessoPerdido),
+      compor: async (pendente) => {
+        const alvo =
+          sessao?.session_id === atual.session_id && fichaPaciente?.id === paciente.id
+            ? tarefaDaVisao
+            : undefined;
+        tarefaDaVisao = undefined;
+        return comporSecaoTarefas(paciente.id, pendente, acessoPerdido, undefined, alvo);
+      },
     });
   if (atual.usuario.perfil === 'profissional')
     secoes.push({
@@ -4823,7 +4863,12 @@ function mostrarAcesso(mensagem = '', tom: 'error' | 'success' | 'neutral' = 'ne
   logoutView.hidden = true;
   revalidacaoStatus.hidden = true;
   acoesRevalidacao.hidden = true;
-  casca.atualizarNavegacao({ visivel: false, contaAnotacoes: undefined, fotoConta: undefined });
+  casca.atualizarNavegacao({
+    visivel: false,
+    contaAnotacoes: undefined,
+    sessaoAnotacoes: undefined,
+    fotoConta: undefined,
+  });
   loginView.hidden = false;
   document.title = 'FFCMApp | Acesso';
   aviso('login-feedback', mensagem, tom);
@@ -6990,6 +7035,7 @@ function aplicarSessao(atual: Sessao, conferirFinanceiro = false): void {
     cadastro: podeCadastrar,
     revisaoAcesso: revisao,
     contaAnotacoes: atual.usuario.id,
+    sessaoAnotacoes: atual.session_id,
     fotoConta:
       atual.usuario.perfil === 'familia'
         ? undefined

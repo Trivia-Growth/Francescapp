@@ -91,18 +91,23 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
           'No primeiro acesso, ao trocar de aparelho ou quando a entrada pedir nova autenticação.',
         caminho: 'Tela de entrada do Francescapp.',
         passos: [
-          'Para a equipe, use Entrar com Google da organização quando sua conta institucional tiver sido autorizada. Se a equipe orientou o acesso interno, abra essa opção e use seu e-mail e senha.',
+          'Para usar a conta institucional autorizada, escolha Entrar com Google da organização. Se recebeu uma senha temporária da Administração, abra Entrar com e-mail e senha, digite o e-mail cadastrado e essa senha e toque em Entrar com e-mail e senha.',
+          'Quando aparecer Nova senha, escolha uma senha pessoal diferente da temporária, com pelo menos 12 caracteres. Repita em Confirme a nova senha e escolha Trocar senha e entrar. O aplicativo abre sua sessão automaticamente. Nos próximos acessos, use a senha pessoal.',
           'Se recebeu um link de convite da equipe, abra-o dentro da validade. Para confirmar o convite, crie sua senha ou entre com a conta Família que já usa para o e-mail convidado.',
-          'Se a equipe criou sua conta Família em Pessoas e contas, use o e-mail e a senha inicial. Na primeira entrada, abra Confirmar o e-mail da conta interna, escolha Enviar código de confirmação e use Verificar código após receber o código. Depois, entre com e-mail e senha.',
           'Se esqueceu a senha do acesso por e-mail, use a recuperação na tela de entrada e siga o link recebido. No acesso com Google, recupere a conta pelo Google.',
         ],
         configurar: [
-          'A Administração concede o perfil conforme a função. Para vincular manualmente uma conta Família criada em Pessoas e contas, aguarde a confirmação do e-mail por código. O convite familiar por e-mail está desativado.',
+          'A Administração define o perfil. Se a conta Família foi criada com senha temporária, a equipe pode vinculá-la ao caso após a troca da senha. A pessoa que aceitou um convite por link já tem o vínculo com o caso autorizado.',
         ],
         conferir: [
           'Confira a identificação da conta e abra um destino compatível com sua função. Em aparelho compartilhado, use Sair ao terminar.',
         ],
         duvidas: [
+          {
+            pergunta: 'Recebi uma senha temporária. Preciso esperar um e-mail?',
+            resposta:
+              'Você já pode usar Entrar com e-mail e senha. A troca acontece no próprio formulário, sem código por e-mail. Se a senha temporária não chegou, procure a pessoa que criou a conta por um canal autorizado.',
+          },
           {
             pergunta: 'Entrei, mas não vejo meu caso.',
             resposta:
@@ -192,7 +197,10 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
           'Abra Como funciona e localize as regras e os canais de ajuda da Francescato.',
           'Escolha um objetivo ou use Buscar no manual. Filtre pelo que você quer fazer e abra um roteiro para ver o caminho, os passos e como conferir o resultado.',
           'Para consultar uma IA autorizada pela organização, use Baixar guia para IA (.md) em Como funciona. Substitua a edição anterior pelo arquivo novo na base da IA. O arquivo inclui instruções de uso, sem prontuários nem valores configurados pela instituição.',
-          'Durante uma demonstração, use Anotar ajuste. Registre apenas sugestões sobre o sistema. Abra o botão de novo para revisar e exportar o arquivo antes de sair da conta. As notas ficam neste navegador e são removidas ao sair.',
+          'Durante a demonstração, abra Conta e escolha Ativar anotações de ajustes, se essa opção aparecer. Na tela que precisa de correção, use Anotar ajuste. Descreva o problema e o resultado esperado sem incluir nomes, dados de pacientes, senhas ou conteúdo clínico.',
+          'Confira o aviso antes de escolher Salvar anotação. O aplicativo envia automaticamente à Administração o texto, a tela, a data e a identificação da sua conta. Anotações antigas continuam privadas neste navegador.',
+          'Se o envio falhar, a anotação fica pendente neste navegador. Antes de sair da conta, abra Conta › Reenviar anotações pendentes e confira o resultado. Use Exportar anotações para guardar uma cópia das suas notas deste navegador. Sair apaga as cópias locais.',
+          'Se você administra o aplicativo, abra Conta › Anotações da apresentação. Use Carregar mais quando disponível para conferir outros ajustes enviados.',
           'Use Instalar o app e siga as instruções do seu navegador e aparelho.',
           'Se aparecer Rever o tour, siga o roteiro do seu perfil. Abra o módulo desejado para praticar a tarefa.',
         ],
@@ -372,7 +380,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
           'Abra a ficha criada.',
         ],
         configurar: [
-          'O repasse depende da permissão da Administradora e da disponibilidade do cadastro guiado. Se a opção de criar o link não aparecer, consulte Acesso da família na ficha para vincular uma conta confirmada.',
+          'O repasse depende da permissão da Administradora e da disponibilidade do cadastro guiado. Se a opção de criar o link não aparecer, consulte Acesso da família na ficha para vincular uma conta ativa.',
         ],
         conferir: [
           'Identifique o caso pelo nome e confira a situação e o responsável. Quando houver repasse, confira a confirmação de acesso concedido e de tarefa enviada ao CM com o prazo informado.',
@@ -430,7 +438,9 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         passos: [
           'Confirme a pessoa no cabeçalho e observe a situação, o responsável, as pendências e a próxima revisão, quando exibidos.',
           'Em Progresso do plano, compare os valores de Inicial, Atual e Meta. Confira quem acompanha e a data prevista de revisão. Quando faltarem medidas, consulte o registro de origem. Use Ver plano completo para consultar os demais objetivos ou Novo objetivo para preparar uma meta, se o botão estiver disponível.',
-          'Em Próximos passos, confira o prazo, a prioridade e quem recebeu a tarefa. Use Ver tarefas para abrir a lista completa. Em História do cuidado, consulte o motivo e o foco atual. Abra Contatos para conferir os canais registrados na rede.',
+          'Para registrar uma observação da equipe, toque no título do objetivo em Progresso do plano. Em Registrar evolução, confira a Data da observação e escolha Área do atendimento. Preencha Valor observado e Medida ou unidade usando a mesma escala do plano. Por exemplo, para uma meta de 10 minutos, registre 8 no valor e minutos na medida.',
+          'Em Detalhes da evolução, descreva a atividade e o apoio necessário. Use Salvar evolução. Confira o valor em Atual, a data e a origem Diário da equipe. Para ver o histórico, abra Diário e confira as evoluções do objetivo. A anotação é restrita à equipe e preserva a versão aprovada da família. A avaliação formal do plano continua em Registrar revisão.',
+          'Em Próximos passos, selecione Atualizar tarefa na tarefa desejada para conferir o andamento e registrar o que mudou. Confira o prazo, a prioridade e quem recebeu a tarefa. Use Ver tarefas para abrir a lista completa. Em História do cuidado, consulte o motivo e o foco atual. Abra Contatos para conferir os canais registrados na rede.',
           'Para consultar um plano individualizado, abra Relatórios e escolha PTI · Terapêutico ou PFI · Funcional, quando disponível. Confira a classificação, o responsável, a intervenção, a frequência e a aprovação de cada versão. A prévia interna indica quantos objetivos ainda estão sem classificação.',
           'Para uma reunião, abra Relatórios e escolha Reunião e pendências ou Evolução dos objetivos. Em Evolução dos objetivos, compare as revisões com data passada, de hoje e futuras. Confira o histórico no Plano antes de concluir que uma revisão está pendente. A prévia identifica as fontes e pode ser fechada sem gravar. Para imprimir a síntese é preciso autorizar a exportação do caso completo, com destinatário e propósito. O histórico é preservado mesmo se a impressão for cancelada.',
           'Para entender o contexto, consulte os blocos de histórico, rede e documentos, conforme seu acesso. Use Ver histórico completo, Ver rede completa ou Ver documentos para abrir os registros de origem. Em História do cuidado, use Ver em Anamnese para consultar a entrevista completa.',
@@ -1125,7 +1135,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
           'Para registrar um acontecimento, abra Contar como foi o dia. Para solicitar contato, abra Pedir retorno, escreva o motivo e use Enviar mensagem. Confira a resposta no Diário junto do pedido. Essas opções dependem do acesso ao Diário.',
         ],
         configurar: [
-          'A equipe autorizada pode vincular pelo e-mail confirmado quem já aceitou um convite ou confirmou o cadastro por código. A equipe publica cada conteúdo para a audiência correspondente.',
+          'A equipe pode vincular a conta Família ativa pelo e-mail cadastrado, depois do aceite do convite ou da troca da senha temporária. Cada conteúdo aparece conforme o público escolhido pela equipe.',
         ],
         conferir: [
           'Você vê os itens enviados para o seu acesso. Confirme a pessoa no cabeçalho antes de enviar um relato.',
@@ -1197,7 +1207,10 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
           'Administração › Pessoas e acessos › Contas e permissões. Para incluir uma pessoa, escolha Dar acesso a alguém no índice.',
         passos: [
           'Identifique o e-mail exato da pessoa e confira se já existe uma conta ou concessão.',
-          'Em Dar acesso a alguém, selecione função, casos e escopos necessários nos passos oferecidos. Confira o resumo antes de confirmar. Para a conta Família criada em Pessoas e contas, aguarde a confirmação do e-mail por código antes de fazer o vínculo ao caso.',
+          'Em Dar acesso a alguém, selecione a função, os casos e as permissões necessárias. Para uma conta interna nova, escolha E-mail e senha. Se o perfil for Família, o assistente já usa esse método.',
+          'Use Gerar senha temporária ou digite uma senha forte de pelo menos 12 caracteres. Use Copiar senha temporária antes de avançar. Confira a pessoa e o resumo antes de confirmar. Após o envio, o aplicativo descarta a senha.',
+          'Depois da criação, use Copiar instruções de acesso. Confira o endereço do aplicativo e o e-mail de destino. Envie as instruções à pessoa pelo canal autorizado. Entregue a senha temporária pessoalmente, em separado, e substitua o conteúdo da área de transferência.',
+          'Enquanto aparecer Aguardando troca de senha, a pessoa deve entrar com a senha temporária, criar e confirmar a senha pessoal e escolher Trocar senha e entrar. Para uma conta Família, aguarde essa etapa antes de fazer o vínculo ao caso.',
           'Em Pessoas e contas, revise o cadastro e os vínculos. Na troca de função ou desligamento, retire a concessão correspondente e confira quais outras continuam válidas.',
           'Peça para a pessoa entrar com a própria conta e verificar a tarefa esperada.',
           'Na mesma central, em Equipe, use Gerenciar foto na conta interna desejada. Escolha uma imagem e salve, ou use Remover foto. A ação só muda a foto da conta selecionada.',
@@ -1250,25 +1263,26 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         titulo: 'Vincular ou revisar o acesso da família',
         perfis: ['administracao', 'cm', 'familia'],
         resumo:
-          'A equipe autorizada pode convidar uma pessoa da família por link, quando disponível, ou vincular uma conta confirmada ao caso. Também pode conferir ou encerrar o acesso.',
+          'A equipe autorizada pode convidar uma pessoa da família por link, quando disponível, ou vincular uma conta ativa ao caso. Também pode conferir ou encerrar o acesso.',
         quando:
           'Quando alguém da família precisa acompanhar o cuidado no app, ou quando o acesso precisa ser atualizado.',
         caminho:
           'Casos › abra o caso › Pessoas e ajustes › Acesso da família. No celular, abra Mais. Para administrar contas, abra Administração › Pessoas e acessos › Contas e permissões.',
         passos: [
-          'Se a família já usa o portal, inclusive após um convite, escolha Vincular uma conta existente no caso. Em Dar acesso, a Administradora também pode marcar Vincular familiar que já usa o portal, informar o e-mail confirmado e escolher os casos. Não crie outra senha.',
+          'Se a família já usa o portal, inclusive após um convite, escolha Vincular uma conta existente no caso. Em Dar acesso, a Administradora também pode marcar Vincular familiar que já usa o portal, informar o e-mail da conta ativa e escolher os casos. Não crie outra senha.',
           'Se houver Pedidos de acesso familiar, a Administração ou o CM titular confere o destinatário e escolhe Aprovar ou Recusar. Após aprovação, a Administradora reabre Acesso da família, verifica a pessoa e copia o link individual para entrega pelo canal autorizado.',
           'Se a opção estiver disponível em Acesso da família, a Administradora confere o caso, informa o e-mail da pessoa da família, marca a autorização e escolhe Autorizar e criar link de convite.',
           'Confira a validade e use Copiar link antes de fechar a janela. Envie o link pessoal pelo canal combinado somente à pessoa convidada. Quem tiver o link poderá usá-lo.',
           'A pessoa abre o link. Se a conta é nova, cria uma senha, confirma o convite e entra com o e-mail indicado. Se já tem conta Família nesse e-mail, entra com a senha habitual para confirmar o convite. O aceite vincula a conta ao caso autorizado e o link não pode ser reutilizado.',
           'Antes do aceite, a Administradora pode escolher Desativar link ou Gerar novo link de convite em Acesso da família. Gerar outro invalida o anterior.',
-          'Sem convite, a Administradora autorizada pode usar Criar conta da família na ficha. Confira a pessoa e o caso e siga as etapas do assistente. Se a conta já existe e está confirmada, vá direto a Vincular uma conta existente.',
-          'A pessoa confirma o próprio e-mail em Confirmar o e-mail da conta interna, usando Enviar código de confirmação e Verificar código. O convite familiar por e-mail está desativado.',
-          'Depois da confirmação, a Administradora autorizada ou o CM responsável abre Acesso da família no caso, preenche E-mail da conta da família e Motivo e aciona Dar acesso ao caso. Confira o endereço e o caso antes de confirmar. Use Revisar acessos para verificar o vínculo.',
+          'Sem convite, a Administradora autorizada pode usar Criar conta da família na ficha. Confira a pessoa e o caso e siga as etapas do assistente. Se a conta já existe e está ativa, vá direto a Vincular uma conta existente.',
+          'Use Gerar senha temporária ou digite uma senha de pelo menos 12 caracteres. Antes de enviar o cadastro, use Copiar senha temporária. Entregue a senha pessoalmente. Após criar a conta, use Copiar instruções de acesso para enviar em separado o endereço do aplicativo e o e-mail de entrada.',
+          'A pessoa abre Entrar com e-mail e senha e informa o e-mail cadastrado e a senha temporária. Em Nova senha, cria uma senha pessoal diferente, com pelo menos 12 caracteres. Repete em Confirme a nova senha e escolhe Trocar senha e entrar. A sessão abre automaticamente.',
+          'Depois da troca de senha, a Administradora autorizada ou o CM responsável abre Acesso da família no caso, preenche E-mail da conta da família e Motivo e aciona Dar acesso ao caso. Confira o endereço e o caso antes de confirmar. Use Revisar acessos para verificar o vínculo.',
           'Se precisar retirar o vínculo, use Encerrar acesso e informe o motivo. A retirada do acesso ao caso tem efeito imediato.',
         ],
         configurar: [
-          'Cada familiar usa a própria conta, com e-mail confirmado, e tem um vínculo individual ao caso. O link de pré-anamnese permite enviar um relato e tem finalidade separada do acesso ao portal.',
+          'Cada familiar usa a própria conta e tem um vínculo individual ao caso. O link de pré-anamnese permite enviar um relato e tem finalidade separada do acesso ao portal.',
         ],
         conferir: [
           'A família enxerga a pessoa vinculada e os itens compartilhados. A equipe confere o estado da concessão.',
@@ -1278,7 +1292,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
             pergunta:
               'A pessoa já acompanha outro caso e o e-mail não foi localizado. Crio outra conta?',
             resposta:
-              'Confira no sistema se a conta é do perfil Família, está ativa e usa o mesmo e-mail confirmado. Uma conta já aceita por convite pode ser vinculada. Verifique Revisar acessos no caso correto. Persistindo a dúvida, peça à Administração para conferir a conta sem divulgar endereço ou código no chat.',
+              'Confira no sistema se a conta é do perfil Família, está ativa e usa o mesmo e-mail cadastrado. Se aparecer Aguardando troca de senha, oriente a pessoa a concluir a primeira entrada. Verifique Revisar acessos no caso correto. Se persistir a dúvida, peça ajuda à Administração sem divulgar o endereço ou a senha no chat.',
           },
           {
             pergunta: 'Já registrei o e-mail do contato em Novo caso. Ele já recebe acesso?',

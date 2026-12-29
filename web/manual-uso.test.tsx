@@ -130,8 +130,9 @@ it('filtra a ajuda da Família, dá saída para busca vazia e preserva regras, i
   expect(document.activeElement).toBe(
     tela.getByRole('heading', { name: 'Vincular ou revisar o acesso da família' }),
   );
-  expect(tela.getByText(/o convite familiar por e-mail está desativado/i)).toBeTruthy();
-  expect(tela.getByText(/depois da confirmação.*Dar acesso ao caso/i)).toBeTruthy();
+  expect(tela.getByText(/Antes de enviar o cadastro, use Copiar senha temporária/i)).toBeTruthy();
+  expect(tela.getByText(/Confirme a nova senha e escolhe Trocar senha e entrar/)).toBeTruthy();
+  expect(tela.getByText(/depois da troca de senha.*Dar acesso ao caso/i)).toBeTruthy();
   await pessoa.tab();
   expect(document.activeElement).toBe(tela.getByRole('button', { name: 'Voltar ao índice' }));
   await pessoa.keyboard('{Enter}');
@@ -212,6 +213,21 @@ it('oferece Markdown UTF-8 navegável com o catálogo inteiro e sem dados do ate
   expect(indice).toContain('não consulta dados');
   expect(indice).toContain('Todas as famílias vinculadas');
   expect(conteudo).toContain('Histórico de alterações');
+  expect(indice).toContain('Trocar senha e entrar');
+  expect(indice).toContain('Reenviar anotações pendentes');
+  expect(conteudo).toContain('Anotações antigas continuam privadas');
+  expect(conteudo).toContain('Conta › Anotações da apresentação');
+  expect(conteudo).toContain('envia automaticamente à Administração');
+  expect(conteudo).toContain('Copiar instruções de acesso');
+  expect(conteudo).toContain('Atualizar tarefa');
+  expect(conteudo).toContain('Registrar evolução');
+  expect(conteudo).toContain('Medida ou unidade');
+  expect(conteudo).toContain('Diário da equipe');
+  expect(conteudo).toContain('Aguardando troca de senha');
+  expect(conteudo).toContain('A sessão abre automaticamente');
+  expect(conteudo).not.toMatch(
+    /Enviar código de confirmação|Verificar código|confirmar o cadastro por código/i,
+  );
   expect(conteudo).toContain('Pedir acesso para outra pessoa');
   expect(conteudo).toContain('Baixar proposta para revisão');
   expect(conteudo).not.toMatch(

@@ -304,3 +304,71 @@ it('abre o histórico sob demanda e separa as anotações por versão', async ()
       .filter((x) => x?.startsWith('Versão')),
   ).toEqual(['Versão 2', 'Versão 1']);
 });
+
+it.each([true, false])(
+  'abre apenas a tarefa escolhida com edição disponível %s',
+  async (edicao) => {
+    const atualizarTarefa = vi.fn();
+    const painel = render(
+      createElement(TelaTarefasCuidado, {
+        pacienteId: pendenteBase.paciente_id,
+        tarefaInicialId: registroVinculado.tarefa_id,
+        acessoPerdido: vi.fn(),
+        alteracaoPendente: vi.fn(),
+        servico: {
+          consultarTarefas: async () => [
+            { ...registroVinculado, tarefa_id: '30000000-0000-4000-8000-000000000002' },
+            registroVinculado,
+          ],
+          ...(edicao ? { atualizarTarefa } : {}),
+        },
+      }),
+    );
+    const artigos = await painel.findAllByRole('article');
+    const alvo = artigos[1];
+    expect(artigos[0].querySelector('details[open]')).toBeNull();
+    if (edicao) {
+      await vi.waitFor(() => expect(alvo.querySelector('details[open]')).not.toBeNull());
+      expect(document.activeElement).toBe(alvo.querySelector('[name="estado"] + button'));
+    } else {
+      await vi.waitFor(() => expect(document.activeElement).toBe(alvo));
+      expect(alvo.querySelector('form')).toBeNull();
+    }
+    expect(atualizarTarefa).not.toHaveBeenCalled();
+    painel.unmount();
+  },
+);
+
+it('o atalho mantém a tarefa consultável enquanto outro envio impede a edição', async () => {
+  const ciclo = {
+    consultar: vi.fn().mockResolvedValue({
+      epoca: 2,
+      reserva: { id: pendenteBase.reserva_id, estado: 'aberta' },
+      resultado_pendente: null,
+    }),
+    encerrar: vi.fn(),
+    reconhecer: vi.fn(),
+    liberar: vi.fn(),
+    gravar: vi.fn(),
+  };
+  const painel = render(
+    createElement(TelaTarefasCuidado, {
+      pacienteId: pendenteBase.paciente_id,
+      tarefaInicialId: registroVinculado.tarefa_id,
+      acessoPerdido: vi.fn(),
+      alteracaoPendente: vi.fn(),
+      servico: {
+        consultarTarefas: async () => [registroVinculado],
+        atualizarTarefa: vi.fn(),
+        ciclo,
+      },
+    }),
+  );
+  await painel.findByText(/Há um envio de tarefa em andamento/);
+  const artigo = await painel.findByRole('article');
+  await vi.waitFor(() => expect(document.activeElement).toBe(artigo));
+  expect(artigo.querySelector('form')).toBeNull();
+  expect(ciclo.encerrar).not.toHaveBeenCalled();
+  expect(ciclo.gravar).not.toHaveBeenCalled();
+  painel.unmount();
+});

@@ -1472,3 +1472,24 @@ it('separa o atendimento por ocorrência dos registros recentes e exclui rascunh
   );
   expect(recente?.textContent).toContain('Último registro Tarefa · 20/11/2026');
 });
+
+it('abre a tarefa confirmada pelo título sem colocar o identificador na URL', async () => {
+  const aoAbrirTarefa = vi.fn();
+  const painel = render(
+    createElement(TelaVisaoCaso, {
+      paciente,
+      fontes: fontes(),
+      acessoPerdido: () => false,
+      aoAbrirTarefa,
+    }),
+    { container: raiz },
+  );
+  const endereco = location.href;
+  const destino = await painel.findByRole('button', {
+    name: /Ligar para a família Atualizar tarefa/,
+  });
+  destino.click();
+  expect(aoAbrirTarefa).toHaveBeenCalledWith(id);
+  expect(location.href).toBe(endereco);
+  painel.unmount();
+});
