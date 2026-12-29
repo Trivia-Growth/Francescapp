@@ -1,4 +1,3 @@
-import { BookOpen } from 'lucide-react';
 import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react';
 import type { ComandoModeloPlano, ModeloPlano } from '../packages/contracts/src/modelos-plano.js';
 import { type ClienteFFCM, mensagemFalha, resultadoIncerto } from './api.js';
@@ -99,8 +98,8 @@ export function BibliotecaModelosPlano({
       aria-busy={ocupada}
     >
       <header className="flex flex-wrap items-center justify-between gap-sistema-3">
-        <h3 id={titulo} className="m-0 flex items-center gap-sistema-2 text-secao">
-          <BookOpen size={20} aria-hidden="true" /> Modelos de plano
+        <h3 id={titulo} className="m-0 font-serifada text-secao">
+          Modelos de plano
         </h3>
         {!consultada ? (
           <Botao peso="secundario" aoAtivar={() => void ler()}>
