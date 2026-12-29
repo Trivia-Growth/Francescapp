@@ -1,0 +1,148 @@
+.roteiro-plano {
+  display: grid;
+  gap: 1rem;
+  overflow-wrap: anywhere;
+  container-type: inline-size;
+}
+.roteiro-plano dl {
+  margin: 0;
+  display: grid;
+  gap: 1rem;
+}
+.roteiro-plano dt,
+.roteiro-plano small {
+  color: var(--color-sistema-texto-secundario);
+  font-size: .875rem;
+  font-weight: 500;
+}
+.roteiro-plano dd {
+  margin: .25rem 0 0;
+  white-space: pre-line;
+}
+.roteiro-plano .marcos-plano {
+  padding-block: 1rem;
+  border-block: 1px solid var(--color-sistema-divisor);
+  gap: 0;
+}
+.marcos-plano > div {
+  position: relative;
+  padding: 0 0 1.125rem 1.375rem;
+}
+.marcos-plano > div:last-child {
+  padding-bottom: 0;
+}
+.marcos-plano > div::before {
+  content: "";
+  position: absolute;
+  top: .4rem;
+  left: 0;
+  width: .65rem;
+  height: .65rem;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+.marcos-plano > div:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  inset: 1.2rem auto -.2rem .28rem;
+  border-left: 1px solid var(--color-sistema-divisor);
+}
+@container (min-width: 38rem) {
+  .roteiro-plano dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .roteiro-plano .marcos-plano {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .marcos-plano > div {
+    padding: 1.6rem 1rem 0 0;
+  }
+  .marcos-plano > div:not(:last-child)::after {
+    inset: .7rem .35rem auto 1rem;
+    border-top: 1px solid var(--color-sistema-divisor);
+  }
+}
+.panorama-plano {
+  display: grid;
+  min-width: 0;
+  gap: var(--espaco-4);
+  padding: clamp(.875rem, 2vw, 1.5rem);
+  overflow-wrap: anywhere;
+  container-type: inline-size;
+  background: var(--color-sistema-hoje);
+  border-radius: var(--radius-card);
+}
+.panorama-topo {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: .375rem;
+}
+.panorama-topo span,
+.panorama-plano a,
+.panorama-plano time,
+.panorama-plano button span {
+  font-size: .875rem;
+  color: var(--color-sistema-acao);
+}
+.panorama-plano dl {
+  display: grid;
+  gap: 1rem;
+  margin: 0;
+}
+.panorama-plano dd {
+  margin: .25rem 0 0;
+}
+.panorama-plano dt {
+  font-weight: 600;
+}
+.panorama-plano a {
+  display: inline-block;
+  text-underline-offset: .2em;
+  padding-block: .25rem;
+}
+.panorama-plano ol {
+  list-style: none;
+  padding: 0;
+  margin: .5rem 0 0;
+}
+.panorama-plano li {
+  border-top: 1px solid var(--color-sistema-divisor);
+}
+.panorama-plano li button {
+  display: grid;
+  width: 100%;
+  gap: .125rem .75rem;
+  padding: .6rem .25rem;
+  background: transparent;
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  line-height: 1.4;
+  color: inherit;
+  white-space: normal;
+}
+.panorama-plano button:hover strong {
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+.panorama-plano button:focus-visible,
+article[id^="objetivo-plano-"]:focus-visible {
+  outline: 2px solid var(--color-sistema-acao);
+  outline-offset: 2px;
+}
+article[id^="objetivo-plano-"] {
+  scroll-margin-top: 6rem;
+}
+@container (min-width: 38rem) {
+  .panorama-plano dl {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  }
+  .panorama-plano li button {
+    grid-template-columns: 9rem minmax(0, 1fr) auto;
+    align-items: baseline;
+  }
+}

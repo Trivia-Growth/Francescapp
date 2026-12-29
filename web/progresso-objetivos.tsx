@@ -1,3 +1,4 @@
+import { rotuloExibicao } from './rotulo-exibicao.js';
 import { ChartLine } from 'lucide-react';
 import { useId } from 'react';
 import {
@@ -85,10 +86,10 @@ function LinhaObjetivo({
   return (
     <li className="progresso-objetivo">
       <div className="progresso-objetivo-texto">
-        <strong>{objetivo.descricao}</strong>
+        <strong>{rotuloExibicao(objetivo.descricao)}</strong>
         <dl className="progresso-medida">
           <div>
-            <dt>Situação inicial</dt>
+            <dt>De onde partimos?</dt>
             <dd>{objetivo.situacaoInicial}</dd>
           </div>
           {medida?.resultadoEsperado ? (
@@ -99,7 +100,7 @@ function LinhaObjetivo({
           ) : null}
           {medida?.prazo ? (
             <div>
-              <dt>Prazo</dt>
+              <dt>Até quando?</dt>
               <dd>
                 <time dateTime={medida.prazo}>{dataCivil(medida.prazo)}</time>
               </dd>
@@ -119,6 +120,9 @@ function LinhaObjetivo({
               <span aria-hidden="true">{sinal(ultimo.nivel)}</span>
               {rotulosNivelAlcance[ultimo.nivel as NivelAlcance]}
             </span>
+            <time dateTime={ultimo.registrado_em}>
+              Última avaliação · {dia.format(new Date(ultimo.registrado_em))}
+            </time>
             <GraficoAlcance objetivo={objetivo} />
           </>
         ) : (
@@ -133,7 +137,9 @@ function LinhaObjetivo({
             {familia ? 'Ver evolução' : 'Histórico das revisões'} ({objetivo.niveis.length})
           </summary>
           <table>
-            <caption className="sr-only">Evolução de “{objetivo.descricao}” por revisão</caption>
+            <caption className="sr-only">
+              Evolução de “{rotuloExibicao(objetivo.descricao)}” por revisão
+            </caption>
             <thead>
               <tr>
                 <th scope="col">Revisão</th>
@@ -150,7 +156,7 @@ function LinhaObjetivo({
                     </time>
                     {!familia && item.autor_usuario_id ? (
                       <span className="progresso-autor">
-                        {nomeDoUsuario?.(item.autor_usuario_id) ?? 'Equipe'}
+                        {rotuloExibicao(nomeDoUsuario?.(item.autor_usuario_id) ?? 'Equipe')}
                       </span>
                     ) : null}
                   </td>
@@ -238,9 +244,9 @@ export function ProgressoDosObjetivos({
 
 export type EscolhaNivel = { nivel: NivelAlcance; observacao: string };
 
-/** O mesmo recorte na tela e no envio: objetivos não encerrados, até 20 por revisão. */
+/** Ofereça todos os objetivos vigentes. O limite de 20 vale para as avaliações escolhidas. */
 export function objetivosAvaliaveis(objetivos: readonly ObjetivoComProgresso[]) {
-  return objetivos.filter((item) => item.estado !== 'encerrado').slice(0, 20);
+  return objetivos.filter((item) => item.estado !== 'encerrado');
 }
 
 /** Na confirmação da revisão: um grupo de opções por objetivo em andamento, todos opcionais. */
@@ -257,24 +263,30 @@ export function NiveisDaRevisao({
 }) {
   const id = useId();
   const avaliaveis = objetivosAvaliaveis(objetivos);
-  const restantes =
-    objetivos.filter((item) => item.estado !== 'encerrado').length - avaliaveis.length;
+  const quantidade = avaliaveis.filter((o) => escolhas[o.objetivo_id]).length;
   if (!avaliaveis.length) return null;
   return (
     <div className="progresso-revisao">
       <p className="progresso-legenda">
-        Se quiser, registre o alcance de cada objetivo nesta revisão. Deixe em branco o que não foi
-        avaliado.
-        {restantes > 0
-          ? ` Esta revisão mostra os primeiros 20 objetivos; ${restantes} ficam para a próxima.`
-          : ''}
+        Quanto avançamos em cada objetivo? Escolha um nível para registrar o progresso nesta
+        revisão. Deixe em branco o que não foi avaliado.
+        {avaliaveis.length > 20 ? (
+          <output>
+            {' '}
+            {quantidade} de 20 avaliações selecionadas. Para trocar uma escolha, use Limpar nível.
+          </output>
+        ) : null}
       </p>
       {avaliaveis.map((objetivo, indice) => {
         const escolha = escolhas[objetivo.objetivo_id];
         const grupo = `${id}-${indice}`;
         return (
-          <fieldset key={objetivo.objetivo_id} className="progresso-escala" disabled={desabilitado}>
-            <legend>{objetivo.descricao}</legend>
+          <fieldset
+            key={objetivo.objetivo_id}
+            className="progresso-escala"
+            disabled={desabilitado || (!escolha && quantidade >= 20)}
+          >
+            <legend>{rotuloExibicao(objetivo.descricao)}</legend>
             <div className="progresso-escala-opcoes">
               {NIVEIS.map((nivel) => (
                 <label key={nivel} className="progresso-escala-opcao">

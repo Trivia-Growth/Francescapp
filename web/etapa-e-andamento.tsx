@@ -1,3 +1,4 @@
+import { rotulosEtapa as rotulos } from './rotulos-etapa.js';
 import { DicaContextual } from './componentes/ui/dica-contextual.js';
 import {
   type FormEvent,
@@ -23,20 +24,11 @@ import { Botao } from './componentes/ui/botao.js';
 import { Esqueleto } from './componentes/ui/esqueleto.js';
 import { dataDeInstante } from './datas.js';
 
-type Etapa = z.infer<typeof etapaCasoSchema>;
 type EtapaAtual = z.infer<typeof etapaCasoEquipeSchema>;
 type Andamento = z.infer<typeof andamentoCasoSchema>;
 type Historico = z.infer<typeof historicoEtapaCasoSchema>;
 type Comando = z.infer<typeof registrarEtapaCasoSchema>;
 type Executar = <T>(operacao: () => Promise<T>, sinal: AbortSignal) => Promise<T>;
-
-const rotulos: Record<Etapa, string> = {
-  diagnostico: 'Diagnóstico',
-  planejamento: 'Planejamento',
-  implementacao: 'Implementação',
-  coordenacao: 'Coordenação',
-  monitoramento: 'Monitoramento',
-};
 
 type Leitura<T> = {
   ler: (sinal: AbortSignal) => Promise<T>;

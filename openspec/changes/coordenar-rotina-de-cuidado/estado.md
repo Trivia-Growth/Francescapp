@@ -107,3 +107,7 @@ Conferidos a carteira, a identificação e os fatos da Visão. O prefixo é omit
 ### 21 · Separa leitura de respostas salvas e preenchimento da Anamnese
 
 No cenário de demonstração, 52 respostas com perguntas em 390 e 1366 px. Conferidos o retorno à leitura, a retomada do rascunho e o bloqueio do envio em leitura. Fontes e datas ficam em cada seção. Próxima etapa é a revisão do plano.
+
+### 22 · Organiza o plano por etapa do caso, responsáveis, marcos e progresso
+
+Conferida a navegação da data ao objetivo em duas larguras. O panorama usa a etapa do caso e indica a página se a lista for parcial. A revisão permite selecionar até 20 objetivos inclusive após o vigésimo. O valor observado na fonte permanece distinto de uma avaliação da equipe. Sem mudança de prazos ou vínculo. Próxima etapa é a validação conjunta.

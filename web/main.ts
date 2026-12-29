@@ -1,3 +1,4 @@
+import { nomeExibicao } from './rotulo-exibicao.js';
 import { lerRoteiroAnamnese } from '../packages/contracts/src/roteiro-anamnese.js';
 import {
   PASSOS_CADASTRO,
@@ -3164,6 +3165,7 @@ function secoesDaFicha(
           abrirCriacao,
           modelos: {
             api,
+            mostrarEquipe: administraConcessoes || podeGerir,
             comporTarefa: (descricao, tarefaId, confirmada, cancelar) =>
               comporSecaoTarefas(aberto.pacienteId, pendente, acessoPerdido, {
                 descricao,
@@ -3366,7 +3368,7 @@ function secoesDaFicha(
         const convites = admin
           ? createElement((await import('./convites-familia.js')).TelaConvitesFamilia, {
               key: paciente.id,
-              nomeCaso: paciente.nome,
+              nomeCaso: nomeExibicao(paciente.nome),
               pacienteId: paciente.id,
               servico: criarServicoConviteFamiliaHttp(identidadeAtual),
               acessoPerdido,
@@ -3374,7 +3376,7 @@ function secoesDaFicha(
           : undefined;
         return createElement(TelaAcessoFamilia, {
           key: paciente.id,
-          nomeCaso: paciente.nome,
+          nomeCaso: nomeExibicao(paciente.nome),
           pacienteId: paciente.id,
           modo: admin ? 'administracao' : 'case_manager',
           api: administraConcessoes ? api : undefined,
@@ -3777,7 +3779,7 @@ function abrirFicha(
   listaView.hidden = true;
   fecharCarteiraEditorial();
   fichaView.hidden = false;
-  casca.atualizarNavegacao({ pessoa: paciente.nome });
+  casca.atualizarNavegacao({ pessoa: nomeExibicao(paciente.nome) });
   let primeira = empilhar;
   const abertura = consultaFicha;
   if (telaInicial) telaFichaDaAbertura(paciente.id, atual, abertura, telaInicial);

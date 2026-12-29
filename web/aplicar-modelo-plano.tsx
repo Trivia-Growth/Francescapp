@@ -1,3 +1,4 @@
+import { rotuloExibicao } from './rotulo-exibicao.js';
 import { BookOpen } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactElement, ReactNode } from 'react';
@@ -181,7 +182,7 @@ export function AplicarModeloPlano({
                   className="flex flex-wrap items-center justify-between gap-sistema-2 py-sistema-3"
                 >
                   <div>
-                    <p className="m-0 font-semibold">{item.nome}</p>
+                    <p className="m-0 font-semibold">{rotuloExibicao(item.nome)}</p>
                     <p className="m-0 text-meta text-sistema-texto-secundario">
                       {item.objetivos.length}{' '}
                       {item.objetivos.length === 1 ? 'objetivo' : 'objetivos'} e{' '}
@@ -190,7 +191,7 @@ export function AplicarModeloPlano({
                   </div>
                   <Botao
                     peso="secundario"
-                    aria-label={`Rascunhar ${item.nome}`}
+                    aria-label={`Rascunhar ${rotuloExibicao(item.nome)}`}
                     aoAtivar={() => void consultar(item)}
                   >
                     Rascunhar
@@ -211,7 +212,7 @@ export function AplicarModeloPlano({
       {modelo ? (
         <>
           <div className="grid gap-sistema-1">
-            <p className="m-0 font-semibold">{modelo.nome}</p>
+            <p className="m-0 font-semibold">{rotuloExibicao(modelo.nome)}</p>
             <p className="m-0 text-corpo text-sistema-texto-secundario">
               Edite e salve cada sugestão que quiser acrescentar ao caso.
             </p>
@@ -224,10 +225,10 @@ export function AplicarModeloPlano({
                   const chave = `objetivo-${indice}`;
                   return (
                     <li key={chave} className="grid justify-items-start gap-sistema-2 py-sistema-3">
-                      <p className="m-0 break-words">{item.descricao}</p>
+                      <p className="m-0 break-words">{rotuloExibicao(item.descricao)}</p>
                       {item.indicador ? (
                         <p className="m-0 text-meta text-sistema-texto-secundario">
-                          {item.indicador}
+                          {rotuloExibicao(item.indicador)}
                         </p>
                       ) : null}
                       {importados.has(chave) ? (
@@ -259,7 +260,7 @@ export function AplicarModeloPlano({
                   const chave = `tarefa-${indice}`;
                   return (
                     <li key={chave} className="grid justify-items-start gap-sistema-2 py-sistema-3">
-                      <p className="m-0 break-words">{descricao}</p>
+                      <p className="m-0 break-words">{rotuloExibicao(descricao)}</p>
                       {importados.has(chave) ? (
                         <MarcaEstado>Salva no caso</MarcaEstado>
                       ) : (

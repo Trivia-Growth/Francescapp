@@ -1,3 +1,4 @@
+import { nomeExibicao } from './rotulo-exibicao.js';
 import { CalendarClock, ChevronRight } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type {
@@ -91,7 +92,7 @@ export function LembretesDeRevisao({ api }: { api: ClienteFFCM }) {
                 href={hashFicha(item.paciente_id, 'plano')}
               >
                 <span className="grid gap-sistema-1">
-                  <strong>{item.nome}</strong>
+                  <strong>{nomeExibicao(item.nome)}</strong>
                   <span className="text-corpo text-sistema-texto-secundario">
                     {item.estado === 'vencida' ? 'Vencida. Prazo em ' : 'Prevista para '}
                     <time dateTime={item.proxima_revisao}>{dataCurta(item.proxima_revisao)}</time>
@@ -306,6 +307,7 @@ export function RevisaoDoPlano({
                 });
               }}
             >
+              <p>A cada quantos dias a equipe deve reavaliar o plano?</p>
               <Campo
                 id={rotuloDias}
                 rotulo="Intervalo em dias"
@@ -350,7 +352,10 @@ export function RevisaoDoPlano({
           {!preferencias && dados.pode_registrar ? (
             confirmar ? (
               <div className="grid gap-sistema-2">
-                <p>Confirme que o plano foi revisado hoje. A ação recalcula o próximo prazo.</p>
+                <p>
+                  Ao confirmar, você registra a revisão de hoje com as avaliações preenchidas e
+                  recalcula o próximo prazo do plano.
+                </p>
                 {progresso ? (
                   <NiveisDaRevisao
                     objetivos={progresso.objetivos}
@@ -396,6 +401,12 @@ export function RevisaoDoPlano({
                 >
                   Registrar revisão
                 </Botao>
+                {progresso && objetivosAvaliaveis(progresso.objetivos).length > 0 ? (
+                  <p className="mt-sistema-2 text-corpo text-sistema-texto-secundario">
+                    Para registrar o progresso, abra a revisão e avalie os objetivos. Ao confirmar,
+                    o próximo prazo do plano será recalculado.
+                  </p>
+                ) : null}
               </div>
             )
           ) : null}

@@ -383,7 +383,7 @@ it('mantém criação bloqueada após consulta quando salvamento pode concluir d
   );
   expect(adicionar?.disabled).toBe(true);
   expect(raiz.textContent).toContain(
-    'Continue para conferir se um objetivo anterior ainda está aguardando confirmação',
+    'Selecione Continuar para verificar se há algum envio pendente e liberar a criação',
   );
   expect(criarObjetivo).toHaveBeenCalledTimes(1);
 });

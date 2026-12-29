@@ -1,0 +1,140 @@
+import { useEffect, useState } from 'react';
+import type { ClienteFFCM } from './api.js';
+import { exigeNovoAcesso, semPermissao } from './api.js';
+import { hashFicha } from './ficha-paciente.js';
+import type { ObjetivoAtual } from './plano-cuidado.js';
+import { rotuloExibicao } from './rotulo-exibicao.js';
+import { rotulosEtapa } from './rotulos-etapa.js';
+
+type Etapa = Awaited<ReturnType<ClienteFFCM['consultarEtapaDaEquipe']>>;
+const data = new Intl.DateTimeFormat('pt-BR', {
+  day: '2-digit',
+  month: 'short',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+
+export function campoInformado(valor: string) {
+  const texto = rotuloExibicao(valor).trim();
+  return /^não informad[oa]( na fonte)?\.?$/iu.test(texto) ? '' : texto;
+}
+
+/** A anotação de importação indica um valor observado, não uma avaliação na escala de progresso. */
+export function indicadorDoPlano(observacao: string) {
+  const partes = /^(.+) · Valor atual na fonte: (.+)$/u.exec(observacao);
+  return { indicador: partes?.[1] ?? observacao, observado: partes?.[2] };
+}
+
+export function PanoramaPlano({
+  api,
+  pacienteId,
+  itens,
+  parcial,
+  mostrarEquipe,
+  perder,
+}: {
+  api: Pick<ClienteFFCM, 'consultarEtapaDaEquipe'>;
+  pacienteId: string;
+  itens: readonly ObjetivoAtual[];
+  parcial: boolean;
+  mostrarEquipe?: boolean;
+  perder: (erro: unknown) => void;
+}) {
+  const [etapa, definir] = useState<Etapa | 'erro'>();
+  useEffect(() => {
+    const pedido = new AbortController();
+    if (typeof api.consultarEtapaDaEquipe !== 'function') {
+      definir('erro');
+      return;
+    }
+    api.consultarEtapaDaEquipe(pacienteId, pedido.signal).then(
+      (atual) => {
+        if (!pedido.signal.aborted) definir(atual);
+      },
+      (erro: unknown) => {
+        if (pedido.signal.aborted) return;
+        if (exigeNovoAcesso(erro) && !semPermissao(erro)) perder(erro);
+        else definir('erro');
+      },
+    );
+    return () => pedido.abort();
+  }, [api, pacienteId, perder]);
+  const abertos = itens
+    .filter(({ objetivo: o }) => o.estado !== 'encerrado')
+    .sort((a, b) => a.objetivo.dataRevisao.localeCompare(b.objetivo.dataRevisao));
+  const pessoas = abertos.map(({ objetivo: o }) => campoInformado(o.responsavel)).filter(Boolean);
+  const faltam = abertos.length - pessoas.length;
+  const emCurso = abertos.filter(({ objetivo: o }) => o.estado === 'em andamento').length;
+  return (
+    <section className="panorama-plano" aria-label="Resumo do plano">
+      <div className="panorama-topo">
+        <h2 className="m-0 font-serifada text-secao">Plano de cuidado</h2>
+        <span>
+          {parcial ? 'Nesta página · ' : ''}
+          {itens.length === 1 ? '1 objetivo' : `${itens.length} objetivos`} · {emCurso} em andamento
+        </span>
+      </div>
+      <dl className="panorama-decisoes">
+        <div>
+          <dt>Em que etapa está o caso?</dt>
+          <dd>
+            {!etapa
+              ? 'Consultando etapa…'
+              : etapa === 'erro'
+                ? 'Etapa indisponível'
+                : etapa.etapa
+                  ? rotulosEtapa[etapa.etapa]
+                  : 'Etapa a definir'}
+          </dd>
+          {etapa && etapa !== 'erro' && etapa.pode_alterar ? (
+            <a href={hashFicha(pacienteId, 'visao')}>Gerenciar na Visão do caso</a>
+          ) : null}
+        </div>
+        <div>
+          <dt>Quem responde pelos objetivos do plano?</dt>
+          {pessoas.length ? <dd>{[...new Set(pessoas)].join(' · ')}</dd> : null}
+          {faltam ? (
+            <dd>
+              {faltam === 1
+                ? '1 objetivo sem responsável definido'
+                : `${faltam} objetivos sem responsável definido`}
+            </dd>
+          ) : null}
+          {!abertos.length ? <dd>Sem objetivos vigentes nesta consulta.</dd> : null}
+          {mostrarEquipe ? (
+            <dd>
+              <a href={hashFicha(pacienteId, 'equipe')}>Ver equipe com acesso ao caso</a>
+            </dd>
+          ) : null}
+        </div>
+      </dl>
+      {abertos.length ? (
+        <div>
+          <h3 className="m-0 text-item">Quando revisar cada objetivo?</h3>
+          <ol>
+            {abertos.map(({ objetivo: o, objetivo_id: id }) => (
+              <li key={id}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const alvo = document.getElementById(`objetivo-plano-${id}`);
+                    alvo?.focus({ preventScroll: true });
+                    alvo?.scrollIntoView({ block: 'start' });
+                  }}
+                >
+                  <time dateTime={o.dataRevisao}>
+                    {data.format(new Date(`${o.dataRevisao}T00:00:00Z`))}
+                  </time>
+                  <strong>{rotuloExibicao(o.descricao)}</strong>
+                  <span>
+                    {o.estado} <span aria-hidden="true">›</span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ol>
+        </div>
+      ) : null}
+    </section>
+  );
+}

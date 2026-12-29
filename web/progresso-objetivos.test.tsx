@@ -104,3 +104,34 @@ it('a família lê a rota familiar e não vê observação nem autor', async () 
   expect(screen.queryByText('Observação interna da equipe')).toBeNull();
   expect(screen.getByText('Aonde queremos chegar')).toBeTruthy();
 });
+
+it('permite escolher o 21º objetivo e limita a confirmação a 20 avaliações', async () => {
+  const item = progresso.objetivos[0];
+  if (!item) throw new Error('Objetivo de teste ausente');
+  const objetivos = Array.from({ length: 21 }, (_, i) => ({
+    ...item,
+    objetivo_id: `60000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`,
+    descricao: `Meta ${i + 1}`,
+    niveis: [],
+  }));
+  const api = cliente({ consultarProgressoObjetivos: vi.fn(async () => ({ objetivos })) });
+  const { container } = render(<RevisaoEProgresso api={api} pacienteId={paciente} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Registrar revisão' }));
+  await screen.findByText('Meta 21', { selector: 'legend' });
+  const opcoes = Array.from(
+    container.querySelectorAll<HTMLInputElement>('fieldset.progresso-escala input[value="1"]'),
+  );
+  expect(opcoes).toHaveLength(21);
+  for (const opcao of opcoes.slice(1)) fireEvent.click(opcao);
+  expect(opcoes[0]?.closest('fieldset')?.disabled).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Confirmar revisão' }));
+  await screen.findByText('Revisão registrada com 20 níveis de alcance.');
+  expect(api.registrarProgressoObjetivos).toHaveBeenCalledWith(
+    paciente,
+    {
+      versao: 3,
+      niveis: objetivos.slice(1).map((o) => ({ objetivo_id: o.objetivo_id, nivel: 1 })),
+    },
+    expect.any(AbortSignal),
+  );
+});

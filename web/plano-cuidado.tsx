@@ -1,3 +1,6 @@
+import { PanoramaPlano, campoInformado, indicadorDoPlano } from './panorama-plano.js';
+import './roteiro-plano.css';
+import { rotuloExibicao } from './rotulo-exibicao.js';
 /* Plano de cuidado no painel React da ficha, com objetivos, campos extras (ESP-06),
  * aprovação, histórico e registro temporário do painel da equipe para revalidação.
  *
@@ -266,7 +269,7 @@ function CamposExtras({
         campo.tipo === 'lista' ? (
           <SelecaoObjetivo
             key={campo.campo_id}
-            rotulo={campo.nome}
+            rotulo={rotuloExibicao(campo.nome)}
             name={`extra-${campo.campo_id}`}
             defaultValue={valorInicial}
             onChange={onDirty}
@@ -285,7 +288,7 @@ function CamposExtras({
           <CampoData
             key={campo.campo_id}
             id={`${id}-${campo.campo_id}`}
-            rotulo={campo.nome}
+            rotulo={rotuloExibicao(campo.nome)}
             name={`extra-${campo.campo_id}`}
             placeholder="ex.: dd/mm/aaaa"
             defaultValue={valorInicial}
@@ -294,7 +297,7 @@ function CamposExtras({
         ) : (
           <CampoObjetivo
             key={campo.campo_id}
-            rotulo={campo.nome}
+            rotulo={rotuloExibicao(campo.nome)}
             name={`extra-${campo.campo_id}`}
             tipo={!comoTexto && campo.tipo === 'numero' ? 'number' : 'text'}
             step={!comoTexto && campo.tipo === 'numero' ? 'any' : undefined}
@@ -356,7 +359,7 @@ function VisualizadorAtual({
           {conteudo.itens.length ? null : <p className="m-0">Nenhum objetivo nesta página.</p>}
           {conteudo.itens.map((registro) => (
             <article key={registro.objetivo_id} className="grid min-w-0 gap-1">
-              <h5 className="m-0 font-semibold">{registro.objetivo.descricao}</h5>
+              <h5 className="m-0 font-semibold">{rotuloExibicao(registro.objetivo.descricao)}</h5>
               <p className="m-0">{`Área: ${registro.objetivo.area}`}</p>
               <p className="m-0">{`Responsável: ${registro.objetivo.responsavel}`}</p>
               <p className="m-0">{`Situação inicial: ${registro.objetivo.situacaoInicial}`}</p>
@@ -491,7 +494,7 @@ function HistoricoObjetivo({
           {estado.linhas.map((versao) => (
             <section key={`${versao.objetivo_id}-${versao.versao}`} className="grid min-w-0 gap-1">
               <h5 className="m-0 font-semibold">{`Versão ${versao.versao}`}</h5>
-              <p className="m-0">{`Objetivo: ${versao.objetivo.descricao}`}</p>
+              <p className="m-0">{`Objetivo: ${rotuloExibicao(versao.objetivo.descricao)}`}</p>
               <p className="m-0">{`Área: ${versao.objetivo.area}`}</p>
               <p className="m-0">{`Responsável: ${versao.objetivo.responsavel}`}</p>
               <p className="m-0">{`Situação inicial: ${versao.objetivo.situacaoInicial}`}</p>
@@ -505,7 +508,7 @@ function HistoricoObjetivo({
               ) : null}
               {Object.entries(versao.objetivo.camposExtras ?? {}).map(([id, valor]) => (
                 <p key={id} className="m-0">
-                  {`${catalogo.find((campo) => campo.campo_id === id)?.nome ?? 'Campo adicional'}: ${valor}`}
+                  {`${rotuloExibicao(catalogo.find((campo) => campo.campo_id === id)?.nome ?? 'Campo adicional')}: ${valor}`}
                 </p>
               ))}
             </section>
@@ -616,7 +619,11 @@ function FormularioObjetivo({
     const validado = objetivoSchema.safeParse({
       ...(Object.keys(camposExtras).length ? { camposExtras } : {}),
       ...(Object.keys(medida).length ? { medida } : {}),
-      descricao: valorDe(formulario, 'descricao'),
+      descricao:
+        atual &&
+        valorDe(formulario, 'descricao').trim() === rotuloExibicao(atual.objetivo.descricao)
+          ? atual.objetivo.descricao
+          : valorDe(formulario, 'descricao'),
       area: valorDe(formulario, 'area'),
       responsavel: valorDe(formulario, 'responsavel'),
       situacaoInicial: valorDe(formulario, 'situacaoInicial'),
@@ -734,17 +741,19 @@ function FormularioObjetivo({
       noValidate
       className="m-0 grid max-w-none min-w-0 gap-sistema-4 rounded-superficie bg-sistema-superficie p-sistema-4 shadow-cartao lateral:p-sistema-5"
     >
-      <h3 ref={titulo} tabIndex={-1} className={classeTituloObjetivo}>
+      <h3 ref={titulo} tabIndex={-1} className={`${classeTituloObjetivo} scroll-mt-28`}>
         {atual ? 'Revisar objetivo' : 'Novo objetivo'}
       </h3>
       <fieldset disabled={camposTravados} className={camposObjetivo}>
-        <legend className="mb-sistema-3 p-0 text-controle">Dados do objetivo</legend>
+        <legend className="mb-sistema-3 p-0 text-controle">
+          O que queremos mudar e quem vai acompanhar?
+        </legend>
         <CampoObjetivo
           rotulo="Objetivo"
           placeholder="Caminhar até o jardim com apoio"
           area
           name="descricao"
-          defaultValue={atual?.objetivo.descricao ?? sugestao?.descricao}
+          defaultValue={atual ? rotuloExibicao(atual.objetivo.descricao) : sugestao?.descricao}
           onInput={onDirty}
         />
         <CampoObjetivo
@@ -815,7 +824,8 @@ function FormularioObjetivo({
         <fieldset className={camposObjetivo}>
           <legend className="mb-sistema-1 p-0 text-controle">Medida do resultado (opcional)</legend>
           <p className="m-0 text-corpo text-sistema-texto-secundario">
-            O alcance é registrado na revisão do plano, de −2 a +2.
+            Qual resultado vai mostrar que o objetivo foi alcançado? O prazo é a data esperada para
+            esse resultado. A data de revisão indica quando avaliar o progresso.
           </p>
           <CampoObjetivo
             rotulo="Resultado esperado"
@@ -917,55 +927,75 @@ function DadosObjetivo({
   mostrarVisibilidade?: boolean;
 }) {
   const { objetivo } = registro;
-  const detalhes = [
-    ['Área', objetivo.area],
-    ['Responsável', objetivo.responsavel],
-    ['Situação inicial', objetivo.situacaoInicial],
-    ['Como observar o progresso', objetivo.observacaoProgresso],
-    ['Data de revisão', mostrarDataDeRevisao(objetivo.dataRevisao)],
-    ...(objetivo.medida
-      ? [
-          ...(objetivo.medida.resultadoEsperado
-            ? [['Resultado esperado', objetivo.medida.resultadoEsperado]]
-            : []),
-          ...(objetivo.medida.prazo
-            ? [['Prazo do resultado', mostrarDataDeRevisao(objetivo.medida.prazo)]]
-            : []),
-        ]
-      : mostrarVisibilidade
-        ? [['Medida', 'Sem medida definida']]
-        : []),
-    ...(mostrarVisibilidade
-      ? [['Visibilidade', registro.visibilidade === 'publica' ? 'Pública' : 'Interna']]
-      : []),
-  ];
   const adicionais = Object.entries(objetivo.camposExtras ?? {});
+  const medida = objetivo.medida;
+  const { indicador, observado } = indicadorDoPlano(objetivo.observacaoProgresso);
   return (
-    <>
-      <h3 className={classeTituloObjetivo}>{objetivo.descricao}</h3>
-      <dl className="m-0 grid min-w-0 max-w-texto gap-sistema-2 text-corpo">
-        <div className="flex min-w-0 flex-wrap items-center gap-sistema-2">
-          <dt className="text-sistema-texto-secundario">Estado</dt>
-          <dd className="m-0 min-w-0">
-            <MarcaEstado>{objetivo.estado}</MarcaEstado>
+    <div className="roteiro-plano">
+      <div className="flex flex-wrap items-center gap-sistema-2">
+        <MarcaEstado>{objetivo.estado}</MarcaEstado>
+        {campoInformado(objetivo.area) ? (
+          <small>Área · {rotuloExibicao(objetivo.area)}</small>
+        ) : null}
+        {mostrarVisibilidade ? (
+          <small>
+            {registro.visibilidade === 'publica' ? 'Visível à família' : 'Somente equipe'}
+          </small>
+        ) : null}
+      </div>
+      <div>
+        <small>O que queremos alcançar?</small>
+        <h3 className={classeTituloObjetivo}>{rotuloExibicao(objetivo.descricao)}</h3>
+      </div>
+      <dl className="marcos-plano">
+        <div>
+          <dt>De onde partimos?</dt>
+          <dd>
+            {objetivo.situacaoInicial} {observado ? indicador : null}
           </dd>
         </div>
-        {detalhes.map(([rotulo, valor]) => (
-          <div key={rotulo} className="grid min-w-0 gap-sistema-1 intermediaria:grid-cols-2">
-            <dt className="text-sistema-texto-secundario">{rotulo}</dt>
-            <dd className="m-0 min-w-0 wrap-anywhere">{valor}</dd>
-          </div>
-        ))}
+        <div>
+          <dt>Qual é o marco esperado?</dt>
+          <dd>
+            {medida?.resultadoEsperado ||
+              (mostrarVisibilidade ? 'Sem medida definida' : 'Sem resultado informado')}{' '}
+            {observado && medida?.resultadoEsperado ? indicador : null}
+          </dd>
+          {medida?.prazo ? (
+            <dd>Prazo do resultado · {mostrarDataDeRevisao(medida.prazo)}</dd>
+          ) : null}
+        </div>
+        <div>
+          <dt>Quando revisar o objetivo?</dt>
+          <dd>
+            <time dateTime={objetivo.dataRevisao}>
+              {mostrarDataDeRevisao(objetivo.dataRevisao)}
+            </time>
+          </dd>
+        </div>
+      </dl>
+      <dl>
+        <div>
+          <dt>Quem acompanha este objetivo?</dt>
+          <dd>{campoInformado(objetivo.responsavel) || 'Responsável a definir'}</dd>
+        </div>
+        <div>
+          <dt>Como observar o progresso?</dt>
+          <dd>{indicador}</dd>
+          {observado ? <dd>Último valor informado na origem · {observado}</dd> : null}
+        </div>
         {adicionais.map(([id, valor]) => (
           <div key={id} className="grid min-w-0 gap-sistema-1 intermediaria:grid-cols-2">
             <dt className="wrap-anywhere text-sistema-texto-secundario">
-              {catalogo.find((campo) => campo.campo_id === id)?.nome ?? 'Campo adicional'}
+              {rotuloExibicao(
+                catalogo.find((campo) => campo.campo_id === id)?.nome ?? 'Campo adicional',
+              )}
             </dt>
             <dd className="m-0 min-w-0 wrap-anywhere">{valor}</dd>
           </div>
         ))}
       </dl>
-    </>
+    </div>
   );
 }
 
@@ -1057,14 +1087,14 @@ function ItemObjetivo({
   }
 
   return (
-    <article className={cartaoObjetivo}>
+    <article id={`objetivo-plano-${registro.objetivo_id}`} tabIndex={-1} className={cartaoObjetivo}>
       <DadosObjetivo registro={registro} catalogo={catalogo} mostrarVisibilidade />
       {(registro.aprovacoes ?? []).map((aprovacao) => (
         <p key={`${aprovacao.registro_id}:${aprovacao.aprovador_usuario_id}`} className="m-0">
-          {`Versão ${registro.versao} aprovada por ${
+          {`Versão ${registro.versao} aprovada por ${rotuloExibicao(
             nomeDoUsuario(aprovacao.aprovador_usuario_id) ??
-            'Aprovador sem identificação disponível'
-          } em ${new Date(aprovacao.aprovado_em).toLocaleString('pt-BR')}.`}
+              'Aprovador sem identificação disponível',
+          )} em ${new Date(aprovacao.aprovado_em).toLocaleString('pt-BR')}.`}
         </p>
       ))}
       {servico.aprovarObjetivo && registro.registro_id ? (
@@ -1144,7 +1174,7 @@ function BarreiraPlano({
 }) {
   const [fase, definirFase] = useState<FaseBarreira>('inicial');
   const [aviso, definirAviso] = useState(
-    'Continue para conferir se um objetivo anterior ainda está aguardando confirmação.',
+    'Quer adicionar um objetivo? Selecione Continuar para verificar se há algum envio pendente e liberar a criação.',
   );
   const reconhecidoRef = useRef(false);
 
@@ -1275,6 +1305,7 @@ export function TelaPlanoCuidado({
   abrirCriacao?: boolean;
   modelos?: {
     api: ClienteFFCM;
+    mostrarEquipe?: boolean;
     comporTarefa: (
       descricao: string,
       tarefaId: string,
@@ -1527,7 +1558,7 @@ export function TelaPlanoCuidado({
         formAberto !== null
       )
         return false;
-      focarAoAbrir.current = peloAtalho;
+      focarAoAbrir.current = true;
       if (peloAtalho) definirFormAberto(alvo);
       else flushSync(() => definirFormAberto(alvo));
       return true;
@@ -1612,6 +1643,17 @@ export function TelaPlanoCuidado({
   function comModelos(conteudo: ReactElement) {
     return (
       <div className="grid min-w-0 gap-sistema-4">
+        {modelos && !ehFamilia && fase.fase === 'pronta' ? (
+          <PanoramaPlano
+            key={pacienteId}
+            api={modelos.api}
+            pacienteId={pacienteId}
+            mostrarEquipe={modelos.mostrarEquipe}
+            itens={fase.pagina.itens}
+            parcial={Boolean(fase.cursorAtual || fase.pagina.proximo_cursor)}
+            perder={descartarAcesso}
+          />
+        ) : null}
         {modelos ? (
           <RevisaoPlanoAssincrona
             api={modelos.api}
@@ -1692,9 +1734,11 @@ export function TelaPlanoCuidado({
 
   return comModelos(
     <section className="grid min-w-0 gap-sistema-4 lateral:gap-sistema-5">
-      <h2 className="m-0 font-sans text-secao">Plano de cuidado</h2>
+      <h2 className="m-0 font-sans text-secao">
+        {modelos && !ehFamilia ? 'Objetivos e responsáveis' : 'Plano de cuidado'}
+      </h2>
       <p className="m-0 max-w-texto text-corpo text-sistema-texto-secundario">
-        A lista pode mudar entre páginas. Atualize para consultar novamente.
+        Cada objetivo mostra em que fase está, quem o acompanha e quando rever o resultado.
       </p>
 
       {criacaoIncerta && !ehFamilia ? (
@@ -1736,46 +1780,6 @@ export function TelaPlanoCuidado({
           }
         >
           Confirmar permissão de publicar
-        </Botao>
-      ) : null}
-
-      <div className="grid min-w-0 gap-4">
-        {objetivos.map((registro) =>
-          ehFamilia ? (
-            <article key={registro.objetivo_id} className={cartaoObjetivo}>
-              <DadosObjetivo registro={registro} catalogo={catalogo} />
-            </article>
-          ) : (
-            <ItemObjetivo
-              key={registro.objetivo_id}
-              pacienteId={pacienteId}
-              registro={registro}
-              catalogo={catalogo}
-              nomeDoUsuario={nomeDoUsuario}
-              servico={servicoComumItem}
-              descartarAcesso={descartarAcesso}
-              onAbrir={() => tentarAbrir(registro)}
-              aoCompartilhar={
-                primeiroPlano?.estado === 'preparando' &&
-                primeiroPlano.pode_publicar &&
-                servico.compartilharObjetivo
-                  ? () => void alterarPublicacao(registro)
-                  : undefined
-              }
-              compartilhamentoOcupado={publicacaoOcupada}
-            />
-          ),
-        )}
-      </div>
-
-      {cursoresAnterioresRef.current.length ? (
-        <Botao className="m-0 justify-self-start" peso="discreto" aoAtivar={voltarPagina}>
-          Página anterior de objetivos
-        </Botao>
-      ) : null}
-      {pagina.proximo_cursor ? (
-        <Botao className="m-0 justify-self-start" peso="discreto" aoAtivar={avancarPagina}>
-          Próxima página de objetivos
         </Botao>
       ) : null}
 
@@ -1830,6 +1834,45 @@ export function TelaPlanoCuidado({
           ) : null}
         </>
       )}
+      <div className="grid min-w-0 gap-4">
+        {objetivos.map((registro) =>
+          ehFamilia ? (
+            <article key={registro.objetivo_id} className={cartaoObjetivo}>
+              <DadosObjetivo registro={registro} catalogo={catalogo} />
+            </article>
+          ) : (
+            <ItemObjetivo
+              key={registro.objetivo_id}
+              pacienteId={pacienteId}
+              registro={registro}
+              catalogo={catalogo}
+              nomeDoUsuario={nomeDoUsuario}
+              servico={servicoComumItem}
+              descartarAcesso={descartarAcesso}
+              onAbrir={() => tentarAbrir(registro)}
+              aoCompartilhar={
+                primeiroPlano?.estado === 'preparando' &&
+                primeiroPlano.pode_publicar &&
+                servico.compartilharObjetivo
+                  ? () => void alterarPublicacao(registro)
+                  : undefined
+              }
+              compartilhamentoOcupado={publicacaoOcupada}
+            />
+          ),
+        )}
+      </div>
+
+      {cursoresAnterioresRef.current.length ? (
+        <Botao className="m-0 justify-self-start" peso="discreto" aoAtivar={voltarPagina}>
+          Página anterior de objetivos
+        </Botao>
+      ) : null}
+      {pagina.proximo_cursor ? (
+        <Botao className="m-0 justify-self-start" peso="discreto" aoAtivar={avancarPagina}>
+          Próxima página de objetivos
+        </Botao>
+      ) : null}
     </section>,
   );
 }
