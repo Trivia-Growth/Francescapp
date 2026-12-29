@@ -293,10 +293,6 @@
     flex: 1 1 16rem;
   }
 
-  .visao-caso-contexto > [data-bloco="tarefas"] {
-    flex: 2 1 21rem;
-  }
-
   .visao-caso-etapa {
     flex: 1 1 24rem;
   }
@@ -323,4 +319,61 @@
     column-gap: var(--espaco-2);
     padding-block-end: var(--espaco-2);
   }
+}
+
+.visao-caso-agora {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-3) var(--espaco-5);
+  padding: var(--espaco-3) var(--espaco-4);
+  border: 1px solid var(--color-sistema-divisor);
+  border-inline-start: 3px solid
+    color-mix(in srgb, var(--color-francescato-ouro) 70%, var(--color-sistema-superficie));
+  border-radius: var(--radius-card);
+  background: var(--color-sistema-superficie);
+}
+.visao-caso-agora > .visao-caso-regiao {
+  flex: 1 1 25rem;
+  padding: 0;
+  border: 0;
+  gap: var(--espaco-1);
+}
+.visao-caso-agora .visao-caso-lista > li {
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espaco-1) var(--espaco-3);
+}
+.visao-caso-agora .visao-caso-lista strong {
+  flex: 1 1 100%;
+}
+.visao-caso-agora .visao-caso-regiao > div {
+  row-gap: var(--espaco-1);
+}
+.visao-caso-ferramentas {
+  flex: 1 1 22rem;
+  display: grid;
+  align-content: center;
+  min-width: 0;
+  gap: var(--espaco-1);
+}
+.visao-caso-atalhos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espaco-1);
+}
+.visao-caso-atalhos > button {
+  padding-inline: var(--espaco-2);
+  white-space: normal;
+  font-size: .875rem;
+  border: 1px solid var(--color-sistema-divisor);
+  font-weight: 500;
+  background: transparent;
+}
+.visao-caso-atalhos > button:hover {
+  background: var(--color-sistema-hoje);
+}
+.visao-caso-recente:empty {
+  display: none;
 }

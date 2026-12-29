@@ -1,3 +1,7 @@
+import { ContatosVisao } from './contatos-visao.js';
+import { MensagensDoCaso } from './mensagens-do-caso.js';
+import { RelatoriosCoordenacao } from './relatorios-coordenacao.js';
+import type { ServicoExportacao } from './exportacao.js';
 import { DicaContextual } from './componentes/ui/dica-contextual.js';
 import { Plus } from 'lucide-react';
 import {
@@ -91,7 +95,7 @@ export type FontesVisaoCaso = {
   pendencias?: { consultar(pacienteId: string, sinal: AbortSignal): Promise<SinalOperacional> };
 };
 
-const LIMITE_TAREFAS = 8;
+const LIMITE_TAREFAS = 1;
 const LIMITE_PREVIA = 5;
 const fontesHistorico: Record<ItemLinhaTempo['fonte'], string> = {
   diario: 'Diário',
@@ -490,7 +494,7 @@ function ProximosPassos({
               {nome
                 ? `Responsável: ${nome}`
                 : equipe
-                  ? 'Sem responsável'
+                  ? 'Sem atribuição no sistema'
                   : 'Consulte o responsável em Tarefas'}
               {atribuicao && !atribuicao.com_acesso ? ' (sem acesso ao caso)' : null}
             </span>
@@ -797,6 +801,9 @@ export function TelaVisaoCaso({
   acoesEquipe,
   aoAbrirDestino,
   diarioDisponivel = true,
+  secoesAtivas,
+  registrarExportacao,
+  fontesDiretas,
 }: {
   paciente: PacienteFicha;
   fontes: FontesVisaoCaso;
@@ -809,6 +816,9 @@ export function TelaVisaoCaso({
   acoesEquipe?: readonly AcaoFichaEquipe[];
   aoAbrirDestino?: (acao: AcaoFichaEquipe) => void;
   diarioDisponivel?: boolean;
+  secoesAtivas?: readonly string[];
+  fontesDiretas?: FontesVisaoCaso;
+  registrarExportacao?: ServicoExportacao['registrar'];
 }) {
   const [descartada, definirDescartada] = useState(false);
   const [alvoFoco, definirAlvoFoco] = useState<HTMLDivElement | null>(null);
@@ -837,7 +847,7 @@ export function TelaVisaoCaso({
   const mostrarRegistro = linhaTempo && temAbertura;
   const comum = { pacienteId: paciente.id, aoPerderAcesso, guardadas, confirmarVinculoFonte };
 
-  const temContexto = pendencias || tarefas || etapaEAndamento || situacao;
+  const temContexto = pendencias || etapaEAndamento || situacao;
   const temPrincipal = linhaTempo || objetivos;
   const relatos = fontes.relatos ? (
     <Bloco
@@ -890,16 +900,92 @@ export function TelaVisaoCaso({
   return (
     <div className="visao-caso">
       <h2 className="sr-only">Visão do caso</h2>
+      {tarefas || secoesAtivas?.length ? (
+        <div className="visao-caso-agora">
+          {tarefas === undefined ? null : (
+            <Bloco<RegistroTarefa[]>
+              {...comum}
+              id="tarefas"
+              titulo="Próximos passos"
+              origem={{ secao: 'tarefas', rotulo: 'Tarefas', acao: 'Ver tarefas' }}
+              consultar={(sinal) => tarefas.consultarTarefas(paciente.id, sinal)}
+              desenhar={(registros, confirmado) => {
+                const abertas = registros
+                  .filter(
+                    ({ tarefa }) =>
+                      tarefa.estado === 'pendente' || tarefa.estado === 'em_andamento',
+                  )
+                  .sort((a, b) => a.tarefa.prazo.localeCompare(b.tarefa.prazo));
+                const recente = maisRecente(registros.map((registro) => registro.data));
+                return {
+                  conteudo: abertas.length ? (
+                    <ProximosPassos
+                      key={paciente.id}
+                      pacienteId={paciente.id}
+                      tarefas={abertas.slice(0, LIMITE_TAREFAS)}
+                      consultar={confirmado ? tarefas.consultarResponsaveis : undefined}
+                      confirmarVinculoFonte={confirmarVinculoFonte}
+                      aoPerderAcesso={aoPerderAcesso}
+                    />
+                  ) : (
+                    <EstadoVazio titulo="Nenhuma tarefa em aberto." />
+                  ),
+                  ...(abertas.length > LIMITE_TAREFAS
+                    ? {
+                        aviso: `${abertas.length - LIMITE_TAREFAS} ${abertas.length === 2 ? 'outra tarefa aberta' : 'outras tarefas abertas'}.`,
+                      }
+                    : {}),
+                  ...(recente ? { atualizadoEm: recente } : {}),
+                };
+              }}
+            />
+          )}
+          {secoesAtivas?.length ? (
+            <div className="visao-caso-ferramentas">
+              {mostrarRegistro ? (
+                <div ref={definirAlvoRegistro} className="visao-caso-recente" />
+              ) : null}
+              <div className="visao-caso-atalhos">
+                {rede && confirmarVinculoFonte && secoesAtivas.includes('rede') ? (
+                  <ContatosVisao
+                    key={paciente.id}
+                    pacienteId={paciente.id}
+                    rede={fontesDiretas?.rede ?? rede}
+                    confirmar={confirmarVinculoFonte}
+                    perder={aoPerderAcesso}
+                  />
+                ) : null}
+                <MensagensDoCaso key={`mensagens-${paciente.id}`} />
+                {registrarExportacao &&
+                confirmarVinculoFonte &&
+                secoesAtivas.includes('exportacao') ? (
+                  <RelatoriosCoordenacao
+                    key={JSON.stringify([paciente.id, secoesAtivas])}
+                    paciente={paciente}
+                    fontes={fontesDiretas ?? fontes}
+                    acessoPerdido={(erro) => {
+                      aoPerderAcesso(erro);
+                      return true;
+                    }}
+                    registrar={registrarExportacao}
+                    confirmarVinculoFonte={confirmarVinculoFonte}
+                  />
+                ) : null}
+              </div>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
       {cadastroGuiado || temAbertura ? (
         <div className="visao-caso-abertura">
-          {cadastroGuiado || mostrarRegistro ? (
+          {cadastroGuiado || (mostrarRegistro && !secoesAtivas?.length) ? (
             <div className="flex min-w-0 flex-wrap items-center gap-x-sistema-5 gap-y-sistema-1 has-[>:only-child:empty]:hidden">
               {cadastroGuiado ? (
                 <div className="min-w-0 flex-[2_1_36rem] [&>section]:flex [&>section]:flex-wrap [&>section]:items-center [&>section]:gap-x-sistema-4 [&>section]:gap-y-sistema-2 [&>section]:py-sistema-2 [&>section]:shadow-none [&>section>div:has(progress)]:flex-auto">
                   {cadastroGuiado}
                 </div>
               ) : null}
-              {mostrarRegistro ? (
+              {mostrarRegistro && !secoesAtivas?.length ? (
                 <div
                   ref={definirAlvoRegistro}
                   className="visao-caso-recente min-w-0 flex-[1_1_18rem]"
@@ -1025,44 +1111,6 @@ export function TelaVisaoCaso({
                   ...(sinal.ultima_atualizacao_em
                     ? { atualizadoEm: sinal.ultima_atualizacao_em }
                     : {}),
-                };
-              }}
-            />
-          )}
-          {tarefas === undefined ? null : (
-            <Bloco<RegistroTarefa[]>
-              {...comum}
-              id="tarefas"
-              titulo="Próximos passos"
-              origem={{ secao: 'tarefas', rotulo: 'Tarefas', acao: 'Ver tarefas' }}
-              consultar={(sinal) => tarefas.consultarTarefas(paciente.id, sinal)}
-              desenhar={(registros, confirmado) => {
-                const abertas = registros
-                  .filter(
-                    ({ tarefa }) =>
-                      tarefa.estado === 'pendente' || tarefa.estado === 'em_andamento',
-                  )
-                  .sort((a, b) => a.tarefa.prazo.localeCompare(b.tarefa.prazo));
-                const recente = maisRecente(registros.map((registro) => registro.data));
-                return {
-                  conteudo: abertas.length ? (
-                    <ProximosPassos
-                      key={paciente.id}
-                      pacienteId={paciente.id}
-                      tarefas={abertas.slice(0, LIMITE_TAREFAS)}
-                      consultar={confirmado ? tarefas.consultarResponsaveis : undefined}
-                      confirmarVinculoFonte={confirmarVinculoFonte}
-                      aoPerderAcesso={aoPerderAcesso}
-                    />
-                  ) : (
-                    <EstadoVazio titulo="Nenhuma tarefa em aberto." />
-                  ),
-                  ...(abertas.length > LIMITE_TAREFAS
-                    ? {
-                        aviso: `Há mais ${abertas.length - LIMITE_TAREFAS} tarefas na seção Tarefas.`,
-                      }
-                    : {}),
-                  ...(recente ? { atualizadoEm: recente } : {}),
                 };
               }}
             />

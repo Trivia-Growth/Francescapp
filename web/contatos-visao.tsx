@@ -1,0 +1,144 @@
+import { ContactRound } from 'lucide-react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { rotuloTipoPessoa } from '../packages/contracts/src/rede-cuidado.js';
+import { exigeNovoAcesso, semPermissao } from './api.js';
+import {
+  assinarBloqueioDosDialogos,
+  dialogosDaSessaoBloqueados,
+} from './bloqueio-dialogos-sessao.js';
+import { Botao } from './componentes/ui/botao.js';
+import { Dialogo } from './componentes/ui/dialogo.js';
+import { EsperaComForma } from './componentes/ui/espera-com-forma.js';
+import { hashFicha } from './ficha-paciente.js';
+import type { FontesVisaoCaso } from './visao-caso.js';
+
+type Linha = { id: string; nome: string; papel: string; contato: string | null };
+
+export function ContatosVisao({
+  pacienteId,
+  rede,
+  confirmar,
+  perder,
+}: {
+  pacienteId: string;
+  rede: NonNullable<FontesVisaoCaso['rede']>;
+  confirmar: (sinal: AbortSignal) => Promise<unknown>;
+  perder: (erro: unknown) => void;
+}) {
+  const [aberto, abrir] = useState(false);
+  const [pessoas, mostrar] = useState<Linha[] | 'erro' | 'negada'>();
+  const atual = useRef<AbortController | null>(null);
+  const fechar = useCallback(() => {
+    atual.current?.abort();
+    mostrar(undefined);
+    abrir(false);
+  }, []);
+  useLayoutEffect(() => {
+    const remover = assinarBloqueioDosDialogos(() => {
+      if (dialogosDaSessaoBloqueados()) fechar();
+    });
+    return () => {
+      remover();
+      atual.current?.abort();
+    };
+  }, [fechar]);
+  async function consultar() {
+    if (dialogosDaSessaoBloqueados()) return;
+    atual.current?.abort();
+    const controle = new AbortController();
+    atual.current = controle;
+    const sinal = controle.signal;
+    mostrar(undefined);
+    abrir(true);
+    let consultandoRede = false;
+    try {
+      await confirmar(sinal);
+      if (sinal.aborted) return;
+      consultandoRede = true;
+      const resposta = await rede.consultar(pacienteId, sinal);
+      if (sinal.aborted) return;
+      mostrar(
+        (resposta?.conteudo ?? [])
+          .map((p) => ({
+            nome: p.nome,
+            id: p.id,
+            papel: rotuloTipoPessoa(p),
+            contato: p.contato,
+          }))
+          .sort((a, b) => Number(Boolean(b.contato)) - Number(Boolean(a.contato))),
+      );
+    } catch (erro) {
+      if (sinal.aborted) return;
+      if (consultandoRede && semPermissao(erro)) {
+        try {
+          await confirmar(sinal);
+          if (!sinal.aborted) mostrar('negada');
+          return;
+        } catch (falha) {
+          if (sinal.aborted) return;
+          if (exigeNovoAcesso(falha)) {
+            fechar();
+            perder(falha);
+          } else mostrar('erro');
+          return;
+        }
+      }
+      if (exigeNovoAcesso(erro)) {
+        fechar();
+        perder(erro);
+        return;
+      }
+      mostrar('erro');
+    }
+  }
+  return (
+    <>
+      <Botao peso="discreto" aoAtivar={() => void consultar()}>
+        <ContactRound size={17} aria-hidden="true" />
+        Contatos
+      </Botao>
+      <Dialogo
+        aberto={aberto}
+        aoFechar={fechar}
+        titulo="Contatos do caso"
+        descricao="Confira quem participa do cuidado e o canal registrado antes de compartilhar informações."
+        acoes={[{ rotulo: 'Fechar', peso: 'discreto' }]}
+      >
+        {!pessoas ? (
+          <EsperaComForma forma="linhas" rotulo="Consultando a rede de cuidado…" />
+        ) : pessoas === 'negada' ? (
+          <p role="alert">Sua conta não pode consultar os contatos da rede.</p>
+        ) : pessoas === 'erro' ? (
+          <div role="alert">
+            Não foi possível consultar a rede.{' '}
+            <Botao peso="secundario" aoAtivar={() => void consultar()}>
+              Tentar novamente
+            </Botao>
+          </div>
+        ) : pessoas.length ? (
+          <ul className="visao-caso-lista">
+            {pessoas.map((p) => (
+              <li key={p.id} className="wrap-anywhere">
+                <strong>{p.nome}</strong>
+                <span className="text-meta">{p.papel}</span>
+                <span className="select-text">{p.contato || 'Contato não informado'}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p>A rede de cuidado ainda não tem pessoas registradas.</p>
+        )}
+        {pessoas !== 'negada' ? (
+          <a
+            className="mt-sistema-3 inline-block underline"
+            href={hashFicha(pacienteId, 'rede')}
+            data-atalho-da-visao
+            onClick={fechar}
+          >
+            Abrir rede de cuidado
+          </a>
+        ) : null}
+      </Dialogo>
+    </>
+  );
+}

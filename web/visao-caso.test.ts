@@ -1016,10 +1016,10 @@ it('monta Etapas uma vez e entrega as prévias autorizadas sem esperar pelo hist
   expect(bloco('anamnese').contains(cadastro)).toBe(false);
   expect(bloco('tarefas').textContent).toContain('Ligar para a família');
   expect(bloco('historico').querySelector('[aria-busy="true"]')).not.toBeNull();
-  expect(bloco('pendencias').nextElementSibling).toBe(bloco('tarefas'));
-  expect(bloco('tarefas').nextElementSibling).toBe(raiz.querySelector('.visao-caso-etapa'));
+  expect(bloco('tarefas').closest('.visao-caso-agora')).toBeTruthy();
+  expect(bloco('pendencias').nextElementSibling).toBe(raiz.querySelector('.visao-caso-etapa'));
   expect(raiz.textContent).toMatch(
-    /Continuar cadastro.*História do cuidado.*Pendências e revisão do caso.*Próximos passos.*Etapa e andamento.*Linha do tempo do acompanhamento/s,
+    /Próximos passos.*Continuar cadastro.*História do cuidado.*Pendências e revisão do caso.*Etapa e andamento.*Linha do tempo do acompanhamento/s,
   );
   expect(raiz.textContent?.match(/Etapa e andamento/g)).toHaveLength(1);
   expect(raiz.textContent).not.toContain('Contato interno de teste');

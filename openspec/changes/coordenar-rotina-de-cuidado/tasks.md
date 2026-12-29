@@ -14,7 +14,7 @@
 - [x] 12. Organizar o guia por objetivo e orientar os destinos por perfil.
 - [x] 13. Organizar consulta, lançamentos e fechamento financeiro.
 - [x] 14. Reagrupar a navegação e suavizar as transições de entrada.
-- [ ] 15. Reunir próximo passo, contatos, preferências e história na Visão.
+- [x] 15. Reunir próximo passo, contatos, preferências e história na Visão.
 - [x] 16. Separar criação, vínculo e convite da família.
 - [x] 17. Preparar e copiar modelos editáveis de mensagens.
 - [x] 18. Gerar sínteses internas com marca e registro de exportação.

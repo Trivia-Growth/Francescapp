@@ -91,3 +91,7 @@ Sete modelos para dois públicos. Testes de edição por motivo, retorno de foco
 ### 18 · Gera sínteses internas FFCM com prévia e exportação explícita do caso
 
 Conferida a mudança de fonte antes e depois do registro, a troca de caso e o bloqueio da sessão. A etapa de exportação é opcional e exige confirmação separada de escopo. Dois PDFs A4 locais com registro simulado. Nenhuma entrega externa ou exportação gravada em produção no ensaio.
+
+### 15 · Prioriza a próxima tarefa e reúne contatos, relatórios e ajustes na Visão do caso
+
+Integrados os componentes 17 e 18. A Visão carrega contatos por solicitação, trata recusa de fonte separada do vínculo e não imprime a partir de dados em cache. Validados leitura da rede em conta de teste, abertura de Preferências e cobertura de acessos. Próxima etapa é a conferência do Portal e do lote.

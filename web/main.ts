@@ -2017,6 +2017,7 @@ function VisaoComAudiencia({
   const suspensa = useSyncExternalStore(assinarSecoesDaFicha, leituraDaVisaoSuspensa);
   if (!disponiveis) return null;
   const fontes = suspensa ? {} : { ...visao.fontes };
+  const fontesDiretas = suspensa ? {} : { ...visao.fontesDiretas };
   const fonteDaSecao = {
     anamnese: 'anamnese',
     contexto: 'contexto',
@@ -2029,7 +2030,10 @@ function VisaoComAudiencia({
     diario: 'relatos',
   } as const;
   for (const [secao, fonte] of Object.entries(fonteDaSecao)) {
-    if (!disponiveis.includes(secao)) delete fontes[fonte];
+    if (!disponiveis.includes(secao)) {
+      delete fontes[fonte];
+      delete fontesDiretas[fonte];
+    }
   }
   const atual = {
     ...visao,
@@ -2038,6 +2042,10 @@ function VisaoComAudiencia({
         ? visao.cadastroGuiado
         : undefined,
     fontes,
+    fontesDiretas,
+    secoesAtivas: suspensa ? [] : disponiveis,
+    registrarExportacao:
+      !suspensa && disponiveis.includes('exportacao') ? visao.registrarExportacao : undefined,
     diarioDisponivel: disponiveis.includes('diario'),
     acoesEquipe: acoesDasSecoes(visao.acoesEquipe ?? [], disponiveis),
   };
@@ -2883,6 +2891,18 @@ function secoesDaFicha(
                 },
               })
             : undefined,
+          // Aberturas explícitas e impressão devem revalidar cada fonte fora do retrato inicial.
+          fontesDiretas: {
+            rede,
+            objetivos: plano,
+            tarefas: tarefasDaVisao ?? undefined,
+            pendencias: { consultar: (id, sinal) => api.consultarPendenciasDoCaso(id, sinal) },
+          },
+          registrarExportacao:
+            administraCadastro ||
+            (atual.usuario.perfil === 'profissional' && atual.usuario.funcao === 'case_manager')
+              ? criarServicoExportacaoHttp(identidadeAtual).registrar
+              : undefined,
           confirmarVinculoFonte,
           aoRecusarDocumentos: () => negarSecaoDaFicha('documentos'),
           paciente,
@@ -3372,6 +3392,8 @@ function secoesDaFicha(
     rotulo: 'Preferências do caso',
     compor: async () =>
       createElement((await import('./preferencias-caso.js')).PreferenciasCaso, {
+        lerSecoes: secoesDisponiveisDaFicha,
+        assinar: assinarSecoesDaFicha,
         pacienteId: paciente.id,
         servico: servicoPendenciasGuardado(),
         api,

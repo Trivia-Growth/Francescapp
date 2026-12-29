@@ -49,7 +49,15 @@ function preparar() {
   }));
   const api = { consultarRevisaoPlano, gravarRevisaoPlano } as unknown as ClienteFFCM;
   const acessoPerdido = vi.fn();
-  const abrir = () => render(<PreferenciasCaso {...{ pacienteId, api, servico, acessoPerdido }} />);
+  const secoes = ['acesso-familia', 'rede'];
+  const abrir = () =>
+    render(
+      <PreferenciasCaso
+        {...{ pacienteId, api, servico, acessoPerdido }}
+        assinar={() => () => {}}
+        lerSecoes={() => secoes}
+      />,
+    );
   return { abrir, servico, consultarRevisaoPlano, gravarRevisaoPlano, acessoPerdido };
 }
 
@@ -57,6 +65,10 @@ it('reúne os valores gravados e salva os dois prazos com versões independentes
   const { abrir, servico, gravarRevisaoPlano } = preparar();
   abrir();
   expect(screen.getByRole('heading', { name: 'Preferências do caso' })).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Acesso da família' }).getAttribute('href')).toBe(
+    `#paciente/${pacienteId}/acesso-familia`,
+  );
+  expect(screen.queryByRole('link', { name: 'Equipe com acesso' })).toBeNull();
   const frequencia = (await screen.findByRole('spinbutton', {
     name: 'Frequência de atualização (dias)',
   })) as HTMLInputElement;
