@@ -408,6 +408,7 @@ async function executar(recibo: string) {
         'conferir',
         env('FFCM_AGENDA_SOCKET'),
         join(recibo, 'daemon-atestado'),
+        join(recibo, 'atestacao.json'),
       ]);
       const cacheDeno = comando(env('FFCM_AGENDA_NODE'), [
         'scripts/paridade-edge/agenda-reentrega-insumos.mjs',

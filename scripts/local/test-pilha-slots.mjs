@@ -13,7 +13,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { after, beforeEach, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
@@ -99,6 +99,36 @@ const mostrar =
 function rodar(argumentos, extra) {
   return spawnSync(pilha, argumentos, { env: ambiente(extra), encoding: 'utf8' });
 }
+
+test('reserva externa só sobe com a trava física e preserva posse sem o PID do lançador', () => {
+  const recibo = join(casa, 'recibo');
+  const escopo = 'ffcm-agenda-1111111111111111.scope';
+  const dono = join(runtime, 'ffcm-pilha-3.dono');
+  const lock = join(runtime, 'ffcm-pilha-3.lock');
+  const reserva = `fase=reservado\nbaixa=externa\nworktree=${resolve(pasta, '../..')}\nrecibo=${recibo}\nescopo=${escopo}\nslot=3\n`;
+  writeFileSync(dono, reserva);
+  const env = {
+    FFCM_PILHA_BAIXA_DELEGADA: 'externa',
+    FFCM_AGENDA_REENTREGA_RECIBO: recibo,
+    FFCM_AGENDA_ESCOPO: escopo,
+    FFCM_PILHA_SLOT: '3',
+    FFCM_TRAVA_DETIDA_PILHA_3: '1',
+  };
+  const args = ['rodar', 'plano', '--', 'true'];
+  assert.equal(rodar(args, env).status, 75);
+  assert.equal(readFileSync(dono, 'utf8'), reserva);
+  assert.equal(existsSync(join(falso, 'chamadas')), false);
+  const resultado = spawnSync(
+    '/bin/sh',
+    ['-ec', 'exec 9>>"$1"; flock -n 9; shift; exec "$@"', 'sh', lock, pilha, ...args],
+    { env: ambiente(env), encoding: 'utf8' },
+  );
+  assert.equal(resultado.status, 0, resultado.stderr);
+  const atual = readFileSync(dono, 'utf8');
+  assert.doesNotMatch(atual, /^pid=/m);
+  assert.match(atual, /^baixa=externa$/m);
+  assert.ok(atual.includes(`escopo=${escopo}\n`));
+});
 
 function chamadas() {
   return existsSync(join(falso, 'chamadas')) ? readFileSync(join(falso, 'chamadas'), 'utf8') : '';

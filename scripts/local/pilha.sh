@@ -224,12 +224,15 @@ exigir_dono() {
 
 registrar() {
   arquivo=$(dono_de "$slot")
+  pid_registro=${2:-}
+  # Mantém também o formato de posse persistente entendido pelos runners anteriores.
+  if [ "${FFCM_PILHA_BAIXA_DELEGADA:-0}" = externa ]; then pid_registro=; fi
   printf 'worktree=%s\nlote=%s\ndesde=%s\nslot=%s\nprojeto=%s\ndir=%s\n%s%s' "$raiz" "$1" \
-    "$(date -Iseconds)" "$slot" "$FFCM_PILHA_PROJETO" "$FFCM_PILHA_DIR" "${2:+pid=$2
+    "$(date -Iseconds)" "$slot" "$FFCM_PILHA_PROJETO" "$FFCM_PILHA_DIR" "${pid_registro:+pid=$pid_registro
 }" "${3:+comando=$3
 }" >"$arquivo.$$"
   if [ "${FFCM_PILHA_BAIXA_DELEGADA:-0}" = externa ]; then
-    printf 'baixa=externa\nrecibo=%s\n' "$FFCM_AGENDA_REENTREGA_RECIBO" >> "$arquivo.$$"
+    printf 'baixa=externa\nrecibo=%s\nescopo=%s\n' "$FFCM_AGENDA_REENTREGA_RECIBO" "$FFCM_AGENDA_ESCOPO" >> "$arquivo.$$"
   elif [ "${FFCM_PILHA_BAIXA_DELEGADA:-0}" = 1 ]; then
     printf 'baixa=delegada\n' >> "$arquivo.$$"
   fi
@@ -242,13 +245,25 @@ case "$modo" in
     shift
     [ "${1:-}" != -- ] || shift
     [ "$#" -gt 0 ] || { echo "pilha: rodar <lote> [--] <comando...>" >&2; exit 64; }
-    if [ -n "$(meu_slot)" ]; then
-      echo "pilha: este worktree já tem pilha no slot $(meu_slot) (persistente ou outro rodar); use-a ou pare-a." >&2
-      exit 64
-    fi
     # Portas herdadas do shell podiam ser de outro slot (e o `parar` mata quem escuta nelas).
     unset FFCM_EDGE_PORTA FFCM_SERVIDOR_LOCAL_PORTA FFCM_STUB_PORTA
-    reservar
+    if [ "${FFCM_PILHA_BAIXA_DELEGADA:-0}" = externa ]; then
+      slot=3
+      arquivo=$(dono_de "$slot")
+      test "${FFCM_PILHA_SLOT:-}" = 3 && test "${FFCM_TRAVA_DETIDA_PILHA_3:-}" = 1 &&
+        descritor=$(stat -Lc '%d:%i' /proc/$$/fd/9) && lock=$(stat -Lc '%d:%i' "$runtime/ffcm-pilha-3.lock") &&
+        test "$descritor" = "$lock" &&
+        flock -n 9 && grep -Fxq 'fase=reservado' "$arquivo" && grep -Fxq 'baixa=externa' "$arquivo" &&
+        grep -Fxq "worktree=$raiz" "$arquivo" && grep -Fxq "recibo=$FFCM_AGENDA_REENTREGA_RECIBO" "$arquivo" &&
+        grep -Fxq "escopo=$FFCM_AGENDA_ESCOPO" "$arquivo" && portas_livres "$slot" || exit 75
+      decisao='reserva externa conferida sob a trava'
+    else
+      if [ -n "$(meu_slot)" ]; then
+        echo "pilha: este worktree já tem pilha no slot $(meu_slot) (persistente ou outro rodar); use-a ou pare-a." >&2
+        exit 64
+      fi
+      reservar
+    fi
     mkdir -p "$tmp_base"
     TMPDIR=$(mktemp -d "$tmp_base/rodar.XXXXXXXX")
     export TMPDIR
@@ -289,7 +304,11 @@ case "$modo" in
     echo "pilha: slot $slot ($FFCM_PILHA_PROJETO, API $FFCM_SUPABASE_URL) de pé em $(( $(date +%s) - inicio ))s; memória na decisão: $decisao." >&2
     # Em segundo plano para o sinal chegar ao trap sem esperar o comando terminar.
     # Sessão própria: o trap (ou quem limpar um `rodar` morto) encerra o grupo inteiro.
-    setsid "$local_dir/guarda-local.sh" "$@" 9>&- &
+    if [ "${FFCM_PILHA_BAIXA_DELEGADA:-0}" = externa ]; then
+      setsid "$local_dir/guarda-local.sh" "$@" &
+    else
+      setsid "$local_dir/guarda-local.sh" "$@" 9>&- &
+    fi
     filho=$!
     registrar "$lote" "$$" "$filho"
     status=0

@@ -7,6 +7,26 @@ import { digest, inventariar, lerArquivoRegular } from './agenda-reentrega-arqui
 import { excluirConfiguracaoLocal, inventariarDependencias } from './agenda-reentrega-fontes.mjs';
 
 const hex = /^[0-9a-f]{64}$/;
+// Catálogo do CLI 3.4.0 com PostgreSQL 17, serviços do slot 3 e banco fresco.
+// Realtime e Storage entram pelos jobs de schema mesmo excluídos como serviços.
+export const referenciasDaPilha = [
+  'postgres:17.12.0.002',
+  'kong:2.8.1',
+  'supavisor:2.10.1',
+  'gotrue:v2.198.0',
+  'postgrest:v16.6',
+  'realtime:v2.177.1',
+  'storage-api:v1.98.8',
+].map((ref) => `public.ecr.aws/supabase/${ref}`);
+
+export function conferirCatalogo(imagens) {
+  assert.deepEqual(
+    Object.keys(imagens).sort(),
+    [...referenciasDaPilha].sort(),
+    'catálogo de imagens divergente',
+  );
+}
+
 const binarios = (env) => ({
   busybox: '/bin/busybox',
   node: env.FFCM_AGENDA_NODE,
@@ -23,12 +43,14 @@ export function lerAtestacao(env) {
   assert.equal(metadados.uid, process.getuid());
   assert.equal(digest(bytes), env.FFCM_AGENDA_MANIFESTO_SHA, 'manifesto operacional divergente');
   const plano = JSON.parse(bytes);
+  assert.match(plano.vm?.machineId, /^[a-f0-9]{32}$/);
+  assert.equal(plano.vm.isolamento, 'hipervisor-sem-nic');
   for (const campo of ['sha', 'arvore']) assert.match(plano[campo], /^[0-9a-f]{40}$/);
   for (const campo of ['tar', 'lockNode', 'dependenciasNode', 'cacheDeno'])
     assert.match(plano[campo], hex);
   for (const campo of Object.keys(binarios(env))) assert.match(plano.binarios[campo], hex);
+  conferirCatalogo(plano.imagens);
   const imagens = Object.entries(plano.imagens);
-  assert.ok(imagens.length);
   for (const [ref, imagem] of imagens) {
     assert.match(ref, /^[a-zA-Z0-9][a-zA-Z0-9_.:/@-]*$/);
     assert.match(imagem.id, /^sha256:[a-f0-9]{64}$/);

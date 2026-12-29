@@ -2,7 +2,21 @@
 
 ## Retomada pelo item 62
 
+### 28/12/2026 — fronteira isolada e aborto da reentrega
+
+O recorte segue com o TAR de `b616c64c`, no mesmo clone e sem abertura da oferta. A alternativa do parecer usa um convidado dedicado sem NIC no hipervisor, sem encaminhamento do host e com daemon rootless próprio. Materializar previamente o checkout, as ferramentas, o TAR, o cache e as imagens por mídia offline. O operador atesta a configuração do hipervisor e o `machine-id` antes de selar o manifesto com `"vm": {"machineId": "<32 hex>", "isolamento": "hipervisor-sem-nic"}`. No convidado, o runner confere inicialmente só loopback, recusa uplinks e rotas IPv4/IPv6, e fixa o socket em `/run/user/<uid>/agenda-isolada/docker.sock`, em diretório privado. A identidade registrada inclui boot, inode, PID e início do daemon. O isolamento do hipervisor exige evidência do operador. A VM atual tem interfaces ativas e não oferece um convidado preparado com esse socket e os insumos offline. Antes de reservar a janela, conferir o lançamento sem NIC nem canal de encaminhamento, negativos IPv4, IPv6 e DNS, ausência de pull e positivos locais de API, PostgreSQL e Supavisor no convidado.
+
+O supervisor grava a reserva do slot antes de lançar o escopo e passa a trava física no descritor 9. A atualização do `.dono` conserva escopo, recibo e worktree e omite PID para o limpador legado. Usar somente o checkout revisado no convidado. A retomada pode drenar o escopo anunciado no recibo antes de existir clone. Com clone registrado, exige a posse correspondente. O prazo do escopo é de 900 s. A baixa trata HUP, INT e TERM e exige cgroup vazio antes do inventário final. O filtro persiste cada mutação antes de invocar Docker e registra sua conclusão, IDs criados e imagem quando aplicável. Pedido sem confirmação conserva o recibo e a posse, sem marca de devolução. Se o daemon ou o boot mudou, a recuperação automatizada recusa.
+
+O catálogo offline do CLI 3.4.0 exige as cinco imagens vistas antes da subida e as de Realtime e Storage, usadas pelos jobs do banco fresco mesmo com esses serviços excluídos. A sonda usa o CLI real, barra a criação e a conexão de sockets e usa Docker dublado até a primeira chamada `create → cp → start` do PostgreSQL. Verifica `--health-start-interval 1s`, já aceito pelo filtro, e reprocessa o argv com ID imutável e `--pull=never`. Os jobs após a conexão com o banco têm fixtures derivadas da fonte fixada. Seus eventos no daemon e a corrida com pedido em trânsito no daemon real ainda exigem a bancada isolada. [Catálogo do CLI 3.4.0](https://github.com/supabase/cli/blob/v3.4.0/apps/cli/src/shared/services/Dockerfile) · [Jobs do banco fresco](https://github.com/supabase/cli/blob/v3.4.0/apps/cli/src/command-internal/db-bootstrap/db-setup.ts#L491-L570)
+
+O lançador foi exercitado com cgroup real e processos inertes na negociação, antes do atestado, após publicar um start dublado e durante A e B. A interrupção drenou a unidade e liberou a trava física. O pedido dublado sem resposta impediu a comprovação da baixa. A publicação da unidade registra `InvocationID`. Ficam diferidos os tempos iniciais dos demais processos, campos separados para causas de sonda e baixa e a medição da janela estimada em 10–12 min.
+
+Passaram 48 testes focais de reentrega e slots pelo semáforo local, TypeScript focal em modo estrito, Biome, sintaxe Bash/dash/Python, OpenSpec estrito e `git diff --check`. Revisão estática e prova operacional no convidado seguem pendentes.
+
 ### 28/12/2026 — admissão, identidade e devolução da janela
+
+Registro anterior à alternativa de VM dedicada.
 
 Usar o caminho absoluto de `scripts/paridade-edge/agenda-reentrega.sh executar <recibo-privado> <sha256-da-atestacao>` no checkout revisado. O launcher estático rejeita `LD_*`, `DOCKER_*` e `SUPABASE_*` herdados, limpa o ambiente antes do Bash e fixa HOME, travas, executáveis e socket Unix rootless. O Supabase CLI recebe `--workdir`, projeto e rede do clone por chamada. O fluxo chama diretamente `pilha.sh`, sem pnpm no runtime. A instalação Node offline permanece preparo externo pelo lockfile. A atestação confere a instalação e o loader permite só fontes do Git e dependências inventariadas.
 

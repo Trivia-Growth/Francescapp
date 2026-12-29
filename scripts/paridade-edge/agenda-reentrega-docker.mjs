@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { appendFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { appendFileSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { conferirImagens, lerAtestacao } from './agenda-reentrega-insumos.mjs';
@@ -20,6 +21,7 @@ const semValor = new Set(
     ' ',
   ),
 );
+const idContainer = /^[a-f0-9]{64}$/;
 
 export function prenderImagem(args, imagens, posse) {
   const inicio = args[0] === 'container' ? 2 : 1;
@@ -72,32 +74,82 @@ export function prenderImagem(args, imagens, posse) {
   };
 }
 
+export function rastrearPedido(recibo, operacao, executar, confirmar = () => ({})) {
+  const id = randomUUID();
+  const pendente = join(recibo, `docker-${id}.pendente`);
+  writeFileSync(pendente, `${operacao}\n`, { flag: 'wx', mode: 0o600 });
+  const resultado = executar();
+  if (resultado.status === 0) {
+    const evidencia = confirmar(resultado);
+    writeFileSync(pendente, `${JSON.stringify({ operacao, status: 0, ...evidencia })}\n`);
+    renameSync(pendente, join(recibo, `docker-${id}.concluido`));
+  }
+  return resultado.status ?? 1;
+}
+
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   const env = process.env;
   try {
-    const { imagens } = lerAtestacao(env);
-    assert.match(env.FFCM_PILHA_PROJETO, /^ffcmapp-[a-z0-9-]+-s3$/);
-    assert.equal(env.FFCM_PILHA_DIR, join(env.TMPDIR, 'pilha'));
-    const { ref, imagem, argv } = prenderImagem(process.argv.slice(2), imagens, {
-      projeto: env.FFCM_PILHA_PROJETO,
-      workdir: env.FFCM_PILHA_DIR,
-    });
+    const args = process.argv.slice(2);
+    const operacao = ['container', 'volume', 'network'].includes(args[0]) ? args[1] : args[0];
     const fixos = ['--config', env.DOCKER_CONFIG, '--host', `unix://${env.FFCM_AGENDA_SOCKET}`];
-    conferirImagens({ [ref]: imagem }, (...args) => {
-      const resultado = spawnSync(env.FFCM_AGENDA_DOCKER, [...fixos, ...args], {
-        encoding: 'utf8',
-        timeout: 8_000,
+    const recibo = env.FFCM_AGENDA_REENTREGA_RECIBO;
+    if (args[0] === '--ids-criados') {
+      for (const arquivo of readdirSync(recibo)) {
+        if (!/^docker-[a-f0-9-]+\.concluido$/.test(arquivo)) continue;
+        const { id } = JSON.parse(readFileSync(join(recibo, arquivo), 'utf8'));
+        if (id === undefined) continue;
+        assert.match(id, idContainer);
+        console.log(id);
+      }
+    } else if (!['create', 'run'].includes(operacao) || ['volume', 'network'].includes(args[0])) {
+      process.exitCode = rastrearPedido(
+        recibo,
+        operacao,
+        () => spawnSync(env.FFCM_AGENDA_DOCKER, [...fixos, ...args], { stdio: 'inherit' }),
+        () =>
+          operacao === 'start' ? { iniciados: args.filter((arg) => idContainer.test(arg)) } : {},
+      );
+    } else {
+      const { imagens } = lerAtestacao(env);
+      assert.match(env.FFCM_PILHA_PROJETO, /^ffcmapp-[a-z0-9-]+-s3$/);
+      assert.equal(env.FFCM_PILHA_DIR, join(env.TMPDIR, 'pilha'));
+      const { ref, imagem, argv } = prenderImagem(args, imagens, {
+        projeto: env.FFCM_PILHA_PROJETO,
+        workdir: env.FFCM_PILHA_DIR,
       });
-      assert.equal(resultado.status, 0);
-      return resultado.stdout;
-    });
-    appendFileSync(
-      join(env.FFCM_AGENDA_REENTREGA_RECIBO, 'imagens-atestadas.jsonl'),
-      `${JSON.stringify({ ref, ...imagem, operacao: argv.slice(0, argv.indexOf('--pull=never')) })}\n`,
-      { mode: 0o600 },
-    );
-    const resultado = spawnSync(env.FFCM_AGENDA_DOCKER, [...fixos, ...argv], { stdio: 'inherit' });
-    process.exitCode = resultado.status ?? 1;
+      conferirImagens({ [ref]: imagem }, (...args) => {
+        const resultado = spawnSync(env.FFCM_AGENDA_DOCKER, [...fixos, ...args], {
+          encoding: 'utf8',
+          timeout: 8_000,
+        });
+        assert.equal(resultado.status, 0);
+        return resultado.stdout;
+      });
+      appendFileSync(
+        join(recibo, 'imagens-atestadas.jsonl'),
+        `${JSON.stringify({ ref, ...imagem, operacao: argv.slice(0, argv.indexOf('--pull=never')) })}\n`,
+        { mode: 0o600 },
+      );
+      const retornaId = operacao === 'create' || argv.includes('--detach') || argv.includes('-d');
+      process.exitCode = rastrearPedido(
+        recibo,
+        operacao,
+        () => {
+          const resultado = spawnSync(env.FFCM_AGENDA_DOCKER, [...fixos, ...argv], {
+            stdio: retornaId ? ['inherit', 'pipe', 'inherit'] : 'inherit',
+            encoding: 'utf8',
+          });
+          if (retornaId && resultado.stdout) process.stdout.write(resultado.stdout);
+          return resultado;
+        },
+        (resultado) => {
+          const id = retornaId ? resultado.stdout.trim() : undefined;
+          if (retornaId) assert.match(id, idContainer);
+          return { imagem: imagem.id, id };
+        },
+      );
+    }
   } catch {
     console.error('agenda: criação Docker sem imagem local atestada recusada');
     process.exitCode = 77;

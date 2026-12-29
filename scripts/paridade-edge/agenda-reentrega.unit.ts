@@ -394,7 +394,7 @@ test('a baixa não usa o rótulo de projeto sem conferir o workdir do container'
   );
 });
 
-test('a devolução verifica também rede e volume registrados que perderam o rótulo', (t) => {
+test('a devolução verifica também IDs registrados antes da baixa que perderam o rótulo', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'agenda-ids-persistentes.'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const env = dockerFicticio(dir);
@@ -404,11 +404,12 @@ test('a devolução verifica também rede e volume registrados que perderam o r�
       'sh',
       [
         '-ec',
-        '. "$1"; projeto="$2"; temporario="$3"; recibo="$3"; conferir_recursos_devolvidos',
+        '. "$1"; dir=$(dirname "$1"); FFCM_AGENDA_NODE="$4"; export FFCM_AGENDA_REENTREGA_RECIBO="$3"; projeto="$2"; temporario="$3"; recibo="$3"; conferir_recursos_devolvidos',
         'sh',
         biblioteca,
         projetoUnidade,
         dir,
+        process.execPath,
       ],
       { env },
     ).status;
@@ -416,10 +417,13 @@ test('a devolução verifica também rede e volume registrados que perderam o r�
     join(dir, 'recursos-na-baixa'),
     `container ${containerClone}\nnetwork ${redeClone}\nvolume volume-ficticio\n`,
   );
+  const idCriado = 'e'.repeat(64);
+  writeFileSync(join(dir, 'docker-00.concluido'), JSON.stringify({ id: idCriado }));
   assert.equal(conferir(), 0);
   for (const [tipo, id] of [
     ['network', redeClone],
     ['volume', 'volume-ficticio'],
+    ['container', idCriado],
   ]) {
     const lista = join(dir, `${tipo}-geral`);
     writeFileSync(lista, `${id}\n`);

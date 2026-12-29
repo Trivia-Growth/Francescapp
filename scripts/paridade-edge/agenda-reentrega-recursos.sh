@@ -1,5 +1,14 @@
 # Carregado somente pelo adaptador da Agenda. O projeto e o workdir vêm do registro da posse.
 
+conferir_pedidos_concluidos() {
+  for pedido in "$recibo"/docker-*.pendente; do
+    if [ -e "$pedido" ]; then
+      echo 'agenda: pedido ao daemon sem conclusão comprovada; manter a posse' >&2
+      return 1
+    fi
+  done
+}
+
 inventariar_projeto() {
   filtro="label=com.supabase.cli.project=$projeto"
   containers=$(docker container ls --all --no-trunc --quiet --filter "$filtro") || return 1
@@ -48,6 +57,14 @@ conferir_recursos_devolvidos() {
   ids_atuais=$(docker container ls --all --no-trunc --quiet) || return 1
   redes_atuais=$(docker network ls --no-trunc --quiet) || return 1
   volumes_atuais=$(docker volume ls --quiet) || return 1
+  for pedido in "$recibo"/docker-*.concluido; do
+    [ -e "$pedido" ] || break
+    ids_criados=$("$FFCM_AGENDA_NODE" "$dir/agenda-reentrega-docker.mjs" --ids-criados) || return 1
+    for id in $ids_criados; do
+      if printf '%s\n' "$ids_atuais" | grep -Fxq -- "$id"; then return 1; fi
+    done
+    break
+  done
   for registro in "$recibo/recursos-na-baixa" "$recibo/recursos-apos-subida"; do
     [ -f "$registro" ] || continue
     while IFS=' ' read -r tipo id; do

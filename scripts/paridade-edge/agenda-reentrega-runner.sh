@@ -11,12 +11,13 @@ recibo=${2:?}
 test "$recibo" = "$FFCM_AGENDA_REENTREGA_RECIBO"
 runtime=$XDG_RUNTIME_DIR
 dono="$runtime/ffcm-pilha-3.dono"
+trava="$runtime/ffcm-pilha-3.lock"
 export FFCM_PILHA_FORCAR=0 FFCM_PILHA_SLOT=3 FFCM_PILHA_SUPAVISOR=1 FFCM_INTEGRACOES_REAIS_LOCAL=0
 export FFCM_TRAVA_ESPERA=0 SUPABASE_TELEMETRY_DISABLED=1 SUPABASE_NO_UPDATE_NOTIFIER=1
 export FFCM_PILHA_EDGE_SCRIPT="$dir/agenda-reentrega-pilha.sh" FFCM_PILHA_BAIXA_DELEGADA=externa
 
 rede() {
-  /usr/bin/python3 "$dir/agenda-reentrega-rede.py" "$1" "$FFCM_AGENDA_SOCKET" "$recibo/daemon-atestado"
+  /usr/bin/python3 "$dir/agenda-reentrega-rede.py" "$1" "$FFCM_AGENDA_SOCKET" "$recibo/daemon-atestado" "$recibo/atestacao.json"
 }
 
 inventario() {
@@ -32,21 +33,27 @@ inventario() {
 campo() { /usr/bin/sed -n "s/^$1=//p" "$dono"; }
 
 devolver() {
+  posse_do_recibo || return 1
   drenar || return 1
   rede conferir || return 1
-  local temporario= projeto= diretorio= sockets registro
+  . "$dir/agenda-reentrega-recursos.sh"
+  conferir_pedidos_concluidos || return 1
+  local temporario= projeto= diretorio= sockets registro marca_clone=
   if [ -e "$dono" ]; then
-    /usr/bin/grep -Fxq 'baixa=externa' "$dono" &&
-      /usr/bin/grep -Fxq "recibo=$recibo" "$dono" &&
-      /usr/bin/grep -Fxq "worktree=$raiz" "$dono" || return 1
     registro=$(/usr/bin/sha256sum -- "$dono") || return 1
+  fi
+  if [ -e "$dono" ] && [ "$(campo fase)" != reservado ]; then
     projeto=$(campo projeto) && diretorio=$(campo dir) || return 1
     temporario=${diretorio%/pilha}
     [[ "$projeto" =~ ^ffcmapp-[a-z0-9-]+-s3$ ]] || return 1
     case "$temporario" in "$HOME"/.cache/ffcm-tmp/*/rodar.????????) ;; *) return 1 ;; esac
     test "$diretorio" = "$temporario/pilha" || return 1
     test "$(/usr/bin/realpath -m -- "$temporario")" = "$temporario" || return 1
-    . "$dir/agenda-reentrega-recursos.sh"
+    if [ -e "$recibo/clone-registrado" ]; then
+      test "$(/usr/bin/sed -n '1p' "$recibo/clone-registrado")" = "$temporario" &&
+        test "$(/usr/bin/sed -n '2p' "$recibo/clone-registrado")" = "$projeto" || return 1
+      marca_clone=1
+    fi
     if [ -e "$recibo/projeto-sem-recursos" ]; then
       remover_recursos || return 1
     fi
@@ -63,12 +70,18 @@ devolver() {
   test -z "$sockets" || return 1
   inventario > "$recibo/inventario-depois" || return 1
   /usr/bin/cmp -s "$recibo/inventario-antes" "$recibo/inventario-depois" || return 1
+  conferir_pedidos_concluidos || return 1
   if [ -n "$temporario" ]; then
     conferir_recursos_devolvidos || return 1
     test "$(/usr/bin/sha256sum -- "$dono")" = "$registro" || return 1
     /usr/bin/rm -rf -- "$temporario" || return 1
     test ! -e "$temporario" || return 1
     /usr/bin/rm -- "$dono" || return 1
+  elif [ -e "$dono" ]; then
+    test "$(/usr/bin/sha256sum -- "$dono")" = "$registro" || return 1
+    /usr/bin/rm -- "$dono" || return 1
+  fi
+  if [ "$marca_clone" = 1 ]; then
     /usr/bin/date -Ins > "$recibo/devolucao-completa"
   else
     /usr/bin/date -Ins > "$recibo/devolucao-sem-clone"
@@ -76,8 +89,18 @@ devolver() {
 }
 
 case "$1" in
-  executar|retomar-baixa)
+  executar)
     exec scripts/local/guarda-local.sh scripts/local/com-trava.sh pilha-3 /bin/bash "$script" "$1-sob-trava" "$recibo"
+    ;;
+  retomar-baixa)
+    posse_do_recibo
+    rede conferir
+    "$FFCM_AGENDA_NODE" "$dir/agenda-reentrega-insumos.mjs" retomar-baixa
+    lancador=
+    # O escopo pode ainda deter o fd 9. Só drenar a unidade deste recibo antes de pedir a trava.
+    drenar
+    export FFCM_TRAVA_ESPERA=6
+    exec scripts/local/guarda-local.sh scripts/local/com-trava.sh pilha-3 /bin/bash "$script" retomar-baixa-sob-trava "$recibo"
     ;;
   executar-sob-trava)
     test "${FFCM_TRAVA_DETIDA_PILHA_3:-}" = 1
@@ -111,16 +134,21 @@ case "$1" in
     done > "$recibo/admissao"
     inventario > "$recibo/inventario-antes"
     if /usr/bin/grep -Eq 'ffcmapp.*-s3([[:space:]]|$)' "$recibo/inventario-antes"; then exit 75; fi
-    : > "$recibo/recibo-em-curso"
     nonce=$(/usr/bin/od -An -N8 -tx1 /dev/urandom | /usr/bin/tr -d ' \n')
     printf 'ffcm-agenda-%s.scope\n' "$nonce" > "$recibo/escopo-nome"
     ler_escopo
     test "$(/usr/bin/systemctl --user show --property=LoadState --value "$unidade")" = not-found
+    printf 'worktree=%s\nmanifesto=%s\n' "$raiz" "$FFCM_AGENDA_MANIFESTO_SHA" > "$recibo/recibo-em-curso"
+    printf 'fase=reservado\nbaixa=externa\nworktree=%s\nrecibo=%s\nescopo=%s\nslot=3\n' \
+      "$raiz" "$recibo" "$unidade" > "$dono.$$"
+    /usr/bin/mv -T -- "$dono.$$" "$dono"
     lancador=
+    lancamento=pendente
     finalizar() {
       local status=$?
+      if [ "$lancamento" = pendente ]; then lancador=${lancador:-${!:-}}; fi
       trap - EXIT
-      trap '' INT TERM
+      trap '' HUP INT TERM
       printf '%s\n' "$status" > "$recibo/saida-runner"
       if ! devolver; then
         /usr/bin/date -Ins > "$recibo/devolucao-incompleta"
@@ -129,14 +157,9 @@ case "$1" in
       fi
       exit "$status"
     }
-    trap finalizar EXIT
-    trap 'exit 130' INT
-    trap 'exit 143' TERM
-    export FFCM_AGENDA_ESCOPO="$unidade"
-    /usr/bin/systemd-run --user --scope --quiet --collect --expand-environment=no --slice=app.slice \
-      --unit="$unidade" --property=KillMode=control-group --property=TimeoutStopSec=3s \
-      /bin/bash "$script" ensaio "$recibo" 9>&- > "$recibo/execucao.log" 2>&1 &
-    lancador=$!
+    instalar_cancelamento
+    lancar_escopo /bin/bash "$script" ensaio "$recibo"
+    lancamento=ativo
     status=0
     wait "$lancador" || status=$?
     lancador=
@@ -144,7 +167,7 @@ case "$1" in
     ;;
   retomar-baixa-sob-trava)
     test "${FFCM_TRAVA_DETIDA_PILHA_3:-}" = 1
-    test -e "$dono"
+    posse_do_recibo
     rede conferir
     "$FFCM_AGENDA_NODE" "$dir/agenda-reentrega-insumos.mjs" retomar-baixa
     lancador=
@@ -152,6 +175,7 @@ case "$1" in
     ;;
   ensaio)
     entrar_escopo
+    conferir_trava
     rede conferir
     exec scripts/local/pilha.sh rodar plano -- /bin/bash "$script" filho "$recibo"
     ;;

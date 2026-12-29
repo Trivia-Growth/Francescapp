@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { digest, inventariar } from './agenda-reentrega-arquivos.mjs';
-import { prenderImagem } from './agenda-reentrega-docker.mjs';
+import { prenderImagem, rastrearPedido } from './agenda-reentrega-docker.mjs';
 import { conferirImagens, prepararCache } from './agenda-reentrega-insumos.mjs';
 
 const arquivo = (nome) => fileURLToPath(new URL(nome, import.meta.url));
@@ -86,7 +86,7 @@ test('cache Deno alterado e imagem ausente ou reetiquetada são recusados antes 
   );
 });
 
-test('a admissão de rede recusa o namespace do host, daemon externo, uplink e rota default', () => {
+test('a admissão exige identidade da VM dedicada e recusa uplink e rota default', () => {
   const resultado = spawnSync(
     '/usr/bin/python3',
     [
@@ -96,10 +96,11 @@ test('a admissão de rede recusa o namespace do host, daemon externo, uplink e r
 import runpy, sys
 regra = runpy.run_path(sys.argv[1])['validar_rede']
 lo = [{'ifname':'lo'}]
-regra('isolado','host','isolado',lo)
-for argumentos in [('host','host','host',lo), ('isolado','host','externo',lo),
-                   ('isolado','host','isolado',lo + [{'ifname':'eth0'}]),
-                   ('isolado','host','isolado',lo,[{'dst':'default'}])]:
+vm = {'machineId': 'aprovada', 'isolamento': 'hipervisor-sem-nic'}
+regra(vm, True, 'aprovada', lo)
+for argumentos in [(vm, False, 'aprovada', lo), (vm, True, 'outra', lo),
+                   (vm, True, 'aprovada', lo + [{'ifname':'eth0'}]),
+                   (vm, True, 'aprovada', lo,[{'dst':'default'}])]:
     try: regra(*argumentos)
     except ValueError: continue
     raise AssertionError('admissão aceitou egress')
@@ -111,60 +112,140 @@ for argumentos in [('host','host','host',lo), ('isolado','host','externo',lo),
   assert.equal(resultado.status, 0, resultado.stderr);
 });
 
-for (const fase of ['antes-do-atestado', 'apos-publicar', 'A', 'B']) {
-  test(`o cancelamento drena descendentes em outro SID durante ${fase}`, (t) => {
+for (const fase of ['negociando', 'antes-do-atestado', 'apos-publicar', 'A', 'B']) {
+  test(`o lançador retém a trava e drena HUP durante ${fase}`, (t) => {
     const recibo = pasta(t);
     const unidade = `ffcm-agenda-${randomBytes(8).toString('hex')}.scope`;
     const biblioteca = arquivo('./agenda-reentrega-escopo.sh');
+    const pedido = join(recibo, 'pedido.mjs');
+    writeFileSync(
+      pedido,
+      `
+      import { rastrearPedido } from ${JSON.stringify(new URL('./agenda-reentrega-docker.mjs', import.meta.url).href)};
+      import { writeFileSync } from 'node:fs';
+      rastrearPedido(process.argv[2], 'start', () => {
+        writeFileSync(process.argv[2] + '/processo', String(process.pid));
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20_000);
+        return { status: 0 };
+      });
+    `,
+    );
     writeFileSync(join(recibo, 'escopo-nome'), `${unidade}\n`);
     t.after(() => spawnSync('/usr/bin/systemctl', ['--user', 'stop', unidade]));
-    const iniciar = spawnSync(
-      '/usr/bin/systemd-run',
+    const resultado = spawnSync(
+      '/bin/bash',
       [
-        '--user',
-        '--scope',
-        '--quiet',
-        '--collect',
-        '--expand-environment=no',
-        '--slice=app.slice',
-        '--property=KillMode=control-group',
-        '--property=TimeoutStopSec=1s',
-        '--unit',
-        unidade,
-        '/bin/bash',
         '-ec',
         `
-        recibo=$2; export FFCM_AGENDA_ESCOPO=$3; . "$1"
-        if [ "$4" != antes-do-atestado ]; then entrar_escopo; fi
-        /usr/bin/setsid /bin/sh -c 'echo "$$" > "$1"; exec sleep 20' sh "$recibo/processo" </dev/null >/dev/null 2>&1 &
-        while [ ! -s "$recibo/processo" ]; do sleep 0.01; done
-        exit 17
-      `,
+      recibo=$2; fase=$3; trava=$recibo/slot.lock; . "$1"
+      exec 9>>"$trava"
+      flock -n 9
+      lancador=
+      finalizar() { status=$?; trap - EXIT; drenar; exit "$status"; }
+      instalar_cancelamento
+      lancar_escopo /bin/bash -ec '
+        recibo=$2; . "$1"
+        if [ "$3" != antes-do-atestado ]; then entrar_escopo; fi
+        if [ "$3" = apos-publicar ]; then
+          /usr/bin/setsid "$4" "$recibo/pedido.mjs" "$recibo" </dev/null >/dev/null 2>&1 &
+        else
+          /usr/bin/setsid /bin/sh -c "exec sleep 20" </dev/null >/dev/null 2>&1 &
+          echo "$!" > "$recibo/processo"
+        fi
+        wait
+      ' bash "$1" "$recibo" "$fase" "$4"
+      if [ "$fase" != negociando ]; then
+        for n in {1..80}; do test ! -s "$recibo/processo" || break; sleep 0.025; done
+        test -s "$recibo/processo"
+        test "$(stat -Lc '%d:%i' "/proc/$lancador/fd/9")" = "$(stat -Lc '%d:%i' "$trava")"
+        kill -0 "$lancador"
+        exec 9>&-
+        if flock -n "$trava" true; then exit 71; fi
+      fi
+      kill -HUP "$$"
+    `,
         'bash',
         biblioteca,
         recibo,
-        unidade,
         fase,
+        process.execPath,
       ],
-      { encoding: 'utf8', timeout: 4_000 },
+      { timeout: 12_000, encoding: 'utf8' },
     );
-    assert.equal(iniciar.status, 17, iniciar.stderr);
-    const pid = readFileSync(join(recibo, 'processo'), 'utf8').trim();
-    assert.match(readFileSync(`/proc/${pid}/cgroup`, 'utf8'), new RegExp(`${unidade}$`, 'm'));
-    const drenar = spawnSync(
-      '/bin/bash',
-      ['-ec', 'recibo=$2; lancador=; . "$1"; drenar', 'bash', biblioteca, recibo],
-      { timeout: 8_000 },
-    );
-    assert.equal(drenar.status, 0, drenar.stderr.toString());
+    assert.equal(resultado.status, 129, resultado.stderr);
     assert.equal(existsSync(join(recibo, 'escopo-drenado')), true);
-    const repetir = spawnSync('/bin/bash', [
+    assert.equal(existsSync(join(recibo, 'cancelar-ensaio')), true);
+    assert.equal(spawnSync('/usr/bin/flock', ['-n', join(recibo, 'slot.lock'), 'true']).status, 0);
+    const estado = spawnSync(
+      '/usr/bin/systemctl',
+      ['--user', 'show', '--property=ActiveState', '--value', unidade],
+      { encoding: 'utf8' },
+    );
+    assert.equal(estado.stdout.trim(), 'inactive');
+    if (fase === 'apos-publicar') {
+      const recursos = arquivo('./agenda-reentrega-recursos.sh');
+      const baixa = spawnSync('/bin/sh', [
+        '-ec',
+        'recibo=$2; . "$1"; conferir_pedidos_concluidos',
+        'sh',
+        recursos,
+        recibo,
+      ]);
+      assert.notEqual(baixa.status, 0);
+    }
+  });
+}
+
+test('a baixa não aprova um pedido emitido ao daemon que ficou sem resposta', (t) => {
+  const recibo = pasta(t);
+  const biblioteca = arquivo('./agenda-reentrega-recursos.sh');
+  const conferir = () =>
+    spawnSync('/bin/sh', [
       '-ec',
-      'recibo=$2; . "$1"; test ! -e "$recibo/cancelar-ensaio"',
+      'recibo=$2; . "$1"; conferir_pedidos_concluidos',
+      'sh',
+      biblioteca,
+      recibo,
+    ]).status;
+  assert.equal(
+    rastrearPedido(
+      recibo,
+      'create',
+      () => ({ status: 0 }),
+      () => ({ id: 'id-ficticio' }),
+    ),
+    0,
+  );
+  assert.equal(conferir(), 0);
+  assert.equal(
+    rastrearPedido(recibo, 'start', () => ({ status: null })),
+    1,
+  );
+  assert.notEqual(conferir(), 0);
+});
+
+test('sem .dono, a retomada só admite escopo anunciado no próprio recibo antes do clone', (t) => {
+  const recibo = pasta(t);
+  const biblioteca = arquivo('./agenda-reentrega-escopo.sh');
+  const unidade = 'ffcm-agenda-1234567890abcdef.scope';
+  writeFileSync(join(recibo, 'escopo-nome'), `${unidade}\n`);
+  writeFileSync(join(recibo, 'recibo-em-curso'), 'worktree=/clone\nmanifesto=aprovado\n');
+  const verificar = (manifesto = 'aprovado') =>
+    spawnSync('/bin/bash', [
+      '-ec',
+      'recibo=$2; dono=$recibo/.dono; raiz=/clone; FFCM_AGENDA_MANIFESTO_SHA=$3; . "$1"; posse_do_recibo',
       'bash',
       biblioteca,
       recibo,
-    ]);
-    assert.equal(repetir.status, 1);
-  });
-}
+      manifesto,
+    ]).status;
+  assert.equal(verificar(), 0);
+  assert.notEqual(verificar('divergente'), 0);
+  writeFileSync(join(recibo, 'clone-registrado'), 'clone fictício');
+  assert.notEqual(verificar(), 0);
+  writeFileSync(
+    join(recibo, '.dono'),
+    `baixa=externa\nrecibo=${recibo}\nworktree=/clone\nescopo=${unidade}\n`,
+  );
+  assert.equal(verificar(), 0);
+});

@@ -4,8 +4,14 @@ umask 077
 runtime=$1 dir=$2 modo=$3 recibo=$4 digest=$5
 [[ "$recibo" =~ ^/[a-zA-Z0-9_./-]+$ ]]
 uid=$(/usr/bin/id -u)
-socket="$runtime/docker.sock"
-test -d "$runtime" && test ! -L "$runtime" && test -S "$socket" && test ! -L "$socket"
+private="$runtime/agenda-isolada"
+socket="$private/docker.sock"
+test -d "$runtime" && test ! -L "$runtime"
+if ! { test -d "$private" && test ! -L "$private" && test -S "$socket" && test ! -L "$socket"; }; then
+  echo 'agenda: falta o socket dedicado da VM isolada' >&2
+  exit 77
+fi
+test "$(/usr/bin/stat -c '%a:%u' "$private")" = "700:$uid"
 test "$(/usr/bin/stat -c %u "$runtime")" = "$uid"
 test "$(/usr/bin/stat -c %u "$socket")" = "$uid"
 test "$(/usr/bin/realpath -e -- "$recibo")" = "$recibo"
