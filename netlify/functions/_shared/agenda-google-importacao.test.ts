@@ -1,3 +1,5 @@
+import { once } from 'node:events';
+import { createServer } from 'node:http';
 import { SignJWT, generateKeyPair } from 'jose';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import ambientes from '../../../config/ambientes.json' with { type: 'json' };
@@ -82,6 +84,7 @@ const autorizar = vi.mocked(autorizarOperacaoNativa);
 const cifrar = vi.fn(async () => itemPrivado.tituloCifrado);
 const decifrar = vi.fn(async () => 'Compromisso fictício');
 const rede = vi.fn<typeof fetch>();
+const clienteLoopback = globalThis.fetch;
 
 beforeEach(() => {
   esquecerConfiguracaoServidor();
@@ -436,6 +439,109 @@ function prepararHospedada(ambiente: FonteDeConfiguracao = {}, opcoesD8 = {}) {
     opcoesD8,
   });
 }
+
+it('atende listar por HTTP no ingresso real agenda-google e fecha a prévia sem acionar OAuth', async () => {
+  const { configurar, consulta } = preparar({
+    origem: origemPiloto,
+    supabase: supabasePiloto,
+    flag: undefined,
+    ambiente: {
+      ...fonteHospedada,
+      FFCM_PILHA_SLOT: undefined,
+      FFCM_INTEGRACOES_STUB_URL: undefined,
+      FFCM_PROXY_ASSINATURA_MESTRA: segredoProxyFicticio,
+    },
+    ler: () => ({ lista: { conectada: false, itens: [] }, geracao: null }),
+  });
+  const servir = vi.fn<(handler: (request: Request) => Promise<Response>) => void>();
+  vi.stubGlobal('Deno', { args: [], env: { toObject: () => configurar().fonte }, serve: servir });
+  vi.doMock('../../../supabase/functions/_shared/edge/dependencias-edge.ts', () => ({
+    configurarDependenciasEdge: configurar,
+  }));
+  const servidor = createServer(async (entrada, saida) => {
+    try {
+      const partes = [];
+      for await (const parte of entrada) partes.push(parte);
+      const headers = new Headers();
+      for (const [nome, valor] of Object.entries(entrada.headers))
+        if (typeof valor === 'string') headers.set(nome, valor);
+      const resposta = await atender(
+        new Request(`${supabasePiloto}${entrada.url}`, {
+          method: entrada.method,
+          headers,
+          body: Buffer.concat(partes),
+        }),
+      );
+      resposta.headers.forEach((valor, nome) => saida.setHeader(nome, valor));
+      saida.writeHead(resposta.status);
+      saida.end(await resposta.text());
+    } catch {
+      saida.writeHead(500).end();
+    }
+  });
+  async function atender(request: Request): Promise<Response> {
+    const handler = servir.mock.calls[0]?.[0];
+    if (!handler) throw new Error('Função não registrada');
+    return handler(request);
+  }
+  try {
+    // O próprio index registra os caminhos. Não passamos uma lista fabricada ao roteador.
+    await vi.importActual('../../../supabase/functions/agenda-google/index.ts');
+    expect(servir).toHaveBeenCalledOnce();
+    servidor.listen(0, '127.0.0.1');
+    await once(servidor, 'listening');
+    const endereco = servidor.address();
+    if (!endereco || typeof endereco === 'string') throw new Error('Porta efêmera indisponível');
+    const url = `http://127.0.0.1:${endereco.port}/functions/v1/agenda-google${caminho}`;
+    const assinatura = await assinarComoNetlify(
+      { site_url: origemPiloto },
+      { regra: { funcao: 'agenda-google', padrao: caminho } },
+    );
+    const enviar = (acao: string, assinado = true) =>
+      clienteLoopback(url, {
+        method: 'POST',
+        redirect: 'error',
+        headers: {
+          origin: origemPiloto,
+          'content-type': 'application/json',
+          'x-sessao': sessao.session_id,
+          cookie: 'sessao=ficticia',
+          ...(assinado ? { 'x-nf-sign': assinatura } : {}),
+        },
+        body: JSON.stringify({ acao, ...ate }),
+      });
+    expect((await enviar('listar', false)).status).toBe(404);
+    expect(autorizar).not.toHaveBeenCalled();
+    const resposta = await enviar('listar');
+    expect(resposta.status).toBe(200);
+    expect(resposta.headers.get('cache-control')).toBe('private, no-store');
+    expect(await resposta.json()).toEqual({ disponivel: false, conectada: false, itens: [] });
+    const leituras = consulta.mock.calls.filter(([sql]) =>
+      sql.includes('agenda_importacao_piloto'),
+    );
+    expect(leituras).toHaveLength(2);
+    for (const [sql, args] of leituras) {
+      expect(sql).toContain("'lista_local'");
+      expect(args?.slice(0, 2)).toEqual([sessao.usuario.id, sessao.session_id]);
+    }
+    const consultasAposLista = consulta.mock.calls.length;
+    const previa = await enviar('previa');
+    expect(previa.status).toBe(503);
+    expect(await previa.json()).toMatchObject({ erro: { codigo: 'servico_indisponivel' } });
+    expect(autorizar).toHaveBeenCalledTimes(2);
+    expect(consulta.mock.calls.some(([sql]) => sql.includes('ler_segredo_integracao_vault'))).toBe(
+      false,
+    );
+    expect(carregarCofreNativo).not.toHaveBeenCalled();
+    autorizar.mockResolvedValueOnce({ estado: 'nao_autenticado' });
+    expect((await enviar('listar')).status).toBe(401);
+    expect(consulta).toHaveBeenCalledTimes(consultasAposLista);
+    expect(rede).not.toHaveBeenCalled();
+  } finally {
+    servidor.close();
+    vi.doUnmock('../../../supabase/functions/_shared/edge/dependencias-edge.ts');
+  }
+});
 
 it('mantém a oferta de bancada fechada mesmo em alvo hospedado com D8 compatível', async () => {
   const { chamar } = prepararHospedada();
