@@ -127,6 +127,7 @@ const SECOES_CONHECIDAS = new Set([
   'linha-tempo',
   'diario',
   'pendencias',
+  'preferencias',
   'tarefas',
   'documentos',
   'plano',

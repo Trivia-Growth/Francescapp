@@ -298,13 +298,17 @@ try {
           (resposta) =>
             new URL(resposta.url()).pathname === apiPlano && resposta.request().method() === 'POST',
         );
-      await plano.getByLabel('Intervalo em dias').fill('31');
+      await plano.getByRole('link', { name: 'Editar intervalo de revisão' }).click();
+      const intervalo = pagina.getByRole('region', { name: 'Intervalo de revisão do plano' });
+      await intervalo.getByLabel('Intervalo em dias').fill('31');
       const [ajuste] = await Promise.all([
         aguardarGravacao(),
-        plano.getByRole('button', { name: 'Salvar intervalo' }).click(),
+        intervalo.getByRole('button', { name: 'Salvar intervalo' }).click(),
       ]);
       assert.equal(ajuste.status(), 200, await ajuste.text());
-      await expect(plano.getByText('Cadência atualizada.')).toBeVisible();
+      await expect(intervalo.getByText('Cadência atualizada.')).toBeVisible();
+      await pagina.goBack();
+      await expect(plano.getByText('A cada 31 dias.')).toBeVisible();
       await plano.getByRole('button', { name: 'Registrar revisão' }).click();
       const confirmar = plano.getByRole('button', { name: 'Confirmar revisão' });
       await expect(confirmar).toBeFocused();

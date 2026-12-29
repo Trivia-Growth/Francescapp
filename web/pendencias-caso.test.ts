@@ -166,16 +166,20 @@ it('quem não pode acordar a periodicidade não recebe o formulário', async () 
   );
   await vi.waitFor(() => expect(raiz.textContent).toContain('Periodicidade acordada'));
   expect(raiz.querySelector('form')).toBeNull();
+  expect(raiz.querySelector('a[href$="/preferencias"]')).toBeNull();
 });
 
 it('acordar envia a versão vigente e aceita periodicidade em branco', async () => {
   const raiz = document.createElement('div');
   const acordar = vi.fn(async () => sinal());
-  montarPendenciasCaso(
-    raiz,
-    PACIENTE,
-    { consultar: async () => sinal(), acordar, tratar: vi.fn() },
-    () => {},
+  render(
+    createElement(TelaPendenciasCaso, {
+      pacienteId: PACIENTE,
+      servico: { consultar: async () => sinal(), acordar, tratar: vi.fn() },
+      acessoPerdido: () => {},
+      preferencias: true,
+    }),
+    { container: raiz },
   );
   await vi.waitFor(() => expect(raiz.querySelector('form')).not.toBeNull());
   const formulario = raiz.querySelector('form') as HTMLFormElement;
@@ -248,26 +252,19 @@ it('o selo da lista preserva o motivo do estado de acompanhamento', () => {
   expect(selo.textContent).toContain('Nenhum compromisso operacional em atraso.');
 });
 
-it('impede envios concorrentes que substituem o painel e libera após falha', async () => {
+it('impede envios concorrentes de tratativas e libera após falha', async () => {
   const raiz = document.createElement('div');
   let rejeitarTratativa: (erro: Error) => void = () => {};
-  let rejeitarAcordo: (erro: Error) => void = () => {};
   const tratar = vi.fn(
     () =>
       new Promise<SinalOperacional>((_, rejeitar) => {
         rejeitarTratativa = rejeitar;
       }),
   );
-  const acordar = vi.fn(
-    () =>
-      new Promise<SinalOperacional>((_, rejeitar) => {
-        rejeitarAcordo = rejeitar;
-      }),
-  );
   montarPendenciasCaso(
     raiz,
     PACIENTE,
-    { consultar: async () => sinal(), tratar, acordar },
+    { consultar: async () => sinal(), tratar, acordar: vi.fn() },
     () => {},
     async () => EQUIPE,
   );
@@ -276,11 +273,11 @@ it('impede envios concorrentes que substituem o painel e libera após falha', as
   const resolver = [...raiz.querySelectorAll('button')].find(
     (botao) => botao.textContent === 'Resolver',
   );
-  const form = raiz.querySelector<HTMLFormElement>('form');
-  const salvar = form?.querySelector<HTMLButtonElement>('button[type=submit]');
   const pessoa = EQUIPE[0];
-  if (!selecao || !resolver || !form || !salvar || !pessoa)
-    throw new Error('Controles indisponíveis');
+  if (!selecao || !resolver || !pessoa) throw new Error('Controles indisponíveis');
+  const atalho = raiz.querySelector('a[href$="/preferencias"]');
+  expect(atalho?.textContent?.trim()).toBe('Editar periodicidade');
+  expect(raiz.querySelector('form')).toBeNull();
   selecao.value = pessoa.usuario_id;
   selecao.dispatchEvent(new Event('change'));
   expect(selecao.disabled).toBe(true);
@@ -288,20 +285,9 @@ it('impede envios concorrentes que substituem o painel e libera após falha', as
   selecao.dispatchEvent(new Event('change'));
   resolver.click();
   expect(tratar).toHaveBeenCalledTimes(1);
-  expect(salvar.disabled).toBe(true);
-  form.dispatchEvent(new Event('submit', { cancelable: true }));
-  form.dispatchEvent(new Event('submit', { cancelable: true }));
-  expect(acordar).not.toHaveBeenCalled();
   rejeitarTratativa(new Error('Falha fictícia'));
   await vi.waitFor(() => expect(selecao.disabled).toBe(false));
-  form.dispatchEvent(new Event('submit', { cancelable: true }));
-  form.dispatchEvent(new Event('submit', { cancelable: true }));
-  expect(acordar).toHaveBeenCalledTimes(1);
-  expect(resolver.disabled).toBe(true);
-  rejeitarAcordo(new Error('Falha fictícia'));
-  await vi.waitFor(() => expect(salvar.disabled).toBe(false));
   expect(resolver.disabled).toBe(false);
-  expect(salvar.disabled).toBe(false);
 });
 
 it('falha de leitura oferece nova tentativa sem afirmar que não há pendências', async () => {

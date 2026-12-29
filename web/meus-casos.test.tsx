@@ -55,6 +55,11 @@ it('mostra só os casos sob responsabilidade, na ordem do servidor; os de atuaç
       .getByRole('link', { name: /Pendência vencida/ })
       .getAttribute('href'),
   ).toContain('pendencias');
+  expect(
+    within(responsaveis)
+      .getByRole('link', { name: 'Combinar intervalo de revisão de Davi fictício' })
+      .getAttribute('href'),
+  ).toBe('#paciente/10000000-0000-4000-8000-000000000002/preferencias');
   // FR-102: o caso de outro responsável não entra em "Meus casos"; fica na carteira.
   expect(screen.queryByText('Eva fictícia')).toBeNull();
   expect(screen.getByText(/também atua em 1 caso de outro responsável/)).toBeTruthy();

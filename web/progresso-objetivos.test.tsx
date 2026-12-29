@@ -77,6 +77,10 @@ it('com nível escolhido, registra revisão e nível numa só chamada', async ()
 it('sem nível, a revisão segue pela rota da J9', async () => {
   const api = cliente();
   render(<RevisaoEProgresso api={api} pacienteId={paciente} />);
+  const atalho = await screen.findByRole('link', { name: 'Editar intervalo de revisão' });
+  expect(atalho.getAttribute('href')).toBe(`#paciente/${paciente}/preferencias`);
+  expect(screen.queryByRole('spinbutton', { name: 'Intervalo em dias' })).toBeNull();
+  expect(screen.getByText('Revisão vencida')).toBeTruthy();
   fireEvent.click(await screen.findByRole('button', { name: 'Registrar revisão' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Confirmar revisão' }));
   await screen.findByText('Revisão registrada.');

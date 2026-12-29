@@ -3279,6 +3279,17 @@ function secoesDaFicha(
         );
       },
     });
+  secoes.push({
+    id: 'preferencias',
+    rotulo: 'Preferências do caso',
+    compor: async () =>
+      createElement((await import('./preferencias-caso.js')).PreferenciasCaso, {
+        pacienteId: paciente.id,
+        servico: servicoPendenciasGuardado(),
+        api,
+        acessoPerdido,
+      }),
+  });
   secoes.push(
     {
       id: 'pendencias',
