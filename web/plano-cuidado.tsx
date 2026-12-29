@@ -262,6 +262,12 @@ function CamposExtras({
   return (
     <fieldset className={camposObjetivo}>
       <legend className="mb-sistema-3 p-0 text-controle">Campos adicionais (opcionais)</legend>
+      {ativos.length ? (
+        <p className="m-0 text-meta text-sistema-texto-secundario">
+          Se houver campos de intervenção e frequência, descreva o que a equipe fará e quantas vezes
+          por dia ou por semana.
+        </p>
+      ) : null}
       {bloqueios.map(({ id, nome, valor }) => (
         <p key={id} className="m-0">{`${nome}: ${valor}`}</p>
       ))}
@@ -569,6 +575,7 @@ function FormularioObjetivo({
 }) {
   const id = useId();
   const titulo = useRef<HTMLHeadingElement>(null);
+  const campoArea = useRef<HTMLInputElement>(null);
   useLayoutEffect(() => {
     if (focarAoAbrir) titulo.current?.focus();
   }, [focarAoAbrir]);
@@ -756,13 +763,40 @@ function FormularioObjetivo({
           defaultValue={atual ? rotuloExibicao(atual.objetivo.descricao) : sugestao?.descricao}
           onInput={onDirty}
         />
-        <CampoObjetivo
-          rotulo="Área"
-          placeholder="Fisioterapia"
-          name="area"
-          defaultValue={atual?.objetivo.area ?? sugestao?.area}
-          onInput={onDirty}
-        />
+        <div className="grid gap-sistema-1">
+          <Campo
+            id={`${id}-area`}
+            rotulo="Área"
+            placeholder="Fisioterapia"
+            name="area"
+            required
+            classeEnvelope="mb-0"
+            defaultValue={atual?.objetivo.area ?? sugestao?.area}
+            onInput={onDirty}
+            dica="Digite uma área ou use um atalho para preencher este campo."
+            ref={campoArea}
+          />
+          <div className="flex flex-wrap gap-sistema-2">
+            {['Terapêutica (PTI)', 'Funcional (PFI)'].map((area) => (
+              <Botao
+                key={area}
+                peso="secundario"
+                tamanho="linha"
+                aoAtivar={() => {
+                  const campo = campoArea.current;
+                  if (!campo) return;
+                  if (campo.value !== area) {
+                    campo.value = area;
+                    onDirty();
+                  }
+                  campo.focus();
+                }}
+              >
+                {area}
+              </Botao>
+            ))}
+          </div>
+        </div>
         <CampoObjetivo
           rotulo="Responsável"
           placeholder="Lara Martins"

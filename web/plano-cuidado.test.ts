@@ -676,10 +676,21 @@ it('ESP-06: mostra e preserva extras ao revisar campos fixos', async () => {
   )?.control;
   if (!(motivo instanceof HTMLTextAreaElement)) throw new Error('Motivo ausente');
   motivo.value = 'Revisão fictícia';
+  const area = raiz.querySelector('input[name="area"]');
+  if (!(area instanceof HTMLInputElement)) throw new Error('Área ausente');
+  expect(area.value).toBe(comExtras.area);
+  const atalho = (nome: string) =>
+    [...raiz.querySelectorAll('button')].find((item) => item.textContent === nome);
+  atalho('Funcional (PFI)')?.click();
+  expect(area.value).toBe('Funcional (PFI)');
+  atalho('Terapêutica (PTI)')?.click();
+  expect(area.value).toBe('Terapêutica (PTI)');
+  expect(revisarObjetivo).not.toHaveBeenCalled();
+  area.value = 'Área livre';
   raiz.querySelector('form')?.requestSubmit();
   await vi.waitFor(() =>
     expect(revisarObjetivo).toHaveBeenCalledWith('paciente', 'objetivo', 1, {
-      objetivo: comExtras,
+      objetivo: { ...comExtras, area: 'Área livre' },
       motivo: 'Revisão fictícia',
       visibilidade: 'interna',
     }),

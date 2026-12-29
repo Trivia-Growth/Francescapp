@@ -123,3 +123,7 @@ Após a conferência visual, o plano oferece acesso direto à montagem, explica 
 ## Etapa 25 · 29/12
 
 A consulta preserva respostas com observação isolada, mostra ausência de avaliação e abre a matriz sem salvar. A navegação ao plano depende de acesso e respeita o rascunho. Aprovados 15 testes direcionados de autonomia e leitura, revisão independente a partir de 9f2bbaad e ensaio a 390 e 1366 px. O registro dos níveis continua a depender da equipe.
+
+## Etapa 26 · 29/12
+
+O filtro usa a área declarada, mostra o responsável da meta e foca o objetivo selecionado. Os dois atalhos preenchem o campo editável. Sem mudança de contrato ou de aprovações. Revisão independente, 25 testes focais e ensaio da montagem com dados da versão anterior em 390 e 1366 px. Repetir o filtro sobre a carteira complementada no fechamento.

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { ClienteFFCM } from './api.js';
 import { exigeNovoAcesso, semPermissao } from './api.js';
 import { Botao } from './componentes/ui/botao.js';
+import { classesCampo } from './componentes/ui/campo.js';
 import { hashFicha } from './ficha-paciente.js';
 import type { ObjetivoAtual } from './plano-cuidado.js';
 import { rotuloExibicao } from './rotulo-exibicao.js';
@@ -146,32 +147,80 @@ export function PanoramaPlano({
         </div>
       </dl>
       {abertos.length ? (
-        <div>
-          <h3 className="m-0 text-item">Quando revisar cada objetivo?</h3>
-          <ol>
-            {abertos.map(({ objetivo: o, objetivo_id: id }) => (
-              <li key={id}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const alvo = document.getElementById(`objetivo-plano-${id}`);
-                    alvo?.focus({ preventScroll: true });
-                    alvo?.scrollIntoView({ block: 'start' });
-                  }}
-                >
-                  <time dateTime={o.dataRevisao}>
-                    {data.format(new Date(`${o.dataRevisao}T00:00:00Z`))}
-                  </time>
-                  <strong>{rotuloExibicao(o.descricao)}</strong>
-                  <span>
-                    {o.estado} <span aria-hidden="true">›</span>
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ol>
-        </div>
+        <RevisoesPorArea
+          key={JSON.stringify(abertos.map((item) => [item.objetivo_id, item.versao]))}
+          abertos={abertos}
+          parcial={parcial}
+        />
       ) : null}
     </section>
+  );
+}
+
+function RevisoesPorArea({ abertos, parcial }: { abertos: ObjetivoAtual[]; parcial: boolean }) {
+  const [filtro, filtrar] = useState('');
+  const marcos = abertos.map(({ objetivo, objetivo_id }) => ({
+    objetivo,
+    id: objetivo_id,
+    area: campoInformado(objetivo.area),
+  }));
+  const areas = [...new Set(marcos.map(({ area }) => area))].sort((a, b) =>
+    a.localeCompare(b, 'pt-BR'),
+  );
+  const visiveis = marcos.filter(({ area }) => !filtro || filtro === `area:${area}`);
+  return (
+    <div>
+      <div className="panorama-topo">
+        <h3 className="m-0 text-item">Quando revisar cada objetivo?</h3>
+        {areas.length > 1 ? (
+          <label className="flex min-w-0 flex-wrap items-center gap-sistema-2 text-meta">
+            {parcial ? 'Área nesta página' : 'Área do plano'}
+            <select
+              className={classesCampo(false, 'w-auto max-w-full')}
+              value={filtro}
+              onChange={(evento) => filtrar(evento.currentTarget.value)}
+            >
+              <option value="">Todas as áreas</option>
+              {areas.map((area) => (
+                <option key={area} value={`area:${area}`}>
+                  {area || 'Sem área informada'}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
+      </div>
+      <p className="m-0 text-meta text-sistema-texto-secundario">
+        Selecione o objetivo para ver os detalhes e usar “Revisar objetivo”.
+      </p>
+      <ol>
+        {visiveis.map(({ objetivo: o, id, area }) => (
+          <li key={id}>
+            <button
+              type="button"
+              onClick={() => {
+                const alvo = document.getElementById(`objetivo-plano-${id}`);
+                alvo?.focus({ preventScroll: true });
+                alvo?.scrollIntoView({ block: 'start' });
+              }}
+            >
+              <time dateTime={o.dataRevisao}>
+                {data.format(new Date(`${o.dataRevisao}T00:00:00Z`))}
+              </time>
+              <span className="grid min-w-0">
+                <strong>{rotuloExibicao(o.descricao)}</strong>
+                <small className="text-meta text-sistema-texto-secundario">
+                  {area || 'Sem área informada'} ·{' '}
+                  {campoInformado(o.responsavel) || 'Responsável a definir'}
+                </small>
+              </span>
+              <span>
+                {o.estado} <span aria-hidden="true">›</span>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }

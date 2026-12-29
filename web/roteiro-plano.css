@@ -83,7 +83,7 @@
 .panorama-topo span,
 .panorama-plano a,
 .panorama-plano time,
-.panorama-plano button span {
+.panorama-plano button > span:last-child {
   font-size: .875rem;
   color: var(--color-sistema-acao);
 }
@@ -107,6 +107,9 @@
   list-style: none;
   padding: 0;
   margin: .5rem 0 0;
+}
+.panorama-plano li small {
+  font-size: .875rem;
 }
 .panorama-plano li {
   border-top: 1px solid var(--color-sistema-divisor);
