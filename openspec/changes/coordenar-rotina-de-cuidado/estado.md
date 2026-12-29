@@ -167,3 +167,7 @@ Agenda institucional recebeu apenas o papel OAuth SET sem herança e sem adminis
 ## Etapa 36 · 29/12
 
 Quatro níveis explícitos e dois estados adicionais. A ausência de resposta fica separada. A seção guarda descrição, contexto, responsável, meta, prazo e reavaliação. Fonte e data comuns em cada resposta. Revisão corrigiu quebras de linha e largura do rótulo em tela estreita. Validação local da ida e volta, foco em data incompleta e legados. Vitest 127/127 no recorte de oito arquivos. Próxima etapa é a consulta de evoluções.
+
+## Etapa 37 · 29/12
+
+No Diário da equipe, Semana e Mês consultam as versões vigentes pela data civil do atendimento. O caso de ensaio tem uma evolução em cada intervalo. Navegador local confirmou uma única leitura e foco no registro de origem. Os relatos, as notas privadas e os contatos ficam fora. O relatório de plantão e a publicação mensal continuam separados. Próxima etapa é conferir o link externo.

@@ -523,7 +523,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         passos: [
           'Confira o nome. A entrevista preenchida abre nas respostas salvas. Use o índice para localizar um tema e abra Fontes e datas para conferir a origem. Se tiver permissão, use Editar esta seção ou Editar respostas. Ver respostas salvas permite consultar o registro sem perder o rascunho.',
           'Confira o estado da resposta, a fonte e a data. Se a resposta for informada, siga a indicação de cada pergunta. Escolha uma opção, marque todas as alternativas pertinentes ou escreva a resposta em texto livre. Na ficha completa, use Adicionar observação quando disponível para detalhar uma escolha.',
-          'Use Avaliar autonomia para começar ou Ver avaliação de autonomia para consultar o apoio por atividade. Deixe em branco o que ainda não avaliou. Desconhecido e Não se aplica são respostas explícitas. Confira fonte e data e acrescente observações quando necessário.',
+          'Use Avaliar autonomia para começar ou Ver avaliação de autonomia para consultar o apoio por atividade. Escolha Independente, Parcial, Intensivo ou Não avaliado. Um campo em branco indica ausência de resposta. Registre a fonte e a data da avaliação. Em cada atividade, descreva o que observou e abra Contexto, responsável, meta e datas para completar o acompanhamento. A meta da entrevista não cria um objetivo no plano.',
           'Confira a origem de cada relato antes de aproveitar o texto. Use Salvar e continuar no cadastro guiado ou Salvar anamnese na ficha. Reabra a seção e confira as respostas.',
           'Use Saúde para organizar os registros disponíveis sobre condições e tratamentos. No cadastro guiado, Saúde é facultativa. Use Rotina e recursos para registrar hábitos, apoios e barreiras relevantes.',
         ],
@@ -616,6 +616,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
           'Depois de um atendimento, para registrar algo observado ou relatar uma mudança relevante no cuidado.',
         caminho: 'Casos › abra o caso › Diário. O cabeçalho pode oferecer Registrar evolução.',
         passos: [
+          'Para comparar atendimentos, abra Evoluções por período. Escolha Semana ou Mês e a Data de referência. Ver registro no Diário leva à evolução original. A consulta é interna e reúne somente as evoluções profissionais vigentes pela data do atendimento.',
           'Confira o caso e a data do acontecimento. Descreva de forma objetiva o que ocorreu, o que foi feito e o que pede atenção.',
           'Se usar áudio ou ditado onde disponível, confira o texto resultante e corrija nomes, horários e sentidos antes de enviar.',
           'Use Salvar rascunho para retomar depois. Para compartilhar, confira a audiência declarada e use Publicar.',

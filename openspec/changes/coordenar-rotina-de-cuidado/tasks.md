@@ -36,6 +36,6 @@
 - [x] 34. Verificar a disponibilidade do Círculo familiar e da conexão institucional de Agenda sem alterar o acesso amplo da Administração.
 - [ ] 35. Integrar, revisar e ensaiar o lote nas duas larguras, atualizando o material da apresentação.
 - [x] 36. Completar a avaliação funcional por atividade com os níveis do item 7, contexto, responsável, metas e datas, preservando versões e autoria sem conversão automática.
-- [ ] 37. Oferecer no Diário da equipe uma síntese semanal ou mensal das evoluções registradas, com período e fonte visíveis.
+- [x] 37. Oferecer no Diário da equipe uma síntese semanal ou mensal das evoluções registradas, com período e fonte visíveis.
 - [ ] 38. Reduzir perda acidental ao responder a pré-anamnese por link e explicitar os limites de origem, versão e envio textual.
 - [ ] 39. Evitar que uma resposta tardia de conexão institucional abra o Google após saída da tela ou mudança de sessão.

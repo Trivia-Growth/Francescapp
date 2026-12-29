@@ -1,3 +1,4 @@
+import { EvolucoesPeriodo } from './evolucoes-periodo.js';
 import { rotuloExibicao } from './rotulo-exibicao.js';
 import { DicaContextual } from './componentes/ui/dica-contextual.js';
 /* Diário e evolução na ficha (FR-008, FR-009, FR-012, FR-013 e FR-014).
@@ -1328,6 +1329,7 @@ export function TelaDiario({
   const [registros, definirRegistros] = useState<readonly RegistroDiario[]>(guardados ?? []);
   // O guardado está à vista e a primeira releitura ainda não voltou.
   const [relendo, definirRelendo] = useState(guardados !== undefined);
+  const [leituraConfirmada, confirmarLeitura] = useState(false);
   const [mensagemTopo, definirMensagemTopo] = useState<string | undefined>(undefined);
   const [chaveEditor, definirChaveEditor] = useState(0);
   const [editorFamiliar, definirEditorFamiliar] = useState<EditorFamiliar>({ tipo: 'novo' });
@@ -1460,6 +1462,7 @@ export function TelaDiario({
 
   const consultar = async (sinal?: AbortSignal) => {
     const geracao = ++geracaoRef.current;
+    confirmarLeitura(false);
     const salvos = new Map<string, RegistroDiario>();
     salvosDuranteConsultaRef.current = salvos;
     if (ehFamilia || !jaCarregouRef.current) {
@@ -1478,6 +1481,7 @@ export function TelaDiario({
           ...salvos.values(),
           ...recebidos.filter((r) => !salvos.has(r.diario_registro_id)),
         ]);
+        confirmarLeitura(true);
         definirEstadoLeituras('pronto');
         definirAvisoLeituras('');
         definirRelendo(false);
@@ -1602,6 +1606,9 @@ export function TelaDiario({
         <p ref={confirmacaoMensagemRef} tabIndex={-1} role="status">
           {mensagemTopo}
         </p>
+      ) : null}
+      {!ehFamilia && leituraConfirmada && estadoLeituras === 'pronto' && !relendo ? (
+        <EvolucoesPeriodo key={pacienteId} registros={registros} abrirRegistro={focarRegistro} />
       ) : null}
       {!ehFamilia && contato ? (
         <div>
