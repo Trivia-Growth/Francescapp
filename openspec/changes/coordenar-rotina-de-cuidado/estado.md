@@ -67,3 +67,7 @@ A próxima entrega segue jornadas-apresentacao.md. A versão anterior segue disp
 ### 11 · Reabre as anotações por conta e oferece revisão e exportação na tela
 
 Aguardar a integração final dos atalhos. Vitest comprovou a coleta e isolamento local. No navegador, abrir e salvar uma nota fictícia exibiu a contagem em 390 e 1366 px.
+
+### 12 · Transforma Como funciona em guia por objetivo com busca e caminhos por perfil
+
+Mantidos os 44 artigos, com seis roteiros iniciais. Vitest de manual e Financeiro passou em 47 testes conjuntos após a revisão do guia. Confirmada a abertura da busca em celular e computador.

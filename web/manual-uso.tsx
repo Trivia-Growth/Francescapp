@@ -1,16 +1,65 @@
+import type { Tour } from '../packages/contracts/src/tour.js';
 import { useLayoutEffect, useRef, useState } from 'react';
-import { Botao } from './componentes/ui/botao.js';
+import { Botao, classesBotao } from './componentes/ui/botao.js';
 import { Campo } from './componentes/ui/campo.js';
 import { SelecaoSimples } from './componentes/ui/selecao-simples.js';
 import { Superficie } from './componentes/ui/superficie.js';
-import { indexarManual, normalizarBuscaManual, PERFIS_MANUAL } from './manual-uso-catalogo.js';
+import {
+  indexarManual,
+  normalizarBuscaManual,
+  PERFIS_MANUAL,
+  type TarefaManual,
+} from './manual-uso-catalogo.js';
 import { CAPITULOS_MANUAL, ORIENTACAO_MANUAL, ROTEIROS_INICIAIS } from './manual-uso-conteudo.js';
+
+import { ROTA_FINANCEIRO } from './navegacao-financeiro.js';
+import { useTourDisponivel } from './tour-estado.js';
 
 const indice = indexarManual(CAPITULOS_MANUAL);
 const tarefasPorId = new Map(indice.map(({ tarefa }) => [tarefa.id, tarefa]));
 const subtitulo = 'm-0 text-controle font-semibold';
 
-export function ManualDeUso() {
+function AtalhoManual({ artigo, tour }: { artigo: TarefaManual; tour: Tour | null }) {
+  if (artigo.id === 'entrar') return null;
+
+  // O perfil confirmado só orienta a navegação. Quem autoriza cada área é a própria rota e o servidor.
+  let destino = '#home';
+  let acao = 'Voltar ao início do aplicativo';
+  if (tour === 'financeiro' && artigo.perfis.includes('financeiro')) {
+    destino = ROTA_FINANCEIRO;
+    acao = 'Abrir o Financeiro';
+  } else if (tour === 'administrador' && artigo.id === 'acessos') {
+    destino = '#administracao';
+    acao = 'Abrir Administração';
+  } else if (tour === 'familia' && artigo.id.startsWith('familia-')) {
+    acao = 'Abrir meu portal';
+  } else if (
+    (tour === 'profissional' || tour === 'case_manager') &&
+    (artigo.perfis.includes('profissional') ||
+      (tour === 'case_manager' && artigo.perfis.includes('cm'))) &&
+    ['anamnese', 'diario', 'tarefas', 'visao', 'plano'].includes(artigo.id)
+  ) {
+    destino = '#carteira';
+    acao = 'Escolher um caso';
+  }
+
+  return (
+    <a
+      href={destino}
+      className={classesBotao({
+        peso: 'secundario',
+        tamanho: 'linha',
+        className: 'justify-self-start',
+      })}
+    >
+      {acao}
+    </a>
+  );
+}
+
+export function ManualDeUso({ perfilGuia }: { perfilGuia?: Tour }) {
+  const tour = useTourDisponivel();
+  const perfilConfirmado = perfilGuia ?? tour;
   const [expandido, definirExpandido] = useState(false);
   const [consulta, definirConsulta] = useState('');
   const [categoria, definirCategoria] = useState('');
@@ -48,6 +97,16 @@ export function ManualDeUso() {
     busca.current?.focus();
   }
 
+  function buscarTarefa() {
+    voltando.current = true;
+    definirAberto(null);
+    definirExpandido(true);
+    if (expandido && !artigo) {
+      busca.current?.focus();
+      voltando.current = false;
+    }
+  }
+
   function abrirRoteiro(tarefa: string) {
     if (expandido && aberto === tarefa) {
       titulo.current?.focus();
@@ -59,24 +118,25 @@ export function ManualDeUso() {
 
   return (
     <Superficie>
-      <section aria-labelledby="roteiros-iniciais" className="grid gap-2">
-        <h3 id="roteiros-iniciais" className="m-0 font-serifada text-secao font-semibold">
-          Comece pelo seu perfil
-        </h3>
-        <p className="m-0">{ORIENTACAO_MANUAL}</p>
-        <nav aria-label="Orientação no aplicativo" className="flex flex-wrap gap-x-1">
-          <Botao peso="discreto" tamanho="linha" aoAtivar={() => abrirRoteiro('navegar')}>
-            Navegar pelas áreas
+      <section aria-labelledby="roteiros-iniciais" className="grid min-w-0 gap-3">
+        <header className="flex flex-wrap items-center justify-between gap-2">
+          <h3 id="roteiros-iniciais" className="m-0 font-serifada text-secao font-semibold">
+            O que você quer fazer?
+          </h3>
+          <Botao peso="principal" aoAtivar={buscarTarefa}>
+            Buscar no manual
           </Botao>
-          <Botao peso="discreto" tamanho="linha" aoAtivar={() => abrirRoteiro('perfis')}>
-            Conferir acesso por perfil
-          </Botao>
-        </nav>
-        <div className="divide-y divide-borda">
+        </header>
+        <p className="m-0 max-w-[68ch] text-texto-suave">{ORIENTACAO_MANUAL}</p>
+        <div className="grid min-w-0 gap-x-6 md:grid-cols-2">
           {ROTEIROS_INICIAIS.map((roteiro) => (
-            <section key={roteiro.tarefa} className="grid gap-2 py-3">
-              <h4 className={subtitulo}>{roteiro.titulo}</h4>
-              <ol className="m-0 grid list-decimal gap-2 ps-5">
+            <section
+              key={roteiro.tarefa}
+              className="grid min-w-0 content-start gap-2 border-t border-borda py-3"
+            >
+              <p className="m-0 text-meta font-semibold text-sistema-acao">{roteiro.titulo}</p>
+              <h4 className="m-0 font-serifada text-item font-semibold">{roteiro.objetivo}</h4>
+              <ol className="m-0 grid list-decimal gap-1 ps-5 text-corpo">
                 {roteiro.passos.map((passo) => (
                   <li key={passo}>{passo}</li>
                 ))}
@@ -84,7 +144,7 @@ export function ManualDeUso() {
               <Botao
                 peso="discreto"
                 tamanho="linha"
-                className="justify-self-start"
+                className="max-w-full justify-self-start"
                 aoAtivar={() => abrirRoteiro(roteiro.tarefa)}
               >
                 {roteiro.acao}
@@ -92,6 +152,14 @@ export function ManualDeUso() {
             </section>
           ))}
         </div>
+        <nav aria-label="Orientação no aplicativo" className="flex flex-wrap gap-x-1 pb-2">
+          <Botao peso="discreto" tamanho="linha" aoAtivar={() => abrirRoteiro('navegar')}>
+            Navegar pelas áreas
+          </Botao>
+          <Botao peso="discreto" tamanho="linha" aoAtivar={() => abrirRoteiro('perfis')}>
+            Conferir acesso por perfil
+          </Botao>
+        </nav>
       </section>
       <details
         className="border-t border-borda pt-3"
@@ -125,6 +193,7 @@ export function ManualDeUso() {
               <p className="m-0">{artigo.quando}</p>
               <h4 className={subtitulo}>Caminho no app</h4>
               <p className="m-0">{artigo.caminho}</p>
+              <AtalhoManual artigo={artigo} tour={perfilConfirmado} />
             </section>
             <section className="grid gap-2">
               <h4 className={subtitulo}>Passo a passo</h4>

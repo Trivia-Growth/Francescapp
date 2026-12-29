@@ -54,7 +54,12 @@ export function gerarManualMarkdown(): string {
   ];
 
   for (const roteiro of ROTEIROS_INICIAIS) {
-    linhas.push(`### ${roteiro.titulo}`, '', ...listaNumerada(roteiro.passos), '');
+    linhas.push(
+      `### ${roteiro.titulo} · ${roteiro.objetivo}`,
+      '',
+      ...listaNumerada(roteiro.passos),
+      '',
+    );
     const tarefa = tarefasPorId.get(roteiro.tarefa);
     if (tarefa) linhas.push(`[${roteiro.acao}](#tarefa-${tarefa.id})`, '');
   }

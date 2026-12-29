@@ -9,33 +9,67 @@ export const ORIENTACAO_MANUAL =
 export const ROTEIROS_INICIAIS = [
   {
     titulo: 'Case Manager',
+    objetivo: 'Preparar a entrevista',
     passos: [
-      'Em Meus casos, abra a ficha de uma pessoa que você acompanha. Se aparecer Continuar cadastro na Visão do caso, retome por ali a etapa que falta.',
-      'No dia a dia, confira Pendências e próxima revisão na Visão do caso. Para combinar um próximo passo, abra Tarefas, descreva a ação e informe o prazo em Nova tarefa. Se a atribuição estiver disponível, indique quem ficará responsável depois de criar a tarefa.',
+      'Abra a ficha em Casos e confira o motivo do acompanhamento na Visão.',
+      'Na Anamnese, escolha uma seção e confira a fonte das respostas antes de salvar.',
+    ],
+    acao: 'Ver roteiro da Anamnese',
+    tarefa: 'anamnese',
+  },
+  {
+    titulo: 'Case Manager',
+    objetivo: 'Combinar o próximo passo',
+    passos: [
+      'Confira as tarefas em aberto na ficha antes de criar outra.',
+      'Registre a ação e o prazo. Se puder atribuir a tarefa, escolha a conta responsável.',
     ],
     acao: 'Ver roteiro de tarefas',
     tarefa: 'tarefas',
   },
   {
-    titulo: 'Equipe',
+    titulo: 'Profissional',
+    objetivo: 'Registrar um atendimento',
     passos: [
-      'Em Casos, abra a ficha de uma pessoa que você acompanha. Confira o nome e leia a Visão do caso antes de registrar o atendimento.',
-      'Em Diário, use Registrar evolução profissional. Informe quando foi o atendimento e o que aconteceu. Confira Quem verá este registro antes de tocar em Publicar.',
+      'Em Casos, confira o nome na ficha e abra o Diário.',
+      'Registre a evolução com data e hora. Confira quem verá o texto antes de publicar.',
     ],
     acao: 'Ver roteiro do Diário da equipe',
     tarefa: 'diario',
   },
   {
-    titulo: 'Família',
+    titulo: 'Paciente e família',
+    objetivo: 'Contar como foi o dia ou pedir retorno',
     passos: [
-      'Entre com sua conta Família e abra a pessoa que a equipe vinculou ao seu acesso. No portal, consulte o que ela compartilhou, como documentos e compromissos, quando disponíveis.',
-      'Para contar algo do dia a dia, abra Contar como foi o dia, quando disponível. Informe quando aconteceu, escreva o que observou e toque em Publicar para enviar à equipe.',
+      'No portal, confira o nome da pessoa e abra Contar como foi o dia.',
+      'Descreva o que observou e quando aconteceu. Para solicitar contato, use Pedir retorno se disponível.',
     ],
     acao: 'Ver roteiro do relato familiar',
     tarefa: 'familia-diario',
   },
+  {
+    titulo: 'Administração',
+    objetivo: 'Dar acesso a uma pessoa',
+    passos: [
+      'Em Pessoas e acessos, procure o e-mail da pessoa e confira se a conta já existe.',
+      'Revise a função e os casos autorizados antes de confirmar qualquer concessão.',
+    ],
+    acao: 'Ver roteiro de acessos',
+    tarefa: 'acessos',
+  },
+  {
+    titulo: 'Financeiro',
+    objetivo: 'Conferir uma cobrança',
+    passos: [
+      'Abra Cobranças do mês e selecione o período.',
+      'Compare o valor e a situação do lançamento com o Extrato da família.',
+    ],
+    acao: 'Ver roteiro de cobranças',
+    tarefa: 'financeiro',
+  },
 ] satisfies readonly {
   titulo: string;
+  objetivo: string;
   passos: readonly string[];
   acao: string;
   tarefa: string;
@@ -156,6 +190,8 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         caminho: 'Como funciona. No celular, abra Mais.',
         passos: [
           'Abra Como funciona e localize as regras e os canais de ajuda da Francescato.',
+          'Escolha um objetivo ou use Buscar no manual. Filtre pelo que você quer fazer e abra um roteiro para ver o caminho, os passos e como conferir o resultado.',
+          'Durante uma demonstração, use Anotar ajuste. Registre apenas sugestões sobre o sistema. Abra o botão de novo para revisar e exportar o arquivo antes de sair da conta. As notas ficam neste navegador e são removidas ao sair.',
           'Use Instalar o app e siga as instruções do seu navegador e aparelho.',
           'Se aparecer Rever o tour, siga o roteiro do seu perfil. Abra o módulo desejado para praticar a tarefa.',
         ],
@@ -381,7 +417,10 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         caminho: 'Casos › selecione a pessoa › Visão do caso.',
         passos: [
           'Confirme a pessoa no cabeçalho e observe a situação, o responsável, as pendências e a próxima revisão, quando exibidos.',
+          'Em Próximos passos, confira o prazo mais próximo e use Ver tarefas para a lista completa. Abra Contatos para consultar os canais registrados na rede.',
+          'Para uma reunião, abra Relatórios e escolha Reunião e pendências ou Evolução dos objetivos. A prévia identifica as fontes e pode ser fechada sem gravar. Para imprimir a síntese é preciso autorizar a exportação do caso completo, com destinatário e propósito. O histórico é preservado mesmo se a impressão for cancelada.',
           'Em História do cuidado, leia Motivo do acompanhamento e Foco atual quando estiverem disponíveis para o seu acesso. Use Ver em Anamnese, quando aparecer, para consultar o registro completo.',
+          'Para combinar um horário, abra Mensagem para WhatsApp, se disponível. Escolha Família ou Profissional e o motivo. Revise a prévia sem incluir nomes ou informações de saúde. Use Copiar mensagem e confira a conversa antes de colar. Ao fechar, as edições são descartadas.',
           'Quando disponível, a ação Continuar cadastro é exclusiva do CM titular e retoma o próximo passo obrigatório pendente. Para conferir acontecimentos recentes, use Diário ou Linha do tempo.',
         ],
         configurar: [
@@ -464,6 +503,13 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
       },
       {
         id: 'anamnese',
+        palavrasChave: [
+          'entrevista',
+          'matriz de autonomia',
+          'observação adicional',
+          'escolha única',
+          'múltipla escolha',
+        ],
         titulo: 'Preencher Anamnese, Saúde e Rotina',
         perfis: ['administracao', 'cm', 'profissional'],
         resumo:
@@ -473,9 +519,10 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         caminho:
           'Casos › abra o caso › aba Anamnese, que fica fixa logo depois da Visão. Use Saúde e Rotina e recursos no guia ou nas seções disponíveis.',
         passos: [
-          'Abra a seção pertinente. Use as perguntas sugeridas e acrescente informação necessária no campo adequado quando puder editar.',
-          'Para cada resposta, escolha o estado e registre fonte e data quando a tela pedir. Use Informada, Desconhecida, Não se aplica ou Pendente conforme o caso.',
-          'Diferencie o que foi observado, o que foi relatado e o que consta de um documento. Salve e revise a Síntese e prioridades quando o contexto estiver suficiente.',
+          'Confira o nome e leia as respostas já registradas. Se puder editar, escolha a seção da entrevista e localize a pergunta no roteiro.',
+          'Confira o estado da resposta, a fonte e a data. Se a resposta for informada, siga a indicação de cada pergunta. Escolha uma opção, marque todas as alternativas pertinentes ou escreva a resposta em texto livre. Na ficha completa, use Adicionar observação quando disponível para detalhar uma escolha.',
+          'Em Avaliação de autonomia, registre uma opção por atividade avaliada. Você pode deixar atividades em branco. Confira fonte e data e acrescente observações quando necessário.',
+          'Confira a origem de cada relato antes de aproveitar o texto. Use Salvar e continuar no cadastro guiado ou Salvar anamnese na ficha. Reabra a seção e confira as respostas.',
           'Use Saúde para organizar os registros disponíveis sobre condições e tratamentos. No cadastro guiado, Saúde é facultativa. Use Rotina e recursos para registrar hábitos, apoios e barreiras relevantes.',
         ],
         configurar: [
@@ -945,6 +992,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
       },
       {
         id: 'familia-portal',
+        palavrasChave: ['paciente', 'familiar', 'falar com a equipe'],
         titulo: 'Navegar no portal da família',
         perfis: ['familia'],
         resumo:
@@ -956,7 +1004,8 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         passos: [
           'Se houver mais de uma pessoa na carteira, escolha a correta e confirme o nome.',
           'Abra Avisos para ver novidades. Acesse Documentos ou Orientações para consultar o conteúdo publicado.',
-          'Use Agenda para consultar o que foi disponibilizado e Pedir retorno quando a opção estiver presente.',
+          'Em Agenda, confira a data e o horário do compromisso compartilhado.',
+          'Para registrar um acontecimento, abra Contar como foi o dia. Para solicitar contato, abra Pedir retorno, escreva o motivo e use Enviar mensagem. Confira a resposta no Diário junto do pedido. Essas opções dependem do acesso ao Diário.',
         ],
         configurar: [
           'A equipe autorizada vincula a conta Família depois de a pessoa confirmar seu e-mail por código. A equipe publica cada conteúdo para a audiência correspondente.',
@@ -975,17 +1024,19 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
       },
       {
         id: 'familia-diario',
+        palavrasChave: ['paciente', 'pedir retorno', 'mandar mensagem'],
         titulo: 'Enviar relato familiar',
         perfis: ['familia'],
         resumo: 'Registra um acontecimento do dia a dia no Diário para a equipe acompanhar.',
         quando:
-          'Para comunicar algo que ocorreu, uma dúvida ou mudança de rotina dentro dos canais combinados.',
+          'Quando o paciente ou familiar com conta vinculada quiser registrar uma mudança de rotina ou pedir contato à equipe.',
         caminho: 'Portal da família › selecione a pessoa › Contar como foi o dia.',
         passos: [
+          'Se quiser conversar com a equipe, abra Pedir retorno no portal e use Enviar mensagem. A resposta fica junto do pedido no Diário. Para registrar um acontecimento, continue em Contar como foi o dia.',
           'Confira a pessoa e a data. Escreva o que aconteceu, quando, e o que você observou ou fez.',
           'Use o áudio ou anexos apenas se a sua tela oferecer a função e fizer sentido para o relato. Se houver transcrição, leia e corrija o texto.',
           'Revise a informação e a audiência indicada, e envie pelo Diário.',
-          'Abra o Diário novamente para confirmar o registro. Para retorno urgente, use o canal de apoio indicado em Como funciona.',
+          'Abra o Diário novamente para confirmar o registro. Em caso de urgência, siga as orientações de atendimento em Como funciona.',
         ],
         configurar: [
           'As opções disponíveis dependem do vínculo e da configuração da equipe. O acesso de cada familiar é individual.',
@@ -1075,15 +1126,15 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         quando:
           'Quando alguém da família precisa acompanhar o cuidado no app, ou quando o acesso precisa ser atualizado.',
         caminho:
-          'Conta: Administração › Pessoas e acessos › Acessos. Vínculo: Casos › caso › Mais › Configuração do caso › Acesso da família.',
+          'Casos › abra o caso › Pessoas e ajustes › Acesso da família. No celular, abra Mais. A administração de contas também está em Pessoas e acessos.',
         passos: [
           'Se a opção estiver disponível em Acesso da família, a Administradora confere o caso, informa o e-mail da pessoa da família, marca a autorização e escolhe Autorizar e criar link de convite.',
           'Confira a validade e use Copiar link antes de fechar a janela. Envie o link pessoal pelo canal combinado somente à pessoa convidada. Quem tiver o link poderá usá-lo.',
           'A pessoa abre o link. Se a conta é nova, cria uma senha, confirma o convite e entra com o e-mail indicado. Se já tem conta Família nesse e-mail, entra com a senha habitual para confirmar o convite. O aceite vincula a conta ao caso autorizado e o link não pode ser reutilizado.',
           'Antes do aceite, a Administradora pode escolher Desativar link ou Gerar novo link de convite em Acesso da família. Gerar outro invalida o anterior.',
-          'Sem convite, se a pessoa ainda não tem conta Família, a Administradora autorizada abre Novo acesso em Acessos, escolhe Família e E-mail e senha, preenche os dados e aciona Criar acesso.',
+          'Sem convite, a Administradora autorizada pode usar Criar conta da família na ficha. Confira a pessoa e o caso e siga as etapas do assistente. Se a conta já existe e está confirmada, vá direto a Vincular uma conta existente.',
           'A pessoa confirma o próprio e-mail em Confirmar o e-mail da conta interna, usando Enviar código de confirmação e Verificar código. O convite familiar por e-mail está desativado.',
-          'Depois da confirmação, a Administradora autorizada ou o CM responsável abre Acesso da família no caso, preenche E-mail da conta da família e Motivo e aciona Dar acesso ao caso.',
+          'Depois da confirmação, a Administradora autorizada ou o CM responsável abre Acesso da família no caso, preenche E-mail da conta da família e Motivo e aciona Dar acesso ao caso. Confira o endereço e o caso antes de confirmar. Use Revisar acessos para verificar o vínculo.',
           'Se precisar retirar o vínculo, use Encerrar acesso e informe o motivo. A retirada do acesso ao caso tem efeito imediato.',
         ],
         configurar: [

@@ -51,9 +51,11 @@ export function eTextoDeSemente(valor: string): boolean {
 
 export function TelaRegrasAtendimento({
   servico,
+  perfilGuia,
   podeEditar = false,
 }: {
   servico: ServicoRegrasAtendimento;
+  perfilGuia?: import('../packages/contracts/src/tour.js').Tour;
   podeEditar?: boolean;
 }) {
   const [tela, definirTela] = useState<{
@@ -171,7 +173,7 @@ export function TelaRegrasAtendimento({
       }
       status={tela.status}
       ocupado={tela.carregando}
-      antes={<ManualDeUso />}
+      antes={<ManualDeUso perfilGuia={perfilGuia} />}
     >
       <AcolhimentoInstitucional
         itens={acolhimento}

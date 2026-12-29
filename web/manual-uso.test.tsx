@@ -153,10 +153,29 @@ it('filtra a ajuda da Família, dá saída para busca vazia e preserva regras, i
   expect(consultar).toHaveBeenCalledTimes(1);
 });
 
+it('busca pelo objetivo e mantém o destino da conta ao consultar outro perfil', async () => {
+  definirTourDisponivel('familia');
+  const pessoa = userEvent.setup();
+  const tela = render(<TelaRegrasAtendimento servico={{ consultar: async () => [] }} />);
+  await pessoa.click(tela.getByRole('button', { name: 'Buscar no manual' }));
+  const busca = tela.getByRole('searchbox', { name: 'Buscar tarefa' });
+  expect(document.activeElement).toBe(busca);
+  await pessoa.type(busca, 'pedir retorno');
+  await pessoa.click(tela.getByRole('button', { name: 'Enviar relato familiar' }));
+  expect(tela.getByRole('link', { name: 'Abrir meu portal' }).getAttribute('href')).toBe('#home');
+  expect(tela.getByText(/use Enviar mensagem/)).toBeTruthy();
+
+  await pessoa.click(tela.getByRole('button', { name: 'Ver roteiro de cobranças' }));
+  expect(tela.queryByRole('link', { name: 'Abrir o Financeiro' })).toBeNull();
+  await pessoa.click(tela.getByRole('button', { name: 'Voltar ao índice' }));
+  expect(tela.getByRole<HTMLInputElement>('searchbox').value).toBe('pedir retorno');
+});
+
 it('mantém IDs estáveis e vínculos dentro do catálogo de tarefas', () => {
   const tarefas = CAPITULOS_MANUAL.flatMap(({ tarefas }) => tarefas);
   const ids = new Set(tarefas.map(({ id }) => id));
   expect(ids.size).toBe(tarefas.length);
+  for (const roteiro of ROTEIROS_INICIAIS) expect(ids.has(roteiro.tarefa)).toBe(true);
   for (const tarefa of tarefas) {
     expect(tarefa.id).toMatch(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
     expect(tarefa.passos.length).toBeGreaterThan(0);

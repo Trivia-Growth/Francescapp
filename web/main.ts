@@ -6536,6 +6536,10 @@ function mostrarRegras(vista: 'regras' | 'instalacao'): void {
           tipo: 'regras',
           destino,
           servico: criarServicoRegrasAtendimentoHttp(identidadeAtual),
+          perfilGuia:
+            sessao.usuario.perfil === 'profissional' && sessao.usuario.funcao === 'case_manager'
+              ? 'case_manager'
+              : sessao.usuario.perfil,
           // Mesma regra que libera a área Configuração, onde estes textos são editados.
           podeEditar: sessao.usuario.perfil === 'administrador',
         },
