@@ -10,7 +10,6 @@
  *
  * O que NÃO mudou, de propósito (VIS-018):
  *
- * - **Nenhuma frase mudou de palavra.**
  * - A tela nunca inventa data de acontecimento: registro sem data simplesmente não mostra
  *   a linha "Aconteceu em", em vez de a data de registro ocupar o lugar dela.
  * - A tela não anuncia o que foi filtrado por audiência: o que a pessoa não pode ver não
@@ -293,7 +292,7 @@ export function TelaLinhaTempo({
         </div>
         <CampoData
           id={`linha-tempo-de-${pacienteId}`}
-          rotulo="A partir de"
+          rotulo="Registrado a partir de"
           classeEnvelope="mb-0"
           aoAlterar={aoTrocarDe}
         />
@@ -328,7 +327,7 @@ export function TelaLinhaTempo({
                     ) : null}
                     {item.area ? (
                       <p className="m-0 max-w-texto wrap-anywhere text-meta text-sistema-texto-secundario">
-                        {item.area}
+                        Área: {item.area}
                       </p>
                     ) : null}
                     {item.detalhe.estado === 'indisponivel' ? (

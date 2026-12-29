@@ -1,3 +1,4 @@
+import { rotuloExibicao } from './rotulo-exibicao.js';
 /* Contexto do cuidado (FR-005), no painel React da ficha.
  *
  * Migrado junto com `rede-cuidado.tsx` e o hospedeiro `editor-documento-paciente.ts`: os
@@ -48,6 +49,15 @@ const ROTULOS: Record<CategoriaContexto, string> = {
   preferencias: 'Preferências',
   pontos_fortes: 'Pontos fortes',
   importante_para_paciente: 'O que a pessoa considera importante',
+};
+
+const PERGUNTAS: Record<CategoriaContexto, string> = {
+  rotina: 'Como é o dia a dia?',
+  recursos: 'Que apoio está disponível?',
+  barreiras: 'O que dificulta o cuidado?',
+  preferencias: 'Como a pessoa prefere receber cuidados?',
+  pontos_fortes: 'Quais são os pontos fortes da pessoa?',
+  importante_para_paciente: 'O que mais importa para a pessoa?',
 };
 
 const AJUDA: Record<CategoriaContexto, string> = {
@@ -127,7 +137,7 @@ function LinhaContexto({
               value={objetivo.id}
               defaultChecked={linha.objetivosOriginais.includes(objetivo.id)}
             />{' '}
-            {objetivo.titulo}
+            {rotuloExibicao(objetivo.titulo)}
           </label>
         ))}
       </fieldset>
@@ -156,6 +166,7 @@ function LinhaContexto({
 export type RefCorpoDocumento<T> = { coletar(): ColetaEditorDocumento<T> };
 
 type PropsCorpoContextoCuidado = {
+  lendo: boolean;
   conteudo: ElementoContexto[] | null;
   objetivosIniciais: readonly ObjetivoDisponivel[];
   consultarObjetivos?: ConsultaObjetivosContexto;
@@ -171,6 +182,7 @@ const CorpoContextoCuidado = forwardRef<
 >(function CorpoContextoCuidado(
   {
     conteudo,
+    lendo,
     objetivosIniciais,
     consultarObjetivos,
     pacienteId,
@@ -335,7 +347,7 @@ const CorpoContextoCuidado = forwardRef<
             aria-live="polite"
             className="m-0 max-w-texto text-meta text-sistema-texto-secundario empty:hidden"
           >
-            {avisoObjetivos}
+            {lendo && !carregarMaisVisivel ? '' : avisoObjetivos}
           </p>
           <Botao
             className="m-0 justify-self-start"
@@ -348,10 +360,43 @@ const CorpoContextoCuidado = forwardRef<
           </Botao>
         </div>
       ) : null}
+      {lendo
+        ? CATEGORIAS_CONTEXTO.map((categoria) => {
+            const itens = conteudo?.filter((item) => item.categoria === categoria);
+            if (!itens?.length) return null;
+            return (
+              <section key={categoria} className="ficha-secao-regiao grid gap-sistema-3">
+                <h3 className="m-0 text-item">{PERGUNTAS[categoria]}</h3>
+                <ul className="m-0 grid list-none gap-sistema-3 p-0">
+                  {itens.map((item) => {
+                    const titulos = item.objetivos.flatMap((id) => {
+                      const objetivo = disponiveis.get(id);
+                      return objetivo ? [rotuloExibicao(objetivo.titulo)] : [];
+                    });
+                    return (
+                      <li key={item.id} className="grid gap-sistema-1 wrap-anywhere">
+                        <p className="m-0 max-w-texto whitespace-pre-wrap">{item.descricao}</p>
+                        {titulos.length ? (
+                          <p className="m-0 text-meta text-sistema-texto-secundario">
+                            Objetivos relacionados: {titulos.join(' · ')}
+                          </p>
+                        ) : null}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            );
+          })
+        : null}
       {CATEGORIAS_CONTEXTO.map((categoria) => {
         const linhasCategoria = linhas.filter((linha) => linha.categoria === categoria);
         return (
-          <fieldset key={categoria} className="ficha-secao-regiao m-0 grid gap-sistema-3">
+          <fieldset
+            hidden={lendo}
+            key={categoria}
+            className={lendo ? 'hidden' : 'ficha-secao-regiao m-0 grid gap-sistema-3'}
+          >
             <legend className="sr-only">{ROTULOS[categoria]}</legend>
             <p aria-hidden="true" className="m-0 wrap-anywhere text-item">
               {ROTULOS[categoria]}
@@ -415,6 +460,7 @@ export function TelaContextoCuidado({
     },
     aoSalvarNoGuia,
   );
+  const [editando, definirEditando] = useState(false);
   const corpoRef = useRef<RefCorpoDocumento<ElementoContexto[]>>(null);
 
   if (editor.descartada) return null;
@@ -444,9 +490,12 @@ export function TelaContextoCuidado({
   const travado = editor.temPendente || editor.enviando;
   const vazio = !(editor.consulta.conteudo ?? []).length;
 
+  const podeLer = !aoSalvarNoGuia && !vazio;
+  const lendo = podeLer && !editando;
   return (
     <Formulario
       aoEnviar={(_formulario) => {
+        if (lendo) return;
         if (editor.temPendente || editor.conflitoVersao) return;
         const coletado = corpoRef.current?.coletar();
         if (coletado) editor.enviarColetado(coletado);
@@ -457,6 +506,16 @@ export function TelaContextoCuidado({
       {aoSalvarNoGuia ? null : (
         <CabecalhoSecaoFicha icone={CalendarRange} titulo="Contexto do cuidado" />
       )}
+      {podeLer ? (
+        <Botao
+          className="m-0 justify-self-start"
+          peso="secundario"
+          disabled={travado || editor.conflitoVersao}
+          aoAtivar={() => definirEditando(!editando)}
+        >
+          {lendo ? 'Editar rotina e recursos' : 'Ver registros salvos'}
+        </Botao>
+      ) : null}
       {vazio ? (
         <EstadoVazio
           titulo="Nenhum elemento registrado ainda."
@@ -464,6 +523,7 @@ export function TelaContextoCuidado({
         />
       ) : null}
       <CorpoContextoCuidado
+        lendo={lendo}
         key={editor.geracao}
         ref={corpoRef}
         conteudo={editor.consulta.conteudo}
@@ -481,7 +541,10 @@ export function TelaContextoCuidado({
       >
         {editor.aviso}
       </ConfirmacaoGravacao>
-      <div className="flex min-w-0 flex-wrap justify-end gap-sistema-3">
+      <div
+        hidden={lendo}
+        className={lendo ? 'hidden' : 'flex min-w-0 flex-wrap justify-end gap-sistema-3'}
+      >
         <Botao
           className="m-0"
           tipo="submit"

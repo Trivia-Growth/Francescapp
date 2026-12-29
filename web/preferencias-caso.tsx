@@ -34,10 +34,9 @@ export function PreferenciasCaso({
     <div key={pacienteId} className="grid min-w-0 gap-sistema-4">
       <CabecalhoSecaoFicha icone={SlidersHorizontal} titulo="Preferências do caso" />
       <div className="grid gap-sistema-2 rounded-sistema-controle bg-sistema-hoje p-sistema-4">
-        <p className="m-0 max-w-texto">
-          A frequência de atualização define quando conferir o caso e cobrar retornos. O intervalo
-          de revisão indica quando reavaliar o plano de cuidado.
-        </p>
+        {disponiveis.length ? (
+          <h3 className="m-0 text-item">Quem participa do cuidado e quem tem acesso ao caso?</h3>
+        ) : null}
         {disponiveis.length ? (
           <nav aria-label="Pessoas e acessos do caso" className="flex flex-wrap gap-sistema-2">
             {disponiveis.map(([id, rotulo]) => (

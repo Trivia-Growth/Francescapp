@@ -1,3 +1,4 @@
+import { nomeExibicao } from './rotulo-exibicao.js';
 /* Situação, responsável e cadastro do paciente no painel React da ficha.
  *
  * O que NÃO mudou, de propósito (VIS-018):
@@ -336,7 +337,7 @@ export function TelaEdicaoPaciente({
           resultadoPendenteRef.current = resultado;
           flushSync(() => {
             definirConferenciaTexto(
-              `Cadastro atual: ${atual.nome}; nome de preferência: ${atual.nome_preferencia ?? 'não informado'}; nascimento: ${atual.data_nascimento ?? 'não informado'}; situação: ${textoSituacao(vigenteAtual)}; responsável: ${vigenteAtual ? descreverResponsavel(vigenteAtual, equipeAtual) : 'a completar'}; versão: ${atual.versao}.`,
+              `Cadastro atual: ${nomeExibicao(atual.nome)}; nome de preferência: ${atual.nome_preferencia ?? 'não informado'}; nascimento: ${atual.data_nascimento ?? 'não informado'}; situação: ${textoSituacao(vigenteAtual)}; responsável: ${vigenteAtual ? descreverResponsavel(vigenteAtual, equipeAtual) : 'a completar'}; versão: ${atual.versao}.`,
             );
             definirStatus(
               resultado.resultado === 'confirmada'
@@ -402,7 +403,7 @@ export function TelaEdicaoPaciente({
     const responsavelValor = valorDe(formulario, 'responsavel');
     const motivoValor = valorDe(formulario, 'motivo');
     const dados = {
-      ...(nome.trim() !== paciente.nome ? { nome } : {}),
+      ...(nome.trim() !== nomeExibicao(paciente.nome) ? { nome } : {}),
       ...(preferencia.trim() !== (paciente.nome_preferencia ?? '')
         ? { nome_preferencia: preferencia.trim() || null }
         : {}),
@@ -496,7 +497,7 @@ export function TelaEdicaoPaciente({
               placeholder="Helena Martins"
               required
               maxLength={200}
-              defaultValue={paciente.nome}
+              defaultValue={nomeExibicao(paciente.nome)}
               onInput={() => avisarPendente.current(true)}
             />
             <Campo

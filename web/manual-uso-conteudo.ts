@@ -419,7 +419,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
           'Confirme a pessoa no cabeçalho e observe a situação, o responsável, as pendências e a próxima revisão, quando exibidos.',
           'Em Próximos passos, confira o prazo mais próximo e use Ver tarefas para a lista completa. Abra Contatos para consultar os canais registrados na rede.',
           'Para uma reunião, abra Relatórios e escolha Reunião e pendências ou Evolução dos objetivos. A prévia identifica as fontes e pode ser fechada sem gravar. Para imprimir a síntese é preciso autorizar a exportação do caso completo, com destinatário e propósito. O histórico é preservado mesmo se a impressão for cancelada.',
-          'Em História do cuidado, leia Motivo do acompanhamento e Foco atual quando estiverem disponíveis para o seu acesso. Use Ver em Anamnese, quando aparecer, para consultar o registro completo.',
+          'Em História do cuidado, confira o que motivou o acompanhamento, os objetivos e os pontos de atenção disponíveis para o seu acesso. Use Ver em Anamnese, quando aparecer, para consultar o registro completo.',
           'Para combinar um horário, abra Mensagem para WhatsApp, se disponível. Escolha Família ou Profissional e o motivo. Revise a prévia sem incluir nomes ou informações de saúde. Use Copiar mensagem e confira a conversa antes de colar. Ao fechar, as edições são descartadas.',
           'Quando disponível, a ação Continuar cadastro é exclusiva do CM titular e retoma o próximo passo obrigatório pendente. Para conferir acontecimentos recentes, use Diário ou Linha do tempo.',
         ],
@@ -519,7 +519,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         caminho:
           'Casos › abra o caso › aba Anamnese, que fica fixa logo depois da Visão. Use Saúde e Rotina e recursos no guia ou nas seções disponíveis.',
         passos: [
-          'Confira o nome e leia as respostas já registradas. Se puder editar, escolha a seção da entrevista e localize a pergunta no roteiro.',
+          'Confira o nome. A entrevista preenchida abre nas respostas salvas. Use o índice para localizar um tema e abra Fontes e datas para conferir a origem. Se tiver permissão, use Editar esta seção ou Editar respostas. Ver respostas salvas permite consultar o registro sem perder o rascunho.',
           'Confira o estado da resposta, a fonte e a data. Se a resposta for informada, siga a indicação de cada pergunta. Escolha uma opção, marque todas as alternativas pertinentes ou escreva a resposta em texto livre. Na ficha completa, use Adicionar observação quando disponível para detalhar uma escolha.',
           'Em Avaliação de autonomia, registre uma opção por atividade avaliada. Você pode deixar atividades em branco. Confira fonte e data e acrescente observações quando necessário.',
           'Confira a origem de cada relato antes de aproveitar o texto. Use Salvar e continuar no cadastro guiado ou Salvar anamnese na ficha. Reabra a seção e confira as respostas.',
@@ -739,9 +739,9 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
           'Após reunir contexto suficiente, em revisões periódicas ou ao mudar a prioridade do cuidado.',
         caminho: 'Casos › caso › Plano de cuidado.',
         passos: [
-          'Confira a situação atual e acesse a Anamnese se faltar contexto. Abra os objetivos e selecione a prioridade do período.',
-          'Se tiver edição, registre objetivo, prazo, responsável e critério conforme a tela. Associe tarefas e acompanhe o andamento.',
-          'Na revisão, confira o que foi alcançado, o que mudou, a data seguinte e quem conduz cada ação. Salve e confira o plano exibido.',
+          'Confira a etapa do caso e quem responde pelos objetivos. Escolha uma data na lista de revisões para ir ao objetivo. Consulte a Anamnese se faltar contexto.',
+          'Para criar, use Continuar para conferir envios anteriores e depois Adicionar objetivo. Descreva o ponto de partida, a mudança esperada, quem acompanha e como medir. Diferencie a data de revisão do prazo da meta.',
+          'Use Revisar objetivo para mudar uma meta. Use Registrar revisão para avaliar o progresso dos objetivos e registrar observações. A confirmação da revisão atualiza o próximo prazo. Confira o histórico de avaliações.',
         ],
         configurar: [
           'A Administração mantém o Modelo do plano de cuidado. Use modelos como ponto de partida e adapte objetivos ao caso.',

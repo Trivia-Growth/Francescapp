@@ -129,6 +129,11 @@ describe('tela de contexto do cuidado (FR-005)', () => {
       },
     );
     await esperar();
+    const editar = [...raiz.querySelectorAll('button')].find(
+      (item) => item.textContent === 'Editar rotina e recursos',
+    );
+    editar?.click();
+    await esperar();
     expect(raiz.querySelector('input[type=checkbox]')).toBeNull();
     expect(raiz.textContent).toContain('continuam guardados');
     (raiz.querySelector('form') as HTMLFormElement).dispatchEvent(

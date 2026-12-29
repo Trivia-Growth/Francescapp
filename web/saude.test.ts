@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render } from '@testing-library/react';
+import { fireEvent, render } from '@testing-library/react';
 import { createElement, type ComponentProps } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { Saude, SalvarSaude } from '../packages/contracts/src/saude.ts';
@@ -74,6 +74,14 @@ it('confirma escrita cuja resposta se perdeu e permite novo comando sem duplicar
   document.body.append(raiz);
   const desmontar = montarSaude(raiz, id, servico, vi.fn());
   await vi.waitFor(() => expect(raiz.querySelector('form')).not.toBeNull());
+  expect(raiz.querySelector('form')?.hidden).toBe(true);
+  expect(raiz.querySelector('li')?.textContent).toContain('Hipótese');
+  expect(raiz.querySelector('li')?.textContent).toContain('Documento fictício');
+  expect(raiz.querySelector('li')?.textContent).toContain('18/11/2026');
+  const editar = raiz.querySelector('button');
+  if (!editar) throw new Error('Edição ausente');
+  fireEvent.click(editar);
+  expect(raiz.querySelector('form')?.hidden).toBe(false);
   raiz.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
   await vi.waitFor(() =>
     expect(raiz.textContent).toContain('Não foi possível confirmar o salvamento'),

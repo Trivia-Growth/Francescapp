@@ -22,4 +22,4 @@
 - [x] 20. Separar nomes de apresentação, explicar a origem de cada informação e distinguir prazos, atribuições e próximos passos.
 - [x] 21. Abrir a Anamnese em leitura de respostas salvas, com entrada explícita na edição.
 - [x] 22. Orientar a construção e a revisão do plano com participantes, marcos datados e histórico.
-- [ ] 23. Dar contexto aos registros de rotina e conferir a ficha integrada em duas larguras.
+- [x] 23. Dar contexto aos registros de rotina e conferir a ficha integrada em duas larguras.

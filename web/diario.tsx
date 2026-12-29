@@ -1,3 +1,4 @@
+import { rotuloExibicao } from './rotulo-exibicao.js';
 import { DicaContextual } from './componentes/ui/dica-contextual.js';
 /* Diário e evolução na ficha (FR-008, FR-009, FR-012, FR-013 e FR-014).
  *
@@ -1103,7 +1104,10 @@ function RegistroArtigo({
         ) : null}
         {registro.tipo === 'relato_familiar' ? (
           <>
-            <Trecho titulo="O que aconteceu" texto={conteudoRelato.descricao} />
+            <Trecho
+              titulo="O que aconteceu"
+              texto={conteudoRelato.descricao ?? 'Descrição não informada'}
+            />
             {conteudoRelato.contexto ? (
               <Trecho titulo="O que ajudou" texto={conteudoRelato.contexto} />
             ) : null}
@@ -1121,24 +1125,24 @@ function RegistroArtigo({
           <>
             {conteudoEvolucao.atividade ? (
               <Trecho
-                titulo={contato ? 'Resumo' : 'Atividade'}
+                titulo={contato ? 'O que foi conversado?' : 'Qual atividade foi realizada?'}
                 texto={conteudoEvolucao.atividade}
               />
             ) : null}
             {conteudoEvolucao.observacoesCompartilhaveis ? (
               <Trecho
-                titulo="Observações compartilháveis"
+                titulo="Quais observações podem ser compartilhadas?"
                 texto={conteudoEvolucao.observacoesCompartilhaveis}
               />
             ) : null}
             {conteudoEvolucao.progresso ? (
-              <Trecho titulo="Progresso" texto={conteudoEvolucao.progresso} />
+              <Trecho titulo="Que progresso foi observado?" texto={conteudoEvolucao.progresso} />
             ) : null}
             {conteudoEvolucao.orientacao ? (
-              <Trecho titulo="Orientação" texto={conteudoEvolucao.orientacao} />
+              <Trecho titulo="Qual foi a orientação?" texto={conteudoEvolucao.orientacao} />
             ) : null}
             {conteudoEvolucao.proximoPasso ? (
-              <Trecho titulo="Próximo passo" texto={conteudoEvolucao.proximoPasso} />
+              <Trecho titulo="Qual é o próximo passo?" texto={conteudoEvolucao.proximoPasso} />
             ) : null}
             {contato ? (
               <CamposCurtos
@@ -1161,7 +1165,12 @@ function RegistroArtigo({
                 itens={[
                   ['Área', conteudoEvolucao.area],
                   ['Data do atendimento', diaCivil(conteudoEvolucao.data)],
-                  ['Objetivo relacionado', conteudoEvolucao.objetivoRelacionado],
+                  [
+                    'Objetivo relacionado',
+                    conteudoEvolucao.objetivoRelacionado
+                      ? rotuloExibicao(conteudoEvolucao.objetivoRelacionado)
+                      : undefined,
+                  ],
                 ]}
               />
             )}

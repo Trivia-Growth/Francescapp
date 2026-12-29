@@ -1,3 +1,4 @@
+import { nomeConta, rotuloExibicao } from './rotulo-exibicao.js';
 /* Tarefas de cuidado no painel React da ficha.
  *
  * O que NÃO mudou, de propósito (VIS-018):
@@ -84,10 +85,12 @@ function rotuloResponsavel(
     (item) => item.tarefa_id === registro.tarefa_id,
   );
   if (atribuicao) {
-    const nome =
-      responsaveis?.contas.find((conta) => conta.id === atribuicao.responsavel_usuario_id)?.nome ??
-      'Conta da equipe';
-    return atribuicao.com_acesso ? nome : `${nome} (sem acesso ao caso)`;
+    const conta = responsaveis?.contas.find(
+      (item) => item.id === atribuicao.responsavel_usuario_id,
+    );
+    const exibido =
+      conta && responsaveis ? nomeConta(conta, responsaveis.contas) : 'Conta da equipe';
+    return atribuicao.com_acesso ? exibido : `${exibido} (sem acesso ao caso)`;
   }
   return registro.tarefa.responsavel ?? 'Sem responsável';
 }
@@ -138,7 +141,7 @@ function AtribuirResponsavel({
         <option value="">Selecione</option>
         {elegiveis.map((conta) => (
           <option key={conta.id} value={conta.id}>
-            {conta.nome ?? 'Conta da equipe'}
+            {nomeConta(conta, responsaveis.contas)}
           </option>
         ))}
       </SelecaoAprimorada>
@@ -908,7 +911,10 @@ export function TelaTarefasCuidado({
                 hidden={!corresponde(registro)}
                 className={`grid gap-sistema-2 wrap-anywhere ${classeCartao}`}
               >
-                <h3 className="m-0 wrap-anywhere text-item">{registro.tarefa.descricao}</h3>
+                <p className="m-0 text-meta text-sistema-texto-secundario">Qual é a tarefa?</p>
+                <h3 className="m-0 wrap-anywhere text-item">
+                  {rotuloExibicao(registro.tarefa.descricao)}
+                </h3>
                 <MarcaEstado tom="contorno" className="justify-self-start">
                   {`Estado: ${ESTADOS[registro.tarefa.estado]}`}
                 </MarcaEstado>
@@ -930,7 +936,7 @@ export function TelaTarefasCuidado({
                 <p className="m-0">{`Prazo: ${prazoCivil(registro.tarefa.prazo)}`}</p>
                 <p className="m-0">{`Prioridade: ${PRIORIDADES[registro.tarefa.prioridade]}`}</p>
                 {registro.tarefa.acaoRealizada ? (
-                  <p className="m-0">{`Ação realizada: ${registro.tarefa.acaoRealizada}`}</p>
+                  <p className="m-0">{`O que foi feito? ${registro.tarefa.acaoRealizada}`}</p>
                 ) : null}
                 {registro.tarefa.justificativa ? (
                   <p className="m-0">{`Justificativa: ${registro.tarefa.justificativa}`}</p>
@@ -938,7 +944,7 @@ export function TelaTarefasCuidado({
                 {!sugestao && servico.atualizarTarefa && !bloqueada ? (
                   <FormularioTarefa
                     idForm={registro.tarefa_id}
-                    titulo={`Editar tarefa: ${registro.tarefa.descricao}`}
+                    titulo={`Editar tarefa: ${rotuloExibicao(registro.tarefa.descricao)}`}
                     rotuloSalvar="Salvar tarefa"
                     mostrarEstado
                     validarNativo={false}
