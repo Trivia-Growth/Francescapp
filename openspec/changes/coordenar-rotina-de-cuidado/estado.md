@@ -2,15 +2,15 @@
 
 ## Onde está
 
-Implementação isolada sobre a revisão publicada. Última etapa concluída em 29/12, tarefa 1. A comparação dos arquivos servidos da página inicial, CSS, JavaScript e service worker confirmou 6e729a13, base de codex/site-lote3. O código da principal inclui mudanças fora do recorte.
+Oito etapas integradas em 29/12 sobre 6e729a13, versão publicada da branch codex/site-lote3. A referência da página, CSS, JavaScript e service worker foi conferida antes dos lotes. A função api usa o conjunto publicado da v65 com as mudanças isoladas de entrevista, identificação e contagem de casos. A aplicação não depende das migrações de Agenda ou Círculo.
 
 ## Próximo passo
 
-Consolidar a fila, a navegação, a carteira e a tabela. Acompanhar os testes da frente profissional da Anamnese sem interferir na pilha dela.
+Conferir a versão servida no ensaio. Apresentar o modelo de entrevista como proposta e colher a validação antes de substituir o catálogo. A promoção do PR para revisão segue as provas de ativação do repositório.
 
 ## Decisões e bloqueios
 
-Usar as interfaces em produção até validar o conjunto de site e serviços da Anamnese. A proposta de roteiro depende da validação da responsável. As provas iniciais de navegador usam dados fictícios simulados. Ainda faltam revisão, integração e comprovação no endereço publicado.
+O diretório de contas mantém a consulta anterior como alternativa. Depois de gravar respostas orientadas, preservar o serviço que lê essas versões durante uma recuperação. Importação de Agenda Google fora do lote. Sem alteração de concessões, ativação de integrações ou mudança de responsáveis. As evidências demonstram o comportamento em navegador, sem ensaio em teclado virtual físico ou leitor de tela real.
 
 ## Etapa 2 · 29/12
 
@@ -39,3 +39,7 @@ Integrados os percursos de profissional, paciente e Administradora, a nova lista
 ## Integração de navegador · 29/12
 
 A segunda sessão encerrou o trabalho sem ocupar a pilha. O ensaio descartável da ficha, guia e histórico a 390 e 1440 px confirmou gravação e reabertura no servidor, inclusive após mudança do roteiro. A nova prova da matriz detectou que salvar outra seção podia reordenar respostas quando o roteiro diferia da ordem persistida. Corrigida a preservação dessa ordem e protegida a procedência de uma seção homônima. Os 45 testes locais de Anamnese passaram. Aguardando o ensaio conectado completo, incluindo matriz e revogação no fim da prova. A verificação de 1280 px levou à grade de Equipe em quatro ou duas colunas, sem indicador isolado. O código externo fica em linha própria nas três telas da equipe. Passaram 57 testes de ficha, equipe e listas. A migração de contagem foi aplicada após prova de ida, retirada e reaplicação na cópia do esquema. Próxima etapa é validar o serviço e a versão servida.
+
+## Etapa 7 · 29/12
+
+A prova conectada do lote de plano passou na ficha, guia, operações de histórico e recuperação de cópias anteriores. A matriz persistiu e reabriu sem alterar as outras seções, incluindo sua ordem. Passaram as negativas de acesso, revogação, concorrência, conta rebaixada e familiar. O serviço publicado v66 teve os 506 módulos conferidos contra o pacote preparado. O perfil administrativo leu a lista com totais e a consulta anterior sem totais. A Case Manager recebeu 403 sem dados dessa lista. A prévia do site foi conferida com os três sinalizadores da versão anterior. Equipe ficou com quatro indicadores alinhados em 1280 e 1440 e duas fileiras iguais em 390. A tabela de pessoas passou a reservar as intervenções de conta para Gerenciar. Passaram os 19 testes de acesso e a abertura em três larguras. Nenhuma concessão foi alterada.

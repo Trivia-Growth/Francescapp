@@ -416,6 +416,13 @@ it('revogar exige motivo, envia só ação e motivo e mostra quem, quando e moti
     },
   });
   await vi.waitFor(() => expect(regiao(p.raiz).getAttribute('aria-busy')).toBe('false'));
+  const gerenciar = botao(p.raiz, 'Revogar acesso').closest('details');
+  expect(gerenciar?.open).toBe(false);
+  const resumo = gerenciar?.querySelector('summary');
+  expect(resumo?.textContent).toContain('Gerenciar acesso de Pessoa fictícia');
+  resumo?.click();
+  expect(gerenciar?.open).toBe(true);
+  expect(p.mudar).not.toHaveBeenCalled();
   botao(p.raiz, 'Revogar acesso').click();
   await vi.waitFor(() =>
     expect(document.body.textContent).toContain('Revogar o acesso de Pessoa fictícia?'),

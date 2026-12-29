@@ -6,5 +6,5 @@
 - [x] 4. Melhorar consulta e preenchimento da entrevista e propor roteiro separado.
 - [x] 5. Ligar relato, aviso e retorno com audiência explícita.
 - [x] 6. Revisar o caminho do profissional, paciente e configuração administrativa.
-- [ ] 7. Validar a integração, a revisão independente e o percurso em navegador.
+- [x] 7. Validar a integração, a revisão independente e o percurso em navegador.
 - [x] 8. Integrar contagem administrativa opcional, sem conceder acesso a pacientes.

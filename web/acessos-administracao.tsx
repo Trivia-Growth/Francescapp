@@ -347,7 +347,7 @@ export function TelaAcessos({
           return;
         }
         if (erro instanceof FalhaApi && erro.codigo === 'pendencia_externa') {
-          definirStatus('Resultado não confirmado. Use Conferir situação nesta conta.');
+          definirStatus('Resultado não confirmado. Em Gerenciar, escolha Conferir situação.');
           return;
         }
         throw erro;
@@ -501,9 +501,6 @@ export function TelaAcessos({
         <span className="administracao-pessoa-bloco">
           <span className="administracao-pessoa-email">{item.nome}</span>
           <span className="administracao-pessoa-detalhe">{item.email}</span>
-          <span className="administracao-pessoa-detalhe">
-            Cadastro em <time dateTime={item.criado_em}>{formatarInstante(item.criado_em)}</time>
-          </span>
         </span>
       ),
     },
@@ -557,18 +554,12 @@ export function TelaAcessos({
             }
             className="whitespace-normal"
           >
-            {traduzir(estados, item.estado, 'estado')}
+            {item.estado === 'aguardando_google'
+              ? 'Aguardando entrada'
+              : item.estado === 'aguardando_confirmacao_email'
+                ? 'Confirmar e-mail'
+                : traduzir(estados, item.estado, 'estado')}
           </MarcaEstado>
-          {item.estado === 'aguardando_google' ? (
-            <span className="administracao-pessoa-detalhe">
-              Peça que entre com o Google da organização.
-            </span>
-          ) : null}
-          {item.estado === 'aguardando_confirmacao_email' ? (
-            <span className="administracao-pessoa-detalhe">
-              Peça que confirme o código recebido por e-mail.
-            </span>
-          ) : null}
           {totalCasos(item) === 0 ? (
             opcoes.abrirCasos ? (
               <Botao
@@ -599,45 +590,62 @@ export function TelaAcessos({
     {
       titulo: 'Ações',
       largura: 'w-[16%]',
-      celula: (item) =>
-        item.estado === 'conflito' || item.estado === 'falha_confirmada' ? (
-          '—'
-        ) : (
-          <span className="pessoas-acoes">
-            <Botao
-              peso="discreto"
-              tamanho="linha"
-              disabled={ocupada}
-              aoAtivar={() => conferirLinha(item)}
-            >
-              Conferir situação
-            </Botao>
-            {revogavel(item) ? (
+      celula: (item) => (
+        <details className="pessoas-gerenciar" key={item.operacao_id}>
+          <summary>
+            Gerenciar<span className="sr-only"> acesso de {item.nome}</span>
+          </summary>
+          <span className="administracao-pessoa-detalhe">
+            Cadastro em <time dateTime={item.criado_em}>{formatarInstante(item.criado_em)}</time>
+          </span>{' '}
+          {item.estado === 'aguardando_google' ? (
+            <span className="administracao-pessoa-detalhe">
+              Peça que entre com o Google da organização.
+            </span>
+          ) : null}
+          {item.estado === 'aguardando_confirmacao_email' ? (
+            <span className="administracao-pessoa-detalhe">
+              Peça que confirme o código recebido por e-mail.
+            </span>
+          ) : null}
+          {item.estado !== 'conflito' && item.estado !== 'falha_confirmada' ? (
+            <span className="pessoas-acoes">
               <Botao
                 peso="discreto"
                 tamanho="linha"
                 disabled={ocupada}
-                marca="revogar-acesso"
-                aria-label={`Revogar acesso de ${item.nome}`}
-                aoAtivar={() => abrirMudanca(item, 'revogar')}
+                aoAtivar={() => conferirLinha(item)}
               >
-                Revogar acesso
+                Conferir situação
               </Botao>
-            ) : null}
-            {item.estado === 'revogado' ? (
-              <Botao
-                peso="discreto"
-                tamanho="linha"
-                disabled={ocupada}
-                marca="reativar-acesso"
-                aria-label={`Reativar acesso de ${item.nome}`}
-                aoAtivar={() => abrirMudanca(item, 'reativar')}
-              >
-                Reativar acesso
-              </Botao>
-            ) : null}
-          </span>
-        ),
+              {revogavel(item) ? (
+                <Botao
+                  peso="discreto"
+                  tamanho="linha"
+                  disabled={ocupada}
+                  marca="revogar-acesso"
+                  aria-label={`Revogar acesso de ${item.nome}`}
+                  aoAtivar={() => abrirMudanca(item, 'revogar')}
+                >
+                  Revogar acesso
+                </Botao>
+              ) : null}
+              {item.estado === 'revogado' ? (
+                <Botao
+                  peso="discreto"
+                  tamanho="linha"
+                  disabled={ocupada}
+                  marca="reativar-acesso"
+                  aria-label={`Reativar acesso de ${item.nome}`}
+                  aoAtivar={() => abrirMudanca(item, 'reativar')}
+                >
+                  Reativar acesso
+                </Botao>
+              ) : null}
+            </span>
+          ) : null}
+        </details>
+      ),
     },
   ];
 
@@ -652,8 +660,8 @@ export function TelaAcessos({
         <div>
           <h2>Pessoas e acessos</h2>
           <p>
-            O acesso permite entrar no aplicativo. Para vincular a pessoa, escolha o caso e abra a
-            ficha.
+            Veja quem pode entrar e quantos casos acompanha. Para adicionar um vínculo, use Dar
+            acesso a alguém.
           </p>
         </div>
         <Botao
@@ -683,7 +691,7 @@ export function TelaAcessos({
               value={filtroFuncao}
               onChange={(evento) => definirFiltroFuncao(evento.currentTarget.value)}
             >
-              <option value="">Todas as funções</option>
+              <option value="">Todas</option>
               {Object.entries(funcoes).map(([valor, texto]) => (
                 <option key={valor} value={valor}>
                   {texto}
@@ -697,7 +705,7 @@ export function TelaAcessos({
               value={filtroSituacao}
               onChange={(evento) => definirFiltroSituacao(evento.currentTarget.value)}
             >
-              <option value="">Todas as situações</option>
+              <option value="">Todas</option>
               <option value="ativo">Ativos</option>
               <option value="aguardando">Aguardando entrada</option>
               {itens.some((item) => totalCasos(item) !== undefined) ||

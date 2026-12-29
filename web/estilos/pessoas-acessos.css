@@ -71,3 +71,19 @@
 [data-tela="acessos"] #acesso-nome {
   scroll-margin-block: 9rem;
 }
+
+.pessoas-gerenciar summary {
+  color: var(--color-sistema-acao);
+  font-size: var(--text-controle);
+  cursor: pointer;
+  padding-block: 10px;
+}
+
+.pessoas-gerenciar[open] > .administracao-pessoa-detalhe {
+  display: block;
+  margin-block-end: 6px;
+}
+
+.pessoas-diretorio .administracao-registros-tabela td {
+  padding-block: 8px;
+}
