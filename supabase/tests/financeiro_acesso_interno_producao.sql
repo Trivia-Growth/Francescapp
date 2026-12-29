@@ -201,12 +201,19 @@ begin
  end if;
  update auth.users set email_confirmed_at=clock_timestamp() where id=alvo;
  perform pg_temp.fai_claims(alvo,pre,'otp');
- set local role authenticated;
- r:=api.confirmar_email_acesso_interno_nativo(gen_random_uuid());
+ if has_function_privilege('authenticated','api.confirmar_email_acesso_interno_nativo(uuid)','execute')
+    or has_function_privilege('authenticated','api.primeiro_acesso_interno(uuid,uuid,uuid,boolean)','execute')
+    or has_function_privilege('anon','api.primeiro_acesso_interno(uuid,uuid,uuid,boolean)','execute')
+    then raise exception 'ATIVACAO_DIRETA_INDEVIDA'; end if;
+ set local role service_role;
+ if api.primeiro_acesso_interno(alvo,gen_random_uuid(),gen_random_uuid(),true)
+    or not api.primeiro_acesso_interno(alvo,op,gen_random_uuid(),false)
+    or not api.primeiro_acesso_interno(alvo,op,gen_random_uuid(),true)
+    or api.primeiro_acesso_interno(alvo,op,gen_random_uuid(),true)
+    then raise exception 'TROCA_INICIAL_%',funcao; end if;
  reset role;
- if r->>'ok' is distinct from 'true' then raise exception 'OTP_% %',funcao,r; end if;
  if pg_temp.fai_admitir(alvo,pre,'password') is not null then raise exception 'SESSAO_PRE_CODIGO_ADMITIDA_%',funcao; end if;
- -- A entrada por senha abre sessão nova no Auth, depois do código.
+ -- A entrada por senha abre sessão nova no Auth, depois da troca.
  insert into auth.sessions(id,user_id) values(sid,alvo);
  sessao:=pg_temp.fai_admitir(alvo,sid,'password');
  if sessao is null then raise exception 'ENTRADA_INTERNA_%',funcao; end if;

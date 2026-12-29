@@ -28,6 +28,7 @@ import { uuidSchema } from '../packages/contracts/src/comum.js';
 import { criarAcessoSchema } from '../packages/contracts/src/acessos.js';
 import { statusErroHttp } from '../packages/contracts/src/erros.js';
 import { exigeNovoAcesso, FalhaApi } from './api.js';
+import { AcoesSenhaTemporaria, MensagemPrimeiroAcesso } from './dar-acesso.js';
 import { AreaTexto } from './componentes/ui/area-texto.js';
 import { Botao } from './componentes/ui/botao.js';
 import { Campo } from './componentes/ui/campo.js';
@@ -50,7 +51,7 @@ const funcoes: Record<FuncaoConta, string> = {
 };
 const estados: Record<Acesso['estado'], string> = {
   reservado: 'Criação ainda não confirmada',
-  aguardando_confirmacao_email: 'Aguardando confirmação do e-mail',
+  aguardando_confirmacao_email: 'Aguardando troca de senha',
   aguardando_google: 'Aguardando primeira entrada com Google',
   ativo: 'Acesso ativo',
   conflito: 'Conflito: conta existente não alterada',
@@ -137,6 +138,7 @@ export function TelaAcessos({
   const [funcao, definirFuncao] = useState('');
   const [metodo, definirMetodo] = useState('');
   const [senha, definirSenha] = useState('');
+  const [emailCriado, definirEmailCriado] = useState('');
   const [motivo, definirMotivo] = useState('');
 
   const ocupadaRef = useRef(false);
@@ -398,6 +400,7 @@ export function TelaAcessos({
       !atual()
     )
       return;
+    definirEmailCriado('');
     const operacaoId = crypto.randomUUID();
     const dados = criarAcessoSchema.safeParse({
       operacao_id: operacaoId,
@@ -457,7 +460,11 @@ export function TelaAcessos({
       await carregar();
       // Escopo confirmado (SC-VIS-025-A): a conta dá entrada no sistema; casos e permissões
       // clínicas dependem de concessão na Ficha.
-      if (atual()) definirStatus(resultadoDaConta(resultado.estado, resultado.funcao));
+      if (atual()) {
+        definirStatus(resultadoDaConta(resultado.estado, resultado.funcao));
+        if (resultado.estado === 'aguardando_confirmacao_email' && resultado.metodo === 'interno')
+          definirEmailCriado(dados.data.email);
+      }
     });
   }
 
@@ -557,9 +564,7 @@ export function TelaAcessos({
           >
             {item.estado === 'aguardando_google'
               ? 'Aguardando entrada'
-              : item.estado === 'aguardando_confirmacao_email'
-                ? 'Confirmar e-mail'
-                : traduzir(estados, item.estado, 'estado')}
+              : traduzir(estados, item.estado, 'estado')}
           </MarcaEstado>
           {totalCasos(item) === 0 ? (
             opcoes.abrirCasos ? (
@@ -606,7 +611,7 @@ export function TelaAcessos({
           ) : null}
           {item.estado === 'aguardando_confirmacao_email' ? (
             <span className="administracao-pessoa-detalhe">
-              Peça que confirme o código recebido por e-mail.
+              Peça que entre com a senha temporária e crie uma senha pessoal.
             </span>
           ) : null}
           {item.estado !== 'conflito' && item.estado !== 'falha_confirmada' ? (
@@ -749,6 +754,7 @@ export function TelaAcessos({
           >
             {status}
           </output>
+          {emailCriado ? <MensagemPrimeiroAcesso email={emailCriado} /> : null}
           <Botao
             peso="secundario"
             hidden={!pendente}
@@ -861,7 +867,7 @@ export function TelaAcessos({
 
       <Superficie
         titulo="Novo acesso"
-        descricao="A senha inicial não fica disponível para consulta depois do envio."
+        descricao="A senha temporária só fica disponível antes do envio. A pessoa deve trocá-la no primeiro acesso."
       >
         {/* `.administracao-conteudo form` (camada legado, compartilhada) punha uma segunda
             moldura dentro da superfície: as utilitárias a desfazem. */}
@@ -957,7 +963,7 @@ export function TelaAcessos({
               <div hidden={!interno}>
                 <Campo
                   id="acesso-senha"
-                  rotulo="Senha inicial (pelo menos 12 caracteres)"
+                  rotulo="Senha temporária (pelo menos 12 caracteres)"
                   placeholder="Uma frase longa, fácil de lembrar"
                   tipo="password"
                   marcaRotulo={interno ? 'obrigatório' : 'não usada neste método'}
@@ -970,6 +976,9 @@ export function TelaAcessos({
                   onChange={(evento) => definirSenha(evento.currentTarget.value)}
                   classeEnvelope="mb-0"
                 />
+                {interno ? (
+                  <AcoesSenhaTemporaria senha={senha} definirSenha={definirSenha} />
+                ) : null}
               </div>
               <div className="min-[1100px]:col-span-2">
                 <AreaTexto

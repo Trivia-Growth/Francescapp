@@ -4,7 +4,7 @@ import type { FonteDeConfiguracao } from '../../../../supabase/functions/_shared
 import { carregarConfiguracaoAuthNativo } from './cliente.ts';
 
 /** Cliente privilegiado isolado: sem cookies, sessão de usuário ou RPC clínica. */
-export function criarAdministradorAuthNativo(fonte: FonteDeConfiguracao, signal: AbortSignal) {
+function clienteServidor(fonte: FonteDeConfiguracao, signal: AbortSignal) {
   const config = carregarConfiguracaoAuthNativo(fonte);
   const chave = fonte.FFCM_SUPABASE_AUTH_SECRET_KEY;
   if (!chave || chave !== chave.trim()) throw new Error('Auth indisponível.');
@@ -22,5 +22,30 @@ export function criarAdministradorAuthNativo(fonte: FonteDeConfiguracao, signal:
         }),
     },
   });
-  return cliente.auth.admin;
+  return cliente;
+}
+
+export function criarAdministradorAuthNativo(fonte: FonteDeConfiguracao, signal: AbortSignal) {
+  return clienteServidor(fonte, signal).auth.admin;
+}
+
+/** Somente a Edge verifica o resultado da troca. Não transmite credenciais ao banco. */
+export async function primeiroAcessoInterno(
+  fonte: FonteDeConfiguracao,
+  sinal: AbortSignal,
+  usuario: string,
+  operacao: string,
+  requestId: string,
+  ativar: boolean,
+) {
+  const { data, error } = await clienteServidor(fonte, sinal)
+    .schema('api')
+    .rpc('primeiro_acesso_interno', {
+      p_usuario: usuario,
+      p_operacao: operacao,
+      p_request_id: requestId,
+      p_ativar: ativar,
+    });
+  if (error || typeof data !== 'boolean') throw new Error('Primeiro acesso indisponível.');
+  return data;
 }

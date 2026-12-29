@@ -425,11 +425,8 @@ export async function operarAcessosNativo(
     let usuario: User | null;
     if (podeCriar && email && senha) {
       // Única escrita externa. Nunca repetir nem executar updateUserById após colisão.
-      // `email_confirm: true` (Orca 27): o GoTrue APAGA a senha quando uma conta ainda não
-      // confirmada entra por código (proteção contra pre-account takeover), e a conta ficava
-      // sem senha. A prova de posse continua sendo o código: sem ele a reserva fica em
-      // `aguardando_confirmacao_email` e o banco recusa a entrada por senha
-      // (`identidade.contexto_acesso_vigente` exige `estado = 'ativo'`).
+      // O Auth aceita a senha temporária, mas a reserva só é ativada pela troca
+      // no primeiro acesso. A sessão usada para a troca nunca entra na aplicação.
       const resultado = await portas.auth.criar({
         id: reservado.usuario_id,
         email,

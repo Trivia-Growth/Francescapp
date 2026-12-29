@@ -222,7 +222,7 @@ it('abre cadastro da família na ficha sem buscar outros casos ou oferecer outro
   await screen.findByText(/Esta conta da família poderá acompanhar Marina Fictícia/);
   expect(screen.queryByRole('radio')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
-  await screen.findByText(/Depois que a pessoa confirmar o código de entrada/);
+  await screen.findByText(/Depois que a pessoa trocar a senha temporária/);
   expect(listarPacientes).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
   expect(contas.desmontar).toHaveBeenCalledOnce();

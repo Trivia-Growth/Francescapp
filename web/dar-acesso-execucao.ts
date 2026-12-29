@@ -621,7 +621,7 @@ export async function procurarConta(
     if (acesso?.estado === 'ativo') return { tipo: 'familia', rotulo, email: alvo };
     return semCasos(
       acesso?.estado === 'aguardando_confirmacao_email'
-        ? 'A conta ainda não foi confirmada. Peça para a pessoa entrar uma vez e confirmar o código que chega no e-mail; depois volte aqui.'
+        ? 'Aguardando troca de senha. Peça à pessoa que entre com a senha temporária e crie uma senha pessoal. Depois, volte aqui.'
         : 'O cadastro desta conta não foi concluído. Confira em Administração › Acessos.',
     );
   }

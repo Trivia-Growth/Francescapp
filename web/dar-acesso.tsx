@@ -113,8 +113,7 @@ const ENTRADAS: ReadonlyArray<{ valor: EntradaAcesso; titulo: string; texto: str
   {
     valor: 'interno',
     titulo: 'E-mail e senha',
-    texto:
-      'Você cria uma senha inicial e a entrega pessoalmente. No primeiro acesso a pessoa confirma um código que chega no e-mail.',
+    texto: 'Entregue a senha temporária pessoalmente. A pessoa precisa trocá-la antes de entrar.',
   },
 ];
 const ROTULO_PERFIL: Record<PerfilAcesso, string> = {
@@ -285,8 +284,93 @@ function ListaPassos({ passos }: { passos: readonly PassoExecutado[] }) {
 /* ------------------------------------------------------------------------------------------
  * Mensagem final: o que a pessoa recebe e o que ainda falta.
  * ---------------------------------------------------------------------------------------- */
-const PRIMEIRA_ENTRADA_INTERNA = (email: string) =>
-  `Nenhuma mensagem automática é enviada além do código de confirmação. Entregue a senha inicial pessoalmente (não mande por mensagem). No primeiro acesso, a pessoa abre o aplicativo, escolhe "Entrar com e-mail e senha", pede o código de confirmação (chega em ${email}), confirma e então entra com a senha.`;
+function instrucoesDeEntrada(email: string, origem: string) {
+  return `Abra ${origem} e escolha “Entrar com e-mail e senha”. Use o e-mail ${email} e a senha temporária entregue em separado. Crie uma senha pessoal de pelo menos 12 caracteres, confirme-a e escolha “Trocar senha e entrar”.`;
+}
+
+function CopiarTexto({ texto, rotulo }: { texto: string; rotulo: string }) {
+  const [aviso, definirAviso] = useState('');
+  useEffect(() => {
+    if (!aviso) return;
+    const timer = window.setTimeout(() => definirAviso(''), 2500);
+    return () => window.clearTimeout(timer);
+  }, [aviso]);
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-2">
+      <Botao
+        peso="secundario"
+        tamanho="linha"
+        disabled={!texto}
+        aoAtivar={async () => {
+          try {
+            await navigator.clipboard.writeText(texto);
+            definirAviso('Cópia concluída.');
+          } catch {
+            definirAviso('Não foi possível copiar. Confira a permissão do navegador.');
+          }
+        }}
+      >
+        {rotulo}
+      </Botao>
+      <output className="text-meta">{aviso}</output>
+    </div>
+  );
+}
+
+export function AcoesSenhaTemporaria({
+  senha,
+  definirSenha,
+}: {
+  senha: string;
+  definirSenha: (valor: string) => void;
+}) {
+  const [erro, definirErro] = useState(false);
+  function gerar() {
+    try {
+      const alfabeto = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+      // Cada índice usa seis bits uniformes. Exija todas as classes também na senha gerada.
+      let gerada: string;
+      do {
+        const bytes = crypto.getRandomValues(new Uint8Array(24));
+        gerada = Array.from(bytes, (valor) => alfabeto[valor & 63]).join('');
+      } while (
+        !/[a-z]/.test(gerada) ||
+        !/[A-Z]/.test(gerada) ||
+        !/[0-9]/.test(gerada) ||
+        !/[-_]/.test(gerada)
+      );
+      definirSenha(gerada);
+      definirErro(false);
+    } catch {
+      definirErro(true);
+    }
+  }
+  return (
+    <div className="mt-2 grid gap-2">
+      <div className="flex flex-wrap gap-2">
+        <Botao peso="secundario" tamanho="linha" aoAtivar={gerar}>
+          Gerar senha temporária
+        </Botao>
+        <CopiarTexto texto={senha} rotulo="Copiar senha temporária" />
+      </div>
+      {erro ? <p role="alert">Não foi possível gerar. Digite uma senha temporária.</p> : null}
+      <p className="m-0 text-meta">
+        Copie antes de enviar e entregue pessoalmente. Depois da entrega, substitua o conteúdo da
+        área de transferência.
+      </p>
+    </div>
+  );
+}
+
+export function MensagemPrimeiroAcesso({ email }: { email: string }) {
+  const texto = instrucoesDeEntrada(email, window.location.origin);
+  return (
+    <div className="grid min-w-0 gap-2">
+      <p className="m-0 break-words">{texto}</p>
+      <CopiarTexto texto={texto} rotulo="Copiar instruções de acesso" />
+    </div>
+  );
+}
 
 export function mensagemFinal(
   plano: PlanoAcesso,
@@ -305,7 +389,8 @@ export function mensagemFinal(
       frases.push(
         `${plano.nome} entra com a conta Google da empresa (${plano.email}), sem senha nova. Nenhum e-mail é enviado pelo sistema: avise a pessoa.`,
       );
-    else frases.push(PRIMEIRA_ENTRADA_INTERNA(plano.email));
+    else
+      frases.push('Entregue a senha temporária pessoalmente, separada das instruções de acesso.');
     if (plano.perfil === 'financeiro')
       frases.push(
         'Ao entrar, a pessoa vê só o financeiro (cobranças, recebimentos e repasses de todos os casos), sem nada clínico.',
@@ -320,8 +405,8 @@ export function mensagemFinal(
         : 'os casos que a pessoa vai acompanhar';
       frases.push(
         ficha
-          ? `Após a confirmação do código, volte a Acesso da família em ${ficha.nome} e vincule a conta existente.`
-          : `Próximo passo: ligar ${quais}. Isso só é possível depois que a pessoa ${google ? 'entrar pela primeira vez com o Google' : 'confirmar o código no primeiro acesso'}. Depois disso, abra "Dar acesso a alguém" de novo com o mesmo e-mail: o assistente reconhece a conta e só pede os casos.`,
+          ? `Após a troca da senha temporária, volte a Acesso da família em ${ficha.nome} e vincule a conta existente.`
+          : `Próximo passo: ligar ${quais}. Isso só é possível depois que a pessoa ${google ? 'entrar pela primeira vez com o Google' : 'trocar a senha temporária no primeiro acesso'}. Depois disso, abra "Dar acesso a alguém" de novo com o mesmo e-mail: o assistente reconhece a conta e só pede os casos.`,
       );
     }
     return frases;
@@ -866,6 +951,11 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
         {frases.length ? (
           <Superficie titulo="O que a pessoa recebe">
             <div className="grid max-w-[68ch] gap-3 text-corpo leading-[1.5]">
+              {plano.tipo === 'nova' &&
+              plano.entrada === 'interno' &&
+              execucao.conta?.estado === 'aguardando_confirmacao_email' ? (
+                <MensagemPrimeiroAcesso email={plano.email} />
+              ) : null}
               {frases.map((frase) => (
                 <p key={frase} className="m-0">
                   {frase}
@@ -1095,8 +1185,8 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
             <div className="grid max-w-[68ch] gap-1 text-corpo">
               <p className="m-0 font-medium">Como entra: e-mail e senha</p>
               <p className="m-0 text-texto-suave">
-                O Google da empresa serve só para a equipe. Você cria uma senha inicial e a entrega
-                pessoalmente.
+                O Google da empresa serve só para a equipe. Você cria uma senha temporária e a
+                entrega pessoalmente.
               </p>
             </div>
           ) : (
@@ -1128,11 +1218,11 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
           <div className="max-w-[560px]">
             <Campo
               id={`${base}-senha`}
-              rotulo="Senha inicial"
+              rotulo="Senha inicial (temporária)"
               placeholder="Pelo menos 12 caracteres"
               tipo="password"
               marcaRotulo="obrigatório"
-              dica="Pelo menos 12 caracteres. Ela não fica guardada: anote para entregar pessoalmente."
+              dica="Use pelo menos 12 caracteres. A pessoa vai trocar a senha no primeiro acesso."
               autoComplete="new-password"
               minLength={12}
               maxLength={1024}
@@ -1141,6 +1231,7 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
               onChange={(evento) => definirSenha(evento.currentTarget.value)}
               classeEnvelope="mb-0"
             />
+            <AcoesSenhaTemporaria senha={senha} definirSenha={definirSenha} />
           </div>
         ) : null}
         {!escolheCasos ? (
@@ -1160,8 +1251,8 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
             <p className="m-0 text-texto-suave">
               {perfil === 'familia'
                 ? ficha
-                  ? `Depois que a pessoa confirmar o código de entrada, volte a Acesso da família e vincule o e-mail ao caso de ${ficha.nome}.`
-                  : 'A família só pode ser ligada a um caso depois de confirmar o código no primeiro acesso. Quando isso acontecer, abra este assistente de novo com o mesmo e-mail e escolha os casos.'
+                  ? `Depois que a pessoa trocar a senha temporária, volte a Acesso da família e vincule o e-mail ao caso de ${ficha.nome}.`
+                  : 'A família só pode ser ligada a um caso depois de trocar a senha temporária no primeiro acesso. Quando isso acontecer, abra este assistente de novo com o mesmo e-mail e escolha os casos.'
                 : entrada === 'google_workspace'
                   ? 'Quem entra pelo Google da empresa só pode ser ligado a um caso depois da primeira entrada. Quando isso acontecer, abra este assistente de novo com o mesmo e-mail e escolha os casos.'
                   : 'Escolha primeiro como a pessoa vai entrar.'}
@@ -1311,7 +1402,7 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
                 ? 'Nenhum (o Financeiro não é ligado a casos)'
                 : !ligaCasosAgora
                   ? ficha
-                    ? `${ficha.nome} · vínculo após a confirmação do código`
+                    ? `${ficha.nome} · vínculo após a troca da senha temporária`
                     : 'Ficam para depois (veja o passo anterior)'
                   : listaDeCasos(casosEscolhidos)}
             </dd>

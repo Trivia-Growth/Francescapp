@@ -1673,8 +1673,9 @@ export class ClienteFFCM {
     senha: string,
     convite?: ProvaConviteFamiliar,
     confirmarCaso?: (pacienteId: string) => void,
+    novaSenha?: string,
   ): Promise<Dados<'sessaoAtual'>> {
-    return this.#entrar(email, senha, 'interno', convite, confirmarCaso);
+    return this.#entrar(email, senha, 'interno', convite, confirmarCaso, novaSenha);
   }
 
   async entrarFamiliar(
@@ -1692,6 +1693,7 @@ export class ClienteFFCM {
     modo: 'tecnica' | 'familiar' | 'interno',
     convite?: ProvaConviteFamiliar,
     confirmarCaso?: (pacienteId: string) => void,
+    novaSenha?: string,
   ): Promise<Dados<'sessaoAtual'>> {
     const tentativa = ++this.#tentativaEntrada;
     this.limpar();
@@ -1724,7 +1726,12 @@ export class ClienteFFCM {
           : modo === 'tecnica'
             ? 'entrarTecnico'
             : 'entrarFamiliar',
-        { email, senha, ...(convite ? { convite } : {}) },
+        {
+          email,
+          senha,
+          ...(convite ? { convite } : {}),
+          ...(modo === 'interno' && novaSenha !== undefined ? { nova_senha: novaSenha } : {}),
+        },
         {
           fluxoEntrada: fluxo,
           aoLerMetadados: (cabecalhos) => {

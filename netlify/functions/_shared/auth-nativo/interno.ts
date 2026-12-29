@@ -1,3 +1,4 @@
+import { primeiroAcessoInterno } from './admin.ts';
 import { aceitarConviteNaEntrada } from './ativar-convite-familiar.ts';
 import type { DependenciasNativas } from '../configurar-dependencias-nativas.ts';
 import { provaConviteFamiliarSchema } from '../../../../packages/contracts/src/identidade.ts';
@@ -14,10 +15,10 @@ export async function entrarInternoNativo(
   request: Request,
   fonte: FonteDeConfiguracao,
   obterDependencias?: () => DependenciasNativas,
-) {
+): Promise<Response> {
   const requestId = crypto.randomUUID();
   const erro = (
-    codigo: 'entrada_invalida' | 'nao_autenticado' | 'servico_indisponivel',
+    codigo: 'entrada_invalida' | 'nao_autenticado' | 'servico_indisponivel' | 'conflito',
     status: number,
   ) =>
     Response.json(criarErroPublicoSemCampos(codigo, requestId), {
@@ -35,6 +36,9 @@ export async function entrarInternoNativo(
     .safeParse(entrada);
   if (!credenciais.success) return erro('entrada_invalida', 422);
   const ticket = credenciais.data.convite;
+  const nova = credenciais.data.nova_senha;
+  if (nova !== undefined && (ticket || nova === credenciais.data.senha || !nova.trim()))
+    return erro('entrada_invalida', 422);
   if (
     ticket &&
     (!obterDependencias ||
@@ -62,6 +66,34 @@ export async function entrarInternoNativo(
       !identidade.data.user.email_confirmed_at
     )
       return erro('nao_autenticado', 401);
+    const usuario = identidade.data.user;
+    const operacao = usuario.app_metadata?.ffcm_provisionamento_id;
+    const pendente = async () =>
+      typeof operacao === 'string' &&
+      (await primeiroAcessoInterno(fonte, request.signal, usuario.id, operacao, requestId, false));
+    if (nova !== undefined) {
+      // Só a própria sessão recém-validada pode trocar a senha. Não usar admin.updateUser.
+      if (!(await pendente())) return erro('nao_autenticado', 401);
+      const troca = await contexto.cliente.auth.updateUser({ password: nova });
+      if (troca.error || troca.data.user?.id !== usuario.id) return erro('entrada_invalida', 422);
+      if (
+        !(await primeiroAcessoInterno(fonte, request.signal, usuario.id, operacao, requestId, true))
+      )
+        return erro('nao_autenticado', 401);
+      // A barreira SQL impede reaproveitar qualquer sessão anterior à ativação.
+      await contexto.cliente.auth.signOut({ scope: 'local' }).catch(() => undefined);
+      const corpo = { email: credenciais.data.email, senha: nova };
+      return entrarInternoNativo(
+        new Request(request.url, {
+          method: 'POST',
+          headers: request.headers,
+          body: JSON.stringify(corpo),
+          signal: request.signal,
+        }),
+        fonte,
+        obterDependencias,
+      );
+    }
     let destino: string | null = null;
     if (ticket && obterDependencias) {
       destino = await aceitarConviteNaEntrada(
@@ -78,6 +110,10 @@ export async function entrarInternoNativo(
     if (!(await contexto.prepararCookiesDaSessao(identidade.data.user.id)))
       return erro('servico_indisponivel', 503);
     const admissao = await contexto.admitirSessao('interna', requestId);
+    if (!ticket && (admissao.error || !admissao.data?.usuario) && (await pendente())) {
+      await contexto.cliente.auth.signOut({ scope: 'local' }).catch(() => undefined);
+      return erro('conflito', 409);
+    }
     if (admissao.error) return erro('servico_indisponivel', 503);
     const sessao = sessaoNativaSchema.safeParse(admissao.data);
     if (

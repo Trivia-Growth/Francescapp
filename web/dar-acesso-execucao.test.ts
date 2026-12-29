@@ -502,7 +502,7 @@ describe('procurarConta', () => {
     ).toBeNull();
   });
 
-  it('família só recebe casos depois do código; ninguém encontrado é conta nova', async () => {
+  it('família só recebe casos depois da troca de senha; ninguém encontrado é conta nova', async () => {
     const familia = (estado: Acesso['estado']) =>
       conta(estado, { funcao: 'familia', email: 'fam@example.test', usuario_id: PESSOA });
     expect(
@@ -510,7 +510,7 @@ describe('procurarConta', () => {
         listarAcessos: pagina([familia('aguardando_confirmacao_email')]),
         listarEquipe: pagina([]),
       }),
-    ).toMatchObject({ tipo: 'sem_casos', motivo: expect.stringMatching(/código/) });
+    ).toMatchObject({ tipo: 'sem_casos', motivo: expect.stringMatching(/troca de senha/) });
     expect(
       await procurarConta('fam@example.test', {
         listarAcessos: pagina([familia('ativo')]),

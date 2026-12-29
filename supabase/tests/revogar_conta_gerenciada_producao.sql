@@ -118,15 +118,22 @@ begin
  insert into auth.users(id,email,aud,role,raw_app_meta_data) values(alvo,email,'authenticated','authenticated',jsonb_build_object('ffcm_provisionamento_id',op));
  perform pg_temp.rv_ok(pg_temp.rv_rpc(admin,sadmin,'acesso_gerenciado_privado','api.confirmar_acesso_gerenciado',
   jsonb_build_object('operacao_id',op,'usuario_id',alvo,'resultado_auth','criado')),'CONFIRMACAO_'||funcao);
- -- Orca 27: o código usa a própria sessão; a senha abre sessão nova no Auth depois dele
+ -- A sessão anterior à troca da senha não pode ser admitida.
  -- (a barreira do banco recusa sessão de senha anterior à ativação).
  insert into auth.sessions(id,user_id) values(pre,alvo);
  update auth.users set email_confirmed_at=clock_timestamp() where id=alvo;
  perform pg_temp.rv_claims(alvo,pre,'otp');
- set local role authenticated;
- r:=api.confirmar_email_acesso_interno_nativo(gen_random_uuid());
+ if has_function_privilege('authenticated','api.confirmar_email_acesso_interno_nativo(uuid)','execute')
+    or has_function_privilege('authenticated','api.primeiro_acesso_interno(uuid,uuid,uuid,boolean)','execute')
+    or has_function_privilege('anon','api.primeiro_acesso_interno(uuid,uuid,uuid,boolean)','execute')
+    then raise exception 'ATIVACAO_DIRETA_INDEVIDA'; end if;
+ set local role service_role;
+ if api.primeiro_acesso_interno(alvo,gen_random_uuid(),gen_random_uuid(),true)
+    or not api.primeiro_acesso_interno(alvo,op,gen_random_uuid(),false)
+    or not api.primeiro_acesso_interno(alvo,op,gen_random_uuid(),true)
+    or api.primeiro_acesso_interno(alvo,op,gen_random_uuid(),true)
+    then raise exception 'TROCA_INICIAL_%',funcao; end if;
  reset role;
- if r->>'ok' is distinct from 'true' then raise exception 'OTP_% %',funcao,r; end if;
  delete from auth.sessions where id=pre;
  insert into auth.sessions(id,user_id) values(sid,alvo);
  sessao:=pg_temp.rv_admitir(alvo,sid,'password');

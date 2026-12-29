@@ -174,20 +174,49 @@ it('cria conta interna do Financeiro com o escopo próprio, sem mandar conceder 
     ['Por que esta pessoa precisa de acesso?', 'Teste fictício'],
   ])
     preencher(p.raiz, nome, valor);
-  preencher(p.raiz, 'Senha', 'senha-ficticia-sem-valor');
-  p.criar.mockImplementation(async (entrada) => ({
-    ...acesso,
-    operacao_id: entrada.operacao_id,
-    funcao: 'financeiro',
-    email: 'financeiro@example.test',
-  }));
-  enviarFormulario(p.raiz);
-  // Sucesso limpa o formulário: a dica do campo some e o escopo fica na mensagem de resultado.
-  await vi.waitFor(() => expect(campo(p.raiz, 'Função').value).toBe(''));
-  expect(p.criar).toHaveBeenCalledOnce();
-  expect(p.criar.mock.calls[0]?.[0]).toMatchObject({ funcao: 'financeiro', metodo: 'interno' });
-  expect(regiao(p.raiz).textContent).toContain(dica);
-  expect(regiao(p.raiz).textContent).not.toContain('Para dar acesso a um caso, abra a ficha.');
+  const escrever = vi.fn(async (_texto: string) => {});
+  const anterior = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+  Object.defineProperty(navigator, 'clipboard', {
+    configurable: true,
+    value: { writeText: escrever },
+  });
+  try {
+    fireEvent.click(botao(p.raiz, 'Gerar senha temporária'));
+    const temporaria = campo(p.raiz, 'Senha').value;
+    expect(temporaria).toHaveLength(24);
+    expect(temporaria).toMatch(/[A-Z]/);
+    expect(temporaria).toMatch(/[a-z]/);
+    expect(temporaria).toMatch(/[0-9]/);
+    expect(temporaria).toMatch(/[-_]/);
+    fireEvent.click(botao(p.raiz, 'Copiar senha temporária'));
+    expect(escrever).toHaveBeenCalledWith(temporaria);
+    p.criar.mockImplementation(async (entrada) => ({
+      ...acesso,
+      operacao_id: entrada.operacao_id,
+      funcao: 'financeiro',
+      email: 'financeiro@example.test',
+    }));
+    enviarFormulario(p.raiz);
+    // Sucesso limpa o formulário: a dica do campo some e o escopo fica na mensagem de resultado.
+    await vi.waitFor(() => expect(campo(p.raiz, 'Função').value).toBe(''));
+    expect(p.criar).toHaveBeenCalledOnce();
+    expect(p.criar.mock.calls[0]?.[0]).toMatchObject({ funcao: 'financeiro', metodo: 'interno' });
+    expect(regiao(p.raiz).textContent).toContain(dica);
+    expect(regiao(p.raiz).textContent).not.toContain('Para dar acesso a um caso, abra a ficha.');
+    expect(campo(p.raiz, 'Senha').value).toBe('');
+    expect(p.raiz.textContent).toContain('Aguardando troca de senha');
+    fireEvent.click(botao(p.raiz, 'Copiar instruções de acesso'));
+    const mensagem = escrever.mock.calls[1]?.[0];
+    expect(mensagem).toContain(window.location.origin);
+    expect(mensagem).toContain('financeiro@example.test');
+    expect(mensagem).toContain('senha temporária entregue em separado');
+    expect(mensagem).not.toContain(temporaria);
+    expect(mensagem).not.toContain('código');
+    expect(JSON.stringify({ ...sessionStorage, ...localStorage })).not.toContain(temporaria);
+  } finally {
+    if (anterior) Object.defineProperty(navigator, 'clipboard', anterior);
+    else Reflect.deleteProperty(navigator, 'clipboard');
+  }
 });
 it('Google não envia senha e função não ganha valor padrão', async () => {
   const p = preparar();
