@@ -1,20 +1,12 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page, type TestInfo, test } from '@playwright/test';
 import { criarErroPublicoSemCampos } from '../../packages/contracts/src/erros.js';
 import { envelope, id } from '../../web/fixtures/comum.js';
 import { responder } from '../../web/fixtures/despachante.js';
 import { pacientes, sessaoAdministrador } from '../../web/fixtures/sessao.js';
 
-/* Volta ao app (item 8 do plano de otimização de 03/12/2026, aprovado pelo dono em 03/12). Ao
- * esconder, a tela some; na volta em menos de 60 s, a sessão é confirmada de novo e só então a
- * carteira reaparece com o que já tinha sido lido, enquanto relê. O que se prova, no Chromium
- * com a API dublê (a troca de aba é simulada pelo evento `visibilitychange`, como na prova
- * integrada da fatia 1):
- * - volta em menos de 60 s: nada antes da sessão confirmada; depois, o guardado aparece antes
- *   de a releitura responder;
- * - volta depois de 60 s: o guardado foi descartado e a tela espera a releitura;
- * - sessão expirada ao voltar: acesso, nada pintado;
- * - troca de conta ao voltar: acesso; a conta que entra em seguida nunca vê o guardado da outra;
- * - Família: reaproveita só a lista, após confirmar a sessão, sem rota da equipe. */
+/* A abertura inicial reserva a página. Na volta à aba, a rota e a moldura
+ * permanecem enquanto a sessão é confirmada. A Carteira espera a leitura
+ * autorizada do recorte antes de mostrar novamente os dados. */
 
 test.use({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
 
@@ -85,7 +77,7 @@ const TELAS = [
   ['desktop', 1440, 900],
 ] as const;
 
-async function conferirEsperaNeutra(page: Page) {
+async function conferirAberturaPendente(page: Page) {
   const progresso = page.locator('#progresso-acesso');
   await expect(progresso).toHaveText('Verificando seu acesso…');
   await expect(progresso).toHaveAttribute('role', 'status');
@@ -103,62 +95,90 @@ async function conferirEsperaNeutra(page: Page) {
   await expect(page.getByText(NOME_A)).toHaveCount(0);
 }
 
-for (const [tela, width, height] of TELAS) {
-  test(`#51 · ${tela}: volta recente reexibe o guardado só depois da sessão`, async ({
-    page,
-  }, testInfo) => {
-    await page.setViewportSize({ width, height });
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await entrarComoTecnica(page);
-    const api = await montarApi(page, {});
-    await page.goto('/web/index.html#carteira');
-    await expect(nomeNaTela(page, NOME_A)).toBeVisible({ timeout: 15_000 });
-    await visibilidade(page, true);
-    await expect(page.locator('#patients-view')).toBeHidden();
+async function conferirRetomadaPendente(page: Page, rota: RegExp) {
+  const status = page.locator('#revalidacao-status');
+  await expect(page).toHaveURL(rota);
+  await expect(page.locator('html[data-retomada]')).toHaveCount(1);
+  await expect(page.locator('#casca-barra')).toBeVisible();
+  await expect(status).toBeVisible();
+  await expect(status).toHaveRole('status');
+  await expect(status).toHaveText('Confirmando acesso…');
+  await expect(status).toHaveCSS('max-width', 'max-content');
+  await expect(page.locator('#abertura-esqueleto')).toBeHidden();
+  await expect(page.locator('#login-view')).toBeHidden();
+  await expect(page.locator('#patients-view')).toBeHidden();
+  await expect(page.locator('#session-role')).toBeHidden();
+  await expect(page.getByText(NOME_A)).toHaveCount(0);
+}
 
-    api.segurar('/api/sessao');
-    api.segurar('/api/pacientes');
-    const antes = api.pedidos.length;
-    const inicioDaRetomada = performance.now();
-    const inicio = await visibilidade(page, false);
-    const pedidosNaVolta = () => api.pedidos.slice(antes);
-    await expect.poll(pedidosNaVolta).toContain('/api/sessao');
-    const espera = await page.evaluate(
-      (inicio) => ({
-        amostraMs: performance.now() - inicio,
-        formaExibida: document.getElementById('abertura-esqueleto')?.checkVisibility(),
-        avisoExibido: document.getElementById('revalidacao-status')?.checkVisibility(),
-      }),
-      inicio,
-    );
-    let liberacao = inicioDaRetomada;
-    try {
-      await testInfo.attach('retomada-pendente', {
-        body: await page.screenshot({ animations: 'disabled' }),
-        contentType: 'image/png',
-      });
-      await conferirEsperaNeutra(page);
-    } finally {
-      liberacao = performance.now();
-      api.liberar('/api/sessao');
-    }
-    // O guardado reaparece com a releitura ainda retida.
-    await expect(nomeNaTela(page, NOME_A)).toBeVisible();
-    const tempos = {
-      esperaImpostaMs: liberacao - inicioDaRetomada,
-      liberacaoAteCarteiraMs: performance.now() - liberacao,
-    };
-    expect(pedidosNaVolta()).toContain('/api/pacientes');
-    api.liberar('/api/pacientes');
-    await expect(page.locator('#abertura-esqueleto')).toBeHidden();
-    await expect(page.locator('#conteudo')).not.toHaveAttribute('aria-busy', 'true');
-    const consultas = pedidosNaVolta().filter((pedido) => pedido === '/api/sessao').length;
-    expect(consultas).toBe(1);
-    await testInfo.attach('medida-da-retomada', {
-      body: JSON.stringify({ ...espera, ...tempos, consultas }),
-      contentType: 'application/json',
-    });
+async function capturar(page: Page, info: TestInfo, nome: string) {
+  await info.attach(nome, {
+    body: await page.screenshot({ animations: 'disabled' }),
+    contentType: 'image/png',
   });
+}
+
+for (const [tela, width, height] of TELAS) {
+  for (const pausa of [0, 61] as const) {
+    test(`#51 · ${tela}: retorno após ${pausa} s espera sessão e recorte novo`, async ({
+      page,
+    }, info) => {
+      await page.setViewportSize({ width, height });
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      if (pausa) await page.clock.install();
+      await entrarComoTecnica(page);
+      const api = await montarApi(page, {});
+      await page.goto('/web/index.html#carteira');
+      await expect(nomeNaTela(page, NOME_A)).toBeVisible({ timeout: 15_000 });
+      await visibilidade(page, true);
+      if (pausa) await page.clock.setSystemTime(Date.now() + pausa * 1_000);
+      await expect(page.locator('#patients-view')).toBeHidden();
+      await expect(page.getByText(NOME_A)).toHaveCount(0);
+
+      api.segurar('/api/sessao');
+      api.segurar('/api/pacientes');
+      const antes = api.pedidos.length;
+      const pedidosNaVolta = () => api.pedidos.slice(antes);
+      const inicio = performance.now();
+      try {
+        await visibilidade(page, false);
+        await expect.poll(pedidosNaVolta).toContain('/api/sessao');
+        await conferirRetomadaPendente(page, /#carteira$/);
+        expect(pedidosNaVolta()).not.toContain('/api/pacientes');
+        await capturar(page, info, 'sessao-pendente');
+
+        const sessaoLiberada = performance.now();
+        api.liberar('/api/sessao');
+        await expect.poll(pedidosNaVolta).toContain('/api/pacientes');
+        await expect(page).toHaveURL(/#carteira$/);
+        await expect(page.getByText(NOME_A)).toHaveCount(0);
+        await capturar(page, info, 'recorte-pendente');
+
+        const recorteLiberado = performance.now();
+        api.liberar('/api/pacientes');
+        await expect(nomeNaTela(page, NOME_A)).toBeVisible();
+        const recorteVisivel = performance.now();
+        await expect(page.locator('#revalidacao-status')).toBeHidden();
+        await expect(page.locator('#abertura-esqueleto')).toBeHidden();
+        await expect(page.locator('#conteudo')).not.toHaveAttribute('aria-busy', 'true');
+        const consultas = pedidosNaVolta().filter((pedido) => pedido === '/api/sessao').length;
+        expect(consultas).toBe(1);
+        await info.attach('medida-da-retomada', {
+          body: JSON.stringify({
+            consultas,
+            esperaDaSessaoMs: sessaoLiberada - inicio,
+            esperaDoRecorteMs: recorteLiberado - sessaoLiberada,
+            liberacaoDoRecorteAteCarteiraMs: recorteVisivel - recorteLiberado,
+          }),
+          contentType: 'application/json',
+        });
+        await capturar(page, info, 'recorte-confirmado');
+      } finally {
+        api.liberar('/api/sessao');
+        api.liberar('/api/pacientes');
+      }
+    });
+  }
 }
 
 /** Resumo de "Seu dia" da semana corrente (segunda a segunda, em São Paulo). O resumo não tem
@@ -232,7 +252,7 @@ for (const [tela, width, height] of TELAS) {
     ['sessão expirada ou encerrada', 401, 'nao_autenticado', /Seu acesso foi encerrado/],
     ['acesso revogado', 403, 'sem_permissao', /Entre com uma conta autorizada/],
   ] as const) {
-    test(`#51 · ${tela}: ${cenario} ao voltar`, async ({ page }) => {
+    test(`#51 · ${tela}: ${cenario} ao voltar`, async ({ page }, info) => {
       await page.setViewportSize({ width, height });
       await entrarComoTecnica(page);
       let recusada = false;
@@ -249,7 +269,8 @@ for (const [tela, width, height] of TELAS) {
       api.segurar('/api/sessao');
       await visibilidade(page, false);
       try {
-        await conferirEsperaNeutra(page);
+        await conferirRetomadaPendente(page, /#carteira$/);
+        await capturar(page, info, 'sessao-pendente');
       } finally {
         api.liberar('/api/sessao');
       }
@@ -258,10 +279,11 @@ for (const [tela, width, height] of TELAS) {
       await expect(page.locator('#abertura-esqueleto')).toBeHidden();
       await expect(page.getByText(NOME_A)).toHaveCount(0);
       await expect(page.locator('#patients-view')).toBeHidden();
+      await capturar(page, info, 'sessao-recusada');
     });
   }
 
-  test(`#51 · ${tela}: a próxima conta não vê o guardado da anterior`, async ({ page }) => {
+  test(`#51 · ${tela}: a próxima conta não vê o guardado da anterior`, async ({ page }, info) => {
     await page.setViewportSize({ width, height });
     await entrarComoTecnica(page);
     const contaB = {
@@ -289,7 +311,8 @@ for (const [tela, width, height] of TELAS) {
     api.segurar('/api/sessao');
     await visibilidade(page, false);
     try {
-      await conferirEsperaNeutra(page);
+      await conferirRetomadaPendente(page, /#carteira$/);
+      await capturar(page, info, 'sessao-pendente');
     } finally {
       api.liberar('/api/sessao');
     }
@@ -299,16 +322,55 @@ for (const [tela, width, height] of TELAS) {
 
     // A conta B entra nesta aba; a lista dela fica segurada: nada da conta A pode aparecer.
     api.segurar('/api/pacientes');
+    const antesDaContaB = api.pedidos.length;
     await page.locator('#acesso-tecnico > summary').click();
     await page.locator('#email').fill('tecnica@example.test');
     await page.locator('#password').fill('senha-ficticia');
     await page.locator('#login-form').evaluate((form) => (form as HTMLFormElement).requestSubmit());
     await expect(page.locator('#patients-view')).toBeVisible();
-    await page.waitForTimeout(300);
+    await expect.poll(() => api.pedidos.slice(antesDaContaB)).toContain('/api/pacientes');
     await expect(page.getByText(NOME_A)).toHaveCount(0);
     api.liberar('/api/pacientes');
     await expect(nomeNaTela(page, NOME_B)).toBeVisible();
     await expect(page.getByText(NOME_A)).toHaveCount(0);
+  });
+}
+
+for (const [tela, width, height] of TELAS) {
+  test(`#51 · ${tela}: logout limpa a Carteira antes da resposta`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height });
+    await entrarComoTecnica(page);
+    const saida = '/api/sessao/sair';
+    const api = await montarApi(page, {
+      [saida]: () => ({ json: envelope({ encerrada_localmente: true, pendencia_externa: false }) }),
+    });
+    await page.goto('/web/index.html#carteira');
+    await expect(nomeNaTela(page, NOME_A)).toBeVisible({ timeout: 15_000 });
+    api.segurar(saida);
+    const menu =
+      width === 390
+        ? page
+            .getByRole('navigation', { name: 'Área de trabalho' })
+            .getByRole('button', { name: 'Mais', exact: true })
+        : page.locator('details.casca-conta > summary[aria-label="Conta"]');
+    try {
+      await menu.click();
+      await page.getByRole('button', { name: 'Sair', exact: true }).click();
+      await expect.poll(() => api.pedidos).toContain(saida);
+      await expect(page.locator('#patients-view')).toBeHidden();
+      await expect(page.getByText(NOME_A)).toHaveCount(0);
+      await expect(page.locator('#login-view')).toBeHidden();
+      await capturar(page, info, 'logout-pendente');
+      const sessoes = api.pedidos.filter((p) => p === '/api/sessao').length;
+      await visibilidade(page, true);
+      await visibilidade(page, false);
+      expect(api.pedidos.filter((p) => p === '/api/sessao')).toHaveLength(sessoes);
+    } finally {
+      api.liberar(saida);
+    }
+    await expect(page.locator('#login-view')).toBeVisible();
+    await expect(page.getByText(NOME_A)).toHaveCount(0);
+    await capturar(page, info, 'logout-confirmado');
   });
 }
 
@@ -334,7 +396,7 @@ test('#51 · espera da retomada sobrevive à sondagem inicial do Financeiro', as
     api.liberar(caminhoAudiencia);
     // A abertura inicial termina enquanto a retomada ainda espera a confirmação da sessão.
     await expect(formulario).not.toHaveAttribute('disabled', '');
-    await conferirEsperaNeutra(page);
+    await conferirAberturaPendente(page);
   } finally {
     api.liberar(caminhoAudiencia);
     api.liberar(caminhoSessao);
@@ -378,7 +440,7 @@ test('#51 · a retomada inconclusiva oferece nova tentativa', async ({ page }) =
   api.segurar('/api/sessao');
   try {
     await page.keyboard.press('Enter');
-    await conferirEsperaNeutra(page);
+    await conferirRetomadaPendente(page, /#carteira$/);
   } finally {
     api.liberar('/api/sessao');
   }
@@ -459,8 +521,7 @@ for (const [cenario, modo] of [
     } else {
       await expect.poll(pedidosNaVolta).toContain('/api/familiar/pacientes');
       await expect(page.locator('#patients-view')).toBeVisible();
-      if (cenario === 'recente') await expect(nomeNaTela(page, NOME_A)).toBeVisible();
-      else await expect(page.getByText(NOME_A)).toHaveCount(0);
+      await expect(page.getByText(NOME_A)).toHaveCount(0);
       api.liberar('/api/familiar/pacientes');
       await expect(nomeNaTela(page, NOME_A)).toBeVisible();
     }
