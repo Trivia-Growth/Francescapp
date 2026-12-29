@@ -44,7 +44,7 @@ it('isola adesão, notas e exportação e não sobrescreve entre abas', () => {
   segunda.salvar('Saúde', 'Rever um rótulo.', inicio + 1);
   segunda.definirAtiva(false, inicio);
   expect(primeira.consultar()).toEqual({ ativa: false, temNotas: true });
-  expect(outra.consultar()).toEqual({ ativa: false, temNotas: false });
+  expect(outra.consultar(inicio)).toEqual({ ativa: false, temNotas: false });
   expect(outra.lerNotas()).toEqual([]);
   const notas = primeira.lerNotas();
   expect(notas).toEqual([
@@ -73,6 +73,17 @@ it.each([
   expect(notas).toEqual([{ tela: atual, data, texto }]);
   expect(textoDasAnotacoes(notas)).toBe(`${atual}\n14/12/2026, 00:00 (Brasília)\n\n${texto}`);
   expect(localStorage.getItem(chave)).toBe(original);
+});
+
+it('abre a apresentação sem configuração, permite ocultar e mantém as notas por conta', () => {
+  const data = Date.parse('2026-12-29T12:00:00-03:00');
+  const caderno = abrirAnotacoes(localStorage, 'apresentacao');
+  expect(caderno.consultar(data)).toEqual({ ativa: true, temNotas: false });
+  expect(caderno.salvar('Casos', 'Rever a coluna', data)).toBe(true);
+  expect(caderno.definirAtiva(false, data)).toBe(true);
+  expect(caderno.salvar('Anamnese', 'Não gravar', data)).toBe(false);
+  expect(caderno.consultar(data)).toEqual({ ativa: false, temNotas: true });
+  expect(caderno.lerNotas()).toHaveLength(1);
 });
 
 it('não registra uma nota ao falhar por quota', () => {

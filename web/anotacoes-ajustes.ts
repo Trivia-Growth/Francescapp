@@ -3,10 +3,11 @@ import { secaoDoCadastroGuiado } from './cadastro-guiado.js';
 
 const inicio = Date.parse('2026-12-14T00:00:00-03:00');
 const fim = Date.parse('2026-12-21T00:00:00-03:00');
+const apresentacao = Date.parse('2026-12-29T00:00:00-03:00');
 
 export function faseAnotacoes(agora: number) {
   if (agora < inicio) return 'antes';
-  return agora < fim ? 'coleta' : 'depois';
+  return agora < fim || agora >= apresentacao ? 'coleta' : 'depois';
 }
 
 export function assinarJanelaAnotacoes(atualizar: () => void) {
@@ -15,8 +16,8 @@ export function assinarJanelaAnotacoes(atualizar: () => void) {
     clearTimeout(timer);
     atualizar();
     const agora = Date.now();
-    const limite = agora < inicio ? inicio : fim;
-    if (agora < fim) timer = setTimeout(conferir, Math.min(limite - agora, 60_000));
+    const limite = agora < inicio ? inicio : agora < fim ? fim : apresentacao;
+    if (agora < apresentacao) timer = setTimeout(conferir, Math.min(limite - agora, 60_000));
   }
   conferir();
   window.addEventListener('pageshow', conferir);
@@ -171,23 +172,26 @@ export function abrirAnotacoes(armazenamento: Storage, conta: string) {
   const chaveAtiva = `${prefixo}ativa`;
   const prefixoNotas = `${prefixo}nota.`;
   const chaveDaNota = (chave: string) => chave.startsWith(prefixoNotas);
-  const estaAtiva = () => armazenamento.getItem(chaveAtiva) === 'sim';
+  const estaAtiva = (agora: number) => {
+    const preferencia = armazenamento.getItem(chaveAtiva);
+    return preferencia === 'sim' || (preferencia === null && agora >= apresentacao);
+  };
 
   return {
-    consultar() {
+    consultar(agora = Date.now()) {
       return {
-        ativa: estaAtiva(),
+        ativa: estaAtiva(agora),
         temNotas: Object.keys(armazenamento).some(chaveDaNota),
       };
     },
     definirAtiva(ativa: boolean, agora: number) {
       if (faseAnotacoes(agora) !== 'coleta') return false;
       if (ativa) armazenamento.setItem(chaveAtiva, 'sim');
-      else armazenamento.removeItem(chaveAtiva);
+      else armazenamento.setItem(chaveAtiva, 'nao');
       return true;
     },
     salvar(tela: TelaAnotacao, texto: string, agora: number) {
-      if (faseAnotacoes(agora) !== 'coleta' || !estaAtiva()) return false;
+      if (faseAnotacoes(agora) !== 'coleta' || !estaAtiva(agora)) return false;
       const nota = notaSchema.parse({
         tela,
         texto: texto.trim(),

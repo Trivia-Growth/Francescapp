@@ -10,7 +10,7 @@
 - [x] 8. Integrar contagem administrativa opcional, sem conceder acesso a pacientes.
 - [x] 9. Priorizar a tarefa da Case Manager, abrir filtros de acompanhamento na lateral e conectar história, contexto e entrevista sem criar rascunhos na navegação.
 - [x] 10. Orientar as 39 perguntas em uso, oferecer listas e caixas onde fizer sentido e proteger a leitura anterior.
-- [ ] 11. Reabrir anotações locais por conta e oferecer o botão flutuante.
+- [x] 11. Reabrir anotações locais por conta e oferecer o botão flutuante.
 - [ ] 12. Organizar o guia por objetivo e orientar os destinos por perfil.
 - [ ] 13. Organizar consulta, lançamentos e fechamento financeiro.
 - [ ] 14. Reagrupar a navegação e suavizar as transições de entrada.

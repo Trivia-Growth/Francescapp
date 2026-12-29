@@ -1,3 +1,5 @@
+import { createPortal } from 'react-dom';
+import './estilos/anotar-apresentacao.css';
 import { NotebookPen } from 'lucide-react';
 import {
   type MouseEvent,
@@ -29,6 +31,7 @@ export function useAnotacoesAjustes(
   conta: string | undefined,
   tela: ReturnType<typeof telaAnotacao>,
   aoSair: () => void,
+  contextoDaTela: string,
 ) {
   const fase = useSyncExternalStore(assinarJanelaAnotacoes, faseAtual);
   const [, atualizar] = useState(0);
@@ -54,7 +57,7 @@ export function useAnotacoesAjustes(
     definirContaQuePediuSaida(null);
     definirAvisoSaida('');
     definirSalva(false);
-  }, [conta, tela, fechar]);
+  }, [conta, tela, contextoDaTela, fechar]);
 
   useLayoutEffect(() => {
     if (!conta) return;
@@ -68,9 +71,12 @@ export function useAnotacoesAjustes(
 
   let ativa = false;
   let temNotas = false;
+  let notas: ReturnType<ReturnType<typeof abrirAnotacoes>['lerNotas']> = [];
   if (conta) {
     try {
-      ({ ativa, temNotas } = abrirAnotacoes(window.localStorage, conta).consultar());
+      const caderno = abrirAnotacoes(window.localStorage, conta);
+      ({ ativa, temNotas } = caderno.consultar());
+      if (temNotas) notas = caderno.lerNotas();
     } catch {
       // A conta ainda pode tentar ativar e receber a mensagem de erro.
     }
@@ -80,6 +86,12 @@ export function useAnotacoesAjustes(
   useLayoutEffect(() => {
     if (!podeAnotar) fechar();
   }, [podeAnotar, fechar]);
+
+  useLayoutEffect(() => {
+    if (!salva) return;
+    const timer = setTimeout(() => definirSalva(false), 2600);
+    return () => clearTimeout(timer);
+  }, [salva]);
 
   if (!conta) return null;
 
@@ -218,22 +230,28 @@ export function useAnotacoesAjustes(
           {avisoConta ? <output className="px-sistema-2 text-meta">{avisoConta}</output> : null}
         </div>
       ),
-    acao: podeAnotar ? (
-      <div className="col-span-full flex min-w-0 flex-wrap items-center justify-end gap-x-sistema-2">
-        <output className="text-meta">{salva ? 'Anotação salva neste navegador.' : ''}</output>
-        <Botao
-          aria-haspopup="dialog"
-          aoAtivar={(evento) => {
-            if (document.hidden || faseAtual() !== 'coleta') return;
-            evento.currentTarget.focus();
-            definirSalva(false);
-            definirAbertaEm(Date.now());
-          }}
-        >
-          <NotebookPen aria-hidden="true" size={17} /> Anotar ajuste
-        </Botao>
-      </div>
-    ) : null,
+    acao: podeAnotar
+      ? createPortal(
+          <div className="anotar-flutuante">
+            <output>{salva ? 'Anotação salva neste navegador.' : ''}</output>
+            <Botao
+              aria-haspopup="dialog"
+              aria-label="Anotar ajuste"
+              title="Anotar ajuste"
+              aoAtivar={(evento) => {
+                if (document.hidden || faseAtual() !== 'coleta') return;
+                evento.currentTarget.focus();
+                definirSalva(false);
+                definirAbertaEm(Date.now());
+              }}
+            >
+              <NotebookPen aria-hidden="true" size={18} /> <span>Anotar ajuste</span>
+              {notas.length > 0 ? <b>{notas.length}</b> : null}
+            </Botao>
+          </div>,
+          document.body,
+        )
+      : null,
     dialogo: podeAnotar ? (
       <Dialogo
         aberto={abertaEm !== null}
@@ -263,6 +281,26 @@ export function useAnotacoesAjustes(
             definirErro('');
           }}
         />
+        {notas.length ? (
+          <details className="anotar-revisao">
+            <summary>Revisar anotações ({notas.length})</summary>
+            <ol>
+              {notas.map((nota) => (
+                <li key={nota.data + nota.tela}>
+                  <strong>{nota.tela}</strong> · {formatarDataAnotacao(nota.data)}
+                  <p>{nota.texto}</p>
+                </li>
+              ))}
+            </ol>
+            <Botao
+              peso="discreto"
+              aoAtivar={() => definirAvisoConta(exportar(conta) ?? 'Arquivo de anotações gerado.')}
+            >
+              Baixar anotações
+            </Botao>
+            <output className="text-meta">{avisoConta}</output>
+          </details>
+        ) : null}
       </Dialogo>
     ) : null,
   };

@@ -784,6 +784,8 @@ export function NavegacaoCasca({
       instalacao: estado.rota === '#regras/instalar',
     }),
     aoSair,
+    // Só fecha o editor ao trocar de caso ou aba. O armazenamento recebe somente o rótulo.
+    JSON.stringify([estado.caso?.id, estado.rota]),
   );
 
   if (!estado.visivel) return null;

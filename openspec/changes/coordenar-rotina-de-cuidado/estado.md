@@ -63,3 +63,7 @@ Passaram os 37 testes focais da tela e os 21 do serviço, incluindo a primeira p
 A etapa 10 foi publicada em cac97849. A entrevista vigente tem 39 perguntas, com cinco listas e doze grupos de caixas, e a incorporação do relato usa confirmação de versão. A carteira de teste passou a ter apenas as três fichas autorizadas. Na segunda conferência, os seis contatos fictícios ausentes foram completados a partir do arquivo entregue pelo solicitante, por nome e identificador, com controle de versão e releitura da rede. Nenhuma publicação de contato para a família.
 
 A próxima entrega segue jornadas-apresentacao.md. A versão anterior segue disponível até a conclusão da revisão conjunta. O ensaio não depende da conexão externa com o Google Agenda.
+
+### 11 · Reabre as anotações por conta e oferece revisão e exportação na tela
+
+Aguardar a integração final dos atalhos. Vitest comprovou a coleta e isolamento local. No navegador, abrir e salvar uma nota fictícia exibiu a contagem em 390 e 1366 px.
