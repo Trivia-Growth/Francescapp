@@ -5,15 +5,40 @@ import type { ObjetivoAtual } from './plano-cuidado.js';
 export const areasPorPlano = { PTI: 'Terapêutica (PTI)', PFI: 'Funcional (PFI)' } as const;
 export type VisaoPlano = 'todos' | 'PTI' | 'PFI' | '';
 
+export const nomePlano = 'A qual plano pertence?';
+
 export function campoDePlano(catalogo: readonly CampoExtraCatalogo[]) {
-  return catalogo.find(
-    (campo) =>
-      campo.ativo &&
-      campo.nome === 'A qual plano pertence?' &&
-      campo.tipo === 'lista' &&
-      campo.opcoes?.includes('PTI') &&
-      campo.opcoes.includes('PFI'),
-  );
+  const candidatos = catalogo.filter((campo) => campo.ativo && campo.nome === nomePlano);
+  const campo = candidatos[0];
+  if (
+    candidatos.length === 1 &&
+    campo?.tipo === 'lista' &&
+    campo.opcoes?.includes('PTI') &&
+    campo.opcoes.includes('PFI')
+  )
+    return campo;
+  return undefined;
+}
+
+export function planoAmbiguo(
+  valores: Objetivo['camposExtras'],
+  catalogo: readonly CampoExtraCatalogo[],
+) {
+  const plano = campoDePlano(catalogo);
+  if (!plano && catalogo.some((campo) => campo.ativo && campo.nome === nomePlano)) return true;
+  return Object.entries(valores ?? {}).some(([id, valor]) => {
+    if (!valor || id === plano?.campo_id) return false;
+    const campo = catalogo.find((item) => item.campo_id === id);
+    if (campo?.nome === nomePlano) return true;
+    // Um campo de plano renomeado ou removido não pode reativar o atalho da área.
+    return valor === 'PTI' || valor === 'PFI';
+  });
+}
+
+export function planoDaArea(area: string) {
+  if (area === areasPorPlano.PTI) return 'PTI';
+  if (area === areasPorPlano.PFI) return 'PFI';
+  return '';
 }
 
 /** Só uma escolha explícita ou o texto exato dos atalhos anteriores identifica o plano. */
@@ -21,12 +46,11 @@ export function planoIndividual(
   objetivo: Pick<Objetivo, 'area' | 'camposExtras'>,
   catalogo: readonly CampoExtraCatalogo[],
 ): 'PTI' | 'PFI' | '' {
+  if (planoAmbiguo(objetivo.camposExtras, catalogo)) return '';
   const campo = campoDePlano(catalogo);
   const valor = campo && objetivo.camposExtras?.[campo.campo_id];
   if (valor) return valor === 'PTI' || valor === 'PFI' ? valor : '';
-  if (objetivo.area === areasPorPlano.PTI) return 'PTI';
-  if (objetivo.area === areasPorPlano.PFI) return 'PFI';
-  return '';
+  return planoDaArea(objetivo.area);
 }
 
 export const titulosPlano = {
@@ -66,6 +90,10 @@ export function PlanosIndividuais({
     dica = campoDePlano(catalogo)
       ? 'Em “Sem classificação”, use “Revisar objetivo” e escolha o plano em “A qual plano pertence?”.'
       : 'Em “Sem classificação”, use “Revisar objetivo” e escolha um atalho no campo Área.';
+  }
+  if (itens.some(({ objetivo }) => planoAmbiguo(objetivo.camposExtras, catalogo))) {
+    dica =
+      'Há campos de plano duplicados ou incompatíveis. Confira o catálogo antes de classificar os objetivos.';
   }
   if (bloqueado) dica = 'Conclua a ação em curso para mudar de plano.';
   return (

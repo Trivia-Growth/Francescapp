@@ -1,11 +1,14 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { FalhaApi } from './api.js';
 import { bloquearDialogosDaSessao } from './bloqueio-dialogos-sessao.js';
+import type { ObjetivoAtual, Pagina } from './plano-cuidado.js';
+import type { CampoExtraCatalogo } from '../packages/contracts/src/plano-cuidado.js';
 import { RelatoriosCoordenacao } from './relatorios-coordenacao.js';
 
 const paciente = { id: 'caso-1', nome: 'Caso fictício', nome_preferencia: null };
-function montar() {
+function montar(consultarCatalogo?: () => Promise<CampoExtraCatalogo[]>) {
   const consultar = vi.fn(async () => ({
     paciente_id: paciente.id,
     estado: 'informacao_insuficiente' as const,
@@ -26,27 +29,28 @@ function montar() {
   }));
   const confirmarVinculoFonte = vi.fn(async () => undefined);
   const registrar = vi.fn(async () => ({ paciente_id: paciente.id, exportacoes: [] }));
-  const consultarObjetivos = vi.fn(async () => ({
-    itens: [
-      {
-        objetivo_id: 'um',
-        versao: 1,
-        data: '2026-10-01T12:00:00Z',
-        visibilidade: 'interna' as const,
-        objetivo: {
-          descricao: 'Retomar a leitura',
-          estado: 'em andamento' as const,
-          dataRevisao: '2026-11-10',
-          area: 'Rotina',
-          responsavel: 'Equipe',
-          situacaoInicial: 'Conteúdo reservado',
-          observacaoProgresso: 'Conteúdo reservado',
-          camposExtras: {},
+  const consultarObjetivos = vi.fn(
+    async (_id?: string, _cursor?: string): Promise<Pagina<ObjetivoAtual>> => ({
+      itens: [
+        {
+          objetivo_id: 'um',
+          versao: 1,
+          visibilidade: 'interna' as const,
+          objetivo: {
+            descricao: 'Retomar a leitura',
+            estado: 'em andamento' as const,
+            dataRevisao: '2026-11-10',
+            area: 'Rotina',
+            responsavel: 'Equipe',
+            situacaoInicial: 'Conteúdo reservado',
+            observacaoProgresso: 'Conteúdo reservado',
+            camposExtras: {},
+          },
         },
-      },
-    ],
-    proximo_cursor: 'outra-pagina',
-  }));
+      ],
+      proximo_cursor: 'outra-pagina',
+    }),
+  );
   const props = {
     paciente,
     fontes: {
@@ -67,7 +71,7 @@ function montar() {
         ],
       },
       pendencias: { consultar },
-      objetivos: { consultarObjetivos },
+      objetivos: { consultarObjetivos, consultarCatalogo },
     },
     acessoPerdido: vi.fn(() => true),
     registrar,
@@ -230,4 +234,188 @@ it('cancela a impressão se uma fonte mudou durante o registro da exportação',
   await screen.findByText(/A exportação foi registrada, mas as fontes mudaram/);
   expect(window.print).not.toHaveBeenCalled();
   expect(registrar).toHaveBeenCalledOnce();
+});
+
+it('informa o registro já confirmado quando uma fonte recusa a última consulta', async () => {
+  const { fontes, registrar } = montar();
+  await abrirReuniao();
+  registrar.mockImplementationOnce(async () => {
+    fontes.tarefas.consultarTarefas = async () => {
+      throw new FalhaApi('sem_permissao', 403);
+    };
+    return { paciente_id: paciente.id, exportacoes: [] };
+  });
+  fireEvent.click(screen.getByRole('checkbox', { name: /Confirmo a exportação/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Registrar exportação e imprimir síntese' }));
+  await screen.findByText(/A exportação foi registrada, mas o acesso mudou/);
+  expect(window.print).not.toHaveBeenCalled();
+  expect(registrar).toHaveBeenCalledOnce();
+});
+
+const campo = { tipo: 'texto' as const, ativo: true, versao: 1, opcoes: null };
+const campos = [
+  {
+    ...campo,
+    campo_id: 'tipo',
+    nome: 'A qual plano pertence?',
+    tipo: 'lista' as const,
+    opcoes: ['PTI', 'PFI'],
+  },
+  { ...campo, campo_id: 'acao', nome: 'Qual intervenção foi combinada?' },
+  { ...campo, campo_id: 'ritmo', nome: 'Com que frequência?' },
+  { ...campo, campo_id: 'outro', nome: 'Outro assunto' },
+];
+const terapeutico: ObjetivoAtual = {
+  objetivo_id: 'meta-terapeutica',
+  registro_id: 'registro-atual',
+  versao: 3,
+  visibilidade: 'interna',
+  aprovacoes: [
+    {
+      registro_id: 'registro anterior',
+      aprovador_usuario_id: 'Conta privada',
+      aprovado_em: '2026-12-09T12:00:00Z',
+    },
+  ],
+  objetivo: {
+    area: 'Fisioterapia',
+    descricao: 'Reduzir desconforto',
+    estado: 'revisar',
+    responsavel: 'Equipe',
+    situacaoInicial: '5',
+    observacaoProgresso: 'Escala de conforto · Valor atual na fonte: 6',
+    dataRevisao: '2027-01-14',
+    medida: { resultadoEsperado: '7', prazo: '2027-03-02' },
+    camposExtras: {
+      tipo: 'PTI',
+      acao: 'Ajustar apoio',
+      ritmo: 'Uma vez por semana',
+      outro: 'Texto fora do plano',
+    },
+  },
+};
+const funcional: ObjetivoAtual = {
+  ...terapeutico,
+  objetivo_id: 'meta-funcional',
+  registro_id: 'registro-funcional',
+  aprovacoes: [
+    {
+      registro_id: 'registro-funcional',
+      aprovador_usuario_id: 'Conta privada',
+      aprovado_em: '2026-12-09T12:00:00Z',
+    },
+  ],
+  objetivo: {
+    ...terapeutico.objetivo,
+    descricao: 'Preparar o lanche',
+    area: 'Funcional (PFI)',
+    camposExtras: {},
+  },
+};
+
+async function autorizarImpressao() {
+  fireEvent.click(screen.getByText('Exportar o caso e imprimir a síntese'));
+  fireEvent.change(screen.getByLabelText('Destinatário interno'), { target: { value: 'Equipe' } });
+  fireEvent.click(screen.getByRole('checkbox', { name: /Confirmo a exportação/ }));
+  fireEvent.click(screen.getByRole('button', { name: 'Registrar exportação e imprimir síntese' }));
+  await screen.findByRole('alert');
+}
+
+it('separa os documentos, lê a última página e limita campos e aprovações à versão selecionada', async () => {
+  const consultarCatalogo = vi.fn(async () => campos);
+  const { consultarObjetivos, registrar } = montar(consultarCatalogo);
+  expect(consultarCatalogo).not.toHaveBeenCalled();
+  const semPlano = {
+    ...funcional,
+    objetivo_id: 'sem',
+    objetivo: { ...funcional.objetivo, descricao: 'Meta sem plano', area: 'Rotina' },
+  };
+  consultarObjetivos.mockImplementation(async (_id, cursor) =>
+    cursor
+      ? { itens: [terapeutico], proximo_cursor: null }
+      : { itens: [funcional, semPlano], proximo_cursor: 'segunda' },
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'PTI · Terapêutico' }));
+  await screen.findByText('Plano terapêutico individualizado (PTI)');
+  expect(screen.getByText('1. Reduzir desconforto')).toBeTruthy();
+  expect(screen.getByText(/Sem classificação no plano de cuidado: 1/)).toBeTruthy();
+  expect(
+    screen.getByText('Versão 3 · revisar · Sem aprovação informada nesta versão'),
+  ).toBeTruthy();
+  expect(screen.getByText('Intervenção · Ajustar apoio')).toBeTruthy();
+  expect(screen.getByText('Frequência · Uma vez por semana')).toBeTruthy();
+  expect(screen.getByText('Última medida informada na origem · 6')).toBeTruthy();
+  expect(screen.getByText('Prazo do resultado · 02/03/2027')).toBeTruthy();
+  expect(screen.getByText('Revisão do objetivo · 14/01/2027')).toBeTruthy();
+  expect(
+    screen.queryByText(/Preparar o lanche|Meta sem plano|Texto fora do plano|Conta privada/),
+  ).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'PFI · Funcional' }));
+  await screen.findByText('Plano funcional individualizado (PFI)');
+  expect(screen.getByText('1. Preparar o lanche')).toBeTruthy();
+  expect(screen.getByText(/Aprovação registrada nesta versão/)).toBeTruthy();
+  expect(screen.queryByText(/Reduzir desconforto|Ajustar apoio|Conta privada/)).toBeNull();
+  expect(registrar).not.toHaveBeenCalled();
+});
+
+it('não oferece impressão para plano vazio nem aceita cobertura incompleta', async () => {
+  const { consultarObjetivos } = montar(async () => campos);
+  consultarObjetivos.mockResolvedValueOnce({ itens: [funcional], proximo_cursor: null });
+  fireEvent.click(screen.getByRole('button', { name: 'PTI · Terapêutico' }));
+  await screen.findByText(/Nenhum objetivo classificado neste plano/);
+  expect(screen.queryByText('Exportar o caso e imprimir a síntese')).toBeNull();
+  consultarObjetivos.mockResolvedValue({ itens: [terapeutico], proximo_cursor: 'ciclo' });
+  fireEvent.click(screen.getByRole('button', { name: 'PTI · Terapêutico' }));
+  await screen.findByText(/Não foi possível conferir todas as páginas/);
+  expect(screen.queryByText(/Reduzir desconforto/)).toBeNull();
+});
+
+it('reconfere o registro da versão e a classificação após a exportação, mesmo com descrição igual', async () => {
+  const { consultarObjetivos, registrar } = montar(async () => campos);
+  consultarObjetivos.mockResolvedValue({ itens: [terapeutico], proximo_cursor: null });
+  fireEvent.click(screen.getByRole('button', { name: 'PTI · Terapêutico' }));
+  await screen.findByText('1. Reduzir desconforto');
+  consultarObjetivos.mockResolvedValueOnce({
+    itens: [{ ...terapeutico, versao: 4 }],
+    proximo_cursor: null,
+  });
+  await autorizarImpressao();
+  expect(registrar).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'PTI · Terapêutico' }));
+  await screen.findByText('1. Reduzir desconforto');
+  registrar.mockImplementationOnce(async () => {
+    consultarObjetivos.mockResolvedValue({
+      itens: [{ ...terapeutico, registro_id: 'registro-substituido' }],
+      proximo_cursor: null,
+    });
+    return { paciente_id: paciente.id, exportacoes: [] };
+  });
+  await autorizarImpressao();
+  expect(registrar).toHaveBeenCalledOnce();
+  expect(window.print).not.toHaveBeenCalled();
+  expect(screen.queryByText(/Reduzir desconforto/)).toBeNull();
+});
+
+it('omite valores de campos inativos e evita escolher uma frequência entre homônimos', async () => {
+  const { consultarObjetivos } = montar(async () => [
+    ...campos.filter((item) => item.campo_id !== 'acao'),
+    { ...campo, campo_id: 'acao', nome: 'Qual intervenção foi combinada?', ativo: false },
+    { ...campo, campo_id: 'ritmo-2', nome: 'Com que frequência?' },
+  ]);
+  consultarObjetivos.mockResolvedValue({ itens: [terapeutico], proximo_cursor: null });
+  fireEvent.click(screen.getByRole('button', { name: 'PTI · Terapêutico' }));
+  await screen.findByText('Frequência · Conferir no plano');
+  expect(screen.getByText('Intervenção · Não informado')).toBeTruthy();
+  expect(screen.queryByText(/Uma vez por semana|Ajustar apoio/)).toBeNull();
+});
+
+it('recusa cursor repetido ainda que a página seguinte não contenha metas duplicadas', async () => {
+  const { consultarObjetivos } = montar(async () => campos);
+  consultarObjetivos
+    .mockResolvedValueOnce({ itens: [terapeutico], proximo_cursor: 'segunda' })
+    .mockResolvedValue({ itens: [funcional], proximo_cursor: 'segunda' });
+  fireEvent.click(screen.getByRole('button', { name: 'PTI · Terapêutico' }));
+  await screen.findByText(/Não foi possível conferir todas as páginas/);
+  expect(consultarObjetivos).toHaveBeenCalledTimes(2);
+  expect(screen.queryByText(/Reduzir desconforto/)).toBeNull();
 });

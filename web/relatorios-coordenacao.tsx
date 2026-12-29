@@ -14,6 +14,8 @@ import { Dialogo } from './componentes/ui/dialogo.js';
 import type { ServicoExportacao } from './exportacao.js';
 import type { PacienteFicha } from './ficha-paciente.js';
 import type { FontesVisaoCaso } from './visao-caso.js';
+import { titulosPlano } from './planos-individuais.js';
+import { CoberturaIncompleta, sintesePlanoIndividual } from './sintese-plano-individual.js';
 import './estilos/relatorios-coordenacao.css';
 
 const marca = new URL('./assets/ffcm-logo-branco.jpg', import.meta.url).href;
@@ -34,6 +36,16 @@ const modelos = {
     titulo: 'Evolução dos objetivos',
     finalidade: 'Revisar o andamento dos objetivos com a equipe do caso.',
     icone: Target,
+  },
+  PTI: {
+    titulo: titulosPlano.PTI,
+    finalidade: 'Revisar os objetivos terapêuticos e as intervenções com a equipe do caso.',
+    icone: FileText,
+  },
+  PFI: {
+    titulo: titulosPlano.PFI,
+    finalidade: 'Revisar os objetivos funcionais e as intervenções com a equipe do caso.',
+    icone: FileText,
   },
 };
 type Modelo = keyof typeof modelos;
@@ -110,7 +122,11 @@ async function preparar(
         : 'Pendências do caso · Lista de tarefas fora desta consulta.',
     };
   }
-  if (modelo !== 'objetivos' || !fontes.objetivos) throw new Error('Fonte indisponível');
+  if (!fontes.objetivos || modelo === 'reuniao') throw new Error('Fonte indisponível');
+  if (modelo === 'PTI' || modelo === 'PFI') {
+    const { secoes, cobertura } = await sintesePlanoIndividual(modelo, id, fontes.objetivos, sinal);
+    return { modelo, gerado, secoes, cobertura };
+  }
   const plano = await fontes.objetivos.consultarObjetivos(id, undefined, sinal);
   const objetivos = plano.itens.map(({ objetivo, versao }) => ({ ...objetivo, versao }));
   const ativos = objetivos
@@ -161,7 +177,10 @@ async function preparar(
 
 function Folha({ nome, relatorio }: { nome: string; relatorio: Relatorio }) {
   return (
-    <article className="relatorio-interno">
+    <article
+      className="relatorio-interno"
+      data-individual={relatorio.modelo === 'PTI' || relatorio.modelo === 'PFI' ? 'sim' : undefined}
+    >
       <header>
         <img src={marca} width="74" height="74" alt="FFCM, marca Francescato" />
         <div>
@@ -171,6 +190,12 @@ function Folha({ nome, relatorio }: { nome: string; relatorio: Relatorio }) {
           <p>Gerado em {relatorio.gerado} (Brasília)</p>
         </div>
       </header>
+      {!relatorio.secoes.length ? (
+        <p>
+          Nenhum objetivo classificado neste plano. Confira a seleção em “Revisar objetivo” no Plano
+          de cuidado.
+        </p>
+      ) : null}
       {relatorio.secoes.map((secao) => (
         <section key={secao.titulo}>
           <h4>{secao.titulo}</h4>
@@ -259,11 +284,12 @@ function PainelRelatorios({
     avisar('');
     mostrar(undefined);
     let enviou = false;
+    let registrada = false;
     try {
       await confirmarVinculoFonte(sinal);
       sinal.throwIfAborted();
       if (paraImprimir) {
-        if (!previa || !destinatario.trim() || !proposito.trim()) return;
+        if (!previa?.secoes.length || !destinatario.trim() || !proposito.trim()) return;
         // A audiência de um item pode mudar mesmo com o vínculo do caso em vigor.
         const atual = await preparar(modelo, paciente.id, fontes, sinal);
         sinal.throwIfAborted();
@@ -274,6 +300,10 @@ function PainelRelatorios({
           avisar('Os dados mudaram. Confira uma nova prévia antes de imprimir.');
           return;
         }
+        if (modelo === 'PTI' || modelo === 'PFI') {
+          await confirmarVinculoFonte(sinal);
+          sinal.throwIfAborted();
+        }
         enviou = true;
         const registro = await registrar(paciente.id, {
           finalidade: 'acompanhamento',
@@ -282,6 +312,7 @@ function PainelRelatorios({
         });
         sinal.throwIfAborted();
         if (registro.paciente_id !== paciente.id) throw new Error('Caso divergente');
+        registrada = true;
         await confirmarVinculoFonte(sinal);
         sinal.throwIfAborted();
         const final = await preparar(modelo, paciente.id, fontes, sinal);
@@ -294,6 +325,10 @@ function PainelRelatorios({
             'A exportação foi registrada, mas as fontes mudaram. A impressão foi cancelada. Confira o histórico antes de tentar novamente.',
           );
           return;
+        }
+        if (modelo === 'PTI' || modelo === 'PFI') {
+          await confirmarVinculoFonte(sinal);
+          sinal.throwIfAborted();
         }
         flushSync(() => {
           mostrar(final);
@@ -312,19 +347,34 @@ function PainelRelatorios({
       if (sinal.aborted) return;
       imprimir(false);
       mostrar(undefined);
+      if (falha instanceof CoberturaIncompleta) {
+        avisar(
+          enviou
+            ? 'A exportação foi registrada, mas a consulta ficou incompleta. Impressão cancelada. Confira o histórico antes de tentar novamente.'
+            : 'Não foi possível conferir todas as páginas do plano. Revise os objetivos na ficha e abra uma nova prévia.',
+        );
+        return;
+      }
       if (semPermissao(falha)) {
         try {
           await confirmarVinculoFonte(sinal);
           if (!sinal.aborted)
             avisar(
-              'Esta conta não pode concluir a operação. Confira as permissões de acesso às fontes e à exportação do caso.',
+              registrada
+                ? 'A exportação foi registrada, mas o acesso mudou. Impressão cancelada. Confira o histórico antes de tentar novamente.'
+                : 'Esta conta não pode concluir a operação. Confira as permissões de acesso às fontes e à exportação do caso.',
             );
         } catch (recusa) {
           if (sinal.aborted) return;
           if (exigeNovoAcesso(recusa)) {
             fechar();
             acessoPerdido(recusa);
-          } else avisar('Não foi possível reconfirmar o acesso ao caso. Tente novamente.');
+          } else
+            avisar(
+              registrada
+                ? 'A exportação foi registrada. Não foi possível reconfirmar o acesso. Confira o histórico antes de tentar novamente.'
+                : 'Não foi possível reconfirmar o acesso ao caso. Tente novamente.',
+            );
         }
         return;
       }
@@ -361,8 +411,10 @@ function PainelRelatorios({
         descricao="Escolha uma síntese para uso interno da equipe. A prévia consulta apenas as fontes do modelo selecionado."
       >
         <div className="relatorios-escolha">
-          {(['reuniao', 'objetivos'] as const).map((modelo) => {
+          {(['reuniao', 'objetivos', 'PTI', 'PFI'] as const).map((modelo) => {
             if (modelo === 'reuniao' ? !fontes.pendencias : !fontes.objetivos) return null;
+            if ((modelo === 'PTI' || modelo === 'PFI') && !fontes.objetivos?.consultarCatalogo)
+              return null;
             const { icone: Icone, titulo } = modelos[modelo];
             return (
               <Botao
@@ -374,71 +426,85 @@ function PainelRelatorios({
                 aoAtivar={() => void executar(modelo)}
               >
                 <Icone size={18} aria-hidden="true" />
-                {titulo}
+                {modelo === 'PTI'
+                  ? 'PTI · Terapêutico'
+                  : modelo === 'PFI'
+                    ? 'PFI · Funcional'
+                    : titulo}
               </Botao>
             );
           })}
         </div>
+        {!previa && !ocupado && !erro && fontes.objetivos?.consultarCatalogo ? (
+          <p className="m-0 mt-sistema-2 text-meta text-sistema-texto-secundario">
+            PTI e PFI incluem informações de cuidado e intervenções. Confira o caso antes de abrir a
+            prévia interna.
+          </p>
+        ) : null}
         {ocupado ? <output>Conferindo o acesso e os dados do caso…</output> : null}
         {erro ? <p role="alert">{erro}</p> : null}
         {previa ? (
           <>
             {folha}
-            <details className="relatorios-exportar">
-              <summary>Exportar o caso e imprimir a síntese</summary>
-              <div className="relatorios-destino">
-                <p>
-                  A impressão exige uma exportação do caso. O histórico permitirá que pessoas
-                  autorizadas baixem o pacote completo, incluindo os anexos disponíveis. Só esta
-                  síntese vai para a impressora ou o PDF. Nenhum arquivo será enviado.
-                </p>
-                <Campo
-                  id={`${id}-destino`}
-                  rotulo="Destinatário interno"
-                  value={destinatario}
-                  required
-                  autoComplete="off"
-                  maxLength={500}
-                  onChange={(e) => {
-                    autorizarPacote(false);
-                    definirDestino(e.currentTarget.value);
-                  }}
-                />
-                <Campo
-                  id={`${id}-proposito`}
-                  rotulo="Propósito"
-                  value={proposito}
-                  required
-                  autoComplete="off"
-                  maxLength={1900}
-                  onChange={(e) => {
-                    autorizarPacote(false);
-                    definirProposito(e.currentTarget.value);
-                  }}
-                />
-                <p>
-                  O registro fica no histórico mesmo se você cancelar a impressão. A entrega é
-                  registrada separadamente.
-                </p>
-                <label className="flex items-start gap-sistema-2 text-controle">
-                  <input
-                    type="checkbox"
-                    className="mt-1 size-4 shrink-0"
-                    checked={autorizaPacote}
-                    onChange={(e) => autorizarPacote(e.currentTarget.checked)}
+            {previa.secoes.length ? (
+              <details className="relatorios-exportar">
+                <summary>Exportar o caso e imprimir a síntese</summary>
+                <div className="relatorios-destino">
+                  <p>
+                    A impressão exige uma exportação do caso. O histórico permitirá que pessoas
+                    autorizadas baixem o pacote completo, incluindo os anexos disponíveis. Só esta
+                    síntese vai para a impressora ou o PDF. Nenhum arquivo será enviado.
+                  </p>
+                  <Campo
+                    id={`${id}-destino`}
+                    rotulo="Destinatário interno"
+                    value={destinatario}
+                    required
+                    autoComplete="off"
+                    maxLength={500}
+                    onChange={(e) => {
+                      autorizarPacote(false);
+                      definirDestino(e.currentTarget.value);
+                    }}
                   />
-                  Confirmo a exportação do caso completo para o destinatário informado.
-                </label>
-                <Botao
-                  peso="principal"
-                  className="m-0"
-                  disabled={ocupado || !autorizaPacote || !destinatario.trim() || !proposito.trim()}
-                  aoAtivar={() => void executar(previa.modelo, true)}
-                >
-                  Registrar exportação e imprimir síntese
-                </Botao>
-              </div>
-            </details>
+                  <Campo
+                    id={`${id}-proposito`}
+                    rotulo="Propósito"
+                    value={proposito}
+                    required
+                    autoComplete="off"
+                    maxLength={1900}
+                    onChange={(e) => {
+                      autorizarPacote(false);
+                      definirProposito(e.currentTarget.value);
+                    }}
+                  />
+                  <p>
+                    O registro fica no histórico mesmo se você cancelar a impressão. A entrega é
+                    registrada separadamente.
+                  </p>
+                  <label className="flex items-start gap-sistema-2 text-controle">
+                    <input
+                      type="checkbox"
+                      className="mt-1 size-4 shrink-0"
+                      checked={autorizaPacote}
+                      onChange={(e) => autorizarPacote(e.currentTarget.checked)}
+                    />
+                    Confirmo a exportação do caso completo para o destinatário informado.
+                  </label>
+                  <Botao
+                    peso="principal"
+                    className="m-0"
+                    disabled={
+                      ocupado || !autorizaPacote || !destinatario.trim() || !proposito.trim()
+                    }
+                    aoAtivar={() => void executar(previa.modelo, true)}
+                  >
+                    Registrar exportação e imprimir síntese
+                  </Botao>
+                </div>
+              </details>
+            ) : null}
           </>
         ) : null}
       </Dialogo>

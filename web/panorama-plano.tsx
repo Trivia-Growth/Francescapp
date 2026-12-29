@@ -75,11 +75,15 @@ export function PanoramaPlano({
   const pessoas = abertos.map(({ objetivo: o }) => campoInformado(o.responsavel)).filter(Boolean);
   const faltam = abertos.length - pessoas.length;
   const emCurso = abertos.filter(({ objetivo: o }) => o.estado === 'em andamento').length;
-  const campos = catalogo.filter(
+  const ativos = catalogo.filter(
     (campo) =>
       campo.ativo &&
       (campo.nome === 'Qual intervenção foi combinada?' || campo.nome === 'Com que frequência?'),
   );
+  const campos = [...new Set(ativos.map((campo) => campo.nome))].map((nome) => ({
+    nome,
+    ids: ativos.filter((campo) => campo.nome === nome).map((campo) => campo.campo_id),
+  }));
   return (
     <section className="panorama-plano" aria-label="Resumo do plano">
       <div className="panorama-topo">
@@ -175,7 +179,11 @@ function RevisoesPorArea({
   abertos,
   parcial,
   campos,
-}: { abertos: ObjetivoAtual[]; parcial: boolean; campos: readonly CampoExtraCatalogo[] }) {
+}: {
+  abertos: ObjetivoAtual[];
+  parcial: boolean;
+  campos: readonly { nome: string; ids: string[] }[];
+}) {
   const [filtro, filtrar] = useState('');
   const marcos = abertos.map(({ objetivo, objetivo_id }) => ({
     objetivo,
@@ -232,9 +240,12 @@ function RevisoesPorArea({
                   {campoInformado(o.responsavel) || 'Responsável a definir'}
                 </small>
                 {campos.map((campo) => (
-                  <small className="text-meta" key={campo.campo_id}>
+                  <small className="text-meta" key={campo.nome}>
                     {campo.nome === 'Com que frequência?' ? 'Frequência' : 'Intervenção'} ·{' '}
-                    {campoInformado(o.camposExtras?.[campo.campo_id] ?? '') || 'A definir'}
+                    {campo.ids
+                      .map((id) => campoInformado(o.camposExtras?.[id] ?? ''))
+                      .filter(Boolean)
+                      .join(' · ') || 'A definir'}
                   </small>
                 ))}
               </span>

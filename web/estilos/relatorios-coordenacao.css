@@ -137,3 +137,21 @@
   height: 1.15rem;
   accent-color: var(--color-sistema-acao);
 }
+
+.relatorio-interno[data-individual] section {
+  break-inside: avoid;
+}
+
+.relatorio-interno[data-individual] ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: .15rem 1rem;
+  list-style: none;
+  padding: 0;
+}
+
+.relatorio-interno[data-individual] li:first-child {
+  grid-column: 1 / -1;
+  color: var(--color-sistema-acao);
+  font-weight: 600;
+}

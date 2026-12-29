@@ -418,6 +418,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         passos: [
           'Confirme a pessoa no cabeçalho e observe a situação, o responsável, as pendências e a próxima revisão, quando exibidos.',
           'Em Próximos passos, confira o prazo mais próximo e use Ver tarefas para a lista completa. Abra Contatos para consultar os canais registrados na rede.',
+          'Para consultar um plano individualizado, abra Relatórios e escolha PTI · Terapêutico ou PFI · Funcional, quando disponível. Confira a classificação, o responsável, a intervenção, a frequência e a aprovação de cada versão. A prévia interna indica quantos objetivos ainda estão sem classificação.',
           'Para uma reunião, abra Relatórios e escolha Reunião e pendências ou Evolução dos objetivos. Em Evolução dos objetivos, compare as revisões com data passada, de hoje e futuras. Confira o histórico no Plano antes de concluir que uma revisão está pendente. A prévia identifica as fontes e pode ser fechada sem gravar. Para imprimir a síntese é preciso autorizar a exportação do caso completo, com destinatário e propósito. O histórico é preservado mesmo se a impressão for cancelada.',
           'Em História do cuidado, confira o que motivou o acompanhamento, os objetivos e os pontos de atenção disponíveis para o seu acesso. Use Ver em Anamnese, quando aparecer, para consultar o registro completo.',
           'Para combinar um horário, abra Mensagem para WhatsApp, se disponível. Escolha Família ou Profissional e o motivo. Revise a prévia sem incluir nomes ou informações de saúde. Use Copiar mensagem e confira a conversa antes de colar. Ao fechar, as edições são descartadas.',
@@ -741,7 +742,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         caminho: 'Casos › caso › Plano de cuidado.',
         passos: [
           'Confira a etapa do caso e quem responde pelos objetivos. Se houver mais de uma área, filtre as revisões e escolha uma data para ir ao objetivo. Consulte a Anamnese se faltar contexto.',
-          'Vá à montagem do plano e use Continuar quando solicitado. Escolha Adicionar objetivo. Em Área, use Terapêutica (PTI), Funcional (PFI) ou escreva outra área. Os atalhos preenchem o campo dentro do mesmo plano. Descreva o ponto de partida, a mudança esperada, quem acompanha e como medir. Diferencie a data de revisão do prazo da meta.',
+          'Vá à montagem do plano e use Continuar quando solicitado. Escolha Adicionar objetivo. Informe a Área. Quando aparecer “A qual plano pertence?”, escolha PTI ou PFI sem alterar a Área. Na ausência dessa lista, os atalhos preenchem a própria Área. Para classificar uma meta existente, escolha Sem classificação e use Revisar objetivo. Descreva o ponto de partida, a mudança esperada, quem acompanha e como medir. Diferencie a data de revisão do prazo da meta.',
           'Use Revisar objetivo para mudar uma meta. Use Registrar revisão para avaliar o progresso dos objetivos e registrar observações. A confirmação da revisão atualiza o próximo prazo. Confira o histórico de avaliações.',
         ],
         configurar: [

@@ -70,7 +70,7 @@ export type FontesVisaoCaso = {
     consultar(pacienteId: string, sinal: AbortSignal): Promise<readonly ElementoContexto[]>;
   };
   relatos?: (pacienteId: string, sinal: AbortSignal) => Promise<RelatosEquipe>;
-  objetivos?: Pick<ServicoPlanoCuidado, 'consultarObjetivos'>;
+  objetivos?: Pick<ServicoPlanoCuidado, 'consultarObjetivos' | 'consultarCatalogo'>;
   linhaTempo?: Pick<ServicoLinhaTempo, 'consultar'>;
   documentos?: Pick<ServicoDocumentos, 'consultar'>;
   rede?: {

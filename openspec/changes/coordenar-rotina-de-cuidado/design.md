@@ -34,3 +34,7 @@ A matriz salva mantém os níveis do registro original. Uma atividade ausente pe
 O responsável pelo produto reiterou o acesso amplo da Administração. O controle de acesso da equipe e da família continua nas operações existentes. A equipe pode classificar cada meta pelo campo de lista opcional “A qual plano pertence?” sem substituir a área. A leitura também reconhece os dois atalhos exatos existentes. As separações de PTI e PFI utilizam as versões vigentes das metas. Não há uma aprovação coletiva inferida. A síntese de plano é interna, separada da entrega familiar, e identifica a abrangência. Uma prévia não pode imprimir uma classificação antiga depois de mudança de acesso ou de fonte. Somente valores pertinentes ao modelo são projetados, sem nomes de arquivos ou identificadores de acesso. Não registrar conteúdo de prontuário em evidência de repositório.
 
 O teste do anexo usa um documento fictício sem informação de paciente, com acesso exclusivo da equipe. Comparar os bytes em uma nova sessão e conferir a recusa do serviço à família. Para a emissão do prontuário, preservar finalidade e destinatário internos e verificar o recibo sem expor o PDF em artefatos públicos.
+
+### Avaliação funcional por atividade
+
+Usar as respostas opcionais da seção existente, com procedência e histórico. Oferecer o vocabulário do item 7, manter níveis anteriores sem equiparação e nunca interpretar a matriz como escala. A avaliação autoral e o objetivo do plano são registros distintos. Não inferir vínculos ou sincronizar campos.

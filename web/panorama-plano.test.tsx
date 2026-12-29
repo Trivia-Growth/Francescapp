@@ -115,6 +115,7 @@ it('destaca os combinados do plano individual só para campos ativos no catálog
       itens={[item]}
       visao="PFI"
       catalogo={[
+        { ...campo, campo_id: 'sem-valor', nome: 'Qual intervenção foi combinada?' },
         { ...campo, campo_id: 'acao', nome: 'Qual intervenção foi combinada?' },
         { ...campo, campo_id: 'ritmo', nome: 'Com que frequência?' },
         { ...campo, campo_id: 'antigo', nome: 'Com que frequência?', ativo: false },
@@ -124,6 +125,7 @@ it('destaca os combinados do plano individual só para campos ativos no catálog
   await tela.findByText('Etapa indisponível');
   expect(tela.getByRole('heading', { name: 'Plano funcional individualizado (PFI)' })).toBeTruthy();
   expect(tela.getByText('Intervenção · Orientar a sequência')).toBeTruthy();
+  expect(tela.queryByText('Intervenção · A definir')).toBeNull();
   expect(tela.getByText('Frequência · A definir')).toBeTruthy();
   expect(tela.queryByText(/Valor anterior/)).toBeNull();
 });

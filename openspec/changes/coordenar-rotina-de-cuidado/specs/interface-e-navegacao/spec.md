@@ -165,3 +165,12 @@ O sistema SHALL separar o Plano Terapêutico Individualizado do Plano Funcional 
 - **WHEN** a coordenação solicita a síntese de PTI ou PFI na Visão do caso
 - **THEN** a prévia com a marca distingue escopo, versão das metas e existência de aprovação individual, informa lacunas e inclui somente dados pertinentes ao plano escolhido
 - **AND** se a fonte mudar antes da impressão a síntese anterior não é impressa e não há publicação familiar
+
+### Requirement: Detalhe funcional por atividade
+
+A entrevista SHALL aceitar os quatro níveis descritos no item 7 e gravar detalhes opcionais por domínio com origem e data.
+
+#### Scenario: Reavaliação sem converter a escala anterior
+- **WHEN** a equipe edita uma avaliação existente
+- **THEN** níveis anteriores permanecem íntegros e cada atividade aceita descrição observável, contexto, responsável, meta, prazo e data de reavaliação
+- **AND** a leitura distingue ausência de resposta de não avaliado, preservando a versão anterior sem inferir um indicador clínico

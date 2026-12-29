@@ -2,6 +2,9 @@ import { PanoramaPlano, campoInformado, indicadorDoPlano } from './panorama-plan
 import {
   areasPorPlano,
   campoDePlano,
+  nomePlano,
+  planoAmbiguo,
+  planoDaArea,
   planoIndividual,
   PlanosIndividuais,
   type VisaoPlano,
@@ -669,9 +672,13 @@ function FormularioObjetivo({
     [atual, catalogo],
   );
   const valoresAnteriores = atual?.objetivo.camposExtras ?? {};
-  const campoPlano = campoDePlano(catalogo);
+  const ambiguo = planoAmbiguo(valoresAnteriores, catalogo);
+  const campoPlano = ambiguo ? undefined : campoDePlano(catalogo);
+  const legado = planoDaArea(atual?.objetivo.area ?? sugestao?.area ?? '');
   const selecaoPlano = ativos.find(({ campo }) => campo === campoPlano);
-  const demaisCampos = ativos.filter((item) => item !== selecaoPlano);
+  const preservados = ambiguo ? ativos.filter(({ campo }) => campo.nome === nomePlano) : [];
+  const editaveis = ativos.filter((item) => !preservados.includes(item));
+  const demaisCampos = editaveis.filter((item) => item !== selecaoPlano);
 
   const [fase, definirFase] = useState<FaseFormulario>('editando');
   const [aviso, definirAviso] = useState('');
@@ -696,7 +703,26 @@ function FormularioObjetivo({
 
   function enviar(formulario: HTMLFormElement) {
     if (fase !== 'editando') return;
-    const camposExtras = reconstruirCamposExtras(formulario, valoresAnteriores, ativos);
+    const camposExtras = reconstruirCamposExtras(formulario, valoresAnteriores, editaveis);
+    if (!ambiguo && planoAmbiguo(camposExtras, catalogo)) {
+      definirAviso(
+        'Regularize os campos de plano duplicados ou incompatíveis no catálogo antes de salvar.',
+      );
+      return;
+    }
+    const area = valorDe(formulario, 'area').trim();
+    const planoDaAreaAtual = planoDaArea(area);
+    if (
+      campoPlano &&
+      valoresAnteriores[campoPlano.campo_id] &&
+      !camposExtras[campoPlano.campo_id] &&
+      planoDaAreaAtual
+    ) {
+      definirAviso(
+        `Para usar o plano da área, escolha ${planoDaAreaAtual} explicitamente. Para retirar a classificação, escreva uma área livre e deixe o plano em branco.`,
+      );
+      return;
+    }
     if (bloqueios.length || !validarCamposExtras(camposExtras, catalogo).ok) {
       definirAviso(
         'Confira os campos adicionais. Valores desativados precisam ser regularizados no catálogo antes da revisão.',
@@ -864,38 +890,64 @@ function FormularioObjetivo({
             dica={
               campoPlano
                 ? 'Informe a área de atuação. Os atalhos abaixo escolhem o plano e preservam a área.'
-                : 'Digite uma área ou use um atalho para preencher este campo.'
+                : 'Para usar um atalho, deixe a área vazia. Uma área preenchida será preservada.'
             }
             ref={campoArea}
           />
           {selecaoPlano ? <ListaAdicional {...selecaoPlano} onDirty={onDirty} /> : null}
+          {ambiguo ? (
+            <p className="m-0 text-meta">
+              Há campos de plano duplicados ou incompatíveis. Regularize o catálogo para classificar
+              o objetivo.
+              {preservados
+                .filter((item) => item.valorInicial)
+                .map(({ campo, valorInicial }) => (
+                  <span className="block" key={campo.campo_id}>
+                    Valor preservado · {valorInicial}
+                  </span>
+                ))}
+            </p>
+          ) : null}
+          {legado && campoPlano ? (
+            <p className="m-0 text-meta">
+              A área original indica {legado}. A escolha do campo de plano tem prioridade.
+            </p>
+          ) : null}
           <div className="flex flex-wrap gap-sistema-2">
-            {Object.entries(areasPorPlano).map(([sigla, area]) => (
-              <Botao
-                key={area}
-                peso="secundario"
-                tamanho="linha"
-                aoAtivar={() => {
-                  const campo = campoArea.current;
-                  if (!campo) return;
-                  if (campoPlano) {
-                    const selecao = campo.form?.elements.namedItem(`extra-${campoPlano.campo_id}`);
-                    if (selecao instanceof HTMLSelectElement && selecao.value !== sigla) {
-                      definirValorNativo(selecao, sigla);
+            {!ambiguo &&
+              Object.entries(areasPorPlano).map(([sigla, area]) => (
+                <Botao
+                  key={area}
+                  peso="secundario"
+                  tamanho="linha"
+                  aoAtivar={() => {
+                    const campo = campoArea.current;
+                    if (!campo) return;
+                    if (campoPlano) {
+                      const selecao = campo.form?.elements.namedItem(
+                        `extra-${campoPlano.campo_id}`,
+                      );
+                      if (selecao instanceof HTMLSelectElement && selecao.value !== sigla) {
+                        definirValorNativo(selecao, sigla);
+                        onDirty();
+                      }
+                      return;
+                    }
+                    if (campo.value.trim() && campo.value !== area) {
+                      definirAviso(
+                        'A área foi preservada. Para usar o atalho, apague a área atual.',
+                      );
+                    } else if (campo.value !== area) {
+                      definirAviso('');
+                      campo.value = area;
                       onDirty();
                     }
-                    return;
-                  }
-                  if (campo.value !== area) {
-                    campo.value = area;
-                    onDirty();
-                  }
-                  campo.focus();
-                }}
-              >
-                {area}
-              </Botao>
-            ))}
+                    campo.focus();
+                  }}
+                >
+                  {area}
+                </Botao>
+              ))}
           </div>
         </div>
         <CampoObjetivo

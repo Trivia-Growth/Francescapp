@@ -151,3 +151,7 @@ O verificador identificou que o componente compartilhado de leitura da entrevist
 ## Etapa 31 · 29/12
 
 Seleção explícita no catálogo preserva a área e mantém objetivos sem classificação visíveis. Vitest 28/28 nos dois arquivos. Dois objetivos internos fictícios foram revistos como exemplos PTI e PFI, versão 3, sem criar aprovações. Próximo passo é conferir os relatórios separados e a navegação.
+
+## Etapa 32 · 29/12
+
+Previas de PTI e PFI reconsultam catálogo, versões, vínculo e cobertura. Impressão exige consentimento explícito de exportação e não prossegue em recusa. Duas revisões identificaram campos homônimos, troca de área, renomeação e perda de acesso após registro. Corrigidos e cobertos por testes. Focais 69/69 em seis suítes, mais 39/39 em plano e relatórios após ajustes. Próximo passo é validar o lote no navegador e concluir a avaliação funcional.

@@ -4,6 +4,7 @@ import { createElement } from 'react';
 import { expect, it, vi } from 'vitest';
 import { aguardarConfirmacao, responderConfirmacoes } from './confirmacao-prova.js';
 import { FalhaApi } from './api.js';
+import { campoDePlano, planoIndividual } from './planos-individuais.js';
 import { TelaPlanoCuidado, type ServicoPlanoCuidado } from './plano-cuidado.js';
 
 function montar(
@@ -738,7 +739,11 @@ it('ESP-06: mostra e preserva extras ao revisar campos fixos', async () => {
   const atalho = (nome: string) =>
     [...raiz.querySelectorAll('button')].find((item) => item.textContent === nome);
   atalho('Funcional (PFI)')?.click();
+  expect(area.value).toBe(comExtras.area);
+  area.value = '';
+  atalho('Funcional (PFI)')?.click();
   expect(area.value).toBe('Funcional (PFI)');
+  area.value = '';
   atalho('Terapêutica (PTI)')?.click();
   expect(area.value).toBe('Terapêutica (PTI)');
   expect(revisarObjetivo).not.toHaveBeenCalled();
@@ -1006,4 +1011,60 @@ it('separa planos pela escolha explícita ou atalho anterior e preserva a área 
       visibilidade: 'interna',
     }),
   );
+});
+
+it('impede que apagar a escolha explícita transfira a meta para a outra área legada', async () => {
+  const raiz = document.createElement('div');
+  const revisarObjetivo = vi.fn().mockResolvedValue(undefined);
+  const item = {
+    ...atual,
+    objetivo: { ...objetivo, area: 'Funcional (PFI)', camposExtras: { [campoExtraId]: 'PTI' } },
+  };
+  montarPlanoCuidado(
+    raiz,
+    'paciente',
+    {
+      consultarCatalogo: vi.fn().mockResolvedValue([classificacao]),
+      consultarHistorico: vi.fn(),
+      consultarObjetivos: vi.fn().mockResolvedValue({ itens: [item], proximo_cursor: null }),
+      criarObjetivo: vi.fn(),
+      revisarObjetivo,
+    },
+    vi.fn(),
+  );
+  const revisar = () =>
+    [...raiz.querySelectorAll('button')].find((b) => b.textContent === 'Revisar objetivo');
+  await vi.waitFor(() => expect(revisar()).toBeTruthy());
+  revisar()?.click();
+  const form = raiz.querySelector('form');
+  const motivo = raiz.querySelector('textarea[name="motivo"]');
+  const plano = raiz.querySelector(`select[name="extra-${campoExtraId}"]`);
+  if (!form || !(motivo instanceof HTMLTextAreaElement) || !(plano instanceof HTMLSelectElement))
+    throw new Error('Revisão ausente');
+  motivo.value = 'Revisão fictícia';
+  plano.value = '';
+  form.requestSubmit();
+  await vi.waitFor(() => expect(form.textContent).toContain('escolha PFI explicitamente'));
+  expect(revisarObjetivo).not.toHaveBeenCalled();
+  plano.value = 'PFI';
+  form.requestSubmit();
+  await vi.waitFor(() => expect(revisarObjetivo).toHaveBeenCalledOnce());
+});
+
+it('não usa a ordem do catálogo nem a área para decidir um plano ambíguo', () => {
+  const outra = { ...classificacao, campo_id: 'outro' };
+  const meta = { area: 'Funcional (PFI)', camposExtras: { [campoExtraId]: 'PTI' } };
+  for (const catalogo of [
+    [classificacao, outra],
+    [outra, classificacao],
+    [{ ...classificacao, ativo: false }],
+    [{ ...classificacao, nome: 'Outro nome' }],
+    [{ ...classificacao, tipo: 'texto' as const, nome: 'Outro nome', opcoes: null }],
+    [{ ...classificacao, opcoes: ['PFI'] }],
+  ]) {
+    expect(campoDePlano(catalogo)).toBeUndefined();
+    expect(planoIndividual(meta, catalogo)).toBe('');
+  }
+  expect(planoIndividual({ area: meta.area }, [classificacao])).toBe('PFI');
+  expect(planoIndividual(meta, [classificacao])).toBe('PTI');
 });
