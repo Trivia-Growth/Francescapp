@@ -1,4 +1,4 @@
-# 249 padrões, 517 pares método+padrão, 169 chegam ao Auth
+# 250 padrões, 519 pares método+padrão, 171 chegam ao Auth
 ## GET /api/modelos-plano
 valido: 503 servico_indisponivel corpo={erro,request_id}
 cookies=[]
@@ -1916,373 +1916,373 @@ origem_outra: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
 ## GET /api/auth/interno/confirmacao/solicitar
-valido: 422 entrada_invalida corpo={erro,request_id}
+valido: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-anonimo: 422 entrada_invalida corpo={erro,request_id}
+anonimo: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-sem_x_sessao: 422 entrada_invalida corpo={erro,request_id}
+sem_x_sessao: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-token_recusado: 422 entrada_invalida corpo={erro,request_id}
+token_recusado: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-auth_fora: 422 entrada_invalida corpo={erro,request_id}
+auth_fora: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-sessao_fora: 422 entrada_invalida corpo={erro,request_id}
+sessao_fora: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-outra_sessao: 422 entrada_invalida corpo={erro,request_id}
+outra_sessao: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-outro_usuario: 422 entrada_invalida corpo={erro,request_id}
+outro_usuario: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-inativo: 422 entrada_invalida corpo={erro,request_id}
+inativo: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-familia: 422 entrada_invalida corpo={erro,request_id}
+familia: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-renovado: 422 entrada_invalida corpo={erro,request_id}
+renovado: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-origem_outra: 422 entrada_invalida corpo={erro,request_id}
+origem_outra: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
 ## POST /api/auth/interno/confirmacao/solicitar
-valido: 422 entrada_invalida corpo={erro,request_id}
+valido: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-anonimo: 422 entrada_invalida corpo={erro,request_id}
+anonimo: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-sem_x_sessao: 422 entrada_invalida corpo={erro,request_id}
+sem_x_sessao: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-token_recusado: 422 entrada_invalida corpo={erro,request_id}
+token_recusado: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-auth_fora: 422 entrada_invalida corpo={erro,request_id}
+auth_fora: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-sessao_fora: 422 entrada_invalida corpo={erro,request_id}
+sessao_fora: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-outra_sessao: 422 entrada_invalida corpo={erro,request_id}
+outra_sessao: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-outro_usuario: 422 entrada_invalida corpo={erro,request_id}
+outro_usuario: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-inativo: 422 entrada_invalida corpo={erro,request_id}
+inativo: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-familia: 422 entrada_invalida corpo={erro,request_id}
+familia: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-renovado: 422 entrada_invalida corpo={erro,request_id}
+renovado: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-origem_outra: 422 entrada_invalida corpo={erro,request_id}
+origem_outra: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
 ## PUT /api/auth/interno/confirmacao/solicitar
-valido: 422 entrada_invalida corpo={erro,request_id}
+valido: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-anonimo: 422 entrada_invalida corpo={erro,request_id}
+anonimo: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-sem_x_sessao: 422 entrada_invalida corpo={erro,request_id}
+sem_x_sessao: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-token_recusado: 422 entrada_invalida corpo={erro,request_id}
+token_recusado: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-auth_fora: 422 entrada_invalida corpo={erro,request_id}
+auth_fora: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-sessao_fora: 422 entrada_invalida corpo={erro,request_id}
+sessao_fora: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-outra_sessao: 422 entrada_invalida corpo={erro,request_id}
+outra_sessao: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-outro_usuario: 422 entrada_invalida corpo={erro,request_id}
+outro_usuario: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-inativo: 422 entrada_invalida corpo={erro,request_id}
+inativo: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-familia: 422 entrada_invalida corpo={erro,request_id}
+familia: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-renovado: 422 entrada_invalida corpo={erro,request_id}
+renovado: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-origem_outra: 422 entrada_invalida corpo={erro,request_id}
+origem_outra: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
 ## PATCH /api/auth/interno/confirmacao/solicitar
-valido: 422 entrada_invalida corpo={erro,request_id}
+valido: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-anonimo: 422 entrada_invalida corpo={erro,request_id}
+anonimo: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-sem_x_sessao: 422 entrada_invalida corpo={erro,request_id}
+sem_x_sessao: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-token_recusado: 422 entrada_invalida corpo={erro,request_id}
+token_recusado: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-auth_fora: 422 entrada_invalida corpo={erro,request_id}
+auth_fora: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-sessao_fora: 422 entrada_invalida corpo={erro,request_id}
+sessao_fora: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-outra_sessao: 422 entrada_invalida corpo={erro,request_id}
+outra_sessao: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-outro_usuario: 422 entrada_invalida corpo={erro,request_id}
+outro_usuario: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-inativo: 422 entrada_invalida corpo={erro,request_id}
+inativo: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-familia: 422 entrada_invalida corpo={erro,request_id}
+familia: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-renovado: 422 entrada_invalida corpo={erro,request_id}
+renovado: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-origem_outra: 422 entrada_invalida corpo={erro,request_id}
+origem_outra: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
 ## DELETE /api/auth/interno/confirmacao/solicitar
-valido: 422 entrada_invalida corpo={erro,request_id}
+valido: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-anonimo: 422 entrada_invalida corpo={erro,request_id}
+anonimo: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-sem_x_sessao: 422 entrada_invalida corpo={erro,request_id}
+sem_x_sessao: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-token_recusado: 422 entrada_invalida corpo={erro,request_id}
+token_recusado: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-auth_fora: 422 entrada_invalida corpo={erro,request_id}
+auth_fora: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-sessao_fora: 422 entrada_invalida corpo={erro,request_id}
+sessao_fora: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-outra_sessao: 422 entrada_invalida corpo={erro,request_id}
+outra_sessao: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-outro_usuario: 422 entrada_invalida corpo={erro,request_id}
+outro_usuario: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-inativo: 422 entrada_invalida corpo={erro,request_id}
+inativo: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-familia: 422 entrada_invalida corpo={erro,request_id}
+familia: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-renovado: 422 entrada_invalida corpo={erro,request_id}
+renovado: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-origem_outra: 422 entrada_invalida corpo={erro,request_id}
+origem_outra: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
 ## GET /api/auth/interno/confirmacao/verificar
-valido: 422 entrada_invalida corpo={erro,request_id}
+valido: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-anonimo: 422 entrada_invalida corpo={erro,request_id}
+anonimo: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-sem_x_sessao: 422 entrada_invalida corpo={erro,request_id}
+sem_x_sessao: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-token_recusado: 422 entrada_invalida corpo={erro,request_id}
+token_recusado: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-auth_fora: 422 entrada_invalida corpo={erro,request_id}
+auth_fora: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-sessao_fora: 422 entrada_invalida corpo={erro,request_id}
+sessao_fora: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-outra_sessao: 422 entrada_invalida corpo={erro,request_id}
+outra_sessao: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-outro_usuario: 422 entrada_invalida corpo={erro,request_id}
+outro_usuario: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-inativo: 422 entrada_invalida corpo={erro,request_id}
+inativo: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-familia: 422 entrada_invalida corpo={erro,request_id}
+familia: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-renovado: 422 entrada_invalida corpo={erro,request_id}
+renovado: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-origem_outra: 422 entrada_invalida corpo={erro,request_id}
+origem_outra: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
 ## POST /api/auth/interno/confirmacao/verificar
-valido: 422 entrada_invalida corpo={erro,request_id}
+valido: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-anonimo: 422 entrada_invalida corpo={erro,request_id}
+anonimo: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-sem_x_sessao: 422 entrada_invalida corpo={erro,request_id}
+sem_x_sessao: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-token_recusado: 422 entrada_invalida corpo={erro,request_id}
+token_recusado: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-auth_fora: 422 entrada_invalida corpo={erro,request_id}
+auth_fora: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-sessao_fora: 422 entrada_invalida corpo={erro,request_id}
+sessao_fora: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-outra_sessao: 422 entrada_invalida corpo={erro,request_id}
+outra_sessao: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-outro_usuario: 422 entrada_invalida corpo={erro,request_id}
+outro_usuario: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-inativo: 422 entrada_invalida corpo={erro,request_id}
+inativo: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-familia: 422 entrada_invalida corpo={erro,request_id}
+familia: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-renovado: 422 entrada_invalida corpo={erro,request_id}
+renovado: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-origem_outra: 422 entrada_invalida corpo={erro,request_id}
+origem_outra: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
 ## PUT /api/auth/interno/confirmacao/verificar
-valido: 422 entrada_invalida corpo={erro,request_id}
+valido: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-anonimo: 422 entrada_invalida corpo={erro,request_id}
+anonimo: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-sem_x_sessao: 422 entrada_invalida corpo={erro,request_id}
+sem_x_sessao: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-token_recusado: 422 entrada_invalida corpo={erro,request_id}
+token_recusado: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-auth_fora: 422 entrada_invalida corpo={erro,request_id}
+auth_fora: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-sessao_fora: 422 entrada_invalida corpo={erro,request_id}
+sessao_fora: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-outra_sessao: 422 entrada_invalida corpo={erro,request_id}
+outra_sessao: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-outro_usuario: 422 entrada_invalida corpo={erro,request_id}
+outro_usuario: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-inativo: 422 entrada_invalida corpo={erro,request_id}
+inativo: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-familia: 422 entrada_invalida corpo={erro,request_id}
+familia: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-renovado: 422 entrada_invalida corpo={erro,request_id}
+renovado: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-origem_outra: 422 entrada_invalida corpo={erro,request_id}
+origem_outra: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
 ## PATCH /api/auth/interno/confirmacao/verificar
-valido: 422 entrada_invalida corpo={erro,request_id}
+valido: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-anonimo: 422 entrada_invalida corpo={erro,request_id}
+anonimo: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-sem_x_sessao: 422 entrada_invalida corpo={erro,request_id}
+sem_x_sessao: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-token_recusado: 422 entrada_invalida corpo={erro,request_id}
+token_recusado: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-auth_fora: 422 entrada_invalida corpo={erro,request_id}
+auth_fora: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-sessao_fora: 422 entrada_invalida corpo={erro,request_id}
+sessao_fora: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-outra_sessao: 422 entrada_invalida corpo={erro,request_id}
+outra_sessao: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-outro_usuario: 422 entrada_invalida corpo={erro,request_id}
+outro_usuario: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-inativo: 422 entrada_invalida corpo={erro,request_id}
+inativo: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-familia: 422 entrada_invalida corpo={erro,request_id}
+familia: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-renovado: 422 entrada_invalida corpo={erro,request_id}
+renovado: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-origem_outra: 422 entrada_invalida corpo={erro,request_id}
+origem_outra: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
 ## DELETE /api/auth/interno/confirmacao/verificar
-valido: 422 entrada_invalida corpo={erro,request_id}
+valido: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-anonimo: 422 entrada_invalida corpo={erro,request_id}
+anonimo: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-sem_x_sessao: 422 entrada_invalida corpo={erro,request_id}
+sem_x_sessao: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-token_recusado: 422 entrada_invalida corpo={erro,request_id}
+token_recusado: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-auth_fora: 422 entrada_invalida corpo={erro,request_id}
+auth_fora: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-sessao_fora: 422 entrada_invalida corpo={erro,request_id}
+sessao_fora: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-outra_sessao: 422 entrada_invalida corpo={erro,request_id}
+outra_sessao: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-outro_usuario: 422 entrada_invalida corpo={erro,request_id}
+outro_usuario: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-inativo: 422 entrada_invalida corpo={erro,request_id}
+inativo: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-familia: 422 entrada_invalida corpo={erro,request_id}
+familia: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-renovado: 422 entrada_invalida corpo={erro,request_id}
+renovado: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
-origem_outra: 422 entrada_invalida corpo={erro,request_id}
+origem_outra: 410 - corpo={string}
 cookies=[]
 etapas=[borda;desc="1"]
 ## GET /api/auth/familiar
@@ -21509,6 +21509,99 @@ etapas=[borda;desc="1"]
 renovado: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]
+origem_outra: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+## GET /api/perfil/anotacoes-ajustes
+valido: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc anotacoes_apresentacao api {p_comando,p_operacao,p_request_id,p_sessao_id} [USUARIO,SESSAO]
+anonimo: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+sem_x_sessao: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+token_recusado: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1"]
+  > auth GET /user
+auth_fora: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1"]
+  > auth GET /user
+sessao_fora: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc anotacoes_apresentacao api {p_comando,p_operacao,p_request_id,p_sessao_id} [USUARIO,SESSAO]
+outra_sessao: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc anotacoes_apresentacao api {p_comando,p_operacao,p_request_id,p_sessao_id} [USUARIO,SESSAO]
+outro_usuario: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc anotacoes_apresentacao api {p_comando,p_operacao,p_request_id,p_sessao_id} [USUARIO,SESSAO]
+inativo: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc anotacoes_apresentacao api {p_comando,p_operacao,p_request_id,p_sessao_id} [USUARIO,SESSAO]
+familia: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc anotacoes_apresentacao api {p_comando,p_operacao,p_request_id,p_sessao_id} [USUARIO,SESSAO]
+renovado: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="2"]
+  > auth POST /token refresh_token
+  > auth GET /user
+origem_outra: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",cofre;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc anotacoes_apresentacao api {p_comando,p_operacao,p_request_id,p_sessao_id} [USUARIO,SESSAO]
+## POST /api/perfil/anotacoes-ajustes
+valido: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+anonimo: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+sem_x_sessao: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+token_recusado: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+auth_fora: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+sessao_fora: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+outra_sessao: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+outro_usuario: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+inativo: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+familia: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+renovado: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+  > auth POST /token refresh_token
 origem_outra: 422 entrada_invalida corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]

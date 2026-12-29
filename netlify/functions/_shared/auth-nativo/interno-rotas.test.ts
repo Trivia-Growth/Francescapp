@@ -111,26 +111,19 @@ it('SDK real usa password/admissão interna e cookie de fluxo distinto; familiar
     ),
   ).toBe(true);
 });
-it('OTP numérico com SDK real não usa PKCE/cookies e nunca admite sessão de aplicação', async () => {
+it('Rotas de confirmação aposentadas recusam OTP sem chamar o provedor ou emitir cookies', async () => {
   const rede = fornecedor();
   const solicitacao = await auth(
     pedido('/api/auth/interno/confirmacao/solicitar', { email: usuario.email }),
   );
-  expect(solicitacao.status).toBe(200);
+  expect(solicitacao.status).toBe(410);
   expect(solicitacao.headers.getSetCookie()).toEqual([]);
   const verificacao = await auth(
     pedido('/api/auth/interno/confirmacao/verificar', { email: usuario.email, codigo: '123456' }),
   );
   expect(verificacao.headers.getSetCookie()).toEqual([]);
-  expect((await verificacao.json()).dados).toEqual({ recebido: true });
-  expect(rede.mock.calls.some(([url]) => String(url).includes('admitir_sessao'))).toBe(false);
-  expect(
-    rede.mock.calls.some(([url]) => String(url).includes('confirmar_email_acesso_interno_nativo')),
-  ).toBe(true);
-  // Orca 27: sessões Auth emitidas por senha antes do código caem na confirmação.
-  expect(
-    rede.mock.calls.some(([url]) => String(url).includes('/auth/v1/logout?scope=others')),
-  ).toBe(true);
+  expect(verificacao.status).toBe(410);
+  expect(rede).not.toHaveBeenCalled();
 });
 it('flag interna desabilitada não pode ser contornada pela entrada técnica legada', async () => {
   const rede = fornecedor();
@@ -181,7 +174,7 @@ it.each(['interno', 'google_workspace'] as const)(
     ).toBe(false);
   },
 );
-it('R-01: serviço web real atravessa entrypoint/parser OTP sem x-fluxo ou cookies', async () => {
+it('R-01: cliente antigo falha em segurança ao solicitar ou verificar OTP sem x-fluxo ou cookies', async () => {
   const transporteAuth = fornecedor();
   const respostas: Response[] = [];
   vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -201,12 +194,17 @@ it('R-01: serviço web real atravessa entrypoint/parser OTP sem x-fluxo ou cooki
     return transporteAuth(input, init);
   });
   const servico = criarServicoConfirmacaoInterna();
-  await expect(servico.solicitar(usuario.email)).resolves.toBeUndefined();
-  await expect(servico.verificar(usuario.email, '123456')).resolves.toBeUndefined();
+  await expect(servico.solicitar(usuario.email)).rejects.toMatchObject({
+    codigo: 'servico_indisponivel',
+  });
+  await expect(servico.verificar(usuario.email, '123456')).rejects.toMatchObject({
+    codigo: 'servico_indisponivel',
+  });
+  expect(transporteAuth).not.toHaveBeenCalled();
   expect(respostas).toHaveLength(2);
   expect(
     respostas.every(
-      (resposta) => resposta.status === 200 && resposta.headers.getSetCookie().length === 0,
+      (resposta) => resposta.status === 410 && resposta.headers.getSetCookie().length === 0,
     ),
   ).toBe(true);
 });
