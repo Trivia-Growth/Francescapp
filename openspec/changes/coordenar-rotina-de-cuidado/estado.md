@@ -203,3 +203,7 @@ Contas e permissões centraliza cadastros, equipe, delegação de acesso finance
 ## Etapa 44 · 29/12
 
 O modelo Família → Resumo da semana identifica a atividade, o avanço, o próximo passo e orienta consultar o Portal. A cópia exige substituir as marcações. O modelo não consulta prontuários e não envia mensagens. Testada a prévia nas duas larguras e o bloqueio de cópia em teste local. Guia atualizado com a montagem, a atribuição, a distinção entre prévia e Portal e as quatro áreas de permissões. Lote pronto para conferência de produção com o PR em rascunho.
+
+## Etapa 45 · 29/12
+
+A conta de demonstração entrou por convite e não aparecia na busca limitada a cadastros gerenciados. O vínculo usa o endereço atual confirmado, prova de origem e autorização do caso. Dar acesso permite informar uma conta Família existente sem novo cadastro. Revisão de padrões e especificação contra bee2bd2b resultou em ponte booleana privada, verificação de conflitos, opção administrativa e guia. Passaram 40 testes web e servidor, build web, OpenSpec estrito e pnpm run verificar:banco scripts/testar-vinculo-familia-local.sh, incluindo a base de referência de produção. A prova de aceite criou vínculo em outro caso fictício e recusou duplicidade, CM alheio, conta bloqueada, endereço antigo, ambíguo, não confirmado e conflitos com equipe. Ensaio remoto autorizado da migração 20261229114500 revertido com ausência confirmada. A aplicação e a validação final ficam no PR.

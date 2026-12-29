@@ -286,7 +286,7 @@ const FRASE_INCERTA =
 
 function fraseDaRecusaDeConta(erro: FalhaApi): string {
   return erro.codigo === 'conflito'
-    ? 'Já existe uma conta ou convite com este e-mail. Volte ao passo 1 com o mesmo e-mail: o assistente reconhece a conta.'
+    ? 'Já existe uma conta ou convite com este e-mail. Se a família já usa o portal, abra Acesso da família no caso e escolha Vincular uma conta existente.'
     : 'O cadastro foi recusado. Confira os dados; a senha precisa de pelo menos 12 caracteres.';
 }
 
@@ -296,7 +296,7 @@ function fraseDaRecusaDeVinculo(erro: FalhaApi, familia: boolean): string {
       return 'Esta pessoa já tem acesso a este caso.';
     case 'nao_encontrado':
       return familia
-        ? 'Não há uma conta da família ativa com este e-mail. Ela precisa ter confirmado o código.'
+        ? 'Não há uma conta da família ativa com este e-mail. Confira o endereço e se a pessoa já aceitou o convite ou confirmou o cadastro.'
         : 'O caso ou a pessoa não foi encontrado.';
     case 'limite_excedido':
       return 'Este caso já tem o máximo de contas da família. Encerre uma antes.';

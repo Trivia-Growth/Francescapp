@@ -44,3 +44,4 @@
 - [x] 42. Fazer a montagem abrir o editor de objetivos, ligar o trabalho às tarefas com responsável, situação e anotações e apresentar à família o relatório do que foi compartilhado.
 - [x] 43. Unificar a navegação de pessoas, equipe e delegações e reduzir esperas visíveis preservando a verificação de acesso.
 - [x] 44. Oferecer resumo semanal revisável para WhatsApp com orientação ao Portal e validar as jornadas juntas.
+- [x] 45. Reconhecer pelo e-mail confirmado a conta Família ativa que já aceitou convite, preservar as regras de vínculo e validar o caminho do caso e da central de acessos.

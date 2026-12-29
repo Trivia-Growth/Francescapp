@@ -60,3 +60,7 @@ Uma entrevista longa começa com a primeira seção e mantém os demais títulos
 ## 29/12 · Da meta ao trabalho da equipe
 
 A montagem conduz ao formulário após a verificação de escrita. A criação de tarefa iniciada numa meta reaproveita o fluxo de tarefas do caso. A descrição sugerida preserva o contexto sem inventar uma relação de banco inexistente. A atribuição de conta é uma segunda operação e admite recuperação sem recriar a tarefa. O relatório da família usa apenas objetivos de visibilidade pública na consulta autorizada, sem anotações de tarefas. Uma prévia de trabalho da equipe não dá acesso à família. O WhatsApp recebe texto editado manualmente, sem dados extraídos do prontuário e sem envio automático. A central de pessoas reúne destinos sem conceder privilégios adicionais. Na transição, dados protegidos ficam indisponíveis até a confirmação e falhas continuam explícitas.
+
+## 29/12 · Uma conta da família, dois caminhos de entrada
+
+O aceite prova a origem da conta pelo identificador do usuário. O endereço que vale é o confirmado hoje no Auth. A impressão do convite usa outra chave e não serve para consultar o endereço de entrada. O resolvedor privado usa a função de comparação do cadastro gerenciado, depois da autorização do caso. Um convite jamais concede acesso automático a outro caso. Permanecem o motivo, a auditoria, a repetição segura e a recusa de duplicidade. Não se copiam contatos, senhas ou registros de acesso.

@@ -385,6 +385,7 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
   const [origem, definirOrigem] = useState(
     props.modo === 'administracao' ? props.pessoaInicial : undefined,
   );
+  const [familiaDoPortal, definirFamiliaDoPortal] = useState(false);
   const [nome, definirNome] = useState(origem?.nome ?? '');
   const [email, definirEmail] = useState(origem?.email ?? '');
   const [existente, definirExistente] = useState<ContaExistente | null>(null);
@@ -619,10 +620,20 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
     const indiceRevisao = ROTULOS.length - 1;
     if (administracao && passo === 0) {
       const novos: Erros = {};
-      if (!nome.trim() || nome.trim().length > 200) novos.nome = 'Escreva o nome da pessoa.';
+      if (!familiaDoPortal && (!nome.trim() || nome.trim().length > 200))
+        novos.nome = 'Escreva o nome da pessoa.';
       if (!emailValido(email.trim()))
         novos.email = 'Escreva um e-mail válido, como nome@exemplo.com.br.';
       if (recusar(novos, ['nome', 'email']) || !servicoAcessos) return;
+      if (familiaDoPortal && !ficha && !origem) {
+        // A identidade só é resolvida pelo servidor após a escolha e autorização de cada caso.
+        if (!mesmaSessao()) return;
+        const endereco = email.trim().toLowerCase();
+        definirExistente({ tipo: 'familia', email: endereco, rotulo: endereco });
+        definirEscolhidos(new Set());
+        irPara(1);
+        return;
+      }
       ocupar(true);
       definirStatus('Conferindo se esta pessoa já tem conta…');
       try {
@@ -796,6 +807,7 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
   function recomecar() {
     definirResultado(null);
     definirOrigem(undefined);
+    definirFamiliaDoPortal(false);
     definirNome('');
     definirEmail('');
     definirExistente(null);
@@ -949,29 +961,54 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
   if (administracao && passo === 0) {
     conteudo = (
       <div className="grid max-w-[560px] gap-4">
-        <Campo
-          id={`${base}-nome`}
-          rotulo="Nome"
-          placeholder="Ex.: Ana Souza"
-          marcaRotulo="obrigatório"
-          autoComplete="off"
-          maxLength={200}
-          value={nome}
-          readOnly={Boolean(origem)}
-          erro={erros.nome}
-          onChange={(evento) => {
-            limparDadosDaPessoa();
-            definirNome(evento.currentTarget.value);
-          }}
-          classeEnvelope="mb-0"
-        />
+        {!origem && !ficha && (
+          <label className="m-0 flex items-center gap-2 text-corpo">
+            <input
+              type="checkbox"
+              checked={familiaDoPortal}
+              onChange={(evento) => {
+                limparDadosDaPessoa();
+                definirFamiliaDoPortal(evento.currentTarget.checked);
+                definirPerfil('');
+                definirEntrada('');
+                definirErros({});
+                definirStatus('');
+              }}
+            />
+            Vincular familiar que já usa o portal
+          </label>
+        )}
+        {!familiaDoPortal && (
+          <Campo
+            id={`${base}-nome`}
+            rotulo="Nome"
+            placeholder="Ex.: Ana Souza"
+            marcaRotulo="obrigatório"
+            autoComplete="off"
+            maxLength={200}
+            value={nome}
+            readOnly={Boolean(origem)}
+            erro={erros.nome}
+            onChange={(evento) => {
+              limparDadosDaPessoa();
+              definirNome(evento.currentTarget.value);
+            }}
+            classeEnvelope="mb-0"
+          />
+        )}
         <Campo
           id={`${base}-email`}
           rotulo="E-mail"
           tipo="email"
           placeholder="Ex.: ana.souza@exemplo.com.br"
           marcaRotulo="obrigatório"
-          dica="É com este e-mail que a pessoa vai entrar. Se ela já tiver conta, o assistente reconhece."
+          dica={
+            familiaDoPortal
+              ? 'Use o e-mail confirmado no portal, inclusive após um convite. Não é preciso criar outra senha.'
+              : ficha || origem
+                ? 'Use o endereço de entrada da pessoa.'
+                : 'Use o endereço de entrada. Se a família já usa o portal, escolha a opção acima.'
+          }
           autoComplete="off"
           autoCapitalize="none"
           spellCheck={false}
@@ -988,47 +1025,57 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
       </div>
     );
   } else if (administracao && passo === 1) {
-    conteudo = existente ? (
-      <div className="grid max-w-[68ch] gap-3 text-corpo" data-conta-existente={existente.tipo}>
-        <p className="m-0">
-          <strong>{existente.rotulo}</strong> já tem conta
-          {existente.tipo === 'sem_casos'
-            ? ` (${existente.perfil}).`
-            : existente.tipo === 'familia'
-              ? ' da Família.'
-              : ' de Profissional.'}
+    conteudo =
+      familiaDoPortal && existente?.tipo === 'familia' ? (
+        <p className="m-0 wrap-anywhere">
+          Confira o e-mail da família <strong>{existente.email}</strong>. Escolha os casos no
+          próximo passo. O sistema verificará o vínculo ao confirmar, sem criar outra conta.
         </p>
+      ) : existente ? (
+        <div className="grid max-w-[68ch] gap-3 text-corpo" data-conta-existente={existente.tipo}>
+          <p className="m-0">
+            <strong>{existente.rotulo}</strong> já tem conta
+            {existente.tipo === 'sem_casos'
+              ? ` (${existente.perfil}).`
+              : existente.tipo === 'familia'
+                ? ' da Família.'
+                : ' de Profissional.'}
+          </p>
+          <p className="m-0">
+            {existente.tipo === 'sem_casos'
+              ? existente.motivo
+              : ficha
+                ? 'Confira o vínculo com este caso no próximo passo.'
+                : 'Nenhuma conta nova será criada. No próximo passo, escolha os casos.'}
+          </p>
+        </div>
+      ) : ficha ? (
         <p className="m-0">
-          {existente.tipo === 'sem_casos'
-            ? existente.motivo
-            : ficha
-              ? 'Confira o vínculo com este caso no próximo passo.'
-              : 'Nenhuma conta nova será criada. No próximo passo, escolha os casos.'}
+          Esta conta da família poderá acompanhar {ficha.nome} depois de confirmar a entrada e
+          receber o vínculo com o caso.
         </p>
-      </div>
-    ) : ficha ? (
-      <p className="m-0">
-        Esta conta da família poderá acompanhar {ficha.nome} depois de confirmar a entrada e receber
-        o vínculo com o caso.
-      </p>
-    ) : (
-      <GrupoOpcoes legenda="O que esta pessoa vai fazer?" id={`${base}-perfil`} erro={erros.perfil}>
-        {PERFIS.map((opcao) => (
-          <Opcao
-            key={opcao.valor}
-            nome={`${base}-perfil-opcao`}
-            valor={opcao.valor}
-            titulo={opcao.titulo}
-            texto={opcao.texto}
-            marcado={perfil === opcao.valor}
-            aoEscolher={(valor) => {
-              definirPerfil(valor as PerfilAcesso);
-              definirErros({});
-            }}
-          />
-        ))}
-      </GrupoOpcoes>
-    );
+      ) : (
+        <GrupoOpcoes
+          legenda="O que esta pessoa vai fazer?"
+          id={`${base}-perfil`}
+          erro={erros.perfil}
+        >
+          {PERFIS.map((opcao) => (
+            <Opcao
+              key={opcao.valor}
+              nome={`${base}-perfil-opcao`}
+              valor={opcao.valor}
+              titulo={opcao.titulo}
+              texto={opcao.texto}
+              marcado={perfil === opcao.valor}
+              aoEscolher={(valor) => {
+                definirPerfil(valor as PerfilAcesso);
+                definirErros({});
+              }}
+            />
+          ))}
+        </GrupoOpcoes>
+      );
   } else if (administracao && passo === 2) {
     conteudo = (
       <div className="grid gap-6">
@@ -1132,7 +1179,7 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
             nome={`${base}-quem-opcao`}
             valor="familia"
             titulo="Um familiar"
-            texto="Uma conta da família já criada pela Administradora e confirmada pelo código. Ela passa a acompanhar os casos que você escolher."
+            texto="A família já entra no aplicativo por convite aceito ou cadastro confirmado. Escolha os casos que ela poderá acompanhar."
             marcado={quem === 'familia'}
             aoEscolher={() => {
               if (quem !== 'familia') limparDadosDaPessoa();

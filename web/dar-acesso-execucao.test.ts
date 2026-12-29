@@ -304,7 +304,7 @@ describe('executarPlano', () => {
       expect.objectContaining({ paciente_id: CASO_A.id, email: 'fam@example.test' }),
     );
     expect(r.passos.map((passo) => passo.situacao)).toEqual(['feito', 'recusado']);
-    expect(r.passos[1]?.detalhe).toMatch(/confirmado o código/);
+    expect(r.passos[1]?.detalhe).toMatch(/aceitou o convite ou confirmou o cadastro/);
   });
 
   it('sessão perdida sobe para a casca tratar (não vira situação de passo)', async () => {

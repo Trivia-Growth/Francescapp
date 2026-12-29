@@ -1015,7 +1015,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
           'Para registrar um acontecimento, abra Contar como foi o dia. Para solicitar contato, abra Pedir retorno, escreva o motivo e use Enviar mensagem. Confira a resposta no Diário junto do pedido. Essas opções dependem do acesso ao Diário.',
         ],
         configurar: [
-          'A equipe autorizada vincula a conta Família depois de a pessoa confirmar seu e-mail por código. A equipe publica cada conteúdo para a audiência correspondente.',
+          'A equipe autorizada pode vincular pelo e-mail confirmado quem já aceitou um convite ou confirmou o cadastro por código. A equipe publica cada conteúdo para a audiência correspondente.',
         ],
         conferir: [
           'Você vê os itens enviados para o seu acesso. Confirme a pessoa no cabeçalho antes de enviar um relato.',
@@ -1136,6 +1136,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         caminho:
           'Casos › abra o caso › Pessoas e ajustes › Acesso da família. No celular, abra Mais. Para administrar contas, abra Administração › Pessoas e acessos › Contas e permissões.',
         passos: [
+          'Se a família já usa o portal, inclusive após um convite, escolha Vincular uma conta existente no caso. Em Dar acesso, a Administradora também pode marcar Vincular familiar que já usa o portal, informar o e-mail confirmado e escolher os casos. Não crie outra senha.',
           'Se a opção estiver disponível em Acesso da família, a Administradora confere o caso, informa o e-mail da pessoa da família, marca a autorização e escolhe Autorizar e criar link de convite.',
           'Confira a validade e use Copiar link antes de fechar a janela. Envie o link pessoal pelo canal combinado somente à pessoa convidada. Quem tiver o link poderá usá-lo.',
           'A pessoa abre o link. Se a conta é nova, cria uma senha, confirma o convite e entra com o e-mail indicado. Se já tem conta Família nesse e-mail, entra com a senha habitual para confirmar o convite. O aceite vincula a conta ao caso autorizado e o link não pode ser reutilizado.',

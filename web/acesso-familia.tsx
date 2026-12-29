@@ -1,8 +1,8 @@
 import { rotuloExibicao } from './rotulo-exibicao.js';
 /* Acesso da família na Ficha (Orca 27, FR-037, decisão D3).
  *
- * A Administradora, ou o CM responsável pelo caso, dá a uma conta Família já criada em
- * Acessos (e confirmada pelo código) acesso a este caso, pelo e-mail dessa conta, e encerra
+ * A Administradora, ou o CM responsável pelo caso, dá a uma conta Família ativa acesso a este
+ * caso pelo e-mail confirmado, inclusive após aceite de convite, e encerra
  * esse acesso. Quem autoriza é o servidor; a seção só aparece para quem gere o caso, mas
  * esconder não é controle.
  *
@@ -42,7 +42,7 @@ function codigo(erro: unknown): string | null {
 function mensagemConcessao(erro: unknown): string {
   switch (codigo(erro)) {
     case 'nao_encontrado':
-      return 'Não encontramos uma conta da família ativa com este e-mail. Confira o e-mail e se a conta já foi criada em Acessos e confirmada pelo código.';
+      return 'Não encontramos uma conta da família ativa com este e-mail. Confira o endereço usado para entrar e se a pessoa já aceitou o convite ou confirmou o cadastro.';
     case 'conflito':
       return 'Esta conta já acompanha o caso.';
     case 'limite_excedido':
@@ -452,7 +452,7 @@ export function TelaAcessoFamilia({
             rotulo="E-mail da conta da família"
             placeholder="helena@exemplo.test"
             dicaContextual="emailFamilia"
-            dica="Use o e-mail já confirmado no aplicativo."
+            dica="Use o e-mail confirmado da família, mesmo que ela tenha entrado por convite."
             autoComplete="off"
             inputMode="email"
             required

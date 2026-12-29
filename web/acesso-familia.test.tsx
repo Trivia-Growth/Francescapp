@@ -4,7 +4,9 @@ import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { VinculoFamilia } from '../packages/contracts/src/vinculo-familia.ts';
 import { TelaAcessoFamilia } from './acesso-familia.tsx';
-import { FalhaApi } from './api.ts';
+import { type ClienteFFCM, FalhaApi } from './api.ts';
+import { AssistenteDarAcesso } from './dar-acesso.tsx';
+import type { ServicoAcessos } from './servico-acessos-http.ts';
 import type { ServicoVinculoFamilia } from './servico-vinculo-familia-http.ts';
 
 // Orca 27: o que a tela garante além do servidor — reenvio incerto com o MESMO acesso_id (não
@@ -94,7 +96,9 @@ describe('Acesso da família', () => {
     expect(screen.getByText('Helena Fictícia')).toBeTruthy();
 
     await conceder('outra@example.test', 'Neta');
-    await screen.findByText(/Não encontramos uma conta da família ativa com este e-mail/);
+    await screen.findByText(
+      /Não encontramos uma conta da família ativa com este e-mail.*aceitou o convite ou confirmou o cadastro/,
+    );
     await conceder('outra@example.test', 'Neta');
     await waitFor(() => expect(vincular).toHaveBeenCalledTimes(4));
     const [, , terceiro, quarto] = vincular.mock.calls.map(([entrada]) => entrada);
@@ -265,4 +269,39 @@ it('distingue vínculos sem nome ou e-mail até quando os seis últimos dígitos
   fireEvent.click(abrir);
   expect(screen.getByRole('dialog').textContent).toContain('Confirme com a administração');
   expect(revogar).not.toHaveBeenCalled();
+});
+
+it('a Administração revisa o vínculo da família convidada sem cadastrar pessoa nem senha', async () => {
+  const listar = vi.fn();
+  const criar = vi.fn();
+  const vincular = vi.fn();
+  const identidade = { usuario_id: 'admin', session_id: 'sessao' };
+  render(
+    createElement(AssistenteDarAcesso, {
+      modo: 'administracao',
+      acessos: { listar, criar, desmontar: vi.fn() } as unknown as ServicoAcessos,
+      api: {
+        identidadeAtual: () => identidade,
+        listarPacientes: async () => ({ itens: [{ id: caso, nome: 'Marina Fictícia' }] }),
+      } as unknown as ClienteFFCM,
+      vinculoFamilia: { listar: vi.fn(), vincular, revogar: vi.fn() },
+      acessoPerdido: vi.fn(),
+    }),
+  );
+  const continuar = () => fireEvent.click(screen.getByRole('button', { name: 'Continuar' }));
+  fireEvent.click(screen.getByLabelText('Vincular familiar que já usa o portal'));
+  expect(screen.queryByRole('textbox', { name: /^Nome/ })).toBeNull();
+  fireEvent.change(screen.getByRole('textbox', { name: /^E-mail/ }), {
+    target: { value: 'Helena@example.test' },
+  });
+  continuar();
+  expect(await screen.findByText('helena@example.test')).toBeTruthy();
+  continuar();
+  fireEvent.click(await screen.findByLabelText('Marina Fictícia'));
+  expect(screen.queryByLabelText(/senha inicial/i)).toBeNull();
+  continuar();
+  expect(await screen.findByText('Família (conta que já existe)')).toBeTruthy();
+  expect(listar).not.toHaveBeenCalled();
+  expect(criar).not.toHaveBeenCalled();
+  expect(vincular).not.toHaveBeenCalled();
 });

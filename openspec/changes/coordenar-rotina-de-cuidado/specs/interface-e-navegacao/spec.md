@@ -235,3 +235,8 @@ A equipe SHALL conseguir montar objetivos e iniciar tarefas sem perder a ediçã
 - **WHEN** a Administração acessa a central de pessoas
 - **THEN** encontra equipe, contas, delegação financeira e habilitação de crise, respeitadas as capacidades de cada conta
 - **AND** confirmações breves deixam de ocupar a área de trabalho, sem omitir a verificação ou o erro
+
+#### Scenario: Vincular pelo e-mail de quem já aceitou convite
+- **WHEN** a Administradora ou o CM responsável informa o e-mail atual confirmado de uma conta Família ativa e única, gerenciada ou com aceite comprovado de convite
+- **THEN** a concessão justificada vale somente para o caso escolhido e informa se a conta já o acompanha
+- **AND** um endereço antigo, convite pendente, perfil de equipe, bloqueio ou ambiguidade não concede acesso nem revela os dados da pessoa
