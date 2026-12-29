@@ -216,13 +216,10 @@ export function HojeProfissional({
                 <Botao
                   peso="principal"
                   disabled={abrindo}
+                  aria-busy={abrindo || undefined}
                   aoAtivar={() => void abrirTurno(principal)}
                 >
-                  {abrindo
-                    ? 'Confirmando acesso…'
-                    : principal.tipo === 'aberto'
-                      ? 'Retomar turno'
-                      : 'Abrir turno'}
+                  {principal.tipo === 'aberto' ? 'Retomar turno' : 'Abrir turno'}
                 </Botao>
                 {principal.tipo === 'aberto' ? (
                   <>

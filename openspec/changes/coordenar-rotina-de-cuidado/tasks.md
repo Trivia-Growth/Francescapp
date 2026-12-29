@@ -42,5 +42,5 @@
 - [x] 40. Reduzir a densidade de leitura com cartões discretos na entrevista, na visão do caso, no plano, no diário, no guia e nas sínteses. Reservar espaço para anotações na barra móvel sem cobrir respostas.
 - [x] 41. Reduzir o texto simultâneo no sistema, com leitura da Anamnese por seção, campos agrupados durante a edição, prazos legíveis nas preferências, contatos, acessos e histórico do Diário em cartões.
 - [x] 42. Fazer a montagem abrir o editor de objetivos, ligar o trabalho às tarefas com responsável, situação e anotações e apresentar à família o relatório do que foi compartilhado.
-- [ ] 43. Unificar a navegação de pessoas, equipe e delegações e reduzir esperas visíveis preservando a verificação de acesso.
+- [x] 43. Unificar a navegação de pessoas, equipe e delegações e reduzir esperas visíveis preservando a verificação de acesso.
 - [ ] 44. Oferecer resumo semanal revisável para WhatsApp com orientação ao Portal e validar as jornadas juntas.

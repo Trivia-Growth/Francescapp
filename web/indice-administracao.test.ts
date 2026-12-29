@@ -13,6 +13,8 @@ const TODAS = [
   { id: 'configuracao', rotulo: 'Configuração' },
   { id: 'equipe', rotulo: 'Equipe' },
   { id: 'convidar-equipe', rotulo: 'Convidar alguém' },
+  { id: 'financeiro-concessao', rotulo: 'Quem vê o financeiro' },
+  { id: 'plano-de-crise', rotulo: 'Quem aprova plano de crise' },
   { id: 'financeiro', rotulo: 'Financeiro' },
   { id: 'auditoria', rotulo: 'Auditoria' },
 ];
@@ -37,14 +39,11 @@ function montar() {
 }
 
 describe('agruparAreas', () => {
-  it('agrupa por tarefa, omite grupos vazios e recolhe o convite dentro de Equipe', () => {
+  it('concentra as permissões no diretório e mantém o convite na Equipe', () => {
     expect(agruparAreas(TODAS)).toEqual([
       {
         grupo: 'Pessoas e acessos',
-        areas: [
-          { id: 'equipe', rotulo: 'Equipe' },
-          { id: 'acessos', rotulo: 'Pessoas e contas' },
-        ],
+        areas: [{ id: 'acessos', rotulo: 'Contas e permissões' }],
       },
       {
         grupo: 'Modelos de cuidado',
@@ -87,7 +86,7 @@ describe('desenharIndiceAdministracao', () => {
   it('marca a área exata, destaca a origem do convite e escreve o caminho', () => {
     const { nav, caminho } = montar();
     desenharIndiceAdministracao(nav, caminho, TODAS, area('convidar-equipe'));
-    const equipe = nav.querySelector('a[href="#administracao/equipe"]');
+    const equipe = nav.querySelector('a[href="#administracao/acessos"]');
     expect(equipe?.getAttribute('aria-current')).toBe('location');
     expect(nav.querySelectorAll('a[aria-current="page"]')).toHaveLength(0);
     expect(nav.querySelector('a[href="#administracao/convidar-equipe"]')).toBeNull();
@@ -99,7 +98,7 @@ describe('desenharIndiceAdministracao', () => {
     const { nav, caminho } = montar();
     desenharIndiceAdministracao(nav, caminho, TODAS, area('configuracao'));
     const link = nav.querySelector('a[href="#administracao/auditoria"]');
-    expect(nav.querySelectorAll('a[data-area]')).toHaveLength(TODAS.length - 1);
+    expect(nav.querySelectorAll('a[data-area]')).toHaveLength(TODAS.length - 4);
     expect(nav.querySelector('a[aria-current="page"]')?.getAttribute('href')).toBe(
       '#administracao/configuracao',
     );
@@ -158,4 +157,56 @@ it('só oferece roteiro e biblioteca com a configuração autorizada', () => {
     area('equipe'),
   );
   expect(nav.querySelector('a[href="#administracao/configuracao"]')).toBeNull();
+});
+
+it('troca de tarefa pela central sem juntar cadastros nem recriar os atalhos no retorno', () => {
+  const { nav, caminho } = montar();
+  const grade = document.createElement('div');
+  grade.append(nav, caminho);
+  document.body.append(grade);
+  desenharIndiceAdministracao(nav, caminho, TODAS, area('acessos'));
+  const central = grade.querySelector('nav[aria-label="Pessoas e acessos"]');
+  expect([...(central?.querySelectorAll('a') ?? [])].map((a) => a.hash)).toEqual([
+    '#administracao/acessos',
+    '#administracao/equipe',
+    '#administracao/financeiro-concessao',
+    '#administracao/plano-de-crise',
+  ]);
+  expect(central?.querySelector('[aria-current="page"]')?.getAttribute('href')).toBe(
+    '#administracao/acessos',
+  );
+  const equipe = central?.querySelector('a[href="#administracao/equipe"]');
+  desenharIndiceAdministracao(nav, caminho, TODAS, area('convidar-equipe'));
+  expect(equipe?.getAttribute('aria-current')).toBe('location');
+  desenharIndiceAdministracao(nav, caminho, TODAS, area('plano-de-crise'));
+  expect(central?.querySelectorAll('[aria-current]')).toHaveLength(1);
+  expect(central?.querySelector('[aria-current="page"]')?.getAttribute('href')).toBe(
+    '#administracao/plano-de-crise',
+  );
+  expect(nav.querySelector('a[aria-current="location"]')?.getAttribute('href')).toBe(
+    '#administracao/acessos',
+  );
+  desenharIndiceAdministracao(nav, caminho, TODAS, area('auditoria'));
+  expect(grade.querySelector('.central-pessoas-acessos')).toBeNull();
+});
+
+it('remove atalhos ao perder autorização e mantém rotas permitidas sem diretório', () => {
+  const { nav, caminho } = montar();
+  const grade = document.createElement('div');
+  grade.append(nav, caminho);
+  desenharIndiceAdministracao(nav, caminho, TODAS, area('acessos'));
+  desenharIndiceAdministracao(nav, caminho, [area('acessos'), area('equipe')], area('acessos'));
+  expect(grade.querySelectorAll('.central-pessoas-acessos a')).toHaveLength(2);
+  expect(grade.querySelector('a[href="#administracao/financeiro-concessao"]')).toBeNull();
+  expect(grade.querySelector('a[href="#administracao/plano-de-crise"]')).toBeNull();
+  const semDiretorio = TODAS.filter(({ id }) => id !== 'acessos');
+  desenharIndiceAdministracao(nav, caminho, semDiretorio, area('equipe'));
+  expect(grade.querySelector('.central-pessoas-acessos')).toBeNull();
+  expect(nav.querySelector('a[aria-current="page"]')?.getAttribute('href')).toBe(
+    '#administracao/equipe',
+  );
+  expect(nav.querySelector('a[href="#administracao/plano-de-crise"]')).toBeTruthy();
+  desenharIndiceAdministracao(nav, caminho, [area('financeiro')], area('financeiro'));
+  expect(grade.querySelector('.central-pessoas-acessos')).toBeNull();
+  expect(grade.querySelector('a[href="#administracao/acessos"]')).toBeNull();
 });

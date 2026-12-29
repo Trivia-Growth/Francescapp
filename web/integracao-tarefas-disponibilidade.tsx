@@ -130,7 +130,14 @@ export function TarefasComDisponibilidade({
   return (
     <>
       {/* biome-ignore lint/a11y/useSemanticElements: anúncio do resultado assíncrono. */}
-      <p role="status">{mensagens[consultando ? 'inicial' : fase]}</p>
+      <p
+        role="status"
+        className={
+          consultando || fase === 'inicial' || fase === 'confirmada' ? 'sr-only' : undefined
+        }
+      >
+        {mensagens[consultando ? 'inicial' : fase]}
+      </p>
       {fase === 'falhou' ? (
         <Botao
           peso="secundario"

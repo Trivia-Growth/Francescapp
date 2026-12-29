@@ -4198,6 +4198,13 @@ function aviso(id: string, texto: string, tom: 'error' | 'success' | 'neutral' =
   const destino = elemento(id);
   destino.textContent = texto;
   destino.dataset.tone = tom;
+  if (id === 'workspace-feedback' || id === 'revalidacao-status') {
+    destino.toggleAttribute(
+      'data-verificando-acesso',
+      tom === 'neutral' &&
+        (texto === 'Confirmando acesso…' || texto === 'Confirmando acesso à ficha…'),
+    );
+  }
   if (id === 'list-status' || id === 'login-feedback' || id === 'familiar-feedback') {
     destino.classList.toggle(
       'sr-only',
@@ -8091,15 +8098,36 @@ async function revalidarAcesso(): Promise<void> {
         if (identidade)
           modConsultas?.descartarGrupoDeLeituras(identidade, ...chavePortalFamiliar(id, atual));
       }
+      // Após confirmar a sessão, sobreponha somente leituras independentes e sem efeitos.
+      // A tela continua bloqueada até confirmar tanto o vínculo quanto a seção.
+      const vinculoEmCurso = familiar ? undefined : api.confirmarVinculoPaciente(id, signal);
+      const consultaDaSecao =
+        !familiar &&
+        !fichaRevalidada.secaoVazia() &&
+        !secaoDoCadastroGuiado(secao) &&
+        [
+          'anamnese',
+          'cadastro',
+          'documentos',
+          'linha-tempo',
+          'pendencias',
+          'plano',
+          'tarefas',
+        ].includes(secao)
+          ? confirmarAudienciaDaSecao(secao, id, signal)
+          : undefined;
+      // A seção pode responder antes do vínculo. A recusa será tratada após o vínculo.
+      void consultaDaSecao?.catch(() => undefined);
       try {
         if (familiar) {
           if ((await api.consultarPacienteFamiliar(id, signal)).id !== id)
             throw new FalhaApi('servico_indisponivel');
         } else {
-          await api.confirmarVinculoPaciente(id, signal);
+          await vinculoEmCurso;
         }
       } catch (erro) {
         if (!vigente()) return;
+        if (consultaDaSecao) controle.abort();
         const negado =
           semPermissao(erro) &&
           (!familiar || (erro instanceof FalhaApi && erro.codigo === 'sem_permissao'));
@@ -8131,7 +8159,7 @@ async function revalidarAcesso(): Promise<void> {
           });
           try {
             const confirmada = await Promise.race([
-              confirmarAudienciaDaSecao(secao, id, signal),
+              consultaDaSecao ?? confirmarAudienciaDaSecao(secao, id, signal),
               abandono,
             ]);
             if (!vigente()) return;

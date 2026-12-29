@@ -195,3 +195,7 @@ A versão 90405a5c foi conferida no site em duas larguras. Na rodada seguinte, a
 ## Etapa 42 · 29/12
 
 Lote anterior e19d9b02 conferido em produção. A montagem pelo panorama, pela Visão e por modelo abre um editor após verificar o último envio. O indicador preserva a medida anterior. A tarefa editável guarda a ação e o texto da meta, sem chave relacional ou sincronização futura. Há prazo, atribuição elegível, estado, ação e anotações na versão. Falha da atribuição depois de criar não repete a tarefa. O Portal relê somente metas públicas, com simulação separada para a equipe. Não houve compartilhamento. Conferidos os formulários no caso fictício 0002 a 1366 e 390 e a leitura do Portal sem metas liberadas. Abertura, criação simulada, autorização e recuperação passaram em 66 testes de sete arquivos.
+
+## Etapa 43 · 29/12
+
+Contas e permissões centraliza cadastros, equipe, delegação de acesso financeiro e aprovação de crise. Os quatro atalhos foram abertos com conta de teste. A recusa 403 ao gerir concessões financeiras agora informa a exigência institucional. Preservados os controles e as rotas anteriores. Na retomada interna o vínculo e leituras independentes podem correr em paralelo após a sessão, mantendo a tela indisponível até as duas confirmações. Aviso transitório apenas para tecnologias assistivas, com erros visíveis. Provas de navegação, revalidação e recusa passaram.

@@ -239,7 +239,7 @@ export function TelaFinanceiroConcessao({ servico }: { servico: ServicoFinanceir
         definirRecusada(true);
         definirStatus(
           codigoDe(erro) === 'sem_permissao'
-            ? 'Sua conta não pode ver quem vê o financeiro.'
+            ? 'Sua conta não pode ver quem vê o financeiro. Para delegar acesso, entre com uma conta de Administração autorizada pelo Google Workspace ou procure a administração responsável.'
             : 'Não foi possível carregar a equipe. Tente recarregar.',
         );
       } finally {

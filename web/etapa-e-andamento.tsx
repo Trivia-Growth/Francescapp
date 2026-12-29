@@ -529,7 +529,9 @@ export function EtapaEAndamento({
 
   return (
     <>
-      {acesso === 'confirmando' ? <output>Confirmando acesso ao caso…</output> : null}
+      {acesso === 'confirmando' ? (
+        <output className="sr-only">Confirmando acesso ao caso…</output>
+      ) : null}
       {acesso === 'inconclusivo' ? (
         <div>
           <p role="alert">Não foi possível confirmar o acesso ao caso.</p>

@@ -334,7 +334,9 @@ export function TelaConcessaoEquipe({ api }: { api: ClienteFFCM }) {
       <header className="administracao-cabecalho">
         <div>
           <h2 id={idTitulo}>Equipe</h2>
-          <p>Veja quem tem uma conta. Para dar ou encerrar acesso a um caso, abra a ficha.</p>
+          <p>
+            Confira os convites e as fotos da equipe. Para alterar o acesso a um caso, abra a ficha.
+          </p>
         </div>
         {/* Convidar é página própria (fatia 7): o link só navega; quem concede é o servidor. */}
         <a href="#administracao/convidar-equipe" className={classesBotao({ peso: 'principal' })}>

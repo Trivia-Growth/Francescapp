@@ -100,7 +100,7 @@ function voltarParaAba(pausaMs = 0): void {
 
 async function abrirCarteira(): Promise<void> {
   await montarCascaParaTeste('#carteira');
-  await vi.waitFor(() => expect(pacientes()?.textContent).toContain(caso.nome));
+  await vi.waitFor(() => expect(pacientes()?.textContent).toContain('Caso anterior'));
 }
 
 it('mantém a tela quando só a janela recebe foco', async () => {
@@ -168,13 +168,13 @@ it('inicia um documento novo na rota Casos e espera uma sessão e um recorte vá
   expect(document.documentElement.dataset.retomada).toBeUndefined();
   expect(login()?.hidden).toBe(true);
   expect(pacientes()?.hidden).toBe(true);
-  expect(pacientes()?.textContent).not.toContain(caso.nome);
+  expect(pacientes()?.textContent).not.toContain('Caso anterior');
 
   novaSessao.resolve(Response.json(envelope(sessao)));
   await vi.waitFor(() => expect(consultas.get('/api/pacientes')).toBe(1));
-  expect(pacientes()?.textContent).not.toContain(caso.nome);
+  expect(pacientes()?.textContent).not.toContain('Caso anterior');
   novoRecorte.resolve(Response.json(envelope(carteira)));
-  await vi.waitFor(() => expect(pacientes()?.textContent).toContain(caso.nome));
+  await vi.waitFor(() => expect(pacientes()?.textContent).toContain('Caso anterior'));
   expect(pacientes()?.hidden).toBe(false);
   expect(window.location.hash).toBe('#carteira');
   expect(document.documentElement.dataset.abertura).toBeUndefined();
@@ -239,7 +239,7 @@ it('após 31 s, reexibe a ficha e restaura o foco somente com sessão e vínculo
   outraConsulta.resolve(Response.json(envelope(sessao)));
   revogar.resolve(Response.json(criarErroPublico('sem_permissao', caso.id), { status: 403 }));
   await vi.waitFor(() => expect(window.location.hash).toBe('#carteira'));
-  expect(elemento('ficha-view')?.textContent).not.toContain(caso.nome);
+  expect(elemento('ficha-view')?.textContent).not.toContain('Caso anterior');
   expect(login()?.hidden).toBe(true);
 });
 
@@ -264,10 +264,10 @@ it('Voltar de uma ficha com autorização inconclusiva consulta a Carteira sem m
   voltar?.click();
   await vi.waitFor(() => expect(consultas.get('/api/pacientes')).toBe(2));
   expect(login()?.hidden).toBe(true);
-  expect(pacientes()?.textContent).not.toContain(caso.nome);
+  expect(pacientes()?.textContent).not.toContain('Caso anterior');
   novaCarteira.resolve(Response.json(envelope({ itens: [], proximo_cursor: null })));
   await vi.waitFor(() => expect(elemento('list-empty')?.hidden).toBe(false));
-  expect(pacientes()?.textContent).not.toContain(caso.nome);
+  expect(pacientes()?.textContent).not.toContain('Caso anterior');
 });
 
 it('cancela um diálogo de decisão fora da área protegida quando a aba é ocultada', async () => {
@@ -486,7 +486,7 @@ it.each([
 
   await vi.waitFor(() => expect(login()?.hidden).toBe(false));
   expect(pacientes()?.hidden).toBe(true);
-  expect(pacientes()?.textContent).not.toContain(caso.nome);
+  expect(pacientes()?.textContent).not.toContain('Caso anterior');
   expect(sessionStorage.getItem('sessao-google')).toBeNull();
 });
 
@@ -501,7 +501,7 @@ it('limpa a tela no início do logout e só volta à entrada após confirmação
   botao?.click();
   await vi.waitFor(() => expect(consultas.get('/api/sessao/sair')).toBe(1));
   expect(pacientes()?.hidden).toBe(true);
-  expect(pacientes()?.textContent).not.toContain(caso.nome);
+  expect(pacientes()?.textContent).not.toContain('Caso anterior');
   expect(login()?.hidden).toBe(true);
 
   voltarParaAba();

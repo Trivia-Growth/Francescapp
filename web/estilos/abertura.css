@@ -38,7 +38,12 @@ html[data-retomada] #revalidacao-status {
   margin-block-start: var(--spacing-sistema-4);
   max-width: max-content;
 }
-html[data-abertura^="sessao"] body:not(:has(#patients-view:not([hidden]))) #abertura-esqueleto {
+html:is(
+    [data-abertura^="sessao"],
+    [data-retomada]:has(#revalidacao-status[data-verificando-acesso]:not([hidden]))
+  )
+  body:not(:has(#patients-view:not([hidden])))
+  #abertura-esqueleto {
   position: fixed;
   inset: 0;
   z-index: 0;
@@ -95,7 +100,12 @@ html[data-abertura^="sessao"] body:not(:has(#patients-view:not([hidden]))) #aber
   html:is([data-abertura^="sessao"], [data-retomada]) #casca-barra {
     min-height: var(--altura-barra-movel);
   }
-  html[data-abertura^="sessao"] body:not(:has(#patients-view:not([hidden]))) #abertura-esqueleto {
+  html:is(
+      [data-abertura^="sessao"],
+      [data-retomada]:has(#revalidacao-status[data-verificando-acesso]:not([hidden]))
+    )
+    body:not(:has(#patients-view:not([hidden])))
+    #abertura-esqueleto {
     grid-template: var(--altura-barra-movel) minmax(0, 1fr) calc(
         4.25rem +
         env(safe-area-inset-bottom)
@@ -130,4 +140,23 @@ html[data-abertura^="sessao"] body:not(:has(#patients-view:not([hidden]))) #aber
   .abertura-cartoes > * {
     border: var(--espessura-borda) solid CanvasText;
   }
+}
+
+/* Mantém o anúncio acessível, sem deslocar a ficha nem encobrir falhas e novas tentativas. */
+:is(#workspace-feedback, #revalidacao-status)[data-verificando-acesso] {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+#patients-view:has(#workspace-feedback[data-verificando-acesso])::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto var(--largura-casca, 0px);
+  height: 2px;
+  z-index: 5;
+  background: var(--color-sistema-acao);
+  animation: loading-reveal 0s linear .35s backwards;
 }

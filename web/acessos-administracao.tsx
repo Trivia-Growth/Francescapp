@@ -660,10 +660,7 @@ export function TelaAcessos({
       <header className="administracao-cabecalho">
         <div>
           <h2>Pessoas e acessos</h2>
-          <p>
-            Veja quem pode entrar e quantos casos acompanha. Para adicionar um vínculo, use Dar
-            acesso a alguém.
-          </p>
+          <p>Busque uma pessoa para conferir a conta, revisar o acesso ou vincular um caso.</p>
         </div>
         <Botao
           disabled={criacaoFechada}
