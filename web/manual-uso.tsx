@@ -4,7 +4,7 @@ import { Campo } from './componentes/ui/campo.js';
 import { SelecaoSimples } from './componentes/ui/selecao-simples.js';
 import { Superficie } from './componentes/ui/superficie.js';
 import { indexarManual, normalizarBuscaManual, PERFIS_MANUAL } from './manual-uso-catalogo.js';
-import { CAPITULOS_MANUAL, ROTEIROS_INICIAIS } from './manual-uso-conteudo.js';
+import { CAPITULOS_MANUAL, ORIENTACAO_MANUAL, ROTEIROS_INICIAIS } from './manual-uso-conteudo.js';
 
 const indice = indexarManual(CAPITULOS_MANUAL);
 const tarefasPorId = new Map(indice.map(({ tarefa }) => [tarefa.id, tarefa]));
@@ -63,6 +63,15 @@ export function ManualDeUso() {
         <h3 id="roteiros-iniciais" className="m-0 font-serifada text-secao font-semibold">
           Comece pelo seu perfil
         </h3>
+        <p className="m-0">{ORIENTACAO_MANUAL}</p>
+        <nav aria-label="Orientação no aplicativo" className="flex flex-wrap gap-x-1">
+          <Botao peso="discreto" tamanho="linha" aoAtivar={() => abrirRoteiro('navegar')}>
+            Navegar pelas áreas
+          </Botao>
+          <Botao peso="discreto" tamanho="linha" aoAtivar={() => abrirRoteiro('perfis')}>
+            Conferir acesso por perfil
+          </Botao>
+        </nav>
         <div className="divide-y divide-borda">
           {ROTEIROS_INICIAIS.map((roteiro) => (
             <section key={roteiro.tarefa} className="grid gap-2 py-3">
@@ -105,6 +114,7 @@ export function ManualDeUso() {
             </header>
             <Botao
               peso="discreto"
+              tamanho="linha"
               className="justify-self-start"
               aoAtivar={() => definirAberto(null)}
             >

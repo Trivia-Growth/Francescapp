@@ -2,7 +2,8 @@
 import { cleanup, render } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
-import { CAPITULOS_MANUAL } from './manual-uso-conteudo.js';
+import { PERFIS_MANUAL } from './manual-uso-catalogo.js';
+import { CAPITULOS_MANUAL, ROTEIROS_INICIAIS } from './manual-uso-conteudo.js';
 import { TelaRegrasAtendimento } from './regras-atendimento.js';
 import { definirTourDisponivel, eventoReabrirTour } from './tour-estado.js';
 
@@ -64,6 +65,8 @@ it('encontra uma tarefa sem acentos, lê e segue vínculos internos sem perder o
 });
 
 it.each([
+  ['Navegar pelas áreas', 'Navegar, buscar e consultar avisos'],
+  ['Conferir acesso por perfil', 'Entender o que cada perfil consegue fazer'],
   ['Ver roteiro de tarefas', 'Atribuir e acompanhar tarefas'],
   ['Ver roteiro do Diário da equipe', 'Registrar evolução e publicar no Diário'],
   ['Ver roteiro do relato familiar', 'Enviar relato familiar'],
@@ -163,4 +166,71 @@ it('mantém IDs estáveis e vínculos dentro do catálogo de tarefas', () => {
       expect(ids.has(id), id).toBe(true);
     }
   }
+});
+
+it('oferece Markdown UTF-8 navegável com o catálogo inteiro e sem dados do atendimento', async () => {
+  const consultar = vi.fn(async () => [
+    {
+      chave: 'ffcm.regras.canais',
+      rotulo: '[TESTE] Canal',
+      valor: '[TESTE] Texto do ambiente com pessoa-ficticia@example.test',
+      versao: 1,
+      atualizado_em: '2026-12-28T12:00:00Z',
+    },
+  ]);
+  const tela = render(<TelaRegrasAtendimento servico={{ consultar }} />);
+  await tela.findByText('[TESTE] Texto do ambiente com pessoa-ficticia@example.test');
+
+  const link = tela.getByRole<HTMLAnchorElement>('link', { name: 'Baixar guia para IA (.md)' });
+  expect(link.download).toBe('francescapp-guia-para-ia.md');
+  const prefixo = 'data:text/markdown;charset=utf-8,';
+  expect(link.href.startsWith(prefixo)).toBe(true);
+  const markdown = decodeURIComponent(link.href.slice(prefixo.length));
+  const [indice, conteudo] = markdown.split('<a id="roteiros"></a>');
+
+  expect(indice).toContain('## Índice');
+  expect(indice).toContain('eb805cb1');
+  expect(indice).toContain('PT-BR');
+  expect(indice).toContain('Não invente recursos');
+  expect(indice).toContain('Não peça dados sensíveis');
+
+  const ids = [...conteudo.matchAll(/<a id="tarefa-([^"]+)"><\/a>/g)].map(([, id]) => id);
+  const tarefas = CAPITULOS_MANUAL.flatMap(({ tarefas }) => tarefas);
+  expect(ids).toEqual(tarefas.map(({ id }) => id));
+  expect(ids).toHaveLength(44);
+  expect(new Set(ids).size).toBe(ids.length);
+
+  for (const capitulo of CAPITULOS_MANUAL) {
+    expect(indice).toContain(`[${capitulo.titulo}](#area-${capitulo.id})`);
+    expect(conteudo).toContain(`<a id="area-${capitulo.id}"></a>`);
+    for (const tarefa of capitulo.tarefas) {
+      expect(indice).toContain(`[${tarefa.titulo}](#tarefa-${tarefa.id})`);
+      const inicio = conteudo.indexOf(`<a id="tarefa-${tarefa.id}"></a>`);
+      const proximo = conteudo.indexOf('<a id=', inicio + 1);
+      const artigo = conteudo.slice(inicio, proximo === -1 ? undefined : proximo);
+      for (const trecho of [
+        tarefa.resumo,
+        tarefa.quando,
+        tarefa.caminho,
+        tarefa.perfis.map((perfil) => PERFIS_MANUAL[perfil]).join(', '),
+        ...tarefa.passos,
+        ...tarefa.conferir,
+        ...(tarefa.configurar ?? []),
+        ...(tarefa.duvidas ?? []).flatMap(({ pergunta, resposta }) => [pergunta, resposta]),
+        ...(tarefa.relacionados ?? []).map((id) => `](#tarefa-${id})`),
+      ]) {
+        expect(artigo).toContain(trecho);
+      }
+    }
+  }
+
+  for (const roteiro of ROTEIROS_INICIAIS) {
+    expect(conteudo).toContain(`### ${roteiro.titulo}`);
+    for (const passo of roteiro.passos) expect(conteudo).toContain(passo);
+  }
+
+  expect(markdown).not.toContain('[TESTE] Texto do ambiente');
+  expect(markdown).not.toMatch(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/i);
+  expect(markdown).not.toMatch(/https?:\/\/|Bearer\s+\S+|eyJ[\w-]+\.[\w-]+\.[\w-]+/i);
+  expect(consultar).toHaveBeenCalledTimes(1);
 });

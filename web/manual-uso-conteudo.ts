@@ -1,5 +1,11 @@
 import type { CapituloManual } from './manual-uso-catalogo.js';
 
+export const PROPOSITO_MANUAL =
+  'O Francescapp reúne o acompanhamento de cada pessoa entre atendimentos. O Case Manager organiza os próximos passos, a equipe registra o cuidado e a família acompanha o que foi compartilhado e conta o que observa no dia a dia.';
+
+export const ORIENTACAO_MANUAL =
+  'Entre com sua própria conta. O menu mostra as áreas disponíveis para o seu perfil. No celular, abra Mais para localizar os outros destinos.';
+
 export const ROTEIROS_INICIAIS = [
   {
     titulo: 'Case Manager',
@@ -114,9 +120,11 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
           'A navegação principal leva à rotina do dia. Dentro da ficha, as abas organizam o trabalho do caso.',
         quando: 'Para achar uma tela, uma informação do caso ou algo que a equipe compartilhou.',
         caminho:
-          'Seu dia, Agenda, Casos, Administração ou Mais, conforme o perfil. Use Buscar no Francescato quando disponível.',
+          'Menu principal. No celular, abra Mais. As ações e áreas exibidas dependem do perfil e do acesso concedido.',
         passos: [
-          'Clique no nome da pessoa em Casos para entrar na ficha. Confira o cabeçalho antes de registrar qualquer informação.',
+          'Para a equipe, comece em Seu dia ou Casos. Consulte a Agenda quando disponível. Em Casos, clique no nome da pessoa para abrir a ficha e confira o cabeçalho.',
+          'A Família acompanha a pessoa vinculada no portal. Quem tem acesso administrativo entra em Administração. Quem atua no Financeiro abre Financeiro, quando disponível.',
+          'Abra Como funciona para consultar o Manual de uso, as regras publicadas e os canais de ajuda.',
           'Abra a aba desejada. No celular, as abas que não cabem ficam em Mais › Seções da ficha. Em Mais, você também pode abrir Configuração do caso ou expandir um grupo de seções.',
           'Na busca, digite o nome ou termo conhecido. Verifique caso, tipo de resultado e seção antes de selecionar.',
           'Abra Avisos pelo sino. Leia a atualização e confira na ficha ou na agenda o item a que ela se refere.',
@@ -1169,7 +1177,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
           'Depois da confirmação técnica, repita a tarefa prevista com dados fictícios em ambiente de validação ou confira o estado permitido na operação.',
         ],
         configurar: [
-          'Google, armazenamento e áudio têm escopos e permissões próprios. Compartilhe credenciais apenas pelo processo seguro definido pela organização.',
+          'Google, armazenamento e áudio têm escopos e permissões próprios. Encaminhe mudanças de credenciais ao responsável autorizado.',
         ],
         conferir: [
           'A função original apresenta o resultado esperado no caso ou agenda selecionados, com permissões e destino conferidos.',
