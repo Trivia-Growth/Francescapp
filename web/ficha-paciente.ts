@@ -1,3 +1,4 @@
+import { nomeExibicao } from './rotulo-exibicao.js';
 import {
   PASSOS_CADASTRO,
   type ModoPassoCadastro,
@@ -220,17 +221,17 @@ export function hashCompromissoFamilia(pacienteId: string, compromissoId: string
 
 /** O código externo continua visível, em uma linha própria, sem mudar o nome cadastrado. */
 export function identificarCaso(texto: string) {
-  const partes = /^(.+) · (CM-\d{4}-\d+)$/.exec(texto);
+  const limpo = nomeExibicao(texto);
+  const partes = /^(.+) · (CM-\d{4}-\d+)$/.exec(limpo);
   return partes
-    ? { nome: partes[1] ?? texto, codigo: partes[2] }
-    : { nome: texto, codigo: undefined };
+    ? { nome: partes[1] ?? limpo, codigo: partes[2] }
+    : { nome: limpo, codigo: undefined };
 }
 
 export function iniciais(nome: string): string {
   // Só letras e números contam (caderno v2, ADM-11/CM-11): "[TESTE] Família" virava "[F".
-  const partes = nome
-    .replace(/^\[TESTE\]\s+(.+) · CM-\d{4}-\d+$/, '$1')
-    .trim()
+  const partes = identificarCaso(nome)
+    .nome.trim()
     .split(/\s+/)
     .map((parte) => /[\p{L}\p{N}]/u.exec(parte)?.[0] ?? '')
     .filter(Boolean);

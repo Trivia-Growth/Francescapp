@@ -48,6 +48,10 @@
   gap: var(--espaco-1);
 }
 
+.visao-caso-motivo-foco > div {
+  border-top: 1px solid var(--color-sistema-divisor);
+  padding-block: var(--espaco-3) var(--espaco-1);
+}
 .visao-caso-motivo-foco dt {
   color: var(--color-sistema-acao);
 }
@@ -267,9 +271,8 @@
   }
 
   .visao-caso-lista > .visao-caso-objetivo {
-    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr) minmax(0, 1fr) auto;
-    align-items: start;
-    gap: var(--espaco-3);
+    padding-block: var(--espaco-3);
+    gap: var(--espaco-1);
   }
 }
 

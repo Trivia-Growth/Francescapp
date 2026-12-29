@@ -216,6 +216,8 @@ it('mantém separados motivo, expectativa, resumo e alertas do roteiro legado', 
     () => false,
   );
   await vi.waitFor(() => expect(bloco('anamnese').textContent).toContain('Caminhar todos os dias'));
+  expect(bloco('anamnese').textContent).toContain('O que motivou o acompanhamento?');
+  expect(bloco('anamnese').textContent).not.toContain('[TESTE]');
   expect(bloco('anamnese').textContent).toContain('Adaptar a rotina após a mudança.');
   expect(bloco('anamnese').textContent).toContain('A família está em adaptação.');
   expect(bloco('anamnese').textContent).toContain('A família relatou insônia.');

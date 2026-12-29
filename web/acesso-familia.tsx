@@ -1,3 +1,4 @@
+import { rotuloExibicao } from './rotulo-exibicao.js';
 /* Acesso da família na Ficha (Orca 27, FR-037, decisão D3).
  *
  * A Administradora, ou o CM responsável pelo caso, dá a uma conta Família já criada em
@@ -91,7 +92,9 @@ function ItemAcessoFamilia({
   const [erroMotivo, definirErroMotivo] = useState('');
   const [valorMotivo, definirValorMotivo] = useState('');
   const motivo = useRef<HTMLInputElement>(null);
-  const identificacao = item.nome ?? item.email ?? 'Conta da família sem identificação';
+  const identificacao = rotuloExibicao(
+    item.nome ?? item.email ?? 'Conta da família sem identificação',
+  );
   const cancelar = () => {
     definirConfirmando(false);
     definirErroMotivo('');
@@ -393,7 +396,7 @@ export function TelaAcessoFamilia({
               modo="administracao"
               acessos={contas}
               api={api}
-              familiaDoCaso={{ id: pacienteId, nome: nomeCaso ?? 'Caso atual' }}
+              familiaDoCaso={{ id: pacienteId, nome: rotuloExibicao(nomeCaso ?? 'Caso atual') }}
               vinculoFamilia={servico}
               acessoPerdido={descartarAcesso}
               aoMudarOcupacao={(valor) => {
@@ -500,7 +503,7 @@ export function TelaAcessoFamilia({
           </div>
           <div>
             <dt>Caso</dt>
-            <dd className="m-0 font-semibold">{nomeCaso ?? 'Caso atual'}</dd>
+            <dd className="m-0 font-semibold">{rotuloExibicao(nomeCaso ?? 'Caso atual')}</dd>
           </div>
           <div>
             <dt>Motivo</dt>

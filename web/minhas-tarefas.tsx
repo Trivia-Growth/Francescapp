@@ -1,3 +1,4 @@
+import { nomeExibicao, rotuloExibicao } from './rotulo-exibicao.js';
 import { secaoInicialCadastroGuiado } from './cadastro-guiado.js';
 import { ArrowRight, ClipboardList } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -59,7 +60,7 @@ function TarefaDoDia({ item, hoje }: { item: Item; hoje: string }) {
         aria-describedby={`contexto-${tarefa_id} prazo-${tarefa_id}`}
       >
         <span>
-          <strong id={`descricao-${tarefa_id}`}>{tarefa.descricao}</strong>
+          <strong id={`descricao-${tarefa_id}`}>{rotuloExibicao(tarefa.descricao)}</strong>
           <small id={`contexto-${tarefa_id}`}>
             {caso} · {tarefa.estado === 'pendente' ? 'Pendente' : 'Em andamento'}
             {tarefa.prioridade === 'alta' ? ' · Prioridade alta' : null}
@@ -146,7 +147,7 @@ export function PainelMinhasTarefas({
           )
             itens.push({
               pacienteId: id,
-              caso: nomes.get(id)?.paciente_nome ?? 'Caso',
+              caso: nomeExibicao(nomes.get(id)?.paciente_nome ?? 'Caso'),
               titular: nomes.get(id)?.papel === 'titular',
               registro,
             });
@@ -245,7 +246,7 @@ export function PainelMinhasTarefas({
           {leitura.itens.map(({ pacienteId, caso, registro }) => (
             <li key={registro.tarefa_id} className="grid min-w-0 gap-1 wrap-anywhere">
               <a href={hashFicha(pacienteId, 'tarefas')} data-paciente-id={pacienteId}>
-                <strong>{registro.tarefa.descricao}</strong>
+                <strong>{rotuloExibicao(registro.tarefa.descricao)}</strong>
               </a>
               <small className="text-texto-suave">
                 {`${caso} · Prazo: ${dataCivil(registro.tarefa.prazo)} · ${

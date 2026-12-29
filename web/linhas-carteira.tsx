@@ -1,3 +1,4 @@
+import { rotuloExibicao } from './rotulo-exibicao.js';
 import { DicaContextual } from './componentes/ui/dica-contextual.js';
 import { ChevronRight, Ellipsis } from 'lucide-react';
 import { type PointerEvent, type ReactNode, useEffect, useRef, useState } from 'react';
@@ -278,7 +279,7 @@ function LinhaCaso({
             </span>
             <span className="francescato-caso-nomes">
               <span className="sr-only">{acaoPessoa} </span>
-              <strong>{nome === paciente.nome ? identificacao.nome : nome}</strong>
+              <strong>{nome === paciente.nome ? identificacao.nome : rotuloExibicao(nome)}</strong>
               <span className="francescato-caso-identificadores">
                 {nome !== paciente.nome && nome !== identificacao.nome ? (
                   <small>{identificacao.nome}</small>
@@ -361,7 +362,7 @@ function LinhaCaso({
                 {nome !== paciente.nome ? (
                   <div>
                     <dt>Nome civil</dt>
-                    <dd>{paciente.nome}</dd>
+                    <dd>{rotuloExibicao(paciente.nome)}</dd>
                   </div>
                 ) : null}
                 {motivos ? (
@@ -606,10 +607,12 @@ export function LinhasCarteira({
                 {iniciais(paciente.nome)}
               </span>
               <span className="grid min-w-0 flex-1 justify-items-start gap-sistema-1 wrap-anywhere">
-                <span className="text-lg leading-6 font-semibold">{paciente.nome}</span>
+                <span className="text-lg leading-6 font-semibold">
+                  {rotuloExibicao(paciente.nome)}
+                </span>
                 <span className="text-meta font-normal text-sistema-texto-secundario">
                   {paciente.nome_preferencia
-                    ? `Preferência: ${paciente.nome_preferencia}`
+                    ? `Preferência: ${rotuloExibicao(paciente.nome_preferencia)}`
                     : 'Preferência não informada'}
                 </span>
                 {paciente.situacao === undefined ? null : (

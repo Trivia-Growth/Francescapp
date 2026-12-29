@@ -533,6 +533,9 @@ export function TelaPendenciasCaso({
     return (
       <section className="grid min-w-0 gap-sistema-3" aria-label="Periodicidade do acompanhamento">
         <h3 className="m-0 font-sans text-item">Periodicidade do acompanhamento</h3>
+        <p className="m-0 text-meta">
+          A cada quantos dias a equipe deve conferir o caso e cobrar retornos?
+        </p>
         {sinal.perfil_escrita_acordo ? (
           <Formulario
             key={sinal.acordo?.versao ?? 'sem-acordo'}

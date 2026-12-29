@@ -1,3 +1,4 @@
+import { nomeExibicao, rotuloExibicao } from './rotulo-exibicao.js';
 import { FileText, ListChecks, Target } from 'lucide-react';
 import { useCallback, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal, flushSync } from 'react-dom';
@@ -93,7 +94,7 @@ async function preparar(
         linhas: abertas.length
           ? abertas.map(
               (tarefa) =>
-                `${tarefa.descricao} · Prazo ${dataCivil(tarefa.prazo)} · Prioridade ${tarefa.prioridade === 'media' ? 'média' : tarefa.prioridade} · ${tarefa.estado === 'pendente' ? 'Pendente' : 'Em andamento'} · Registro de ${dataHora.format(new Date(tarefa.data))} (v${tarefa.versao})`,
+                `${rotuloExibicao(tarefa.descricao)} · Prazo ${dataCivil(tarefa.prazo)} · Prioridade ${tarefa.prioridade === 'media' ? 'média' : tarefa.prioridade} · ${tarefa.estado === 'pendente' ? 'Pendente' : 'Em andamento'} · Registro de ${dataHora.format(new Date(tarefa.data))} (v${tarefa.versao})`,
             )
           : ['Nenhuma tarefa em aberto na consulta.'],
       });
@@ -133,7 +134,7 @@ async function preparar(
         linhas: ativos.length
           ? ativos.map(
               ({ descricao, dataRevisao, estado, versao }) =>
-                `${descricao} · Revisão em ${dataCivil(dataRevisao)} · ${estado} (v${versao})`,
+                `${rotuloExibicao(descricao)} · Revisão em ${dataCivil(dataRevisao)} · ${estado} (v${versao})`,
             )
           : ['Nenhum objetivo ativo nesta consulta.'],
       },
@@ -331,7 +332,7 @@ function PainelRelatorios({
   }
 
   if (!fontes.pendencias && !fontes.objetivos) return null;
-  const folha = previa ? <Folha nome={paciente.nome} relatorio={previa} /> : null;
+  const folha = previa ? <Folha nome={nomeExibicao(paciente.nome)} relatorio={previa} /> : null;
   return (
     <>
       <Botao peso="discreto" className="m-0" aoAtivar={() => abrir(true)}>

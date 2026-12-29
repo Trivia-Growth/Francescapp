@@ -1,3 +1,4 @@
+import { nomeExibicao } from './rotulo-exibicao.js';
 /** Vincular um compromisso da agenda Google a um paciente, reconstruído em React sobre a
  *  ilha (`web/ponte/ilha.ts`).
  *
@@ -203,9 +204,9 @@ export function VinculoAgenda({ cabecalhos, listar, atualizado, registrar }: Pro
               key={paciente.id}
               peso="secundario"
               disabled={enviando}
-              aoAtivar={() => void vincular(paciente.id, paciente.nome)}
+              aoAtivar={() => void vincular(paciente.id, nomeExibicao(paciente.nome))}
             >
-              {paciente.nome}
+              {nomeExibicao(paciente.nome)}
             </Botao>
           ))
         ) : null}

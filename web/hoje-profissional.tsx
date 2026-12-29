@@ -1,3 +1,4 @@
+import { nomeExibicao } from './rotulo-exibicao.js';
 import { DicaContextual } from './componentes/ui/dica-contextual.js';
 import { ArrowRight, CalendarDays, Clock3, Folder, NotebookPen } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
@@ -203,7 +204,7 @@ export function HojeProfissional({
           {principal ? (
             <div className="hoje-profissional-turno-principal">
               <div>
-                <strong>{principal.paciente_nome}</strong>
+                <strong>{nomeExibicao(principal.paciente_nome)}</strong>
                 <p>
                   <HorarioDoTurno item={principal} />
                 </p>
@@ -277,7 +278,7 @@ export function HojeProfissional({
                   {proximos.slice(0, 5).map((item) => (
                     <li key={item.id}>
                       <time dateTime={item.inicio}>{diaCurto.format(new Date(item.inicio))}</time>
-                      <strong>{item.paciente_nome}</strong>
+                      <strong>{nomeExibicao(item.paciente_nome)}</strong>
                       <HorarioDoTurno item={item} />
                     </li>
                   ))}

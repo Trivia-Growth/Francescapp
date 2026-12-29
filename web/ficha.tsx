@@ -1,3 +1,4 @@
+import { nomeExibicao, rotuloExibicao } from './rotulo-exibicao.js';
 import { ArrowLeft, CalendarDays, ChevronDown, FileUp, NotebookPen } from 'lucide-react';
 import {
   type FocusEvent,
@@ -582,7 +583,7 @@ export function TelaFicha({
           {equipe && consultarRetrato ? (
             <RetratoEquipe
               key={paciente.id}
-              nome={paciente.nome}
+              nome={nomeExibicao(paciente.nome)}
               consultar={consultarRetrato}
               aoRecusar={aoRecusarRetrato}
             />
@@ -614,14 +615,14 @@ export function TelaFicha({
                   </span>
                 </>
               ) : (
-                paciente.nome
+                nomeExibicao(paciente.nome)
               )}
             </Titulo>
             {!equipe ||
             (paciente.nome_preferencia && paciente.nome_preferencia !== paciente.nome) ? (
               <p className="m-0 wrap-anywhere text-corpo text-sistema-texto-secundario">
                 {paciente.nome_preferencia
-                  ? `Nome de preferência: ${paciente.nome_preferencia}`
+                  ? `Nome de preferência: ${rotuloExibicao(paciente.nome_preferencia)}`
                   : 'Nome de preferência não informado'}
               </p>
             ) : null}

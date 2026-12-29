@@ -1,3 +1,4 @@
+import { rotuloExibicao } from './rotulo-exibicao.js';
 /* Equipe com acesso ao caso: concessão, lista de vínculos e revogação (VIS-018).
  *
  * Até 27/11/2026 era um módulo imperativo inteiro dentro deste `.tsx`: DOM criado à mão,
@@ -382,7 +383,7 @@ export function TelaSelecaoProfissional({
             const id = item.usuarioId.toLowerCase();
             if (item.revogavel === false) fixos.add(id);
             const rotulos = nomes.get(id) ?? [];
-            rotulos.push(item.rotulo);
+            rotulos.push(rotuloExibicao(item.rotulo));
             nomes.set(id, rotulos);
           }
           cursor = pagina.proximo_cursor ?? undefined;
@@ -794,6 +795,10 @@ export function TelaSelecaoProfissional({
     <div ref={envolucroRef} className="contents">
       <section>
         <h3>Vínculos profissionais</h3>
+        <p className="m-0 text-corpo">Quem pode abrir a ficha e registrar o cuidado?</p>
+        <p className="text-meta text-sistema-texto-secundario">
+          O vínculo dá acesso ao caso. As responsabilidades por objetivo ficam no Plano de cuidado.
+        </p>
         {/* biome-ignore lint/a11y/useSemanticElements: `role="status"` em `<p>` é o que a tela já tinha. */}
         <p role="status">{e.estadoVinculos}</p>
         <div>
@@ -817,7 +822,9 @@ export function TelaSelecaoProfissional({
         >
           Tentar consultar vínculos novamente
         </Botao>
-        <p>Confira se há um pedido anterior pendente para voltar a editar os acessos.</p>
+        {e.selecaoDesabilitada && e.consulta ? (
+          <p>Confira se há um pedido anterior pendente para voltar a editar os acessos.</p>
+        ) : null}
       </section>
       {/* biome-ignore lint/a11y/useSemanticElements: idem. */}
       <p className={classeStatus} role="status" aria-live="polite">
@@ -837,7 +844,7 @@ export function TelaSelecaoProfissional({
           .filter((opcao) => !p.jaNaEquipe(opcao.valor))
           .map((opcao) => (
             <option key={opcao.valor} value={opcao.valor}>
-              {opcao.rotulo}
+              {rotuloExibicao(opcao.rotulo)}
             </option>
           ))}
       </SelecaoAprimorada>

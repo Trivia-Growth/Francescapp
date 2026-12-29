@@ -99,3 +99,7 @@ Integrados os componentes 17 e 18. A Visão carrega contatos por solicitação, 
 ### 19 · Leva a família às novidades e conclui a revisão das jornadas
 
 Revisão independente em dois eixos concluída. A prova conjunta de 13 arquivos passou em 159 testes. A verificação do Portal em conta familiar de teste abriu a ficha sem ações da equipe. Endpoint opcional de círculo respondeu 404 e o Portal manteve sua alternativa. A publicação depende da conferência do artefato e da versão remota. Sem alteração do esquema ou de serviços nesta rodada.
+
+### 20 · Limpa os nomes exibidos e dá contexto às decisões na Visão do caso
+
+Conferidos a carteira, a identificação e os fatos da Visão. O prefixo é omitido nos rótulos, mantendo o nome original na edição e nos dados. A atribuição à conta é distinta de uma menção na descrição. Próxima etapa é a leitura da entrevista.

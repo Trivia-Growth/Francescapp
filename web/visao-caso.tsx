@@ -1,3 +1,4 @@
+import { nomeConta, rotuloExibicao } from './rotulo-exibicao.js';
 import { ContatosVisao } from './contatos-visao.js';
 import { MensagensDoCaso } from './mensagens-do-caso.js';
 import { RelatoriosCoordenacao } from './relatorios-coordenacao.js';
@@ -235,7 +236,7 @@ function CampoVisao({
 }) {
   return (
     <>
-      <dt className="text-meta font-semibold">{rotulo}</dt>
+      <dt className="text-controle font-semibold">{rotulo}</dt>
       <dd className="m-0 max-w-texto whitespace-pre-wrap text-corpo">{children}</dd>
       {origem ? <dd className="m-0 text-meta text-sistema-texto-secundario">{origem}</dd> : null}
     </>
@@ -320,21 +321,18 @@ function MotivoEFoco({
   const usarPlano = destinoFoco && estado?.fase !== 'carregando' && !sintese;
 
   return (
-    <dl
-      className="visao-caso-motivo-foco"
-      style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 14rem), 1fr))' }}
-    >
+    <dl className="visao-caso-motivo-foco">
       <div>
         <CampoVisao
-          rotulo="Motivo do acompanhamento"
+          rotulo="O que motivou o acompanhamento?"
           origem={
             dados?.secaoMotivo && motivo?.estado === 'informado' ? (
               <>
                 <span>
-                  {dados.secaoMotivo} · {motivo.campo}
+                  {rotuloExibicao(dados.secaoMotivo)} · {motivo.campo}
                 </span>
                 <span className="block">
-                  Fonte: {motivo.fonte} ·{' '}
+                  Fonte: {rotuloExibicao(motivo.fonte ?? 'Não informada')} ·{' '}
                   <time dateTime={motivo.data}>{dataCivil(motivo.data)}</time>
                 </span>
               </>
@@ -353,10 +351,10 @@ function MotivoEFoco({
       ) : (
         <div>
           <CampoVisao
-            rotulo="Foco atual"
+            rotulo="O que queremos alcançar agora?"
             origem={
               sintese
-                ? `${dados?.secaoSintese} · ${sintese.campo}`
+                ? `${rotuloExibicao(dados?.secaoSintese ?? 'Anamnese')} · ${sintese.campo}`
                 : dados
                   ? 'A equipe pode registrar as prioridades na Síntese da Anamnese.'
                   : undefined
@@ -368,14 +366,17 @@ function MotivoEFoco({
       )}
       {dados?.resumo?.estado === 'informado' ? (
         <div>
-          <CampoVisao rotulo="Resumo do case manager" origem="Anamnese · Síntese do case manager">
+          <CampoVisao
+            rotulo="Como a Case Manager resume o caso?"
+            origem="Anamnese · Síntese do case manager"
+          >
             {dados.resumo.valor}
           </CampoVisao>
         </div>
       ) : null}
       {dados?.alertas?.estado === 'informado' ? (
         <div>
-          <CampoVisao rotulo="Alertas registrados" origem="Anamnese · Síntese do case manager">
+          <CampoVisao rotulo="O que exige atenção?" origem="Anamnese · Síntese do case manager">
             {dados.alertas.valor}
           </CampoVisao>
         </div>
@@ -396,7 +397,7 @@ function FocoDoPlano({
   if (estado.fase !== 'pronto' || !estado.confirmado) {
     return (
       <CampoVisao
-        rotulo="Foco atual"
+        rotulo="O que queremos alcançar agora?"
         origem={
           estado.fase === 'erro' && !semPermissao(estado.erro) ? (
             <Botao peso="discreto" aoAtivar={tentarNovamente}>
@@ -412,7 +413,7 @@ function FocoDoPlano({
   const emAndamento = estado.dados.itens.find(({ objetivo }) => objetivo.estado === 'em andamento');
   return (
     <CampoVisao
-      rotulo="Foco atual"
+      rotulo="O que queremos alcançar agora?"
       origem={
         <a href={hashFicha(pacienteId, 'plano')} data-atalho-da-visao>
           {emAndamento ? 'Objetivo em andamento no Plano de cuidado' : 'Ver Plano de cuidado'}
@@ -420,7 +421,7 @@ function FocoDoPlano({
       }
     >
       {emAndamento ? (
-        emAndamento.objetivo.descricao
+        rotuloExibicao(emAndamento.objetivo.descricao)
       ) : (
         <>
           <span>Nenhum objetivo em andamento nesta consulta.</span> O foco aparece aqui quando há um
@@ -475,15 +476,18 @@ function ProximosPassos({
     <ul className="visao-caso-lista">
       {tarefas.map(({ tarefa_id, tarefa }) => {
         const atribuicao = equipe?.atribuicoes.find((item) => item.tarefa_id === tarefa_id);
+        const conta =
+          atribuicao && equipe?.contas.find((p) => p.id === atribuicao.responsavel_usuario_id);
         const nome = atribuicao
-          ? (equipe?.contas.find((conta) => conta.id === atribuicao.responsavel_usuario_id)?.nome ??
-            'Conta da equipe')
+          ? conta && equipe
+            ? nomeConta(conta, equipe.contas)
+            : 'Conta da equipe'
           : equipe === null
             ? undefined
             : tarefa.responsavel;
         return (
           <li key={tarefa_id}>
-            <strong className="col-span-full">{tarefa.descricao}</strong>
+            <strong className="col-span-full">{rotuloExibicao(tarefa.descricao)}</strong>
             <span className="visao-caso-prazo text-meta">
               Prazo: <time dateTime={tarefa.prazo}>{dataCivil(tarefa.prazo)}</time>
             </span>
@@ -492,9 +496,11 @@ function ProximosPassos({
             </MarcaEstado>
             <span className="col-span-full text-meta text-sistema-texto-secundario">
               {nome
-                ? `Responsável: ${nome}`
+                ? atribuicao
+                  ? `Responsável: ${rotuloExibicao(nome)}`
+                  : `Responsável informado: ${rotuloExibicao(nome)}`
                 : equipe
-                  ? 'Sem atribuição no sistema'
+                  ? 'Nenhuma conta recebeu esta tarefa'
                   : 'Consulte o responsável em Tarefas'}
               {atribuicao && !atribuicao.com_acesso ? ' (sem acesso ao caso)' : null}
             </span>
@@ -522,12 +528,12 @@ function previaDoContexto(itens: readonly ElementoContexto[]): Corpo | null {
       <dl className="m-0 grid min-w-0 gap-sistema-3">
         {importante ? (
           <div>
-            <CampoVisao rotulo="O que importa para a pessoa">{importante.descricao}</CampoVisao>
+            <CampoVisao rotulo="O que importa para a pessoa?">{importante.descricao}</CampoVisao>
           </div>
         ) : null}
         {rotina || recursos ? (
           <div>
-            <dt className="text-meta font-semibold">Rotina e recursos</dt>
+            <dt className="text-meta font-semibold">Como é o dia a dia e que apoio já existe?</dt>
             {rotina ? <dd className="m-0 text-corpo">Rotina: {rotina.descricao}</dd> : null}
             {recursos ? <dd className="m-0 text-corpo">Recursos: {recursos.descricao}</dd> : null}
           </div>
@@ -863,7 +869,8 @@ export function TelaVisaoCaso({
             {itens.map(({ diario_registro_id, instante, autor, trecho }) => (
               <li key={diario_registro_id}>
                 <p className="m-0 text-meta text-sistema-texto-secundario">
-                  Relato familiar · {autor.nome ?? 'Familiar'} · {dataDeInstante(instante)}
+                  Relato familiar · {rotuloExibicao(autor.nome ?? 'Familiar')} ·{' '}
+                  {dataDeInstante(instante)}
                 </p>
                 <p className="m-0 text-corpo">{trecho}</p>
                 <a
@@ -1020,7 +1027,7 @@ export function TelaVisaoCaso({
                       return !resposta || resposta.estado === 'pendente';
                     }),
                   )
-                  .map((secao) => secao.id);
+                  .map((secao) => rotuloExibicao(secao.id));
                 return {
                   conteudo: incompletas.length ? (
                     <div className="visao-caso-incompletas">
@@ -1308,28 +1315,30 @@ export function TelaVisaoCaso({
                     ),
                   }}
                   desenhar={(pagina) => {
-                    const ativos = pagina.itens.filter(
-                      ({ objetivo }) => !OBJETIVOS_ENCERRADOS.has(objetivo.estado),
-                    );
+                    const ativos = pagina.itens
+                      .filter(({ objetivo }) => !OBJETIVOS_ENCERRADOS.has(objetivo.estado))
+                      .sort((a, b) => a.objetivo.dataRevisao.localeCompare(b.objetivo.dataRevisao));
                     const recente = maisRecente(pagina.itens.map((item) => item.data));
                     return {
                       conteudo: ativos.length ? (
                         <ul className="visao-caso-lista" aria-label="Objetivos ativos">
                           {ativos.map(({ objetivo_id, objetivo }) => (
                             <li key={objetivo_id} className="visao-caso-objetivo">
-                              <div className="grid min-w-0 gap-sistema-1">
-                                <strong>{objetivo.descricao}</strong>
-                                <span className="text-meta text-sistema-texto-secundario">
-                                  {objetivo.observacaoProgresso}
-                                </span>
+                              <div className="flex flex-wrap items-baseline justify-between gap-sistema-2">
+                                <strong>{rotuloExibicao(objetivo.descricao)}</strong>
+                                <MarcaEstado tom="suave">{objetivo.estado}</MarcaEstado>
                               </div>
-                              <span className="text-meta">{objetivo.responsavel}</span>
                               <span className="text-meta">
-                                {`Revisão prevista: ${dataCivil(objetivo.dataRevisao)}`}
+                                Como acompanhar? {objetivo.observacaoProgresso}
                               </span>
-                              <MarcaEstado tom="suave" className="justify-self-start">
-                                {objetivo.estado}
-                              </MarcaEstado>
+                              <div className="flex flex-wrap gap-x-sistema-4 gap-y-sistema-1 text-meta text-sistema-texto-secundario">
+                                <span>
+                                  {objetivo.responsavel === 'Não informado na fonte'
+                                    ? 'Responsável a definir'
+                                    : `Responsável: ${rotuloExibicao(objetivo.responsavel)}`}
+                                </span>
+                                <span>{`Revisão prevista: ${dataCivil(objetivo.dataRevisao)}`}</span>
+                              </div>
                             </li>
                           ))}
                         </ul>
@@ -1382,7 +1391,7 @@ export function TelaVisaoCaso({
                             <span className="visao-caso-pessoa" aria-hidden="true">
                               {iniciais(pessoa.nome)}
                             </span>
-                            <strong>{pessoa.nome}</strong>
+                            <strong>{rotuloExibicao(pessoa.nome)}</strong>
                             <span className="text-meta text-sistema-texto-secundario">
                               {rotuloTipoPessoa(pessoa)}
                             </span>

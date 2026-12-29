@@ -105,3 +105,19 @@ O sistema SHALL guiar cada pessoa por objetivos, respeitar a audiência do caso 
 - **WHEN** alguém abre a área do caso para vincular uma conta
 - **THEN** a concessão identifica conta e caso antes do envio e a criação pela ficha restringe o perfil à família
 - **AND** quem tem permissão financeira encontra período, pendências e fechamento sem alteração automática de valores
+
+### Requirement: Leitura contextual da ficha e do plano
+
+A ficha SHALL separar leitura de preenchimento e distinguir as informações da fonte dos registros de execução.
+
+#### Scenario: Retomar uma entrevista salva
+
+- **WHEN** a pessoa autorizada entra na Anamnese com respostas salvas
+- **THEN** lê perguntas e respostas por seção, sem passar por um formulário vazio
+- **AND** consegue iniciar ou retomar a edição autorizada sem alterar a versão por navegar
+
+#### Scenario: Interpretar o caso e conduzir o plano
+
+- **WHEN** a equipe abre a ficha ou o plano
+- **THEN** lê nomes sem prefixo técnico de teste, entende o que o relato responde e distingue coordenação citada de atribuição efetiva
+- **AND** reconhece os objetivos, os responsáveis disponíveis, os marcos de revisão e como registrar o acompanhamento sem deduzir cumprimento pelo prazo

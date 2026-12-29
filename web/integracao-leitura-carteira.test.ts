@@ -299,12 +299,12 @@ it.each(['carteira', 'home'] as const)(
     const leitura = await abrir(emCasa ? undefined : '#carteira');
     const sessaoOriginal = () => sessaoDaEquipe(false, 'profissional');
     (await leitura.sessoes(1)).responder(sessaoOriginal());
-    const nomeAnterior = '[TESTE] Pessoa do recorte anterior';
-    const nomeAtual = '[TESTE] Pessoa do recorte vigente';
+    const nomeAnterior = 'Pessoa do recorte anterior';
+    const nomeAtual = 'Pessoa do recorte vigente';
     const vista = () => document.getElementById(emCasa ? 'home-view' : 'lista-view');
     const paginasIniciais = emCasa ? 2 : 1;
     for (let n = 1; n <= paginasIniciais; n++)
-      (await leitura.paginas(n)).responder(pagina(nomeAnterior));
+      (await leitura.paginas(n)).responder(pagina(`[TESTE] ${nomeAnterior}`));
     await vi.waitFor(() => expect(vista()?.textContent).toContain(nomeAnterior));
 
     visibilidade(true);
@@ -313,7 +313,7 @@ it.each(['carteira', 'home'] as const)(
     await leitura.paginas(paginasIniciais + 1);
     expect(vista()?.textContent).not.toContain(nomeAnterior);
     for (let n = 1; n <= paginasIniciais; n++)
-      (await leitura.paginas(paginasIniciais + n)).responder(pagina(nomeAtual));
+      (await leitura.paginas(paginasIniciais + n)).responder(pagina(`[TESTE] ${nomeAtual}`));
     await vi.waitFor(() => expect(vista()?.textContent).toContain(nomeAtual));
     expect(vista()?.textContent).not.toContain(nomeAnterior);
   },

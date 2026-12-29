@@ -1,3 +1,4 @@
+import { rotuloExibicao } from './rotulo-exibicao.js';
 import { ContactRound } from 'lucide-react';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { rotuloTipoPessoa } from '../packages/contracts/src/rede-cuidado.js';
@@ -60,7 +61,7 @@ export function ContatosVisao({
       mostrar(
         (resposta?.conteudo ?? [])
           .map((p) => ({
-            nome: p.nome,
+            nome: rotuloExibicao(p.nome),
             id: p.id,
             papel: rotuloTipoPessoa(p),
             contato: p.contato,

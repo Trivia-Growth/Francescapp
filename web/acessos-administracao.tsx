@@ -1,3 +1,4 @@
+import { rotuloExibicao } from './rotulo-exibicao.js';
 /* Acessos ao sistema — a tela de criar usuário, reconstruída em React sobre a ilha.
  *
  * Alvo literal da queixa de 24/11/2026: *"Tela de criar usuário muito feia, uma caixa
@@ -361,8 +362,8 @@ export function TelaAcessos({
       definirItens(trocados);
       definirStatus(
         alterado.estado === 'revogado'
-          ? `Acesso de ${alterado.nome} revogado. As sessões abertas foram encerradas e a entrada está bloqueada.`
-          : `Acesso de ${alterado.nome} reativado. A pessoa precisa entrar de novo.`,
+          ? `Acesso de ${rotuloExibicao(alterado.nome)} revogado. As sessões abertas foram encerradas e a entrada está bloqueada.`
+          : `Acesso de ${rotuloExibicao(alterado.nome)} reativado. A pessoa precisa entrar de novo.`,
       );
     });
     return true;
@@ -499,7 +500,7 @@ export function TelaAcessos({
       largura: 'w-[27%]',
       celula: (item) => (
         <span className="administracao-pessoa-bloco">
-          <span className="administracao-pessoa-email">{item.nome}</span>
+          <span className="administracao-pessoa-email">{rotuloExibicao(item.nome)}</span>
           <span className="administracao-pessoa-detalhe">{item.email}</span>
         </span>
       ),
@@ -529,7 +530,7 @@ export function TelaAcessos({
             peso="discreto"
             disabled={ocupada}
             aoAtivar={() => opcoes.abrirCasos?.()}
-            rotuloLeitura={`Ver na ficha os casos de ${item.nome}`}
+            rotuloLeitura={`Ver na ficha os casos de ${rotuloExibicao(item.nome)}`}
           >
             Ver na ficha
           </Botao>
@@ -567,7 +568,7 @@ export function TelaAcessos({
                 tamanho="linha"
                 disabled={ocupada}
                 aoAtivar={() => vincularCaso(item)}
-                rotuloLeitura={`Vincular caso a ${item.nome}`}
+                rotuloLeitura={`Vincular caso a ${rotuloExibicao(item.nome)}`}
               >
                 <span>Vincular caso</span>
                 <ArrowUpRight size={14} aria-hidden="true" />
@@ -593,7 +594,7 @@ export function TelaAcessos({
       celula: (item) => (
         <details className="pessoas-gerenciar" key={item.operacao_id}>
           <summary>
-            Gerenciar<span className="sr-only"> acesso de {item.nome}</span>
+            Gerenciar<span className="sr-only"> acesso de {rotuloExibicao(item.nome)}</span>
           </summary>
           <span className="administracao-pessoa-detalhe">
             Cadastro em <time dateTime={item.criado_em}>{formatarInstante(item.criado_em)}</time>
@@ -624,7 +625,7 @@ export function TelaAcessos({
                   tamanho="linha"
                   disabled={ocupada}
                   marca="revogar-acesso"
-                  aria-label={`Revogar acesso de ${item.nome}`}
+                  aria-label={`Revogar acesso de ${rotuloExibicao(item.nome)}`}
                   aoAtivar={() => abrirMudanca(item, 'revogar')}
                 >
                   Revogar acesso
@@ -636,7 +637,7 @@ export function TelaAcessos({
                   tamanho="linha"
                   disabled={ocupada}
                   marca="reativar-acesso"
-                  aria-label={`Reativar acesso de ${item.nome}`}
+                  aria-label={`Reativar acesso de ${rotuloExibicao(item.nome)}`}
                   aoAtivar={() => abrirMudanca(item, 'reativar')}
                 >
                   Reativar acesso
@@ -822,8 +823,8 @@ export function TelaAcessos({
         medida="decisao"
         titulo={
           mudanca?.acao === 'reativar'
-            ? `Reativar o acesso de ${mudanca.item.nome}?`
-            : `Revogar o acesso de ${mudanca?.item.nome ?? ''}?`
+            ? `Reativar o acesso de ${rotuloExibicao(mudanca.item.nome)}?`
+            : `Revogar o acesso de ${rotuloExibicao(mudanca?.item.nome ?? '')}?`
         }
         descricao={
           mudanca?.acao === 'reativar'

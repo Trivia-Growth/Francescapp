@@ -1,3 +1,4 @@
+import { nomeExibicao } from '../rotulo-exibicao.js';
 import { ChevronLeft, ChevronRight, ClipboardList, Layers3, Plus } from 'lucide-react';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import type { output } from 'zod';
@@ -129,7 +130,7 @@ function AtalhoPendencias({
   paciente: PacienteLista;
   aoAbrir: (paciente: PacienteLista, atalho: HTMLAnchorElement) => void;
 }) {
-  const nome = paciente.nome_preferencia || paciente.nome;
+  const nome = nomeExibicao(paciente.nome_preferencia || paciente.nome);
   return (
     <a
       href={hashFicha(paciente.id, 'pendencias')}

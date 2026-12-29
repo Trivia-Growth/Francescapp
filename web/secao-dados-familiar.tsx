@@ -1,3 +1,4 @@
+import { rotuloExibicao } from './rotulo-exibicao.js';
 /* Dados da pessoa acompanhada vistos pela conta de família, reconstruído em React sobre a ilha
  * (`web/ponte/ilha.ts`).
  *
@@ -96,7 +97,7 @@ export function TelaDadosFamiliar({
           <dl className="m-0 grid min-w-0 max-w-texto gap-sistema-3 rounded-superficie bg-sistema-superficie p-sistema-4 text-corpo shadow-cartao lateral:p-sistema-5">
             <div className="grid min-w-0 gap-sistema-1">
               <dt className="text-meta text-sistema-texto-secundario">Nome</dt>
-              <dd className="m-0 min-w-0 wrap-anywhere">{paciente.nome}</dd>
+              <dd className="m-0 min-w-0 wrap-anywhere">{rotuloExibicao(paciente.nome)}</dd>
             </div>
             <div className="grid min-w-0 gap-sistema-1">
               <dt className="text-meta text-sistema-texto-secundario">Nome de preferência</dt>

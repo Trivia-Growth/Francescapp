@@ -1,3 +1,4 @@
+import { nomeExibicao, rotuloExibicao } from './rotulo-exibicao.js';
 import { ArrowRight, CalendarClock, CalendarCog, ChevronRight, FolderHeart } from 'lucide-react';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -83,7 +84,10 @@ function Atencao({ caso, disponivel }: { caso: MeuCaso; disponivel: boolean }) {
   if (!caso.motivos.length)
     return <span className="meus-casos-em-dia">Sem alertas de acompanhamento</span>;
   return (
-    <ul className="meus-casos-motivos" aria-label={`Motivos de atenção de ${caso.paciente_nome}`}>
+    <ul
+      className="meus-casos-motivos"
+      aria-label={`Motivos de atenção de ${nomeExibicao(caso.paciente_nome)}`}
+    >
       {caso.motivos.map(({ motivo, desde }) => (
         <li key={motivo}>
           <a
@@ -94,7 +98,7 @@ function Atencao({ caso, disponivel }: { caso: MeuCaso; disponivel: boolean }) {
             <span>{rotulosMotivoMeuCaso[motivo]}</span>
             <small title={desde ? dataCivil(desde) : undefined}>{tempoDesde(desde)}</small>
             <span>{acoesMotivo[motivo]}</span>
-            <span className="sr-only"> — abrir no caso de {caso.paciente_nome}</span>
+            <span className="sr-only"> — abrir no caso de {nomeExibicao(caso.paciente_nome)}</span>
           </a>
         </li>
       ))}
@@ -129,7 +133,7 @@ function Revisao({ caso, disponivel }: { caso: MeuCaso; disponivel: boolean }) {
         >
           <CalendarCog size={15} aria-hidden="true" />
           {revisao ? 'Ajustar intervalo' : 'Combinar intervalo de revisão'}
-          <span className="sr-only"> de {caso.paciente_nome}</span>
+          <span className="sr-only"> de {nomeExibicao(caso.paciente_nome)}</span>
         </a>
       ) : null}
     </div>
@@ -143,7 +147,9 @@ function Agenda({ caso }: { caso: MeuCaso }) {
         <strong>Turno em andamento</strong>
         <small>
           desde {formatoHora.format(new Date(caso.turno_aberto.aberto_em))}
-          {caso.turno_aberto.profissional_nome ? ` · ${caso.turno_aberto.profissional_nome}` : ''}
+          {caso.turno_aberto.profissional_nome
+            ? ` · ${rotuloExibicao(caso.turno_aberto.profissional_nome)}`
+            : ''}
         </small>
       </span>
     );
@@ -153,7 +159,9 @@ function Agenda({ caso }: { caso: MeuCaso }) {
         <strong>{formatoTurno.format(new Date(caso.proximo_turno.inicio))}</strong>
         <small>
           Próximo turno
-          {caso.proximo_turno.profissional_nome ? ` · ${caso.proximo_turno.profissional_nome}` : ''}
+          {caso.proximo_turno.profissional_nome
+            ? ` · ${rotuloExibicao(caso.proximo_turno.profissional_nome)}`
+            : ''}
         </small>
       </span>
     );
@@ -302,7 +310,10 @@ export function PainelMeusCasos({
           {dados && acaoGestao && responsaveis.length ? (
             <div className="meus-casos-acoes">
               {acaoGestao(
-                responsaveis.map((caso) => ({ id: caso.paciente_id, nome: caso.paciente_nome })),
+                responsaveis.map((caso) => ({
+                  id: caso.paciente_id,
+                  nome: nomeExibicao(caso.paciente_nome),
+                })),
               )}
             </div>
           ) : null}
