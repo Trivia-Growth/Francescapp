@@ -30,6 +30,7 @@ it('encontra uma tarefa sem acentos, lê e segue vínculos internos sem perder o
   );
   await pessoa.type(busca, 'CONFIGURACAO DO SISTEMA');
   const resultado = tela.getByRole('button', { name: 'Ajustar a Configuração do sistema' });
+  expect(resultado.textContent).toBe('Ajustar a Configuração do sistema');
   expect(resultado.getAttribute('aria-describedby')).toBe(
     'manual-resumo-configuracao manual-publico-configuracao',
   );
