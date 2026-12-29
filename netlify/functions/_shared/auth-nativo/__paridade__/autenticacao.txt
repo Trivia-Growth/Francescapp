@@ -1,4 +1,4 @@
-# 247 padrões, 513 pares método+padrão, 167 chegam ao Auth
+# 249 padrões, 517 pares método+padrão, 169 chegam ao Auth
 ## GET /api/modelos-plano
 valido: 503 servico_indisponivel corpo={erro,request_id}
 cookies=[]
@@ -16350,6 +16350,188 @@ cookies=[]
 etapas=[borda;desc="1",auth;desc="2"]
   > auth POST /token refresh_token
   > auth GET /user
+origem_outra: 403 sem_permissao corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+## GET /api/familiar/pacientes/:paciente_id/pedidos-acesso
+valido: 403 sem_permissao corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",sessao;desc="1"]
+  > auth GET /user
+  > POST rpc consultar_sessao_pedido_nativa api {p_aceitar_familiar,p_request_id,p_rota} []
+anonimo: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+sem_x_sessao: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+token_recusado: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1"]
+  > auth GET /user
+auth_fora: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1"]
+  > auth GET /user
+sessao_fora: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",sessao;desc="1"]
+  > auth GET /user
+  > POST rpc consultar_sessao_pedido_nativa api {p_aceitar_familiar,p_request_id,p_rota} []
+outra_sessao: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",sessao;desc="1"]
+  > auth GET /user
+  > POST rpc consultar_sessao_pedido_nativa api {p_aceitar_familiar,p_request_id,p_rota} []
+outro_usuario: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",sessao;desc="1"]
+  > auth GET /user
+  > POST rpc consultar_sessao_pedido_nativa api {p_aceitar_familiar,p_request_id,p_rota} []
+inativo: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",sessao;desc="1"]
+  > auth GET /user
+  > POST rpc consultar_sessao_pedido_nativa api {p_aceitar_familiar,p_request_id,p_rota} []
+familia: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",sessao;desc="1",cofre;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc consultar_sessao_pedido_nativa api {p_aceitar_familiar,p_request_id,p_rota} []
+  > POST rpc pedido_familiar api {p_transporte} [USUARIO,SESSAO,PARAMETRO]
+renovado: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="2"]
+  > auth POST /token refresh_token
+  > auth GET /user
+origem_outra: 403 sem_permissao corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+## POST /api/familiar/pacientes/:paciente_id/pedidos-acesso
+valido: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+anonimo: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+sem_x_sessao: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+token_recusado: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+auth_fora: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+sessao_fora: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+outra_sessao: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+outro_usuario: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+inativo: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+familia: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+renovado: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+origem_outra: 403 sem_permissao corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+## GET /api/pacientes/:paciente_id/pedidos-acesso
+valido: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",sessao;desc="1",cofre;desc="1",rpc;desc="1"]
+  > auth GET /user
+  > POST rpc consultar_sessao_pedido_nativa api {p_aceitar_familiar,p_request_id,p_rota} []
+  > POST rpc pedido_familiar api {p_transporte} [USUARIO,SESSAO,PARAMETRO]
+anonimo: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+sem_x_sessao: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+token_recusado: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1"]
+  > auth GET /user
+auth_fora: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1"]
+  > auth GET /user
+sessao_fora: 503 servico_indisponivel corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",sessao;desc="1"]
+  > auth GET /user
+  > POST rpc consultar_sessao_pedido_nativa api {p_aceitar_familiar,p_request_id,p_rota} []
+outra_sessao: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",sessao;desc="1"]
+  > auth GET /user
+  > POST rpc consultar_sessao_pedido_nativa api {p_aceitar_familiar,p_request_id,p_rota} []
+outro_usuario: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",sessao;desc="1"]
+  > auth GET /user
+  > POST rpc consultar_sessao_pedido_nativa api {p_aceitar_familiar,p_request_id,p_rota} []
+inativo: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",sessao;desc="1"]
+  > auth GET /user
+  > POST rpc consultar_sessao_pedido_nativa api {p_aceitar_familiar,p_request_id,p_rota} []
+familia: 403 sem_permissao corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="1",sessao;desc="1"]
+  > auth GET /user
+  > POST rpc consultar_sessao_pedido_nativa api {p_aceitar_familiar,p_request_id,p_rota} []
+renovado: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1",auth;desc="2"]
+  > auth POST /token refresh_token
+  > auth GET /user
+origem_outra: 403 sem_permissao corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+## POST /api/pacientes/:paciente_id/pedidos-acesso
+valido: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+anonimo: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+sem_x_sessao: 401 nao_autenticado corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+token_recusado: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+auth_fora: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+sessao_fora: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+outra_sessao: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+outro_usuario: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+inativo: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+familia: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
+renovado: 422 entrada_invalida corpo={erro,request_id}
+cookies=[]
+etapas=[borda;desc="1"]
 origem_outra: 403 sem_permissao corpo={erro,request_id}
 cookies=[]
 etapas=[borda;desc="1"]

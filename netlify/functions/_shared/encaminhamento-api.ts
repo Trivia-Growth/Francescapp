@@ -1,3 +1,4 @@
+import { caminhoPedidos, caminhoFila } from '../../../packages/contracts/src/pedido-familiar.ts';
 import {
   caminhoCadastroRelatoPortal,
   caminhoDisponibilidadeRelatoPortal,
@@ -96,6 +97,7 @@ export const dominiosExclusivosDaApi: readonly string[] = [
   'operacao',
   'pre-anamnese',
   'progresso-objetivos',
+  'pedido-familiar',
   'circulo-familiar',
   'rede-familia',
   'relatorio-mensal',
@@ -630,6 +632,8 @@ export const tabelaEncaminhamentoApi: readonly RotaEncaminhada[] = Object.freeze
     destino: 'api',
   },
   // Item 27 (ecomapa) · E12: rede publicada para a família.
+  { padrao: caminhoPedidos, funcao: 'pedido-familiar', destino: 'api' },
+  { padrao: caminhoFila, funcao: 'pedido-familiar', destino: 'api' },
   { padrao: caminhoCirculo, funcao: 'circulo-familiar', destino: 'api' },
   { padrao: caminhoCirculoEquipe, funcao: 'circulo-familiar', destino: 'api' },
   { padrao: caminhoRedeFamilia, funcao: 'rede-familia', destino: 'api' },

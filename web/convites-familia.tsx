@@ -144,8 +144,9 @@ export function TelaConvitesFamilia({
       </h3>
       {porLink && (
         <p className="m-0 max-w-texto text-meta text-sistema-texto-secundario">
-          A pessoa abre o convite, cria a senha com o e-mail informado e passa a acompanhar este
-          caso.
+          A pessoa aceita o convite com a conta do e-mail indicado ou cria uma senha para começar.
+          Esta lista também pode incluir pedidos aprovados da família. Antes de copiar o link,
+          confirme o destinatário e se o acesso ainda é adequado. Envie o link diretamente à pessoa.
         </p>
       )}
       <form

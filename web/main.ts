@@ -2178,6 +2178,12 @@ function VisaoComSituacao({
 
 type PropsPortal = ComponentProps<typeof import('./portal-familia.js').PortalFamilia>;
 
+const PedidosDoPortal = lazy(() =>
+  import('./pedidos-familiares.js').then(({ PedidosFamiliares }) => ({
+    default: PedidosFamiliares,
+  })),
+);
+
 function PortalComAudiencia({
   Tela,
   ...props
@@ -2387,6 +2393,16 @@ function secoesDaFicha(
             pacienteId: paciente.id,
             pontos,
             acesso: portal,
+            pedidosAcesso: createElement(
+              Suspense,
+              { fallback: null },
+              createElement(PedidosDoPortal, {
+                key: escopoEdicao,
+                pacienteId: paciente.id,
+                servico: api,
+                aoPerderAcesso: portal.aoPerderAcesso,
+              }),
+            ),
             circulo: createElement(CirculoFamiliar, {
               key: escopoEdicao,
               pacienteId: paciente.id,
@@ -3409,10 +3425,12 @@ function secoesDaFicha(
       id: 'acesso-familia',
       rotulo: 'Acesso da família',
       compor: async () => {
-        const [{ TelaAcessoFamilia }, { criarServicoVinculoFamiliaHttp }] = await Promise.all([
-          import('./acesso-familia.js'),
-          import('./servico-vinculo-familia-http.js'),
-        ]);
+        const [{ TelaAcessoFamilia }, { criarServicoVinculoFamiliaHttp }, { PedidosFamiliares }] =
+          await Promise.all([
+            import('./acesso-familia.js'),
+            import('./servico-vinculo-familia-http.js'),
+            import('./pedidos-familiares.js'),
+          ]);
         const admin = atual.usuario.perfil === 'administrador';
         const convites = admin
           ? createElement((await import('./convites-familia.js')).TelaConvitesFamilia, {
@@ -3423,7 +3441,7 @@ function secoesDaFicha(
               acessoPerdido,
             })
           : undefined;
-        return createElement(TelaAcessoFamilia, {
+        const manual = createElement(TelaAcessoFamilia, {
           key: paciente.id,
           nomeCaso: nomeExibicao(paciente.nome),
           pacienteId: paciente.id,
@@ -3436,6 +3454,18 @@ function secoesDaFicha(
           servico: criarServicoVinculoFamiliaHttp(identidadeAtual),
           acessoPerdido,
         });
+        const pedidos =
+          atual.usuario.perfil === 'administrador' ||
+          (atual.usuario.funcao === 'case_manager' && papelDoCaso(atual, paciente.id) === 'titular')
+            ? createElement(PedidosFamiliares, {
+                key: JSON.stringify([assinaturaSessao(atual), paciente.id]),
+                pacienteId: paciente.id,
+                servico: api,
+                equipe: true,
+                aoPerderAcesso: acessoPerdido,
+              })
+            : null;
+        return createElement(Fragment, null, pedidos, manual);
       },
     });
   secoes.push({
