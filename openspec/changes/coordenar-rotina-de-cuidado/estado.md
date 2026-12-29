@@ -171,3 +171,7 @@ Quatro níveis explícitos e dois estados adicionais. A ausência de resposta fi
 ## Etapa 37 · 29/12
 
 No Diário da equipe, Semana e Mês consultam as versões vigentes pela data civil do atendimento. O caso de ensaio tem uma evolução em cada intervalo. Navegador local confirmou uma única leitura e foco no registro de origem. Os relatos, as notas privadas e os contatos ficam fora. O relatório de plantão e a publicação mensal continuam separados. Próxima etapa é conferir o link externo.
+
+## Etapa 38 · 29/12
+
+Indica obrigatoriedade e quantidade respondida. O aviso nativo inclui a seleção isolada do vínculo e depende de suporte do navegador. Vitest 3/3 após a revisão. Não há persistência no dispositivo, versão individual por resposta ou anexo por link. Próxima etapa é proteger a volta da Agenda.

@@ -165,6 +165,19 @@ export function Formulario({ tokenInicial }: { tokenInicial: string | null }) {
   const paciente = destinatario === 'paciente';
   const perguntas = paciente ? perguntasParaPaciente : campos;
   const fim = passo === total - 1;
+  const respondidas = camposPreAnamnese.filter((item) => respostas[item]?.trim()).length;
+  const protegerSaida =
+    abertura === 'pronta' && (Boolean(nome.trim()) || Boolean(vinculo) || respondidas > 0);
+
+  useEffect(() => {
+    if (!protegerSaida) return;
+    function avisarSaida(evento: BeforeUnloadEvent) {
+      evento.preventDefault();
+      evento.returnValue = '';
+    }
+    window.addEventListener('beforeunload', avisarSaida);
+    return () => window.removeEventListener('beforeunload', avisarSaida);
+  }, [protegerSaida]);
 
   function encerrar(estado: 'recebida' | 'indisponivel') {
     token.current = null;
@@ -264,12 +277,17 @@ export function Formulario({ tokenInicial }: { tokenInicial: string | null }) {
             <label htmlFor="passos">
               {editando ? 'Edição' : `Passo ${passo + 1} de ${total}`} ·{' '}
               {campo
-                ? `Pergunta ${passo} de ${camposPreAnamnese.length}`
+                ? `Pergunta ${passo} de ${camposPreAnamnese.length} · ${campo === 'identificacao' ? 'Obrigatória' : 'Opcional'}`
                 : fim
                   ? 'Revisão'
                   : 'Sobre você'}
             </label>
-            <progress id="passos" value={passo + 1} max={total} />
+            <progress id="passos" value={editando ? total : passo + 1} max={total} />
+            {campo ? (
+              <span>
+                {respondidas} de {camposPreAnamnese.length} respostas preenchidas
+              </span>
+            ) : null}
           </div>
           <form
             autoComplete="off"
@@ -293,8 +311,12 @@ export function Formulario({ tokenInicial }: { tokenInicial: string | null }) {
                     : 'Este link é para um familiar ou responsável. Informe seu nome aqui. Na próxima etapa, você vai identificar a pessoa que recebe o cuidado.'}
                 </p>
                 <p className="opcional">
-                  A coordenação do cuidado vai revisar suas respostas após o envio. Até lá, elas
-                  ficam só nesta aba e se perdem se você fechar ou atualizar a página.
+                  Este formulário recebe apenas texto e não aceita anexos. Para enviar documentos,
+                  fale com a coordenação do cuidado.
+                </p>
+                <p className="opcional">
+                  Este formulário não salva rascunho. Se você fechar ou atualizar a página, pode
+                  perder o que preencheu.
                 </p>
                 <label htmlFor="informante">Seu nome</label>
                 <input
@@ -347,22 +369,21 @@ export function Formulario({ tokenInicial }: { tokenInicial: string | null }) {
                 <div className="opcional" id="orientacao">
                   <p>Exemplo: {perguntas[campo].exemplo}</p>
                   <p>
-                    {campo === 'identificacao'
-                      ? 'Resposta obrigatória'
-                      : 'Você pode seguir sem responder.'}{' '}
-                    · {respostas[campo]?.length ?? 0} de {limiteRespostaPreAnamnese} caracteres
+                    {campo !== 'identificacao' && !respostas[campo]?.trim()
+                      ? 'Para pular, clique em “Continuar”. '
+                      : null}
+                    {respostas[campo]?.length ?? 0} de {limiteRespostaPreAnamnese} caracteres
                   </p>
                 </div>
               </>
             ) : (
               <>
                 <p>
-                  A coordenação do cuidado vai receber apenas o que você preencheu. Depois do envio,
-                  o link será encerrado.
+                  A coordenação do cuidado vai revisar o que você preencheu. Depois do envio, o link
+                  será encerrado.
                 </p>
                 <output>
-                  {camposPreAnamnese.filter((item) => respostas[item]?.trim()).length} de{' '}
-                  {camposPreAnamnese.length} perguntas respondidas
+                  {respondidas} de {camposPreAnamnese.length} perguntas respondidas
                 </output>
                 <dl>
                   <div>
