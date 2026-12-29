@@ -187,7 +187,7 @@ function BuscaIntegralCarteira({
           autoComplete="off"
           maxLength={120}
           aria-describedby={idEscopo}
-          placeholder="Helena ou CAS-123"
+          placeholder="ex.: Helena ou CAS-123"
           value={texto}
           onChange={(evento) => aoEditar(evento.currentTarget.value)}
         />
