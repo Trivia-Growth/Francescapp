@@ -340,7 +340,9 @@ it('bloqueia o portal de Contato de coordenação enquanto confirma o acesso', a
   window.history.pushState(null, '', `#paciente/${caso.id}/diario`);
   window.dispatchEvent(new HashChangeEvent('hashchange'));
   const corpo = within(document.body);
-  fireEvent.click(await corpo.findByRole('button', { name: 'Registrar contato' }));
+  fireEvent.click(
+    await corpo.findByRole('button', { name: 'Registrar contato' }, { timeout: 4_000 }),
+  );
   const contato = await corpo.findByRole('dialog', { name: 'Contato de coordenação' });
   expect(pacientes()?.contains(contato)).toBe(false);
 

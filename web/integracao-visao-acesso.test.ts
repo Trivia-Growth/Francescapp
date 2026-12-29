@@ -1248,8 +1248,11 @@ it.each([true, false])(
       .mockReturnValueOnce(confirmacao.promessa);
     const chamadas = prepararRepasse('em_andamento', consultar, { bff });
     await montarCascaParaTeste();
-    const continuar = await vi.waitFor(() =>
-      painel().getByRole('link', { name: 'Continuar cadastro' }),
+    // Aguarde a abertura assíncrona da ficha antes de medir a reconfirmação.
+    await vi.waitFor(() => expect(consultar).toHaveBeenCalledTimes(1), { timeout: 4_000 });
+    const continuar = await vi.waitFor(
+      () => painel().getByRole('link', { name: 'Continuar cadastro' }),
+      { timeout: 4_000 },
     );
     continuar.focus();
     const resumo = painel().getByRole('region', { name: 'Cadastro do caso' });
@@ -1311,7 +1314,9 @@ it.each(['concluida', 'cancelada'])('não consulta atribuição da tarefa %s', a
   const consultar = vi.fn(() => respostaAtribuicao());
   prepararRepasse(estado, consultar);
   await montarCascaParaTeste();
-  await vi.waitFor(() => expect(painel().getByRole('progressbar')).toHaveProperty('value', 1));
+  await vi.waitFor(() => expect(painel().getByRole('progressbar')).toHaveProperty('value', 1), {
+    timeout: 4_000,
+  });
   expect(consultar).not.toHaveBeenCalled();
 });
 

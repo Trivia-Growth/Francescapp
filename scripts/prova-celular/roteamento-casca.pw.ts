@@ -42,7 +42,10 @@ test('a entrada interna limpa a senha e mantém a área privada oculta após rec
   } finally {
     liberarResposta();
   }
-  await expect(interno.locator('#interno-feedback')).toContainText('Entrada não autorizada');
+  await expect(interno.locator('#interno-feedback')).toHaveText(
+    'Confira o e-mail, a senha e a liberação da conta pela Administração.',
+  );
+  await expect(senha).toHaveValue('');
   await expect(interno).toHaveAttribute('aria-busy', 'false');
   await expect(page.locator('#administracao-view')).toBeHidden();
 });
