@@ -38,3 +38,7 @@ O teste do anexo usa um documento fictício sem informação de paciente, com ac
 ### Avaliação funcional por atividade
 
 Usar as respostas opcionais da seção existente, com procedência e histórico. Oferecer o vocabulário do item 7, manter níveis anteriores sem equiparação e nunca interpretar a matriz como escala. A avaliação autoral e o objetivo do plano são registros distintos. Não inferir vínculos ou sincronizar campos.
+
+### Consulta de evolução no Diário
+
+Mostrar uma consulta interna por período usando somente as evoluções profissionais já autorizadas e atuais do Diário. Não consultar outras fontes nem gerar novas marcas de leitura. A data é a do atendimento. Diferenciar esta consulta dos relatórios autorizados à família e de uma execução de plantão. O Círculo familiar mantém a autoria disponível à equipe sob demanda e explica que registrar uma pessoa não concede acesso.

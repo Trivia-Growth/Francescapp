@@ -33,6 +33,7 @@
 - [x] 31. Oferecer PTI e PFI com classificação explícita, consulta por plano e tratamento dos objetivos ainda sem classificação.
 - [x] 32. Preparar duas sínteses internas distintas, com intervenção, frequência, responsável, resultado, revisão e situação da aprovação de cada versão.
 - [x] 33. Conferir a emissão do caso e o ciclo real de arquivo interno com recusa à família.
-- [ ] 34. Verificar a disponibilidade do Círculo familiar e da conexão institucional de Agenda sem alterar o acesso amplo da Administração.
+- [x] 34. Verificar a disponibilidade do Círculo familiar e da conexão institucional de Agenda sem alterar o acesso amplo da Administração.
 - [ ] 35. Integrar, revisar e ensaiar o lote nas duas larguras, atualizando o material da apresentação.
 - [ ] 36. Completar a avaliação funcional por atividade com os níveis do item 7, contexto, responsável, metas e datas, preservando versões e autoria sem conversão automática.
+- [ ] 37. Oferecer no Diário da equipe uma síntese semanal ou mensal das evoluções registradas, com período e fonte visíveis.

@@ -107,8 +107,8 @@ export function CirculoFamiliar({ pacienteId, servico, equipe = false, aoPerderA
         <>
           <p>
             {equipe
-              ? 'Registros da família. Eles não aparecem no mapa automaticamente.'
-              : 'Só você e a equipe com acesso à rede podem ver o que você registrar aqui.'}
+              ? 'Quem participa do dia a dia? Confira as indicações da família antes de incluí-las no mapa da rede.'
+              : 'Quem faz parte da rotina? Indique uma escola, um familiar ou um amigo. Só você e a equipe autorizada veem suas indicações.'}
           </p>
           {!itens.length ? (
             <p>Nenhuma relação registrada ainda.</p>
@@ -118,7 +118,10 @@ export function CirculoFamiliar({ pacienteId, servico, equipe = false, aoPerderA
                 <li key={item.id} className="wrap-anywhere">
                   {item.nome} · {tipos[item.tipo]}
                   {equipe && item.autor_id ? (
-                    <small className="block">Conta autora · {item.autor_id}</small>
+                    <details className="text-meta text-sistema-texto-secundario">
+                      <summary className="cursor-pointer">Identificar conta autora</summary>
+                      <span>Identificador da conta · {item.autor_id}</span>
+                    </details>
                   ) : null}
                 </li>
               ))}
@@ -174,6 +177,9 @@ export function CirculoFamiliar({ pacienteId, servico, equipe = false, aoPerderA
               >
                 Registrar relação
               </Botao>
+              <p className="m-0 text-meta">
+                Registrar uma relação não envia convite nem dá acesso ao caso.
+              </p>
               <output>{fase === 'salvo' ? 'Relação registrada.' : ''}</output>
             </Formulario>
           ) : null}

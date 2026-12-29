@@ -159,3 +159,7 @@ Previas de PTI e PFI reconsultam catálogo, versões, vínculo e cobertura. Impr
 ## Etapa 33 · 29/12
 
 Amostra neutra em PDF enviada ao Drive pela equipe, versão única. Os bytes coincidiram em nova sessão. Portal sem o documento na lista e 403 no acesso direto. PDF de período conferido em 20 páginas, com marca, atribuição, data e versões. Sem plantões assinados nos três casos fictícios. Não há prova do conteúdo de um consolidado diário ou semanal preenchido. Próximo passo é verificar a conexão institucional e o Círculo.
+
+## Etapa 34 · 29/12
+
+Agenda institucional recebeu apenas o papel OAuth SET sem herança e sem administração. Consulta pela Administração 200, desconectada, pela CM 401. Espelho continua desligado. Círculo migrado, Edge api v70 verificada, chave ativada. Consulta de relação fictícia na família, CM, profissional e Administração. Acesso familiar e profissional a outro caso 403 sem registros. A Administração mantém acesso amplo por decisão expressa. Manual e Círculo 15/15. Próximo passo é validar no lote web.

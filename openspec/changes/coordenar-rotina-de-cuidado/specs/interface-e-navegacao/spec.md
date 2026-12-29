@@ -174,3 +174,11 @@ A entrevista SHALL aceitar os quatro níveis descritos no item 7 e gravar detalh
 - **WHEN** a equipe edita uma avaliação existente
 - **THEN** níveis anteriores permanecem íntegros e cada atividade aceita descrição observável, contexto, responsável, meta, prazo e data de reavaliação
 - **AND** a leitura distingue ausência de resposta de não avaliado, preservando a versão anterior sem inferir um indicador clínico
+
+### Requirement: Consulta de evoluções sem nova publicação
+
+O Diário da equipe SHALL agrupar evoluções vigentes por período com base na data civil do atendimento.
+
+#### Scenario: Equipe consulta evoluções do período
+- **WHEN** a equipe solicita a síntese com o Diário já aberto e atualizado
+- **THEN** a consulta exclui contatos e relatos familiares, identifica os registros vigentes e não publica, exporta ou cria conclusões sem fonte

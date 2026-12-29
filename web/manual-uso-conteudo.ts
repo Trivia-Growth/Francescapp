@@ -483,6 +483,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         caminho:
           'Casos › abra o caso › Rede de cuidado. Confira Mais › Saúde e contexto se a aba estiver recolhida.',
         passos: [
+          'Em Círculo de relações, consulte as indicações da família. Use Identificar conta autora para distinguir as contribuições. Confira os dados com a família antes de incluí-los na rede.',
           'Veja se a pessoa já aparece na rede. Compare o nome, a relação e o contato.',
           'Se puder editar, registre a pessoa e o papel correspondente. Use a identificação necessária para o cuidado.',
           'Se ela também precisar acessar o app, abra Equipe com acesso ou Acesso da família e faça a concessão explícita adequada.',
@@ -1006,6 +1007,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         passos: [
           'Se houver mais de uma pessoa na carteira, escolha a correta e confirme o nome.',
           'Abra Avisos para ver novidades. Acesse Documentos ou Orientações para consultar o conteúdo publicado.',
+          'Em Círculo de relações, informe o nome, selecione Escola, Familiar ou Amigo e use Registrar relação. A indicação fica disponível para você e a equipe autorizada. Ela não cria uma conta ou um convite.',
           'Em Agenda, confira a data e o horário do compromisso compartilhado.',
           'Para registrar um acontecimento, abra Contar como foi o dia. Para solicitar contato, abra Pedir retorno, escreva o motivo e use Enviar mensagem. Confira a resposta no Diário junto do pedido. Essas opções dependem do acesso ao Diário.',
         ],
