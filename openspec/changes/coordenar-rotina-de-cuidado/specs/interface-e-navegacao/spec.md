@@ -1,0 +1,33 @@
+## ADDED Requirements
+
+### Requirement: Coordenação reconhece o caso e o próximo passo
+
+A aplicação SHALL destacar o trabalho de hoje, preservar os nomes, as datas e as origens disponíveis e distinguir atividade da equipe, relato familiar e tarefa atribuída.
+
+#### Scenario: Fila e carteira
+
+- **WHEN** a Case Manager abre o dia com múltiplos motivos no mesmo caso
+- **THEN** encontra uma entrada prioritária por pessoa e pode abrir a ação pertinente
+- **AND** a carteira mostra o nome completo, o escopo da busca e a situação recebida sem depender de passar o ponteiro
+
+#### Scenario: Visão e entrevista
+
+- **WHEN** existe história registrada, inclusive em seções antigas
+- **THEN** a ficha apresenta motivo e fonte disponíveis, diferencia objetivo vigente de expectativa e separa histórico de próximos passos
+- **AND** consultar ou reutilizar dados da entrevista não altera valores anteriores sem edição explícita
+
+#### Scenario: Registro familiar e privacidade
+
+- **WHEN** a equipe segue o aviso de um relato
+- **THEN** a tela destaca somente uma versão retornada na leitura autorizada do caso ou mostra os retornos disponíveis
+- **AND** o fluxo de resposta informa a audiência e não anuncia envio antes da confirmação
+
+### Requirement: Controle e navegação legíveis em cada perfil
+
+A interface SHALL usar seleção sálvia de contraste legível, texto e foco visível, com alvos para toque e ações proporcionais às linhas.
+
+#### Scenario: Ficha e administração
+
+- **WHEN** a pessoa alterna entre ficha, navegação global, pessoas, acessos e padrões
+- **THEN** a navegação da ficha tem nome próprio e a tabela de pessoas reserva espaço para foto, perfil, conta e acesso
+- **AND** controles administrativos indisponíveis ao perfil não são oferecidos como se estivessem liberados

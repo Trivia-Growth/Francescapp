@@ -1,0 +1,16 @@
+# Coordenação diária do cuidado
+
+## Why
+
+A Case Manager precisa identificar quem aguarda retorno e entender o próximo passo sem comparar listas, abas e mensagens. No ensaio, o primeiro caso acionável ficou abaixo da primeira tela, nomes foram cortados e a coluna de foto tomou até 291 px por pessoa.
+
+## What Changes
+
+- Priorizar a fila, a pessoa, o motivo, o prazo e a ação. Reorganizar os dados autorizados da carteira e da ficha.
+- Facilitar consulta e edição da entrevista, localizar o relato familiar e manter visível quem recebe a resposta.
+- Distinguir os destinos da administração, as contas, os vínculos e os modelos de cuidado. Usar ações leves e seleção discreta.
+- Preparar o roteiro de entrevista em separado para validação. Não alterar o padrão ativo nem reclassificar respostas anteriores.
+
+## Impact
+
+Delta de interface-e-navegacao na Fase Inicial. Complementa VIS-019, VIS-020, VIS-025 e VIS-029 a VIS-033 do redesign. A orientação do solicitante em 29/12 substitui o uso obrigatório da lateral oliva escura e seleção dourada nas telas internas. FR-005, FR-006, FR-027, FR-028 e FR-072 conservam fontes e alçadas. Sem ampliar audiência, implementar prognóstico ou mudar políticas do banco.
