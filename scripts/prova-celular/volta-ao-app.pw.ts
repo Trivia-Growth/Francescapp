@@ -119,6 +119,43 @@ async function capturar(page: Page, info: TestInfo, nome: string) {
 }
 
 for (const [tela, width, height] of TELAS) {
+  test(`#51 · ${tela}: a ficha recupera o foco após 31 s e o reload inicia outra abertura`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.clock.install();
+    await entrarComoTecnica(page);
+    const api = await montarApi(page, {
+      [`/api/pacientes/${pacientes.itens[0].id}/vinculo`]: () => ({
+        json: envelope({ paciente_id: pacientes.itens[0].id }),
+      }),
+    });
+    await page.goto('/web/index.html#carteira');
+    const linha = page.locator(`[data-paciente-id="${pacientes.itens[0].id}"]`);
+    await linha.click();
+    const voltar = page.locator('#ficha-voltar');
+    await voltar.focus();
+    await expect(voltar).toBeFocused();
+    const rota = page.url();
+    await visibilidade(page, true);
+    await page.clock.setSystemTime(Date.now() + 31_000);
+    api.segurar('/api/sessao');
+    await visibilidade(page, false);
+    await expect(page.locator('#patients-view')).toBeHidden();
+    await expect(page.locator('#abertura-esqueleto')).toBeHidden();
+    api.liberar('/api/sessao');
+    await expect(voltar).toBeFocused();
+    await expect(page).toHaveURL(rota);
+    await voltar.click();
+    await expect(linha).toBeFocused();
+    api.segurar('/api/sessao');
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await conferirAberturaPendente(page);
+    api.liberar('/api/sessao');
+    await expect(linha).toBeVisible();
+  });
+
   for (const pausa of [0, 61] as const) {
     test(`#51 · ${tela}: retorno após ${pausa} s espera sessão e recorte novo`, async ({
       page,

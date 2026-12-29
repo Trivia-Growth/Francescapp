@@ -3874,6 +3874,7 @@ let loginOcupado = false;
 let verificandoSessao = false;
 let revalidacaoPendente = false;
 let focoAposLoginOculto = false;
+let focoDaFichaOculta: HTMLElement | null = null;
 let cadastroOcupado = false;
 let logoutOcupado = false;
 let saidaComCadastroIncerto = false;
@@ -4620,6 +4621,7 @@ function mostrarAcesso(mensagem = '', tom: 'error' | 'success' | 'neutral' = 'ne
   esquecerContagens();
   revalidacaoPendente = false;
   focoAposLoginOculto = false;
+  focoDaFichaOculta = null;
   revisao += 1;
   apagarPacientes();
   encerrarEsperaDeAcesso();
@@ -8030,11 +8032,17 @@ async function revalidarAcesso(): Promise<void> {
       }
       if (contatoRapido?.aviso) contatoRapido.concluir(contatoRapido.aviso);
       encerrarEsperaDeAcesso('retomada');
+      const focoAnterior = focoDaFichaOculta;
+      focoDaFichaOculta = null;
       if (focoAposLoginOculto) {
         focoAposLoginOculto = false;
         document.title = 'FFCMApp | Casos';
         if (ficha) ficha.focarTitulo();
         else focarTituloCasca();
+      } else if (focoAnterior && ficha) {
+        // Uma seção remontada pode ter descartado o controle original.
+        if (fichaView.contains(focoAnterior)) focoAnterior.focus({ preventScroll: true });
+        if (document.activeElement !== focoAnterior) ficha.focarTitulo();
       }
     }
   } catch (erro) {
@@ -8300,7 +8308,10 @@ newPatientLink.addEventListener('click', (evento) => {
 document.addEventListener('visibilitychange', () => {
   fecharGavetaLateral();
   if (sessao) {
-    if (fichaView.contains(document.activeElement)) focoAposLoginOculto = true;
+    const ativo = document.activeElement;
+    if (document.hidden && ativo instanceof HTMLElement && fichaView.contains(ativo)) {
+      focoDaFichaOculta = ativo;
+    }
     patientsView.hidden = true;
     iniciarEsperaDeAcesso('retomada');
     fecharDialogosProtegidos();
