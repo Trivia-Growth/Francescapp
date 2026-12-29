@@ -4,7 +4,7 @@ import { Campo } from './componentes/ui/campo.js';
 import { SelecaoSimples } from './componentes/ui/selecao-simples.js';
 import { Superficie } from './componentes/ui/superficie.js';
 import { indexarManual, normalizarBuscaManual, PERFIS_MANUAL } from './manual-uso-catalogo.js';
-import { CAPITULOS_MANUAL } from './manual-uso-conteudo.js';
+import { CAPITULOS_MANUAL, ROTEIROS_INICIAIS } from './manual-uso-conteudo.js';
 
 const indice = indexarManual(CAPITULOS_MANUAL);
 const tarefasPorId = new Map(indice.map(({ tarefa }) => [tarefa.id, tarefa]));
@@ -23,6 +23,7 @@ export function ManualDeUso() {
   const artigo = aberto === null ? undefined : tarefasPorId.get(aberto);
 
   useLayoutEffect(() => {
+    if (!expandido) return;
     if (artigo) {
       titulo.current?.focus();
       voltando.current = true;
@@ -30,7 +31,7 @@ export function ManualDeUso() {
       busca.current?.focus();
       voltando.current = false;
     }
-  }, [artigo]);
+  }, [artigo, expandido]);
 
   const palavras = normalizarBuscaManual(consulta).split(' ').filter(Boolean);
   const resultados = indice.filter(
@@ -47,9 +48,47 @@ export function ManualDeUso() {
     busca.current?.focus();
   }
 
+  function abrirRoteiro(tarefa: string) {
+    if (expandido && aberto === tarefa) {
+      titulo.current?.focus();
+      return;
+    }
+    definirAberto(tarefa);
+    definirExpandido(true);
+  }
+
   return (
     <Superficie>
-      <details onToggle={(evento) => definirExpandido(evento.currentTarget.open)}>
+      <section aria-labelledby="roteiros-iniciais" className="grid gap-2">
+        <h3 id="roteiros-iniciais" className="m-0 font-serifada text-secao font-semibold">
+          Comece pelo seu perfil
+        </h3>
+        <div className="divide-y divide-borda">
+          {ROTEIROS_INICIAIS.map((roteiro) => (
+            <section key={roteiro.tarefa} className="grid gap-2 py-3">
+              <h4 className={subtitulo}>{roteiro.titulo}</h4>
+              <ol className="m-0 grid list-decimal gap-2 ps-5">
+                {roteiro.passos.map((passo) => (
+                  <li key={passo}>{passo}</li>
+                ))}
+              </ol>
+              <Botao
+                peso="discreto"
+                tamanho="linha"
+                className="justify-self-start"
+                aoAtivar={() => abrirRoteiro(roteiro.tarefa)}
+              >
+                {roteiro.acao}
+              </Botao>
+            </section>
+          ))}
+        </div>
+      </section>
+      <details
+        className="border-t border-borda pt-3"
+        open={expandido}
+        onToggle={(evento) => definirExpandido(evento.currentTarget.open)}
+      >
         <summary className="min-h-alvo-toque cursor-pointer rounded-cartao py-2 font-serifada text-secao font-semibold">
           Manual de uso
         </summary>
@@ -60,7 +99,7 @@ export function ManualDeUso() {
                 {artigo.titulo}
               </h3>
               <p className="m-0 text-meta text-texto-suave">
-                {artigo.perfis.map((publico) => PERFIS_MANUAL[publico]).join(' · ')}
+                {artigo.perfis.map((publico) => PERFIS_MANUAL[publico]).join(', ')}
               </p>
               <p className="m-0">{artigo.resumo}</p>
             </header>
@@ -140,22 +179,22 @@ export function ManualDeUso() {
           </article>
         ) : (
           <div className="mt-3 grid gap-4">
-            <p className="m-0 max-w-[68ch] text-texto-suave">
-              Encontre o caminho, os passos e o que conferir em cada tarefa.
-            </p>
-            <div className="grid gap-3 md:grid-cols-[2fr_1fr_1fr]">
+            <div className="grid gap-3 sm:grid-cols-2">
               <Campo
                 id="manual-busca"
                 ref={busca}
                 tipo="search"
                 rotulo="Buscar tarefa"
                 autoComplete="off"
+                placeholder="Ex.: registrar evolução"
+                classeEnvelope="mb-0! sm:col-span-2"
                 value={consulta}
                 onChange={(evento) => definirConsulta(evento.currentTarget.value)}
               />
               <SelecaoSimples
                 id="manual-categoria"
                 rotulo="Categoria"
+                classeEnvelope="mb-0!"
                 value={categoria}
                 onChange={(evento) => definirCategoria(evento.currentTarget.value)}
               >
@@ -169,6 +208,7 @@ export function ManualDeUso() {
               <SelecaoSimples
                 id="manual-perfil"
                 rotulo="Quem usa"
+                classeEnvelope="mb-0!"
                 value={perfil}
                 onChange={(evento) => definirPerfil(evento.currentTarget.value)}
               >
@@ -204,27 +244,30 @@ export function ManualDeUso() {
                   </h3>
                   <ul className="m-0 list-none divide-y divide-borda p-0">
                     {tarefas.map(({ tarefa }) => (
-                      <li key={tarefa.id} className="grid gap-1 px-2 pt-1 pb-3">
+                      <li key={tarefa.id}>
                         <button
-                          className="min-h-alvo-toque w-fit cursor-pointer text-left text-item font-semibold text-sistema-acao underline-offset-4 hover:underline"
+                          className="grid min-h-alvo-toque w-full cursor-pointer gap-0.5 rounded-sistema-controle px-2 py-2 text-left hover:bg-sistema-hoje focus-visible:outline-2 focus-visible:outline-sistema-foco"
                           type="button"
+                          aria-labelledby={`manual-titulo-${tarefa.id}`}
                           aria-describedby={`manual-resumo-${tarefa.id} manual-publico-${tarefa.id}`}
                           onClick={() => definirAberto(tarefa.id)}
                         >
-                          {tarefa.titulo}
+                          <span
+                            id={`manual-titulo-${tarefa.id}`}
+                            className="text-item font-semibold text-sistema-acao"
+                          >
+                            {tarefa.titulo}
+                          </span>
+                          <span id={`manual-resumo-${tarefa.id}`} className="text-corpo">
+                            {tarefa.resumo}
+                          </span>
+                          <span
+                            id={`manual-publico-${tarefa.id}`}
+                            className="text-meta text-texto-suave"
+                          >
+                            {tarefa.perfis.map((publico) => PERFIS_MANUAL[publico]).join(', ')}
+                          </span>
                         </button>
-                        <p
-                          id={`manual-resumo-${tarefa.id}`}
-                          className="m-0 max-w-[68ch] text-corpo"
-                        >
-                          {tarefa.resumo}
-                        </p>
-                        <p
-                          id={`manual-publico-${tarefa.id}`}
-                          className="m-0 text-meta text-texto-suave"
-                        >
-                          {tarefa.perfis.map((publico) => PERFIS_MANUAL[publico]).join(' · ')}
-                        </p>
                       </li>
                     ))}
                   </ul>

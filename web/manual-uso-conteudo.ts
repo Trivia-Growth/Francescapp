@@ -1,5 +1,40 @@
 import type { CapituloManual } from './manual-uso-catalogo.js';
 
+export const ROTEIROS_INICIAIS = [
+  {
+    titulo: 'Case Manager',
+    passos: [
+      'Em Meus casos, abra a ficha de uma pessoa que você acompanha. Se aparecer Continuar cadastro na Visão do caso, retome por ali a etapa que falta.',
+      'No dia a dia, confira Pendências e próxima revisão na Visão do caso. Para combinar um próximo passo, abra Tarefas, descreva a ação e informe o prazo em Nova tarefa. Se a atribuição estiver disponível, indique quem ficará responsável depois de criar a tarefa.',
+    ],
+    acao: 'Ver roteiro de tarefas',
+    tarefa: 'tarefas',
+  },
+  {
+    titulo: 'Equipe',
+    passos: [
+      'Em Casos, abra a ficha de uma pessoa que você acompanha. Confira o nome e leia a Visão do caso antes de registrar o atendimento.',
+      'Em Diário, use Registrar evolução profissional. Informe quando foi o atendimento e o que aconteceu. Confira Quem verá este registro antes de tocar em Publicar.',
+    ],
+    acao: 'Ver roteiro do Diário da equipe',
+    tarefa: 'diario',
+  },
+  {
+    titulo: 'Família',
+    passos: [
+      'Entre com sua conta Família e abra a pessoa que a equipe vinculou ao seu acesso. No portal, consulte o que ela compartilhou, como documentos e compromissos, quando disponíveis.',
+      'Para contar algo do dia a dia, abra Relatar no Diário, quando disponível. Informe quando aconteceu, escreva o que observou e toque em Publicar para enviar à equipe.',
+    ],
+    acao: 'Ver roteiro do relato familiar',
+    tarefa: 'familia-diario',
+  },
+] satisfies readonly {
+  titulo: string;
+  passos: readonly string[];
+  acao: string;
+  tarefa: string;
+}[];
+
 // Conteúdo editorial do item LittleDev #53, conferido com os caminhos do app.
 export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
   {

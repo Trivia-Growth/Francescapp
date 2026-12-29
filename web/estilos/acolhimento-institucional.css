@@ -174,49 +174,25 @@
   }
 }
 
-@media (min-width: 75rem) {
-  .acolhimento-paineis {
-    grid-template-columns: 1.2fr 1fr;
-    align-items: stretch;
-  }
-
-  .acolhimento-painel:only-child {
-    grid-column: 1 / -1;
-  }
-
-  .acolhimento-etapas {
-    grid-auto-columns: minmax(0, 1fr);
-    grid-auto-flow: column;
-    text-align: center;
-    gap: 0.5rem;
-  }
-
-  .acolhimento-etapas p {
-    hyphens: auto;
-  }
-
-  .acolhimento-etapas li {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-  }
-
-  .acolhimento-etapas li:not(:last-child)::after {
-    width: calc(100% + 0.5rem - 3.55rem);
-    height: 1px;
-    top: 1.625rem;
-    left: calc(50% + 1.8rem);
-  }
-
-  .acolhimento-equipe {
-    grid-auto-columns: minmax(0, 1fr);
-    grid-auto-flow: column;
-    grid-template-columns: none;
-  }
+/* O rótulo legado continua referenciado pelo landmark. A introdução visível é a do React. */
+#regras-introducao {
+  display: none;
 }
 
-#regras-conteudo:has(.acolhimento-faixa, .acolhimento-painel) {
-  max-width: 80rem;
+/* O título da casca continua sendo o destino de foco da navegação. */
+body:has(#regras-view:not([hidden]) #roteiros-iniciais) #titulo-casca {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+body:has(#regras-view:not([hidden]) #roteiros-iniciais)
+  .casca-topbar:has(> #titulo-casca:focus-visible) {
+  box-shadow: inset 0 -2px var(--color-francescato-foco);
 }
 
 @media (min-width: 40rem) {

@@ -17,6 +17,7 @@ it('encontra uma tarefa sem acentos, lê e segue vínculos internos sem perder o
   const tela = render(<TelaRegrasAtendimento servico={{ consultar }} />);
   await pessoa.click(tela.getByText('Manual de uso', { exact: true }));
   const busca = await tela.findByRole('searchbox', { name: 'Buscar tarefa' });
+  expect(busca.placeholder).toBe('Ex.: registrar evolução');
   const categoria = tela.getByRole('combobox', { name: 'Categoria' });
   const perfil = tela.getByRole('combobox', { name: 'Quem usa' });
   await pessoa.selectOptions(
@@ -28,7 +29,12 @@ it('encontra uma tarefa sem acentos, lê e segue vínculos internos sem perder o
     tela.getByRole<HTMLOptionElement>('option', { name: 'Administração' }),
   );
   await pessoa.type(busca, 'CONFIGURACAO DO SISTEMA');
-  await pessoa.click(tela.getByRole('button', { name: 'Ajustar a Configuração do sistema' }));
+  const resultado = tela.getByRole('button', { name: 'Ajustar a Configuração do sistema' });
+  expect(resultado.getAttribute('aria-describedby')).toBe(
+    'manual-resumo-configuracao manual-publico-configuracao',
+  );
+  resultado.focus();
+  await pessoa.keyboard('{Enter}');
 
   const titulo = tela.getByRole('heading', { name: 'Ajustar a Configuração do sistema' });
   expect(document.activeElement).toBe(titulo);
@@ -54,6 +60,42 @@ it('encontra uma tarefa sem acentos, lê e segue vínculos internos sem perder o
     'administracao',
   );
   expect(consultar).toHaveBeenCalledTimes(1);
+});
+
+it.each([
+  ['Ver roteiro de tarefas', 'Atribuir e acompanhar tarefas'],
+  ['Ver roteiro do Diário da equipe', 'Registrar evolução e publicar no Diário'],
+  ['Ver roteiro do relato familiar', 'Enviar relato familiar'],
+])('abre pelo início do guia: %s', async (acao, artigo) => {
+  const pessoa = userEvent.setup();
+  const tela = render(
+    <TelaRegrasAtendimento
+      servico={{
+        consultar: async () => [
+          {
+            chave: 'ffcm.acolhimento.faixa.titulo',
+            rotulo: '[TESTE] Apresentação institucional',
+            valor: '[TESTE] Acolhimento publicado',
+            versao: 1,
+            atualizado_em: '2026-12-28T12:00:00Z',
+          },
+        ],
+      }}
+    />,
+  );
+
+  await tela.findByRole('heading', { name: '[TESTE] Acolhimento publicado' });
+  expect(tela.getAllByRole('heading', { level: 2 })).toEqual([
+    tela.getByRole('heading', { name: 'Como funciona e onde pedir ajuda' }),
+  ]);
+  expect(tela.getByText(/reúne o acompanhamento de cada pessoa entre atendimentos/)).toBeTruthy();
+  expect(tela.queryByRole('searchbox')).toBeNull();
+
+  await pessoa.click(tela.getByRole('button', { name: acao }));
+  expect(document.activeElement).toBe(tela.getByRole('heading', { name: artigo }));
+
+  await pessoa.click(tela.getByRole('button', { name: 'Voltar ao índice' }));
+  expect(document.activeElement).toBe(tela.getByRole('searchbox', { name: 'Buscar tarefa' }));
 });
 
 it('filtra a ajuda da Família, dá saída para busca vazia e preserva regras, instalação e tour', async () => {
