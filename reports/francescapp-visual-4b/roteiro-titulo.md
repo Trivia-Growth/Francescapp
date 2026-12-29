@@ -47,3 +47,14 @@ Ambiente local. A consulta da biblioteca usa um dublê local com catálogo fict�
 4. Na futura conferência de acesso em ambiente de teste autorizado, abra `#administracao/configuracao` com o profissional fictício sem alçada administrativa. A aplicação deve recusar a entrada e manter a biblioteca indisponível. Essa prova de autorização fica pendente no draft.
 
 **Evidência do draft:** preencher com o resultado da rodada autorizada e os pares PNG antes de publicar.
+
+## Recibo da rodada visual
+
+Em 28/12/2026 às 21:27:07 (São Paulo), o roteiro `43da3256` comparou `b2fd39d8` e `b8b4c984` no slot 3 em uma única rodada. A execução terminou com código 0 em **16,29 s**. Os seis PNGs e as medições foram conferidos.
+
+- A 390 px, título e ação cabem na mesma linha no candidato. No cabeçalho limitado a 220 px, a ação desce para a segunda linha sem corte.
+- A 1440 px, a ação permanece na mesma linha do título. A descrição segue legível.
+- Cormorant Garamond a 22 px/500 foi carregada no candidato, sem ícone. “Abrir biblioteca” funcionou nas quatro combinações com a consulta fictícia.
+- A carga de 1 minuto atingiu pico de 1,26 e a pressão de I/O `some avg10` atingiu 6,11%. O grupo Chromium próprio (PGID 4133774), os dois Vites e o temporário foram baixados. A porta `127.0.0.1:26003` ficou livre.
+
+O recibo completo com as capturas está na worktree da prova em `test-results/visual-4b-janela-oEwQD3/recibo.md`. As medições e a baixa estão em `test-results/visual-4b-d5mw9I/`.
