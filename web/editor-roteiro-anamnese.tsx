@@ -1,3 +1,4 @@
+import { usarLista } from './escolha-anamnese.js';
 import { useState } from 'react';
 import { Eye, Plus, Trash2 } from 'lucide-react';
 import { linhaInvalidaRoteiroAnamnese } from '../packages/contracts/src/roteiro-anamnese.js';
@@ -46,13 +47,28 @@ function Previa({ pergunta: p }: { pergunta: PerguntaModelo }) {
               <small>
                 {p.tipo === 'unica' ? 'Escolha uma opção.' : 'Marque todas que se aplicam.'}
               </small>
-              {p.opcoes.map((o, i) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: a prévia admite opções ainda vazias ou repetidas durante a edição.
-                <label className="roteiro-escolha" key={`${o}-${i}`}>
-                  <input type={p.tipo === 'unica' ? 'radio' : 'checkbox'} name="previa-resposta" />
-                  {o || 'Nova opção'}
-                </label>
-              ))}
+              {usarLista(p) ? (
+                <select aria-label="Resposta de exemplo" defaultValue="">
+                  <option value="">Escolha uma opção</option>
+                  {p.opcoes.map((o, i) => (
+                    // biome-ignore lint/suspicious/noArrayIndexKey: a prévia aceita opções repetidas durante a edição.
+                    <option key={i} value={i}>
+                      {o || 'Nova opção'}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                p.opcoes.map((o, i) => (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: a prévia admite opções ainda vazias ou repetidas durante a edição.
+                  <label className="roteiro-escolha" key={`${o}-${i}`}>
+                    <input
+                      type={p.tipo === 'unica' ? 'radio' : 'checkbox'}
+                      name="previa-resposta"
+                    />
+                    {o || 'Nova opção'}
+                  </label>
+                ))
+              )}
               {p.complemento ? (
                 <label>
                   Observação adicional

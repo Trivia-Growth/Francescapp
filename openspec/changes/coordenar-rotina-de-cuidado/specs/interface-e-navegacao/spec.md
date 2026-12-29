@@ -60,3 +60,19 @@ O serviço SHALL oferecer somente à administração autorizada a contagem opcio
 - **WHEN** a solicitação vem de perfil financeiro ou de uma sessão sem alçada
 - **THEN** o servidor recusa sem dados
 - **AND** a consulta de consumidores antigos preserva o formato sem a nova propriedade
+
+### Requirement: Orientação das respostas na entrevista vigente
+
+O sistema SHALL manter as 39 perguntas da carteira na mesma ordem e orientar o preenchimento conforme o tipo de resposta.
+
+#### Scenario: Entrevista nova ou pergunta sem resposta
+
+- **WHEN** uma pergunta é adicionada ou está pendente sem definição salva
+- **THEN** a ficha oferece uma lista para escolhas únicas com quatro ou mais alternativas, botões de opção para listas curtas, caixas para seleções múltiplas e exemplos para respostas narrativas
+- **AND** nenhuma opção é presumida e o servidor valida cada nova definição no roteiro vigente
+
+#### Scenario: Consulta e retomada da entrevista
+
+- **WHEN** uma resposta já existe ou o roteiro chega durante uma edição
+- **THEN** a definição registrada, o texto anterior e a edição em curso mantêm o significado original
+- **AND** salvar outra resposta não associa uma definição nova a uma pendência intocada

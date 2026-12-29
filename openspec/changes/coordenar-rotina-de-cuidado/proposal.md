@@ -9,7 +9,7 @@ A Case Manager precisa identificar quem aguarda retorno e entender o próximo pa
 - Priorizar a fila, a pessoa, o motivo, o prazo e a ação. Reorganizar os dados autorizados da carteira e da ficha.
 - Facilitar consulta e edição da entrevista, localizar o relato familiar e manter visível quem recebe a resposta.
 - Distinguir os destinos da administração, as contas, os vínculos e os modelos de cuidado. Usar ações leves e seleção discreta.
-- Preparar o roteiro de entrevista em separado para validação. Não alterar o padrão ativo nem reclassificar respostas anteriores.
+- Manter o modelo de 18 perguntas separado para validação. Na atualização autorizada em 29/12, orientar as 39 perguntas vigentes sem reinterpretar respostas anteriores.
 
 ## Impact
 

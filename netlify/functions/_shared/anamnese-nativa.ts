@@ -102,7 +102,12 @@ function confirmarPerguntas(
       if (!resposta.pergunta) return true;
       const registrada = original?.respostas.find(({ campo }) => campo === resposta.campo);
       if (registrada?.pergunta) return true; // A definição foi comparada acima.
-      if (registrada || original?.camposEsperados.includes(resposta.campo)) return false;
+      if (registrada && registrada.estado !== 'pendente') return false;
+      if (
+        (registrada || original?.camposEsperados.includes(resposta.campo)) &&
+        resposta.estado !== 'informado'
+      )
+        return false;
       return roteiro.some(
         (sugestao) =>
           sugestao.secao === secao.id &&
@@ -364,7 +369,7 @@ export async function operarAnamneseNativa(
                   resposta.pergunta &&
                   !originais
                     .find(({ id }) => id === secao.id)
-                    ?.respostas.some(({ campo }) => campo === resposta.campo),
+                    ?.respostas.some(({ campo, pergunta }) => campo === resposta.campo && pergunta),
               ),
             );
           const faixa =

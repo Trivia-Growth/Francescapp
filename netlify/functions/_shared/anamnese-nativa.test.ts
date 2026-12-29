@@ -465,7 +465,7 @@ describe('origem do relato do Portal (2B)', () => {
   );
 });
 
-it('valida nova definição no roteiro e mantém a definição registrada após mudança', async () => {
+function gravacaoComRoteiro() {
   const deps = portas();
   let vigente = 'Rotina :: Apoio :: @unica :: Ajuda na primeira etapa | Faz por conta própria';
   let registro: Awaited<ReturnType<typeof deps.executar>>['dados'] | null = null;
@@ -502,6 +502,50 @@ it('valida nova definição no roteiro e mantém a definição registrada após 
       { ...deps, executar, lerRoteiro: async () => [vigente] },
     );
 
+  return {
+    deps,
+    gravar,
+    resposta,
+    alterarRoteiro: (linha: string) => {
+      vigente = linha;
+    },
+  };
+}
+
+it.each(['esperado', 'pendente', 'informado', 'desconhecido', 'nao_se_aplica'])(
+  'confere a primeira definição de um campo legado %s contra o roteiro vigente',
+  async (estado) => {
+    const { gravar, resposta } = gravacaoComRoteiro();
+    const { campo, fonte, data, valor } = resposta;
+    const anterior =
+      estado === 'esperado'
+        ? []
+        : [{ campo, estado, fonte, data, ...(estado === 'informado' ? { valor } : {}) }];
+    expect(await gravar(0, anterior)).toMatchObject({ ok: true, dados: { versao: 1 } });
+    const recusa = { ok: false, erro: { codigo: 'entrada_invalida' } };
+    expect(
+      await gravar(1, [{ campo, estado: 'pendente', pergunta: resposta.pergunta }]),
+    ).toMatchObject(recusa);
+    expect(await gravar(1, [{ ...resposta, escolhas: [1] }])).toMatchObject(recusa);
+    expect(
+      await gravar(1, [
+        { ...resposta, pergunta: { ...resposta.pergunta, opcoes: [valor, 'Outra'] } },
+      ]),
+    ).toMatchObject(recusa);
+    const resultado = await gravar(1, [resposta]);
+    if (estado === 'esperado' || estado === 'pendente') {
+      expect(resultado).toMatchObject({
+        ok: true,
+        dados: { versao: 2, secoes: [{ respostas: [resposta] }] },
+      });
+    } else {
+      expect(resultado).toMatchObject(recusa);
+    }
+  },
+);
+
+it('valida nova definição no roteiro e mantém a definição registrada após mudança', async () => {
+  const { deps, gravar, resposta, alterarRoteiro } = gravacaoComRoteiro();
   const falsa = {
     ...resposta,
     valor: 'Opção inventada',
@@ -512,7 +556,7 @@ it('valida nova definição no roteiro e mantém a definição registrada após 
   expect(deps.executar).not.toHaveBeenCalled();
   expect(await gravar(0, [resposta])).toMatchObject({ ok: true, dados: { versao: 1 } });
 
-  vigente = 'Rotina :: Apoio :: @unica :: Faz por conta própria | Opções variam';
+  alterarRoteiro('Rotina :: Apoio :: @unica :: Faz por conta própria | Opções variam');
   expect(await gravar(1, [falsa])).toMatchObject(recusa);
   expect(await gravar(1, [])).toMatchObject(recusa);
   expect(

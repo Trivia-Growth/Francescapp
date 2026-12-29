@@ -1210,3 +1210,70 @@ it('exibe a síntese legada no topo e ordena seções preenchidas antes das suge
     tela.unmount();
   }
 });
+
+it('oferece listas apenas no vazio, preserva o texto antigo e reabre a primeira opção com índice zero', async () => {
+  const raiz = document.createElement('div');
+  const antiga = {
+    campo: 'Adesão',
+    estado: 'informado',
+    valor: 'Resposta original livre',
+    fonte: 'Entrevista anterior',
+    data: '2026-12-21',
+  };
+  const pendente = { campo: 'Serviços', estado: 'pendente' };
+  const servico = {
+    consultarAnamnese: vi.fn().mockResolvedValue({
+      versao: 1,
+      secoes: [
+        {
+          id: 'Rotina',
+          camposEsperados: ['Adesão', 'Frequência', 'Serviços'],
+          respostas: [antiga, pendente],
+        },
+      ],
+    }),
+    salvarAnamnese: vi.fn<ComponentProps<typeof TelaAnamnese>['servico']['salvarAnamnese']>(
+      async (_id, entrada) => ({ versao: 2, secoes: entrada.secoes }),
+    ),
+  };
+  const desmontar = montarAnamnese(raiz, 'paciente', servico, vi.fn(), undefined, false, [
+    'Rotina :: Adesão :: @unica :: Total | Parcial | Nenhuma | Variável',
+    'Rotina :: Frequência :: @unica :: Diária | Semanal | Quinzenal | Mensal',
+    'Rotina :: Serviços :: @multipla :: Escola | Transporte',
+  ]);
+  try {
+    const lista = () => raiz.querySelector<HTMLSelectElement>('select[id^="anamnese-valor-"]');
+    await vi.waitFor(() => expect(lista()).toBeTruthy());
+    expect(raiz.querySelector('textarea')?.value).toBe(antiga.valor);
+    expect(raiz.querySelectorAll('input[type=checkbox]')).toHaveLength(2);
+    const campo = lista()?.closest('fieldset');
+    const estado = campo?.querySelector<HTMLSelectElement>('select[id^="anamnese-estado-"]');
+    const fonte = campo?.querySelector<HTMLInputElement>('input[id^="anamnese-fonte-"]');
+    const data = campo?.querySelector<HTMLInputElement>('input[id^="anamnese-data-"]');
+    const resposta = lista();
+    if (!estado || !fonte || !data || !resposta) throw new Error('Controle ausente');
+    expect(resposta.value).toBe('');
+    estado.value = 'informado';
+    estado.dispatchEvent(new Event('change', { bubbles: true }));
+    resposta.value = '0';
+    resposta.dispatchEvent(new Event('change', { bubbles: true }));
+    fonte.value = 'Entrevista';
+    data.value = '2026-12-29';
+    raiz
+      .querySelector('form')
+      ?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    await vi.waitFor(() => expect(raiz.textContent).toContain('Anamnese salva.'));
+    const salvas = (await servico.salvarAnamnese.mock.results[0]?.value)?.secoes[0]?.respostas;
+    expect(salvas?.[0]).toEqual(antiga);
+    expect(salvas?.find((r) => r.campo === 'Frequência')).toMatchObject({
+      campo: 'Frequência',
+      valor: 'Diária',
+      escolhas: [0],
+      pergunta: { tipo: 'unica' },
+    });
+    expect(salvas?.find((r) => r.campo === 'Serviços')).toEqual(pendente);
+    expect(lista()?.value).toBe('0');
+  } finally {
+    desmontar();
+  }
+});

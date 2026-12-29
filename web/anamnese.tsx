@@ -73,6 +73,7 @@ import { CampoData } from './componentes/ui/campo-data.js';
 import { Campo, descritores } from './componentes/ui/campo.js';
 import { doIso } from './componentes/ui/data-civil.js';
 import { Esqueleto } from './componentes/ui/esqueleto.js';
+import { usarLista } from './escolha-anamnese.js';
 import { SelecaoAprimorada } from './componentes/ui/selecao-aprimorada.js';
 import { PainelPreAnamnese, type OperarPreAnamnese } from './painel-pre-anamnese.js';
 import { definirValorNativo } from './componentes/ui/valor-nativo.js';
@@ -102,6 +103,7 @@ type Entrada = {
   secao: string;
   campo: string;
   esperado: boolean;
+  formatoSugerido?: true;
   inicial?: RespostaServidor;
   pergunta?: PerguntaOrientadaAnamnese;
   sugestao_etaria?: true;
@@ -373,7 +375,7 @@ export function TelaAnamnese({
     const campo = {
       campo: entrada.campo,
       sugestao_etaria: entrada.sugestao_etaria,
-      pergunta: entrada.pergunta,
+      pergunta: entrada.formatoSugerido && estado !== 'informado' ? undefined : entrada.pergunta,
     };
     if (estado === 'pendente') return { ...campo, estado: 'pendente' };
     const fonte = leitura(envelope.current, `anamnese-fonte-${entrada.id}`);
@@ -383,7 +385,12 @@ export function TelaAnamnese({
       const marcadas = envelope.current?.querySelectorAll<HTMLInputElement>(
         `input[name="anamnese-escolhas-${entrada.id}"]:checked`,
       );
-      const escolhas = Array.from(marcadas ?? [], (opcao) => Number(opcao.value));
+      const valorLista = leitura(envelope.current, `anamnese-valor-${entrada.id}`);
+      const escolhas = usarLista(entrada.pergunta)
+        ? valorLista === ''
+          ? []
+          : [Number(valorLista)]
+        : Array.from(marcadas ?? [], (opcao) => Number(opcao.value));
       return {
         ...campo,
         estado,
@@ -583,6 +590,27 @@ export function TelaAnamnese({
       valida = false;
     };
   }, [roteiroSugerido]);
+
+  // O roteiro e a ficha podem chegar em qualquer ordem. Uma edição em curso
+  // conserva os seus controles, inclusive quando a rede entrega o roteiro tarde.
+  useEffect(() => {
+    if (consulta.fase !== 'pronta' || !consulta.podeEditar || rascunhoAberto || !sugestoes.length)
+      return;
+    definirEntradas((atuais) => {
+      let mudou = false;
+      const novas = atuais.map((entrada) => {
+        if (entrada.pergunta || (entrada.inicial && entrada.inicial.estado !== 'pendente'))
+          return entrada;
+        const modelo = sugestoes.find(
+          ({ secao, campo }) => secao === entrada.secao && campo === entrada.campo,
+        );
+        if (!modelo?.pergunta) return entrada;
+        mudou = true;
+        return { ...entrada, pergunta: modelo.pergunta, formatoSugerido: true as const };
+      });
+      return mudou ? novas : atuais;
+    });
+  }, [consulta, rascunhoAberto, sugestoes]);
 
   function existe(secao: string, campo: string): boolean {
     return entradas.some((entrada) => entrada.secao === secao && entrada.campo === campo);
@@ -1002,7 +1030,25 @@ export function TelaAnamnese({
                 </option>
               ))}
             </SelecaoAprimorada>
-            {pergunta && pergunta.tipo !== 'texto' ? (
+            {pergunta && pergunta.tipo !== 'texto' && usarLista(pergunta) ? (
+              <SelecaoAprimorada
+                id={idValor}
+                rotulo="Resposta"
+                classeEnvelope="mb-0 max-w-formulario"
+                disabled={!informado}
+                marcaRotulo={informado ? 'obrigatório' : undefined}
+                required={informado}
+                erro={erroValor}
+                defaultValue={inicial?.escolhas?.[0] ?? ''}
+              >
+                <option value="">Escolha uma opção</option>
+                {pergunta.opcoes.map((opcao, indice) => (
+                  <option key={opcao} value={indice}>
+                    {opcao}
+                  </option>
+                ))}
+              </SelecaoAprimorada>
+            ) : pergunta && pergunta.tipo !== 'texto' ? (
               <fieldset
                 disabled={!informado}
                 aria-invalid={erroValor ? true : undefined}
@@ -1015,21 +1061,23 @@ export function TelaAnamnese({
                     : 'Marque as opções que se aplicam'}
                   {informado ? <span className="sr-only">. Obrigatório.</span> : null}
                 </legend>
-                {pergunta.opcoes.map((opcao, indice) => (
-                  <CaixaMarcar
-                    key={opcao}
-                    rotulo={opcao}
-                    tipo={pergunta.tipo === 'unica' ? 'radio' : 'checkbox'}
-                    id={indice === 0 ? idValor : undefined}
-                    name={`anamnese-escolhas-${entrada.id}`}
-                    value={indice}
-                    defaultChecked={inicial?.escolhas?.includes(indice) ?? false}
-                    required={pergunta.tipo === 'unica' && informado}
-                    aria-invalid={erroValor ? true : undefined}
-                    aria-describedby={idErroValor}
-                    className="wrap-anywhere"
-                  />
-                ))}
+                <div className="grid min-w-0 gap-x-sistema-3 gap-y-sistema-1 sm:grid-cols-2">
+                  {pergunta.opcoes.map((opcao, indice) => (
+                    <CaixaMarcar
+                      key={opcao}
+                      rotulo={opcao}
+                      tipo={pergunta.tipo === 'unica' ? 'radio' : 'checkbox'}
+                      id={indice === 0 ? idValor : undefined}
+                      name={`anamnese-escolhas-${entrada.id}`}
+                      value={indice}
+                      defaultChecked={inicial?.escolhas?.includes(indice) ?? false}
+                      required={pergunta.tipo === 'unica' && informado}
+                      aria-invalid={erroValor ? true : undefined}
+                      aria-describedby={idErroValor}
+                      className="wrap-anywhere"
+                    />
+                  ))}
+                </div>
                 {erroValor ? (
                   <p id={idErroValor} className="m-0 text-meta text-sistema-erro">
                     {erroValor}
@@ -1058,6 +1106,23 @@ export function TelaAnamnese({
                 ) : null}
               </>
             )}
+            {pergunta &&
+            pergunta.tipo !== 'texto' &&
+            informado &&
+            !passoCadastro &&
+            entrada.campo.length <= 70 &&
+            !existe(entrada.secao, `${entrada.campo} · Observações`) ? (
+              <Botao
+                peso="discreto"
+                className="m-0 justify-self-start"
+                disabled={travado}
+                aoAtivar={() =>
+                  acrescentar([{ secao: entrada.secao, campo: `${entrada.campo} · Observações` }])
+                }
+              >
+                Adicionar observação sobre {entrada.campo}
+              </Botao>
+            ) : null}
             {!passoCadastro &&
             estado !== 'pendente' &&
             (!entrada.inicial || entrada.inicial.estado === 'pendente') ? (

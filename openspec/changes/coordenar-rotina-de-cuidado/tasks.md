@@ -9,3 +9,4 @@
 - [x] 7. Validar a integração, a revisão independente e o percurso em navegador.
 - [x] 8. Integrar contagem administrativa opcional, sem conceder acesso a pacientes.
 - [x] 9. Priorizar a tarefa da Case Manager, abrir filtros de acompanhamento na lateral e conectar história, contexto e entrevista sem criar rascunhos na navegação.
+- [x] 10. Orientar as 39 perguntas em uso, oferecer listas e caixas onde fizer sentido e proteger a leitura anterior.

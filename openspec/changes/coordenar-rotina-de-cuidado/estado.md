@@ -51,3 +51,9 @@ O lote anterior está publicado com o serviço v66. No novo lote a tarefa atribu
 Passaram os 99 testes de carteira, navegação e integração de lista, os 65 de Visão e painéis do dia, as 43 provas de acesso da Visão, as provas focais de entrevista e tour e sete percursos de navegador em 320, 390 e 1440 px. No ensaio de leitura a 390 e 1366 px a tarefa aparece no primeiro quadro ao pular o tour, a ficha abre o contexto e o índice alcança a seção sem gravar. A próxima etapa é comparar a prévia do lote com o artefato local e verificar o site publicado. A importação da agenda externa continua fora deste lote. A proposta de entrevista requer validação e não substitui o catálogo em uso. A ativação do PR continua separada da publicação do site.
 
 A revisão independente do diff desde 96ab2ace apontou um recorte de acompanhamento que podia apagar o filtro de responsável escolhido posteriormente na Central. A seleção explícita agora substitui o recorte anterior. Passaram os quatro testes focais dos dois atalhos e da Central, incluindo a volta pelo fluxo de compatibilidade.
+
+## Etapa 10 · 29/12
+
+A autorização posterior substitui a decisão de manter todo o catálogo inalterado. O modelo de 18 perguntas continua em avaliação. O arquivo roteiro-coordenacao.json mantém as 39 chaves atuais, com 5 listas de escolha única, 12 grupos de caixas e 22 perguntas narrativas. Campos vazios recebem a sugestão e só adotam sua definição ao informar. A ficha preserva a edição em andamento e respostas anteriores. Uma observação adicional pode ter fonte e data próprias.
+
+Passaram os 37 testes focais da tela e os 21 do serviço, incluindo a primeira posição da lista, os estados anteriores, a manutenção de texto e a reabertura. Próximos passos são publicar a configuração com controle de versão, conferir as fichas de demonstração e validar a integração do Portal. O solicitante autorizou ajustar os três registros de teste em nova versão, mantendo o histórico.
