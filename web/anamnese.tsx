@@ -54,6 +54,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { flushSync } from 'react-dom';
+import { perguntaParaLeitura } from './leitura-anamnese.js';
 import {
   salvarAnamneseSchema,
   type Anamnese,
@@ -77,6 +78,8 @@ import { usarLista } from './escolha-anamnese.js';
 import { SelecaoAprimorada } from './componentes/ui/selecao-aprimorada.js';
 import { PainelPreAnamnese, type OperarPreAnamnese } from './painel-pre-anamnese.js';
 import { definirValorNativo } from './componentes/ui/valor-nativo.js';
+import { rotuloExibicao } from './rotulo-exibicao.js';
+import './leitura-anamnese.css';
 import { Formulario } from './telas/formulario.js';
 
 type Servico = (
@@ -188,7 +191,7 @@ function LeituraDaSecao({
             key={id}
             className="anamnese-linha grid min-w-0 gap-sistema-1 border-t border-sistema-divisor pt-sistema-3"
           >
-            <dt className="text-controle">{campo}</dt>
+            <dt className="text-controle">{rotuloExibicao(campo)}</dt>
             <dd className="m-0 whitespace-pre-wrap text-corpo">
               {inicial === null
                 ? 'Rascunho incompleto'
@@ -198,7 +201,7 @@ function LeituraDaSecao({
             </dd>
             {inicial && inicial.estado !== 'pendente' ? (
               <dd className="m-0 text-meta text-sistema-texto-secundario">
-                {inicial.fonte} · {exibirDataCivil(inicial.data)}
+                {rotuloExibicao(inicial.fonte)} · {exibirDataCivil(inicial.data)}
                 {inicial.estado === 'informado' && inicial.origem_portal
                   ? ' · Portal da família'
                   : null}
@@ -290,6 +293,7 @@ export function TelaAnamnese({
   const [consulta, definirConsulta] = useState<Consulta>({ fase: 'carregando' });
   const [tentativaConsulta, definirTentativaConsulta] = useState(0);
   const [descartada, definirDescartada] = useState(false);
+  const [editando, definirEditando] = useState(false);
   const [rascunhoAberto, definirRascunhoAberto] = useState(false);
   const [emRevisao, definirEmRevisao] = useState(false);
   const [edicaoIncorporada, definirEdicaoIncorporada] = useState(0);
@@ -526,6 +530,7 @@ export function TelaAnamnese({
       }
       definirPrevias({});
       definirEntrevista(null);
+      definirEditando(false);
       definirSecoes(recebidas);
       definirEntradas(novas);
       definirErroEntrada(null);
@@ -982,7 +987,7 @@ export function TelaAnamnese({
 
   function desenharEntrada(entrada: Entrada, podeEditar: boolean) {
     const estado = estados[entrada.id] ?? 'pendente';
-    const tituloDoGrupo = `${entrada.secao} — ${entrada.campo}`;
+    const tituloDoGrupo = `${rotuloExibicao(entrada.secao)} — ${rotuloExibicao(entrada.campo)}`;
     const pergunta = entrada.pergunta;
     const inicial = entrada.inicial?.estado === 'informado' ? entrada.inicial : undefined;
     const idValor = `anamnese-valor-${entrada.id}`;
@@ -1002,7 +1007,7 @@ export function TelaAnamnese({
       >
         <legend className="sr-only">{tituloDoGrupo}</legend>
         <p aria-hidden="true" className="m-0 wrap-anywhere text-item">
-          {passoCadastro ? tituloDoGrupo : entrada.campo}
+          {passoCadastro ? tituloDoGrupo : rotuloExibicao(entrada.campo)}
         </p>
         {!podeEditar ? (
           <div className="grid min-w-0 gap-sistema-2 text-corpo">
@@ -1012,7 +1017,7 @@ export function TelaAnamnese({
             ) : null}
             {entrada.inicial && entrada.inicial.estado !== 'pendente' ? (
               <p className="m-0 wrap-anywhere text-sistema-texto-secundario">
-                {entrada.inicial.fonte} · {exibirDataCivil(entrada.inicial.data)}
+                {rotuloExibicao(entrada.inicial.fonte)} · {exibirDataCivil(entrada.inicial.data)}
               </p>
             ) : null}
           </div>
@@ -1238,7 +1243,7 @@ export function TelaAnamnese({
         ? ''
         : 'Escolha uma pergunta sugerida ou crie a sua para começar.'
       : secoesPendentes.size
-        ? `Seções com pendências: ${[...secoesPendentes].join(', ')}.`
+        ? `Seções com pendências: ${[...secoesPendentes].map(rotuloExibicao).join(', ')}.`
         : 'Nenhuma pendência identificada nos campos informados.';
     const sintese = entradas.filter(
       ({ secao, inicial }) =>
@@ -1274,6 +1279,24 @@ export function TelaAnamnese({
     }
 
     const ordenados = [...grupos.values()].sort((a, b) => prioridade(a) - prioridade(b));
+    const registradas = passoCadastro
+      ? []
+      : secoes.flatMap(({ id, respostas }) => {
+          const preenchidas = respostas.filter((r) => r.estado !== 'pendente');
+          return preenchidas.length ? [{ id, preenchidas }] : [];
+        });
+    const lendo = registradas.length > 0 && !editando;
+    function editarSecao(id: string) {
+      flushSync(() => definirEditando(true));
+      const indice = ordenados.findIndex((grupo) => grupo.secao === id);
+      const alvo =
+        autonomia?.id === id && permiteAutonomia
+          ? envelope.current?.querySelector<HTMLDetailsElement>('details.autonomia')
+          : envelope.current?.querySelectorAll<HTMLDetailsElement>('.anamnese-grupo > details')[
+              indice
+            ];
+      if (alvo) abrirGrupo(alvo);
+    }
     function abrirGrupo(alvo: HTMLDetailsElement) {
       alvo.open = true;
       alvo.querySelector('summary')?.focus({ preventScroll: true });
@@ -1293,140 +1316,198 @@ export function TelaAnamnese({
               ) : null}
             </div>
           )}
-          {resumo && (!perguntasDoGuia.length || secoesPendentes.size > 0) ? (
-            <p className="m-0 max-w-texto text-corpo text-sistema-texto-secundario">{resumo}</p>
-          ) : null}
-          {!passoCadastro && (ordenados.length > 1 || permiteAutonomia || oferecerHistorico) ? (
-            <div
+          {lendo && registradas.length > 1 ? (
+            <select
               data-navegacao-entrevista=""
-              className="flex min-w-0 flex-wrap items-center gap-sistema-2"
+              aria-label="Ir para uma seção das respostas salvas"
+              className="min-h-alvo-toque min-w-0 max-w-full rounded-sistema-controle border border-sistema-divisor bg-sistema-superficie px-sistema-3 text-controle text-sistema-acao"
+              defaultValue=""
+              onChange={(evento) => {
+                const indice = evento.currentTarget.selectedIndex - 1;
+                evento.currentTarget.value = '';
+                const alvo =
+                  envelope.current?.querySelectorAll<HTMLElement>('.leitura-anamnese h3')[indice];
+                alvo?.focus({ preventScroll: true });
+                alvo?.scrollIntoView?.({ block: 'start' });
+              }}
             >
-              {ordenados.length > 1 ? (
-                <select
-                  aria-label="Ir para uma seção da entrevista"
-                  className="min-h-alvo-toque min-w-0 max-w-full rounded-sistema-controle border border-sistema-divisor bg-sistema-superficie px-sistema-3 text-controle text-sistema-acao"
-                  disabled={travado}
-                  defaultValue=""
-                  onChange={(evento) => {
-                    const indice = evento.currentTarget.selectedIndex - 1;
-                    evento.currentTarget.value = '';
-                    const alvo = envelope.current?.querySelectorAll<HTMLDetailsElement>(
-                      '.anamnese-grupo > details',
-                    )[indice];
-                    if (alvo) abrirGrupo(alvo);
-                  }}
-                >
-                  <option value="" disabled>
-                    Ir para uma seção
-                  </option>
-                  {ordenados.map(({ secao, perguntas }, indice) => (
-                    <option key={secao} value={indice}>
-                      {secao}
-                      {secoesPendentes.has(secao)
-                        ? ' · Pendente'
-                        : !perguntas.length
-                          ? ' · Sugestões'
-                          : ''}
-                    </option>
-                  ))}
-                </select>
+              <option value="" disabled>
+                Ir para uma seção
+              </option>
+              {registradas.map(({ id }, indice) => (
+                <option key={id} value={indice}>
+                  {rotuloExibicao(id)}
+                </option>
+              ))}
+            </select>
+          ) : null}
+          {registradas.length && consulta.podeEditar ? (
+            <div className="flex flex-wrap items-center gap-sistema-2">
+              <Botao
+                peso={lendo ? 'principal' : 'secundario'}
+                disabled={travado}
+                aoAtivar={() => definirEditando(!editando)}
+              >
+                {lendo
+                  ? rascunhoAberto
+                    ? 'Continuar preenchimento'
+                    : 'Editar respostas'
+                  : 'Ver respostas salvas'}
+              </Botao>
+              {rascunhoAberto && lendo ? (
+                <span className="text-meta">Alterações em rascunho</span>
               ) : null}
-              {permiteAutonomia ? (
+              {lendo && oferecerHistorico ? (
                 <Botao
-                  className="m-0"
-                  peso="secundario"
-                  disabled={travado}
-                  aoAtivar={() => {
-                    const matriz =
-                      envelope.current?.querySelector<HTMLDetailsElement>('details.autonomia');
-                    if (matriz) abrirGrupo(matriz);
-                  }}
-                >
-                  Ir à matriz de autonomia
-                </Botao>
-              ) : null}
-              {oferecerHistorico && podeEditar ? (
-                <Botao
-                  className="m-0"
                   peso="discreto"
-                  disabled={travado}
                   aoAtivar={() => {
                     const titulo =
                       envelope.current?.querySelector<HTMLElement>('[data-historico] h3');
-                    titulo?.focus({ preventScroll: true });
-                    titulo?.scrollIntoView?.({ block: 'center' });
+                    titulo?.focus();
                   }}
                 >
                   Ver versões
                 </Botao>
               ) : null}
+              {lendo && aviso ? <output>{aviso}</output> : null}
             </div>
           ) : null}
-          {!passoCadastro && sintese.length > 0 ? (
-            <section className="grid gap-sistema-2 rounded-superficie bg-sistema-hoje pt-sistema-4 text-sistema-acao">
-              <h3 className="m-0 px-sistema-4 text-item">Síntese registrada</h3>
-              <LeituraDaSecao perguntas={sintese} />
-            </section>
-          ) : null}
-          {perguntasDoGuia.length ? (
-            <details className="min-w-0 rounded-superficie border border-sistema-divisor px-sistema-3">
-              <summary className="min-h-alvo-toque cursor-pointer py-sistema-3 text-item text-sistema-acao">
-                Cadastro guiado · Complementar a entrevista
-              </summary>
-              <div className="grid min-w-0 gap-sistema-2 pb-sistema-3">
-                <p className="m-0 text-meta text-sistema-texto-secundario">
-                  Há{' '}
-                  {perguntasDoGuia.length === 1
-                    ? '1 pergunta disponível'
-                    : `${perguntasDoGuia.length} perguntas disponíveis`}{' '}
-                  no roteiro atual. O guia conta etapas completas. As respostas já registradas
-                  continuam na ficha.
-                </p>
-                <div className="flex min-w-0 flex-wrap items-end gap-sistema-2">
-                  <label className="grid min-w-0 max-w-full flex-1 gap-sistema-1 text-meta">
-                    Pergunta por seção
-                    <select
-                      ref={escolhaGuia}
-                      data-navegacao-entrevista=""
-                      className="min-h-alvo-toque min-w-0 w-full rounded-superficie border border-sistema-divisor bg-sistema-superficie px-sistema-2 text-corpo"
-                      disabled={travado}
-                    >
-                      {[...new Set(perguntasDoGuia.map(({ secao }) => secao))].map((secao) => (
-                        <optgroup key={secao} label={secao}>
-                          {perguntasDoGuia.map((pergunta, indice) =>
-                            pergunta.secao === secao ? (
-                              <option key={pergunta.campo} value={indice}>
-                                {pergunta.campo}
-                              </option>
-                            ) : null,
-                          )}
-                        </optgroup>
-                      ))}
-                    </select>
-                  </label>
+          <div hidden={lendo} className={lendo ? 'hidden' : 'contents'}>
+            {resumo && (!perguntasDoGuia.length || secoesPendentes.size > 0) ? (
+              <p className="m-0 max-w-texto text-corpo text-sistema-texto-secundario">{resumo}</p>
+            ) : null}
+            {!passoCadastro && (ordenados.length > 1 || permiteAutonomia || oferecerHistorico) ? (
+              <div
+                data-navegacao-entrevista=""
+                className="flex min-w-0 flex-wrap items-center gap-sistema-2"
+              >
+                {ordenados.length > 1 ? (
+                  <select
+                    aria-label="Ir para uma seção da entrevista"
+                    className="min-h-alvo-toque min-w-0 max-w-full rounded-sistema-controle border border-sistema-divisor bg-sistema-superficie px-sistema-3 text-controle text-sistema-acao"
+                    disabled={travado}
+                    defaultValue=""
+                    onChange={(evento) => {
+                      const indice = evento.currentTarget.selectedIndex - 1;
+                      evento.currentTarget.value = '';
+                      const alvo = envelope.current?.querySelectorAll<HTMLDetailsElement>(
+                        '.anamnese-grupo > details',
+                      )[indice];
+                      if (alvo) abrirGrupo(alvo);
+                    }}
+                  >
+                    <option value="" disabled>
+                      Ir para uma seção
+                    </option>
+                    {ordenados.map(({ secao, perguntas }, indice) => (
+                      <option key={secao} value={indice}>
+                        {rotuloExibicao(secao)}
+                        {secoesPendentes.has(secao)
+                          ? ' · Pendente'
+                          : !perguntas.length
+                            ? ' · Sugestões'
+                            : ''}
+                      </option>
+                    ))}
+                  </select>
+                ) : null}
+                {permiteAutonomia ? (
                   <Botao
                     className="m-0"
                     peso="secundario"
                     disabled={travado}
-                    aoAtivar={(evento) => {
-                      const pergunta = perguntasDoGuia[Number(escolhaGuia.current?.value)];
-                      if (!pergunta) return;
-                      const bloco = evento.currentTarget.closest('details');
-                      if (bloco) bloco.open = false;
-                      acrescentar([pergunta]);
+                    aoAtivar={() => {
+                      const matriz =
+                        envelope.current?.querySelector<HTMLDetailsElement>('details.autonomia');
+                      if (matriz) abrirGrupo(matriz);
                     }}
                   >
-                    Continuar
+                    Ir à matriz de autonomia
                   </Botao>
-                </div>
+                ) : null}
+                {oferecerHistorico && podeEditar ? (
+                  <Botao
+                    className="m-0"
+                    peso="discreto"
+                    disabled={travado}
+                    aoAtivar={() => {
+                      const titulo =
+                        envelope.current?.querySelector<HTMLElement>('[data-historico] h3');
+                      titulo?.focus({ preventScroll: true });
+                      titulo?.scrollIntoView?.({ block: 'center' });
+                    }}
+                  >
+                    Ver versões
+                  </Botao>
+                ) : null}
               </div>
-            </details>
-          ) : null}
-          {consulta.podeEditar && !faixa ? (
-            <p className="m-0 text-corpo text-sistema-texto-secundario">
-              Nascimento indisponível. As sugestões seguem o roteiro comum.
-            </p>
-          ) : null}
+            ) : null}
+            {!passoCadastro && sintese.length > 0 ? (
+              <section className="grid gap-sistema-2 rounded-superficie bg-sistema-hoje pt-sistema-4 text-sistema-acao">
+                <h3 className="m-0 px-sistema-4 text-item">Síntese registrada</h3>
+                <LeituraDaSecao perguntas={sintese} />
+              </section>
+            ) : null}
+            {perguntasDoGuia.length ? (
+              <details className="min-w-0 rounded-superficie border border-sistema-divisor px-sistema-3">
+                <summary className="min-h-alvo-toque cursor-pointer py-sistema-3 text-item text-sistema-acao">
+                  Cadastro guiado · Complementar a entrevista
+                </summary>
+                <div className="grid min-w-0 gap-sistema-2 pb-sistema-3">
+                  <p className="m-0 text-meta text-sistema-texto-secundario">
+                    Há{' '}
+                    {perguntasDoGuia.length === 1
+                      ? '1 pergunta disponível'
+                      : `${perguntasDoGuia.length} perguntas disponíveis`}{' '}
+                    no roteiro atual. O guia conta etapas completas. As respostas já registradas
+                    continuam na ficha.
+                  </p>
+                  <div className="flex min-w-0 flex-wrap items-end gap-sistema-2">
+                    <label className="grid min-w-0 max-w-full flex-1 gap-sistema-1 text-meta">
+                      Pergunta por seção
+                      <select
+                        ref={escolhaGuia}
+                        data-navegacao-entrevista=""
+                        className="min-h-alvo-toque min-w-0 w-full rounded-superficie border border-sistema-divisor bg-sistema-superficie px-sistema-2 text-corpo"
+                        disabled={travado}
+                      >
+                        {[...new Set(perguntasDoGuia.map(({ secao }) => secao))].map((secao) => (
+                          <optgroup key={secao} label={rotuloExibicao(secao)}>
+                            {perguntasDoGuia.map((pergunta, indice) =>
+                              pergunta.secao === secao ? (
+                                <option key={pergunta.campo} value={indice}>
+                                  {rotuloExibicao(pergunta.campo)}
+                                </option>
+                              ) : null,
+                            )}
+                          </optgroup>
+                        ))}
+                      </select>
+                    </label>
+                    <Botao
+                      className="m-0"
+                      peso="secundario"
+                      disabled={travado}
+                      aoAtivar={(evento) => {
+                        const pergunta = perguntasDoGuia[Number(escolhaGuia.current?.value)];
+                        if (!pergunta) return;
+                        const bloco = evento.currentTarget.closest('details');
+                        if (bloco) bloco.open = false;
+                        acrescentar([pergunta]);
+                      }}
+                    >
+                      Continuar
+                    </Botao>
+                  </div>
+                </div>
+              </details>
+            ) : null}
+            {consulta.podeEditar && !faixa ? (
+              <p className="m-0 text-corpo text-sistema-texto-secundario">
+                Nascimento indisponível. As sugestões seguem o roteiro comum.
+              </p>
+            ) : null}
+          </div>
           {!consulta.podeEditar ? (
             <p className="m-0 text-corpo text-sistema-texto-secundario">
               Consulta administrativa. A edição exige vínculo ativo com o caso.
@@ -1438,205 +1519,265 @@ export function TelaAnamnese({
             </p>
           )}
         </header>
-        <Formulario
-          aoEnviar={enviarFormulario}
-          noValidate
-          className="m-0 grid min-w-0 max-w-none gap-sistema-4 lateral:gap-sistema-5"
-        >
-          {/* `inert` enquanto há gravação reservada: o rascunho não pode mudar entre a
-              reserva e a confirmação, senão a chave de idempotência deixaria de descrever
-              o que foi enviado. */}
-          <div className="grid min-w-0 gap-sistema-4" inert={temPendente}>
-            {passoCadastro
-              ? entradas.map((entrada) => desenharEntrada(entrada, podeEditar))
-              : ordenados.map(({ secao, perguntas, disponiveis }) => (
-                  <div
-                    key={secao}
-                    className="anamnese-grupo relative min-w-0 rounded-superficie border border-sistema-divisor bg-sistema-superficie"
-                  >
-                    <details
-                      className="min-w-0"
-                      onToggle={(evento) => {
-                        if (!evento.currentTarget.open && podeEditar && perguntas.length)
-                          atualizarLeitura(perguntas);
-                      }}
-                    >
-                      <summary
-                        aria-label={podeEditar ? `${secao} · Editar seção` : secao}
-                        className="min-h-alvo-toque cursor-pointer rounded-superficie bg-sistema-hoje py-sistema-3 pr-24 pl-sistema-4 wrap-anywhere font-semibold text-item text-sistema-acao"
-                      >
-                        {secao}
-                      </summary>
-                      <div className="grid min-w-0 gap-sistema-4 border-t border-sistema-divisor p-sistema-4 lateral:p-sistema-5">
-                        {!perguntas.length && !disponiveis.length ? (
-                          <p className="m-0 text-corpo text-sistema-texto-secundario">
-                            Nenhuma pergunta registrada nesta seção.
-                          </p>
-                        ) : null}
-                        {perguntas.map((entrada) => desenharEntrada(entrada, podeEditar))}
-                        {disponiveis.length ? (
-                          <div className="grid min-w-0 gap-sistema-2">
-                            <h3 className="m-0 font-sans text-controle">Perguntas sugeridas</h3>
-                            <ul className="m-0 flex min-w-0 list-none flex-wrap gap-sistema-2 p-0">
-                              {disponiveis.map((sugestao) => (
-                                <li key={sugestao.campo}>
-                                  <Botao
-                                    peso="discreto"
-                                    className="m-0 max-w-full justify-start wrap-anywhere text-left"
-                                    disabled={travado}
-                                    aoAtivar={() => acrescentar([sugestao])}
-                                  >
-                                    Adicionar {sugestao.campo}
-                                  </Botao>
-                                </li>
-                              ))}
-                            </ul>
-                          </div>
-                        ) : null}
-                      </div>
-                    </details>
-                    <span
-                      aria-hidden="true"
-                      className="pointer-events-none absolute top-sistema-3 right-sistema-4 flex items-center gap-sistema-1 text-meta text-sistema-acao"
-                    >
-                      {podeEditar ? <PencilLine size={15} /> : null}
-                      <span className="anamnese-recolhida">{podeEditar ? 'Editar' : 'Ler'}</span>
-                      <span className="anamnese-aberta">Fechar</span>
-                    </span>
-                    {perguntas.length ? (
-                      <div className="anamnese-recolhida">
-                        <p className="m-0 px-sistema-4 py-sistema-2 text-meta text-sistema-texto-secundario">
-                          {situacao(perguntas)}
-                        </p>
-                        {podeEditar ? (
-                          <LeituraDaSecao perguntas={perguntas} previas={previas} />
-                        ) : null}
-                      </div>
-                    ) : null}
-                  </div>
-                ))}
-          </div>
-
-          {consulta.podeEditar ? (
-            <>
-              {faltantes.length ? (
-                <div className="grid min-w-0 justify-items-start gap-3">
-                  {passoCadastro ? (
-                    <SelecaoAprimorada
-                      id="anamnese-sugeridas"
-                      rotulo="Perguntas sugeridas"
-                      classeEnvelope="mb-0 w-full max-w-formulario"
-                      value=""
-                      disabled={travado}
-                      onChange={(evento) => {
-                        const escolhida = faltantes[Number(evento.currentTarget.value)];
-                        if (escolhida && !existe(escolhida.secao, escolhida.campo))
-                          acrescentar([escolhida]);
-                      }}
-                    >
-                      <option value="">Escolha uma pergunta sugerida</option>
-                      {faltantes.map(({ secao, campo }, indice) => (
-                        <option key={`${secao}::${campo}`} value={String(indice)}>
-                          {`${secao} — ${campo}`}
-                        </option>
-                      ))}
-                    </SelecaoAprimorada>
-                  ) : null}
-                  <Botao
-                    className="m-0"
-                    peso="secundario"
-                    disabled={travado}
-                    aoAtivar={() => acrescentar(faltantes)}
-                  >
-                    Adicionar todas as sugeridas
-                  </Botao>
-                </div>
-              ) : null}
-              <div className="grid min-w-0 gap-sistema-3 rounded-superficie bg-sistema-superficie p-sistema-4 shadow-cartao lateral:p-sistema-5">
-                <Campo
-                  id={ID_NOVA_SECAO}
-                  rotulo="Outra seção"
-                  classeEnvelope="mb-0 max-w-formulario"
-                  disabled={temPendente}
-                />
-                <Campo
-                  id={ID_NOVO_CAMPO}
-                  rotulo="Outro campo"
-                  classeEnvelope="mb-0 max-w-formulario"
-                  disabled={temPendente}
-                />
-                <Botao
-                  className="m-0 justify-self-start"
-                  peso="secundario"
-                  disabled={travado}
-                  aoAtivar={adicionarDigitado}
-                >
-                  Adicionar campo
-                </Botao>
-              </div>
-              {permiteAutonomia ? (
-                <details
-                  className="autonomia"
-                  inert={temPendente}
-                  key={versaoRef.current}
-                  open={!!autonomia}
-                >
-                  <summary>{autonomia ? 'Avaliação de autonomia' : 'Avaliar autonomia'}</summary>
-                  <MatrizAutonomia secao={autonomia} />
-                </details>
-              ) : null}
-              <div
-                className={
-                  passoCadastro
-                    ? ''
-                    : 'sticky bottom-0 z-10 rounded-superficie border border-sistema-divisor bg-sistema-superficie p-sistema-2 shadow-cartao'
-                }
-              >
-                <div className="flex min-w-0 flex-wrap items-center justify-end gap-sistema-2">
-                  {!passoCadastro && rascunhoAberto ? (
-                    <span className="mr-auto text-meta text-sistema-acao">
-                      Alterações em rascunho
-                    </span>
-                  ) : null}
-                  <Botao
-                    className="m-0"
-                    id="anamnese-salvar"
-                    peso="principal"
-                    tipo="submit"
-                    disabled={travado || conflitoVersao}
-                    aria-busy={(enviando && !retryVisivel) || undefined}
-                  >
-                    {passoCadastro ? 'Salvar e continuar' : 'Salvar anamnese'}
-                    {enviando && !retryVisivel ? <Indicador /> : null}
-                  </Botao>
-                  {retryVisivel ? (
+        {lendo ? (
+          <section aria-label="Respostas salvas" className="leitura-anamnese">
+            {registradas.map(({ id, preenchidas }) => (
+              <div key={id}>
+                <div className="titulo-leitura">
+                  <h3 tabIndex={-1} className="m-0 text-item">
+                    {rotuloExibicao(id)}
+                  </h3>
+                  {podeEditar ? (
                     <Botao
-                      className="m-0"
-                      peso="secundario"
-                      disabled={enviando}
-                      aria-busy={enviando || undefined}
-                      aoAtivar={() => void enviar()}
+                      peso="discreto"
+                      disabled={travado}
+                      rotuloLeitura={`Editar esta seção · ${rotuloExibicao(id)}`}
+                      aoAtivar={() => editarSecao(id)}
                     >
-                      Tentar confirmar salvamento
-                      {enviando ? <Indicador /> : null}
+                      Editar esta seção
                     </Botao>
                   ) : null}
                 </div>
-
-                {/* Um recado por vez, no mesmo nó de antes: é onde as provas e os leitores de
-              tela já procuram. */}
-                {/* biome-ignore lint/a11y/useSemanticElements: `role="status"` em `<p>` é o gancho que as provas procuram dentro do formulário. */}
-                <p
-                  role="status"
-                  aria-live="polite"
-                  data-tone={conflitoVersao ? 'error' : undefined}
-                  className="m-0 max-w-texto wrap-anywhere text-meta text-sistema-texto-secundario empty:hidden"
-                >
-                  {erroEntrada?.mensagem ?? aviso}
-                </p>
+                <dl className="m-0">
+                  {preenchidas.map((resposta) => (
+                    <div key={resposta.campo}>
+                      <dt className="text-controle">{perguntaParaLeitura(id, resposta.campo)}</dt>
+                      <dd className="m-0 whitespace-pre-wrap text-corpo">
+                        {resposta.estado === 'informado'
+                          ? resposta.valor
+                          : ESTADOS.find(([valor]) => valor === resposta.estado)?.[1]}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+                <details className="mx-sistema-4 text-meta text-sistema-texto-secundario">
+                  <summary className="min-h-alvo-toque cursor-pointer py-sistema-2 text-sistema-acao">
+                    Fontes e datas
+                  </summary>
+                  {preenchidas.map((resposta) => (
+                    <p key={resposta.campo} className="m-0 pb-sistema-2">
+                      <strong>{rotuloExibicao(resposta.campo)}</strong> ·{' '}
+                      {rotuloExibicao(resposta.fonte)} · {exibirDataCivil(resposta.data)}
+                      {resposta.estado === 'informado' && resposta.origem_portal
+                        ? ' · Portal da família'
+                        : null}
+                      {resposta.estado === 'informado' && resposta.origem_pre_anamnese
+                        ? ' · Pré-anamnese'
+                        : null}
+                    </p>
+                  ))}
+                </details>
               </div>
-            </>
-          ) : null}
+            ))}
+          </section>
+        ) : null}
+        <Formulario
+          aoEnviar={(formulario) => {
+            if (!lendo) enviarFormulario(formulario);
+          }}
+          noValidate
+          className="m-0 grid min-w-0 max-w-none gap-sistema-4 lateral:gap-sistema-5"
+        >
+          <div hidden={lendo} className={lendo ? 'hidden' : 'contents'}>
+            {/* `inert` enquanto há gravação reservada: o rascunho não pode mudar entre a
+              reserva e a confirmação, senão a chave de idempotência deixaria de descrever
+              o que foi enviado. */}
+            <div className="grid min-w-0 gap-sistema-4" inert={temPendente}>
+              {passoCadastro
+                ? entradas.map((entrada) => desenharEntrada(entrada, podeEditar))
+                : ordenados.map(({ secao, perguntas, disponiveis }) => (
+                    <div
+                      key={secao}
+                      className="anamnese-grupo relative min-w-0 rounded-superficie border border-sistema-divisor bg-sistema-superficie"
+                    >
+                      <details
+                        className="min-w-0"
+                        onToggle={(evento) => {
+                          if (!evento.currentTarget.open && podeEditar && perguntas.length)
+                            atualizarLeitura(perguntas);
+                        }}
+                      >
+                        <summary
+                          aria-label={
+                            podeEditar
+                              ? `${rotuloExibicao(secao)} · Editar seção`
+                              : rotuloExibicao(secao)
+                          }
+                          className="min-h-alvo-toque cursor-pointer rounded-superficie bg-sistema-hoje py-sistema-3 pr-24 pl-sistema-4 wrap-anywhere font-semibold text-item text-sistema-acao"
+                        >
+                          {rotuloExibicao(secao)}
+                        </summary>
+                        <div className="grid min-w-0 gap-sistema-4 border-t border-sistema-divisor p-sistema-4 lateral:p-sistema-5">
+                          {!perguntas.length && !disponiveis.length ? (
+                            <p className="m-0 text-corpo text-sistema-texto-secundario">
+                              Nenhuma pergunta registrada nesta seção.
+                            </p>
+                          ) : null}
+                          {perguntas.map((entrada) => desenharEntrada(entrada, podeEditar))}
+                          {disponiveis.length ? (
+                            <div className="grid min-w-0 gap-sistema-2">
+                              <h3 className="m-0 font-sans text-controle">Perguntas sugeridas</h3>
+                              <ul className="m-0 flex min-w-0 list-none flex-wrap gap-sistema-2 p-0">
+                                {disponiveis.map((sugestao) => (
+                                  <li key={sugestao.campo}>
+                                    <Botao
+                                      peso="discreto"
+                                      className="m-0 max-w-full justify-start wrap-anywhere text-left"
+                                      disabled={travado}
+                                      aoAtivar={() => acrescentar([sugestao])}
+                                    >
+                                      Adicionar {rotuloExibicao(sugestao.campo)}
+                                    </Botao>
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          ) : null}
+                        </div>
+                      </details>
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute top-sistema-3 right-sistema-4 flex items-center gap-sistema-1 text-meta text-sistema-acao"
+                      >
+                        {podeEditar ? <PencilLine size={15} /> : null}
+                        <span className="anamnese-recolhida">{podeEditar ? 'Editar' : 'Ler'}</span>
+                        <span className="anamnese-aberta">Fechar</span>
+                      </span>
+                      {perguntas.length ? (
+                        <div className="anamnese-recolhida">
+                          <p className="m-0 px-sistema-4 py-sistema-2 text-meta text-sistema-texto-secundario">
+                            {situacao(perguntas)}
+                          </p>
+                          {podeEditar ? (
+                            <LeituraDaSecao perguntas={perguntas} previas={previas} />
+                          ) : null}
+                        </div>
+                      ) : null}
+                    </div>
+                  ))}
+            </div>
+
+            {consulta.podeEditar ? (
+              <>
+                {faltantes.length ? (
+                  <div className="grid min-w-0 justify-items-start gap-3">
+                    {passoCadastro ? (
+                      <SelecaoAprimorada
+                        id="anamnese-sugeridas"
+                        rotulo="Perguntas sugeridas"
+                        classeEnvelope="mb-0 w-full max-w-formulario"
+                        value=""
+                        disabled={travado}
+                        onChange={(evento) => {
+                          const escolhida = faltantes[Number(evento.currentTarget.value)];
+                          if (escolhida && !existe(escolhida.secao, escolhida.campo))
+                            acrescentar([escolhida]);
+                        }}
+                      >
+                        <option value="">Escolha uma pergunta sugerida</option>
+                        {faltantes.map(({ secao, campo }, indice) => (
+                          <option key={`${secao}::${campo}`} value={String(indice)}>
+                            {`${rotuloExibicao(secao)} — ${rotuloExibicao(campo)}`}
+                          </option>
+                        ))}
+                      </SelecaoAprimorada>
+                    ) : null}
+                    <Botao
+                      className="m-0"
+                      peso="secundario"
+                      disabled={travado}
+                      aoAtivar={() => acrescentar(faltantes)}
+                    >
+                      Adicionar todas as sugeridas
+                    </Botao>
+                  </div>
+                ) : null}
+                <div className="grid min-w-0 gap-sistema-3 rounded-superficie bg-sistema-superficie p-sistema-4 shadow-cartao lateral:p-sistema-5">
+                  <Campo
+                    id={ID_NOVA_SECAO}
+                    rotulo="Outra seção"
+                    classeEnvelope="mb-0 max-w-formulario"
+                    disabled={temPendente}
+                  />
+                  <Campo
+                    id={ID_NOVO_CAMPO}
+                    rotulo="Outro campo"
+                    classeEnvelope="mb-0 max-w-formulario"
+                    disabled={temPendente}
+                  />
+                  <Botao
+                    className="m-0 justify-self-start"
+                    peso="secundario"
+                    disabled={travado}
+                    aoAtivar={adicionarDigitado}
+                  >
+                    Adicionar campo
+                  </Botao>
+                </div>
+                {permiteAutonomia ? (
+                  <details
+                    className="autonomia"
+                    inert={temPendente}
+                    key={versaoRef.current}
+                    open={!!autonomia}
+                  >
+                    <summary>{autonomia ? 'Avaliação de autonomia' : 'Avaliar autonomia'}</summary>
+                    <MatrizAutonomia secao={autonomia} />
+                  </details>
+                ) : null}
+                <div
+                  className={
+                    passoCadastro
+                      ? ''
+                      : 'sticky bottom-0 z-10 rounded-superficie border border-sistema-divisor bg-sistema-superficie p-sistema-2 shadow-cartao'
+                  }
+                >
+                  <div className="flex min-w-0 flex-wrap items-center justify-end gap-sistema-2">
+                    {!passoCadastro && rascunhoAberto ? (
+                      <span className="mr-auto text-meta text-sistema-acao">
+                        Alterações em rascunho
+                      </span>
+                    ) : null}
+                    <Botao
+                      className="m-0"
+                      id="anamnese-salvar"
+                      peso="principal"
+                      tipo="submit"
+                      disabled={travado || conflitoVersao}
+                      aria-busy={(enviando && !retryVisivel) || undefined}
+                    >
+                      {passoCadastro ? 'Salvar e continuar' : 'Salvar anamnese'}
+                      {enviando && !retryVisivel ? <Indicador /> : null}
+                    </Botao>
+                    {retryVisivel ? (
+                      <Botao
+                        className="m-0"
+                        peso="secundario"
+                        disabled={enviando}
+                        aria-busy={enviando || undefined}
+                        aoAtivar={() => void enviar()}
+                      >
+                        Tentar confirmar salvamento
+                        {enviando ? <Indicador /> : null}
+                      </Botao>
+                    ) : null}
+                  </div>
+
+                  {/* Um recado por vez, no mesmo nó de antes: é onde as provas e os leitores de
+              tela já procuram. */}
+                  {/* biome-ignore lint/a11y/useSemanticElements: `role="status"` em `<p>` é o gancho que as provas procuram dentro do formulário. */}
+                  <p
+                    role="status"
+                    aria-live="polite"
+                    data-tone={conflitoVersao ? 'error' : undefined}
+                    className="m-0 max-w-texto wrap-anywhere text-meta text-sistema-texto-secundario empty:hidden"
+                  >
+                    {erroEntrada?.mensagem ?? aviso}
+                  </p>
+                </div>
+              </>
+            ) : null}
+          </div>
           {caminhosDoCaso && !passoCadastro ? (
             <ContinuarNoCaso caminhos={caminhosDoCaso} pendente={rascunhoAberto || travado} />
           ) : null}

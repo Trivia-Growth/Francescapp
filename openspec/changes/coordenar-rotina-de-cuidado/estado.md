@@ -103,3 +103,7 @@ Revisão independente em dois eixos concluída. A prova conjunta de 13 arquivos 
 ### 20 · Limpa os nomes exibidos e dá contexto às decisões na Visão do caso
 
 Conferidos a carteira, a identificação e os fatos da Visão. O prefixo é omitido nos rótulos, mantendo o nome original na edição e nos dados. A atribuição à conta é distinta de uma menção na descrição. Próxima etapa é a leitura da entrevista.
+
+### 21 · Separa leitura de respostas salvas e preenchimento da Anamnese
+
+No cenário de demonstração, 52 respostas com perguntas em 390 e 1366 px. Conferidos o retorno à leitura, a retomada do rascunho e o bloqueio do envio em leitura. Fontes e datas ficam em cada seção. Próxima etapa é a revisão do plano.

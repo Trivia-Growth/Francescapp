@@ -1,10 +1,14 @@
 // @vitest-environment jsdom
-import { render } from '@testing-library/react';
+import { fireEvent, render, within } from '@testing-library/react';
 import { createElement, type ComponentProps } from 'react';
 import { it, expect, vi } from 'vitest';
 import { TelaAnamnese } from './anamnese.js';
 import { lerRoteiroAnamnese } from '../packages/contracts/src/roteiro-anamnese.js';
 import { FalhaApi } from './api.js';
+
+function iniciarEdicao(raiz: HTMLElement) {
+  fireEvent.click(within(raiz).getByRole('button', { name: 'Editar respostas' }));
+}
 
 function montarAnamnese(
   raiz: HTMLElement,
@@ -210,6 +214,9 @@ it.each([false, true])(
       await vi.waitFor(() =>
         expect(raiz.querySelector('textarea')?.value).toBe('Relato incorporado'),
       );
+      raiz.querySelector('form')?.requestSubmit();
+      expect(salvarAnamnese).not.toHaveBeenCalled();
+      iniciarEdicao(raiz);
       const resposta = raiz.querySelector('textarea');
       if (!resposta) throw new Error('Resposta ausente');
       if (editar) {
@@ -291,6 +298,7 @@ it.each([401, 403])(
       acessoPerdido,
     );
     await vi.waitFor(() => expect(raiz.querySelector('textarea')?.value).toBe('Dado clínico'));
+    iniciarEdicao(raiz);
     raiz.querySelector('form')?.requestSubmit();
     await vi.waitFor(() => expect(acessoPerdido).toHaveBeenCalledWith(erro));
     expect(raiz.childElementCount).toBe(0);
@@ -341,6 +349,7 @@ it('preserva rascunho após conflito de versão e impede novo envio obsoleto', a
     vi.fn(),
   );
   await vi.waitFor(() => expect(raiz.querySelector('textarea')?.value).toBe('Original'));
+  iniciarEdicao(raiz);
   const resposta = raiz.querySelector('textarea') as HTMLTextAreaElement;
   resposta.value = 'Rascunho';
   resposta.dispatchEvent(new Event('input', { bubbles: true }));
@@ -909,7 +918,15 @@ it('lê a versão salva e copia a entrevista só para a nova resposta escolhida,
   );
   try {
     await vi.waitFor(() => expect(raiz.querySelector('dl')?.textContent).toContain('Leitura'));
-    expect(raiz.querySelector('dl')?.textContent).toContain('Registro anterior · 08/02/2026');
+    expect(raiz.querySelector('.leitura-anamnese details')?.textContent).toContain(
+      'Registro anterior · 08/02/2026',
+    );
+    const editar = [...raiz.querySelectorAll('button')].find(
+      (b) => b.textContent === 'Editar respostas',
+    );
+    if (!editar) throw new Error('Edição indisponível');
+    editar.click();
+    await vi.waitFor(() => expect(raiz.querySelector('.leitura-anamnese')).toBeNull());
     expect(raiz.textContent).toContain('Última revisão em 09/12/2026');
     expect(raiz.textContent).toContain('4 perguntas · 3 pendências');
     const [antiga, primeira, segunda, terceira] = raiz.querySelectorAll('fieldset');
@@ -1185,6 +1202,7 @@ it('exibe a síntese legada no topo e ordena seções preenchidas antes das suge
     }),
   );
   try {
+    (await tela.findByRole('button', { name: 'Editar respostas' })).click();
     const titulo = await tela.findByText('Síntese registrada');
     expect(titulo.closest('header')?.textContent).toContain('Exemplo fictício');
     const atalho = tela.getByRole('button', { name: 'Ir à matriz de autonomia' });
@@ -1204,7 +1222,7 @@ it('exibe a síntese legada no topo e ordena seções preenchidas antes das suge
     atalho.click();
     expect(tela.container.querySelector('details.autonomia')?.open).toBe(true);
     expect(tela.container.querySelector('.anamnese-grupo summary')?.textContent).toContain(
-      '[TESTE] Síntese do case manager',
+      'Síntese do case manager',
     );
   } finally {
     tela.unmount();
@@ -1244,6 +1262,7 @@ it('oferece listas apenas no vazio, preserva o texto antigo e reabre a primeira 
   try {
     const lista = () => raiz.querySelector<HTMLSelectElement>('select[id^="anamnese-valor-"]');
     await vi.waitFor(() => expect(lista()).toBeTruthy());
+    iniciarEdicao(raiz);
     expect(raiz.querySelector('textarea')?.value).toBe(antiga.valor);
     expect(raiz.querySelectorAll('input[type=checkbox]')).toHaveLength(2);
     const campo = lista()?.closest('fieldset');
