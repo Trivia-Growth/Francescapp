@@ -444,7 +444,23 @@ export function PortalFamilia({
       <h2>
         Bem-vinda, <em>família.</em>
       </h2>
-      <p>Acompanhe o cuidado e consulte o que foi compartilhado com você.</p>
+      <p>
+        {diarioLiberado
+          ? 'No Diário, conte o que mudou, quando aconteceu e o que ajudou. Inclua o que a pessoa acompanhada gostaria que a equipe soubesse.'
+          : 'Acompanhe o cuidado e consulte o que foi compartilhado com você.'}
+      </p>
+      {novos ? (
+        <button
+          type="button"
+          className="portal-familia-novidades"
+          onClick={() => {
+            tituloFeed.current?.focus({ preventScroll: true });
+            tituloFeed.current?.scrollIntoView({ block: 'center' });
+          }}
+        >
+          Ver novidades da equipe <ArrowRight size={16} aria-hidden="true" />
+        </button>
+      ) : null}
     </header>
   );
   const navegacao = atalhosDisponiveis.length ? (

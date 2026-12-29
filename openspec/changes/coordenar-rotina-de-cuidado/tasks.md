@@ -18,4 +18,4 @@
 - [x] 16. Separar criação, vínculo e convite da família.
 - [x] 17. Preparar e copiar modelos editáveis de mensagens.
 - [x] 18. Gerar sínteses internas com marca e registro de exportação.
-- [ ] 19. Integrar o Portal, a revisão independente e a prova responsiva do lote.
+- [x] 19. Integrar o Portal, a revisão independente e a prova responsiva do lote.

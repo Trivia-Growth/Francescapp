@@ -78,6 +78,26 @@ afterEach(() => {
 });
 
 describe('Portal da família · agenda, mensagens e Pedir retorno', () => {
+  it('leva ao início das novidades sem marcar a leitura pela família', async () => {
+    const portas = acesso(async () => dados);
+    const marcarVisto = vi.fn(portas.marcarVisto);
+    const feed = await portas.consultarFeed();
+    montar({
+      ...portas,
+      marcarVisto,
+      consultarFeed: async () => ({
+        ...feed,
+        itens: [{ tipo: 'diario', id: retorno, novo: true, publicado_em: '2026-12-02T10:00:00Z' }],
+      }),
+    });
+    const ir = await screen.findByRole('button', { name: 'Ver novidades da equipe' });
+    const titulo = screen.getByRole('heading', { name: 'Atualizações do caso' });
+    titulo.scrollIntoView = vi.fn();
+    fireEvent.click(ir);
+    expect(document.activeElement).toBe(titulo);
+    expect(marcarVisto).not.toHaveBeenCalled();
+  });
+
   it('reserva as regiões antes da primeira leitura e conserva Pedir retorno em 503', async () => {
     let falhar!: (erro: unknown) => void;
     const leitura = vi.fn(

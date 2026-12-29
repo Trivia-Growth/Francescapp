@@ -95,3 +95,7 @@ Conferida a mudança de fonte antes e depois do registro, a troca de caso e o bl
 ### 15 · Prioriza a próxima tarefa e reúne contatos, relatórios e ajustes na Visão do caso
 
 Integrados os componentes 17 e 18. A Visão carrega contatos por solicitação, trata recusa de fonte separada do vínculo e não imprime a partir de dados em cache. Validados leitura da rede em conta de teste, abertura de Preferências e cobertura de acessos. Próxima etapa é a conferência do Portal e do lote.
+
+### 19 · Leva a família às novidades e conclui a revisão das jornadas
+
+Revisão independente em dois eixos concluída. A prova conjunta de 13 arquivos passou em 159 testes. A verificação do Portal em conta familiar de teste abriu a ficha sem ações da equipe. Endpoint opcional de círculo respondeu 404 e o Portal manteve sua alternativa. A publicação depende da conferência do artefato e da versão remota. Sem alteração do esquema ou de serviços nesta rodada.
