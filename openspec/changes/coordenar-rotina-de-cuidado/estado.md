@@ -75,3 +75,7 @@ Mantidos os 44 artigos, com seis roteiros iniciais. Vitest de manual e Financeir
 ### 13 · Organiza os períodos, filtros e próximos passos do Financeiro
 
 A conferência inclui fechamento, mês explícito, novo filtro e retenção de erros de lançamento. O filtro não muda durante a gravação. Testes do Financeiro e checagem visual com conta de administração em duas larguras, sem gravar valores.
+
+### 14 · Agrupa atalhos autorizados e suaviza a entrada, as consultas e a troca de tela
+
+A suíte da barra cobre a gaveta, links contextuais, mudança de caso e isolamento financeiro. A informação de espera continua anunciada. As confirmações e os erros permanecem visíveis.

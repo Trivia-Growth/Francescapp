@@ -938,9 +938,25 @@ export function NavegacaoCasca({
   const frequentesFamilia = familia
     ? contextuais.filter(({ id }) => id === 'diario' || id === 'documentos')
     : [];
-  // Item 34, problema 8: para a equipe, as seções do caso vivem só nas abas da Ficha; a
-  // lateral e a gaveta deixam de repeti-las. A busca do topo continua achando-as.
-  const contextuaisNaLateral = familia ? contextuais : [];
+  const outrasSecoes = !familia
+    ? doCaso([
+        { id: 'anamnese', rotulo: 'Anamnese', Icone: ClipboardList },
+        { id: 'contexto', rotulo: 'Rotina e recursos', Icone: HeartHandshake },
+        { id: 'saude', rotulo: 'Saúde', Icone: HeartHandshake },
+        { id: 'linha-tempo', rotulo: 'Linha do tempo', Icone: CalendarRange },
+        { id: 'preferencias', rotulo: 'Preferências do caso', Icone: UserCog },
+      ])
+    : [];
+  // O índice completo continua na ficha. Estes são os atalhos de uso diário do caso confirmado.
+  const atalhos = [...contextuais, ...outrasSecoes, ...gestaoDoCaso];
+  const selecionar = (ids: readonly string[]) =>
+    ids.flatMap((id) => atalhos.filter((link) => link.id === id));
+  const contextuaisNaLateral = familia
+    ? contextuais
+    : selecionar(['visao', 'anamnese', 'tarefas', 'diario', 'meu-turno']);
+  const pessoasEAjustes = familia
+    ? []
+    : selecionar(['rede', 'caso-acesso-familia', 'preferencias']);
   const outrosContextuais = contextuaisNaLateral.filter(
     (link) => !frequentesFamilia.includes(link),
   );
@@ -948,9 +964,14 @@ export function NavegacaoCasca({
   const maisAtivo =
     principais.some(({ ativo, foraDaBarra }) => ativo && foraDaBarra) ||
     (!principais.some(({ ativo }) => ativo) &&
-      [...operacao, ...acompanhamentos, ...gestao, ...utilidades, ...outrosContextuais].some(
-        ({ ativo }) => ativo,
-      ));
+      [
+        ...operacao,
+        ...acompanhamentos,
+        ...gestao,
+        ...utilidades,
+        ...outrosContextuais,
+        ...pessoasEAjustes,
+      ].some(({ ativo }) => ativo));
   const titulo = destino === 'carteira' ? principais.at(-1)?.rotulo : destinos[destino].rotulo;
   // Administração traz caminho e título da área no próprio painel (redesign 3.1).
   const tituloNoConteudo =
@@ -966,15 +987,7 @@ export function NavegacaoCasca({
     ...operacao,
     ...acompanhamentos,
     ...contextuais,
-    ...(!familia
-      ? doCaso([
-          { id: 'anamnese', rotulo: 'Anamnese', Icone: ClipboardList },
-          { id: 'contexto', rotulo: 'Rotina e recursos', Icone: HeartHandshake },
-          { id: 'saude', rotulo: 'Saúde', Icone: HeartHandshake },
-          { id: 'linha-tempo', rotulo: 'Linha do tempo', Icone: CalendarRange },
-          { id: 'preferencias', rotulo: 'Preferências do caso', Icone: UserCog },
-        ])
-      : []),
+    ...outrasSecoes,
     ...gestaoDoCaso,
     ...gestao,
     ...utilidades,
@@ -1196,7 +1209,10 @@ export function NavegacaoCasca({
                 {links(principais.filter((link) => link.foraDaBarra))}
                 {links(operacao)}
                 {links(acompanhamentos)}
-                {links(outrosContextuais)}
+                {outrosContextuais.length && !familia
+                  ? lista('Neste caso', outrosContextuais)
+                  : links(outrosContextuais)}
+                {pessoasEAjustes.length ? lista('Pessoas e ajustes', pessoasEAjustes) : null}
                 {links(gestao)}
                 {links(utilidades)}
               </nav>
@@ -1242,6 +1258,7 @@ export function NavegacaoCasca({
               ])}
               {acompanhamentos.length ? lista('Acompanhar', acompanhamentos) : null}
               {contextuaisNaLateral.length ? lista('Neste caso', contextuaisNaLateral) : null}
+              {pessoasEAjustes.length ? lista('Pessoas e ajustes', pessoasEAjustes) : null}
               {gestao.length ? lista('Gestão', gestao) : null}
               {lista('Utilidades', utilidades)}
             </nav>

@@ -1,3 +1,4 @@
+import { LoaderCircle } from 'lucide-react';
 import {
   type Ref,
   useCallback,
@@ -47,6 +48,7 @@ export function TelaLoginInterno({
   const geracaoRef = useRef(0);
   const ocupadaRef = useRef(false);
 
+  const verificando = feedback === 'Verificando credenciais e autorização…';
   const emailRef = useRef<HTMLInputElement>(null);
   const senhaRef = useRef<HTMLInputElement>(null);
   const codigoRef = useRef<HTMLInputElement>(null);
@@ -222,7 +224,10 @@ export function TelaLoginInterno({
             required
             maxLength={1024}
           />
-          <Botao largo peso="principal" tipo="submit">
+          <Botao largo peso="principal" tipo="submit" aria-busy={verificando}>
+            {verificando ? (
+              <LoaderCircle size={18} aria-hidden="true" className="motion-safe:animate-spin" />
+            ) : null}
             Entrar com e-mail e senha
           </Botao>
         </fieldset>
@@ -232,7 +237,11 @@ export function TelaLoginInterno({
       <p
         role="status"
         id="interno-feedback"
-        className="text-(length:--texto-2) wrap-anywhere not-empty:my-4 data-[tone=error]:text-(--error) data-[tone=success]:text-(--primary)"
+        className={
+          verificando
+            ? 'sr-only'
+            : 'text-(length:--texto-2) wrap-anywhere not-empty:my-4 data-[tone=error]:text-(--error) data-[tone=success]:text-(--primary)'
+        }
         aria-live="polite"
         aria-atomic="true"
       >

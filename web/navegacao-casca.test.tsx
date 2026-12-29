@@ -612,15 +612,24 @@ it('cada item da lateral leva a um destino próprio, sem atalhos "Escolher caso 
   for (const rotulo of ['Ver pendências', 'Consultar documentos', 'Abrir Diário', 'Meu turno'])
     expect(within(nav).queryByRole('link', { name: rotulo })).toBeNull();
 
-  // Item 34, problema 8: na Ficha da equipe, as seções do caso vivem só nas abas da Ficha;
-  // a lateral não ganha "Neste caso" nem "Gestão do caso".
   atualizar({
     pessoa: 'Pessoa fictícia',
-    caso: { id, secao: 'visao', secoes: ['visao', 'diario', 'cadastro', 'exportacao', 'equipe'] },
+    caso: {
+      id,
+      secao: 'visao',
+      secoes: ['visao', 'anamnese', 'diario', 'cadastro', 'exportacao', 'equipe', 'preferencias'],
+    },
   });
-  expect(screen.queryByRole('list', { name: 'Neste caso' })).toBeNull();
-  expect(screen.queryByRole('list', { name: 'Gestão do caso' })).toBeNull();
-  expect(nav.querySelector('a[href^="#paciente/"]')).toBeNull();
+  const nesteCaso = within(within(nav).getByRole('list', { name: 'Neste caso' }));
+  expect(nesteCaso.getByRole('link', { name: 'Visão do caso' }).getAttribute('aria-current')).toBe(
+    'location',
+  );
+  expect(nesteCaso.getByRole('link', { name: 'Anamnese' }).getAttribute('href')).toBe(
+    `#paciente/${id}/anamnese`,
+  );
+  const ajustes = within(within(nav).getByRole('list', { name: 'Pessoas e ajustes' }));
+  expect(ajustes.getByRole('link', { name: 'Preferências do caso' })).toBeTruthy();
+  expect(ajustes.queryByRole('link', { name: 'Acesso da família' })).toBeNull();
   // A busca do topo continua achando as seções do caso aberto.
   const busca = within(screen.getByRole('banner'));
   fireEvent.change(busca.getByRole('searchbox', { name: 'Buscar destinos' }), {
@@ -779,10 +788,13 @@ it.each([390, 1440])('conserva Casos como área global da Ficha a %s px', (largu
     expect(mais.hasAttribute('data-ativo')).toBe(false);
     fireEvent.click(mais);
   }
-  // A seção do caso fica nas abas da Ficha, não na lateral nem na gaveta (item 34, problema 8).
+  // A seção atual é um local dentro da área global Casos.
   const local = mais ? screen.getByRole('dialog', { name: 'Mais' }) : nav;
-  expect(within(local).queryByRole('link', { name: 'Diário' })).toBeNull();
+  expect(within(local).getByRole('link', { name: 'Diário' }).getAttribute('aria-current')).toBe(
+    'location',
+  );
   atualizar({ rota: '#carteira', pessoa: '', caso: null });
+  expect(within(local).queryByRole('link', { name: 'Diário' })).toBeNull();
   expect(carteira.getAttribute('aria-current')).toBe('page');
 });
 
@@ -971,4 +983,23 @@ it('localiza a Anamnese só enquanto a ficha autorizada oferece a seção', () =
   );
   atualizar({ pessoa: '', caso: null });
   expect(busca.queryByRole('link', { name: 'Anamnese' })).toBeNull();
+});
+
+it('fecha o rascunho de ajuste ao trocar de caso sem mudar a seção', () => {
+  vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-12-29T12:00:00Z'));
+  const { atualizar } = montar(
+    { contaAnotacoes: 'teste-apresentacao', caso: { id, secao: 'visao', secoes: ['visao'] } },
+    1440,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Anotar ajuste' }));
+  fireEvent.change(screen.getByRole('textbox', { name: /O que precisa/ }), {
+    target: { value: 'Rever botão' },
+  });
+  atualizar({ caso: { id: outroId, secao: 'visao', secoes: ['visao'] } });
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(JSON.stringify(localStorage)).not.toContain(id);
+  fireEvent.click(screen.getByRole('button', { name: 'Anotar ajuste' }));
+  expect(
+    (screen.getByRole('textbox', { name: /O que precisa/ }) as HTMLTextAreaElement).value,
+  ).toBe('');
 });

@@ -742,3 +742,27 @@ body:not(:has(#patients-view:not([hidden]))) #rodape-ambiente,
     outline-offset: -5px;
   }
 }
+
+body:not(.casca-recolhida)
+  .casca-lateral
+  .casca-grupo:is(
+    [aria-label="Acompanhar"],
+    [aria-label="Neste caso"],
+    [aria-label="Pessoas e ajustes"],
+    [aria-label="Gestão"]
+  )::before,
+.casca-destinos
+  .casca-grupo:is([aria-label="Neste caso"], [aria-label="Pessoas e ajustes"])::before {
+  content: attr(aria-label);
+  padding-inline: var(--espaco-3);
+  font-size: .72rem;
+  font-weight: 600;
+  letter-spacing: .075em;
+  text-transform: uppercase;
+  color: inherit;
+  opacity: 0.83;
+}
+.casca-grupo:is([aria-label="Neste caso"], [aria-label="Pessoas e ajustes"]) .casca-destino {
+  font-size: .875rem;
+  padding-block: var(--espaco-1);
+}

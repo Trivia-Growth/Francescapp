@@ -13,7 +13,7 @@
 - [x] 11. Reabrir anotações locais por conta e oferecer o botão flutuante.
 - [x] 12. Organizar o guia por objetivo e orientar os destinos por perfil.
 - [x] 13. Organizar consulta, lançamentos e fechamento financeiro.
-- [ ] 14. Reagrupar a navegação e suavizar as transições de entrada.
+- [x] 14. Reagrupar a navegação e suavizar as transições de entrada.
 - [ ] 15. Reunir próximo passo, contatos, preferências e história na Visão.
 - [ ] 16. Separar criação, vínculo e convite da família.
 - [ ] 17. Preparar e copiar modelos editáveis de mensagens.

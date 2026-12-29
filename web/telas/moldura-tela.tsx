@@ -51,7 +51,11 @@ export function MolduraTela({
         // biome-ignore lint/a11y/useSemanticElements: `role="status"` em `<p>` é o que as telas e as provas já usam; `<output>` muda a semântica de formulário e o gancho que as provas procuram.
         role="status"
         aria-live="polite"
-        className="m-0 text-(length:--texto-1) text-texto-suave empty:hidden"
+        className={
+          ocupado && /^(Carregando|Consultando|Preparando|Abrindo)\b.*…$/.test(status)
+            ? 'sr-only'
+            : 'm-0 text-(length:--texto-1) text-texto-suave empty:hidden'
+        }
       >
         {status}
       </p>

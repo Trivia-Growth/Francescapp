@@ -116,6 +116,7 @@ import { consultarDisponibilidadeDiario, criarServicoDiarioHttp } from './servic
 import { botao } from './ponte/botao-imperativo.js';
 import { desenharIndiceAdministracao } from './indice-administracao.js';
 import { esquecerRetomada, retomadaFinanceiro } from './retomada-administracao.js';
+import { EsperaComForma } from './componentes/ui/espera-com-forma.js';
 import { classesBotao } from './componentes/ui/botao.js';
 import { classesCampo } from './componentes/ui/campo.js';
 import { criarServicoLinhaTempoHttp } from './servico-linha-tempo-http.js';
@@ -2447,7 +2448,10 @@ function secoesDaFicha(
               const aberta = ficha;
               if (fichaPaciente?.id === paciente.id && aberta?.secaoAtual() === id)
                 void aberta.selecionar('diario', { confirmar: false });
-              return createElement('p', { role: 'status' }, 'Abrindo o Diário…');
+              return createElement(EsperaComForma, {
+                forma: 'linhas',
+                rotulo: 'Abrindo o Diário…',
+              });
             }
             const destaque =
               itemDaRotaFicha(paciente.id, id) ??
@@ -4160,6 +4164,15 @@ function aviso(id: string, texto: string, tom: 'error' | 'success' | 'neutral' =
   const destino = elemento(id);
   destino.textContent = texto;
   destino.dataset.tone = tom;
+  if (id === 'list-status' || id === 'login-feedback' || id === 'familiar-feedback') {
+    destino.classList.toggle(
+      'sr-only',
+      tom === 'neutral' &&
+        (texto === 'Verificando credenciais e autorização…' ||
+          texto === 'Carregando a lista…' ||
+          texto === 'Consultando casos…'),
+    );
+  }
 }
 
 let leituraAgenda: AbortController | null = null;
@@ -5753,7 +5766,12 @@ function desenharHomeEditorial(): void {
       arvoreHome.render(
         createElement(
           Suspense,
-          { fallback: createElement('output', null, 'Preparando seu dia…') },
+          {
+            fallback: createElement(EsperaComForma, {
+              forma: 'indicadores',
+              rotulo: 'Preparando seu dia…',
+            }),
+          },
           createElement(TelaHoje, {
             ...hoje,
             meusCasos,
@@ -6110,11 +6128,12 @@ function desenharEsperaDaCarteira(): void {
           { id: 'titulo-espera-carteira', tabIndex: -1, 'data-titulo-carteira': '' },
           seletorEmUso() ? 'Escolher caso' : 'Casos',
         ),
-        createElement(
-          'p',
-          { role: erroModuloCarteira ? 'alert' : 'status' },
-          erroModuloCarteira ? 'Não foi possível abrir Casos.' : 'Preparando a lista de casos…',
-        ),
+        erroModuloCarteira
+          ? createElement('p', { role: 'alert' }, 'Não foi possível abrir Casos.')
+          : createElement(EsperaComForma, {
+              forma: 'linhas',
+              rotulo: 'Preparando a lista de casos…',
+            }),
         erroModuloCarteira
           ? createElement(
               'button',
