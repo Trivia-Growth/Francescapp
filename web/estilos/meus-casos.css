@@ -89,11 +89,10 @@
 
 .meus-casos-pessoa strong {
   display: block;
-  overflow: hidden;
-  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+  font-size: 1rem;
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .meus-casos-pessoa small,
@@ -152,10 +151,11 @@
   display: inline-flex;
   align-items: baseline;
   gap: 6px;
-  min-block-size: 32px;
-  padding: 5px 10px;
-  border-radius: var(--radius-pilula);
-  background: var(--color-sistema-fundo-aviso);
+  flex-wrap: wrap;
+  min-block-size: 44px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sistema-controle);
+  background: var(--color-sistema-hoje);
   color: var(--color-sistema-aviso);
   font-size: 0.8125rem;
   font-weight: 600;
@@ -314,5 +314,36 @@
     font-weight: 600;
     letter-spacing: 0.02em;
     text-transform: uppercase;
+  }
+}
+
+.meus-casos-motivos a > span:nth-of-type(2) {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  color: var(--color-francescato-oliva);
+}
+
+.meus-casos-linha > * {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.meus-casos-navegar {
+  display: flex;
+  gap: var(--spacing-sistema-4);
+  align-items: center;
+  flex-wrap: wrap;
+}
+.meus-casos-navegar .meus-casos-acoes {
+  margin: 0;
+}
+@container francescato (max-width: 36rem) {
+  .meus-casos-navegar {
+    gap: var(--spacing-sistema-2);
+    justify-content: space-between;
+    width: 100%;
+  }
+  .meus-casos-navegar button[data-peso] {
+    padding-inline: var(--spacing-sistema-2);
   }
 }

@@ -42,7 +42,7 @@ const PAGINA = '/scripts/prova-celular/convidar-equipe.html';
  *  O botão do Sistema usa raio de 8 px e preserva o alvo de toque; o principal usa o oliva de ação. */
 async function folhaCarregou(page: Page, botao: string, principal = true) {
   const alvo = page.getByRole('button', { name: botao });
-  if (principal) await expect(alvo).toHaveCSS('background-color', 'rgb(37, 45, 28)');
+  if (principal) await expect(alvo).toHaveCSS('background-color', 'rgb(80, 103, 78)');
   await expect(alvo).toHaveCSS('border-top-left-radius', '8px');
   const toque = await page.evaluate(() => matchMedia('(pointer: coarse)').matches);
   expect(await alvo.evaluate((no) => no.getBoundingClientRect().height)).toBeGreaterThanOrEqual(
@@ -170,7 +170,7 @@ for (const viewport of VIEWPORTS) {
     const link = page.getByRole('link', { name: 'Convidar alguém' });
     await expect(link).toHaveAttribute('href', '#administracao/convidar-equipe');
     await expect(link).toHaveCSS('border-top-left-radius', '8px');
-    await expect(link).toHaveCSS('background-color', 'rgb(37, 45, 28)');
+    await expect(link).toHaveCSS('background-color', 'rgb(80, 103, 78)');
     if (viewport.width >= 720) {
       await expect(page.getByRole('table')).toBeVisible();
       await expect(page.getByRole('columnheader', { name: 'Pessoa' })).toBeVisible();

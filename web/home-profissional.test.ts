@@ -277,3 +277,21 @@ it('oferece a conexão quando a agenda ainda não está configurada', () => {
   fireEvent.click(agenda.getByRole('button', { name: 'Conectar agenda' }));
   expect(aoConectar).toHaveBeenCalledOnce();
 });
+
+it('prioriza a fila do Case Manager e permite consultar a carteira sem repetir a lista na abertura', async () => {
+  montar(async () => pagina([caso]), {
+    caseManager: true,
+    meusCasos: createElement('h2', null, 'Meus casos'),
+  });
+  const resumo = await screen.findByText('Consultar casos da carteira');
+  expect(
+    screen
+      .getByRole('heading', { name: 'Meus casos' })
+      .compareDocumentPosition(screen.getByRole('region', { name: 'Pendências abertas' })) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(screen.queryByRole('link', { name: /Abrir casos/ })).toBeNull();
+  expect(resumo.closest('details')?.open).toBe(false);
+  fireEvent.click(resumo);
+  expect(casos().getByRole('table')).toBeTruthy();
+});

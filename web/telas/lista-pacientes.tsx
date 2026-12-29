@@ -187,7 +187,7 @@ function BuscaIntegralCarteira({
           autoComplete="off"
           maxLength={120}
           aria-describedby={idEscopo}
-          placeholder="ex.: Helena ou CAS-123"
+          placeholder="Nome ou código"
           value={texto}
           onChange={(evento) => aoEditar(evento.currentTarget.value)}
         />
@@ -390,7 +390,6 @@ export function TelaListaPacientes({
           <Titulo id={idTitulo} ref={tituloCarteira} tabIndex={-1} data-titulo-carteira="">
             {seletor ? `Escolher caso para ${seletor.acao}` : 'Casos'}
           </Titulo>
-          {seletor ? null : <p>Consulte e acompanhe os casos disponíveis para sua conta.</p>}
         </div>
         {seletor ? (
           <Botao peso="secundario" aoAtivar={seletor.aoVoltar}>

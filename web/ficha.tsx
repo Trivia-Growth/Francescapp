@@ -689,7 +689,7 @@ export function TelaFicha({
                 className={`ficha-equipe-resumo ${classeResumo}`}
                 data-necessario={Boolean(entradaConfiguracao || secundarias.length) || undefined}
               >
-                Mais <ChevronDown aria-hidden="true" size={16} />
+                Seções <ChevronDown aria-hidden="true" size={16} />
               </span>
             </div>
           </div>
@@ -715,7 +715,7 @@ export function TelaFicha({
               data-ativo={maisAtivo || undefined}
               className={juntar(classeResumo, equipe && 'ficha-equipe-resumo')}
             >
-              {equipe ? 'Mais' : 'Mais seções'}
+              {equipe ? 'Seções' : 'Mais seções'}
               <ChevronDown
                 aria-hidden="true"
                 size={16}

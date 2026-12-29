@@ -285,7 +285,7 @@ for (const largura of [390, 1440]) {
       await page.getByRole('button', { name: 'Expandir navegação' }).click();
     }
     await page.emulateMedia({ forcedColors: 'active' });
-    await expect(marca).toHaveCSS('background-color', 'rgb(37, 45, 28)');
+    await expect(marca).toHaveCSS('background-color', 'rgb(80, 103, 78)');
     await page.emulateMedia({ forcedColors: 'none' });
     await page.route(
       (url) => url.searchParams.has('falha-marca-52'),

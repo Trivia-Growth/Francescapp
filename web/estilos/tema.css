@@ -59,10 +59,10 @@
   --color-sistema-marca: var(--brand-olive);
   --color-sistema-divisor: var(--line);
   --color-sistema-contorno: var(--field-line);
-  --color-sistema-contorno-secundario: #cfc6b6;
-  --color-sistema-acao-discreta: #6b5a2e;
+  --color-sistema-contorno-secundario: #cbd4c8;
+  --color-sistema-acao-discreta: var(--primary-texto-suave);
   --color-sistema-exemplo-campo: #77746a;
-  --color-sistema-interruptor-ativo: #5f6c3a;
+  --color-sistema-interruptor-ativo: var(--primary);
   --color-sistema-contorno-perigo: #b8776a;
   --color-sistema-foco: var(--foco);
   --color-sistema-sucesso: var(--color-sistema-acao);

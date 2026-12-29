@@ -22,6 +22,23 @@
   color-scheme: light;
   --error: #903a30;
 
+  /* A área de trabalho também usa os fundamentos do convite público.
+     A paleta interna preserva a assinatura e dá menos peso aos controles. */
+  --wash: #faf9f6;
+  --white: #fff;
+  --soft: #f4f5f1;
+  --panel: #e8ece5;
+  --ink: #303831;
+  --tinta-2: #49524b;
+  --muted: #606961;
+  --primary: #50674e;
+  --primary-hover: #425a41;
+  --primary-pressionado: #344c35;
+  --brand-olive: #687d61;
+  --line: #e4e7e0;
+  --field-line: #818c80;
+  --foco: #435f42;
+
   /* Superfícies e limites. Os aliases existem para o vocabulário ser um só: quem escreve
      componente novo pede a camada, não a cor. */
   --superficie: var(--white);
@@ -33,9 +50,9 @@
   --sobreposicao: #25271f66;
 
   /* A marca clara serve a filetes e áreas. Texto tonal usa o oliva escuro. */
-  --primary-suave: #ebeddf;
-  --primary-filete: #d9dfca;
-  --primary-texto-suave: #454d32;
+  --primary-suave: #edf2eb;
+  --primary-filete: #d3dfcf;
+  --primary-texto-suave: #3e563e;
 
   /* Aviso: o sistema existia inteiro e sem nome, repetido literalmente em dois lugares.
      A terceira cópia divergiria. */

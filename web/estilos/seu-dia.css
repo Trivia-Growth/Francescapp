@@ -1,11 +1,108 @@
 .francescato-tela > .francescato-hero.seu-dia-saudacao {
-  min-height: clamp(120px, 10vw, 144px);
+  min-height: 0;
+  padding-block-start: var(--spacing-sistema-3);
+  color: var(--color-sistema-texto);
+  background: transparent;
+}
+
+.francescato-hero.seu-dia-saudacao::before,
+.francescato-hero.seu-dia-saudacao > div::after {
+  display: none;
 }
 
 .francescato-hero.seu-dia-saudacao > div {
-  padding-block: var(--espaco-4);
+  max-width: 100%;
+  padding: 0;
+  overflow-wrap: anywhere;
 }
 
-.francescato-hero.seu-dia-saudacao > div::after {
-  margin-top: var(--espaco-2);
+.francescato-hero.seu-dia-saudacao :is(h1, h2) span {
+  color: var(--color-francescato-oliva);
+}
+
+.francescato-home > .francescato-atalhos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.francescato-home .francescato-atalhos .francescato-atalho {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 6px 10px;
+  border: 1px solid var(--francescato-divisor);
+  background: transparent;
+  color: var(--color-francescato-oliva);
+  box-shadow: none;
+}
+
+.francescato-home .francescato-atalhos .francescato-atalho:hover {
+  background: var(--color-sistema-hoje);
+}
+
+.francescato-home .francescato-atalho .francescato-icone {
+  width: auto;
+  height: auto;
+  background: transparent;
+  color: inherit;
+}
+
+.francescato-home .francescato-atalho :is(small, .francescato-atalho-seta) {
+  display: none;
+}
+
+.seu-dia-carteira > summary {
+  padding-block: 12px;
+  min-block-size: 44px;
+  cursor: pointer;
+  color: var(--color-francescato-oliva);
+  font-weight: 600;
+}
+
+.francescato-home-trabalho > .seu-dia-carteira {
+  grid-column: 1 / -1;
+}
+
+.seu-dia-saudacao > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-sistema-2);
+}
+
+.seu-dia-data {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-sistema-2);
+  color: var(--color-sistema-texto-secundario);
+  font-size: var(--text-controle);
+}
+
+.seu-dia-data svg {
+  color: var(--color-sistema-marca);
+}
+
+.francescato-home > [aria-labelledby="minhas-tarefas-titulo"] {
+  padding: var(--spacing-sistema-4) var(--francescato-recuo);
+  border: 1px solid var(--francescato-divisor);
+  border-radius: var(--radius-dialogo);
+  background: var(--color-sistema-superficie);
+}
+
+.francescato-home #minhas-tarefas-titulo {
+  font: 600 1.4rem / 1.2 var(--font-display);
+}
+
+.francescato-home #minhas-tarefas-titulo svg {
+  color: var(--color-francescato-dourado);
+}
+
+@container francescato (max-width: 36rem) {
+  .seu-dia-data {
+    font-size: var(--text-meta);
+  }
 }

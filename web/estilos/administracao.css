@@ -123,7 +123,7 @@
 }
 
 .administracao-registros-tabela tbody tr {
-  height: 60px;
+  height: 52px;
   transition: background-color 160ms ease;
 }
 
@@ -162,8 +162,21 @@
   font-size: 1rem;
 }
 
+.administracao-registros .administracao-registros-tabela :is(th, td) {
+  padding-inline: 8px;
+  padding-block: 6px;
+  font-size: var(--text-controle);
+}
+
+.administracao-registros button.administracao-foto[data-peso] {
+  padding-inline: 4px;
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .administracao-registros [data-situacao] {
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .administracao-colecao [data-situacao="pendente"] {

@@ -11,3 +11,7 @@ Consolidar a fila, a navegação, a carteira e a tabela. Acompanhar os testes da
 ## Decisões e bloqueios
 
 Usar as interfaces em produção até validar o conjunto de site e serviços da Anamnese. A proposta de roteiro depende da validação da responsável. As provas iniciais de navegador usam dados fictícios simulados. Ainda faltam revisão, integração e comprovação no endereço publicado.
+
+## Etapa 2 · 29/12
+
+Fila principal, nomes, seleção da ficha, atalhos e ações de Equipe integrados. Vitest focal passou para a lista e os indicadores (31), o dia (25) e a tabela de equipe. As provas integradas iniciais exigiram rever três asserções de ordem e escopo. As três passaram na reexecução dirigida. No Chromium com dados fictícios em 1366 × 768, o primeiro caso com ação ficou acima da dobra e as seis pessoas couberam na tabela. O controle de foto deixou de quebrar a palavra. Próxima etapa vinculada à Visão. Permanecem as provas de integração e de largura móvel.

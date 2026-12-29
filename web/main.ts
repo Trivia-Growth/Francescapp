@@ -5706,6 +5706,7 @@ function desenharHomeEditorial(): void {
           ...homeEditorial,
           ...agendaAcoes,
           lembretesDeRevisao,
+          caseManager: sessao?.usuario.funcao === 'case_manager',
           ...(resumoCarteira ? { resumoCarteira: resumoCarteira.props } : {}),
           ...(agendaEditorial ? { agenda: agendaEditorial } : {}),
           meusCasos,

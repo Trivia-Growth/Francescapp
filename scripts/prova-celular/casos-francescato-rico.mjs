@@ -390,20 +390,12 @@ async function resumoEtapas({
     const apoio = await area.locator('.francescato-casos-apoio').boundingBox();
     const distrib = await painel.boundingBox();
     assert.ok(principal && apoio && distrib);
-    assert.ok(apoio.x >= principal.x + principal.width - 1, 'Apoio precisa ficar à direita.');
     const viewport = pagina.viewportSize();
-    const fracaoPrincipal = principal.width / (principal.width + apoio.width);
-    assert.ok(
-      Math.abs(fracaoPrincipal - 0.71) < 0.015,
-      'A grade deve acompanhar a proporção de R4.',
-    );
-    assert.ok(
-      distrib.y >= 0 && distrib.y + distrib.height <= viewport.height,
-      'O painel deve aparecer inteiro na primeira dobra.',
-    );
-    const primeira = await linhas.first().boundingBox();
-    assert.ok(primeira && primeira.y < viewport.height);
-    layout = { viewport, principal, apoio, distribuicao: distrib, fracaoPrincipal, primeira };
+    assert.ok(apoio.y >= principal.y + principal.height - 1, 'Apoio deve vir depois dos casos.');
+    assert.ok(distrib.y >= apoio.y, 'A distribuição deve integrar o apoio da carteira.');
+    const segunda = await linhas.nth(1).boundingBox();
+    assert.ok(segunda && segunda.y + segunda.height <= viewport.height);
+    layout = { viewport, principal, apoio, distribuicao: distrib, segunda };
     await foto('administrador-r4');
   }
   await foto('distribuicao-pronta', painel);

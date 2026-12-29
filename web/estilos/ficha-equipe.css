@@ -265,8 +265,10 @@ body:has(#ficha-view:not([hidden]) .ficha-equipe-cabecalho) #titulo-casca:not(:f
 
 .ficha-equipe-aba[aria-selected="true"],
 .ficha-equipe-aba[aria-current="true"] {
-  background: var(--color-sistema-acao);
-  color: var(--color-sistema-superficie);
+  background: var(--color-sistema-hoje);
+  color: var(--primary-texto-suave);
+  box-shadow: inset 0 -2px var(--color-sistema-marca);
+  font-weight: 600;
 }
 
 .ficha-equipe-grupos button,

@@ -40,15 +40,17 @@ it('mostra só os casos sob responsabilidade, na ordem do servidor; os de atuaç
       aoConfirmar={aoConfirmar}
     />,
   );
-  const responsaveis = await screen.findByRole('list', { name: 'Casos sob sua responsabilidade' });
-  const nomes = within(responsaveis)
-    .getAllByRole('link', { name: /Abrir ficha de/ })
-    .map((link) => link.textContent);
-  expect(nomes).toEqual([
-    expect.stringContaining('Clara fictícia'),
-    expect.stringContaining('Davi fictício'),
-  ]);
-  expect(within(responsaveis).getByText('Substituição temporária')).toBeTruthy();
+  const responsaveis = await screen.findByRole('list', { name: 'Casos que pedem atenção' });
+  expect(
+    within(responsaveis).getByRole('link', { name: /Abrir ficha de Clara fictícia/ }),
+  ).toBeTruthy();
+  expect(within(responsaveis).getByText('Abrir pendências')).toBeTruthy();
+  expect(within(responsaveis).queryByText('Davi fictício')).toBeNull();
+  const resumo = screen.getByText(/Outros casos sob sua responsabilidade/);
+  fireEvent.click(resumo);
+  const demais = screen.getByRole('list', { name: 'Demais casos sob sua responsabilidade' });
+  expect(within(demais).getByText('Substituição temporária')).toBeTruthy();
+  expect(within(demais).getByText('Davi fictício')).toBeTruthy();
   // O motivo leva ao ponto do caso que o resolve.
   expect(
     within(responsaveis)
@@ -119,4 +121,17 @@ it('sem função de Case Manager, uma falha antes de confirmar o papel não apar
   await vi.waitFor(() => expect(ler).toHaveBeenCalled());
   await Promise.resolve();
   expect(container.textContent).toBe('');
+});
+
+it('não apresenta ausência de atenção quando um caso veio sem motivos', async () => {
+  const parcial = { ...caso('1', 'titular', 'Ana fictícia'), motivos: undefined };
+  render(
+    <PainelMeusCasos
+      ler={async () => ({ ...dados, casos: [parcial] })}
+      acessoPerdido={vi.fn()}
+      sempreVisivel
+    />,
+  );
+  expect(await screen.findByText(/regra de atenção ainda não está disponível/)).toBeTruthy();
+  expect(screen.queryByText(/pede atenção agora/)).toBeNull();
 });

@@ -16,6 +16,7 @@ import {
 import { exigeNovoAcesso, mensagemFalha } from './api.js';
 import { Botao } from './componentes/ui/botao.js';
 import { hashFicha, iniciais } from './ficha-paciente.js';
+import { acoesMotivo } from './acoes-motivo.js';
 import './estilos/meus-casos.css';
 
 /** J4a (FR-102): "Meus casos" do Case Manager. Os casos sob a sua responsabilidade vêm primeiro,
@@ -99,6 +100,7 @@ function Atencao({ caso, disponivel }: { caso: MeuCaso; disponivel: boolean }) {
           >
             <span>{rotulosMotivoMeuCaso[motivo]}</span>
             <small title={desde ? dataCivil(desde) : undefined}>{tempoDesde(desde)}</small>
+            <span>{acoesMotivo[motivo]}</span>
             <span className="sr-only"> — abrir no caso de {caso.paciente_nome}</span>
           </a>
         </li>
@@ -270,7 +272,11 @@ export function PainelMeusCasos({
   if (!sempreVisivel && !responsaveis.length) return null;
 
   const Titulo = nivelTitulo === 2 ? 'h2' : 'h3';
-  const emAtencao = responsaveis.filter((caso) => caso.motivos?.length).length;
+  const regraCompleta =
+    dados?.motivos_disponiveis && responsaveis.every((caso) => caso.motivos !== undefined);
+  const prioritarios = responsaveis.filter((caso) => caso.motivos?.length);
+  const demais = responsaveis.filter((caso) => !caso.motivos?.length);
+  const emAtencao = prioritarios.length;
 
   return (
     <section
@@ -288,17 +294,19 @@ export function PainelMeusCasos({
             </span>
           ) : null}
         </Titulo>
-        <a className="francescato-link" href="#carteira">
-          Ver carteira <ArrowRight size={16} aria-hidden="true" />
-        </a>
-      </header>
-      {acaoGestao && responsaveis.length ? (
-        <div className="meus-casos-acoes">
-          {acaoGestao(
-            responsaveis.map((caso) => ({ id: caso.paciente_id, nome: caso.paciente_nome })),
-          )}
+        <div className="meus-casos-navegar">
+          {dados && acaoGestao && responsaveis.length ? (
+            <div className="meus-casos-acoes">
+              {acaoGestao(
+                responsaveis.map((caso) => ({ id: caso.paciente_id, nome: caso.paciente_nome })),
+              )}
+            </div>
+          ) : null}
+          <a className="francescato-link" href="#carteira">
+            Ver carteira <ArrowRight size={16} aria-hidden="true" />
+          </a>
         </div>
-      ) : null}
+      </header>
       {leitura.estado === 'carregando' ? (
         <>
           <output className="sr-only">Carregando seus casos…</output>
@@ -325,10 +333,10 @@ export function PainelMeusCasos({
             {responsaveis.length ? (
               <>
                 <BellRing size={15} aria-hidden="true" />
-                {!dados.motivos_disponiveis
+                {!regraCompleta
                   ? 'A regra de atenção ainda não está disponível: a ordem não indica prioridade.'
                   : emAtencao
-                    ? `${emAtencao} de ${responsaveis.length} ${responsaveis.length === 1 ? 'caso pede' : 'casos pedem'} atenção. Os que pedem mais vêm primeiro.`
+                    ? `${emAtencao} de ${responsaveis.length} ${responsaveis.length === 1 ? 'caso' : 'casos'} ${emAtencao === 1 ? 'pede' : 'pedem'} atenção.`
                     : 'Nenhum caso sob sua responsabilidade pede atenção agora.'}
               </>
             ) : (
@@ -336,7 +344,25 @@ export function PainelMeusCasos({
             )}
           </p>
           {responsaveis.length ? (
-            <Lista casos={responsaveis} dados={dados} rotulo="Casos sob sua responsabilidade" />
+            regraCompleta ? (
+              <>
+                {emAtencao ? (
+                  <Lista casos={prioritarios} dados={dados} rotulo="Casos que pedem atenção" />
+                ) : null}
+                {demais.length ? (
+                  <details className="seu-dia-carteira">
+                    <summary>Outros casos sob sua responsabilidade ({demais.length})</summary>
+                    <Lista
+                      casos={demais}
+                      dados={dados}
+                      rotulo="Demais casos sob sua responsabilidade"
+                    />
+                  </details>
+                ) : null}
+              </>
+            ) : (
+              <Lista casos={responsaveis} dados={dados} rotulo="Casos sob sua responsabilidade" />
+            )
           ) : null}
           {dados.motivos_disponiveis && responsaveis.length ? (
             <p className="francescato-escopo">{avisoRegraAtencao}</p>

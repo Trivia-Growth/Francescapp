@@ -263,23 +263,18 @@ function LinhaCaso({
             className="francescato-caso-pessoa"
             data-paciente-id={paciente.id}
             onClick={() => aoAbrir(paciente)}
-            onPointerMove={aoPassar}
-            onPointerLeave={aoSair}
           >
             <span className="francescato-avatar" aria-hidden="true">
               {iniciais(nome)}
             </span>
             <span className="francescato-caso-nomes">
               <span className="sr-only">{acaoPessoa} </span>
-              <strong className="francescato-caso-recorte">{nome}</strong>
+              <strong>{nome}</strong>
               <span className="francescato-caso-identificadores">
+                {nome !== paciente.nome ? <small>{paciente.nome}</small> : null}
                 {modoRico && paciente.codigo ? <small>{paciente.codigo}</small> : null}
-                {nome !== paciente.nome ? (
-                  <small className="francescato-caso-recorte">{paciente.nome}</small>
-                ) : null}
               </span>
             </span>
-            <ChevronRight size={18} aria-hidden="true" />
           </button>
           <Popover open={leituraAberta} onOpenChange={(aberto) => !aberto && definirLeitura(null)}>
             <GatilhoPopover asChild>

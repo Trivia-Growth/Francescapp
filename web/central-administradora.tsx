@@ -1,3 +1,4 @@
+import { DataDoDia } from './data-do-dia.js';
 import { dicasDeUso } from './dicas-de-uso.js';
 import { DicaContextual } from './componentes/ui/dica-contextual.js';
 import { NumeroContado } from './componentes/ui/numero-contado.js';
@@ -22,7 +23,6 @@ import {
   type CasoAtencao,
   type ConsultaAtencao,
   type IndicadoresOperacao,
-  type MotivoAtencao,
   rotulosMotivoAtencao,
   secaoMotivoAtencao,
 } from '../packages/contracts/src/central-operacao.js';
@@ -33,6 +33,7 @@ import { EsperaComForma } from './componentes/ui/espera-com-forma.js';
 import { hashFicha, iniciais } from './ficha-paciente.js';
 import { rotulosEtapa } from './linhas-carteira.js';
 import { CHAVE_REGRA_ATENCAO, pedirAjuste } from './foco-ajuste.js';
+import { acoesMotivo } from './acoes-motivo.js';
 import './estilos/central-administradora.css';
 
 /** "1 dia", "7 dias" (caderno v2, ADM-04: "há mais de 1 dias"). */
@@ -105,13 +106,6 @@ function Falha({ titulo, erro, repetir }: { titulo: string; erro: unknown; repet
     </div>
   );
 }
-
-const acoesMotivo: Record<MotivoAtencao, string> = {
-  pendencia_vencida: 'Abrir pendências',
-  plano_vencido: 'Revisar plano',
-  familia_sem_retorno: 'Responder no Diário',
-  sem_registro: 'Ver registros',
-};
 
 function CasoEmAtencao({ caso }: { caso: CasoAtencao }) {
   return (
@@ -645,7 +639,7 @@ export function TelaCentralAdministradora({
       className="francescato-tela francescato-home central-administradora"
       aria-labelledby="home-saudacao"
     >
-      <header className="francescato-hero">
+      <header className="francescato-hero seu-dia-saudacao">
         <div>
           <Titulo id="home-saudacao" tabIndex={-1}>
             {nomeConfirmado ? (
@@ -656,9 +650,18 @@ export function TelaCentralAdministradora({
               'Que bom ver você!'
             )}
           </Titulo>
-          <p>Comece pelos casos que pedem atenção e acompanhe a operação do dia.</p>
+          <DataDoDia />
         </div>
       </header>
+      <PainelAtencao
+        leitura={atencao}
+        maisCasos={mais.casos}
+        carregandoMais={mais.carregando}
+        falhaMais={mais.falha}
+        aoCarregarMais={() => void carregarMais()}
+        aoRepetir={() => void carregarAtencao()}
+        Titulo={Subtitulo}
+      />
       <nav className="francescato-atalhos" aria-label="Atalhos da Central">
         <a className="francescato-atalho francescato-atalho-principal" href="#carteira">
           <span className="francescato-icone">
@@ -705,15 +708,6 @@ export function TelaCentralAdministradora({
           <RegistroAtendimentoCentral {...registro} />
         </Suspense>
       ) : null}
-      <PainelAtencao
-        leitura={atencao}
-        maisCasos={mais.casos}
-        carregandoMais={mais.carregando}
-        falhaMais={mais.falha}
-        aoCarregarMais={() => void carregarMais()}
-        aoRepetir={() => void carregarAtencao()}
-        Titulo={Subtitulo}
-      />
       <PainelOperacao
         leitura={indicadores}
         aoRepetir={() => void carregarIndicadores()}
