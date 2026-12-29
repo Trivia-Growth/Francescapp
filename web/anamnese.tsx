@@ -62,6 +62,7 @@ import {
 } from '../packages/contracts/src/anamnese.js';
 import { FalhaApi, exigeNovoAcesso, mensagemFalha, resultadoIncerto } from './api.js';
 import {
+  LeituraAutonomia,
   MatrizAutonomia,
   lerAutonomia,
   reconheceAutonomia,
@@ -229,7 +230,23 @@ type CaminhosDoCaso = {
   abrir: (secao: string) => void;
 };
 
-function ContinuarNoCaso({ caminhos, pendente }: { caminhos: CaminhosDoCaso; pendente: boolean }) {
+type NavegacaoDoCaso = { caminhos: CaminhosDoCaso; pendente: boolean };
+
+function AbrirPlano({ caminhos, pendente }: NavegacaoDoCaso) {
+  const visiveis = useSyncExternalStore(caminhos.assinar, caminhos.ler);
+  if (!visiveis?.includes('plano')) return null;
+  return (
+    <Botao peso="secundario" disabled={pendente} aoAtivar={() => caminhos.abrir('plano')}>
+      Plano de cuidado
+    </Botao>
+  );
+}
+
+function ContinuarNoCaso({
+  caminhos,
+  pendente,
+  incluirPlano,
+}: NavegacaoDoCaso & { incluirPlano: boolean }) {
   const visiveis = useSyncExternalStore(caminhos.assinar, caminhos.ler);
   const destinos = [
     ['contexto', 'Rotina e recursos'],
@@ -238,7 +255,9 @@ function ContinuarNoCaso({ caminhos, pendente }: { caminhos: CaminhosDoCaso; pen
     ['plano', 'Plano de cuidado'],
     ['tarefas', 'Tarefas'],
   ] as const;
-  const disponiveis = destinos.filter(([id]) => visiveis?.includes(id));
+  const disponiveis = destinos.filter(
+    ([id]) => visiveis?.includes(id) && (id !== 'plano' || incluirPlano),
+  );
   if (!disponiveis.length) return null;
   return (
     <nav aria-label="Continuar na ficha" className="grid min-w-0 gap-sistema-1">
@@ -1290,7 +1309,7 @@ export function TelaAnamnese({
       flushSync(() => definirEditando(true));
       const indice = ordenados.findIndex((grupo) => grupo.secao === id);
       const alvo =
-        autonomia?.id === id && permiteAutonomia
+        id === secaoAutonomia && permiteAutonomia
           ? envelope.current?.querySelector<HTMLDetailsElement>('details.autonomia')
           : envelope.current?.querySelectorAll<HTMLDetailsElement>('.anamnese-grupo > details')[
               indice
@@ -1354,6 +1373,25 @@ export function TelaAnamnese({
                     : 'Editar respostas'
                   : 'Ver respostas salvas'}
               </Botao>
+              {lendo && permiteAutonomia ? (
+                <Botao
+                  peso="secundario"
+                  disabled={travado}
+                  aoAtivar={() => {
+                    if (!autonomia) {
+                      editarSecao(secaoAutonomia);
+                      return;
+                    }
+                    const titulo = envelope.current?.querySelector<HTMLElement>(
+                      '.leitura-autonomia-titulo',
+                    );
+                    titulo?.focus({ preventScroll: true });
+                    titulo?.scrollIntoView?.({ block: 'start' });
+                  }}
+                >
+                  {autonomia ? 'Ver avaliação de autonomia' : 'Avaliar autonomia'}
+                </Botao>
+              ) : null}
               {rascunhoAberto && lendo ? (
                 <span className="text-meta">Alterações em rascunho</span>
               ) : null}
@@ -1524,7 +1562,14 @@ export function TelaAnamnese({
             {registradas.map(({ id, preenchidas }) => (
               <div key={id}>
                 <div className="titulo-leitura">
-                  <h3 tabIndex={-1} className="m-0 text-item">
+                  <h3
+                    tabIndex={-1}
+                    className={
+                      id === autonomia?.id
+                        ? 'm-0 text-item leitura-autonomia-titulo'
+                        : 'm-0 text-item'
+                    }
+                  >
                     {rotuloExibicao(id)}
                   </h3>
                   {podeEditar ? (
@@ -1538,35 +1583,57 @@ export function TelaAnamnese({
                     </Botao>
                   ) : null}
                 </div>
-                <dl className="m-0">
-                  {preenchidas.map((resposta) => (
-                    <div key={resposta.campo}>
-                      <dt className="text-controle">{perguntaParaLeitura(id, resposta.campo)}</dt>
-                      <dd className="m-0 whitespace-pre-wrap text-corpo">
-                        {resposta.estado === 'informado'
-                          ? resposta.valor
-                          : ESTADOS.find(([valor]) => valor === resposta.estado)?.[1]}
-                      </dd>
+                {autonomia?.id === id && preenchidas[0] ? (
+                  <>
+                    <LeituraAutonomia secao={autonomia} />
+                    <div className="flex flex-wrap items-center justify-between gap-sistema-2 px-sistema-4">
+                      <p className="m-0 text-meta text-sistema-texto-secundario">
+                        Fonte da avaliação · {rotuloExibicao(preenchidas[0].fonte)} ·{' '}
+                        {exibirDataCivil(preenchidas[0].data)}
+                      </p>
+                      {podeEditar && caminhosDoCaso ? (
+                        <AbrirPlano
+                          caminhos={caminhosDoCaso}
+                          pendente={rascunhoAberto || travado}
+                        />
+                      ) : null}
                     </div>
-                  ))}
-                </dl>
-                <details className="mx-sistema-4 text-meta text-sistema-texto-secundario">
-                  <summary className="min-h-alvo-toque cursor-pointer py-sistema-2 text-sistema-acao">
-                    Fontes e datas
-                  </summary>
-                  {preenchidas.map((resposta) => (
-                    <p key={resposta.campo} className="m-0 pb-sistema-2">
-                      <strong>{rotuloExibicao(resposta.campo)}</strong> ·{' '}
-                      {rotuloExibicao(resposta.fonte)} · {exibirDataCivil(resposta.data)}
-                      {resposta.estado === 'informado' && resposta.origem_portal
-                        ? ' · Portal da família'
-                        : null}
-                      {resposta.estado === 'informado' && resposta.origem_pre_anamnese
-                        ? ' · Pré-anamnese'
-                        : null}
-                    </p>
-                  ))}
-                </details>
+                  </>
+                ) : (
+                  <>
+                    <dl className="m-0">
+                      {preenchidas.map((resposta) => (
+                        <div key={resposta.campo}>
+                          <dt className="text-controle">
+                            {perguntaParaLeitura(id, resposta.campo)}
+                          </dt>
+                          <dd className="m-0 whitespace-pre-wrap text-corpo">
+                            {resposta.estado === 'informado'
+                              ? resposta.valor
+                              : ESTADOS.find(([valor]) => valor === resposta.estado)?.[1]}
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                    <details className="mx-sistema-4 text-meta text-sistema-texto-secundario">
+                      <summary className="min-h-alvo-toque cursor-pointer py-sistema-2 text-sistema-acao">
+                        Fontes e datas
+                      </summary>
+                      {preenchidas.map((resposta) => (
+                        <p key={resposta.campo} className="m-0 pb-sistema-2">
+                          <strong>{rotuloExibicao(resposta.campo)}</strong> ·{' '}
+                          {rotuloExibicao(resposta.fonte)} · {exibirDataCivil(resposta.data)}
+                          {resposta.estado === 'informado' && resposta.origem_portal
+                            ? ' · Portal da família'
+                            : null}
+                          {resposta.estado === 'informado' && resposta.origem_pre_anamnese
+                            ? ' · Pré-anamnese'
+                            : null}
+                        </p>
+                      ))}
+                    </details>
+                  </>
+                )}
               </div>
             ))}
           </section>
@@ -1779,7 +1846,11 @@ export function TelaAnamnese({
             ) : null}
           </div>
           {caminhosDoCaso && !passoCadastro ? (
-            <ContinuarNoCaso caminhos={caminhosDoCaso} pendente={rascunhoAberto || travado} />
+            <ContinuarNoCaso
+              incluirPlano={podeEditar && !(lendo && autonomia)}
+              caminhos={caminhosDoCaso}
+              pendente={rascunhoAberto || travado}
+            />
           ) : null}
           {consulta.podeEditar && oferecerHistorico ? (
             <section data-historico="" className="grid min-w-0 justify-items-start gap-3">

@@ -24,3 +24,7 @@ O plano de trabalho e os critérios de aceite estão em [Jornadas de apresentaç
 ## 29/12 · Leitura antes de edição
 
 Aplicar formatação somente na apresentação. Preservar chaves, nomes brutos, identificadores, campos de edição, autorização e versões. Uma pergunta deve identificar a decisão de cada grupo. Evitar repetir uma pergunta longa por linha quando um rótulo breve já fornece contexto. Usar os estados e as datas reais dos objetivos no roteiro do plano. A rede de contatos, a equipe com acesso e os responsáveis por metas são conjuntos diferentes. Não inferir uma fase clínica, vínculo ou evolução de uma descrição.
+
+### Consulta e apresentação da especificação v1
+
+A matriz salva mantém os níveis do registro original. Uma atividade ausente permanece sem avaliação. A equipe decide a área de cada objetivo e se deve relacioná-lo a uma observação. Atalhos de PTI e PFI são modelos de preenchimento do campo Área, sem aprovações independentes. A síntese de objetivos organiza a reunião pela data civil de Brasília e usa os mesmos dados já impressos. As medidas e anotações clínicas continuam na ficha. Provas isoladas com dependências simuladas têm identificação própria e não substituem a verificação das integrações externas.

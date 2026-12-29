@@ -121,3 +121,25 @@ A ficha SHALL separar leitura de preenchimento e distinguir as informações da 
 - **WHEN** a equipe abre a ficha ou o plano
 - **THEN** lê nomes sem prefixo técnico de teste, entende o que o relato responde e distingue coordenação citada de atribuição efetiva
 - **AND** reconhece os objetivos, os responsáveis disponíveis, os marcos de revisão e como registrar o acompanhamento sem deduzir cumprimento pelo prazo
+
+### Requirement: Consultar autonomia e organizar as revisões da equipe
+
+A aplicação SHALL distinguir ausência de avaliação, respostas explícitas e observações salvas e apresentar as próximas decisões do plano por área e data.
+
+#### Scenario: Partir da autonomia para o plano
+
+- **WHEN** a equipe consulta uma avaliação de autonomia salva
+- **THEN** identifica a atividade, o apoio registrado, as observações e a origem disponível
+- **AND** só pode seguir pelo atalho ao plano com acesso e sem abandonar alterações pendentes
+
+#### Scenario: Planejar por área
+
+- **WHEN** a pessoa autorizada inicia ou revisa uma meta
+- **THEN** pode indicar uma área terapêutica, funcional ou livre e localizar as revisões por área declarada
+- **AND** a escolha de área não aprova uma versão nem cria outro plano
+
+#### Scenario: Preparar a pauta da reunião
+
+- **WHEN** a coordenação consulta a síntese de evolução dos objetivos
+- **THEN** distingue datas passadas, de hoje e futuras dos objetivos ativos, sem inferir que a meta foi atingida ou que uma revisão deixou de acontecer
+- **AND** a síntese informa sua cobertura e não acrescenta campos de texto clínico à impressão

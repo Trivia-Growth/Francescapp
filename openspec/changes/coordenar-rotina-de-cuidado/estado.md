@@ -119,3 +119,7 @@ Validação conjunta com 190 testes em 15 arquivos, build web, revisão independ
 ### 24 · Leva à montagem do plano e compara início, última medida informada e meta
 
 Após a conferência visual, o plano oferece acesso direto à montagem, explica as cinco etapas disponíveis e reúne medidas com unidade. Antes da primeira avaliação, o histórico informa que ainda não há avaliações. A barra da Visão conta metas atingidas. Os 46 testes direcionados passaram em cinco arquivos, incluindo revisão com e sem avaliação, acesso familiar e troca de etapa. Próximo passo é conferir o atalho e a sequência no artefato final.
+
+## Etapa 25 · 29/12
+
+A consulta preserva respostas com observação isolada, mostra ausência de avaliação e abre a matriz sem salvar. A navegação ao plano depende de acesso e respeita o rascunho. Aprovados 15 testes direcionados de autonomia e leitura, revisão independente a partir de 9f2bbaad e ensaio a 390 e 1366 px. O registro dos níveis continua a depender da equipe.

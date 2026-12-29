@@ -82,6 +82,9 @@ it('salva apenas escolhas e notas explícitas e reabre a avaliação com a fonte
   if (!entrada) throw new Error('Envio ausente');
   unmount();
   const reaberta = montar({ versao: 1, secoes: entrada.secoes });
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Editar esta seção · Avaliação de autonomia' }),
+  );
   expect(
     ((await screen.findByLabelText('Alimentação · Apoio pontual')) as HTMLInputElement).checked,
   ).toBe(true);
@@ -113,6 +116,9 @@ it('mantém a seção livre homônima incompatível no editor comum', async () =
     },
   ];
   const { salvarAnamnese } = montar({ versao: 3, secoes });
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Editar esta seção · Avaliação de autonomia' }),
+  );
   await screen.findByText('Salvar anamnese');
   expect(screen.queryByText('Avaliar autonomia')).toBeNull();
   salvar();
@@ -190,6 +196,9 @@ it('limpar a última escolha não apaga a avaliação salva, mesmo sem fonte e d
     },
   ];
   const { salvarAnamnese } = montar({ versao: 4, secoes });
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Editar esta seção · Avaliação de autonomia' }),
+  );
   fireEvent.click(await screen.findByLabelText('Limpar escolha de Alimentação'));
   salvar();
   expect(salvarAnamnese).not.toHaveBeenCalled();
@@ -229,4 +238,103 @@ it('não converte em matriz respostas com definição ou origem própria', () =>
       }),
     ).toBe(false);
   }
+});
+
+const origem = { fonte: 'Visita domiciliar', data: '2026-12-01' };
+const avaliacao: Anamnese = {
+  versao: 1,
+  secoes: [
+    {
+      id: 'Avaliação de autonomia',
+      camposEsperados: [],
+      respostas: [
+        { campo: 'Alimentação', estado: 'informado', valor: 'Apoio frequente', ...origem },
+        { campo: 'Higiene pessoal', estado: 'desconhecido', ...origem },
+        { campo: 'Vestuário', estado: 'nao_se_aplica', ...origem },
+        {
+          campo: 'Observações · Organização da rotina',
+          estado: 'informado',
+          valor: 'Confirmar na visita',
+          ...origem,
+        },
+      ],
+    },
+  ],
+};
+
+function consultar(dados: Anamnese, podeEditar = true, destinos = ['plano']) {
+  const abrir = vi.fn();
+  const salvarAnamnese = vi.fn();
+  const alteracaoPendente = vi.fn();
+  render(
+    <TelaAnamnese
+      pacienteId="teste"
+      servico={{
+        consultarAnamneseParaFicha: async () => ({ dados, podeEditar, faixa: null }),
+        salvarAnamnese,
+      }}
+      caminhosDoCaso={{ assinar: () => () => {}, ler: () => destinos, abrir }}
+      acessoPerdido={vi.fn()}
+      alteracaoPendente={alteracaoPendente}
+      historicoHabilitado={false}
+      roteiroSugerido={[]}
+    />,
+  );
+  return { abrir, salvarAnamnese, alteracaoPendente };
+}
+
+it('consulta por atividade, preserva nota isolada e só navega ao plano sem alterações', async () => {
+  const { abrir, salvarAnamnese, alteracaoPendente } = consultar(avaliacao);
+  const leitura = await screen.findByRole('region', { name: 'Respostas salvas' });
+  expect([...leitura.querySelectorAll('dd')].map((item) => item.textContent)).toEqual([
+    'Apoio frequente',
+    'Desconhecido',
+    'Não se aplica',
+    'Não avaliadoObservações · Confirmar na visita',
+    'Não avaliado',
+  ]);
+  expect(leitura.textContent).toContain('Visita domiciliar · 01/12/2026');
+  fireEvent.click(screen.getByRole('button', { name: 'Ver avaliação de autonomia' }));
+  expect(document.activeElement).toBe(leitura.querySelector('h3'));
+  expect(alteracaoPendente).not.toHaveBeenCalledWith(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Plano de cuidado' }));
+  expect(abrir).toHaveBeenCalledWith('plano');
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Editar esta seção · Avaliação de autonomia' }),
+  );
+  const nota = screen.getByLabelText('Observações · Vestuário');
+  fireEvent.input(nota, { target: { value: 'Em andamento' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Ver respostas salvas' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Plano de cuidado' }));
+  expect(abrir).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole('button', { name: 'Continuar preenchimento' }));
+  expect(screen.getByDisplayValue('Em andamento')).toBe(nota);
+  expect(salvarAnamnese).not.toHaveBeenCalled();
+});
+
+it.each([
+  [false, ['plano']],
+  [true, ['rede']],
+] as const)('oculta plano sem edição ou destino autorizado (%s)', async (podeEditar, destinos) => {
+  consultar(avaliacao, podeEditar, [...destinos]);
+  await screen.findByRole('region', { name: 'Respostas salvas' });
+  expect(screen.queryByRole('button', { name: 'Plano de cuidado' })).toBeNull();
+});
+
+it('abre a matriz vazia direto da consulta sem alterar a versão salva', async () => {
+  const { salvarAnamnese, alteracaoPendente } = consultar({
+    versao: 1,
+    secoes: [
+      {
+        id: 'História',
+        camposEsperados: [],
+        respostas: [{ campo: 'Relato', estado: 'informado', valor: 'Exemplo', ...origem }],
+      },
+    ],
+  });
+  fireEvent.click(await screen.findByRole('button', { name: 'Avaliar autonomia' }));
+  expect(document.activeElement?.closest('details')?.open).toBe(true);
+  expect(screen.getByRole('table').querySelector('input:checked')).toBeNull();
+  expect(alteracaoPendente).not.toHaveBeenCalledWith(true);
+  expect(salvarAnamnese).not.toHaveBeenCalled();
 });

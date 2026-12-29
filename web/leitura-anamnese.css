@@ -38,3 +38,9 @@
   outline: 2px solid currentColor;
   outline-offset: 3px;
 }
+.leitura-anamnese .leitura-autonomia > div {
+  padding: .625rem 1rem;
+}
+.leitura-anamnese .leitura-autonomia dt {
+  grid-row: auto;
+}

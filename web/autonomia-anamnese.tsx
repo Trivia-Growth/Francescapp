@@ -51,6 +51,30 @@ export function reconheceAutonomia(secao: SecaoAnamnese) {
   });
 }
 
+export function LeituraAutonomia({ secao }: { secao: SecaoAnamnese }) {
+  return (
+    <dl className="m-0 leitura-autonomia" aria-label="Autonomia nas atividades diárias">
+      {atividades.map((atividade) => {
+        const resposta = secao.respostas.find((r) => r.campo === atividade);
+        const nota = secao.respostas.find((r) => r.campo === observacao(atividade));
+        return (
+          <div key={atividade}>
+            <dt className="text-controle">{atividade}</dt>
+            <dd className="m-0 text-corpo">
+              {escolha(resposta) || 'Não avaliado'}
+              {nota?.estado === 'informado' ? (
+                <p className="m-0 whitespace-pre-wrap text-meta text-sistema-texto-secundario">
+                  <strong>Observações</strong> · {nota.valor}
+                </p>
+              ) : null}
+            </dd>
+          </div>
+        );
+      })}
+    </dl>
+  );
+}
+
 export function lerAutonomia(formulario: HTMLFormElement): SecaoAnamnese | null {
   const ler = (nome: string) =>
     formulario.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[name="${nome}"]`)?.value ??
