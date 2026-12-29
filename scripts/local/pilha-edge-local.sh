@@ -199,10 +199,11 @@ case "$modo" in
     ;;
   cofre) cofre; echo "pilha-edge: TLS e cofre fictício aplicados." ;;
   ambiente)
-    (cd "$trabalho" && supabase status -o env 2>/dev/null) | awk -F= '
-      $1=="ANON_KEY"{gsub(/"/,"",$2); print "export FFCM_SUPABASE_ANON_KEY=" $2}
-      $1=="JWT_SECRET"{gsub(/"/,"",$2); print "export FFCM_PROVA_JWT_SECRET=" $2}
-      $1=="SERVICE_ROLE_KEY"{gsub(/"/,"",$2); print "export FFCM_PROVA_SERVICE_ROLE_KEY=" $2}'
+    status_env=$(cd "$trabalho" && supabase status -o env 2>/dev/null) || exit 1
+    printf '%s\n' "$status_env" | awk -F= '
+      $1=="ANON_KEY"{gsub(/"/,"",$2); if($2 !~ /^[a-zA-Z0-9_.-]+$/) exit 1; print "export FFCM_SUPABASE_ANON_KEY=" $2}
+      $1=="JWT_SECRET"{gsub(/"/,"",$2); if($2 !~ /^[a-zA-Z0-9_./+=-]+$/) exit 1; print "export FFCM_PROVA_JWT_SECRET=" $2}
+      $1=="SERVICE_ROLE_KEY"{gsub(/"/,"",$2); if($2 !~ /^[a-zA-Z0-9_.-]+$/) exit 1; print "export FFCM_PROVA_SERVICE_ROLE_KEY=" $2}'
     [ -f "$trabalho/assinatura" ] || (umask 077; head -c 36 /dev/urandom | base64 | tr '+/' '-_' > "$trabalho/assinatura")
     echo "export FFCM_PROXY_ASSINATURA_MESTRA=$(cat "$trabalho/assinatura")"
     echo "export FFCM_SUPABASE_URL=http://127.0.0.1:$porta_api"

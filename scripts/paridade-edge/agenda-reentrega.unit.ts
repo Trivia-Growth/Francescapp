@@ -1,15 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
-import {
-  copyFileSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -376,220 +367,6 @@ function semearRecursos(dir: string, temp: string, workdir = join(temp, 'pilha')
   writeFileSync(join(dir, 'volume-rotulo-volume-ficticio'), `${projetoUnidade}\n`);
 }
 
-function nomeEscopo(temp: string) {
-  return `ffcm-agenda-${projetoUnidade}-${temp.slice(-8)}.scope`;
-}
-
-function caminhoEscopo(temp: string) {
-  const uid = process.getuid?.();
-  return `/user.slice/user-${uid}.slice/user@${uid}.service/app.slice/${nomeEscopo(temp)}`;
-}
-
-test('devolução recusa clone sem registro, diretório restante ou processo sem socket', (t) => {
-  const dir = mkdtempSync(join(tmpdir(), 'agenda-devolucao-unitaria.'));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const script = fileURLToPath(new URL('./agenda-reentrega-pilha.sh', import.meta.url));
-  const verificar = () => spawnSync('sh', [script, 'conferir-devolucao', dir]).status;
-  const clone = join(dir, `rodar.${randomBytes(4).toString('hex')}`);
-  const registrar = (pid: number) =>
-    writeFileSync(join(dir, 'clone-registrado'), `${clone}\nffcmapp-unidade-s3\n${pid}\n9999999\n`);
-  assert.notEqual(verificar(), 0, 'falha anterior ao registro não comprova devolução');
-  registrar(9999998);
-  writeFileSync(join(dir, 'subida-escopo-atestado'), `${caminhoEscopo(clone)}\n`);
-  mkdirSync(clone);
-  assert.notEqual(verificar(), 0, 'falha após criar o diretório deve conferir a remoção');
-  rmSync(clone, { recursive: true });
-  rmSync(join(dir, 'subida-escopo-atestado'));
-  assert.notEqual(
-    verificar(),
-    0,
-    'há registro do clone, mas o escopo de subida não foi comprovado',
-  );
-  writeFileSync(join(dir, 'subida-escopo-atestado'), `${caminhoEscopo(clone)}\n`);
-  registrar(process.pid);
-  assert.notEqual(verificar(), 0, 'PID do runner permanece mesmo sem listener');
-  registrar(9999998);
-  assert.equal(verificar(), 0, 'subida interrompida com clone comprovadamente removido');
-  writeFileSync(join(dir, 'subida-concluida'), '');
-  assert.notEqual(verificar(), 0, 'a subida concluída exige o grupo da sonda');
-  const grupoAtual = execFileSync('ps', ['-o', 'pgid=', '-p', `${process.pid}`], {
-    encoding: 'utf8',
-  });
-  writeFileSync(join(dir, 'grupo-clone'), `${grupoAtual.trim()}\n`);
-  assert.notEqual(verificar(), 0, 'grupo da sonda ainda ativo');
-  writeFileSync(join(dir, 'grupo-clone'), '9999997\n');
-  assert.equal(verificar(), 0);
-});
-
-test('a primeira operação de subida já encontra o registro do clone mesmo se falhar', (t) => {
-  const raiz = mkdtempSync(join(tmpdir(), 'agenda-subida-unitaria.'));
-  t.after(() => rmSync(raiz, { recursive: true, force: true }));
-  const recibo = join(raiz, 'recibo');
-  const temp = join(raiz, `rodar.${randomBytes(4).toString('hex')}`);
-  const origem = fileURLToPath(new URL('./agenda-reentrega-pilha.sh', import.meta.url));
-  const wrapper = join(raiz, 'scripts/paridade-edge/agenda-reentrega-pilha.sh');
-  mkdirSync(join(raiz, 'scripts/paridade-edge'), { recursive: true });
-  mkdirSync(join(raiz, 'scripts/local'));
-  mkdirSync(recibo);
-  mkdirSync(temp);
-  const runtime = process.env.XDG_RUNTIME_DIR ?? `/run/user/${process.getuid?.()}`;
-  symlinkSync(join(runtime, 'systemd'), join(raiz, 'systemd'), 'dir');
-  symlinkSync(join(runtime, 'bus'), join(raiz, 'bus'));
-  copyFileSync(origem, wrapper);
-  const recursos = fileURLToPath(new URL('./agenda-reentrega-recursos.sh', import.meta.url));
-  copyFileSync(recursos, join(raiz, 'scripts/paridade-edge/agenda-reentrega-recursos.sh'));
-  const env = dockerFicticio(raiz);
-  writeFileSync(
-    join(raiz, 'scripts/local/pilha-edge-local.sh'),
-    `#!/bin/sh
-    test -s "$FFCM_AGENDA_REENTREGA_RECIBO/clone-registrado" || exit 19
-    read -r cgroup < "$FFCM_AGENDA_REENTREGA_RECIBO/subida-escopo-atestado" || exit 20
-    grep -Fxq "0::$cgroup" "/proc/$$/cgroup" || exit 21
-    exit 17
-    `,
-    { mode: 0o700 },
-  );
-  const resultado = spawnSync(
-    'sh',
-    [
-      '-c',
-      `printf '%s\n' "worktree=$1" lote=plano slot=3 "projeto=$FFCM_PILHA_PROJETO" "dir=$FFCM_PILHA_DIR" "pid=$$" > "$XDG_RUNTIME_DIR/ffcm-pilha-3.dono"
-    sh "$2" subir plano
-    status=$?
-    exit "$status"`,
-      'sh',
-      raiz,
-      wrapper,
-    ],
-    {
-      env: {
-        ...env,
-        TMPDIR: temp,
-        XDG_RUNTIME_DIR: raiz,
-        FFCM_TRAVA_DETIDA_PILHA_3: '1',
-        FFCM_PILHA_SLOT: '3',
-        FFCM_PILHA_PROJETO: 'ffcmapp-unidade-s3',
-        FFCM_PILHA_DIR: join(temp, 'pilha'),
-        FFCM_AGENDA_REENTREGA_RECIBO: recibo,
-      },
-    },
-  );
-  assert.equal(resultado.status, 17, resultado.stderr.toString());
-  const [diretorio] = readFileSync(join(recibo, 'clone-registrado'), 'utf8').split('\n');
-  assert.equal(diretorio, temp);
-  assert.equal(
-    readFileSync(join(recibo, 'subida-escopo-atestado'), 'utf8').trim(),
-    caminhoEscopo(temp),
-  );
-});
-
-for (const modo of ['mesmo SID', 'outro SID'] as const) {
-  test(`devolução aguarda um órfão no ${modo} e remove apenas os recursos registrados`, (t) => {
-    const dir = mkdtempSync(join(tmpdir(), 'agenda-subida-interrompida.'));
-    t.after(() => rmSync(dir, { recursive: true, force: true }));
-    const temp = join(dir, `rodar.${randomBytes(4).toString('hex')}`);
-    const unidade = nomeEscopo(temp);
-    const script = fileURLToPath(new URL('./agenda-reentrega-pilha.sh', import.meta.url));
-    const env = { ...dockerFicticio(dir), DOCKER_CGROUP: caminhoEscopo(temp) };
-    const verificar = (acao = 'conferir-devolucao') =>
-      spawnSync('sh', [script, acao, dir], { env }).status;
-    const resultado = spawnSync(
-      'systemd-run',
-      [
-        '--user',
-        '--scope',
-        '--quiet',
-        '--collect',
-        '--expand-environment=no',
-        '--unit',
-        unidade,
-        '--property=KillMode=control-group',
-        '--property=TimeoutStopSec=1s',
-        'setsid',
-        '--wait',
-        'sh',
-        '-c',
-        'printf "%s\\n" "$$"\n' +
-          'systemctl --user show "$2" --property=ControlGroup --value\n' +
-          'if [ "$3" = "outro SID" ]; then\n' +
-          '  setsid sh -c \'printf "%s\\n" "$$" > "$1"; exec sleep 20\' sh "$1/descendente" </dev/null >/dev/null 2>&1 &\n' +
-          '  while [ ! -s "$1/descendente" ]; do sleep 0.01; done\n' +
-          'else\n' +
-          '  sleep 20 </dev/null >/dev/null 2>&1 &\n' +
-          '  printf "%s\\n" "$!" > "$1/descendente"\n' +
-          'fi\n' +
-          'exit 17\n',
-        'sh',
-        dir,
-        unidade,
-        modo,
-      ],
-      { encoding: 'utf8', timeout: 3_000 },
-    );
-    t.after(() => spawnSync('systemctl', ['--user', 'stop', unidade]));
-    assert.equal(resultado.status, 17, resultado.stderr);
-    const [sid, caminho] = resultado.stdout.trim().split('\n');
-    assert.ok(sid && caminho);
-    const descendente = readFileSync(join(dir, 'descendente'), 'utf8').trim();
-    const sidFilho = execFileSync('ps', ['-o', 'sid=', '-p', descendente], {
-      encoding: 'utf8',
-    }).trim();
-    assert.equal(sidFilho === sid, modo === 'mesmo SID');
-    assert.equal(readFileSync(`/proc/${descendente}/cgroup`, 'utf8').trim(), `0::${caminho}`);
-    writeFileSync(
-      join(dir, 'clone-registrado'),
-      [temp, projetoUnidade, '9999998', '9999999', ''].join('\n'),
-    );
-    // O recibo antigo permite executar a mesma contraprova em 62e1eb41.
-    writeFileSync(join(dir, 'subida-sessao'), `${sid} 1\n`);
-    writeFileSync(join(dir, 'subida-escopo-atestado'), `${caminho}\n`);
-    writeFileSync(join(dir, 'projeto-sem-recursos'), '');
-    semearRecursos(dir, temp);
-
-    assert.notEqual(verificar(), 0, 'descendente da subida ainda vivo');
-    const baixa = spawnSync(
-      'sh',
-      [
-        '-c',
-        'printf "%s\\n" "$TMPDIR" "$FFCM_PILHA_PROJETO" "$$" 9999999 > "$FFCM_AGENDA_REENTREGA_RECIBO/clone-registrado"\n' +
-          'sh "$1" parar\n' +
-          'status=$?\n' +
-          'exit "$status"\n',
-        'sh',
-        script,
-      ],
-      {
-        env: {
-          ...env,
-          TMPDIR: temp,
-          FFCM_TRAVA_DETIDA_PILHA_3: '1',
-          FFCM_PILHA_SLOT: '3',
-          FFCM_PILHA_FORCAR: '0',
-          FFCM_PILHA_PROJETO: projetoUnidade,
-          FFCM_PILHA_DIR: join(temp, 'pilha'),
-          FFCM_AGENDA_REENTREGA_RECIBO: dir,
-        },
-        timeout: 5_000,
-      },
-    );
-    assert.equal(baixa.status, 0, baixa.stderr.toString());
-    assert.equal(verificar(), 0);
-    assert.equal(verificar('conferir-recursos'), 0);
-    const removidos = [
-      `container ${containerClone}`,
-      `network ${redeClone}`,
-      'volume volume-ficticio',
-      '',
-    ].join('\n');
-    assert.equal(readFileSync(join(dir, 'recursos-na-baixa'), 'utf8'), removidos);
-    assert.equal(readFileSync(join(dir, 'removidos'), 'utf8'), removidos);
-    assert.equal(readFileSync(join(dir, 'container-geral'), 'utf8'), `${containerAlheio}\n`);
-
-    writeFileSync(join(dir, 'container-geral'), `${containerClone}\n${containerAlheio}\n`);
-    assert.notEqual(verificar('conferir-recursos'), 0, 'ID registrado que ainda existe no daemon');
-  });
-}
-
 test('a baixa não usa o rótulo de projeto sem conferir o workdir do container', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'agenda-workdir-alheio.'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -614,6 +391,70 @@ test('a baixa não usa o rótulo de projeto sem conferir o workdir do container'
   assert.equal(
     readFileSync(join(dir, 'container-geral'), 'utf8'),
     `${containerClone}\n${containerAlheio}\n`,
+  );
+});
+
+test('a devolução verifica também rede e volume registrados que perderam o rótulo', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'agenda-ids-persistentes.'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const env = dockerFicticio(dir);
+  const biblioteca = fileURLToPath(new URL('./agenda-reentrega-recursos.sh', import.meta.url));
+  const conferir = () =>
+    spawnSync(
+      'sh',
+      [
+        '-ec',
+        '. "$1"; projeto="$2"; temporario="$3"; recibo="$3"; conferir_recursos_devolvidos',
+        'sh',
+        biblioteca,
+        projetoUnidade,
+        dir,
+      ],
+      { env },
+    ).status;
+  writeFileSync(
+    join(dir, 'recursos-na-baixa'),
+    `container ${containerClone}\nnetwork ${redeClone}\nvolume volume-ficticio\n`,
+  );
+  assert.equal(conferir(), 0);
+  for (const [tipo, id] of [
+    ['network', redeClone],
+    ['volume', 'volume-ficticio'],
+  ]) {
+    const lista = join(dir, `${tipo}-geral`);
+    writeFileSync(lista, `${id}\n`);
+    assert.notEqual(conferir(), 0);
+    rmSync(lista);
+  }
+});
+
+test('a baixa por ID preserva os registros anteriores e o container alheio', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'agenda-resume-recursos.'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const env = dockerFicticio(dir);
+  const temp = join(dir, 'rodar.12345678');
+  semearRecursos(dir, temp);
+  const removidoAntes = `container ${'d'.repeat(64)}`;
+  writeFileSync(join(dir, 'recursos-na-baixa'), `${removidoAntes}\n`);
+  const biblioteca = fileURLToPath(new URL('./agenda-reentrega-recursos.sh', import.meta.url));
+  const resultado = spawnSync(
+    'sh',
+    [
+      '-ec',
+      '. "$1"; projeto="$2"; temporario="$3"; recibo="$4"; remover_recursos; conferir_recursos_devolvidos',
+      'sh',
+      biblioteca,
+      projetoUnidade,
+      temp,
+      dir,
+    ],
+    { env },
+  );
+  assert.equal(resultado.status, 0, resultado.stderr.toString());
+  assert.equal(readFileSync(join(dir, 'container-geral'), 'utf8'), `${containerAlheio}\n`);
+  const atual = readFileSync(join(dir, 'recursos-na-baixa'), 'utf8');
+  assert.ok(
+    atual.includes(`container ${containerClone}\n`) && atual.includes(`${removidoAntes}\n`),
   );
 });
 

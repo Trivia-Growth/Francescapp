@@ -59,6 +59,8 @@ de_pe() { docker ps --format '{{.Names}}' | grep -qx "supabase_db_$(projeto_de "
 estado_do_slot() {
   arquivo=$(dono_de "$1")
   [ -f "$arquivo" ] || return 1
+  # A Agenda só pode liberar esta posse após conferir a baixa pelo próprio recibo.
+  [ -z "$(campo baixa "$arquivo")" ] || return 0
   pid=$(campo pid "$arquivo")
   if [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null; then return 2; fi
   [ "$(campo worktree "$arquivo")" != "$raiz" ] || return 1
@@ -70,7 +72,8 @@ estado_do_slot() {
 
 portas_livres() {
   inicio=$((55421 + $(desloc_de "$1")))
-  [ -z "$(ss -Hltn "( sport >= :$inicio and sport <= :$((inicio + 7)) )" 2>/dev/null)" ]
+  ouvintes=$(ss -Hltn "( sport >= :$inicio and sport <= :$((inicio + 7)) )" 2>/dev/null) || return 1
+  [ -z "$ouvintes" ]
 }
 
 . "$local_dir/memoria-local.sh"
@@ -80,7 +83,9 @@ meu_slot() {
   for k in 1 2 3 4; do
     [ "$(campo worktree "$(dono_de "$k")")" = "$raiz" ] || continue
     pid=$(campo pid "$(dono_de "$k")")
-    [ -z "$pid" ] || kill -0 "$pid" 2>/dev/null || continue
+    if [ -z "$(campo baixa "$(dono_de "$k")")" ] && [ -n "$pid" ]; then
+      kill -0 "$pid" 2>/dev/null || continue
+    fi
     echo "$k"; return 0
   done
 }
@@ -204,6 +209,10 @@ slot_atual() {
 
 exigir_dono() {
   arquivo=$(dono_de "$slot")
+  [ -z "$(campo baixa "$arquivo")" ] || {
+    echo "pilha: slot $slot tem baixa externa pendente; retome pelo recibo." >&2
+    exit 75
+  }
   [ -f "$arquivo" ] && de_pe "$slot" || return 0
   dono=$(campo worktree "$arquivo")
   [ "$dono" = "$raiz" ] || [ "${FFCM_PILHA_FORCAR:-}" = 1 ] || {
@@ -214,10 +223,17 @@ exigir_dono() {
 }
 
 registrar() {
+  arquivo=$(dono_de "$slot")
   printf 'worktree=%s\nlote=%s\ndesde=%s\nslot=%s\nprojeto=%s\ndir=%s\n%s%s' "$raiz" "$1" \
     "$(date -Iseconds)" "$slot" "$FFCM_PILHA_PROJETO" "$FFCM_PILHA_DIR" "${2:+pid=$2
 }" "${3:+comando=$3
-}" >"$(dono_de "$slot")"
+}" >"$arquivo.$$"
+  if [ "${FFCM_PILHA_BAIXA_DELEGADA:-0}" = externa ]; then
+    printf 'baixa=externa\nrecibo=%s\n' "$FFCM_AGENDA_REENTREGA_RECIBO" >> "$arquivo.$$"
+  elif [ "${FFCM_PILHA_BAIXA_DELEGADA:-0}" = 1 ]; then
+    printf 'baixa=delegada\n' >> "$arquivo.$$"
+  fi
+  mv -T -- "$arquivo.$$" "$arquivo"
 }
 
 case "$modo" in
@@ -244,9 +260,10 @@ case "$modo" in
       # O `rodar` está vivo: o grupo do comando (setsid) ainda é dele, Deno com nohup junto.
       # Sem `--`: o kill do dash recusa `kill -TERM -- -<pgid>` ("Illegal number") e o grupo ficava vivo.
       [ -z "$filho" ] || kill -TERM "-$filho" 2>/dev/null || :
+      [ "${FFCM_PILHA_BAIXA_DELEGADA:-0}" != externa ] || exit "$status"
       if [ "${FFCM_PILHA_BAIXA_DELEGADA:-0}" = 1 ] && [ "$edge" != "$local_dir/pilha-edge-local.sh" ]; then
         # O adaptador declara e valida a posse dos recursos antes de removê-los.
-        "$edge" parar || { [ "$status" -ne 0 ] || status=1; }
+        "$edge" parar || { [ "$status" -ne 0 ] || status=1; exit "$status"; }
       else
         "$edge" parar >/dev/null 2>&1 || :
         # Subida que falhou no meio pode ter deixado contêineres sem config no diretório.
@@ -264,9 +281,10 @@ case "$modo" in
     # Registrado antes de subir: se este processo morrer, o próximo vê o pid morto e limpa.
     registrar "$lote" "$$"
     inicio=$(date +%s)
-    "$local_dir/guarda-local.sh" "$edge" subir "$lote" >"$TMPDIR/subida.log" 2>&1 || {
-      tail -n 20 "$TMPDIR/subida.log" >&2; exit 1; }
-    eval "$("$edge" ambiente)"
+    "$local_dir/guarda-local.sh" "$edge" subir "$lote" >"$TMPDIR/subida.log" 2>&1 &
+    wait "$!" || { tail -n 20 "$TMPDIR/subida.log" >&2; exit 1; }
+    exportacoes=$("$edge" ambiente) || exit 1
+    eval "$exportacoes"
     export FFCM_SERVIDOR_LOCAL_PORTA="$porta"
     echo "pilha: slot $slot ($FFCM_PILHA_PROJETO, API $FFCM_SUPABASE_URL) de pé em $(( $(date +%s) - inicio ))s; memória na decisão: $decisao." >&2
     # Em segundo plano para o sinal chegar ao trap sem esperar o comando terminar.

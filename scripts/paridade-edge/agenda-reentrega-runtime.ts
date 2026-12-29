@@ -65,11 +65,15 @@ export function supervisionarEdge() {
       '55466',
     ];
     // -D mantém o tracee como filho direto do supervisor. Só o PID do Deno recebe TERM.
-    atual = spawn('strace', ['-D', '-f', '-e', 'trace=connect', '-o', trace, deno, ...args], {
-      cwd: raiz,
-      env: ambiente,
-      stdio: 'ignore',
-    });
+    atual = spawn(
+      '/usr/bin/strace',
+      ['-D', '-f', '-e', 'trace=connect', '-o', trace, deno, ...args],
+      {
+        cwd: raiz,
+        env: ambiente,
+        stdio: 'ignore',
+      },
+    );
     atual.once('error', () => {
       terminou = true;
     });
@@ -105,8 +109,11 @@ export function supervisionarEdge() {
 }
 
 export function caminhoDeno() {
-  const deno = realpathSync(comando('which', ['deno']));
+  const binario = process.env.FFCM_AGENDA_DENO;
+  assert.ok(binario);
+  assert.ok(binario.startsWith('/'));
+  const deno = realpathSync(binario);
   assert.equal(comando(deno, ['-V']), 'deno 2.9.8');
-  assert.equal(spawnSync('strace', ['-V'], { stdio: 'ignore', timeout: 3_000 }).status, 0);
+  assert.equal(spawnSync('/usr/bin/strace', ['-V'], { stdio: 'ignore', timeout: 3_000 }).status, 0);
   return deno;
 }

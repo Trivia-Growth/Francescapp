@@ -1,0 +1,42 @@
+#!/bin/bash
+set -euo pipefail
+umask 077
+runtime=$1 dir=$2 modo=$3 recibo=$4 digest=$5
+[[ "$recibo" =~ ^/[a-zA-Z0-9_./-]+$ ]]
+uid=$(/usr/bin/id -u)
+socket="$runtime/docker.sock"
+test -d "$runtime" && test ! -L "$runtime" && test -S "$socket" && test ! -L "$socket"
+test "$(/usr/bin/stat -c %u "$runtime")" = "$uid"
+test "$(/usr/bin/stat -c %u "$socket")" = "$uid"
+test "$(/usr/bin/realpath -e -- "$recibo")" = "$recibo"
+test "$(/usr/bin/stat -c '%a:%u' -- "$recibo")" = "700:$uid"
+[[ "$digest" =~ ^[0-9a-f]{64}$ ]]
+casa=$(/usr/bin/getent passwd "$uid" | /usr/bin/cut -d : -f 6)
+case "$casa" in /*) ;; *) exit 77 ;; esac
+export XDG_RUNTIME_DIR="$runtime" HOME="$recibo/home" DOCKER_HOST="unix://$socket"
+export DOCKER_CONFIG="$recibo/docker-vazio" FFCM_AGENDA_NODE="$casa/.npm/_npx/52027bd8fc0022aa/node_modules/node/bin/node"
+export FFCM_AGENDA_DENO="$casa/.deno/bin/deno" FFCM_AGENDA_SUPABASE="$casa/.local/bin/supabase"
+export FFCM_AGENDA_DOCKER=/usr/bin/docker FFCM_AGENDA_MANIFESTO_SHA="$digest"
+export FFCM_AGENDA_SOCKET="$socket" FFCM_AGENDA_SOCKET_ID
+FFCM_AGENDA_SOCKET_ID=$(/usr/bin/stat -c '%d:%i' -- "$socket")
+test -f "$recibo/atestacao.json" && test ! -L "$recibo/atestacao.json"
+test "$(/usr/bin/stat -c '%a:%u' -- "$recibo/atestacao.json")" = "600:$uid"
+test "$(/usr/bin/sha256sum -- "$recibo/atestacao.json" | /usr/bin/cut -d ' ' -f 1)" = "$digest"
+node_esperado=$(/usr/bin/python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["binarios"]["node"])' "$recibo/atestacao.json")
+[[ "$node_esperado" =~ ^[0-9a-f]{64}$ ]]
+test "$(/usr/bin/sha256sum -- "$FFCM_AGENDA_NODE" | /usr/bin/cut -d ' ' -f 1)" = "$node_esperado"
+export FFCM_AGENDA_REENTREGA_RECIBO="$recibo" FFCM_AGENDA_ADMISSAO=1
+export XDG_CONFIG_HOME="$HOME/.config" XDG_CACHE_HOME="$HOME/.cache"
+for pasta in "$HOME" "$DOCKER_CONFIG" "$recibo/bin"; do
+  if [ "$modo" = executar ]; then /usr/bin/mkdir -- "$pasta"; fi
+  test -d "$pasta" && test ! -L "$pasta"
+done
+test -z "$(/usr/bin/ls -A -- "$DOCKER_CONFIG")"
+for ferramenta in docker supabase; do
+  destino="$dir/agenda-reentrega-$ferramenta.sh"
+  if [ "$modo" = executar ]; then /usr/bin/ln -s -- "$destino" "$recibo/bin/$ferramenta"; fi
+  test "$(/usr/bin/readlink -- "$recibo/bin/$ferramenta")" = "$destino"
+done
+export PATH="$recibo/bin:/usr/bin:/bin"
+cd -- "$dir/../.."
+exec /bin/bash "$dir/agenda-reentrega-runner.sh" "$modo" "$recibo"

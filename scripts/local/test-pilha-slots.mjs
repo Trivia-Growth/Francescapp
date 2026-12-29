@@ -158,6 +158,32 @@ test('baixa delegada propaga a falha sem tentar a remoção alternativa pelo pro
   assert.equal(resultado.status, 1, resultado.stderr);
   assert.match(chamadas(), /parar delegado recusou a posse/);
   assert.doesNotMatch(chamadas(), /supabase stop/);
+  const dono = join(runtime, 'ffcm-pilha-3.dono');
+  assert.match(readFileSync(dono, 'utf8'), /^baixa=delegada$/m);
+  const trabalho = readFileSync(dono, 'utf8').match(/^dir=(.*)$/m)?.[1];
+  assert.ok(existsSync(trabalho));
+  assert.notEqual(rodar(['rodar', 'plano', '--', 'true'], { FFCM_PILHA_SLOT: '3' }).status, 0);
+  assert.equal(rodar(['parar'], { FFCM_PILHA_SLOT: '3', FFCM_PILHA_FORCAR: '1' }).status, 75);
+  assert.equal(rodar(['parar']).status, 75);
+  assert.doesNotMatch(chamadas(), /supabase stop/);
+});
+
+test('erro ao carregar ambiente impede a sonda mesmo com saída parcial do CLI', () => {
+  const delegado = join(falso, 'status-falhou.sh');
+  executavel(
+    delegado,
+    `if [ "$1" = ambiente ]; then
+      echo 'export FFCM_SUPABASE_URL=http://127.0.0.1:55461'
+      exit 19
+    fi
+    exec "${falso}/edge.sh" "$@"`,
+  );
+  const resultado = rodar(['rodar', 'plano', '--', 'sh', '-c', `touch "${falso}/sonda"`], {
+    FFCM_PILHA_SLOT: '3',
+    FFCM_PILHA_EDGE_SCRIPT: delegado,
+  });
+  assert.equal(resultado.status, 1);
+  assert.equal(existsSync(join(falso, 'sonda')), false);
 });
 
 test('slot 1 travado por outra frente: o próximo sobe no slot 2, com projeto e portas próprios', async () => {

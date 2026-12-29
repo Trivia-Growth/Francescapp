@@ -1,0 +1,47 @@
+# Supervisor fora do escopo. O recibo e o PID filho pertencem a esta execução.
+ler_escopo() {
+  IFS= read -r unidade < "$recibo/escopo-nome" || return 1
+  [[ "$unidade" =~ ^ffcm-agenda-[a-f0-9]{16}\.scope$ ]] || return 1
+  uid=$(/usr/bin/id -u) || return 1
+  cgroup="/user.slice/user-$uid.slice/user@$uid.service/app.slice/$unidade"
+}
+
+entrar_escopo() {
+  ler_escopo
+  test "$unidade" = "$FFCM_AGENDA_ESCOPO"
+  test "$(/usr/bin/sed -n 's/^0:://p' "/proc/$$/cgroup")" = "$cgroup"
+  (set -C; printf '%s\n' "$cgroup" > "$recibo/escopo-atestado")
+  test ! -e "$recibo/cancelar-ensaio"
+}
+
+drenar() {
+  : > "$recibo/cancelar-ensaio" || return 1
+  ler_escopo || return 1
+  # O lançador direto ainda pode estar negociando a criação da unidade. Aguardar sua saída
+  # antes da última consulta; a primeira instrução dentro do escopo confere o cancelamento.
+  if [ -n "$lancador" ]; then
+    kill -TERM "$lancador" 2>/dev/null || :
+  fi
+  for tentativa in 1 2; do
+    estado=$(/usr/bin/systemctl --user show --property=ActiveState --value "$unidade") || return 1
+    case "$estado" in
+      inactive|failed) ;;
+      *) /usr/bin/timeout 7 /usr/bin/systemctl --user stop "$unidade" || return 1 ;;
+    esac
+    if [ -n "$lancador" ]; then
+      for espera in {1..15}; do
+        if ! kill -0 "$lancador" 2>/dev/null; then break; fi
+        /usr/bin/sleep 0.1
+      done
+      kill -KILL "$lancador" 2>/dev/null || :
+      wait "$lancador" || :
+      lancador=
+    fi
+  done
+  estado=$(/usr/bin/systemctl --user show --property=ActiveState --value "$unidade") || return 1
+  case "$estado" in inactive|failed) ;; *) return 1 ;; esac
+  if [ -d "/sys/fs/cgroup$cgroup" ]; then
+    /usr/bin/grep -Fxq 'populated 0' "/sys/fs/cgroup$cgroup/cgroup.events" || return 1
+  fi
+  /usr/bin/date -Ins > "$recibo/escopo-drenado"
+}

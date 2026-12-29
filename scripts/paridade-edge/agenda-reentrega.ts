@@ -186,7 +186,6 @@ async function executar(recibo: string) {
         [
           'PATH',
           'HOME',
-          'DENO_DIR',
           'TMPDIR',
           'FFCM_SUPABASE_URL',
           'FFCM_SUPABASE_ANON_KEY',
@@ -404,6 +403,17 @@ async function executar(recibo: string) {
     }
 
     async function iniciar(fase: 'A' | 'B') {
+      comando('/usr/bin/python3', [
+        'scripts/paridade-edge/agenda-reentrega-rede.py',
+        'conferir',
+        env('FFCM_AGENDA_SOCKET'),
+        join(recibo, 'daemon-atestado'),
+      ]);
+      const cacheDeno = comando(env('FFCM_AGENDA_NODE'), [
+        'scripts/paridade-edge/agenda-reentrega-insumos.mjs',
+        'cache-runtime',
+        fase,
+      ]);
       const bytes = readFileSync(artefato.caminho);
       conferirBytes(bytes, artefato.digest);
       const extraido = join(env('TMPDIR'), `agenda-${fase}`);
@@ -414,7 +424,12 @@ async function executar(recibo: string) {
       comando('tar', ['--extract', '--no-same-owner', '--file', copia, '--directory', extraido]);
       conferirExtracao(extraido, artefato.blobs);
       const trace = join(recibo, `${fase}.connect`);
-      const processo = await edgeLocal.iniciar(extraido, deno, ambiente, trace);
+      const processo = await edgeLocal.iniciar(
+        extraido,
+        deno,
+        { ...ambiente, DENO_DIR: cacheDeno },
+        trace,
+      );
       registrar({
         fase,
         digest: artefato.digest,
@@ -427,7 +442,7 @@ async function executar(recibo: string) {
           pooler: '127.0.0.1:55465',
           ofertaHospedada: false,
           ofertaLocal: false,
-          cacheDeno: ambiente.DENO_DIR ?? join(env('HOME'), '.cache', 'deno'),
+          cacheDeno,
         },
         resolucao: {
           denoJson: sha256(readFileSync(join(extraido, 'supabase/functions/deno.json'))),
