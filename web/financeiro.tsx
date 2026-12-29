@@ -264,7 +264,8 @@ export type Ciclo<T> =
   | { fase: 'erro'; codigo: string };
 
 type RevalidarLeitura = (sinal: AbortSignal) => Promise<void>;
-const LeiturasDoFinanceiro = createContext<Set<RevalidarLeitura> | undefined>(undefined);
+type LeituraFinanceira = { suspender: () => void; reler: RevalidarLeitura };
+const LeiturasDoFinanceiro = createContext<Set<LeituraFinanceira> | undefined>(undefined);
 
 /** Só a última leitura do painel pode publicar. Na retomada a casca mantém o painel oculto
  * enquanto cada consulta já exibida reaplica as permissões do recorte no servidor. */
@@ -293,12 +294,19 @@ export function useCiclo<T>() {
   }, []);
   useLayoutEffect(() => {
     vivo.current = true;
-    const reler: RevalidarLeitura = async (sinal) => {
-      if (ultimaConsulta.current) await executar(ultimaConsulta.current, sinal);
+    const leitura: LeituraFinanceira = {
+      suspender() {
+        // Invalida também a resposta que ainda pode chegar da consulta anterior.
+        geracao.current += 1;
+        definir({ fase: 'ocioso' });
+      },
+      async reler(sinal) {
+        if (ultimaConsulta.current) await executar(ultimaConsulta.current, sinal);
+      },
     };
-    leituras?.add(reler);
+    leituras?.add(leitura);
     return () => {
-      leituras?.delete(reler);
+      leituras?.delete(leitura);
       vivo.current = false;
       geracao.current += 1;
     };
@@ -1256,11 +1264,11 @@ function competenciaAtual(): string {
 type PropsFinanceiro = {
   servico: ServicoFinanceiro;
   contaFinanceiro?: boolean;
-  registrarRevalidacao?: (revalidar: RevalidarLeitura) => () => void;
+  registrarRevalidacao?: (revalidar: RevalidarLeitura, suspender: () => void) => () => void;
 } & Contexto;
 
 export function TelaFinanceiro(props: PropsFinanceiro) {
-  const [leituras] = useState(() => new Set<RevalidarLeitura>());
+  const [leituras] = useState(() => new Set<LeituraFinanceira>());
   return (
     <LeiturasDoFinanceiro.Provider value={leituras}>
       <PainelFinanceiro {...props} leituras={leituras} />
@@ -1275,7 +1283,7 @@ function PainelFinanceiro({
   contaFinanceiro = false,
   registrarRevalidacao,
   leituras,
-}: PropsFinanceiro & { leituras: Set<RevalidarLeitura> }) {
+}: PropsFinanceiro & { leituras: Set<LeituraFinanceira> }) {
   const identidade = servico.identidade;
   const [retomado] = useState<Retomada | undefined>(() =>
     identidade ? retomadaFinanceiro.ler(identidade) : undefined,
@@ -1322,21 +1330,28 @@ function PainelFinanceiro({
   }, [gravando]);
   useLayoutEffect(
     () =>
-      registrarRevalidacao?.(async (sinal) => {
-        if (gravandoRef.current && !sinal.aborted) {
-          await new Promise<void>((resolver) => {
-            const concluir = () => {
-              sinal.removeEventListener('abort', concluir);
-              aguardarGravacao.current = undefined;
-              resolver();
-            };
-            aguardarGravacao.current = concluir;
-            sinal.addEventListener('abort', concluir, { once: true });
+      registrarRevalidacao?.(
+        async (sinal) => {
+          if (gravandoRef.current && !sinal.aborted) {
+            await new Promise<void>((resolver) => {
+              const concluir = () => {
+                sinal.removeEventListener('abort', concluir);
+                aguardarGravacao.current = undefined;
+                resolver();
+              };
+              aguardarGravacao.current = concluir;
+              sinal.addEventListener('abort', concluir, { once: true });
+            });
+          }
+          sinal.throwIfAborted();
+          await Promise.all([...leituras].map((leitura) => leitura.reler(sinal)));
+        },
+        () => {
+          flushSync(() => {
+            for (const leitura of leituras) leitura.suspender();
           });
-        }
-        sinal.throwIfAborted();
-        await Promise.all([...leituras].map((reler) => reler(sinal)));
-      }),
+        },
+      ),
     [leituras, registrarRevalidacao],
   );
   useEffect(

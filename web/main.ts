@@ -4863,12 +4863,20 @@ const nomeDoUsuarioNaEquipe = {
  *  correm na ordem de registro, então quando esta termina a de `sondar` já gravou o estado. */
 let sondagemFinanceira = Promise.resolve(false);
 let painelFinanceiroRevalidar: ((sinal: AbortSignal) => Promise<void>) | undefined;
+let painelFinanceiroSuspender: (() => void) | undefined;
 let retomadaFinanceiraEmVoo: AbortController | undefined;
 
-function registrarRevalidacaoDoFinanceiro(revalidar: (sinal: AbortSignal) => Promise<void>) {
+function registrarRevalidacaoDoFinanceiro(
+  revalidar: (sinal: AbortSignal) => Promise<void>,
+  suspender: () => void,
+) {
   painelFinanceiroRevalidar = revalidar;
+  painelFinanceiroSuspender = suspender;
   return () => {
-    if (painelFinanceiroRevalidar === revalidar) painelFinanceiroRevalidar = undefined;
+    if (painelFinanceiroRevalidar === revalidar) {
+      painelFinanceiroRevalidar = undefined;
+      painelFinanceiroSuspender = undefined;
+    }
   };
 }
 
@@ -8300,6 +8308,7 @@ document.addEventListener('visibilitychange', () => {
     acoesRevalidacao.hidden = true;
     if (document.hidden) {
       retomadaFinanceiraEmVoo?.abort();
+      painelFinanceiroSuspender?.();
       contatoRapido?.prova?.abort();
       fecharAgendaOperacao();
       fecharAgenda();
