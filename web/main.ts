@@ -3342,25 +3342,29 @@ function secoesDaFicha(
           import('./acesso-familia.js'),
           import('./servico-vinculo-familia-http.js'),
         ]);
-        const manual = createElement(TelaAcessoFamilia, {
+        const admin = atual.usuario.perfil === 'administrador';
+        const convites = admin
+          ? createElement((await import('./convites-familia.js')).TelaConvitesFamilia, {
+              key: paciente.id,
+              nomeCaso: paciente.nome,
+              pacienteId: paciente.id,
+              servico: criarServicoConviteFamiliaHttp(identidadeAtual),
+              acessoPerdido,
+            })
+          : undefined;
+        return createElement(TelaAcessoFamilia, {
+          key: paciente.id,
+          nomeCaso: paciente.nome,
           pacienteId: paciente.id,
+          modo: admin ? 'administracao' : 'case_manager',
+          api: administraConcessoes ? api : undefined,
+          acessos: administraConcessoes
+            ? () => criarServicoAcessosHttp(identidadeAtual)
+            : undefined,
+          convites,
           servico: criarServicoVinculoFamiliaHttp(identidadeAtual),
           acessoPerdido,
         });
-        // A tela de convites pergunta ao servidor quais canais estão abertos e some sem nenhum.
-        if (atual.usuario.perfil !== 'administrador') return manual;
-        const { TelaConvitesFamilia } = await import('./convites-familia.js');
-        return createElement(
-          Fragment,
-          null,
-          createElement(TelaConvitesFamilia, {
-            key: paciente.id,
-            pacienteId: paciente.id,
-            servico: criarServicoConviteFamiliaHttp(identidadeAtual),
-            acessoPerdido,
-          }),
-          manual,
-        );
       },
     });
   secoes.push({

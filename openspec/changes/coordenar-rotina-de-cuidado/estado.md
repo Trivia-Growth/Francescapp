@@ -79,3 +79,7 @@ A conferência inclui fechamento, mês explícito, novo filtro e retenção de e
 ### 14 · Agrupa atalhos autorizados e suaviza a entrada, as consultas e a troca de tela
 
 A suíte da barra cobre a gaveta, links contextuais, mudança de caso e isolamento financeiro. A informação de espera continua anunciada. As confirmações e os erros permanecem visíveis.
+
+### 16 · Separa convite, criação e vínculo da família com confirmação da pessoa e do caso
+
+Na revisão, a troca de e-mail podia manter a senha inicial anterior. Corrigido o descarte, com prova de retorno, troca de pessoa e canal de convite indisponível. Vitest focado em cinco arquivos, 34 testes aprovados. Confirmada a abertura do assistente sem enviar convites.

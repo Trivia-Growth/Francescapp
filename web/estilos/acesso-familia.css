@@ -1,0 +1,41 @@
+.convites-do-caso .destino-convite {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--espaco-1);
+  margin: 0;
+  max-width: 36rem;
+}
+
+.convites-do-caso .destino-convite > input {
+  width: 100%;
+  min-width: 0;
+}
+
+.convites-do-caso .aceite-convite {
+  display: grid;
+  grid-template-columns: 1.25rem minmax(0, 1fr);
+  align-items: start;
+  gap: 0.75rem;
+  margin: 0;
+  padding-block: 0.625rem;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.convites-do-caso .aceite-convite input[type="checkbox"] {
+  width: 1.25rem;
+  height: 1.25rem;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--primary);
+}
+
+.campos-vinculo-familia {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  align-items: start;
+}
+
+.campos-vinculo-familia > :last-child {
+  grid-column: 1 / -1;
+}

@@ -1,6 +1,7 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react';
-import { exigeNovoAcesso } from './api.js';
+import { exigeNovoAcesso, FalhaApi } from './api.js';
 import { Botao } from './componentes/ui/botao.js';
+import { EsperaComForma } from './componentes/ui/espera-com-forma.js';
 import { classesCampo } from './componentes/ui/campo.js';
 import { DialogoLinkConvite, descreverValidadeLink } from './link-convite-familia.js';
 import {
@@ -17,16 +18,20 @@ type Convites = Awaited<ReturnType<Servico['listar']>>;
 type Link = { url: string; expira_em: string };
 
 export function TelaConvitesFamilia({
+  nomeCaso,
   pacienteId,
   servico,
   acessoPerdido,
 }: {
   pacienteId: string;
+  nomeCaso?: string;
   servico: Servico;
   acessoPerdido: (erro: unknown) => boolean;
 }) {
+  const [consultando, definirConsultando] = useState(true);
   const [itens, definirItens] = useState<Convites | null>(null);
   const [canal, definirCanal] = useState<CanalConvite>('caixa');
+  const [destinatario, definirDestinatario] = useState('');
   const [ocupado, definirOcupado] = useState(false);
   const [aviso, definirAviso] = useState('');
   // O link só existe nesta variável enquanto o diálogo está aberto: aparece uma vez.
@@ -38,10 +43,13 @@ export function TelaConvitesFamilia({
 
   useEffect(() => {
     ativa.current = true;
+    let consultandoCanais = true;
     void servico
       .disponivel()
       .then(async (canais) => {
         // O servidor só oferece o link quando os interruptores estão ligados.
+        if (!ativa.current) return;
+        consultandoCanais = false;
         const escolhido: CanalConvite = canais.includes('link') ? 'link' : 'caixa';
         const lista = await servico.listar(pacienteId);
         if (!ativa.current) return;
@@ -49,7 +57,24 @@ export function TelaConvitesFamilia({
         definirItens(lista);
       })
       .catch((erro: unknown) => {
-        if (ativa.current && exigeNovoAcesso(erro)) acessoPerdido(erro);
+        if (!ativa.current) return;
+        if (exigeNovoAcesso(erro)) acessoPerdido(erro);
+        else if (
+          consultandoCanais &&
+          erro instanceof FalhaApi &&
+          erro.status === 503 &&
+          erro.codigo === 'servico_indisponivel'
+        ) {
+          definirAviso(
+            'Convites da família indisponíveis no momento. Você pode vincular uma conta já confirmada.',
+          );
+        } else
+          definirAviso(
+            'Não foi possível consultar os convites. Reabra Acesso da família para tentar de novo.',
+          );
+      })
+      .finally(() => {
+        if (ativa.current) definirConsultando(false);
       });
     return () => {
       ativa.current = false;
@@ -99,26 +124,45 @@ export function TelaConvitesFamilia({
       });
       if (typeof resultado === 'string') return resultado;
       formulario.current?.reset();
+      definirDestinatario('');
       return receber(resultado);
     });
   }
 
-  if (!itens) return null;
+  if (consultando)
+    return (
+      <EsperaComForma forma="linhas" quantidade={2} rotulo="Consultando convites da família…" />
+    );
+  if (!itens) return aviso ? <output>{aviso}</output> : null;
   return (
-    <section className="grid gap-sistema-3" aria-labelledby="convites-familia-titulo">
-      <h3 id="convites-familia-titulo">Convites da família</h3>
+    <section
+      className="convites-do-caso grid min-w-0 gap-sistema-3 rounded-superficie border border-sistema-contorno p-sistema-4"
+      aria-label="Convites da família"
+    >
+      <h3 id="convites-familia-titulo" className="m-0 font-sans text-corpo font-semibold">
+        {porLink ? 'Convidar por link' : 'Convidar por e-mail'}
+      </h3>
       {porLink && (
         <p className="m-0 max-w-texto text-meta text-sistema-texto-secundario">
-          Você cria um link e envia para a pessoa da família pelo meio que preferir. Ela abre o
-          link, cria uma senha e passa a acompanhar o caso.
+          A pessoa abre o convite, cria a senha com o e-mail informado e passa a acompanhar este
+          caso.
         </p>
       )}
-      <form ref={formulario} onSubmit={autorizar} className="grid gap-sistema-2">
+      <form
+        ref={formulario}
+        onSubmit={autorizar}
+        className="m-0 grid min-w-0 max-w-none gap-sistema-2 bg-transparent p-0"
+      >
         <fieldset disabled={ocupado} className="grid gap-sistema-2">
-          <label className="grid gap-sistema-1">
+          <label className="destino-convite">
             {porLink ? 'E-mail da pessoa da família' : 'E-mail do responsável'}
             <input
               name="email"
+              onChange={(evento) => {
+                definirDestinatario(evento.currentTarget.value.trim());
+                const aceite = formulario.current?.elements.namedItem('autorizar');
+                if (aceite instanceof HTMLInputElement) aceite.checked = false;
+              }}
               type="email"
               required
               maxLength={254}
@@ -127,22 +171,25 @@ export function TelaConvitesFamilia({
               {...(porLink
                 ? {
                     placeholder: 'exemplo: maria.silva@email.com',
-                    'aria-describedby': 'convites-familia-email-dica',
                   }
                 : {})}
             />
           </label>
-          {porLink && (
-            <span
-              id="convites-familia-email-dica"
-              className="text-meta text-sistema-texto-secundario"
-            >
-              É com este e-mail e a senha que ela criar que a pessoa vai entrar depois.
+
+          <label className="aceite-convite">
+            <input
+              name="autorizar"
+              type="checkbox"
+              required
+              aria-label="Autorizar este responsável a acompanhar o caso"
+              aria-describedby="confirmacao-destinatario"
+            />{' '}
+            <span id="confirmacao-destinatario">
+              Autorizar{' '}
+              <strong className="break-words">{destinatario || 'este responsável'}</strong> a
+              acompanhar
+              {nomeCaso ? <strong> {nomeCaso}</strong> : ' o caso'}
             </span>
-          )}
-          <label>
-            <input name="autorizar" type="checkbox" required /> Autorizar este responsável a
-            acompanhar o caso
           </label>
           <div>
             <Botao tipo="submit" peso={porLink ? 'principal' : 'secundario'}>
@@ -151,7 +198,9 @@ export function TelaConvitesFamilia({
           </div>
         </fieldset>
       </form>
-      <output aria-live="polite">{aviso}</output>
+      <output className="empty:hidden" aria-live="polite">
+        {aviso}
+      </output>
       {itens.length > 0 && (
         <ul className="grid gap-sistema-3">
           {itens.map((item) => {

@@ -51,6 +51,7 @@ import {
   type ResultadoExecucao,
 } from './dar-acesso-execucao.js';
 import './estilos/tema.css';
+import { EsperaComForma } from './componentes/ui/espera-com-forma.js';
 import type { ServicoAcessos } from './servico-acessos-http.js';
 import type { ServicoVinculoFamilia } from './servico-vinculo-familia-http.js';
 
@@ -60,11 +61,14 @@ type PropsComuns = {
   api: ClienteFFCM;
   vinculoFamilia: ServicoVinculoFamilia;
   acessoPerdido(erro: unknown): void;
+  aoFechar?(): void;
+  aoMudarOcupacao?(ocupado: boolean): void;
 };
 export type PropsDarAcesso =
   | (PropsComuns & {
       modo: 'administracao';
       acessos: ServicoAcessos;
+      familiaDoCaso?: CasoEscolhido;
       pessoaInicial?: { usuarioId: string; nome: string; email: string };
     })
   | (PropsComuns & {
@@ -74,9 +78,6 @@ export type PropsDarAcesso =
       derivarId: (partes: readonly string[]) => Promise<string>;
       /** Dentro de um diálogo que já tem título: o cabeçalho próprio não é desenhado. */
       embutido?: boolean;
-      aoFechar?(): void;
-      /** Avisa quem hospeda que há envio em curso (o diálogo não fecha no meio dele). */
-      aoMudarOcupacao?(ocupado: boolean): void;
     });
 
 /* ------------------------------------------------------------------------------------------
@@ -284,7 +285,11 @@ function ListaPassos({ passos }: { passos: readonly PassoExecutado[] }) {
 const PRIMEIRA_ENTRADA_INTERNA = (email: string) =>
   `Nenhuma mensagem automática é enviada além do código de confirmação. Entregue a senha inicial pessoalmente (não mande por mensagem). No primeiro acesso, a pessoa abre o aplicativo, escolhe "Entrar com e-mail e senha", pede o código de confirmação (chega em ${email}), confirma e então entra com a senha.`;
 
-export function mensagemFinal(plano: PlanoAcesso, resultado: ResultadoExecucao): string[] {
+export function mensagemFinal(
+  plano: PlanoAcesso,
+  resultado: ResultadoExecucao,
+  ficha?: CasoEscolhido,
+): string[] {
   const feitos = plano.casos.filter((caso) =>
     resultado.passos.some((passo) => passo.id === `caso:${caso.id}` && passo.situacao === 'feito'),
   );
@@ -311,7 +316,9 @@ export function mensagemFinal(plano: PlanoAcesso, resultado: ResultadoExecucao):
         ? listaDeCasos(resultado.casosAdiados)
         : 'os casos que a pessoa vai acompanhar';
       frases.push(
-        `Próximo passo: ligar ${quais}. Isso só é possível depois que a pessoa ${google ? 'entrar pela primeira vez com o Google' : 'confirmar o código no primeiro acesso'}. Depois disso, abra "Dar acesso a alguém" de novo com o mesmo e-mail: o assistente reconhece a conta e só pede os casos.`,
+        ficha
+          ? `Após a confirmação do código, volte a Acesso da família em ${ficha.nome} e vincule a conta existente.`
+          : `Próximo passo: ligar ${quais}. Isso só é possível depois que a pessoa ${google ? 'entrar pela primeira vez com o Google' : 'confirmar o código no primeiro acesso'}. Depois disso, abra "Dar acesso a alguém" de novo com o mesmo e-mail: o assistente reconhece a conta e só pede os casos.`,
       );
     }
     return frases;
@@ -338,7 +345,8 @@ type Erros = Partial<
 export function AssistenteDarAcesso(props: PropsDarAcesso) {
   const { api, vinculoFamilia, acessoPerdido } = props;
   const administracao = props.modo === 'administracao';
-  const embutido = props.modo === 'case_manager' && props.embutido === true;
+  const ficha = props.modo === 'administracao' ? props.familiaDoCaso : undefined;
+  const embutido = Boolean(ficha) || (props.modo === 'case_manager' && props.embutido === true);
   const base = useId().replace(/:/g, '');
   const ROTULOS = administracao
     ? ['Quem é', 'O que vai fazer', 'Casos e entrada', 'Revisar']
@@ -363,7 +371,7 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
   const [ocupado, definirOcupado] = useState(false);
   const ocupadoRef = useRef(false);
   const confirmacaoEmCurso = useRef(false);
-  const avisarOcupacao = props.modo === 'case_manager' ? props.aoMudarOcupacao : undefined;
+  const avisarOcupacao = props.aoMudarOcupacao;
   const ocupar = useCallback(
     (valor: boolean) => {
       ocupadoRef.current = valor;
@@ -389,17 +397,21 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
     | { estado: 'pronto'; itens: { id: string; nome: string }[] }
   >({ estado: 'carregando' });
   // Passo 2 e 3
-  const [perfil, definirPerfil] = useState<PerfilAcesso | ''>('');
+  const [perfil, definirPerfil] = useState<PerfilAcesso | ''>(ficha ? 'familia' : '');
   const [entrada, definirEntrada] = useState<EntradaAcesso | ''>('');
   const [senha, definirSenha] = useState('');
-  const [escolhidos, definirEscolhidos] = useState<ReadonlySet<string>>(new Set());
+  const [escolhidos, definirEscolhidos] = useState<ReadonlySet<string>>(
+    new Set(ficha ? [ficha.id] : []),
+  );
   const [filtro, definirFiltro] = useState('');
   const [casos, definirCasos] = useState<
     { estado: 'carregando' } | { estado: 'erro' } | { estado: 'pronto'; itens: CasoEscolhido[] }
   >(
-    props.modo === 'case_manager'
-      ? { estado: 'pronto', itens: [...props.casosGeridos] }
-      : { estado: 'carregando' },
+    ficha
+      ? { estado: 'pronto', itens: [ficha] }
+      : props.modo === 'case_manager'
+        ? { estado: 'pronto', itens: [...props.casosGeridos] }
+        : { estado: 'carregando' },
   );
   // Passo 4
   const [motivo, definirMotivo] = useState('');
@@ -588,6 +600,13 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
     return true;
   }
 
+  // Ao voltar, os dados da revisão e a senha pertencem só à pessoa anterior.
+  function limparDadosDaPessoa() {
+    definirSenha('');
+    definirMotivo('');
+    definirExistente(null);
+  }
+
   function irPara(novo: number) {
     definirErros({});
     definirStatus('');
@@ -613,8 +632,14 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
           listarEquipe: (cursor) => api.listarProfissionais(cursor),
         });
         if (!mesmaSessao()) return;
+        if (ficha && achada?.tipo === 'profissional') {
+          definirStatus(
+            'Este e-mail já está em uso por outro tipo de conta. Confira o endereço da família.',
+          );
+          return;
+        }
         definirExistente(achada);
-        definirEscolhidos(new Set());
+        definirEscolhidos(new Set(ficha ? [ficha.id] : []));
         irPara(1);
       } catch (erro) {
         if (!perdeu(erro))
@@ -776,10 +801,10 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
     definirExistente(null);
     definirQuem('');
     definirMembro('');
-    definirPerfil('');
+    definirPerfil(ficha ? 'familia' : '');
     definirEntrada('');
     definirSenha('');
-    definirEscolhidos(new Set());
+    definirEscolhidos(new Set(ficha ? [ficha.id] : []));
     definirFiltro('');
     definirMotivo('');
     irPara(0);
@@ -792,7 +817,7 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
     const { plano, execucao } = resultado;
     const tudo = execucao.passos.every((p) => p.situacao === 'feito');
     const nada = execucao.passos.every((p) => p.situacao !== 'feito');
-    const frases = mensagemFinal(plano, execucao);
+    const frases = mensagemFinal(plano, execucao, ficha);
     return (
       <section
         data-tela="dar-acesso"
@@ -802,7 +827,13 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
         <header className="administracao-cabecalho">
           <div>
             <h2 ref={tituloRef} tabIndex={-1}>
-              {tudo ? 'Acesso dado' : nada ? 'O acesso não foi dado' : 'Acesso dado em parte'}
+              {tudo && ficha && plano.tipo === 'nova'
+                ? 'Conta criada. Vínculo pendente'
+                : tudo
+                  ? 'Acesso dado'
+                  : nada
+                    ? 'O acesso não foi dado'
+                    : 'Acesso dado em parte'}
             </h2>
           </div>
         </header>
@@ -821,12 +852,14 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
           </Superficie>
         ) : null}
         <div className="mt-6 flex flex-wrap gap-3">
-          <Botao peso="principal" aoAtivar={recomecar}>
-            Dar acesso a outra pessoa
-          </Botao>
-          {props.modo === 'case_manager' && props.aoFechar ? (
-            <Botao peso="secundario" aoAtivar={props.aoFechar}>
-              Fechar
+          {!ficha && (
+            <Botao peso="principal" aoAtivar={recomecar}>
+              Dar acesso a outra pessoa
+            </Botao>
+          )}
+          {props.aoFechar ? (
+            <Botao peso={ficha ? 'principal' : 'secundario'} aoAtivar={props.aoFechar}>
+              {ficha ? 'Voltar aos acessos da família' : 'Fechar'}
             </Botao>
           ) : null}
         </div>
@@ -848,7 +881,7 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
   const seletorCasos = (
     <GrupoOpcoes legenda="A quais casos?" id={`${base}-casos`} erro={erros.casos}>
       {casos.estado === 'carregando' ? (
-        <output className="text-corpo text-texto-suave">Carregando os casos…</output>
+        <EsperaComForma forma="lista" quantidade={2} rotulo="Carregando os casos…" />
       ) : casos.estado === 'erro' ? (
         <p role="alert" className="m-0 text-corpo">
           Não deu para carregar os casos. Volte e continue de novo para tentar outra vez.
@@ -926,7 +959,10 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
           value={nome}
           readOnly={Boolean(origem)}
           erro={erros.nome}
-          onChange={(evento) => definirNome(evento.currentTarget.value)}
+          onChange={(evento) => {
+            limparDadosDaPessoa();
+            definirNome(evento.currentTarget.value);
+          }}
           classeEnvelope="mb-0"
         />
         <Campo
@@ -943,7 +979,10 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
           value={email}
           readOnly={Boolean(origem)}
           erro={erros.email}
-          onChange={(evento) => definirEmail(evento.currentTarget.value)}
+          onChange={(evento) => {
+            limparDadosDaPessoa();
+            definirEmail(evento.currentTarget.value);
+          }}
           classeEnvelope="mb-0"
         />
       </div>
@@ -962,9 +1001,16 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
         <p className="m-0">
           {existente.tipo === 'sem_casos'
             ? existente.motivo
-            : 'Nenhuma conta nova será criada. No próximo passo, escolha os casos.'}
+            : ficha
+              ? 'Confira o vínculo com este caso no próximo passo.'
+              : 'Nenhuma conta nova será criada. No próximo passo, escolha os casos.'}
         </p>
       </div>
+    ) : ficha ? (
+      <p className="m-0">
+        Esta conta da família poderá acompanhar {ficha.nome} depois de confirmar a entrada e receber
+        o vínculo com o caso.
+      </p>
     ) : (
       <GrupoOpcoes legenda="O que esta pessoa vai fazer?" id={`${base}-perfil`} erro={erros.perfil}>
         {PERFIS.map((opcao) => (
@@ -1044,6 +1090,10 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
             O Financeiro vê os valores de todos os casos e não é ligado a nenhum: não há casos a
             escolher.
           </p>
+        ) : ligaCasosAgora && ficha ? (
+          <p className="m-0">
+            A conta da família terá acesso ao caso de <strong>{ficha.nome}</strong>.
+          </p>
         ) : ligaCasosAgora ? (
           seletorCasos
         ) : (
@@ -1051,7 +1101,9 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
             <p className="m-0 font-medium">Os casos ficam para depois</p>
             <p className="m-0 text-texto-suave">
               {perfil === 'familia'
-                ? 'A família só pode ser ligada a um caso depois de confirmar o código no primeiro acesso. Quando isso acontecer, abra este assistente de novo com o mesmo e-mail e escolha os casos.'
+                ? ficha
+                  ? `Depois que a pessoa confirmar o código de entrada, volte a Acesso da família e vincule o e-mail ao caso de ${ficha.nome}.`
+                  : 'A família só pode ser ligada a um caso depois de confirmar o código no primeiro acesso. Quando isso acontecer, abra este assistente de novo com o mesmo e-mail e escolha os casos.'
                 : entrada === 'google_workspace'
                   ? 'Quem entra pelo Google da empresa só pode ser ligado a um caso depois da primeira entrada. Quando isso acontecer, abra este assistente de novo com o mesmo e-mail e escolha os casos.'
                   : 'Escolha primeiro como a pessoa vai entrar.'}
@@ -1071,6 +1123,7 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
             texto="Um profissional que já tem conta. Ele passa a atender os casos que você escolher."
             marcado={quem === 'equipe'}
             aoEscolher={() => {
+              if (quem !== 'equipe') limparDadosDaPessoa();
               definirQuem('equipe');
               definirErros({});
             }}
@@ -1082,6 +1135,7 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
             texto="Uma conta da família já criada pela Administradora e confirmada pelo código. Ela passa a acompanhar os casos que você escolher."
             marcado={quem === 'familia'}
             aoEscolher={() => {
+              if (quem !== 'familia') limparDadosDaPessoa();
               definirQuem('familia');
               definirErros({});
             }}
@@ -1090,7 +1144,7 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
         {quem === 'equipe' ? (
           <div className="max-w-[560px]">
             {equipe.estado === 'carregando' ? (
-              <output className="text-corpo text-texto-suave">Carregando a equipe…</output>
+              <EsperaComForma forma="lista" quantidade={2} rotulo="Carregando a equipe…" />
             ) : equipe.estado === 'erro' ? (
               <div className="grid justify-items-start gap-2">
                 <p role="alert" className="m-0 text-corpo">
@@ -1112,7 +1166,10 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
                 }
                 value={membro}
                 erro={erros.membro}
-                onChange={(evento) => definirMembro(evento.currentTarget.value)}
+                onChange={(evento) => {
+                  limparDadosDaPessoa();
+                  definirMembro(evento.currentTarget.value);
+                }}
                 classeEnvelope="mb-0"
               >
                 <option value="">Escolha a pessoa</option>
@@ -1140,7 +1197,10 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
               maxLength={254}
               value={email}
               erro={erros.email}
-              onChange={(evento) => definirEmail(evento.currentTarget.value)}
+              onChange={(evento) => {
+                limparDadosDaPessoa();
+                definirEmail(evento.currentTarget.value);
+              }}
               classeEnvelope="mb-0"
             />
           </div>
@@ -1192,7 +1252,9 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
               {planoRevisao?.tipo === 'nova' && planoRevisao.perfil === 'financeiro'
                 ? 'Nenhum (o Financeiro não é ligado a casos)'
                 : !ligaCasosAgora
-                  ? 'Ficam para depois (veja o passo anterior)'
+                  ? ficha
+                    ? `${ficha.nome} · vínculo após a confirmação do código`
+                    : 'Ficam para depois (veja o passo anterior)'
                   : listaDeCasos(casosEscolhidos)}
             </dd>
           </div>
@@ -1296,7 +1358,7 @@ export function AssistenteDarAcesso(props: PropsDarAcesso) {
                   {ultimo ? 'Continuar para confirmar' : 'Continuar'}
                 </Botao>
               )}
-              {props.modo === 'case_manager' && props.aoFechar ? (
+              {props.aoFechar ? (
                 <Botao peso="discreto" aoAtivar={props.aoFechar}>
                   Cancelar
                 </Botao>

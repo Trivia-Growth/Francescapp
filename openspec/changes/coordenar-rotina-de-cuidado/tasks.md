@@ -15,7 +15,7 @@
 - [x] 13. Organizar consulta, lançamentos e fechamento financeiro.
 - [x] 14. Reagrupar a navegação e suavizar as transições de entrada.
 - [ ] 15. Reunir próximo passo, contatos, preferências e história na Visão.
-- [ ] 16. Separar criação, vínculo e convite da família.
+- [x] 16. Separar criação, vínculo e convite da família.
 - [ ] 17. Preparar e copiar modelos editáveis de mensagens.
 - [ ] 18. Gerar sínteses internas com marca e registro de exportação.
 - [ ] 19. Integrar o Portal, a revisão independente e a prova responsiva do lote.
