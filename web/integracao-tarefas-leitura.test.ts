@@ -73,7 +73,9 @@ it('abre tarefas somente leitura e reconfirma vínculo e audiência sem consulta
   await vi.waitFor(() => expect(raiz?.textContent).toContain('Ligar para família'));
   expect(raiz?.textContent).toContain('Criação e edição ainda indisponíveis');
   expect(raiz?.querySelector('form')).toBeNull();
-  expect(raiz?.querySelectorAll('select')).toHaveLength(2);
+  for (const filtro of ['responsavel', 'prazo', 'estado', 'prioridade']) {
+    expect(raiz?.querySelector(`#tarefas-filtro-${filtro}`)).not.toBeNull();
+  }
 
   foraDaPagina = true;
   document.dispatchEvent(new Event('visibilitychange'));

@@ -80,8 +80,14 @@ it('descarta o sinal retido ao confirmar um salvamento de Saúde cuja resposta s
   await vi.waitFor(() => expect(lista.textContent).toContain('Sinal anterior de Saúde'));
   within(lista).getByRole('button', { name: 'Abrir ficha de Pessoa fictícia' }).click();
   document.getElementById('ficha-aba-saude')?.click();
-  await vi.waitFor(() => expect(painel.querySelector('form')).not.toBeNull());
-  painel.querySelector('form')?.requestSubmit();
+  const editar = await within(painel).findByRole(
+    'button',
+    { name: 'Editar histórico de saúde' },
+    { timeout: 4000 },
+  );
+  editar.click();
+  await vi.waitFor(() => expect(painel.querySelector('#saude-salvar')).not.toBeNull());
+  painel.querySelector<HTMLButtonElement>('#saude-salvar')?.click();
   await vi.waitFor(() =>
     within(painel).getByRole('button', { name: 'Tentar confirmar salvamento' }).click(),
   );

@@ -56,11 +56,12 @@ function medir(alvo: Locator) {
         .match(/[\d.]+/g)
         ?.slice(0, 3)
         .map(Number);
-      if (!rgb.startsWith('rgb') || !canais || canais.length !== 3) {
+      const normalizada = rgb.startsWith('color(srgb ');
+      if ((!normalizada && !rgb.startsWith('rgb')) || !canais || canais.length !== 3) {
         throw new Error(`Cor RGB esperada: ${rgb}`);
       }
       const [r, g, b] = canais.map((canal) => {
-        const c = canal / 255;
+        const c = normalizada ? canal : canal / 255;
         return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
       });
       return r * 0.2126 + g * 0.7152 + b * 0.0722;
@@ -112,7 +113,10 @@ async function conferirSelecao(comum: Locator, atual: Locator, altura: number, c
   }
   expect(selecionado.fundo).not.toBe(normal.fundo);
   await expect(comum).toHaveCSS('font-weight', '400');
-  await expect(atual).toHaveCSS('font-weight', '500');
+  await expect(atual).toHaveCSS(
+    'font-weight',
+    (await atual.evaluate((el) => el.classList.contains('casca-destino'))) ? '600' : '500',
+  );
   return { normal, selecionado };
 }
 
@@ -205,10 +209,13 @@ for (const [largura, toque] of [
         expect(await setaVisivel(resumo)).not.toBe(setaFechada);
         await fotografar('indice-aberto');
       }
-      const equipe = indice.getByRole('link', { name: 'Equipe', exact: true });
-      const financeiro = indice.getByRole('link', { name: 'Financeiro', exact: true });
-      await expect(equipe).toHaveAttribute('aria-current', 'page');
-      await conferirSelecao(financeiro, equipe, compacta ? 34 : 44, compacta);
+      const equipe = indice.getByRole('link', { name: 'Contas e permissões', exact: true });
+      const camposPlano = indice.getByRole('link', {
+        name: 'Campos do plano de cuidado',
+        exact: true,
+      });
+      await expect(equipe).toHaveAttribute('aria-current', 'location');
+      await conferirSelecao(camposPlano, equipe, compacta ? 34 : 44, compacta);
       await expect(equipe).toHaveCSS('border-inline-start-width', '2px');
       await expect(equipe).toHaveCSS('border-inline-start-color', /rgb\([^)]*\)/);
       const auditoria = indice.getByRole('link', { name: 'Histórico de ações', exact: true });

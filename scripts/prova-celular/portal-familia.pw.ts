@@ -106,7 +106,11 @@ test('feed e Plano independentes, cursor opaco e marca explícita com corte e id
   await expect(page.getByText(tituloObjetivo)).toBeVisible();
   await expect(page.getByText('15/12/2026')).toBeVisible();
   await expect(page.getByText('Anotação fictícia restrita')).toHaveCount(0);
-  await expect(page.getByText(/equipe ainda não compartilhou informações/)).toBeVisible();
+  await expect(
+    page
+      .getByRole('region', { name: 'Equipe de cuidado' })
+      .getByText(/Os nomes de quem acompanha o cuidado ainda não estão disponíveis/),
+  ).toBeVisible();
   const atualizacoes = page.getByRole('region', { name: 'Atualizações do caso' });
   expect(estado.posts).toHaveLength(0);
   await atualizacoes.getByRole('button', { name: 'Mostrar mais atualizações' }).click();

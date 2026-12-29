@@ -136,6 +136,7 @@ test('Rede cabe a 320 px e envia vínculos visíveis sem campo de acesso', async
 test('Rotina mantém o vínculo com objetivo que ficou fora da lista editável', async ({ page }) => {
   await abrir(page, 'contexto');
   const painel = page.locator('[data-secao=contexto]');
+  await painel.getByRole('button', { name: 'Editar rotina e recursos' }).click();
   const rotina = painel.getByRole('group', { name: 'Rotina', exact: true });
   const descricao = rotina.getByRole('textbox', { name: 'Descrição', exact: true });
   await expect(descricao).toHaveValue(elemento.descricao);

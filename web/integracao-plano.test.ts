@@ -102,7 +102,10 @@ it('invalida a página e o resumo retidos da Carteira após confirmação da rev
   await vi.waitFor(() => expect(within(lista).getByText('42')).toBeDefined());
   within(lista).getByRole('button', { name: 'Abrir ficha de Pessoa fictícia' }).click();
   document.getElementById('ficha-aba-plano')?.click();
-  await vi.waitFor(() => within(painel).getByRole('button', { name: 'Revisar objetivo' }).click());
+  await vi.waitFor(() => expect(painel.textContent).toContain('Objetivo fictício'), {
+    timeout: 4000,
+  });
+  within(painel).getByRole('button', { name: 'Revisar objetivo' }).click();
   const motivo = within(painel).getByLabelText('Motivo da revisão') as HTMLTextAreaElement;
   motivo.value = 'Revisão fictícia';
   motivo.form?.requestSubmit();
@@ -410,7 +413,10 @@ it('mantém o rascunho de Plano oculto até reconfirmar o caso e a própria áre
   const painel = document.getElementById('ficha-view');
   const pacientes = document.getElementById('patients-view');
   if (!painel || !pacientes) throw new Error('Casca indisponível');
-  await vi.waitFor(() => within(painel).getByRole('button', { name: 'Revisar objetivo' }).click());
+  await vi.waitFor(() => expect(painel.textContent).toContain('Objetivo fictício'), {
+    timeout: 4000,
+  });
+  within(painel).getByRole('button', { name: 'Revisar objetivo' }).click();
   const rascunho = within(painel).getByLabelText('Motivo da revisão') as HTMLTextAreaElement;
   rascunho.value = 'Motivo em rascunho';
   rascunho.dispatchEvent(new Event('input', { bubbles: true }));
@@ -432,12 +438,13 @@ it('mantém o rascunho de Plano oculto até reconfirmar o caso e a própria áre
   aba(false);
   await vi.waitFor(() => expect(prazoDoVinculo).toBeDefined());
   expect(pacientes.hidden).toBe(true);
-  expect(leiturasPlano).toBe(antes);
+  // A sessão foi confirmada. Vínculo e audiência são lidos em paralelo, com a ficha oculta.
+  expect(leiturasPlano).toBe(antes + 1);
   expect(laterais).toEqual([]);
   prazoDoVinculo?.abort(new DOMException('Prazo excedido', 'TimeoutError'));
   await vi.waitFor(() => expect(mensagem()).toContain('acesso ao caso'));
   expect(pacientes.hidden).toBe(true);
-  expect(leiturasPlano).toBe(antes);
+  expect(leiturasPlano).toBe(antes + 1);
 
   faseVinculo = 'confirmado';
   statusPlano = 503;

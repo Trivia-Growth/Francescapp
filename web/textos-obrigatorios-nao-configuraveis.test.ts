@@ -61,7 +61,8 @@ const OBRIGATORIOS: readonly { arquivo: string; trecho: string }[] = [
   // Aviso de audiência do diário.
   {
     arquivo: 'web/diario',
-    trecho: 'O retorno a um relato da família é sempre visto por quem o escreveu, além da equipe.',
+    trecho:
+      'A equipe e quem escreveu o relato de {dataLegivel(responde.criado_em)} verão sua resposta.',
   },
   {
     arquivo: 'web/diario',
@@ -80,7 +81,7 @@ const OBRIGATORIOS: readonly { arquivo: string; trecho: string }[] = [
 
 it('mantém como constante de código todo texto que descreve controle, audiência ou consentimento', () => {
   const ausentes = OBRIGATORIOS.filter(
-    ({ arquivo, trecho }) => !lerModulo(arquivo).includes(trecho),
+    ({ arquivo, trecho }) => !lerModulo(arquivo).replace(/\s+/g, ' ').includes(trecho),
   ).map(({ arquivo, trecho }) => `${arquivo}: ${trecho.slice(0, 50)}…`);
   expect(ausentes).toEqual([]);
 });

@@ -147,7 +147,7 @@ describe('cobranças do mês', () => {
     const filtros = tela.getByRole('group', { name: 'Filtrar famílias' });
     expect(filtros.hasAttribute('disabled')).toBe(true);
     await tela.findByText(/Não foi salvo/);
-    expect(filtros.hasAttribute('disabled')).toBe(false);
+    await vi.waitFor(() => expect(filtros.hasAttribute('disabled')).toBe(false));
     fireEvent.click(tela.getByRole('button', { name: /A receber 0/ }));
     expect(tela.queryByRole('button', { name: 'Lançar mensalidade' })).toBeNull();
     expect(tela.getByText('Nenhuma família neste filtro.')).toBeTruthy();

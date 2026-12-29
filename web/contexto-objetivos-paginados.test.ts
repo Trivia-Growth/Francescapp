@@ -158,6 +158,8 @@ it('mostra carregamento e ignora resposta depois de desmontar', async () => {
   );
   const { raiz, desmontar, acessoPerdido } = montar(consultar);
   await esperar();
+  // A leitura inicial omite o aviso de carregamento do editor.
+  fireEvent.click(botao(raiz, 'Editar rotina e recursos'));
   expect(raiz.textContent).toContain('Carregando objetivos do plano');
   desmontar();
   resolver({ itens: [{ id: primeiro, titulo: 'Não reaparecer' }], proximo_cursor: null });

@@ -53,3 +53,7 @@
 - [x] 51. Integrar consulta de pessoas, vínculos e papéis, clarificar duplicidade e o histórico do Diário.
 - [x] 52. Conferir o conjunto em telas largas e estreitas, validar acesso e publicar em lote.
 - [x] 53. Atualizar a orientação por perfil e o guia para IA com cenários de uso, conferência e recuperação sem dados da pessoa.
+- [x] 54. Substituir o código de confirmação por troca obrigatória da senha inicial das contas internas. Impedir a admissão da sessão temporária e permitir copiar instruções sem expor a senha.
+- [x] 55. Permitir que a Administração consulte novos ajustes da apresentação, com aviso antes de salvar, isolamento por conta e recuperação de falhas. Preservar como privadas as notas antigas.
+- [x] 56. Abrir uma tarefa ou registrar uma medida e uma evolução do Diário pela Visão do caso. Preservar a publicação familiar e a revisão formal do plano.
+- [x] 57. Atualizar as provas da jornada, corrigir a área de clique das anotações e a leitura dos menus e dos cabeçalhos administrativos.

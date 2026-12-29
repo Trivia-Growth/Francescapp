@@ -213,7 +213,19 @@ async function preparar(
   await pagina.goto(
     `${origem}/#paciente/${caso}/${opcoes.guia ? `cadastro-guiado/${passo}` : 'anamnese'}`,
   );
+  if (!opcoes.guia && !opcoes.novo && !opcoes.perfil) await editarRespostas(pagina);
   return consultas;
+}
+
+async function editarRespostas(pagina: Page) {
+  const painel = pagina.locator('[data-secao=anamnese]');
+  const leitura = painel.getByRole('region', { name: 'Respostas salvas' });
+  await expect(leitura.getByText('Leitura em conjunto.')).toBeVisible();
+  const salvar = painel.getByRole('button', { name: 'Salvar anamnese', exact: true });
+  await expect(salvar).toBeHidden();
+  await painel.getByRole('button', { name: 'Editar respostas', exact: true }).click();
+  await expect(painel.getByRole('button', { name: 'Ver respostas salvas' })).toBeVisible();
+  await expect(salvar).toBeVisible();
 }
 
 for (const largura of [390, 1440]) {
@@ -340,10 +352,14 @@ test('Anamnese conserva histórico integral, fonte e data no envio a 320 px', as
   );
   await painel.getByRole('button', { name: 'Consultar histórico', exact: true }).click();
   await leitura;
-  await expect(painel.getByText(/Versão 1 — 10\/11\/2026, 09:00:00/)).toBeVisible();
-  const trecho = painel.getByText(anterior, { exact: false });
+  await expect(painel.getByText(/Versão 1 · 10\/11\/2026, 09:00:00/)).toBeVisible();
+  const historico = painel.locator('[data-historico]');
+  const trecho = historico.getByRole('definition').filter({ hasText: anterior });
   await expect(trecho).toBeVisible();
-  await expect(trecho).toContainText('Conversa fictícia — 18/11/2026');
+  await historico.locator('summary').filter({ hasText: 'Fontes e datas' }).click();
+  await expect(
+    historico.getByText('Atividade preferida · Conversa fictícia · 18/11/2026'),
+  ).toBeVisible();
   const medidas = await trecho.evaluate((no) => ({
     texto: no.scrollWidth,
     disponivel: no.clientWidth,
@@ -363,6 +379,14 @@ test('Anamnese conserva histórico integral, fonte e data no envio a 320 px', as
     versao_esperada: 2,
     secoes: secoes('Leitura em conjunto.', '2026-11-19'),
   });
+  const leituraSalva = painel.getByRole('region', { name: 'Respostas salvas' });
+  await leituraSalva.locator('summary').filter({ hasText: 'Fontes e datas' }).click();
+  await expect(leituraSalva.getByText(/19\/11\/2026/)).toBeVisible();
+  await editarRespostas(page);
+  const rotina = painel
+    .locator('details')
+    .filter({ has: page.locator('summary').filter({ hasText: /^Rotina$/ }) });
+  if ((await rotina.getAttribute('open')) === null) await rotina.locator('summary').click();
   await expect(data).toHaveValue('19/11/2026');
 });
 
@@ -386,7 +410,10 @@ test('registra a tela anterior com a mesma fixture preenchida', async ({ page })
   for (const largura of [390, 1440]) {
     await page.setViewportSize({ width: largura, height: largura === 390 ? 844 : 900 });
     if (largura === 390) await preparar(page, { composta: true });
-    else await page.reload();
+    else {
+      await page.reload();
+      await editarRespostas(page);
+    }
     const painel = page.locator('[data-secao=anamnese]');
     await expect(painel.getByRole('textbox', { name: 'Resposta' }).first()).toBeVisible();
     await page.screenshot({ path: join(capturas ?? '', `preenchida-antes-${largura}.png`) });
@@ -426,8 +453,8 @@ for (const largura of [390, 1440]) {
     }) => {
       const consultas = await preparar(page, { novo: true });
       const painel = page.locator('[data-secao=anamnese]');
-      const sessoes = painel.locator('form details');
-      const titulos = sessoes.locator('summary');
+      const sessoes = painel.locator('form .anamnese-grupo > details,form details.autonomia');
+      const titulos = sessoes.locator(':scope > summary');
       await expect(titulos).toHaveText([
         'Rotina',
         'História clínica',
@@ -449,7 +476,7 @@ for (const largura of [390, 1440]) {
       const feitas = consultas.length;
       await abrir(titulos.nth(0));
       await abrir(titulos.nth(2));
-      await expect(painel.locator('details[open] summary')).toHaveText([
+      await expect(painel.locator('details[open] > summary')).toHaveText([
         'Rotina',
         'Funcionalidade',
       ]);
@@ -472,7 +499,9 @@ for (const largura of [390, 1440]) {
     test('preserva a seção vazia registrada sem criar outra ao abrir', async ({ page }) => {
       const consultas = await preparar(page, { composta: true });
       const painel = page.locator('[data-secao=anamnese]');
-      await expect(painel.locator('form details summary')).toHaveText([
+      await expect(
+        painel.locator('form .anamnese-grupo > details > summary,form details.autonomia > summary'),
+      ).toHaveText([
         'Rotina',
         'Seção personalizada',
         'História clínica',
@@ -485,7 +514,9 @@ for (const largura of [390, 1440]) {
       });
       const vazio = registrada.getByText('Nenhuma pergunta registrada nesta seção.');
       await expect(registrada.locator('summary')).toBeVisible();
-      await expect(painel.locator('form details[open]')).toHaveCount(0);
+      await expect(
+        painel.locator('form .anamnese-grupo > details[open],form details.autonomia[open]'),
+      ).toHaveCount(0);
       await expect(vazio).toBeHidden();
       if (capturas) {
         await registrada.scrollIntoViewIfNeeded();
@@ -569,7 +600,7 @@ for (const largura of [390, 1440]) {
           },
         ],
       });
-      await expect(painel.getByText('Anamnese salva.')).toBeVisible();
+      await expect(painel.getByRole('status').filter({ hasText: 'Anamnese salva.' })).toBeVisible();
       expect(gravacoes).toHaveLength(1);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(largura);
     });
@@ -577,13 +608,17 @@ for (const largura of [390, 1440]) {
     test('mostra somente a leitura administrativa autorizada', async ({ page }) => {
       await preparar(page, { perfil: 'administrador', composta: true });
       const painel = page.locator('[data-secao=anamnese]');
-      await expect(painel.locator('form details summary')).toHaveText([
-        'Rotina',
-        'Seção personalizada',
-      ]);
-      await expect(painel.getByText('Leitura em conjunto.')).toBeHidden();
-      await abrir(painel.locator('form details summary').first());
-      await expect(painel.getByText('Leitura em conjunto.')).toBeVisible();
+      const leitura = painel.getByRole('region', { name: 'Respostas salvas' });
+      await expect(leitura.getByRole('heading')).toHaveText(['Rotina', 'Seção personalizada']);
+      const resposta = leitura.getByText('Leitura em conjunto.');
+      await expect(resposta).toBeVisible();
+      await painel.getByRole('button', { name: 'Recolher seções' }).click();
+      await expect(resposta).toBeHidden();
+      await leitura.getByRole('button', { name: 'Rotina', exact: true }).click();
+      await expect(resposta).toBeVisible();
+      await expect(
+        painel.getByRole('button', { name: /Editar respostas|Editar esta seção/ }),
+      ).toHaveCount(0);
       await expect(
         painel.getByText('Nenhuma pendência identificada nos campos informados.'),
       ).toBeVisible();

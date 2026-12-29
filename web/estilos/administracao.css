@@ -172,6 +172,8 @@
 .administracao-registros .administracao-registros-tabela :is(th, td) {
   padding-inline: 8px;
   padding-block: 6px;
+}
+.administracao-registros .administracao-registros-tabela tbody :is(th, td) {
   font-size: var(--text-controle);
 }
 
@@ -290,7 +292,7 @@
   font-weight: 500;
 }
 
-.administracao-indice-link[aria-current="page"]:not(:active) {
+.administracao-indice-link[aria-current]:not(:active) {
   background: var(--soft);
 }
 

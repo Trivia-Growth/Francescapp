@@ -95,6 +95,16 @@ async function abrir(page: Page, familia = false) {
       });
     if (url.pathname === '/api/familiar/pacientes')
       return rota.fulfill({ json: envelope(pacientes) });
+    if (url.pathname === `${detalhe}/vinculo`)
+      return rota.fulfill({ json: envelope({ paciente_id: caso }) });
+    if (url.pathname === '/api/meus-casos')
+      return rota.fulfill({
+        json: envelope({
+          casos: [{ paciente_id: caso, paciente_nome: pacientes.itens[0].nome, papel: 'atuo' }],
+          motivos_disponiveis: false,
+          revisao_disponivel: false,
+        }),
+      });
     if (url.pathname === caminho)
       return rota.fulfill({
         json: envelope({
@@ -127,7 +137,7 @@ test('Linha do tempo distingue datas e mostra um nome de área longo por inteiro
   await expect(retificado.getByText(/Visível também/)).toHaveCount(0);
   await conferirAlinhamentoDaData(painel.locator('[data-aprimorada=data]'));
 
-  const medidas = await publicado.getByText(area, { exact: true }).evaluate((no) => ({
+  const medidas = await publicado.getByText(`Área: ${area}`, { exact: true }).evaluate((no) => ({
     conteudo: no.scrollWidth,
     largura: no.clientWidth,
     documento: document.documentElement.scrollWidth,
@@ -138,7 +148,7 @@ test('Linha do tempo distingue datas e mostra um nome de área longo por inteiro
 
   await page.setViewportSize({ width: 1440, height: 900 });
   const topo = await painel
-    .getByRole('textbox', { name: 'A partir de' })
+    .getByRole('textbox', { name: 'Registrado a partir de', exact: true })
     .evaluate((campo) => campo.getBoundingClientRect().top);
   for (const nome of ['Tipo de registro', 'Área']) {
     const selecao = await painel

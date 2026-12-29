@@ -22,7 +22,11 @@ async function montarApi(page: Page, respostas: Record<string, () => Resposta>) 
   const portoes = new Map<string, { aberto: Promise<void>; abrir: () => void }>();
   await page.route('**/api/**', async (rota) => {
     const url = new URL(rota.request().url());
-    pedidos.push(url.pathname);
+    pedidos.push(
+      url.pathname === '/api/tour' && rota.request().method() !== 'GET'
+        ? 'escrita de tour'
+        : url.pathname,
+    );
     await portoes.get(url.pathname)?.aberto;
     const propria = respostas[url.pathname]?.();
     if (propria) return rota.fulfill(propria);
@@ -95,6 +99,13 @@ async function conferirAberturaPendente(page: Page) {
   await expect(page.getByText(NOME_A)).toHaveCount(0);
 }
 
+async function conferirEsqueletoDeRetomada(page: Page) {
+  const esqueleto = page.locator('#abertura-esqueleto');
+  await expect(esqueleto).toBeVisible();
+  await expect(esqueleto).toHaveAttribute('aria-hidden', 'true');
+  expect(await esqueleto.textContent()).toMatch(/^\s*$/);
+}
+
 async function conferirRetomadaPendente(page: Page, rota: RegExp) {
   const status = page.locator('#revalidacao-status');
   await expect(page).toHaveURL(rota);
@@ -104,7 +115,7 @@ async function conferirRetomadaPendente(page: Page, rota: RegExp) {
   await expect(status).toHaveRole('status');
   await expect(status).toHaveText('Confirmando acesso…');
   await expect(status).toHaveCSS('max-width', 'max-content');
-  await expect(page.locator('#abertura-esqueleto')).toBeHidden();
+  await conferirEsqueletoDeRetomada(page);
   await expect(page.locator('#login-view')).toBeHidden();
   await expect(page.locator('#patients-view')).toBeHidden();
   await expect(page.locator('#session-role')).toBeHidden();
@@ -143,7 +154,7 @@ for (const [tela, width, height] of TELAS) {
     api.segurar('/api/sessao');
     await visibilidade(page, false);
     await expect(page.locator('#patients-view')).toBeHidden();
-    await expect(page.locator('#abertura-esqueleto')).toBeHidden();
+    await conferirEsqueletoDeRetomada(page);
     api.liberar('/api/sessao');
     await expect(voltar).toBeFocused();
     await expect(page).toHaveURL(rota);
@@ -570,8 +581,15 @@ test('#51 · a retomada inconclusiva oferece nova tentativa', async ({ page }) =
   await expect(tentar).toBeFocused();
   await expect(page.locator('#abertura-esqueleto')).toBeHidden();
   await expect(page.locator('#progresso-acesso')).toBeEmpty();
+  // Ao sair para a barra do navegador, o Chromium pode conservar activeElement.
+  // O evento blur confirma a saída mesmo quando a árvore de foco não muda.
+  await tentar.evaluate((botao) => {
+    botao.addEventListener('blur', () => botao.setAttribute('data-perdeu-foco', 'sim'), {
+      once: true,
+    });
+  });
   await page.keyboard.press('Shift+Tab');
-  await expect(tentar).not.toBeFocused();
+  await expect(tentar).toHaveAttribute('data-perdeu-foco', 'sim');
   await page.keyboard.press('Tab');
   await expect(tentar).toBeFocused();
 
@@ -668,9 +686,15 @@ for (const [cenario, modo] of [
       api.liberar('/api/familiar/pacientes');
       await expect(nomeNaTela(page, NOME_A)).toBeVisible();
     }
+    // A troca de escopo reinicia a consulta do tour da sessão. Só a leitura do
+    // próprio tour é admitida além das rotas da Família nesse cenário.
+    const tourPermitido = cenario === 'escopo alterado' ? '/api/tour' : undefined;
     expect(
       pedidosNaVolta().filter(
-        (caminho) => caminho !== rotaSessao && !caminho.startsWith('/api/familiar/'),
+        (caminho) =>
+          caminho !== rotaSessao &&
+          caminho !== tourPermitido &&
+          !caminho.startsWith('/api/familiar/'),
       ),
     ).toEqual([]);
   });

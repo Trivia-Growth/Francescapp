@@ -135,7 +135,6 @@ function listaAgrupada(secoes: readonly SecaoIndice[], prefixo: string): HTMLEle
       link.href = `#administracao/${area.id}`;
       link.dataset.area = area.id;
       if (area.id === 'dar-acesso') {
-        link.setAttribute('aria-label', area.rotulo);
         link.append(criar('span', 'administracao-indice-escopo', 'Conta e vínculo com casos'));
       }
       item.append(link);

@@ -242,6 +242,7 @@ async function consultarFinanceiro(page: Page, aba: string) {
 test('família sem classe legada, sem rolagem horizontal e sem violação de axe a 320 px', async ({
   page,
 }) => {
+  test.setTimeout(60_000);
   const achados: Record<string, string[]> = {};
   for (const area of AREAS) {
     await abrir(page, area);

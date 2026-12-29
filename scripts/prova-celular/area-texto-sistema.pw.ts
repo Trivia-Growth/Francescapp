@@ -172,7 +172,8 @@ for (const { tela, secao, campo } of telas) {
       // Criar exige conferir a criação pendente; a revisão abre o mesmo formulário direto.
       await painel.getByRole('button', { name: 'Revisar objetivo' }).click();
     }
-    if (tela === 'anamnese') await painel.locator('form details summary').first().click();
+    if (tela === 'anamnese')
+      await painel.getByRole('button', { name: 'Editar esta seção · Rotina', exact: true }).click();
     const area = painel.locator('textarea:visible').first();
     await expect(area).toBeVisible();
     await capturar(page, `${tela}-390`, area);
@@ -190,13 +191,14 @@ for (const { tela, secao, campo } of telas) {
     expect(Number.parseFloat(medida.altura)).toBeGreaterThanOrEqual(84);
     expect(medida.fonte).toBe('16px/24px');
     expect(medida.recuo).toBe('6px 16px 6px 16px');
-    expect(medida.fundo).toBe('rgb(253, 251, 247)');
+    expect(medida.fundo).toBe('rgb(255, 255, 255)');
     expect(medida.redimensionar).toBe('vertical');
 
     // A área de texto compartilha o desenho do campo de uma linha.
     {
       const linha = painel.getByRole('textbox', { name: campo }).first();
       const medidaLinha = await medir(linha);
+      expect(medida.fundo).toBe(medidaLinha.fundo);
       expect(medida.raio).toBe(medidaLinha.raio);
       expect(medida.borda).toBe(medidaLinha.borda);
       expect(medida.fonte).toBe(medidaLinha.fonte);

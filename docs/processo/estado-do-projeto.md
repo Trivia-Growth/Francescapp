@@ -1,6 +1,6 @@
 # Estado do projeto
 
-**Atualizado:** 01/12/2026 · **Passagem:** merge do PR #137 (`2f7904f2`), que conclui e arquiva `migrar-interface-para-react`.
+**Atualizado em 29/12/2026** · Integração da jornada de cuidado pelo PR #388.
 
 Este registro resume as fatias verificadas nesta integração. Requisitos e decisões de domínio continuam em OpenSpec; demais frentes devem ser retomadas pelo estado da respectiva change, sem presumir conclusão pelo merge.
 
@@ -8,6 +8,7 @@ Este registro resume as fatias verificadas nesta integração. Requisitos e deci
 
 | Mudança | Onde está | Evidência e próximo passo |
 |---|---|---|
+| Coordenar rotina de cuidado | PR #388 · `coordenar-rotina-de-cuidado` | Verificar a entrada com senha temporária, a Visão do caso e a consulta de sugestões em Conta. A evolução do Diário é interna. A família recebe apenas a versão aprovada e publicada. |
 | Experiência mínima do mock e adições familiares do PR #16 | Código integrado à main em `afa9cf8a131cb991bc497e82d244b5e4bda194f5`; não arquivada | Revisão independente padrões/spec sem achado residual; verificação local e CI passaram. Cinco migrations autorizadas aplicadas, 191 versões remotas e equivalência dos arquivos/funções conferidas. Aceite conectado completo posterior à próxima onda de ajustes, por decisão do solicitante. [Estado](../../openspec/changes/experiencia-minima-do-mock/estado.md). |
 | Refino visual do mock — PR #17 | Código integrado à main em `d5de49b9f479865e758794875f85e04d548977d9`; não arquivada | Sidebar recolhível/móvel, consistência e loading integrados às correções do #16; revisão independente e CI passaram. Verificação local integrada: 418 testes web, build/typecheck/lint/Deno e demais testes passaram; 30 testes skipped explicitados no estado. Conferência visual local usou API fictícia. Caderno conectado e aceite visual integral seguem pendentes. [Estado](../../openspec/changes/redesenhar-interface-ffcmapp/estado.md). |
 

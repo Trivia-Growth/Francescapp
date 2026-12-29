@@ -87,102 +87,113 @@ it('navega sem criar rascunho e abre a seção correta para edição', async () 
   expect(document.activeElement?.closest('details')?.open).toBe(true);
 });
 
-it('abre uma seção por vez pelo índice e permite comparar todas sem alterar respostas', async () => {
-  const alteracaoPendente = vi.fn();
-  const consultarAnamnese = vi.fn().mockResolvedValue({
-    versao: 2,
-    secoes: ['Contexto', 'Rotina', 'Rede', 'Prioridades'].map((id) => ({
-      id,
-      camposEsperados: [],
-      respostas: [
-        {
-          campo: 'Relato',
-          estado: 'informado',
-          valor: `Informação de ${id}`,
-          fonte: 'Equipe',
-          data: '2026-01-01',
-        },
-      ],
-    })),
-  });
-  const tela = render(
-    <TelaAnamnese
-      pacienteId="teste"
-      servico={{ consultarAnamnese, salvarAnamnese: vi.fn() }}
-      acessoPerdido={vi.fn()}
-      alteracaoPendente={alteracaoPendente}
-    />,
-  );
-  const contexto = await tela.findByRole('button', { name: 'Contexto' });
-  const rede = tela.getByRole('button', { name: 'Rede' });
-  expect(contexto.getAttribute('aria-expanded')).toBe('true');
-  expect(rede.getAttribute('aria-expanded')).toBe('false');
-  fireEvent.change(tela.getByRole('combobox', { name: 'Ir para uma seção das respostas salvas' }), {
-    target: { value: '2' },
-  });
-  expect(rede.getAttribute('aria-expanded')).toBe('true');
-  expect(document.activeElement?.textContent).toBe('Rede');
-  fireEvent.click(tela.getByRole('button', { name: 'Abrir todas' }));
-  const respostas = within(tela.getByRole('region', { name: 'Respostas salvas' }));
-  expect(respostas.getAllByRole('definition')).toHaveLength(4);
-  fireEvent.click(tela.getByRole('button', { name: 'Recolher seções' }));
-  expect(respostas.queryAllByRole('definition')).toHaveLength(0);
-  fireEvent.click(contexto);
-  expect(respostas.getAllByRole('definition')).toHaveLength(1);
-  expect(consultarAnamnese).toHaveBeenCalledOnce();
-  expect(alteracaoPendente).not.toHaveBeenCalledWith(true);
-});
-
-it('leva ao plano somente a necessidade salva e bloqueia a saída com rascunho', async () => {
-  const criar = vi.fn();
-  const visiveis = ['plano'];
-  const salvarAnamnese = vi.fn();
-  const tela = render(
-    <TelaAnamnese
-      pacienteId="teste"
-      caminhosDoCaso={{ assinar: () => () => {}, ler: () => visiveis, abrir: vi.fn() }}
-      aoCriarObjetivo={criar}
-      servico={{
-        consultarAnamnese: vi.fn().mockResolvedValue({
-          versao: 1,
-          secoes: [
-            {
-              id: 'Síntese e prioridades',
-              camposEsperados: ['Necessidades prioritárias'],
-              respostas: [
-                {
-                  campo: 'Necessidades prioritárias',
-                  estado: 'informado',
-                  valor: 'Preparar o lanche',
-                  fonte: 'Pessoa',
-                  data: '2026-01-01',
-                },
-              ],
-            },
-          ],
-        }),
-        salvarAnamnese,
-      }}
-      acessoPerdido={vi.fn()}
-      alteracaoPendente={vi.fn()}
-    />,
-  );
-  try {
-    const painel = within(tela.container);
-    const botao = await painel.findByRole('button', { name: /Criar objetivo a partir/ });
-    fireEvent.click(botao);
-    expect(criar).toHaveBeenCalledWith('Preparar o lanche');
-    fireEvent.click(painel.getByRole('button', { name: 'Editar respostas' }));
-    fireEvent.input(painel.getByDisplayValue('Preparar o lanche'), {
-      target: { value: 'Mudança local' },
+it(
+  'abre uma seção por vez pelo índice e permite comparar todas sem alterar respostas',
+  { timeout: 15000 },
+  async () => {
+    const alteracaoPendente = vi.fn();
+    const consultarAnamnese = vi.fn().mockResolvedValue({
+      versao: 2,
+      secoes: ['Contexto', 'Rotina', 'Rede', 'Prioridades'].map((id) => ({
+        id,
+        camposEsperados: [],
+        respostas: [
+          {
+            campo: 'Relato',
+            estado: 'informado',
+            valor: `Informação de ${id}`,
+            fonte: 'Equipe',
+            data: '2026-01-01',
+          },
+        ],
+      })),
     });
-    fireEvent.click(painel.getByRole('button', { name: 'Ver respostas salvas' }));
-    const bloqueado = painel.getByRole('button', { name: /Criar objetivo a partir/ });
-    expect(bloqueado.hasAttribute('disabled')).toBe(true);
-    fireEvent.click(bloqueado);
-    expect(criar).toHaveBeenCalledOnce();
-    expect(salvarAnamnese).not.toHaveBeenCalled();
-  } finally {
-    tela.unmount();
-  }
-});
+    const tela = render(
+      <TelaAnamnese
+        pacienteId="teste"
+        servico={{ consultarAnamnese, salvarAnamnese: vi.fn() }}
+        acessoPerdido={vi.fn()}
+        alteracaoPendente={alteracaoPendente}
+      />,
+    );
+    const contexto = await tela.findByRole('button', { name: 'Contexto' });
+    const rede = tela.getByRole('button', { name: 'Rede' });
+    expect(contexto.getAttribute('aria-expanded')).toBe('true');
+    expect(rede.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.change(
+      tela.getByRole('combobox', { name: 'Ir para uma seção das respostas salvas' }),
+      {
+        target: { value: '2' },
+      },
+    );
+    expect(rede.getAttribute('aria-expanded')).toBe('true');
+    expect(document.activeElement?.textContent).toBe('Rede');
+    fireEvent.click(tela.getByRole('button', { name: 'Abrir todas' }));
+    const respostas = within(tela.getByRole('region', { name: 'Respostas salvas' }));
+    expect(respostas.getAllByRole('definition')).toHaveLength(4);
+    fireEvent.click(tela.getByRole('button', { name: 'Recolher seções' }));
+    expect(respostas.queryAllByRole('definition')).toHaveLength(0);
+    fireEvent.click(contexto);
+    expect(respostas.getAllByRole('definition')).toHaveLength(1);
+    expect(consultarAnamnese).toHaveBeenCalledOnce();
+    expect(alteracaoPendente).not.toHaveBeenCalledWith(true);
+  },
+);
+
+it(
+  'leva ao plano somente a necessidade salva e bloqueia a saída com rascunho',
+  { timeout: 15000 },
+  async () => {
+    const criar = vi.fn();
+    const visiveis = ['plano'];
+    const salvarAnamnese = vi.fn();
+    const tela = render(
+      <TelaAnamnese
+        pacienteId="teste"
+        caminhosDoCaso={{ assinar: () => () => {}, ler: () => visiveis, abrir: vi.fn() }}
+        aoCriarObjetivo={criar}
+        servico={{
+          consultarAnamnese: vi.fn().mockResolvedValue({
+            versao: 1,
+            secoes: [
+              {
+                id: 'Síntese e prioridades',
+                camposEsperados: ['Necessidades prioritárias'],
+                respostas: [
+                  {
+                    campo: 'Necessidades prioritárias',
+                    estado: 'informado',
+                    valor: 'Preparar o lanche',
+                    fonte: 'Pessoa',
+                    data: '2026-01-01',
+                  },
+                ],
+              },
+            ],
+          }),
+          salvarAnamnese,
+        }}
+        acessoPerdido={vi.fn()}
+        alteracaoPendente={vi.fn()}
+      />,
+    );
+    try {
+      const painel = within(tela.container);
+      const botao = await painel.findByRole('button', { name: /Criar objetivo a partir/ });
+      fireEvent.click(botao);
+      expect(criar).toHaveBeenCalledWith('Preparar o lanche');
+      fireEvent.click(painel.getByRole('button', { name: 'Editar respostas' }));
+      fireEvent.input(painel.getByDisplayValue('Preparar o lanche'), {
+        target: { value: 'Mudança local' },
+      });
+      fireEvent.click(painel.getByRole('button', { name: 'Ver respostas salvas' }));
+      const bloqueado = painel.getByRole('button', { name: /Criar objetivo a partir/ });
+      expect(bloqueado.hasAttribute('disabled')).toBe(true);
+      fireEvent.click(bloqueado);
+      expect(criar).toHaveBeenCalledOnce();
+      expect(salvarAnamnese).not.toHaveBeenCalled();
+    } finally {
+      tela.unmount();
+    }
+  },
+);

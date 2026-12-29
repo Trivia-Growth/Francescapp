@@ -200,7 +200,9 @@ test('moldura da ficha exibe as seções completas a 320 px e mantém a navegaç
 
   const ficha = page.locator('#ficha-view');
   await expect(ficha.locator('#ficha-title')).toHaveText('Ângela Souza Ficcional');
-  await expect(ficha.getByRole('heading', { name: 'Visão do caso' })).toBeVisible();
+  await expect(
+    ficha.getByRole('heading', { name: 'Visão do caso', exact: true, level: 2 }),
+  ).toBeVisible();
   await expect(ficha.getByRole('button', { name: 'Voltar aos casos' })).toHaveCSS(
     'border-radius',
     '8px',
@@ -298,6 +300,7 @@ async function conferirConteudo(painel: Locator, secao: string) {
   const texto = marcadoresDeConteudo[secao];
   if (!texto) throw new Error(`A seção ${secao} precisa de um marcador de conteúdo pronto.`);
   const conteudo = painel.locator(`[data-secao="${secao}"]`);
+  if (secao === 'visao') await conteudo.locator('[data-bloco=pendencias]').scrollIntoViewIfNeeded();
   await expect(
     conteudo.getByText(texto, { exact: typeof texto === 'string' }).first(),
   ).toBeVisible();
@@ -635,7 +638,7 @@ for (const largura of [320, 390, 768, 820, 1024, 1440]) {
     const resumo = indice.locator(':scope > summary');
     const grupo = indice.getByRole('button', { name: 'Saúde e contexto' });
     const rede = indice.getByRole('button', { name: 'Rede de cuidado', exact: true });
-    await expect(resumo).toHaveAccessibleName('Mais');
+    await expect(resumo).toHaveAccessibleName('Seções');
     await resumo.press('Enter');
     await expect(rede).toHaveCount(0);
     await grupo.press('Enter');
@@ -726,6 +729,7 @@ for (const largura of [320, 1440]) {
     const ficha = page.locator('#ficha-view');
     await conferirLarguraDaMarca(ficha.locator('[data-situacao=ativo]'));
     const painel = ficha.getByRole('tabpanel');
+    await painel.locator('[data-bloco=pendencias]').scrollIntoViewIfNeeded();
     await conferirLarguraDaMarca(painel.getByText('Frequência a combinar', { exact: true }));
     const ajuda = painel.getByRole('button', { name: 'Ajuda sobre Frequência de atualização' });
     await ajuda.press('Enter');

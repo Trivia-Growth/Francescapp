@@ -258,15 +258,16 @@ for (const largura of [390, 1440]) {
     await expect(dialogo).toBeHidden();
     await lista.locator(`[data-paciente-id="${caso.id}"]`).click();
     const ficha = page.locator('#ficha-view');
-    await expect(ficha.getByRole('heading', { name: 'Visão do caso' })).toBeVisible();
+    await expect(
+      ficha.getByRole('heading', { name: 'Visão do caso', exact: true, level: 2 }),
+    ).toBeVisible();
     await expect(ficha.getByText('Planejamento', { exact: true }).first()).toBeVisible();
     await caber(page);
     if (capturas) await page.screenshot({ path: join(capturas, `visao-${largura}.png`) });
     await ficha.getByRole('tab', { name: 'Anamnese', exact: true }).click();
     await expect(ficha.getByRole('heading', { name: 'Anamnese de coordenação' })).toBeVisible();
     await ficha
-      .locator('form details summary')
-      .filter({ hasText: /^Identificação e contexto$/ })
+      .getByRole('button', { name: 'Editar esta seção · Identificação e contexto', exact: true })
       .click();
     await expect(ficha.locator('textarea').filter({ visible: true }).first()).toHaveValue(demanda);
     await caber(page);

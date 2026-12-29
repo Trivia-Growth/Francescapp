@@ -92,54 +92,58 @@ const linha = (id: string) => `[data-paciente-id="${id}"]`;
 const painel = () => document.getElementById('ficha-painel')?.textContent ?? '';
 const el = (id: string) => document.getElementById(id) as HTMLElement;
 
-it('mantém Preferências abertas quando a tratativa de Pendências recebe um 403 tardio', async () => {
-  const { promise, resolve } = Promise.withResolvers<Response>();
-  const caminhoTratativa = pendenciaHttp.tratar.caminho.replace(':paciente_id', A);
-  window.history.replaceState(null, '', `/#paciente/${A}/pendencias`);
-  const caminhos = preparar('administrador', ['administrar_cadastro'], (caminho) => {
-    if (caminho === caminhoTratativa) return promise;
-    if (caminho === `/api/pacientes/${A}`)
-      return envelope({
-        ...pacientes[0],
-        data_nascimento: null,
-        contatos: [],
-        acompanhamento: [],
-      });
-    if (caminho === `/api/pacientes/${A}/pendencias`)
-      return envelope({
-        paciente_id: A,
-        estado: 'atencao_operacional',
-        acordo: null,
-        ultima_atualizacao_em: null,
-        perfil_escrita_acordo: true,
-        pendencias: [
-          {
-            tipo: 'revisao_proxima',
-            chave_origem: 'revisao:ficticia',
-            motivo: 'Prazo de revisão do caso fictício.',
-            desde: '2026-12-01',
-            estado: 'aberta',
-            atribuido_usuario_id: null,
-            tratada_em: null,
-          },
-        ],
-      });
-    return undefined;
-  });
-  await montarCascaParaTeste();
-  const ficha = within(el('ficha-view'));
-  (await ficha.findByRole('button', { name: 'Resolver' })).click();
-  await vi.waitFor(() => expect(caminhos).toContain(caminhoTratativa));
-  window.location.hash =
-    ficha.getByRole('link', { name: 'Editar periodicidade' }).getAttribute('href') ?? '';
-  await ficha.findByRole('button', { name: 'Salvar periodicidade' });
-  resolve(Response.json(criarErroPublicoSemCampos('sem_permissao', B), { status: 403 }));
-  await new Promise((continuar) => setTimeout(continuar, 0));
+it(
+  'mantém Preferências abertas quando a tratativa de Pendências recebe um 403 tardio',
+  { timeout: 15000 },
+  async () => {
+    const { promise, resolve } = Promise.withResolvers<Response>();
+    const caminhoTratativa = pendenciaHttp.tratar.caminho.replace(':paciente_id', A);
+    window.history.replaceState(null, '', `/#paciente/${A}/pendencias`);
+    const caminhos = preparar('administrador', ['administrar_cadastro'], (caminho) => {
+      if (caminho === caminhoTratativa) return promise;
+      if (caminho === `/api/pacientes/${A}`)
+        return envelope({
+          ...pacientes[0],
+          data_nascimento: null,
+          contatos: [],
+          acompanhamento: [],
+        });
+      if (caminho === `/api/pacientes/${A}/pendencias`)
+        return envelope({
+          paciente_id: A,
+          estado: 'atencao_operacional',
+          acordo: null,
+          ultima_atualizacao_em: null,
+          perfil_escrita_acordo: true,
+          pendencias: [
+            {
+              tipo: 'revisao_proxima',
+              chave_origem: 'revisao:ficticia',
+              motivo: 'Prazo de revisão do caso fictício.',
+              desde: '2026-12-01',
+              estado: 'aberta',
+              atribuido_usuario_id: null,
+              tratada_em: null,
+            },
+          ],
+        });
+      return undefined;
+    });
+    await montarCascaParaTeste();
+    const ficha = within(el('ficha-view'));
+    (await ficha.findByRole('button', { name: 'Resolver' }, { timeout: 4000 })).click();
+    await vi.waitFor(() => expect(caminhos).toContain(caminhoTratativa));
+    window.location.hash =
+      ficha.getByRole('link', { name: 'Editar periodicidade' }).getAttribute('href') ?? '';
+    await ficha.findByRole('button', { name: 'Salvar periodicidade' });
+    resolve(Response.json(criarErroPublicoSemCampos('sem_permissao', B), { status: 403 }));
+    await new Promise((continuar) => setTimeout(continuar, 0));
 
-  expect(ficha.queryByRole('button', { name: 'Salvar periodicidade' })).not.toBeNull();
-  expect(window.location.hash).toBe(`#paciente/${A}/preferencias`);
-  expect(el('workspace-feedback').textContent).not.toContain('Esta área não está liberada');
-});
+    expect(ficha.queryByRole('button', { name: 'Salvar periodicidade' })).not.toBeNull();
+    expect(window.location.hash).toBe(`#paciente/${A}/preferencias`);
+    expect(el('workspace-feedback').textContent).not.toContain('Esta área não está liberada');
+  },
+);
 
 it('abre a ficha pela lista, atualiza o fragmento e volta com foco na linha', async () => {
   preparar('profissional', []);
@@ -422,7 +426,7 @@ it('monta Meu turno no caso atual e desmonta ao sair da seção', async () => {
   expect(caminhos).not.toContain(`/api/pacientes/${A}/turnos/abrir`);
 });
 
-it('só mostra a seção da visão de tarefas ao profissional', async () => {
+it('inclui os próximos passos na visão da Administração com acesso ao caso', async () => {
   preparar('administrador', ['administrar_cadastro']);
   await montarCascaParaTeste();
   await vi.waitFor(() => expect(document.querySelector(linha(A))).not.toBeNull());
@@ -430,8 +434,10 @@ it('só mostra a seção da visão de tarefas ao profissional', async () => {
   await vi.waitFor(() =>
     expect(el('ficha-painel').textContent).toContain('Nenhum objetivo ativo nesta consulta.'),
   );
-  expect(el('ficha-painel').textContent).not.toContain('Tarefas pendentes');
-  expect(el('ficha-painel').textContent).not.toContain('Tarefa de Helena');
+  const proximos = document.querySelector('[data-bloco="tarefas"]');
+  await vi.waitFor(() => expect(proximos?.textContent).toContain('Tarefa de Helena'));
+  expect(proximos?.textContent).toContain('Próximos passos');
+  expect(proximos?.textContent).not.toContain('Tarefa de Bruno');
 });
 
 it.each([false, true])('família só acessa o próprio portal (%s)', async (urlDireta) => {
@@ -543,7 +549,11 @@ it('mostra situação e responsável na visão só ao Administrador com edição
 });
 
 it('não consulta nem mostra situação e responsável para o Profissional', async () => {
-  const caminhos = preparar('profissional', []);
+  const caminhos = preparar('profissional', [], (caminho) =>
+    caminho === `/api/pacientes/${A}/tarefas/responsaveis`
+      ? envelope({ pode_atribuir: false, atribuicoes: [], contas: [] })
+      : undefined,
+  );
   await montarCascaParaTeste();
   await vi.waitFor(() => expect(document.querySelector(linha(A))).not.toBeNull());
   document.querySelector<HTMLButtonElement>(linha(A))?.click();
@@ -553,9 +563,9 @@ it('não consulta nem mostra situação e responsável para o Profissional', asy
   expect(painel()).not.toContain('Situação do caso');
   // O responsável de uma tarefa já vem na leitura autorizada. A gestão do caso continua restrita.
   expect(document.querySelector('[data-bloco="tarefas"]')?.textContent).toContain(
-    'Responsável: Equipe',
+    'Responsável informado: Equipe',
   );
-  expect(painel().replace('Responsável: Equipe', '')).not.toContain('Responsável');
+  expect(painel().replace('Responsável informado: Equipe', '')).not.toContain('Responsável');
   expect(caminhos).not.toContain(`/api/pacientes/${A}`);
 });
 

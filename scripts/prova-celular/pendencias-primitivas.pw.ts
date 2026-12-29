@@ -128,6 +128,7 @@ test('Visão e Pendências conservam o motivo integral e a data confirmada pelo 
   await page.goto(`${origem}/#paciente/${caso}/visao`);
   const painel = page.getByRole('tabpanel');
   const resumo = painel.locator('[data-bloco=pendencias]');
+  await resumo.scrollIntoViewIfNeeded();
   await expect(resumo.getByText(motivo, { exact: false })).toBeVisible();
   expect((await conferirAxe(page, 'Visão do caso — 320 px')).toleradas).toEqual([]);
   await resumo.getByRole('link', { name: 'Ver em Pendências' }).click();
@@ -170,10 +171,10 @@ test('Profissional lê a periodicidade sem permissão de alterá-la', async ({ p
   const consultas = await preparar(page, 'profissional');
   await page.goto(`${origem}/#paciente/${caso}/pendencias`);
   const painel = page.getByRole('tabpanel');
-  await expect(painel.getByText(/Atualizar o caso a cada 14 dias/)).toBeVisible();
+  await expect(painel.getByRole('definition').filter({ hasText: 'A cada 14 dias' })).toBeVisible();
   await expect(painel.getByRole('link', { name: 'Editar periodicidade' })).toHaveCount(0);
   await page.goto(`${origem}/#paciente/${caso}/preferencias`);
-  await expect(painel.getByText(/Atualizar o caso a cada 14 dias/)).toBeVisible();
+  await expect(painel.getByRole('definition').filter({ hasText: 'A cada 14 dias' })).toBeVisible();
   await expect(painel.getByRole('button', { name: 'Salvar periodicidade' })).toHaveCount(0);
   expect(consultas).not.toContain(`${caminho}/acordo`);
 });

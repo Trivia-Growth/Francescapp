@@ -239,3 +239,13 @@ Publicação conjunta de 585a043c às 12h42, API 71 e migração 20261229121500 
 ## Etapa 53 · 29/12
 
 A edição 2 do Markdown usa o catálogo de 44 tarefas e exemplos por perfil. Atualizados os caminhos de Seções, Administração, Plano, registro familiar, Agenda e Financeiro. O guia diferencia aprovação, publicação e acesso e evita coletar dados do caso. Os testes do download, privacidade, navegação e fluxos de vínculo passaram com 31 testes em quatro arquivos. Integrados os pedidos de acesso de 9856975f e conferida a equivalência do recorte visual de 0ef2e20c com eb805cb1. O PR 388 agora tem como base main. Publicar somente depois da integração em main, com conferência da versão servida.
+
+## Etapas 54 a 57 · 29/12
+
+O primeiro acesso interno usa a senha temporária e exige uma nova senha antes de admitir uma sessão. A chave de servidor fica isolada na função de autenticação. A ativação só se aplica à reserva interna pendente associada ao mesmo usuário e à mesma operação. O caminho antigo por código não admite mais uma conta. A entrada por Google e o convite da família seguem independentes.
+
+A ação Anotar ajuste avisa sobre o envio à Administração. O banco recebe conteúdo cifrado. A leitura administrativa exige sessão, perfil e atestado do servidor. Uma nota antiga que já era privada não é enviada. Se o envio de uma nota nova falhar, a conta pode reenviá-la antes de sair.
+
+Na Visão do caso, a equipe pode abrir uma tarefa existente para anotar seu andamento. O registro de evolução usa o Diário da equipe e mostra a medida observada junto ao objetivo. A medida não altera o nível da revisão formal nem retira o plano da família. As regras de acesso continuam sendo conferidas a cada operação.
+
+Foram exercitados os formulários de login, a recusa de troca indevida, a gravação e consulta administrativa de ajustes, o reenvio da mesma nota, a edição de tarefas, o histórico da Anamnese e a leitura em diferentes larguras. A prova do esquema com os testes de produção e o ensaio remoto transacional das duas migrações passaram. O PR #388 reúne a validação final e o roteiro de demonstração.

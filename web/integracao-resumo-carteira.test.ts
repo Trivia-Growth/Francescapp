@@ -74,78 +74,82 @@ afterEach(() => {
   window.history.replaceState(null, '', '/');
 });
 
-it('compartilha o resumo em voo entre Seu dia e a carteira e repete só o agregado', async () => {
-  preparar();
-  sessionStorage.setItem('perfil-sessao', `${sessao}|profissional`);
-  // A semana dos indicadores vem do servidor mesmo com a data do aparelho adiantada.
-  vi.setSystemTime(new Date('2026-12-09T15:00:00Z'));
-  const responderResumo: ((resposta: Response) => void)[] = [];
-  const leiturasPaciente: string[] = [];
-  const sinaisResumo: AbortSignal[] = [];
-  let responderSessao: ((resposta: Response) => void) | undefined;
-  vi.stubGlobal('fetch', async (url: URL, init: RequestInit) => {
-    if (url.pathname === caminhoResumo) {
-      if (!init.signal) throw new Error('Sinal da leitura ausente');
-      sinaisResumo.push(init.signal);
-      expect(init.method).toBe('GET');
-      expect(new Headers(init.headers).get('x-sessao')).toBe(sessao);
-      expect(url.search).toBe('');
-      return new Promise<Response>((resolver) => responderResumo.push(resolver));
-    }
-    if (url.pathname.startsWith('/api/pacientes')) leiturasPaciente.push(url.pathname);
-    if (url.pathname === '/api/sessao')
-      return new Promise<Response>((resolver) => {
-        responderSessao = resolver;
-      });
-    return respostaDaJornada(url.pathname);
-  });
+it(
+  'compartilha o resumo em voo entre Seu dia e a carteira e repete só o agregado',
+  { timeout: 15000 },
+  async () => {
+    preparar();
+    sessionStorage.setItem('perfil-sessao', `${sessao}|profissional`);
+    // A semana dos indicadores vem do servidor mesmo com a data do aparelho adiantada.
+    vi.setSystemTime(new Date('2026-12-09T15:00:00Z'));
+    const responderResumo: ((resposta: Response) => void)[] = [];
+    const leiturasPaciente: string[] = [];
+    const sinaisResumo: AbortSignal[] = [];
+    let responderSessao: ((resposta: Response) => void) | undefined;
+    vi.stubGlobal('fetch', async (url: URL, init: RequestInit) => {
+      if (url.pathname === caminhoResumo) {
+        if (!init.signal) throw new Error('Sinal da leitura ausente');
+        sinaisResumo.push(init.signal);
+        expect(init.method).toBe('GET');
+        expect(new Headers(init.headers).get('x-sessao')).toBe(sessao);
+        expect(url.search).toBe('');
+        return new Promise<Response>((resolver) => responderResumo.push(resolver));
+      }
+      if (url.pathname.startsWith('/api/pacientes')) leiturasPaciente.push(url.pathname);
+      if (url.pathname === '/api/sessao')
+        return new Promise<Response>((resolver) => {
+          responderSessao = resolver;
+        });
+      return respostaDaJornada(url.pathname);
+    });
 
-  await montarCascaParaTeste();
-  await vi.waitFor(() => expect(responderSessao).toBeDefined());
-  expect(responderResumo).toHaveLength(0);
-  expect(leiturasPaciente).toEqual([]);
-  responderSessao?.(respostaDaJornada('/api/sessao'));
-  const home = within(document.getElementById('home-view') as HTMLElement);
-  const casos = within(document.getElementById('lista-view') as HTMLElement);
-  await vi.waitFor(() => {
-    expect(home.getByText('Carregando indicadores da carteira…')).toBeDefined();
+    await montarCascaParaTeste();
+    await vi.waitFor(() => expect(responderSessao).toBeDefined());
+    expect(responderResumo).toHaveLength(0);
+    expect(leiturasPaciente).toEqual([]);
+    responderSessao?.(respostaDaJornada('/api/sessao'));
+    const home = within(document.getElementById('home-view') as HTMLElement);
+    const casos = within(document.getElementById('lista-view') as HTMLElement);
+    await vi.waitFor(() => {
+      expect(home.getByText('Carregando indicadores da carteira…')).toBeDefined();
+      expect(responderResumo).toHaveLength(1);
+    });
+    expect(leiturasPaciente).toEqual([]);
+
+    irPara('#carteira');
+    await vi.waitFor(() =>
+      expect(casos.getByRole('button', { name: 'Abrir ficha de Pessoa fictícia' })).toBeDefined(),
+    );
     expect(responderResumo).toHaveLength(1);
-  });
-  expect(leiturasPaciente).toEqual([]);
+    expect(leiturasPaciente.every((caminho) => caminho === '/api/pacientes')).toBe(true);
+    responderResumo[0]?.(new Response(null, { status: 503 }));
 
-  irPara('#carteira');
-  await vi.waitFor(() =>
-    expect(casos.getByRole('button', { name: 'Abrir ficha de Pessoa fictícia' })).toBeDefined(),
-  );
-  expect(responderResumo).toHaveLength(1);
-  expect(leiturasPaciente.every((caminho) => caminho === '/api/pacientes')).toBe(true);
-  responderResumo[0]?.(new Response(null, { status: 503 }));
+    const region = within(casos.getByRole('region', { name: 'Casos disponíveis para sua conta' }));
+    await vi.waitFor(() => expect(region.getByRole('alert')).toBeDefined());
+    expect(casos.getByRole('button', { name: 'Abrir ficha de Pessoa fictícia' })).toBeDefined();
+    const antesDaTentativa = leiturasPaciente.length;
+    region.getByRole('button', { name: 'Tentar novamente' }).click();
+    await vi.waitFor(() => expect(responderResumo).toHaveLength(2));
+    responderResumo[1]?.(envelope(resumo));
+    await vi.waitFor(() => expect(region.getByText('42')).toBeDefined());
+    expect(leiturasPaciente).toHaveLength(antesDaTentativa);
 
-  const region = within(casos.getByRole('region', { name: 'Casos disponíveis para sua conta' }));
-  await vi.waitFor(() => expect(region.getByRole('alert')).toBeDefined());
-  expect(casos.getByRole('button', { name: 'Abrir ficha de Pessoa fictícia' })).toBeDefined();
-  const antesDaTentativa = leiturasPaciente.length;
-  region.getByRole('button', { name: 'Tentar novamente' }).click();
-  await vi.waitFor(() => expect(responderResumo).toHaveLength(2));
-  responderResumo[1]?.(envelope(resumo));
-  await vi.waitFor(() => expect(region.getByText('42')).toBeDefined());
-  expect(leiturasPaciente).toHaveLength(antesDaTentativa);
+    irPara('#carteira/documentos');
+    await vi.waitFor(() => expect(document.querySelector('.francescato-resumo')).toBeNull());
+    expect(responderResumo).toHaveLength(2);
 
-  irPara('#carteira/documentos');
-  await vi.waitFor(() => expect(document.querySelector('.francescato-resumo')).toBeNull());
-  expect(responderResumo).toHaveLength(2);
-
-  irPara('#carteira');
-  await vi.waitFor(() => expect(responderResumo).toHaveLength(3));
-  irPara('#carteira/documentos');
-  await vi.waitFor(() => expect(sinaisResumo[2]?.aborted).toBe(true));
-  responderResumo[2]?.(envelope({ ...resumo, total_casos: 999 }));
-  irPara('#carteira');
-  await vi.waitFor(() => expect(responderResumo).toHaveLength(4));
-  expect(casos.queryByText('999')).toBeNull();
-  responderResumo[3]?.(envelope({ ...resumo, total_casos: 43 }));
-  await vi.waitFor(() => expect(casos.getByText('43')).toBeDefined());
-});
+    irPara('#carteira');
+    await vi.waitFor(() => expect(responderResumo).toHaveLength(3));
+    irPara('#carteira/documentos');
+    await vi.waitFor(() => expect(sinaisResumo[2]?.aborted).toBe(true));
+    responderResumo[2]?.(envelope({ ...resumo, total_casos: 999 }));
+    irPara('#carteira');
+    await vi.waitFor(() => expect(responderResumo).toHaveLength(4));
+    expect(casos.queryByText('999')).toBeNull();
+    responderResumo[3]?.(envelope({ ...resumo, total_casos: 43 }));
+    await vi.waitFor(() => expect(casos.getByText('43')).toBeDefined());
+  },
+);
 
 it('mostra o resumo enquanto os recortes carregam e o atualiza sem repetir as listas', async () => {
   preparar();

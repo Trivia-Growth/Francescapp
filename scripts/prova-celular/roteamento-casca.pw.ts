@@ -1231,7 +1231,7 @@ test('buscar a seção atual conserva rascunho, histórico e foco sem confirmaç
   await campo.fill('Diário');
   await campo.press('Tab');
   await busca.getByRole('link', { name: 'Diário' }).press('Enter');
-  await expect(page.getByRole('tab', { name: 'Diário' })).toBeFocused({ timeout: 2000 });
+  await expect(page.getByRole('tabpanel', { name: 'Diário' })).toBeFocused({ timeout: 2000 });
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page).toHaveURL(/\/diario$/);
   await expect(atividade).toHaveValue('Rascunho fictício ainda aberto');
@@ -1267,7 +1267,7 @@ for (const { largura, origem } of [
       const tamanho = await page.evaluate(() => history.length);
       const ficha = page.locator('#ficha-view');
       const titulo = ficha.getByRole('heading', { level: 2, name: pacientes.itens[0].nome });
-      const diario = ficha.getByRole('tab', { name: 'Diário' });
+      const diario = ficha.getByRole(largura === 390 ? 'tabpanel' : 'tab', { name: 'Diário' });
       const plano = ficha.locator('#ficha-aba-plano');
       const atividade = ficha.locator('#ficha-painel textarea').first();
       const rascunho = 'Rascunho fictício ainda em edição';
@@ -1315,7 +1315,11 @@ for (const { largura, origem } of [
       await expect(titulo).toBeFocused({ timeout: 2000 });
       await expect(titulo).toBeInViewport();
       liberarPlano();
-      await expect(tituloPlano).toBeVisible();
+      await expect(
+        ficha
+          .getByRole('region', { name: 'Etapas do plano' })
+          .getByRole('heading', { name: 'Plano de cuidado', exact: true }),
+      ).toBeVisible();
       await expect(titulo).toBeFocused();
       expect(await page.evaluate(() => history.length)).toBe(tamanho + 1);
     } finally {
