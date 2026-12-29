@@ -145,41 +145,25 @@ function CadastroRelatoDisponivel({
   servico,
   aoPerderAcesso,
 }: PropsRelatoFamiliar) {
-  const [aberto, definirAberto] = useState(false);
   const [indisponivel, definirIndisponivel] = useState(false);
+  if (indisponivel) return <p>Os dados para conferência estão indisponíveis neste momento.</p>;
 
   return (
-    <details
-      className="portal-familia-cartao"
-      onToggle={(evento) => {
-        definirAberto(evento.currentTarget.open);
-        if (!evento.currentTarget.open) definirIndisponivel(false);
+    <CadastroRelatoPortal
+      dados={dados}
+      escopoSessao={escopoSessao}
+      acessoPerdido={(erro) => {
+        if (erro instanceof FalhaApi && erro.status === 404) {
+          definirIndisponivel(true);
+          return true;
+        }
+        if (!exigeNovoAcesso(erro)) return false;
+        definirIndisponivel(true);
+        aoPerderAcesso(erro);
+        return true;
       }}
-    >
-      <summary className="cursor-pointer text-corpo font-semibold">Cadastro e relato</summary>
-      {aberto &&
-        (indisponivel ? (
-          <p>O cadastro e relato está indisponível neste momento.</p>
-        ) : (
-          <CadastroRelatoPortal
-            dados={dados}
-            escopoSessao={escopoSessao}
-            acessoPerdido={(erro) => {
-              if (erro instanceof FalhaApi && erro.status === 404) {
-                definirIndisponivel(true);
-                return true;
-              }
-              if (!exigeNovoAcesso(erro)) return false;
-              definirAberto(false);
-              aoPerderAcesso(erro);
-              return true;
-            }}
-            consultar={(id, sinal) => servico.consultarCadastroRelatoPortal(id, sinal)}
-            executar={(id, comando, sinal) =>
-              servico.operarCadastroRelatoPortal(id, comando, sinal)
-            }
-          />
-        ))}
-    </details>
+      consultar={(id, sinal) => servico.consultarCadastroRelatoPortal(id, sinal)}
+      executar={(id, comando, sinal) => servico.operarCadastroRelatoPortal(id, comando, sinal)}
+    />
   );
 }

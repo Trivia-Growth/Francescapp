@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import type { RelatoParaIncorporar } from '../packages/contracts/src/cadastro-relato-portal.js';
+import {
+  definicaoAtualRelatoPortal,
+  type RelatoParaIncorporar,
+} from '../packages/contracts/src/cadastro-relato-portal.js';
 import { FalhaApi } from './api.js';
 import { bloquearDialogosDaSessao } from './bloqueio-dialogos-sessao.js';
 import { mostraRelatosPortal } from './relatos-portal-acesso.js';
@@ -48,6 +51,34 @@ const abrir = (container: HTMLElement) => {
 afterEach(() => {
   cleanup();
   bloquearDialogosDaSessao(false);
+});
+
+it('lê escolhas sem texto com os rótulos do envio e as oculta ao bloquear a sessão', async () => {
+  const definicao = {
+    ...definicaoAtualRelatoPortal,
+    apoio: { pergunta: 'Qual apoio?', opcoes: ['[TESTE] Apoio original'] },
+  };
+  const s = servico({
+    ler: async () => ({
+      ...lido,
+      relato: {
+        ...lido.relato,
+        texto: '',
+        orientacao: { definicao, escolhas: { apoio: 0, momentos: [1] } },
+      },
+    }),
+  });
+  const tela = render(
+    <PainelRelatosPortal servico={s} acessoPerdido={() => false} aoIncorporar={vi.fn()} />,
+  );
+  abrir(tela.container);
+  fireEvent.click(await screen.findByRole('button', { name: 'Ler relato' }));
+  const original = await screen.findByText(/Apoio original/);
+  expect(original.textContent).toBe(
+    'Qual apoio?\n[TESTE] Apoio original\n\nEm que momentos a ajuda costuma ser útil?\nnas mudanças de rotina',
+  );
+  act(() => bloquearDialogosDaSessao(true));
+  expect(tela.container.textContent).not.toContain('Apoio original');
 });
 
 it('lista só ao abrir, lê, confirma e incorpora um passo de cada vez', async () => {

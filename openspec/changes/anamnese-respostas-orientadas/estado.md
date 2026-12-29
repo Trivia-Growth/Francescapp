@@ -76,3 +76,7 @@
 - Após a revisão independente e a liberação do LittleDev, rodar uma vez o focal de precedência e transferência para a caixa no [mapa da prova 146](../../../scripts/e2e-conectado/anamnese-146.md). O bloco 1 fica para sua janela própria após o focal e ainda precisa provar as três escritas e GETs do catálogo, ficha e guia, histórico, revogação e as três marcas.
 - Apresentar a proposta do Portal ao dono e confirmar a curadoria, o conteúdo mínimo de envio e a revisão antes de implementar. Manter o link no recorte narrativo enquanto se decide se haverá evolução posterior.
 - Banco, Docker, navegador, deploy, push e dados reais estiveram fora desta rodada.
+
+## Integração do Portal autenticado · 29/12
+
+A decisão do item 146 foi incorporada ao conjunto de apresentação. O relato autenticado usa um roteiro curto da família e mantém o link público narrativo. As 39 perguntas do profissional continuam exclusivas da entrevista. A prova conectada validou versão, fonte, data, referência e repetição. Abertura e incorporação dependem das alçadas de cada ação.

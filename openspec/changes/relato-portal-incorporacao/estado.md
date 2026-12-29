@@ -43,3 +43,13 @@ Também o D2B-2 na prova SQL (autora com vínculo revogado e relato incorporáve
 ## Pendente de confirmação do solicitante
 
 - Nenhuma. Sugestão registrada: mostrar à família um recibo curto além da data.
+
+## Item 146 — revisão e incorporação locais (28/12)
+
+- 2.1 implementada no despacho `ctx_c2e34644b90c`, diff `e365ba7283c491403c5ed4eaf7017bcda7991735...HEAD`. O painel e a incorporação usam o mesmo conteúdo derivado da definição do original. A cópia conserva fonte, data e `origem_portal`. A rota da equipe conserva as alçadas de CM titular vinculado e Administradora ativa. A RPC e seu acesso direto não foram alterados.
+- Focais sob semáforo na rodada das 11:15 BRT aprovaram os arquivos `supabase/functions/api/relato-portal-cm.test.ts` e `web/relatos-portal-cm.test.tsx`. A regressão do servidor confere perguntas e rótulos históricos, observação e referência da cópia. O focal da pré-anamnese por link também passou na mesma execução.
+- Próximo passo: 2.2, conforme a [matriz de autorização e o roteiro responsivo](../cadastro-relato-portal/design.md#roteiro-conectado-para-390-e-1440-px), e revisão independente. A execução real de banco e navegador depende de janela autorizada. Nenhuma operação remota nesta rodada.
+
+## Integração de 29/12
+
+Passaram a revisão independente e o roteiro conectado do Portal autenticado. O ensaio verificou titular e Administradora, recusa de acesso ao original pela rota exclusiva do titular e o legado narrativo. A incorporação preservou versão, fonte, data e referência, inclusive na repetição. Próxima etapa é conferir o conjunto publicado.

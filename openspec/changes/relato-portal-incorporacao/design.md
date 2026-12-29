@@ -35,3 +35,7 @@ Desenho aprovado pelo dono em 14/12/2026 (relatório `francescapp-2b-2c/desenho.
 | Lista revela atividade da família | Só para quem tem a alçada; sem texto; auditada |
 | Remontar a Anamnese após incorporar descarta edição local não salva | Mesmo efeito da recusa por versão superada que a gravação teria; registrado para revisão de UX |
 | Confiança no servidor que recifra | A mesma da pré-anamnese e da 2A |
+
+## Revisão do relato orientado (item 146)
+
+A revisão e a incorporação usam a mesma projeção do conteúdo do original cifrado. Perguntas respondidas e rótulos selecionados vêm da definição persistida, e a observação não vazia mantém espaços e quebras de linha. A entrada datada e sua referência continuam na seção existente. As opções não escolhidas continuam no catálogo do original. Relatos narrativos são lidos e copiados como antes. As RPCs continuam decidindo alçada, idempotência e gravação atômica da Anamnese com a marca.

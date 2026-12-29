@@ -27,3 +27,10 @@
 - [x] 3.2 Família com conta gerenciada (F1): a RPC aceita a sessão gerenciada com perfil família além da dedicada. Prova SQL `CADASTRO_RELATO_PORTAL_GERENCIADA_OK` (positivo, outro caso, AMR trocado, estado não ativo, retenção desligada, revogação, vínculo novo).
 - [x] 3.3 Interface desligada (C3): sondagem de disponibilidade antes de montar a 2A no Portal e no painel do CM. Vitest focal da sondagem (Edge e cliente).
 - [ ] 3.4 Confirmação (CI verde em `b5df7f80` e revisão final "SIM"; falta a CI no merge com o #366 e a conferência das marcas SQL sem PULADA): CI remota (`verificar-ativacao`, `verificar-banco` com o ensaio sobre produção) verde no SHA final; HTTP e Chromium conectados escritos, não executados (decisão do dono de 14/12: sem bancada local). A migration só vai a produção por decisão do dono; a entrada e a retenção nascem desligadas.
+
+## 4. Relato orientado (item 146)
+
+- [x] 4.1 Compor conferência, cartão e relato opcional com um grupo por vez. Fixar definição servidor-side e preservar o legado, cobrindo salvamento, versões, envio e recibo em focais.
+- [x] 4.1.1 Fechar os achados do parecer sobre a remoção persistida e a primeira confirmação após reconcessão, com focais de tela e HTTP sem I/O externo.
+- [x] 4.1.2 Validar a consulta atestada de salvar e enviar sem renovar a retenção, incluindo revisão independente e retirada.
+- [x] 4.2 Executar o roteiro conectado do Portal autenticado em 390 e 1440 px, com acesso, conflito e audiência. A prova do convite público é independente.

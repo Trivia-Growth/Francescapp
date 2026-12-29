@@ -19,7 +19,10 @@ import type {
   ListaRelatosPortal,
   RelatoParaIncorporar,
 } from '../packages/contracts/src/cadastro-relato-portal.js';
-import { secaoRelatoPortal } from '../packages/contracts/src/cadastro-relato-portal.js';
+import {
+  formatarOriginalRelatoPortal,
+  secaoRelatoPortal,
+} from '../packages/contracts/src/cadastro-relato-portal.js';
 import { FalhaApi } from './api.js';
 import {
   assinarBloqueioDosDialogos,
@@ -287,7 +290,9 @@ export function PainelRelatosPortal({
             </h3>
             {fase.tipo === 'relato' ? (
               <>
-                <p className="m-0 whitespace-pre-wrap wrap-anywhere">{recebido.relato.texto}</p>
+                <p className="m-0 whitespace-pre-wrap wrap-anywhere">
+                  {formatarOriginalRelatoPortal(recebido.relato)}
+                </p>
                 {recebido.incorporacao ? (
                   <p className="m-0 text-meta text-sistema-texto-secundario">
                     Este relato já está na Anamnese (versão {recebido.incorporacao.anamnese_versao}
@@ -296,9 +301,9 @@ export function PainelRelatosPortal({
                 ) : (
                   <>
                     <p className="m-0 text-meta text-sistema-texto-secundario">
-                      Incorporar copia este texto para a Anamnese, em “{secaoRelatoPortal}”, com a
+                      Incorporar copia este relato para a Anamnese, em “{secaoRelatoPortal}”, com a
                       origem e a data do envio. Você pode editar depois; o relato original continua
-                      guardado como a família escreveu.
+                      guardado como a família enviou.
                     </p>
                     <Botao
                       peso="principal"

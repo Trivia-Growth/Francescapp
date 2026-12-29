@@ -28,6 +28,10 @@ slot=${FFCM_PILHA_SLOT:-1}
 case "$slot" in [1-4]) ;; *) echo 'pilha-edge: FFCM_PILHA_SLOT vai de 1 a 4.' >&2; exit 64 ;; esac
 projeto=${FFCM_PILHA_PROJETO:-ffcmapp}
 case "$projeto" in *[!a-z0-9-]* | '') echo 'pilha-edge: FFCM_PILHA_PROJETO inválido.' >&2; exit 64 ;; esac
+[ "${#projeto}" -le 40 ] || {
+  echo 'pilha-edge: project_id deve ter até 40 caracteres para o Supabase CLI.' >&2
+  exit 64
+}
 case "$slot:$projeto" in
   1:ffcmapp) ;;
   1:* | *:ffcmapp) echo 'pilha-edge: o project_id ffcmapp é só do slot 1; os demais slots têm projeto próprio.' >&2; exit 64 ;;

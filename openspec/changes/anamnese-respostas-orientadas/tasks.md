@@ -11,4 +11,4 @@
 ## 2. Continuação
 
 - [ ] 2.1 Reconferir a correção do parecer independente nos eixos de padrões e spec, encaminhar os demais achados registrados no estado e executar provas conectadas de acesso e de experiência em celular e desktop após liberar bancada (FR-003, FR-004 e FR-005).
-- [ ] 2.2 Confirmar com o dono a proposta de adoção primeiro no Portal autenticado e o recorte futuro do link (FR-004). A implementação familiar depende dessa confirmação.
+- [x] 2.2 Confirmar com o dono a adoção primeiro no Portal autenticado (FR-004). Aprovação e3718 delimita a jornada e mantém o link narrativo.

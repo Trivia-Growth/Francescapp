@@ -1,6 +1,7 @@
 #!/bin/sh
-# Uso: scripts/local/pilha.sh rodar <lote> [--] <comando...>  pilha DESCARTÁVEL num slot livre:
+# Uso: scripts/local/pilha.sh rodar <lote> [--baixa-por-posse] [--] <comando...>  pilha descartável.
 #                                         sobe, roda o comando com o ambiente da pilha, para e limpa
+#      --baixa-por-posse: slot 2–4 fixo, projeto exclusivo e serviços no grupo do comando.
 #      scripts/local/pilha.sh subir <lote>      pilha persistente + esquema de produção + fixture
 #      scripts/local/pilha.sh resetar <lote>    volta a fixture ao estado inicial, < 1 s
 #      scripts/local/pilha.sh servir <funcao> [VAR=valor...]  Deno da Edge + servidor local de uma origem + stub de integrações
@@ -36,6 +37,7 @@ slug=$(basename "$raiz" | tr 'A-Z' 'a-z' | sed 's/[^a-z0-9]/-/g' | cut -c1-20)-$
 tmp_base=$HOME/.cache/ffcm-tmp/$slug
 modo=${1:?modo: rodar|subir|resetar|servir|provar|e2e|ambiente|estado|parar}
 shift
+baixa_por_posse=0
 
 trava_de() { if [ "$1" = 1 ]; then echo pilha; else echo "pilha-$1"; fi; }
 marcador_de() { printf 'FFCM_TRAVA_DETIDA_%s' "$(trava_de "$1" | tr 'a-z-' 'A-Z_')"; }
@@ -151,8 +153,11 @@ reservar() {
           flock -n 9 || { exec 9>&-; continue; }
         fi
         livre=0
-        estado_do_slot "$k" || livre=$?
-        if [ "$livre" = 2 ]; then limpar_abandonada "$k"; livre=1; fi
+        # A modalidade por posse recusa também um registro de outro trabalho já parado.
+        if [ "$baixa_por_posse" = 0 ] || [ ! -e "$(dono_de "$k")" ]; then
+          estado_do_slot "$k" || livre=$?
+        fi
+        if [ "$livre" = 2 ] && [ "$baixa_por_posse" = 0 ]; then limpar_abandonada "$k"; livre=1; fi
         if [ "$livre" = 1 ]; then
           if [ "$k" = "$proprio" ] && de_pe "$k"; then slot=$k; break 3; fi
         if [ "${FFCM_PILHA_FORCAR:-}" = 1 ] && [ "$k" = "$fixo" ] && de_pe "$k"; then
@@ -224,8 +229,15 @@ case "$modo" in
   rodar)
     lote=${1:?lote}
     shift
+    if [ "${1:-}" = --baixa-por-posse ]; then
+      case "${FFCM_PILHA_SLOT:-}:${FFCM_PILHA_FORCAR:-0}" in
+        [2-4]:0) baixa_por_posse=1 ;;
+        *) echo 'pilha: baixa por posse exige slot 2–4 fixo e sem assumir pilha.' >&2; exit 64 ;;
+      esac
+      shift
+    fi
     [ "${1:-}" != -- ] || shift
-    [ "$#" -gt 0 ] || { echo "pilha: rodar <lote> [--] <comando...>" >&2; exit 64; }
+    [ "$#" -gt 0 ] || { echo "pilha: rodar <lote> [--baixa-por-posse] [--] <comando...>" >&2; exit 64; }
     if [ -n "$(meu_slot)" ]; then
       echo "pilha: este worktree já tem pilha no slot $(meu_slot) (persistente ou outro rodar); use-a ou pare-a." >&2
       exit 64
@@ -236,7 +248,15 @@ case "$modo" in
     mkdir -p "$tmp_base"
     TMPDIR=$(mktemp -d "$tmp_base/rodar.XXXXXXXX")
     export TMPDIR
-    usar_slot "$slot" "$(projeto_novo "$slot")" "$TMPDIR/pilha"
+    projeto_rodada=$(projeto_novo "$slot")
+    if [ "$baixa_por_posse" = 1 ]; then
+      nonce=$(printf '%s' "${TMPDIR##*.}" | tr 'A-Z' 'a-z')
+      # O CLI encurta project_id acima de 40 caracteres. O ID tem até 37,
+      # conservando o checksum do worktree, o nonce completo e o slot.
+      prefixo=$(printf '%.12s' "${slug%-*}")
+      projeto_rodada="ffcmapp-$prefixo-${slug##*-}-$nonce-s$slot"
+    fi
+    usar_slot "$slot" "$projeto_rodada" "$TMPDIR/pilha"
     filho=
     limpar() {
       status=$?
@@ -244,10 +264,29 @@ case "$modo" in
       # O `rodar` está vivo: o grupo do comando (setsid) ainda é dele, Deno com nohup junto.
       # Sem `--`: o kill do dash recusa `kill -TERM -- -<pgid>` ("Illegal number") e o grupo ficava vivo.
       [ -z "$filho" ] || kill -TERM "-$filho" 2>/dev/null || :
-      "$edge" parar >/dev/null 2>&1 || :
-      # Subida que falhou no meio pode ter deixado contêineres sem config no diretório.
-      if de_pe "$slot"; then
-        "$local_dir/guarda-local.sh" supabase stop --project-id "$FFCM_PILHA_PROJETO" --no-backup >/dev/null 2>&1 || :
+      if [ "$baixa_por_posse" = 1 ]; then
+        # O ID é exclusivo do TMPDIR e o registro sob a trava atesta quem pode dar baixa.
+        dono=$(dono_de "$slot")
+        if [ "$(campo pid "$dono")" != "$$" ] ||
+          [ "$(campo worktree "$dono")" != "$raiz" ] ||
+          [ "$(campo projeto "$dono")" != "$projeto_rodada" ] ||
+          [ "$(campo dir "$dono")" != "$TMPDIR/pilha" ]; then
+          echo 'pilha: registro de posse divergente; projeto preservado.' >&2
+          exit 75
+        fi
+        if [ -f "$TMPDIR/pilha/supabase/config.toml" ]; then
+          if ! grep -Fxq "project_id = \"$projeto_rodada\"" "$TMPDIR/pilha/supabase/config.toml" ||
+            ! "$local_dir/guarda-local.sh" supabase stop --project-id "$projeto_rodada" --no-backup >/dev/null 2>&1; then
+            echo 'pilha: baixa do projeto falhou; registro preservado.' >&2
+            exit 75
+          fi
+        fi
+      else
+        "$edge" parar >/dev/null 2>&1 || :
+        # Subida que falhou no meio pode ter deixado contêineres sem config no diretório.
+        if de_pe "$slot"; then
+          "$local_dir/guarda-local.sh" supabase stop --project-id "$FFCM_PILHA_PROJETO" --no-backup >/dev/null 2>&1 || :
+        fi
       fi
       rm -f -- "$(dono_de "$slot")"
       rm -rf -- "$TMPDIR"
@@ -256,7 +295,7 @@ case "$modo" in
     trap limpar EXIT
     trap 'exit 130' INT
     trap 'exit 143' TERM
-    # Registrado antes de subir: se este processo morrer, o próximo vê o pid morto e limpa.
+    # Registra a posse antes de subir, inclusive se o processo morrer durante a montagem.
     registrar "$lote" "$$"
     inicio=$(date +%s)
     "$local_dir/guarda-local.sh" "$edge" subir "$lote" >"$TMPDIR/subida.log" 2>&1 || {

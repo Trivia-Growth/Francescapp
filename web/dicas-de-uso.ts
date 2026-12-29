@@ -42,6 +42,8 @@ export const dicasDeUso = {
     'Soma os turnos encerrados de um profissional no período para calcular o pagamento dele.',
   valorTurno:
     'Quanto cada profissional recebe por turno a partir de uma data. Mudou o valor? Registre um novo, o antigo fica no histórico.',
+  relatoEquipe:
+    'Responda só ao que quiser. A equipe recebe o relato quando você enviar para revisão.',
   avisosFamilia: 'Respostas e novidades da equipe aparecem aqui.',
   diarioFamilia:
     'Conte à equipe algo que você observou. Não é para emergências: nesses casos, ligue.',

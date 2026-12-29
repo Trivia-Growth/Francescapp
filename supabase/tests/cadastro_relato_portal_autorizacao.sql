@@ -98,6 +98,8 @@ declare
   titular uuid := (select id from tf_ator where rotulo='C');
   rascunho_m2 uuid := gen_random_uuid();
   anterior_m2 uuid;
+  snapshot_m2 jsonb;
+  consulta_m2 jsonb;
   conteudo_m2 jsonb := pg_temp.tf_env() || '{"ciphertext":"VEVTVEU"}';
   vinculo_m uuid;
   inicial_m2 jsonb := jsonb_build_object('id',rascunho_m2,'versao_esperada',0,
@@ -169,6 +171,37 @@ begin
   rascunho_m2 := gen_random_uuid();
   perform pg_temp.crp_afirmar(pg_temp.crp_pedir('M2',caso,'salvar',
     inicial_m2||jsonb_build_object('id',rascunho_m2))#>>'{revisao,id}'=rascunho_m2::text,'novo vínculo inicia rascunho novo');
+  update cadastro.cadastro_relato_portal_rascunho set usado_em=clock_timestamp()-interval '1 day'
+    where id=rascunho_m2;
+  select to_jsonb(r) into strict snapshot_m2 from cadastro.cadastro_relato_portal_rascunho r
+    where r.id=rascunho_m2;
+
+  perform pg_temp.tf_claims('M2');
+  set local role authenticated;
+  perform pg_temp.crp_afirmar(api.cadastro_relato_portal(jsonb_build_object('entrada',
+    jsonb_build_object('acao','consultar_confirmacao','paciente_id',caso,'request_id',gen_random_uuid())))
+    #>>'{erro,codigo}'='sem_permissao','consulta direta de confirmação sem atestado');
+  reset role;
+  perform pg_temp.crp_afirmar(pg_temp.crp_pedir('M2',outro,'consultar_confirmacao')#>>'{erro,codigo}'
+    ='sem_permissao','consulta de confirmação sem vínculo naquele caso');
+  consulta_m2 := pg_temp.crp_pedir('M2',caso,'consultar_confirmacao');
+  perform pg_temp.crp_afirmar(consulta_m2->>'estado'='rascunho'
+    and consulta_m2#>>'{revisao,id}'=rascunho_m2::text and consulta_m2#>>'{revisao,versao}'='1'
+    and consulta_m2->'conteudo'=conteudo_m2 and not (consulta_m2 ? 'recibo'),
+    'consulta atestada da confirmação devolve somente o estado autorizado');
+  perform pg_temp.crp_afirmar(
+    (select to_jsonb(r)=snapshot_m2 from cadastro.cadastro_relato_portal_rascunho r where r.id=rascunho_m2)
+    and not exists (select 1 from cadastro.cadastro_relato_portal_original where id=rascunho_m2)
+    and exists (select 1 from auditoria.evento where acao='cadastro_relato_portal.consultar_confirmacao'
+      and objeto_id=rascunho_m2 and resultado='permitido'),
+    'consulta de confirmação audita sem alterar rascunho, uso ou original');
+  perform pg_temp.crp_afirmar(pg_temp.crp_pedir('M2',caso,'consultar')=consulta_m2,
+    'consulta comum do protocolo anterior conserva a resposta');
+  perform pg_temp.crp_afirmar(
+    (select usado_em>(snapshot_m2->>'usado_em')::timestamptz
+      and (to_jsonb(r)-'usado_em')=(snapshot_m2-'usado_em')
+      from cadastro.cadastro_relato_portal_rascunho r where r.id=rascunho_m2),
+    'retomada autorizada pelo protocolo anterior renova apenas o uso');
   perform pg_temp.crp_afirmar(pg_temp.crp_pedir('M2',caso,'enviar',
     jsonb_build_object('id',rascunho_m2,'versao_esperada',1,'conteudo',conteudo_m2))->>'estado'='enviado',
     'outra conta envia só o próprio rascunho');

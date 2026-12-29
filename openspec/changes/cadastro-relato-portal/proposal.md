@@ -24,3 +24,7 @@ Nenhuma.
 ## Impact
 
 Change e recorte web próprios com fixtures [TESTE]. Persistência, registro das rotas, composição do Portal, revisão clínica compartilhada com 3B e ordem da migration dependem da integração única do LittleDev. Prova conectada em bancada exige janela.
+
+## Decisão do item 146
+
+Aprovação e3718. Depois da conferência em Dados do caso, a família pode fazer um relato opcional para revisão. O recorte local acrescenta duas perguntas de escolha e uma observação livre. Cada novo rascunho guarda a definição que recebeu. Permanecem o vínculo da família, o comprovante privado e a alçada de revisão já definidos.

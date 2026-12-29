@@ -1,13 +1,137 @@
 import { z } from 'zod';
-import { uuidSchema } from './comum.ts';
+import { base64UrlSchema, uuidSchema } from './comum.ts';
 
 export const limiteTextoCadastroPortal = 1000;
 const textoRascunho = z.string().max(limiteTextoCadastroPortal);
 export const textoRelatoPortalSchema = textoRascunho.refine((texto) => texto.trim().length > 0);
 
+// O Portal tem um roteiro próprio. A versão do roteiro é distinta da revisão do rascunho.
+const grupoRelatoPortalSchema = z
+  .object({
+    pergunta: z.string().min(1).max(200),
+    opcoes: z
+      .array(z.string().min(1).max(120))
+      .min(1)
+      .max(10)
+      .refine((itens) => new Set(itens).size === itens.length),
+  })
+  .strict();
+const definicaoRelatoPortalSchema = z
+  .object({
+    versao: z.number().int().positive(),
+    apoio: grupoRelatoPortalSchema,
+    momentos: grupoRelatoPortalSchema,
+    observacao: z
+      .object({
+        pergunta: z.string().min(1).max(200),
+        exemplo: z.string().min(1).max(200),
+      })
+      .strict(),
+  })
+  .strict();
+
+export const definicaoAtualRelatoPortal = definicaoRelatoPortalSchema.parse({
+  versao: 1,
+  apoio: {
+    pergunta: 'Quanto apoio a pessoa costuma precisar para começar uma atividade?',
+    opcoes: [
+      'começa sozinha',
+      'precisa de um lembrete',
+      'precisa que alguém comece junto',
+      'ainda não consegui observar',
+    ],
+  },
+  momentos: {
+    pergunta: 'Em que momentos a ajuda costuma ser útil?',
+    opcoes: ['ao organizar os passos', 'nas mudanças de rotina', 'em deslocamentos'],
+  },
+  observacao: {
+    pergunta: 'O que costuma ajudar?',
+    exemplo: 'Quando avisamos antes de sair, ela consegue se organizar melhor',
+  },
+});
+
+const indiceRelatoPortal = z.number().int().min(0).max(9);
+const escolhasRelatoPortalSchema = z
+  .object({
+    apoio: indiceRelatoPortal.nullable(),
+    momentos: z
+      .array(indiceRelatoPortal)
+      .max(10)
+      .refine((itens) => new Set(itens).size === itens.length),
+  })
+  .strict();
+export type EscolhasRelatoPortal = z.output<typeof escolhasRelatoPortalSchema>;
+export const orientacaoRelatoPortalSchema = z
+  .object({
+    definicao: definicaoRelatoPortalSchema,
+    escolhas: escolhasRelatoPortalSchema,
+  })
+  .strict()
+  .refine(
+    ({ definicao, escolhas }) =>
+      (escolhas.apoio === null || escolhas.apoio < definicao.apoio.opcoes.length) &&
+      escolhas.momentos.every((indice) => indice < definicao.momentos.opcoes.length),
+  );
+
+const conteudoOrientadoRelatoPortalSchema = z
+  .object({
+    texto: textoRascunho,
+    orientacao: orientacaoRelatoPortalSchema,
+  })
+  .strict();
+
+// O JSON dentro do envelope era uma string. O formato anterior continua válido.
+export const conteudoPersistidoRelatoPortalSchema = z.union([
+  textoRascunho,
+  conteudoOrientadoRelatoPortalSchema,
+]);
+
+export function lerConteudoRelatoPortal(serializado: string) {
+  const persistido = conteudoPersistidoRelatoPortalSchema.parse(JSON.parse(serializado));
+  return typeof persistido === 'string' ? { texto: persistido } : persistido;
+}
+
+export function relatoPortalTemConteudo({
+  texto,
+  orientacao,
+}: {
+  texto: string;
+  orientacao?: z.output<typeof orientacaoRelatoPortalSchema>;
+}) {
+  return (
+    textoRelatoPortalSchema.safeParse(texto).success ||
+    (orientacao !== undefined &&
+      (orientacao.escolhas.apoio !== null || orientacao.escolhas.momentos.length > 0))
+  );
+}
+
+/** A leitura e a cópia usam somente os rótulos guardados no original. */
+export function formatarOriginalRelatoPortal({ texto, orientacao }: OriginalRelatoPortal) {
+  if (!orientacao) return texto;
+  const { definicao, escolhas } = orientacao;
+  const respostas: string[] = [];
+  if (escolhas.apoio !== null)
+    respostas.push(`${definicao.apoio.pergunta}\n${definicao.apoio.opcoes[escolhas.apoio]}`);
+  if (escolhas.momentos.length)
+    respostas.push(
+      `${definicao.momentos.pergunta}\n${escolhas.momentos.map((indice) => definicao.momentos.opcoes[indice]).join('\n')}`,
+    );
+  if (texto.trim()) respostas.push(`${definicao.observacao.pergunta}\n${texto}`);
+  return respostas.join('\n\n');
+}
+
 export const versaoRascunhoCadastroPortalSchema = z.number().int().min(1).max(2_147_483_647);
 const revisaoRascunho = z
   .object({ id: uuidSchema, versao: versaoRascunhoCadastroPortalSchema })
+  .strict();
+
+const provaConferenciaSchema = base64UrlSchema.length(43);
+const conferenciaRelatoPortalSchema = z
+  .object({
+    comando_id: uuidSchema,
+    prova: provaConferenciaSchema,
+  })
   .strict();
 
 export const comandoCadastroRelatoPortalSchema = z.discriminatedUnion('acao', [
@@ -17,19 +141,33 @@ export const comandoCadastroRelatoPortalSchema = z.discriminatedUnion('acao', [
       revisao: revisaoRascunho.nullable(),
       texto: textoRascunho,
       comando_id: uuidSchema,
+      prova_conferencia: provaConferenciaSchema.optional(),
+      respostas: escolhasRelatoPortalSchema
+        .extend({ versao: z.number().int().positive() })
+        .optional(),
     })
-    .strict(),
+    .strict()
+    .refine(
+      ({ revisao, prova_conferencia }) => (revisao === null) === (prova_conferencia !== undefined),
+    ),
   z.object({ acao: z.literal('enviar'), revisao: revisaoRascunho }).strict(),
 ]);
 
 export const andamentoCadastroRelatoPortalSchema = z.discriminatedUnion('estado', [
-  z.object({ estado: z.literal('inicial'), paciente_id: uuidSchema }).strict(),
+  z
+    .object({
+      estado: z.literal('inicial'),
+      paciente_id: uuidSchema,
+      conferencia: conferenciaRelatoPortalSchema,
+    })
+    .strict(),
   z
     .object({
       estado: z.literal('rascunho'),
       paciente_id: uuidSchema,
       revisao: revisaoRascunho,
       texto: textoRascunho,
+      orientacao: orientacaoRelatoPortalSchema.optional(),
     })
     .strict(),
   z
@@ -86,14 +224,20 @@ export const referenciaRelatoPortalSchema = z
   .object({ origem: z.literal('portal'), id: uuidSchema, versao: z.literal(1) })
   .strict();
 
-export const originalRelatoPortalSchema = referenciaRelatoPortalSchema
+export const metadadosOriginalRelatoPortalSchema = referenciaRelatoPortalSchema
   .extend({
     paciente_id: uuidSchema,
     autor_id: uuidSchema,
     recebido_em: z.iso.datetime({ offset: true }),
-    texto: textoRelatoPortalSchema,
   })
   .strict();
+
+export const originalRelatoPortalSchema = metadadosOriginalRelatoPortalSchema
+  .extend({
+    texto: textoRascunho,
+    orientacao: orientacaoRelatoPortalSchema.optional(),
+  })
+  .refine(relatoPortalTemConteudo);
 
 /* 2B (jornada #59, decisão do dono de 14/12/2026): o CM titular, ou a Administradora, lista os
  * relatos enviados pelo Portal, lê um deles e o incorpora à Anamnese. O texto vai íntegro para a

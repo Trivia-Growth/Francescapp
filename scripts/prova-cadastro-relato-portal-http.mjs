@@ -9,6 +9,7 @@ import {
   caminhoDisponibilidadeRelatoPortal,
   caminhoOriginalRelatoPortal,
   disponibilidadeRelatoPortalSchema,
+  definicaoAtualRelatoPortal,
   originalRelatoPortalSchema,
 } from '../packages/contracts/src/cadastro-relato-portal.ts';
 import {
@@ -248,13 +249,21 @@ const cm = await conta('cm_titular', '0c');
 const profissional = await conta('profissional_vinculado', '0b');
 const rascunho = '[TESTE] Rascunho da primeira família.';
 const textoFinal = '[TESTE] Original.\r\n🙂  Espaços finais. ';
-const salvar = (texto, revisao = null) => ({
+const salvar = (texto, revisao, respostas) => ({
   acao: 'salvar',
   comando_id: crypto.randomUUID(),
   texto,
   revisao,
+  respostas,
 });
-const primeiro = salvar(rascunho);
+const confirmar = (texto, conferencia) => ({
+  acao: 'salvar',
+  comando_id: conferencia.comando_id,
+  prova_conferencia: conferencia.prova,
+  texto,
+  revisao: null,
+});
+const escolhasVazias = { versao: definicaoAtualRelatoPortal.versao, apoio: null, momentos: [] };
 const consultar = (sessao, caminho = familia()) => pedir(caminho, { sessao });
 const postar = (sessao, comando, opcoes = {}) =>
   pedir(familia(), {
@@ -264,6 +273,15 @@ const postar = (sessao, comando, opcoes = {}) =>
     ...opcoes,
   });
 const ler = (sessao, id, paciente) => pedir(original(id, paciente), { sessao });
+const snapshotRascunho = (id) =>
+  sql(`
+  select jsonb_build_object('id',r.id,'versao',r.versao,'conteudo',r.conteudo,
+    'usado_em',r.usado_em,'recebido_em',r.recebido_em)
+  from cadastro.cadastro_relato_portal_rascunho r
+  where r.id='${uuidSchema.parse(id)}' and r.recebido_em is null and not exists (
+    select 1 from cadastro.cadastro_relato_portal_original o where o.id=r.id
+  );
+`);
 
 for (const metodo of ['HEAD', 'PUT', 'OPTIONS']) {
   await negar(metodo, pedir(familia(), { metodo }), 404, 'nao_encontrado', {
@@ -279,12 +297,16 @@ await negar(
 for (const origemIndevida of [null, 'https://outra-origem.example.test']) {
   await negar(
     'Origin',
-    postar(primeiraFamilia, primeiro, {
-      ajustar: (h) => {
-        if (origemIndevida) h.set('Origin', origemIndevida);
-        else h.delete('Origin');
+    postar(
+      primeiraFamilia,
+      {},
+      {
+        ajustar: (h) => {
+          if (origemIndevida) h.set('Origin', origemIndevida);
+          else h.delete('Origin');
+        },
       },
-    }),
+    ),
     403,
     'sem_permissao',
   );
@@ -305,6 +327,7 @@ const estadoInicial = async (rotulo) => {
     fronteiraRpc,
   );
   assert.ok(estado.estado === 'inicial' && estado.paciente_id === caso, rotulo);
+  return estado.conferencia;
 };
 await estadoInicial('HTTP_SESSAO_VALIDA_ANTES');
 // O isolate HS256 usa getUser; a RPC compara a sessão do atestado com a claim assinada.
@@ -315,7 +338,7 @@ await negar(
   'sem_permissao',
   { fronteira: fronteiraRpc },
 );
-await estadoInicial('HTTP_SESSAO_VALIDA_DEPOIS');
+const primeiro = confirmar(rascunho, await estadoInicial('HTTP_SESSAO_VALIDA_DEPOIS'));
 await negar(
   'content-type',
   postar(primeiraFamilia, primeiro, { ajustar: (h) => h.set('Content-Type', 'text/plain') }),
@@ -376,14 +399,18 @@ await negar(
   409,
   'conflito_idempotencia',
 );
-assert.equal((await dados('segunda família isolada', consultar(segundaFamilia))).estado, 'inicial');
+const segundaConferencia = await dados('segunda família isolada', consultar(segundaFamilia));
+assert.equal(segundaConferencia.estado, 'inicial');
 await negar(
   'segunda família tenta enviar revisão alheia',
   postar(segundaFamilia, { acao: 'enviar', revisao: salvo.revisao }),
   409,
   'conflito_versao',
 );
-const comandoDaSegunda = salvar('[TESTE] Rascunho da segunda família.');
+const comandoDaSegunda = confirmar(
+  '[TESTE] Rascunho da segunda família.',
+  segundaConferencia.conferencia,
+);
 const salvoDaSegunda = await dados(
   'rascunho independente',
   postar(segundaFamilia, comandoDaSegunda),
@@ -401,22 +428,35 @@ assert.ok(
     retomado.revisao.id === salvo.revisao.id &&
     retomado.texto === rascunho,
 );
-const atual = await dados(
-  'revisão seguinte',
-  postar(novaSessao, salvar(textoFinal, salvo.revisao)),
-);
+const revisar = salvar(textoFinal, salvo.revisao, escolhasVazias);
+const atual = await dados('revisão seguinte', postar(novaSessao, revisar));
 assert.ok(atual.estado === 'rascunho' && atual.revisao.versao === 2);
+const antesDoConflito = snapshotRascunho(atual.revisao.id);
+assert.ok(antesDoConflito.length > 0, 'A revisão nova deve existir sem recibo ou original.');
+assert.deepEqual(await dados('replay legítimo da revisão', postar(novaSessao, revisar)), atual);
+assert.ok(
+  snapshotRascunho(atual.revisao.id) === antesDoConflito,
+  'O replay alterou a revisão salva.',
+);
 await negar(
   'revisão ultrapassada ao salvar',
-  postar(novaSessao, salvar(rascunho, salvo.revisao)),
+  postar(novaSessao, salvar(rascunho, salvo.revisao, escolhasVazias)),
   409,
   'conflito_versao',
+);
+assert.ok(
+  snapshotRascunho(atual.revisao.id) === antesDoConflito,
+  'A gravação em conflito alterou o rascunho.',
 );
 await negar(
   'revisão ultrapassada ao enviar',
   postar(novaSessao, { acao: 'enviar', revisao: salvo.revisao }),
   409,
   'conflito_versao',
+);
+assert.ok(
+  snapshotRascunho(atual.revisao.id) === antesDoConflito,
+  'O envio em conflito alterou o rascunho.',
 );
 
 const envio = { acao: 'enviar', revisao: atual.revisao };
@@ -469,8 +509,14 @@ await negar(
 );
 sql(`insert into cadastro.acesso_paciente(id,paciente_id,usuario_id,concedido_por_usuario_id,motivo_concessao_cifrado)
    values (gen_random_uuid(),'${caso}','${usuario('e2')}','${usuario('0a')}','${env}');`);
+await negar(
+  'novo vínculo não confirma a conferência anterior',
+  postar(segundaFamilia, comandoDaSegunda),
+  409,
+  'conflito_versao',
+);
 assert.equal(
-  (await dados('novo vínculo sem texto anterior', consultar(segundaFamilia))).estado,
+  (await dados('novo vínculo sem rascunho após replay', consultar(segundaFamilia))).estado,
   'inicial',
 );
 await negar(
@@ -479,6 +525,52 @@ await negar(
   409,
   'conflito_versao',
 );
+const conferenciaReconcedida = await dados(
+  'conferência do novo vínculo',
+  consultar(segundaFamilia),
+);
+assert.equal(conferenciaReconcedida.estado, 'inicial');
+const comandoReconcedido = confirmar(comandoDaSegunda.texto, conferenciaReconcedida.conferencia);
+const salvoReconcedido = await dados(
+  'salvar no vínculo novo',
+  postar(segundaFamilia, comandoReconcedido),
+);
+assert.ok(
+  salvoReconcedido.estado === 'rascunho' && salvoReconcedido.texto === comandoDaSegunda.texto,
+);
+assert.equal(salvoReconcedido.revisao.versao, 1);
+assert.notEqual(salvoReconcedido.revisao.id, salvoDaSegunda.revisao.id);
+const idReconcedido = uuidSchema.parse(salvoReconcedido.revisao.id);
+const antesDoReplay = snapshotRascunho(idReconcedido);
+assert.ok(antesDoReplay.length > 0, 'O rascunho reconcedido deve existir sem recibo ou original.');
+for (const [rotulo, comando] of [
+  ['replay da primeira confirmação', comandoDaSegunda],
+  [
+    'gravação com revisão do vínculo antigo',
+    salvar(comandoDaSegunda.texto, salvoDaSegunda.revisao, escolhasVazias),
+  ],
+  ['envio com revisão do vínculo antigo', { acao: 'enviar', revisao: salvoDaSegunda.revisao }],
+]) {
+  await negar(rotulo, postar(segundaFamilia, comando), 409, 'conflito_versao');
+  assert.ok(
+    snapshotRascunho(idReconcedido) === antesDoReplay,
+    `${rotulo} alterou o rascunho novo.`,
+  );
+}
+assert.deepEqual(
+  await dados('retomada legítima após a recusa', consultar(segundaFamilia)),
+  salvoReconcedido,
+);
+const retomadaReconcedida = JSON.parse(snapshotRascunho(idReconcedido));
+const snapshotOriginal = JSON.parse(antesDoReplay);
+const { usado_em: usadoEmAntes, ...camposAntes } = snapshotOriginal;
+const { usado_em: usadoEmDepois, ...camposDepois } = retomadaReconcedida;
+assert.ok(usadoEmDepois > usadoEmAntes, 'A retomada deve renovar o uso.');
+assert.ok(
+  JSON.stringify(camposAntes) === JSON.stringify(camposDepois),
+  'A retomada mudou o conteúdo salvo.',
+);
+
 revogar('e1');
 await negar('revogada não recupera o recibo', postar(novaSessao, envio), 401, 'nao_autenticado');
 assert.ok(
@@ -521,7 +613,7 @@ assert.equal(
   't',
 );
 assert.equal(
-  sql(`select count(*) = 2 and bool_and(case when autor_id='${usuario('e1')}'
+  sql(`select count(*) = 3 and bool_and(case when autor_id='${usuario('e1')}'
     then recebido_em is not null and conteudo is null
     else recebido_em is null and coalesce(conteudo->>'key_id'='fixture-v1' and conteudo ? 'ciphertext'
          and strpos(conteudo::text, '[TESTE]')=0,false) end)
@@ -540,8 +632,10 @@ console.log('[TESTE] HTTP_AUTORIZACAO_E_ORIGINAL_OK');
 // Retenção: o rascunho não enviado do vínculo revogado sai no expurgo; o enviado e o original ficam.
 assert.equal(sql('select operacao.expurgar_rascunhos_relato_portal();'), '1');
 assert.equal(
-  sql(`select count(*) = 1 and bool_and(autor_id='${usuario('e1')}' and recebido_em is not null)
-  from cadastro.cadastro_relato_portal_rascunho where paciente_id='${caso}';`),
+  sql(`select count(*) = 2 and bool_and(
+    (autor_id='${usuario('e1')}' and recebido_em is not null)
+    or (id='${idReconcedido}' and autor_id='${usuario('e2')}' and recebido_em is null)
+  ) from cadastro.cadastro_relato_portal_rascunho where paciente_id='${caso}';`),
   't',
 );
 assert.equal(

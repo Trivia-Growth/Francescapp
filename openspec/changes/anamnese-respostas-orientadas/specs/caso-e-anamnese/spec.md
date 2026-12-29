@@ -25,7 +25,7 @@ A orientação do relato familiar SHALL preservar autoria, fonte, audiência e r
 
 #### Scenario: Consultar relato orientado após o envio
 
-- **WHEN** o relato pelo Portal ou por link é enviado e um CM com a alçada correspondente o revê
+- **WHEN** o relato orientado pelo Portal ou o relato narrativo por link é enviado e um CM com a alçada correspondente o revê
 - **THEN** o original SHALL permanecer disponível na origem permitida e sua incorporação SHALL manter a referência de proveniência na versão que a recebeu
 
 #### Scenario: Comparar a resposta orientada com o contexto existente no painel
