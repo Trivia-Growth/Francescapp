@@ -37,7 +37,6 @@ devolver() {
   drenar || return 1
   rede conferir || return 1
   . "$dir/agenda-reentrega-recursos.sh"
-  conferir_pedidos_concluidos || return 1
   local temporario= projeto= diretorio= sockets registro marca_clone=
   if [ -e "$dono" ]; then
     registro=$(/usr/bin/sha256sum -- "$dono") || return 1
@@ -54,12 +53,19 @@ devolver() {
         test "$(/usr/bin/sed -n '2p' "$recibo/clone-registrado")" = "$projeto" || return 1
       marca_clone=1
     fi
+    if [ "$marca_clone" = 1 ] && [ -e "$recibo/projeto-sem-recursos" ]; then
+      conciliar_pedidos || return 1
+      rede conferir || return 1
+    else
+      conferir_pedidos_concluidos || return 1
+    fi
     if [ -e "$recibo/projeto-sem-recursos" ]; then
       remover_recursos || return 1
     fi
     conferir_recursos_devolvidos || return 1
   else
     test ! -e "$recibo/clone-registrado" || return 1
+    conferir_pedidos_concluidos || return 1
   fi
   for tentativa in {1..24}; do
     sockets=$(/usr/bin/ss -Hantu '( sport >= :55461 and sport <= :55480 )') || return 1

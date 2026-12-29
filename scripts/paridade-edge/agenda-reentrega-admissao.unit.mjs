@@ -7,8 +7,9 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { digest, inventariar } from './agenda-reentrega-arquivos.mjs';
-import { prenderImagem, rastrearPedido } from './agenda-reentrega-docker.mjs';
+import { prenderImagem } from './agenda-reentrega-docker.mjs';
 import { conferirImagens, prepararCache } from './agenda-reentrega-insumos.mjs';
+import { rastrearPedido } from './agenda-reentrega-pedidos.mjs';
 
 const arquivo = (nome) => fileURLToPath(new URL(nome, import.meta.url));
 function pasta(t) {
@@ -121,9 +122,9 @@ for (const fase of ['negociando', 'antes-do-atestado', 'apos-publicar', 'A', 'B'
     writeFileSync(
       pedido,
       `
-      import { rastrearPedido } from ${JSON.stringify(new URL('./agenda-reentrega-docker.mjs', import.meta.url).href)};
+      import { rastrearPedido } from ${JSON.stringify(new URL('./agenda-reentrega-pedidos.mjs', import.meta.url).href)};
       import { writeFileSync } from 'node:fs';
-      rastrearPedido(process.argv[2], 'start', () => {
+      rastrearPedido(process.argv[2], { tipo: 'container', operacao: 'start' }, () => {
         writeFileSync(process.argv[2] + '/processo', String(process.pid));
         Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20_000);
         return { status: 0 };
@@ -208,17 +209,14 @@ test('a baixa não aprova um pedido emitido ao daemon que ficou sem resposta', (
       recibo,
     ]).status;
   assert.equal(
-    rastrearPedido(
-      recibo,
-      'create',
-      () => ({ status: 0 }),
-      () => ({ id: 'id-ficticio' }),
-    ),
+    rastrearPedido(recibo, { tipo: 'container', operacao: 'create' }, () => ({ status: 0 }), {
+      confirmar: () => ({ criado: 'c'.repeat(64) }),
+    }),
     0,
   );
   assert.equal(conferir(), 0);
   assert.equal(
-    rastrearPedido(recibo, 'start', () => ({ status: null })),
+    rastrearPedido(recibo, { tipo: 'container', operacao: 'start' }, () => ({ status: null })),
     1,
   );
   assert.notEqual(conferir(), 0);

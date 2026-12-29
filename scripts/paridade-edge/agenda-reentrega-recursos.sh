@@ -9,6 +9,18 @@ conferir_pedidos_concluidos() {
   done
 }
 
+conciliar_pedidos() {
+  set -- "$recibo"/docker-*.pendente
+  [ -e "$1" ] || return 0
+  inventariar_projeto > "$recibo/recursos-conciliacao" || return 1
+  if ! "$FFCM_AGENDA_NODE" "$dir/agenda-reentrega-docker.mjs" --conciliar \
+    "$projeto" "$temporario/pilha" "$recibo/recursos-conciliacao"; then
+    conferir_pedidos_concluidos || :
+    return 1
+  fi
+  conferir_pedidos_concluidos
+}
+
 inventariar_projeto() {
   filtro="label=com.supabase.cli.project=$projeto"
   containers=$(docker container ls --all --no-trunc --quiet --filter "$filtro") || return 1
@@ -43,11 +55,11 @@ remover_recursos() {
   mv -T -- "$recibo/recursos-na-baixa.tmp" "$recibo/recursos-na-baixa" || return 1
   while IFS=' ' read -r tipo id; do
     case "$tipo" in
-      container) docker container rm --force "$id" ;;
-      network) docker network rm "$id" ;;
-      volume) docker volume rm "$id" ;;
+      container) set -- container rm --force "$id" ;;
+      network|volume) set -- "$tipo" rm "$id" ;;
       *) return 75 ;;
-    esac || return 1
+    esac
+    FFCM_PILHA_PROJETO="$projeto" FFCM_PILHA_DIR="$temporario/pilha" docker "$@" || return 1
   done < "$recibo/recursos-lote-baixa"
 }
 
@@ -59,13 +71,10 @@ conferir_recursos_devolvidos() {
   volumes_atuais=$(docker volume ls --quiet) || return 1
   for pedido in "$recibo"/docker-*.concluido; do
     [ -e "$pedido" ] || break
-    ids_criados=$("$FFCM_AGENDA_NODE" "$dir/agenda-reentrega-docker.mjs" --ids-criados) || return 1
-    for id in $ids_criados; do
-      if printf '%s\n' "$ids_atuais" | grep -Fxq -- "$id"; then return 1; fi
-    done
+    "$FFCM_AGENDA_NODE" "$dir/agenda-reentrega-docker.mjs" --recursos-criados > "$recibo/recursos-pedidos" || return 1
     break
   done
-  for registro in "$recibo/recursos-na-baixa" "$recibo/recursos-apos-subida"; do
+  for registro in "$recibo/recursos-na-baixa" "$recibo/recursos-apos-subida" "$recibo/recursos-pedidos"; do
     [ -f "$registro" ] || continue
     while IFS=' ' read -r tipo id; do
       case "$tipo" in
