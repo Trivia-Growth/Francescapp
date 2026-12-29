@@ -87,3 +87,7 @@ Na revisão, a troca de e-mail podia manter a senha inicial anterior. Corrigido 
 ### 17 · Prepara mensagens editáveis por destinatário com cópia manual ou assistida
 
 Sete modelos para dois públicos. Testes de edição por motivo, retorno de foco e cópia manual passaram. Sem integração externa. Montagem na Visão na etapa 15.
+
+### 18 · Gera sínteses internas FFCM com prévia e exportação explícita do caso
+
+Conferida a mudança de fonte antes e depois do registro, a troca de caso e o bloqueio da sessão. A etapa de exportação é opcional e exige confirmação separada de escopo. Dois PDFs A4 locais com registro simulado. Nenhuma entrega externa ou exportação gravada em produção no ensaio.

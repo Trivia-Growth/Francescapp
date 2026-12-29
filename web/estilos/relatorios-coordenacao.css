@@ -1,0 +1,139 @@
+.relatorios-escolha {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.relatorios-escolha button {
+  flex: 1 1 14rem;
+}
+
+.relatorios-escolha button[aria-pressed="true"] {
+  color: var(--color-sistema-acao);
+  border-color: currentColor;
+  background: var(--color-sistema-hoje);
+}
+
+.relatorio-interno {
+  margin-block: 16px;
+  padding: clamp(14px, 4vw, 32px);
+  overflow-wrap: anywhere;
+  background: var(--color-sistema-superficie);
+  color: var(--color-sistema-texto);
+  border: 1px solid var(--color-sistema-divisor);
+  border-top: 4px solid var(--color-francescato-oliva);
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.relatorio-interno header {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  break-inside: avoid;
+}
+
+.relatorio-interno img {
+  width: clamp(46px, 12vw, 84px);
+  height: auto;
+  flex: none;
+}
+
+.relatorio-interno header span {
+  color: var(--color-francescato-dourado);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.relatorio-interno h3 {
+  margin: 4px 0;
+  color: var(--color-sistema-acao);
+  font-family: var(--font-serifada);
+  font-size: clamp(1.25rem, 4vw, 1.75rem);
+  line-height: 1.15;
+}
+
+.relatorio-interno section,
+.relatorio-interno footer {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--color-sistema-divisor);
+}
+
+.relatorio-interno h4 {
+  margin: 0 0 6px;
+  break-after: avoid;
+  color: var(--color-sistema-acao);
+  font-weight: 600;
+}
+
+.relatorio-interno ul {
+  margin: 0;
+  padding-inline-start: 18px;
+}
+
+.relatorio-interno li {
+  padding-block: 3px;
+  break-inside: avoid;
+}
+
+.relatorio-interno footer,
+.relatorio-interno p,
+.relatorios-destino p {
+  margin-block: 6px 0;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--color-sistema-texto-secundario);
+}
+
+.relatorios-destino {
+  display: grid;
+  gap: 12px;
+}
+
+.relatorios-impressao {
+  display: none;
+}
+
+@media print {
+  /* O portal é filho direto de body e só existe após o registro e a revalidação.
+     A impressão pelo menu do navegador não inclui a prévia nem a ficha aberta. */
+  body[data-relatorio-interno] > :not(.relatorios-impressao) {
+    display: none !important;
+  }
+
+  body[data-relatorio-interno] {
+    height: auto !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: var(--color-sistema-superficie) !important;
+  }
+
+  body > .relatorios-impressao {
+    display: block !important;
+  }
+
+  .relatorios-impressao .relatorio-interno {
+    margin: 0;
+    padding: 8mm;
+    border: 0;
+    border-top: 2pt solid var(--color-sistema-acao);
+    font-size: 11pt;
+  }
+}
+
+.relatorios-exportar summary {
+  cursor: pointer;
+  padding: .75rem 0;
+  color: var(--color-sistema-acao);
+  font-weight: 600;
+}
+.relatorios-exportar label input[type="checkbox"] {
+  width: 1.15rem;
+  min-height: 1.15rem;
+  height: 1.15rem;
+  accent-color: var(--color-sistema-acao);
+}
