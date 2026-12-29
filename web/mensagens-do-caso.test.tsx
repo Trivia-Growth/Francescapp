@@ -60,3 +60,23 @@ it('na folha do celular seleciona a prévia para cópia manual quando o navegado
   expect(campo.selectionEnd).toBe(campo.value.length);
   expect(screen.getByRole('status').textContent).toContain('Texto selecionado');
 });
+
+it('só libera a cópia do resumo semanal da família depois de preencher os três combinados', async () => {
+  const pessoa = userEvent.setup();
+  const copiar = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
+  render(<MensagensDoCaso />);
+  await pessoa.click(screen.getByRole('button', { name: 'Mensagem para WhatsApp' }));
+  await pessoa.selectOptions(screen.getByRole('combobox', { name: 'Motivo' }), 'Resumo da semana');
+  const previa = screen.getByRole<HTMLTextAreaElement>('textbox');
+  const botao = screen.getByRole<HTMLButtonElement>('button', { name: 'Copiar mensagem' });
+  expect(previa.value).toContain('Portal da família');
+  expect(previa.value.match(/\[[^\]]*\]/gu)).toHaveLength(3);
+  expect(botao.disabled).toBe(true);
+  const texto = previa.value.replace(/\[[^\]]*\]/gu, 'Exemplo');
+  await pessoa.clear(previa);
+  await pessoa.click(previa);
+  await pessoa.paste(texto);
+  expect(copiar).not.toHaveBeenCalled();
+  await pessoa.click(botao);
+  expect(copiar).toHaveBeenCalledExactlyOnceWith(texto);
+});

@@ -199,3 +199,7 @@ Lote anterior e19d9b02 conferido em produção. A montagem pelo panorama, pela V
 ## Etapa 43 · 29/12
 
 Contas e permissões centraliza cadastros, equipe, delegação de acesso financeiro e aprovação de crise. Os quatro atalhos foram abertos com conta de teste. A recusa 403 ao gerir concessões financeiras agora informa a exigência institucional. Preservados os controles e as rotas anteriores. Na retomada interna o vínculo e leituras independentes podem correr em paralelo após a sessão, mantendo a tela indisponível até as duas confirmações. Aviso transitório apenas para tecnologias assistivas, com erros visíveis. Provas de navegação, revalidação e recusa passaram.
+
+## Etapa 44 · 29/12
+
+O modelo Família → Resumo da semana identifica a atividade, o avanço, o próximo passo e orienta consultar o Portal. A cópia exige substituir as marcações. O modelo não consulta prontuários e não envia mensagens. Testada a prévia nas duas larguras e o bloqueio de cópia em teste local. Guia atualizado com a montagem, a atribuição, a distinção entre prévia e Portal e as quatro áreas de permissões. Lote pronto para conferência de produção com o PR em rascunho.

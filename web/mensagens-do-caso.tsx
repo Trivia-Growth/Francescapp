@@ -13,6 +13,8 @@ const modelos = {
       'Olá! É a equipe da FFCM. Quando puder, avise qual é o melhor horário para ligarmos para você.',
     'Preparar reunião':
       'Olá! Vamos preparar nossa próxima reunião com a FFCM. Há algum assunto que vocês gostariam de incluir na conversa?',
+    'Resumo da semana':
+      'Olá, família! Aqui vai o resumo da semana com a FFCM.\n\nO que fizemos: [atividade combinada]\nO que avançou: [avanço observado]\nPróximo passo: [próximo combinado]\n\nVocês podem acompanhar os detalhes na plataforma, pelo Portal da família. Se tiverem alguma dúvida, estamos à disposição!',
     'Avisar sobre o Portal':
       'Olá! A equipe da FFCM compartilhou uma atualização no Portal da família. Quando puder, entre com sua conta e confira a novidade.',
   },
@@ -58,9 +60,10 @@ function ComporMensagem({ aoFechar }: { aoFechar: () => void }) {
   const chave = `${publico}:${motivo}`;
   const texto = rascunhos[chave] ?? opcoes[motivo] ?? '';
 
+  const incompleto = motivo === 'Resumo da semana' && /\[[^\]]*\]/u.test(texto);
   async function copiar() {
     const origem = campo.current;
-    if (copiando || !origem || !texto.trim()) return;
+    if (copiando || incompleto || !origem || !texto.trim()) return;
     definirCopiando(true);
     definirAviso('');
     try {
@@ -89,7 +92,7 @@ function ComporMensagem({ aoFechar }: { aoFechar: () => void }) {
         {
           rotulo: 'Copiar mensagem',
           peso: 'principal',
-          desligada: !texto.trim(),
+          desligada: incompleto || !texto.trim() || copiando,
           fecha: false,
           aoAtivar: () => {
             void copiar();
@@ -131,13 +134,19 @@ function ComporMensagem({ aoFechar }: { aoFechar: () => void }) {
             ))}
           </SelecaoSimples>
         </div>
+        {incompleto ? (
+          <p className="m-0 rounded-cartao bg-sistema-hoje p-sistema-3 text-meta">
+            Substitua os trechos entre colchetes pelo que a família pode receber. Confira se os
+            detalhes já estão no Portal antes de copiar.
+          </p>
+        ) : null}
         <AreaTexto
           key={chave}
           id={`${id}-texto`}
           ref={campo}
           rotulo="Prévia da mensagem"
           dica="Evite nomes e informações de saúde. Ao fechar, você descarta todas as edições."
-          linhas={5}
+          linhas={motivo === 'Resumo da semana' ? 10 : 5}
           classeEnvelope="mb-0! min-w-0"
           autoComplete="off"
           spellCheck={false}

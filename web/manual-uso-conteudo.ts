@@ -51,7 +51,7 @@ export const ROTEIROS_INICIAIS = [
     titulo: 'Administração',
     objetivo: 'Dar acesso a uma pessoa',
     passos: [
-      'Em Pessoas e acessos, procure o e-mail da pessoa e confira se a conta já existe.',
+      'Em Administração › Pessoas e acessos › Contas e permissões, procure o e-mail da pessoa e confira se a conta já existe.',
       'Revise a função e os casos autorizados antes de confirmar qualquer concessão.',
     ],
     acao: 'Ver roteiro de acessos',
@@ -93,11 +93,11 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         passos: [
           'Para a equipe, use Entrar com Google da organização quando sua conta institucional tiver sido autorizada. Se a equipe orientou o acesso interno, abra essa opção e use seu e-mail e senha.',
           'Se recebeu um link de convite da equipe, abra-o dentro da validade. Para confirmar o convite, crie sua senha ou entre com a conta Família que já usa para o e-mail convidado.',
-          'Se a equipe criou sua conta Família em Acessos, use o e-mail e a senha inicial. Na primeira entrada, abra Confirmar o e-mail da conta interna, escolha Enviar código de confirmação e use Verificar código após receber o código. Depois, entre com e-mail e senha.',
+          'Se a equipe criou sua conta Família em Pessoas e contas, use o e-mail e a senha inicial. Na primeira entrada, abra Confirmar o e-mail da conta interna, escolha Enviar código de confirmação e use Verificar código após receber o código. Depois, entre com e-mail e senha.',
           'Se esqueceu a senha do acesso por e-mail, use a recuperação na tela de entrada e siga o link recebido. No acesso com Google, recupere a conta pelo Google.',
         ],
         configurar: [
-          'A Administração concede o perfil conforme a função. Para vincular manualmente uma conta Família criada em Acessos, aguarde a confirmação do e-mail por código. O convite familiar por e-mail está desativado.',
+          'A Administração concede o perfil conforme a função. Para vincular manualmente uma conta Família criada em Pessoas e contas, aguarde a confirmação do e-mail por código. O convite familiar por e-mail está desativado.',
         ],
         conferir: [
           'Confira a identificação da conta e abra um destino compatível com sua função. Em aparelho compartilhado, use Sair ao terminar.',
@@ -421,7 +421,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
           'Para consultar um plano individualizado, abra Relatórios e escolha PTI · Terapêutico ou PFI · Funcional, quando disponível. Confira a classificação, o responsável, a intervenção, a frequência e a aprovação de cada versão. A prévia interna indica quantos objetivos ainda estão sem classificação.',
           'Para uma reunião, abra Relatórios e escolha Reunião e pendências ou Evolução dos objetivos. Em Evolução dos objetivos, compare as revisões com data passada, de hoje e futuras. Confira o histórico no Plano antes de concluir que uma revisão está pendente. A prévia identifica as fontes e pode ser fechada sem gravar. Para imprimir a síntese é preciso autorizar a exportação do caso completo, com destinatário e propósito. O histórico é preservado mesmo se a impressão for cancelada.',
           'Em História do cuidado, confira o que motivou o acompanhamento, os objetivos e os pontos de atenção disponíveis para o seu acesso. Use Ver em Anamnese, quando aparecer, para consultar o registro completo.',
-          'Para combinar um horário, abra Mensagem para WhatsApp, se disponível. Escolha Família ou Profissional e o motivo. Revise a prévia sem incluir nomes ou informações de saúde. Use Copiar mensagem e confira a conversa antes de colar. Ao fechar, as edições são descartadas.',
+          'Para combinar um horário, abra Mensagem para WhatsApp, se disponível. Escolha Família ou Profissional e o motivo. Revise a prévia sem incluir nomes ou informações de saúde. Use Copiar mensagem e confira a conversa antes de colar. Para o Resumo da semana, substitua os três trechos entre colchetes pela atividade, pelo avanço e pelo próximo passo. Ao fechar, as edições são descartadas.',
           'Quando disponível, a ação Continuar cadastro é exclusiva do CM titular e retoma o próximo passo obrigatório pendente. Para conferir acontecimentos recentes, use Diário ou Linha do tempo.',
         ],
         configurar: [
@@ -744,7 +744,9 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         caminho: 'Casos › caso › Plano de cuidado.',
         passos: [
           'Confira a etapa do caso e quem responde pelos objetivos. Se houver mais de uma área, filtre as revisões e escolha uma data para ir ao objetivo. Consulte a Anamnese se faltar contexto.',
-          'Vá à montagem do plano e use Continuar quando solicitado. Escolha Adicionar objetivo. Informe a Área. Quando aparecer “A qual plano pertence?”, escolha PTI ou PFI sem alterar a Área. Na ausência dessa lista, os atalhos preenchem a própria Área. Para classificar uma meta existente, escolha Sem classificação e use Revisar objetivo. Descreva o ponto de partida, a mudança esperada, quem acompanha e como medir. Diferencie a data de revisão do prazo da meta.',
+          'Escolha Montar o primeiro objetivo ou Montar ou ajustar o plano. Se houver um envio anterior pendente, confira o resultado antes de continuar. Informe a Área. Quando aparecer “A qual plano pertence?”, escolha PTI ou PFI sem alterar a Área. Na ausência dessa lista, os atalhos preenchem a própria Área. Para classificar uma meta existente, escolha Sem classificação e use Revisar objetivo. Descreva o ponto de partida, a mudança esperada, quem acompanha e como medir. Diferencie a data de revisão do prazo da meta.',
+          'Em Criar tarefa deste objetivo, transforme a meta em uma ação concreta. Confira a descrição, o prazo e quem vai executá-la. A tarefa guarda o texto da meta naquele momento. Revisões futuras não alteram a tarefa.',
+          'Abra Relatório para a família para conferir as metas compartilhadas. Simular com metas internas é uma prévia da equipe. Para liberar uma versão aprovada, use Compartilhar com a família no objetivo autorizado. No Portal, abra Plano de cuidado e Relatório do plano.',
           'Use Revisar objetivo para mudar uma meta. Use Registrar revisão para avaliar o progresso dos objetivos e registrar observações. A confirmação da revisão atualiza o próximo prazo. Confira o histórico de avaliações.',
         ],
         configurar: [
@@ -767,12 +769,12 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         titulo: 'Atribuir e acompanhar tarefas',
         perfis: ['administracao', 'cm', 'profissional'],
         resumo:
-          'A equipe vinculada ao caso cria e edita tarefas. Atribuir uma conta responsável é uma ação separada, disponível ao CM que gere o caso e à Administradora autorizada.',
+          'A equipe vinculada ao caso cria e edita tarefas. O CM que gere o caso e a Administradora autorizada podem atribuir uma conta responsável.',
         quando: 'Para repartir trabalho e acompanhar ações que precisam de execução e confirmação.',
         caminho: 'Casos › caso › Tarefas. Confira também tarefas apresentadas em Seu dia.',
         passos: [
           'Abra a lista e confira se já existe uma tarefa para a mesma ação.',
-          'Na equipe vinculada, abra Nova tarefa, preencha descrição, prazo e prioridade e use Criar tarefa. Para atualizar o conteúdo ou o estado, use Editar tarefa e depois Salvar tarefa.',
+          'Na equipe vinculada, abra Nova tarefa, preencha descrição, prazo, prioridade e anotações. Se disponível, selecione a conta responsável e use Criar tarefa. Se a atribuição falhar, abra a tarefa criada para tentar atribuir novamente. Para atualizar o conteúdo ou o estado, use Editar tarefa e depois Salvar tarefa.',
           'Para atribuir, a Administradora autorizada ou o CM que gere o caso seleciona Responsável (conta da equipe) numa tarefa já criada e usa Atribuir responsável. Se já houver alguém escolhido, use Trocar responsável.',
           'Ao executar, atualize o estado e registre a informação necessária para que a coordenação confira o resultado.',
         ],
@@ -861,7 +863,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
           'Encaminhe a aprovação no fluxo indicado e confira a versão que ficou vigente.',
         ],
         configurar: [
-          'Administração › Modelos de cuidado › Quem aprova plano de crise. A disponibilidade também depende da habilitação no caso.',
+          'Administração › Pessoas e acessos › Contas e permissões › Plano de crise. A disponibilidade também depende da habilitação no caso.',
         ],
         conferir: ['A versão vigente e seu estado de aprovação aparecem na ficha autorizada.'],
         duvidas: [
@@ -1071,13 +1073,14 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         resumo:
           'Concede funções e casos aprovados a uma pessoa identificada e permite revisar ou revogar sua autorização.',
         quando: 'Na entrada, troca de papel, reorganização de equipe ou desligamento.',
-        caminho: 'Administração › Pessoas e acessos › Dar acesso a alguém, Equipe ou Acessos.',
+        caminho:
+          'Administração › Pessoas e acessos › Contas e permissões. Para incluir uma pessoa, escolha Dar acesso a alguém no índice.',
         passos: [
           'Identifique o e-mail exato da pessoa e confira se já existe uma conta ou concessão.',
-          'Em Dar acesso a alguém, selecione função, casos e escopos necessários nos passos oferecidos. Confira o resumo antes de confirmar. Para a conta Família criada em Acessos, aguarde a confirmação do e-mail por código antes de fazer o vínculo ao caso.',
-          'Abra Equipe ou Acessos para revisar a concessão. Na troca de função ou desligamento, retire a concessão correspondente e confira quais outras continuam válidas.',
+          'Em Dar acesso a alguém, selecione função, casos e escopos necessários nos passos oferecidos. Confira o resumo antes de confirmar. Para a conta Família criada em Pessoas e contas, aguarde a confirmação do e-mail por código antes de fazer o vínculo ao caso.',
+          'Em Pessoas e contas, revise o cadastro e os vínculos. Na troca de função ou desligamento, retire a concessão correspondente e confira quais outras continuam válidas.',
           'Peça para a pessoa entrar com a própria conta e verificar a tarefa esperada.',
-          'Em Equipe, use Gerenciar foto na conta interna desejada. Escolha uma imagem e salve, ou use Remover foto. A ação só muda a foto da conta selecionada.',
+          'Na mesma central, em Equipe, use Gerenciar foto na conta interna desejada. Escolha uma imagem e salve, ou use Remover foto. A ação só muda a foto da conta selecionada.',
         ],
         configurar: [
           'Trate acesso global, agenda, Financeiro e vínculo com caso conforme as telas apropriadas. Evite ampliar o perfil só para fazer aparecer uma aba.',
@@ -1105,7 +1108,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         passos: [
           'Confira o nome do caso e compare a equipe vinculada com as pessoas que executam o cuidado.',
           'Identifique o Case Manager de referência e os profissionais responsáveis. Use os comandos oferecidos para os ajustes que seu perfil permite.',
-          'Se o vínculo depende de concessão administrativa, solicite ou execute o ajuste em Administração › Dar acesso a alguém ou Acessos.',
+          'Se o vínculo depende de concessão administrativa, solicite ou execute o ajuste em Administração › Pessoas e acessos › Dar acesso a alguém ou Contas e permissões.',
         ],
         configurar: [
           'Quem acompanha o caso, papel declarado e concessão podem ser campos ou ações separados. Faça cada ajuste no lugar correspondente.',
@@ -1131,7 +1134,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
         quando:
           'Quando alguém da família precisa acompanhar o cuidado no app, ou quando o acesso precisa ser atualizado.',
         caminho:
-          'Casos › abra o caso › Pessoas e ajustes › Acesso da família. No celular, abra Mais. A administração de contas também está em Pessoas e acessos.',
+          'Casos › abra o caso › Pessoas e ajustes › Acesso da família. No celular, abra Mais. Para administrar contas, abra Administração › Pessoas e acessos › Contas e permissões.',
         passos: [
           'Se a opção estiver disponível em Acesso da família, a Administradora confere o caso, informa o e-mail da pessoa da família, marca a autorização e escolhe Autorizar e criar link de convite.',
           'Confira a validade e use Copiar link antes de fechar a janela. Envie o link pessoal pelo canal combinado somente à pessoa convidada. Quem tiver o link poderá usá-lo.',
@@ -1165,7 +1168,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
           'Padroniza opções e estruturas para o plano, a ficha de plantão e as funções relacionadas ao cuidado.',
         quando: 'Ao ajustar o padrão de coleta ou adicionar uma opção aprovada para a equipe.',
         caminho:
-          'Administração › Modelos de cuidado › Modelo do plano de cuidado, Modelo da ficha de plantão, Papéis declarados, Estado emocional observado ou Quem aprova plano de crise.',
+          'Administração › Modelos de cuidado › Modelo do plano de cuidado, Modelo da ficha de plantão, Papéis declarados ou Estado emocional observado. Para definir quem aprova o plano de crise, abra Administração › Pessoas e acessos › Contas e permissões › Plano de crise.',
         passos: [
           'Abra o modelo adequado e leia o estado vigente e o alcance da alteração.',
           'Edite os itens aprovados com a coordenação. Antes de salvar ou publicar, confira quais campos são obrigatórios e as consequências para a equipe.',
@@ -1211,7 +1214,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
           {
             pergunta: 'Um ajuste da configuração dá acesso a alguém?',
             resposta:
-              'A configuração define comportamento geral. Use Pessoas e acessos para concessões individuais.',
+              'A configuração define comportamento geral. Use Pessoas e acessos › Contas e permissões para concessões individuais.',
           },
         ],
         relacionados: ['modelos', 'anamnese', 'seu-dia', 'integracoes', 'ajuda'],
@@ -1290,7 +1293,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
           'A área financeira reúne cobranças, extrato, valores, despesas, apuração e notas. A concessão determina quem consegue abri-la.',
         quando: 'Para começar a operação financeira ou resolver ausência de acesso.',
         caminho:
-          'Administração › Operação financeira › Financeiro. No perfil Financeiro, use a própria navegação financeira. Para concessões, Administração › Pessoas e acessos › Quem vê o financeiro.',
+          'Administração › Operação financeira › Financeiro. No perfil Financeiro, use a própria navegação financeira. Para concessões, Administração › Pessoas e acessos › Contas e permissões › Financeiro (Delegar acesso financeiro).',
         passos: [
           'Abra a área pelo caminho do seu perfil e confira a conta identificada.',
           'Se a função não aparecer, peça à Administração para conferir a concessão e a disponibilidade para o seu e-mail.',
@@ -1306,7 +1309,7 @@ export const CAPITULOS_MANUAL: readonly CapituloManual[] = [
           {
             pergunta: 'Sou Administração. Onde procuro na lateral?',
             resposta:
-              'Abra Administração e procure Operação financeira no índice. Quem vê o financeiro fica no grupo Pessoas e acessos.',
+              'Abra Administração e procure Operação financeira no índice. Para delegar, abra Pessoas e acessos › Contas e permissões › Financeiro.',
           },
         ],
         relacionados: ['financeiro', 'acessos', 'perfis'],
