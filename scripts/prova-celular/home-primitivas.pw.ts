@@ -201,11 +201,12 @@ test('saudação compacta deixa o atalho Casos na primeira dobra de Seu dia', as
   await preparar(page, 'profissional');
   await page.goto(`${origem}/#home`);
   const home = page.locator('#home-view');
-  const titulo = home.getByRole('heading', { name: 'Que bom ver você!' });
+  const saudacao = home.locator('.francescato-hero');
+  const titulo = saudacao.getByRole('heading', { name: 'Que bom ver você!' });
   await expect(titulo).toBeInViewport({ ratio: 1 });
   await expect(home.getByRole('link', { name: /^Abrir casos/ })).toBeInViewport({ ratio: 1 });
-  const saudacao = await home.locator('header').filter({ has: titulo }).boundingBox();
-  expect(saudacao?.height).toBeLessThanOrEqual(152);
+  const medidas = await saudacao.boundingBox();
+  expect(medidas?.height).toBeLessThanOrEqual(152);
 });
 
 for (const largura of [390, 1440]) {
