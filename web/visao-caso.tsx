@@ -922,15 +922,6 @@ export function TelaVisaoCaso({
                 <div ref={definirAlvoRegistro} className="visao-caso-recente" />
               ) : null}
               <div className="visao-caso-atalhos">
-                {aoAbrirDestino && acoesEquipe?.includes('registrar-evolucao') ? (
-                  <Botao
-                    peso="principal"
-                    className="visao-caso-evolucao"
-                    aoAtivar={() => aoAbrirDestino('registrar-evolucao')}
-                  >
-                    Registrar evolução
-                  </Botao>
-                ) : null}
                 {objetivos && secoesAtivas.includes('plano') ? (
                   <a
                     className={classesBotao({ peso: 'secundario' })}

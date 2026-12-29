@@ -51,4 +51,4 @@
 - [x] 49. Ligar tarefa ao objetivo do mesmo caso, acompanhar execução, notas e responsáveis.
 - [x] 50. Facilitar o uso da Anamnese no plano e o preenchimento em sequência.
 - [x] 51. Integrar consulta de pessoas, vínculos e papéis, clarificar duplicidade e o histórico do Diário.
-- [ ] 52. Conferir o conjunto em telas largas e estreitas, validar acesso e publicar em lote.
+- [x] 52. Conferir o conjunto em telas largas e estreitas, validar acesso e publicar em lote.

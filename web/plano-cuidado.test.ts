@@ -987,7 +987,7 @@ it('separa planos pela escolha explícita ou atalho anterior e preserva a área 
   botao('PTI · Terapêutico (1)').click();
   await vi.waitFor(() => expect(descricoes()).toEqual(['Melhorar conforto']));
   botao('Aprovar esta versão').click();
-  await vi.waitFor(() => expect(raiz.textContent).toContain('Versão 1 aprovada por'));
+  await vi.waitFor(() => expect(raiz.textContent).toContain('Versão 1 aprovada em'));
   botao('PFI · Funcional (1)').click();
   await vi.waitFor(() => expect(descricoes()).toEqual(['Ampliar percurso']));
   botao('PTI · Terapêutico (1)').click();
@@ -1069,7 +1069,7 @@ it('não usa a ordem do catálogo nem a área para decidir um plano ambíguo', (
   expect(planoIndividual(meta, [classificacao])).toBe('PTI');
 });
 
-it.each(['resumo', 'modelo', 'pendência'])(
+it.each(['resumo', 'modelo', 'pendência', 'retomada'])(
   'montagem por %s respeita a conferência e o rascunho',
   async (origem) => {
     const raiz = document.createElement('div');
@@ -1092,12 +1092,12 @@ it.each(['resumo', 'modelo', 'pendência'])(
       },
     ];
     const revisarObjetivo = vi.fn().mockResolvedValue(undefined);
-    if (origem === 'pendência')
+    if (origem === 'pendência' || origem === 'retomada')
       ciclo.consultar.mockResolvedValueOnce({
         epoca: 1,
         reserva: null,
         resultado_pendente: {
-          paciente_id: 'outro',
+          paciente_id: origem === 'retomada' ? 'paciente' : 'outro',
           reserva_id: 'reserva',
           resultado: 'confirmada',
           objetivo_id: 'outro-objetivo',
@@ -1162,6 +1162,19 @@ it.each(['resumo', 'modelo', 'pendência'])(
         botao('Editar objetivo')?.click();
       } else {
         botao('Montar ou ajustar o plano')?.click();
+      }
+      if (origem === 'retomada') {
+        await vi.waitFor(() =>
+          expect(raiz.textContent).toContain('O objetivo enviado antes foi salvo'),
+        );
+        expect(ciclo.reconhecer).not.toHaveBeenCalled();
+        botao('Continuar')?.click();
+        await vi.waitFor(() =>
+          expect(raiz.querySelector('.editor-objetivo h3')?.textContent).toBe('Novo objetivo'),
+        );
+        expect(ciclo.reconhecer).toHaveBeenCalledOnce();
+        expect(ciclo.criar).not.toHaveBeenCalled();
+        return;
       }
       if (origem === 'pendência') {
         await vi.waitFor(() => expect(raiz.textContent).toContain('é de outro caso'));

@@ -1313,6 +1313,16 @@ function ItemObjetivo({
   );
   const versaoAprovada = aprovado || aprovacoesAtuais.length > 0;
 
+  function legendaAprovacao(dados: { aprovador_usuario_id: string; aprovado_em: string }) {
+    const nome = nomeDoUsuario(dados.aprovador_usuario_id);
+    const autor = nome ? ` por ${rotuloExibicao(nome)}` : '';
+    const data = new Date(dados.aprovado_em).toLocaleString('pt-BR', {
+      dateStyle: 'short',
+      timeStyle: 'short',
+    });
+    return `Versão ${registro.versao} aprovada${autor} em ${data}.`;
+  }
+
   function aprovar() {
     flushSync(() => {
       definirAprovando(true);
@@ -1325,12 +1335,7 @@ function ItemObjetivo({
       (carimbo) => {
         flushSync(() => {
           definirAprovado(true);
-          definirResultadoAprovacao(
-            `Versão ${registro.versao} aprovada por ${
-              nomeDoUsuario(carimbo.aprovador_usuario_id) ??
-              'Aprovador sem identificação disponível'
-            } em ${new Date(carimbo.aprovado_em).toLocaleString('pt-BR')}.`,
-          );
+          definirResultadoAprovacao(legendaAprovacao(carimbo));
         });
       },
       (erro: unknown) => {
@@ -1388,10 +1393,7 @@ function ItemObjetivo({
       <DadosObjetivo registro={registro} catalogo={catalogo} />
       {aprovacoesAtuais.map((aprovacao) => (
         <p key={`${aprovacao.registro_id}:${aprovacao.aprovador_usuario_id}`} className="m-0">
-          {`Versão ${registro.versao} aprovada por ${rotuloExibicao(
-            nomeDoUsuario(aprovacao.aprovador_usuario_id) ??
-              'Aprovador sem identificação disponível',
-          )} em ${new Date(aprovacao.aprovado_em).toLocaleString('pt-BR')}.`}
+          {legendaAprovacao(aprovacao)}
         </p>
       ))}
       {servico.aprovarObjetivo && registro.registro_id && !aprovacoesAtuais.length ? (
@@ -1482,6 +1484,8 @@ function BarreiraPlano({
     'Quer adicionar um objetivo? Selecione Continuar para verificar se há algum envio pendente e liberar a criação.',
   );
   const reconhecidoRef = useRef(false);
+  // Retomar a intenção explícita sem recriar uma sugestão de modelo já processada.
+  const criacaoPedida = useRef<'novo' | undefined>(undefined);
   const painel = useRef<HTMLDivElement>(null);
 
   const concluirSemPendencia = useCallback(
@@ -1546,7 +1550,10 @@ function BarreiraPlano({
     iniciar,
     () => (alvo) => {
       const podeIniciar = fase === 'inicial' && !ocupado && !formAberto;
-      if (podeIniciar) conferirPrimeiraVez(alvo);
+      if (podeIniciar) {
+        criacaoPedida.current = alvo === 'novo' ? 'novo' : undefined;
+        conferirPrimeiraVez(alvo);
+      }
       painel.current?.focus({ preventScroll: true });
       painel.current?.scrollIntoView?.({ block: 'start' });
       return podeIniciar;
@@ -1562,7 +1569,7 @@ function BarreiraPlano({
         reconhecidoRef.current = true;
       }
       await ciclo.consultar();
-      concluirSemPendencia();
+      concluirSemPendencia(criacaoPedida.current);
     })()
       .catch((erro: unknown) => {
         if (descartarAcesso(erro)) return;
@@ -1598,7 +1605,11 @@ function BarreiraPlano({
           hidden={fase === 'pendente-outro'}
           disabled={formAberto || ocupado}
           aria-busy={ocupado || undefined}
-          aoAtivar={fase === 'pendente-mesmo' ? reconhecerPendente : () => conferirPrimeiraVez()}
+          aoAtivar={
+            fase === 'pendente-mesmo'
+              ? reconhecerPendente
+              : () => conferirPrimeiraVez(criacaoPedida.current)
+          }
         >
           Continuar
           {ocupado ? <Indicador /> : null}

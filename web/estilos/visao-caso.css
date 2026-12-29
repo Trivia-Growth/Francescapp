@@ -410,16 +410,17 @@
   white-space: normal;
   font-size: .875rem;
 }
-.visao-caso-atalhos > button:not(.visao-caso-evolucao) {
+.visao-caso-atalhos > button {
   border: 1px solid var(--color-sistema-divisor);
   font-weight: 500;
   background: var(--color-sistema-superficie);
   color: var(--color-sistema-acao);
 }
-.visao-caso-atalhos > button:not(.visao-caso-evolucao):hover {
+.visao-caso-atalhos > button:hover {
   background: var(--color-sistema-hoje);
 }
 .visao-medidas {
+  container-type: inline-size;
   display: grid;
   gap: var(--espaco-1);
   min-width: 0;
@@ -454,5 +455,17 @@
 @container (min-width: 48rem) {
   .visao-caso-agora:has([data-bloco="objetivos"]):has([data-bloco="tarefas"]) {
     grid-template-columns: minmax(0, 55fr) minmax(0, 45fr);
+  }
+}
+
+@container (max-width: 22rem) {
+  .visao-valores[data-extensa] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .visao-valores[data-extensa] > div {
+    display: grid;
+    grid-template-columns: 4rem minmax(0, 1fr);
+    align-items: baseline;
+    gap: var(--espaco-1);
   }
 }

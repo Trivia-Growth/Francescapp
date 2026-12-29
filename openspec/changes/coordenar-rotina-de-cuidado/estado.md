@@ -231,3 +231,7 @@ Fonte e data reaproveitadas por decisão explícita. Necessidade salva abre rasc
 ## Etapa 51 · 29/12
 
 Pessoas, papéis, acesso vigente e datas no Diário. Testes de vínculo e revogação, convite, administração, leitura de histórico e manual de uso realizados.
+
+## Etapa 52 · 29/12
+
+Publicação conjunta de 585a043c às 12h42, API 71 e migração 20261229121500 confirmadas. Administração, Case Manager e Família conferidas na aplicação, inclusive em 390 e 1440 px. O banco negou leitura de versões a perfis sem autorização. A primeira consulta simultânea da carteira falhou e voltou ao tentar novamente. Nova abertura e recarga paralelas passaram. Duas referências a reservas inexistentes na Administração foram identificadas, reproduzidas localmente e corrigidas sem apagar reserva válida. Editor e quatro vínculos conferidos pelo navegador. Ajuste de apresentação posterior preserva a intenção de abrir um novo rascunho ao reconhecer o recibo do mesmo caso. Foram aprovados 141 testes de visão, plano e integração, além de conferência local do conteúdo longo em 390 px. O ensaio da base de produção passou. Persiste a falha conhecida da cadeia antiga sem superusuário, documentada em docs/processo/divida-cadeia-migrations.md.

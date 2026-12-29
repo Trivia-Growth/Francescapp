@@ -48,6 +48,7 @@ export function ProgressoVisao({ objetivo }: { objetivo: ObjetivoAtual['objetivo
   const inicial = campoInformado(objetivo.situacaoInicial.split(SEPARADOR_LINHA_BASE).at(-1) ?? '');
   const atual = campoInformado(observado ?? '');
   const meta = campoInformado(objetivo.medida?.resultadoEsperado ?? '');
+  const extensa = [inicial, atual, meta].some((v) => valorDoPlano(unidade, v).length > 8);
   const tendencia = unidade && comparar(inicial, atual, meta);
   return (
     <div className="visao-medidas">
@@ -55,7 +56,7 @@ export function ProgressoVisao({ objetivo }: { objetivo: ObjetivoAtual['objetivo
         <span>{unidadeDoPlano(unidade)}</span>
         {tendencia ? <strong>{tendencia}</strong> : null}
       </div>
-      <dl className="visao-valores">
+      <dl className="visao-valores" data-extensa={extensa || undefined}>
         <div>
           <dt>Inicial</dt>
           <dd>{valorDoPlano(unidade, inicial) || 'Sem dado'}</dd>
