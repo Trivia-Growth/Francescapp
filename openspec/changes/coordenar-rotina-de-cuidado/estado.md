@@ -179,3 +179,7 @@ Indica obrigatoriedade e quantidade respondida. O aviso nativo inclui a seleçã
 ## Etapa 39 · 29/12
 
 Consulta e abertura de consentimento vinculadas à tela e à identidade após leitura da resposta. Testes 18/18 nos dois arquivos, inclusive saída e troca de conta. Nenhum fluxo OAuth real foi iniciado. Próximo passo é verificar a montagem completa e publicar o site em lote.
+
+## Etapa 35 · 29/12
+
+Síntese da coordenação com marca, aviso de confidencialidade, versão do modelo e atribuição quando o nome está disponível na sessão. A identificação completa do emitente fica no histórico da exportação. Conferidos PTI, PFI e outras metas em navegador 1366 e 390, mudança de classificação sem perder a área, histórico de três versões, quatro prévias e impressão local com registro simulado. A emissão real do PDF de período foi conferida em separado. Verificada matriz responsiva inclusive títulos das atividades após correção. Administração recebeu a situação desconectada na tela e 22 suspensões ou reconciliações pendentes. Não habilitar sincronização sem consentimento. Recorte final 127/127 e link externo 3/3 após ajuste, OpenSpec estrito e build passaram. Próximo passo é publicar esse lote e conferir os materiais externos de apresentação. Não ativar PR ou fazer merge.

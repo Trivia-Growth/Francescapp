@@ -2902,6 +2902,7 @@ function secoesDaFicha(
             tarefas: tarefasDaVisao ?? undefined,
             pendencias: { consultar: (id, sinal) => api.consultarPendenciasDoCaso(id, sinal) },
           },
+          emitenteDaSintese: () => nomeDoUsuarioNaEquipe.consultar(atual.usuario.id),
           registrarExportacao:
             administraCadastro ||
             (atual.usuario.perfil === 'profissional' && atual.usuario.funcao === 'case_manager')

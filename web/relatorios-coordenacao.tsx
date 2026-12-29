@@ -55,6 +55,7 @@ type Props = {
   acessoPerdido: (erro: unknown) => boolean;
   confirmarVinculoFonte: (sinal: AbortSignal) => Promise<unknown>;
   registrar: ServicoExportacao['registrar'];
+  emitente?: () => string | undefined;
 };
 type Secao = { titulo: string; linhas: string[] };
 type Relatorio = { modelo: Modelo; gerado: string; secoes: Secao[]; cobertura: string };
@@ -175,7 +176,11 @@ async function preparar(
   };
 }
 
-function Folha({ nome, relatorio }: { nome: string; relatorio: Relatorio }) {
+function Folha({
+  nome,
+  relatorio,
+  emitente,
+}: { nome: string; relatorio: Relatorio; emitente: string | undefined }) {
   return (
     <article
       className="relatorio-interno"
@@ -184,10 +189,16 @@ function Folha({ nome, relatorio }: { nome: string; relatorio: Relatorio }) {
       <header>
         <img src={marca} width="74" height="74" alt="FFCM, marca Francescato" />
         <div>
-          <span>Coordenação · Uso interno</span>
+          <span>Confidencial · Uso interno</span>
           <h3>{modelos[relatorio.modelo].titulo}</h3>
           <strong>{nome}</strong>
           <p>Gerado em {relatorio.gerado} (Brasília)</p>
+          <p>
+            {emitente
+              ? `Emitido por ${rotuloExibicao(emitente)}`
+              : 'Conta emissora identificada no registro de exportação'}{' '}
+            · Modelo v1
+          </p>
         </div>
       </header>
       {!relatorio.secoes.length ? (
@@ -228,6 +239,7 @@ function PainelRelatorios({
   acessoPerdido,
   confirmarVinculoFonte,
   registrar,
+  emitente,
 }: Props) {
   const [aberto, abrir] = useState(false);
   const [previa, mostrar] = useState<Relatorio>();
@@ -396,7 +408,9 @@ function PainelRelatorios({
   }
 
   if (!fontes.pendencias && !fontes.objetivos) return null;
-  const folha = previa ? <Folha nome={nomeExibicao(paciente.nome)} relatorio={previa} /> : null;
+  const folha = previa ? (
+    <Folha nome={nomeExibicao(paciente.nome)} relatorio={previa} emitente={emitente?.()} />
+  ) : null;
   return (
     <>
       <Botao peso="discreto" className="m-0" aoAtivar={() => abrir(true)}>

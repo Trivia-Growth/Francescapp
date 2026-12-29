@@ -52,6 +52,7 @@ function montar(consultarCatalogo?: () => Promise<CampoExtraCatalogo[]>) {
     }),
   );
   const props = {
+    emitente: () => '[TESTE] Equipe fictícia',
     paciente,
     fontes: {
       tarefas: {
@@ -100,6 +101,8 @@ afterEach(() => {
 async function abrirReuniao() {
   fireEvent.click(screen.getByRole('button', { name: 'Reunião e pendências' }));
   await screen.findByText(/Tarefa atrasada · aberta desde 04\/10\/2026/);
+  expect(screen.getByText(/Emitido por Equipe fictícia · Modelo v1/)).toBeTruthy();
+  expect(screen.getByText('Confidencial · Uso interno')).toBeTruthy();
   fireEvent.click(screen.getByText('Exportar o caso e imprimir a síntese'));
   fireEvent.change(screen.getByLabelText('Destinatário interno'), {
     target: { value: 'Equipe interna' },

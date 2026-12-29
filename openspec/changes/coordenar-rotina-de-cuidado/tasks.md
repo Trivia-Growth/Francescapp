@@ -34,7 +34,7 @@
 - [x] 32. Preparar duas sínteses internas distintas, com intervenção, frequência, responsável, resultado, revisão e situação da aprovação de cada versão.
 - [x] 33. Conferir a emissão do caso e o ciclo real de arquivo interno com recusa à família.
 - [x] 34. Verificar a disponibilidade do Círculo familiar e da conexão institucional de Agenda sem alterar o acesso amplo da Administração.
-- [ ] 35. Integrar, revisar e ensaiar o lote nas duas larguras, atualizando o material da apresentação.
+- [x] 35. Integrar, revisar e ensaiar o lote nas duas larguras, atualizando o material da apresentação.
 - [x] 36. Completar a avaliação funcional por atividade com os níveis do item 7, contexto, responsável, metas e datas, preservando versões e autoria sem conversão automática.
 - [x] 37. Oferecer no Diário da equipe uma síntese semanal ou mensal das evoluções registradas, com período e fonte visíveis.
 - [x] 38. Reduzir perda acidental ao responder a pré-anamnese por link e explicitar os limites de origem, versão e envio textual.

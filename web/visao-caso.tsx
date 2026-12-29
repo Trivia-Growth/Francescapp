@@ -809,6 +809,7 @@ export function TelaVisaoCaso({
   diarioDisponivel = true,
   secoesAtivas,
   registrarExportacao,
+  emitenteDaSintese,
   fontesDiretas,
 }: {
   paciente: PacienteFicha;
@@ -825,6 +826,7 @@ export function TelaVisaoCaso({
   secoesAtivas?: readonly string[];
   fontesDiretas?: FontesVisaoCaso;
   registrarExportacao?: ServicoExportacao['registrar'];
+  emitenteDaSintese?: () => string | undefined;
 }) {
   const [descartada, definirDescartada] = useState(false);
   const [alvoFoco, definirAlvoFoco] = useState<HTMLDivElement | null>(null);
@@ -974,6 +976,7 @@ export function TelaVisaoCaso({
                       aoPerderAcesso(erro);
                       return true;
                     }}
+                    emitente={emitenteDaSintese}
                     registrar={registrarExportacao}
                     confirmarVinculoFonte={confirmarVinculoFonte}
                   />
