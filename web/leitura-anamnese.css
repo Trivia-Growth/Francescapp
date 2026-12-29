@@ -101,3 +101,54 @@
     padding: .8rem .875rem;
   }
 }
+
+.indice-leitura {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .375rem;
+}
+
+.indice-leitura button {
+  margin: 0;
+  padding-inline: .5rem;
+}
+
+.leitura-anamnese .titulo-leitura h3 {
+  min-width: 0;
+  flex: 1;
+}
+
+.leitura-anamnese .titulo-leitura h3 button {
+  display: flex;
+  width: 100%;
+  min-height: 44px;
+  align-items: center;
+  gap: .5rem;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.leitura-anamnese .titulo-leitura h3 svg {
+  flex: none;
+}
+
+.leitura-anamnese [data-recolhida] .titulo-leitura {
+  padding: .2rem .625rem;
+  background: var(--color-sistema-superficie);
+  border: 1px solid var(--color-sistema-divisor);
+  border-radius: var(--radius-card);
+}
+
+.leitura-anamnese [data-recolhida] + [data-recolhida] {
+  margin-block-start: -.5rem;
+}
+
+.leitura-anamnese [data-recolhida] .titulo-leitura svg {
+  transform: rotate(-90deg);
+}

@@ -33,7 +33,7 @@ import { DicaContextual } from './componentes/ui/dica-contextual.js';
  * o `<select>` de atribuição é ação, não leitura, e deve voltar a "Escolha uma pessoa"
  * depois que o servidor confirma a mudança de estado.
  */
-import { ListChecks } from 'lucide-react';
+import { CalendarDays, ListChecks } from 'lucide-react';
 import { CabecalhoSecaoFicha } from './cabecalho-secao-ficha.js';
 import { LoaderCircle } from 'lucide-react';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
@@ -510,11 +510,36 @@ export function TelaPendenciasCaso({
     );
 
   const { sinal, equipe, escritas } = estado;
-  const resumoAcordo = (
+  const { acordo } = sinal;
+  const dias = (valor: number) => `${valor} ${valor === 1 ? 'dia' : 'dias'}`;
+  const resumoAcordo = acordo ? (
+    <dl className="m-0 grid min-w-0 gap-sistema-2 text-corpo">
+      {[
+        [
+          'Atualizar o caso',
+          acordo.dias_entre_atualizacoes
+            ? `A cada ${dias(acordo.dias_entre_atualizacoes)}`
+            : 'A combinar',
+        ],
+        ['Avisar sobre a revisão', `${dias(acordo.dias_antecedencia_revisao)} antes`],
+        ['Cobrar retorno do encaminhamento', `Em ${dias(acordo.dias_retorno_encaminhamento)}`],
+        [
+          'Revisão do caso',
+          acordo.proxima_revisao_em ? dataCivil(acordo.proxima_revisao_em) : 'Sem data',
+        ],
+      ].map(([rotulo, valor]) => (
+        <div
+          key={rotulo}
+          className="flex flex-wrap items-baseline justify-between gap-x-sistema-3 gap-y-1 border-b border-sistema-divisor/60 pb-sistema-2 last:border-none last:pb-0"
+        >
+          <dt className="text-meta text-sistema-texto-secundario">{rotulo}</dt>
+          <dd className="m-0 font-medium">{valor}</dd>
+        </div>
+      ))}
+    </dl>
+  ) : (
     <p className="m-0 wrap-anywhere text-corpo">
-      {sinal.acordo
-        ? `Atualizar o caso a cada ${sinal.acordo.dias_entre_atualizacoes ?? '—'} dias · Avisar ${sinal.acordo.dias_antecedencia_revisao} dias antes da revisão · Cobrar retorno de encaminhamento em ${sinal.acordo.dias_retorno_encaminhamento} dias${sinal.acordo.proxima_revisao_em ? ` · Revisão do caso em ${dataCivil(sinal.acordo.proxima_revisao_em)}` : ''}`
-        : 'Periodicidade ainda não acordada. A coordenação define esses prazos.'}
+      Periodicidade ainda não acordada. A coordenação define esses prazos.
     </p>
   );
   const mensagem = (
@@ -531,17 +556,22 @@ export function TelaPendenciasCaso({
 
   if (preferencias) {
     return (
-      <section className="grid min-w-0 gap-sistema-3" aria-label="Periodicidade do acompanhamento">
-        <h3 className="m-0 font-sans text-item">Periodicidade do acompanhamento</h3>
-        <p className="m-0 text-meta">
-          A cada quantos dias a equipe deve conferir o caso e cobrar retornos?
-        </p>
+      <section
+        className="francescato-painel grid min-w-0 gap-sistema-3 [--francescato-recuo:var(--espaco-4)] lateral:[--francescato-recuo:var(--espaco-5)]"
+        aria-label="Periodicidade do acompanhamento"
+      >
+        <header className="francescato-painel-cabecalho">
+          <h3 className="m-0">
+            <CalendarDays size={18} aria-hidden="true" />
+            Periodicidade do acompanhamento
+          </h3>
+        </header>
         {sinal.perfil_escrita_acordo ? (
           <Formulario
             key={sinal.acordo?.versao ?? 'sem-acordo'}
             aoEnviar={(formulario) => enviarAcordo(formulario, sinal)}
             noValidate
-            className={`m-0 grid max-w-none gap-sistema-3 ${classeCartao}`}
+            className="m-0 grid min-w-0 max-w-none gap-sistema-3"
           >
             <Campo
               id="pendencia-dias-entre-atualizacoes"
@@ -607,7 +637,7 @@ export function TelaPendenciasCaso({
             </div>
           </Formulario>
         ) : (
-          <div className={classeCartao}>{resumoAcordo}</div>
+          resumoAcordo
         )}
         {mensagem}
       </section>

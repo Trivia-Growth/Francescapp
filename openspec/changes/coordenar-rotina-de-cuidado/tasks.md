@@ -40,3 +40,4 @@
 - [x] 38. Reduzir perda acidental ao responder a pré-anamnese por link e explicitar os limites de origem, versão e envio textual.
 - [x] 39. Evitar que uma resposta tardia de conexão institucional abra o Google após saída da tela ou mudança de sessão.
 - [x] 40. Reduzir a densidade de leitura com cartões discretos na entrevista, na visão do caso, no plano, no diário, no guia e nas sínteses. Reservar espaço para anotações na barra móvel sem cobrir respostas.
+- [x] 41. Reduzir o texto simultâneo no sistema, com leitura da Anamnese por seção, campos agrupados durante a edição, prazos legíveis nas preferências, contatos, acessos e histórico do Diário em cartões.

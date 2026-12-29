@@ -39,3 +39,65 @@
 .campos-vinculo-familia > :last-child {
   grid-column: 1 / -1;
 }
+
+.acesso-familia-caso {
+  container: acessos-familia / inline-size;
+}
+
+.acesso-familia-caso
+  :is(.acesso-familia-vincular, .acesso-familia-cadastro, .convites-do-caso, .vinculo-da-familia) {
+  min-width: 0;
+  padding: var(--espaco-4);
+  border: 1px solid var(--color-sistema-divisor);
+  border-radius: var(--radius-card);
+  background: var(--color-sistema-superficie);
+  box-shadow: none;
+  overflow-wrap: anywhere;
+}
+
+.acesso-familia-caso .acesso-familia-nova {
+  padding-block-start: var(--espaco-3);
+  border-block-start: 1px solid var(--color-sistema-divisor);
+  line-height: 1.5;
+}
+
+.acesso-familia-caso .lista-acessos-familia {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
+}
+
+.acesso-familia-caso .vinculo-da-familia {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--espaco-2);
+  padding: var(--espaco-3) var(--espaco-4);
+}
+
+.acesso-familia-caso .vinculo-da-familia > div:first-child {
+  flex: 1 1 14rem;
+}
+
+.acesso-familia-caso .vinculo-da-familia > div:first-child > p {
+  font-weight: 600;
+}
+
+.acesso-familia-caso .vinculo-da-familia > div:first-child > p > span {
+  font-weight: 400;
+}
+
+@container acessos-familia (max-width: 29rem) {
+  .acesso-familia-caso
+    :is(
+      .acesso-familia-vincular,
+      .acesso-familia-cadastro,
+      .convites-do-caso,
+      .vinculo-da-familia
+    ) {
+    padding: var(--espaco-3);
+  }
+
+  .acesso-familia-caso .campos-vinculo-familia > :last-child > button {
+    width: 100%;
+  }
+}

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render } from '@testing-library/react';
+import { fireEvent, render, within } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import { TelaAnamnese } from './anamnese.js';
 
@@ -85,4 +85,50 @@ it('navega sem criar rascunho e abre a seção correta para edição', async () 
   fireEvent.click(tela.getByRole('button', { name: 'Editar esta seção · Outra seção' }));
   expect(document.activeElement?.textContent).toBe('Outra seção');
   expect(document.activeElement?.closest('details')?.open).toBe(true);
+});
+
+it('abre uma seção por vez pelo índice e permite comparar todas sem alterar respostas', async () => {
+  const alteracaoPendente = vi.fn();
+  const consultarAnamnese = vi.fn().mockResolvedValue({
+    versao: 2,
+    secoes: ['Contexto', 'Rotina', 'Rede', 'Prioridades'].map((id) => ({
+      id,
+      camposEsperados: [],
+      respostas: [
+        {
+          campo: 'Relato',
+          estado: 'informado',
+          valor: `Informação de ${id}`,
+          fonte: 'Equipe',
+          data: '2026-01-01',
+        },
+      ],
+    })),
+  });
+  const tela = render(
+    <TelaAnamnese
+      pacienteId="teste"
+      servico={{ consultarAnamnese, salvarAnamnese: vi.fn() }}
+      acessoPerdido={vi.fn()}
+      alteracaoPendente={alteracaoPendente}
+    />,
+  );
+  const contexto = await tela.findByRole('button', { name: 'Contexto' });
+  const rede = tela.getByRole('button', { name: 'Rede' });
+  expect(contexto.getAttribute('aria-expanded')).toBe('true');
+  expect(rede.getAttribute('aria-expanded')).toBe('false');
+  fireEvent.change(tela.getByRole('combobox', { name: 'Ir para uma seção das respostas salvas' }), {
+    target: { value: '2' },
+  });
+  expect(rede.getAttribute('aria-expanded')).toBe('true');
+  expect(document.activeElement?.textContent).toBe('Rede');
+  fireEvent.click(tela.getByRole('button', { name: 'Abrir todas' }));
+  const respostas = within(tela.getByRole('region', { name: 'Respostas salvas' }));
+  expect(respostas.getAllByRole('definition')).toHaveLength(4);
+  fireEvent.click(tela.getByRole('button', { name: 'Recolher seções' }));
+  expect(respostas.queryAllByRole('definition')).toHaveLength(0);
+  fireEvent.click(contexto);
+  expect(respostas.getAllByRole('definition')).toHaveLength(1);
+  expect(consultarAnamnese).toHaveBeenCalledOnce();
+  expect(alteracaoPendente).not.toHaveBeenCalledWith(true);
 });

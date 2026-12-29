@@ -622,6 +622,15 @@ it('datas do registro aparecem como dd/mm/aaaa, para a equipe e para a família'
   await vi.waitFor(() => expect(raiz.textContent).toContain('05/11/2026'));
   expect(raiz.textContent).toContain('07/12/2026');
   expect(raiz.textContent).not.toMatch(/2026-11-05|2026-12-07/);
+  const [evolucao, registroFamiliar] = within(raiz).getAllByRole('article');
+  expect(within(evolucao).getByText('Por você')).toBeTruthy();
+  expect(within(evolucao).getByText('Visível para: Equipe do caso e família')).toBeTruthy();
+  expect(within(registroFamiliar).queryByText('Por você')).toBeNull();
+  expect(within(registroFamiliar).getByText('Visível para: Equipe do caso')).toBeTruthy();
+  expect(
+    within(registroFamiliar).getByRole('heading', { name: 'O que aconteceu' }).nextElementSibling
+      ?.textContent,
+  ).toBe('Dormiu bem.');
 });
 
 // Caderno v2, JOR-01: "Responder" abria o formulário abaixo do relato sem mover o foco, e a

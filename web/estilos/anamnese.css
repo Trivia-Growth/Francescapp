@@ -33,3 +33,95 @@
 .anamnese-canal + div:has(h2) {
   margin-top: 18px;
 }
+
+/* Na edição, cada pergunta reúne a resposta e sua origem. A seção aberta
+   conserva o cabeçalho e cede a superfície às perguntas. */
+.anamnese-grupo[data-edicao]:has(> details[open]) {
+  background: transparent;
+  border-color: transparent;
+}
+.anamnese-grupo[data-edicao] > details > div {
+  container: perguntas-anamnese / inline-size;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--spacing-sistema-3);
+  padding: var(--spacing-sistema-3) 0 0;
+  border: 0;
+}
+.anamnese-pergunta {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .5rem .75rem;
+  min-width: 0;
+  margin: 0;
+  padding: .75rem;
+  background: var(--color-sistema-superficie);
+  border: 1px solid var(--color-sistema-divisor);
+  border-radius: var(--radius-superficie);
+  overflow-wrap: anywhere;
+}
+.anamnese-pergunta > p[aria-hidden] {
+  font-weight: 600;
+  color: var(--color-sistema-acao);
+}
+.anamnese-pergunta > :is(div, fieldset),
+.anamnese-origem-pergunta > div {
+  min-width: 0;
+  max-width: none;
+}
+.anamnese-pergunta > button {
+  max-width: 100%;
+  text-align: left;
+  justify-content: flex-start;
+  white-space: normal;
+}
+.anamnese-origem-pergunta {
+  display: grid;
+  align-items: start;
+  gap: .5rem 1rem;
+  grid-template-columns: minmax(0, 1fr);
+  border-top: 1px solid var(--color-sistema-divisor);
+  padding-top: .5rem;
+}
+/* Data fica junto à borda direita. O calendário abre em direção à fonte. */
+.anamnese-origem-pergunta [data-aprimorada="data"] [role="dialog"] {
+  inset-inline: auto 0;
+  max-width: calc(100cqi - 2rem);
+}
+@container perguntas-anamnese (min-width: 20rem) {
+  .anamnese-pergunta {
+    grid-template-columns: minmax(0, 1fr) min(52%, 13rem);
+  }
+  .anamnese-pergunta > p[aria-hidden] {
+    align-self: center;
+  }
+  .anamnese-pergunta > :not(legend, p[aria-hidden], .anamnese-estado) {
+    grid-column: 1 / -1;
+  }
+}
+@container perguntas-anamnese (min-width: 32rem) {
+  .anamnese-pergunta {
+    padding: 1rem;
+    column-gap: 1rem;
+  }
+  .anamnese-origem-pergunta {
+    grid-template-columns: minmax(0, 1fr) 13rem;
+  }
+}
+
+.anamnese-acoes {
+  bottom: 0;
+}
+
+@media (max-width: 1023px) {
+  body:has(.casca-barra-movel) .anamnese-acoes {
+    bottom: calc(4rem + env(safe-area-inset-bottom));
+  }
+  .anamnese-grupo :is(input, textarea, select, button, summary) {
+    scroll-margin-bottom: 9rem;
+  }
+}
+@media (max-width: 1023px) and (pointer: coarse) {
+  body:has(:is(input, textarea, [contenteditable="true"]):focus) .anamnese-acoes {
+    bottom: 0;
+  }
+}

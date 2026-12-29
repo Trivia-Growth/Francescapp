@@ -187,3 +187,7 @@ Síntese da coordenação com marca, aviso de confidencialidade, versão do mode
 ## Etapa 40 · 29/12
 
 Primeiro lote fbb74817 conferido em produção. Na segunda rodada a entrevista passou a manter pergunta, resposta e origem no mesmo grupo, com duas colunas quando há espaço. Visão, revisões do Plano, prévias, Diário e guia têm superfícies leves. Em navegador 1366 e 390, sem estouro, com as duas duplas da Visão alinhadas. Atalho ativo abriu na barra da equipe e não cobriu texto em 320, 390, 768 ou 1023. Vitest 130/130 nas telas e 54/54 em navegação e notas. Build, Biome e OpenSpec estrito passaram. Próximo passo é conferir o lote visual no site e atualizar o roteiro externo. Manter PR em rascunho.
+
+## Etapa 41 · 29/12
+
+A versão 90405a5c foi conferida no site em duas larguras. Na rodada seguinte, a consulta com quatro ou mais seções abre a primeira e mantém as demais acessíveis pelo título ou índice. No caso fictício de nove seções, 1805 px iniciais contra 5699 com todas abertas em 1366 e 2378 contra 9964 em 390. Conferidos navegação para autonomia, calendário, menu de estado, ações de salvamento acima da barra inferior, prazos, cartões do Diário e referências distintas para vínculos sem identidade disponível. Corrigida quebra vertical do cabeçalho de equipe em telas estreitas e conferidas cinco larguras. Recortes focais com 81 e 70 testes, além das suítes de Diário e permissões. Build, Biome e OpenSpec estrito passaram. Próximo passo é conferir o lote em produção, mantendo o PR em rascunho.

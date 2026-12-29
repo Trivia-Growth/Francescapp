@@ -27,6 +27,7 @@ import { type Coluna, Lista, valor } from './componentes/ui/lista.js';
 import { MarcaEstado } from './componentes/ui/marca-estado.js';
 import { confirmar } from './confirmacao.js';
 import './estilos/tema.css';
+import './estilos/selecao-profissional.css';
 import { PainelRevogacao, type PunhoInterno } from './revogacao-vinculo.js';
 
 /** Um vínculo profissional como a lista o apresenta. `nome` ausente significa que a
@@ -149,6 +150,7 @@ function ListaVinculos({
   ];
   return (
     <Lista
+      moldura={false}
       itens={estado.itens}
       colunas={colunas}
       chave={(vinculo) => vinculo.id}
@@ -264,7 +266,7 @@ function estadoInicial(): Estado {
 }
 
 /** O status da tela: corpo 16 px e 16 px acima e abaixo quando tem texto. */
-const classeStatus = 'text-(length:--texto-2) wrap-anywhere not-empty:my-4';
+const classeStatus = 'm-0 wrap-anywhere text-meta text-sistema-texto-secundario';
 
 /** O indicador de ação em curso; a mensagem acessível continua no texto da tela. Substitui
  *  `iniciarAcao` (`web/esqueleto.ts`), que mutava o nó do botão por fora do React. */
@@ -685,7 +687,7 @@ export function TelaSelecaoProfissional({
         e.paginacaoOculta = unicaPagina;
         const paginaAtual = unicaPagina ? '' : `Página ${e.pagina + 1}. `;
         e.status = profissionais.length
-          ? `${paginaAtual}Selecione o profissional que vai acompanhar o caso.`
+          ? `${paginaAtual}Escolha quem vai acompanhar o caso.`
           : `${paginaAtual}Nenhum profissional da equipe pode receber acesso agora.`;
       } catch (erro) {
         if (!e.ativa || atual !== e.consulta || acessoPerdido(erro)) return;
@@ -792,16 +794,18 @@ export function TelaSelecaoProfissional({
   }, []);
 
   return (
-    <div ref={envolucroRef} className="contents">
-      <section>
-        <h3>Vínculos profissionais</h3>
-        <p className="m-0 text-corpo">Quem pode abrir a ficha e registrar o cuidado?</p>
-        <p className="text-meta text-sistema-texto-secundario">
-          O vínculo dá acesso ao caso. As responsabilidades por objetivo ficam no Plano de cuidado.
+    <div ref={envolucroRef} className="equipe-acessos-caso">
+      <section className="equipe-vinculos-caso">
+        <h3 className="m-0 font-sans text-secao">Vínculos profissionais</h3>
+        <p className="m-0 max-w-texto text-controle text-sistema-texto-secundario">
+          O vínculo permite abrir a ficha e registrar o cuidado. Defina as responsabilidades por
+          objetivo no Plano de cuidado.
         </p>
         {/* biome-ignore lint/a11y/useSemanticElements: `role="status"` em `<p>` é o que a tela já tinha. */}
-        <p role="status">{e.estadoVinculos}</p>
-        <div>
+        <p className={classeStatus} role="status">
+          {e.estadoVinculos}
+        </p>
+        <div className="equipe-lista-caso">
           <ListaVinculos
             vitrine={p.vitrine}
             aoSelecionar={p.selecionarParaRevogacao}
@@ -823,76 +827,89 @@ export function TelaSelecaoProfissional({
           Tentar consultar vínculos novamente
         </Botao>
         {e.selecaoDesabilitada && e.consulta ? (
-          <p>Confira se há um pedido anterior pendente para voltar a editar os acessos.</p>
+          <p className="equipe-acesso-pendente">
+            Para editar os acessos, confira se há um pedido anterior pendente.
+          </p>
         ) : null}
       </section>
-      {/* biome-ignore lint/a11y/useSemanticElements: idem. */}
-      <p className={classeStatus} role="status" aria-live="polite">
-        {e.status}
-      </p>
-      <SelecaoAprimorada
-        key={e.consulta}
-        ref={selecaoRef}
-        id="profissional-selecionado"
-        rotulo="Profissional"
-        disabled={e.selecaoDesabilitada}
-        aria-busy={e.selecaoOcupada || undefined}
-        defaultValue=""
-      >
-        {e.vazio ? <option value="">{e.vazio}</option> : null}
-        {e.opcoes
-          .filter((opcao) => !p.jaNaEquipe(opcao.valor))
-          .map((opcao) => (
-            <option key={opcao.valor} value={opcao.valor}>
-              {rotuloExibicao(opcao.rotulo)}
-            </option>
-          ))}
-      </SelecaoAprimorada>
-      <Botao
-        hidden={e.paginacaoOculta}
-        disabled={e.anteriorDesabilitado}
-        aoAtivar={p.paginaAnterior}
-      >
-        Página anterior
-      </Botao>
-      <Botao
-        hidden={e.paginacaoOculta}
-        disabled={e.seguinteDesabilitado}
-        aoAtivar={p.paginaSeguinte}
-      >
-        Próxima página
-      </Botao>
-      <Botao hidden={e.tentarOculto} aoAtivar={() => void p.carregar()}>
-        Tentar novamente
-      </Botao>
-      <label className="grid grid-cols-[minmax(0,1fr)] gap-[7px]">
-        Por que esta pessoa precisa de acesso?
-        <textarea
-          ref={motivoRef}
-          placeholder="Vai acompanhar a fonoaudiologia do caso"
-          required
-          maxLength={4000}
-          className="min-h-[100px] resize-y placeholder:text-sistema-texto-secundario"
-        />
-      </label>
-      <p>{e.explicacao}</p>
-      <Botao
-        peso="principal"
-        disabled={e.concederDesabilitado}
-        aria-busy={e.concedendo || undefined}
-        aoAtivar={p.conceder}
-      >
-        Conceder acesso
-        {e.concedendo ? <Indicador /> : null}
-      </Botao>
-      <Botao
-        disabled={e.recuperarDesabilitado}
-        aria-busy={e.recuperando || undefined}
-        aoAtivar={() => void p.verificarPendente()}
-      >
-        Conferir novamente
-        {e.recuperando ? <Indicador /> : null}
-      </Botao>
+      <section className="equipe-conceder-caso">
+        <h3 className="m-0 font-sans text-corpo font-semibold">Novo acesso</h3>
+        {/* biome-ignore lint/a11y/useSemanticElements: idem. */}
+        <p className={classeStatus} role="status" aria-live="polite">
+          {e.status}
+        </p>
+        <div className="equipe-acesso-profissional">
+          <SelecaoAprimorada
+            key={e.consulta}
+            ref={selecaoRef}
+            id="profissional-selecionado"
+            rotulo="Profissional"
+            disabled={e.selecaoDesabilitada}
+            aria-busy={e.selecaoOcupada || undefined}
+            defaultValue=""
+          >
+            {e.vazio ? <option value="">{e.vazio}</option> : null}
+            {e.opcoes
+              .filter((opcao) => !p.jaNaEquipe(opcao.valor))
+              .map((opcao) => (
+                <option key={opcao.valor} value={opcao.valor}>
+                  {rotuloExibicao(opcao.rotulo)}
+                </option>
+              ))}
+          </SelecaoAprimorada>
+          <div className="equipe-acesso-paginacao">
+            <Botao
+              hidden={e.paginacaoOculta}
+              disabled={e.anteriorDesabilitado}
+              aoAtivar={p.paginaAnterior}
+            >
+              Página anterior
+            </Botao>
+            <Botao
+              hidden={e.paginacaoOculta}
+              disabled={e.seguinteDesabilitado}
+              aoAtivar={p.paginaSeguinte}
+            >
+              Próxima página
+            </Botao>
+            <Botao hidden={e.tentarOculto} aoAtivar={() => void p.carregar()}>
+              Tentar novamente
+            </Botao>
+          </div>
+        </div>
+        <label className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-[7px] text-controle">
+          Por que esta pessoa precisa de acesso?
+          <textarea
+            ref={motivoRef}
+            placeholder="Vai acompanhar a fonoaudiologia do caso"
+            required
+            maxLength={4000}
+            className="min-h-[100px] resize-y placeholder:text-sistema-texto-secundario"
+          />
+        </label>
+        <p className="m-0 wrap-anywhere text-controle" aria-live="polite">
+          {e.explicacao}
+        </p>
+        <div className="flex min-w-0 flex-wrap gap-sistema-2">
+          <Botao
+            peso="principal"
+            disabled={e.concederDesabilitado}
+            aria-busy={e.concedendo || undefined}
+            aoAtivar={p.conceder}
+          >
+            Conceder acesso
+            {e.concedendo ? <Indicador /> : null}
+          </Botao>
+          <Botao
+            disabled={e.recuperarDesabilitado}
+            aria-busy={e.recuperando || undefined}
+            aoAtivar={() => void p.verificarPendente()}
+          >
+            Conferir novamente
+            {e.recuperando ? <Indicador /> : null}
+          </Botao>
+        </div>
+      </section>
       <section hidden={!e.revogacaoVisivel}>
         <PainelRevogacao
           revogar={p.revogar}

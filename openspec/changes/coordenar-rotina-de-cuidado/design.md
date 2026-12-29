@@ -52,3 +52,7 @@ A reconferência da conta institucional alcança também a leitura do corpo da r
 ### Leitura por grupos
 
 Depois do ensaio, o solicitante pediu quebras visuais discretas para reduzir o cansaço. Separar perguntas com suas respostas, blocos de contexto, revisões do plano e seções de relatório. Nas telas largas, alinhar cartões da mesma linha. Em tela estreita, priorizar a ordem natural, sem comprimir os nomes nem esconder respostas. A quebra visual não altera audiência, ordenação, exportação, consentimento ou edição.
+
+## 29/12 · Quanto mostrar de cada vez
+
+Uma entrevista longa começa com a primeira seção e mantém os demais títulos identificáveis. Abrir um tema, comparar todas as respostas e entrar em edição são escolhas distintas. Recolher seções não altera o prontuário. Rótulos curtos separam os prazos e cada contato, conta ou registro do Diário mantém identidade e ação juntos. Agrupar os campos do formulário preserva a ordem do teclado e os metadados de origem. Manter alertas, autoria, audiência e decisões que alteram acesso sempre identificáveis.

@@ -43,11 +43,12 @@ import {
  * invólucro próprio: a delegação do React não enxerga a atribuição crua de `.value`,
  * porque o rastreador dele já considera o valor conhecido e não anuncia mudança nenhuma.
  */
-import { LoaderCircle, PencilLine } from 'lucide-react';
+import { ChevronDown, LoaderCircle, PencilLine } from 'lucide-react';
 import {
   Fragment,
   useCallback,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -357,6 +358,8 @@ export function TelaAnamnese({
   const [tentativaConsulta, definirTentativaConsulta] = useState(0);
   const [descartada, definirDescartada] = useState(false);
   const [editando, definirEditando] = useState(false);
+  const idLeitura = useId();
+  const [expandidas, definirExpandidas] = useState<ReadonlySet<string> | null>(null);
   const [rascunhoAberto, definirRascunhoAberto] = useState(false);
   const [emRevisao, definirEmRevisao] = useState(false);
   const [edicaoIncorporada, definirEdicaoIncorporada] = useState(0);
@@ -596,6 +599,7 @@ export function TelaAnamnese({
       definirPrevias({});
       definirEntrevista(null);
       definirEditando(false);
+      definirExpandidas(null);
       definirSecoes(recebidas);
       definirEntradas(novas);
       definirErroEntrada(null);
@@ -1063,7 +1067,9 @@ export function TelaAnamnese({
         className={
           passoCadastro
             ? 'm-0 grid min-w-0 gap-sistema-2 rounded-superficie border-0 bg-sistema-superficie p-sistema-4 shadow-cartao lateral:p-sistema-5'
-            : 'm-0 grid min-w-0 gap-sistema-2 border-0 p-0'
+            : podeEditar
+              ? 'anamnese-pergunta'
+              : 'm-0 grid min-w-0 gap-sistema-2 border-0 p-0'
         }
       >
         <legend className="sr-only">{tituloDoGrupo}</legend>
@@ -1086,7 +1092,7 @@ export function TelaAnamnese({
           <>
             <SelecaoAprimorada
               id={`${PREFIXO_ESTADO}${entrada.id}`}
-              classeEnvelope="mb-0 max-w-formulario"
+              classeEnvelope="anamnese-estado mb-0 max-w-formulario"
               rotulo="Estado"
               defaultValue={entrada.inicial?.estado ?? 'pendente'}
             >
@@ -1208,30 +1214,34 @@ export function TelaAnamnese({
                 ) : null}
               </div>
             ) : null}
-            <Campo
-              id={`anamnese-fonte-${entrada.id}`}
-              rotulo="Fonte"
-              marcaRotulo={estado === 'pendente' ? undefined : 'obrigatório'}
-              erro={erro?.campo === 'fonte' ? erro.mensagem : undefined}
-              classeEnvelope="mb-0 max-w-formulario"
-              disabled={estado === 'pendente'}
-              defaultValue={
-                entrada.inicial && entrada.inicial.estado !== 'pendente'
-                  ? entrada.inicial.fonte
-                  : ''
-              }
-            />
-            <CampoData
-              id={`anamnese-data-${entrada.id}`}
-              rotulo="Data"
-              required={estado !== 'pendente'}
-              erro={erro?.campo === 'data' ? erro.mensagem : undefined}
-              classeEnvelope="mb-0 max-w-formulario"
-              disabled={estado === 'pendente'}
-              defaultValue={
-                entrada.inicial && entrada.inicial.estado !== 'pendente' ? entrada.inicial.data : ''
-              }
-            />
+            <div className={passoCadastro ? 'contents' : 'anamnese-origem-pergunta'}>
+              <Campo
+                id={`anamnese-fonte-${entrada.id}`}
+                rotulo="Fonte"
+                marcaRotulo={estado === 'pendente' ? undefined : 'obrigatório'}
+                erro={erro?.campo === 'fonte' ? erro.mensagem : undefined}
+                classeEnvelope="mb-0 max-w-formulario"
+                disabled={estado === 'pendente'}
+                defaultValue={
+                  entrada.inicial && entrada.inicial.estado !== 'pendente'
+                    ? entrada.inicial.fonte
+                    : ''
+                }
+              />
+              <CampoData
+                id={`anamnese-data-${entrada.id}`}
+                rotulo="Data"
+                required={estado !== 'pendente'}
+                erro={erro?.campo === 'data' ? erro.mensagem : undefined}
+                classeEnvelope="mb-0 max-w-formulario"
+                disabled={estado === 'pendente'}
+                defaultValue={
+                  entrada.inicial && entrada.inicial.estado !== 'pendente'
+                    ? entrada.inicial.data
+                    : ''
+                }
+              />
+            </div>
           </>
         )}
       </fieldset>
@@ -1347,6 +1357,19 @@ export function TelaAnamnese({
           return preenchidas.length ? [{ id, preenchidas }] : [];
         });
     const lendo = registradas.length > 0 && !editando;
+    const ids = registradas.map(({ id }) => id);
+    const abertas = expandidas ?? new Set(ids.length >= 4 ? ids.slice(0, 1) : ids);
+    const todasAbertas = ids.every((id) => abertas.has(id));
+    function consultarSecao(indice: number) {
+      const secao = registradas[indice];
+      if (!secao) return;
+      if (!abertas.has(secao.id)) {
+        flushSync(() => definirExpandidas(new Set(abertas).add(secao.id)));
+      }
+      const alvo = envelope.current?.querySelectorAll<HTMLElement>('.leitura-anamnese h3')[indice];
+      alvo?.focus({ preventScroll: true });
+      alvo?.scrollIntoView?.({ block: 'start' });
+    }
     function editarSecao(id: string) {
       flushSync(() => definirEditando(true));
       const indice = ordenados.findIndex((grupo) => grupo.secao === id);
@@ -1378,29 +1401,34 @@ export function TelaAnamnese({
             </div>
           )}
           {lendo && registradas.length > 1 ? (
-            <select
-              data-navegacao-entrevista=""
-              aria-label="Ir para uma seção das respostas salvas"
-              className="min-h-alvo-toque min-w-0 max-w-full rounded-sistema-controle border border-sistema-divisor bg-sistema-superficie px-sistema-3 text-controle text-sistema-acao"
-              defaultValue=""
-              onChange={(evento) => {
-                const indice = evento.currentTarget.selectedIndex - 1;
-                evento.currentTarget.value = '';
-                const alvo =
-                  envelope.current?.querySelectorAll<HTMLElement>('.leitura-anamnese h3')[indice];
-                alvo?.focus({ preventScroll: true });
-                alvo?.scrollIntoView?.({ block: 'start' });
-              }}
-            >
-              <option value="" disabled>
-                Ir para uma seção
-              </option>
-              {registradas.map(({ id }, indice) => (
-                <option key={id} value={indice}>
-                  {rotuloExibicao(id)}
+            <div className="indice-leitura">
+              <select
+                data-navegacao-entrevista=""
+                aria-label="Ir para uma seção das respostas salvas"
+                className="min-h-alvo-toque min-w-0 max-w-full rounded-sistema-controle border border-sistema-divisor bg-sistema-superficie px-sistema-3 text-controle text-sistema-acao"
+                defaultValue=""
+                onChange={(evento) => {
+                  const indice = evento.currentTarget.selectedIndex - 1;
+                  evento.currentTarget.value = '';
+                  consultarSecao(indice);
+                }}
+              >
+                <option value="" disabled>
+                  Ir para uma seção
                 </option>
-              ))}
-            </select>
+                {registradas.map(({ id }, indice) => (
+                  <option key={id} value={indice}>
+                    {rotuloExibicao(id)}
+                  </option>
+                ))}
+              </select>
+              <Botao
+                peso="discreto"
+                aoAtivar={() => definirExpandidas(new Set(todasAbertas ? [] : ids))}
+              >
+                {todasAbertas ? 'Recolher seções' : 'Abrir todas'}
+              </Botao>
+            </div>
           ) : null}
           {registradas.length && consulta.podeEditar ? (
             <div className="flex flex-wrap items-center gap-sistema-2">
@@ -1424,11 +1452,7 @@ export function TelaAnamnese({
                       editarSecao(secaoAutonomia);
                       return;
                     }
-                    const titulo = envelope.current?.querySelector<HTMLElement>(
-                      '.leitura-autonomia-titulo',
-                    );
-                    titulo?.focus({ preventScroll: true });
-                    titulo?.scrollIntoView?.({ block: 'start' });
+                    consultarSecao(ids.indexOf(autonomia.id));
                   }}
                 >
                   {autonomia ? 'Ver avaliação de autonomia' : 'Avaliar autonomia'}
@@ -1601,51 +1625,70 @@ export function TelaAnamnese({
         </header>
         {lendo ? (
           <section aria-label="Respostas salvas" className="leitura-anamnese">
-            {registradas.map(({ id, preenchidas }) => (
-              <div key={id}>
-                <div className="titulo-leitura">
-                  <h3
-                    tabIndex={-1}
-                    className={
-                      id === autonomia?.id
-                        ? 'm-0 text-item leitura-autonomia-titulo'
-                        : 'm-0 text-item'
-                    }
-                  >
-                    {rotuloExibicao(id)}
-                  </h3>
-                  {podeEditar ? (
-                    <Botao
-                      peso="discreto"
-                      disabled={travado}
-                      rotuloLeitura={`Editar esta seção · ${rotuloExibicao(id)}`}
-                      aoAtivar={() => editarSecao(id)}
+            {registradas.map(({ id, preenchidas }, indice) => {
+              const aberta = abertas.has(id);
+              const painel = `${idLeitura}-${indice}`;
+              return (
+                <div key={id} data-recolhida={!aberta || undefined}>
+                  <div className="titulo-leitura">
+                    <h3
+                      tabIndex={-1}
+                      className={
+                        id === autonomia?.id
+                          ? 'm-0 text-item leitura-autonomia-titulo'
+                          : 'm-0 text-item'
+                      }
                     >
-                      Editar esta seção
-                    </Botao>
-                  ) : null}
+                      <button
+                        type="button"
+                        aria-expanded={aberta}
+                        aria-controls={painel}
+                        onClick={() => {
+                          const proximas = new Set(abertas);
+                          if (aberta) proximas.delete(id);
+                          else proximas.add(id);
+                          definirExpandidas(proximas);
+                        }}
+                      >
+                        <ChevronDown aria-hidden="true" size={18} />
+                        {rotuloExibicao(id)}
+                      </button>
+                    </h3>
+                    {podeEditar && aberta ? (
+                      <Botao
+                        peso="discreto"
+                        disabled={travado}
+                        rotuloLeitura={`Editar esta seção · ${rotuloExibicao(id)}`}
+                        aoAtivar={() => editarSecao(id)}
+                      >
+                        Editar esta seção
+                      </Botao>
+                    ) : null}
+                  </div>
+                  <div id={painel} hidden={!aberta}>
+                    {autonomia?.id === id && preenchidas[0] ? (
+                      <>
+                        <LeituraAutonomia secao={autonomia} />
+                        <div className="flex flex-wrap items-center justify-between gap-sistema-2 px-sistema-4">
+                          <p className="m-0 text-meta text-sistema-texto-secundario">
+                            Fonte da avaliação · {rotuloExibicao(preenchidas[0].fonte)} ·{' '}
+                            {exibirDataCivil(preenchidas[0].data)}
+                          </p>
+                          {podeEditar && caminhosDoCaso ? (
+                            <AbrirPlano
+                              caminhos={caminhosDoCaso}
+                              pendente={rascunhoAberto || travado}
+                            />
+                          ) : null}
+                        </div>
+                      </>
+                    ) : (
+                      <RespostasParaLeitura secao={id} respostas={preenchidas} />
+                    )}
+                  </div>
                 </div>
-                {autonomia?.id === id && preenchidas[0] ? (
-                  <>
-                    <LeituraAutonomia secao={autonomia} />
-                    <div className="flex flex-wrap items-center justify-between gap-sistema-2 px-sistema-4">
-                      <p className="m-0 text-meta text-sistema-texto-secundario">
-                        Fonte da avaliação · {rotuloExibicao(preenchidas[0].fonte)} ·{' '}
-                        {exibirDataCivil(preenchidas[0].data)}
-                      </p>
-                      {podeEditar && caminhosDoCaso ? (
-                        <AbrirPlano
-                          caminhos={caminhosDoCaso}
-                          pendente={rascunhoAberto || travado}
-                        />
-                      ) : null}
-                    </div>
-                  </>
-                ) : (
-                  <RespostasParaLeitura secao={id} respostas={preenchidas} />
-                )}
-              </div>
-            ))}
+              );
+            })}
           </section>
         ) : null}
         <Formulario
@@ -1665,6 +1708,7 @@ export function TelaAnamnese({
                 : ordenados.map(({ secao, perguntas, disponiveis }) => (
                     <div
                       key={secao}
+                      data-edicao={podeEditar || undefined}
                       className="anamnese-grupo relative min-w-0 rounded-superficie border border-sistema-divisor bg-sistema-superficie"
                     >
                       <details
@@ -1806,7 +1850,7 @@ export function TelaAnamnese({
                   className={
                     passoCadastro
                       ? ''
-                      : 'sticky bottom-0 z-10 rounded-superficie border border-sistema-divisor bg-sistema-superficie p-sistema-2 shadow-cartao'
+                      : 'anamnese-acoes sticky z-10 rounded-superficie border border-sistema-divisor bg-sistema-superficie p-sistema-2 shadow-cartao'
                   }
                 >
                   <div className="flex min-w-0 flex-wrap items-center justify-end gap-sistema-2">

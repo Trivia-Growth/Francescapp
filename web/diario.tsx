@@ -164,8 +164,8 @@ function CamposCurtos({ itens }: { itens: readonly [string, string | undefined][
             key={titulo}
             className="grid min-w-0 gap-sistema-1 intermediaria:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]"
           >
-            <dt className="text-sistema-texto-secundario">{titulo}</dt>
-            <dd className="m-0 min-w-0 wrap-anywhere">{valor}</dd>
+            <dt className="text-controle text-sistema-texto-secundario">{titulo}</dt>
+            <dd className="m-0 min-w-0 wrap-anywhere text-corpo">{valor}</dd>
           </div>
         ))}
     </dl>
@@ -176,20 +176,11 @@ function CamposCurtos({ itens }: { itens: readonly [string, string | undefined][
 function Trecho({ titulo, texto }: { titulo: string; texto: string }) {
   return (
     <div className="grid min-w-0 gap-sistema-1">
-      <p className="m-0 text-meta text-sistema-texto-secundario">{titulo}</p>
+      <h4 className="m-0 text-controle text-sistema-texto">{titulo}</h4>
       <p className="m-0 max-w-texto wrap-anywhere whitespace-pre-wrap text-corpo text-sistema-texto">
         {texto}
       </p>
     </div>
-  );
-}
-
-/** Procedência do registro numa linha só: situação, instante e audiência. */
-function Procedencia({ partes }: { partes: readonly string[] }) {
-  return (
-    <p className="m-0 wrap-anywhere text-meta text-sistema-texto-secundario">
-      {partes.join(' · ')}
-    </p>
   );
 }
 
@@ -472,7 +463,7 @@ function FormularioRelatoFamiliar({
           />
         </fieldset>
         {/* biome-ignore lint/a11y/useSemanticElements: `role="status"` em `<p>` é o gancho que as provas já usam. */}
-        <p role="status" aria-live="polite">
+        <p className="m-0" role="status" aria-live="polite">
           {aviso}
         </p>
         <div className={classeAcoes}>
@@ -732,7 +723,7 @@ function FormularioEvolucao({
           )}
           {audienciaForcada ? null : (
             // biome-ignore lint/a11y/useSemanticElements: gancho das provas de audiência.
-            <p role="status" ref={destinatariosRef}>
+            <p className="m-0 text-corpo" role="status" ref={destinatariosRef}>
               {`Ao publicar, este registro ficará visível para: ${rotuloAudiencia[audienciaInicial]}.`}
             </p>
           )}
@@ -742,7 +733,7 @@ function FormularioEvolucao({
           </div>
         </fieldset>
         {/* biome-ignore lint/a11y/useSemanticElements: idem. */}
-        <p role="status" aria-live="polite">
+        <p className="m-0" role="status" aria-live="polite">
           {aviso}
         </p>
         <div className={classeAcoes}>
@@ -1042,10 +1033,10 @@ function RegistroArtigo({
   }
 
   return (
-    <li className="border-b border-sistema-divisor last:border-0">
+    <li className="min-w-0">
       <article
         id={`diario-registro-${registro.diario_registro_id}`}
-        className="grid min-w-0 gap-sistema-3 border-0 py-sistema-4 data-[destaque]:-mx-sistema-2 data-[destaque]:rounded-superficie data-[destaque]:bg-sistema-hoje data-[destaque]:px-sistema-2 focus:outline-none focus-visible:outline-2 focus-visible:outline-sistema-foco"
+        className="grid min-w-0 gap-sistema-3 rounded-superficie border border-sistema-divisor bg-sistema-superficie p-sistema-4 lateral:p-sistema-5 data-[destaque]:bg-sistema-hoje focus:outline-none focus-visible:outline-2 focus-visible:outline-sistema-foco"
         data-destaque={destaque || undefined}
         tabIndex={-1}
         aria-label={
@@ -1056,30 +1047,43 @@ function RegistroArtigo({
             : undefined
         }
       >
-        <h3 className="m-0 font-sans text-item">
-          {contato
-            ? modeloContatoCoordenacao
-            : registro.tipo === 'relato_familiar'
-              ? ehFamilia && ehProprio
-                ? 'Seu relato'
-                : 'Relato da família'
-              : registro.responde_registro_id
-                ? 'Resposta da equipe'
-                : 'Evolução profissional'}
-        </h3>
-        <div className="flex min-w-0 flex-wrap items-center gap-sistema-2">
-          <MarcaEstado tom={registro.estado === 'rascunho' ? 'suave' : 'padrao'}>
-            {rotuloEstado[registro.estado]}
-          </MarcaEstado>
-          <Procedencia
-            partes={[
-              dataLegivel(registro.criado_em),
-              registro.responde_registro_id
+        <header className="grid min-w-0 gap-sistema-2 border-b border-sistema-divisor pb-sistema-3">
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-sistema-2">
+            <h3 className="m-0 font-sans text-item">
+              {contato
+                ? modeloContatoCoordenacao
+                : registro.tipo === 'relato_familiar'
+                  ? ehFamilia && ehProprio
+                    ? 'Seu relato'
+                    : 'Relato da família'
+                  : registro.responde_registro_id
+                    ? 'Resposta da equipe'
+                    : 'Evolução profissional'}
+            </h3>
+
+            <MarcaEstado tom={registro.estado === 'rascunho' ? 'suave' : 'padrao'}>
+              {rotuloEstado[registro.estado]}
+            </MarcaEstado>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-sistema-3 gap-y-sistema-1 text-meta text-sistema-texto-secundario">
+            <span>
+              Registrado em{' '}
+              <time dateTime={registro.criado_em}>{dataLegivel(registro.criado_em)}</time>
+            </span>
+            {ehProprio ? <span>Por você</span> : null}
+            <span>
+              {registro.estado === 'rascunho' ? 'Ao publicar' : 'Visível para'}:{' '}
+              {registro.responde_registro_id
                 ? 'Equipe e autor do relato'
-                : rotuloAudiencia[registro.audiencia],
-            ]}
-          />
-        </div>
+                : rotuloAudiencia[registro.audiencia]}
+            </span>
+          </div>
+          {registro.atencao ? (
+            <p className="m-0 rounded-superficie bg-sistema-hoje px-sistema-3 py-sistema-2 text-controle">
+              Atenção sinalizada por quem registrou.
+            </p>
+          ) : null}
+        </header>
         {!ehFamilia && registro.tipo === 'relato_familiar' && registro.estado !== 'rascunho' ? (
           <div className="flex flex-wrap items-center gap-sistema-2">
             <MarcaEstado tom={aguardaRetorno(registro, respostas) ? 'padrao' : 'suave'}>
@@ -1101,7 +1105,9 @@ function RegistroArtigo({
           </div>
         ) : null}
         {registro.origem_conteudo === 'audio_transcrito' ? (
-          <p>Texto obtido de transcrição de áudio e revisado pelo autor.</p>
+          <p className="m-0 text-meta text-sistema-texto-secundario">
+            Texto obtido de transcrição de áudio e revisado pelo autor.
+          </p>
         ) : null}
         {registro.tipo === 'relato_familiar' ? (
           <>
@@ -1180,14 +1186,17 @@ function RegistroArtigo({
         {registro.justificativa ? (
           <Trecho titulo="Motivo da retificação" texto={registro.justificativa} />
         ) : null}
-        {registro.atencao ? (
-          <Procedencia partes={['Atenção sinalizada por quem registrou.']} />
+        {registro.tarefa_id ? (
+          <p className="m-0 text-meta text-sistema-texto-secundario">
+            Convertido em tarefa da equipe.
+          </p>
         ) : null}
-        {registro.tarefa_id ? <Procedencia partes={['Convertido em tarefa da equipe.']} /> : null}
         {ehProprio ? (
           <>
             {/* biome-ignore lint/a11y/useSemanticElements: `role="status"` em `<p>` é o gancho que as provas já usam. */}
-            <p role="status">{situacaoDoRemetente(registro, respostas)}</p>
+            <p className="m-0 text-meta text-sistema-texto-secundario" role="status">
+              {situacaoDoRemetente(registro, respostas)}
+            </p>
             {ehFamilia && registro.tipo === 'relato_familiar' && registro.estado === 'rascunho' ? (
               <Botao
                 className="m-0 justify-self-start"
@@ -1714,7 +1723,7 @@ export function TelaDiario({
             ) : null}
             {estadoLeituras === 'pronto' && registros.length > 0 ? (
               <ul
-                className="m-0 list-none rounded-superficie bg-sistema-superficie px-sistema-4 shadow-cartao lateral:px-sistema-5"
+                className="m-0 grid min-w-0 list-none gap-sistema-3 p-0"
                 aria-label="Registros no diário"
               >
                 {principais

@@ -33,11 +33,9 @@ export function PreferenciasCaso({
   return (
     <div key={pacienteId} className="grid min-w-0 gap-sistema-4">
       <CabecalhoSecaoFicha icone={SlidersHorizontal} titulo="Preferências do caso" />
-      <div className="grid gap-sistema-2 rounded-sistema-controle bg-sistema-hoje p-sistema-4">
-        {disponiveis.length ? (
-          <h3 className="m-0 text-item">Quem participa do cuidado e quem tem acesso ao caso?</h3>
-        ) : null}
-        {disponiveis.length ? (
+      {disponiveis.length ? (
+        <div className="grid gap-sistema-3 rounded-cartao border border-sistema-divisor bg-sistema-superficie p-sistema-4">
+          <h3 className="m-0 text-item">Quem participa e quem tem acesso?</h3>
           <nav aria-label="Pessoas e acessos do caso" className="flex flex-wrap gap-sistema-2">
             {disponiveis.map(([id, rotulo]) => (
               <a
@@ -49,15 +47,14 @@ export function PreferenciasCaso({
               </a>
             ))}
           </nav>
-        ) : null}
-        {secoes?.includes('acesso-familia') && secoes.includes('rede') ? (
-          <p className="m-0 text-meta">
-            Para liberar o Portal, use Acesso da família. Incluir alguém na rede apenas registra sua
-            participação no cuidado.
-          </p>
-        ) : null}
-      </div>
-      <div className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,25rem),1fr))] items-start gap-sistema-4">
+          {secoes?.includes('acesso-familia') && secoes.includes('rede') ? (
+            <p className="m-0 text-meta">
+              Acesso da família libera o Portal. A Rede de cuidado só registra a participação.
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+      <div className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,25rem),1fr))] items-stretch gap-sistema-4 [&>section]:content-start">
         <TelaPendenciasCaso
           pacienteId={pacienteId}
           servico={servico}

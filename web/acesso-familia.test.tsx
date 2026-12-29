@@ -254,3 +254,15 @@ it('exige senha e motivo novos ao trocar a identidade pelo botão Voltar', async
   clicar('Continuar para confirmar');
   expect(screen.getByText(/Escreva por que esta pessoa precisa de acesso/)).toBeTruthy();
 });
+
+it('distingue vínculos sem nome ou e-mail até quando os seis últimos dígitos coincidem', async () => {
+  const antiga = { ...vinculo, nome: null, email: null };
+  const outra = { ...antiga, acesso_id: '50000000-0000-4000-8000-000001000001' };
+  const revogar = vi.fn();
+  montar({ listar: vi.fn(async () => [antiga, outra]), revogar });
+  const abrir = await screen.findByRole('button', { name: 'Encerrar acesso de Vínculo …0000001' });
+  expect(screen.getByRole('button', { name: 'Encerrar acesso de Vínculo …1000001' })).toBeTruthy();
+  fireEvent.click(abrir);
+  expect(screen.getByRole('dialog').textContent).toContain('Confirme com a administração');
+  expect(revogar).not.toHaveBeenCalled();
+});

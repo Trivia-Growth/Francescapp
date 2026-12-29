@@ -79,11 +79,26 @@ function formatarData(valor: string | null): string {
   return Number.isNaN(data.getTime()) ? '' : data.toLocaleDateString('pt-BR');
 }
 
+function referenciaDoVinculo(item: VinculoFamilia, itens: readonly VinculoFamilia[]) {
+  const codigo = item.acesso_id;
+  let tamanho = 6;
+  while (
+    tamanho < codigo.length &&
+    itens.some(
+      (outro) => outro.acesso_id !== codigo && outro.acesso_id.endsWith(codigo.slice(-tamanho)),
+    )
+  )
+    tamanho++;
+  return codigo.slice(-tamanho);
+}
+
 function ItemAcessoFamilia({
+  referencia,
   item,
   desabilitado,
   aoEncerrar,
 }: {
+  referencia: string;
   item: VinculoFamilia;
   desabilitado: boolean;
   aoEncerrar: (formulario: HTMLFormElement, item: VinculoFamilia) => void;
@@ -92,9 +107,7 @@ function ItemAcessoFamilia({
   const [erroMotivo, definirErroMotivo] = useState('');
   const [valorMotivo, definirValorMotivo] = useState('');
   const motivo = useRef<HTMLInputElement>(null);
-  const identificacao = rotuloExibicao(
-    item.nome ?? item.email ?? 'Conta da família sem identificação',
-  );
+  const identificacao = rotuloExibicao(item.nome ?? item.email ?? `Vínculo …${referencia}`);
   const cancelar = () => {
     definirConfirmando(false);
     definirErroMotivo('');
@@ -103,21 +116,28 @@ function ItemAcessoFamilia({
   const encerrado = item.revogada_em !== null;
   const desde = formatarData(item.concedido_em);
   const descricao = encerrado
-    ? `Acesso dado em ${desde}; encerrado em ${formatarData(item.revogada_em)}.`
-    : `Acompanha o caso desde ${desde}.`;
+    ? `De ${desde} a ${formatarData(item.revogada_em)}`
+    : `Desde ${desde}`;
   return (
-    <li className="grid min-w-0 gap-sistema-3 rounded-superficie bg-sistema-superficie p-sistema-4 shadow-cartao lateral:p-sistema-5">
-      <div className="grid min-w-0 justify-items-start gap-sistema-2">
-        <MarcaEstado tom={encerrado ? 'suave' : 'padrao'}>
-          {encerrado ? 'Acesso encerrado' : 'Acompanha o caso'}
-        </MarcaEstado>
+    <li className="vinculo-da-familia">
+      <div className="grid min-w-0 justify-items-start gap-sistema-1">
         <p className="m-0 min-w-0 max-w-texto break-words text-corpo text-sistema-texto">
           {identificacao}
+          {!item.nome && !item.email ? (
+            <span className="block text-meta text-sistema-texto-secundario">
+              Nome e e-mail indisponíveis
+            </span>
+          ) : null}
           {item.nome && item.email ? (
             <span className="block text-meta text-sistema-texto-secundario">{item.email}</span>
           ) : null}
         </p>
-        <p className="m-0 max-w-texto text-meta text-sistema-texto-secundario">{descricao}</p>
+        <div className="flex min-w-0 flex-wrap items-center gap-sistema-2">
+          <MarcaEstado tom={encerrado ? 'suave' : 'padrao'}>
+            {encerrado ? 'Acesso encerrado' : 'Acompanha o caso'}
+          </MarcaEstado>
+          <span className="text-meta text-sistema-texto-secundario">{descricao}</span>
+        </div>
       </div>
       {encerrado ? null : (
         <div>
@@ -127,7 +147,7 @@ function ItemAcessoFamilia({
             aria-label={`Encerrar acesso de ${identificacao}`}
             aoAtivar={() => definirConfirmando(true)}
           >
-            Encerrar…
+            Encerrar acesso…
           </Botao>
         </div>
       )}
@@ -135,7 +155,13 @@ function ItemAcessoFamilia({
         aberto={!encerrado && confirmando}
         aoFechar={cancelar}
         titulo={`Encerrar o acesso de ${identificacao}?`}
-        descricao="Esta conta deixará de ver o caso ao entrar."
+        descricao={
+          !item.nome && !item.email
+            ? 'Nome e e-mail indisponíveis. Confirme com a administração de quem é este vínculo antes de prosseguir. A conta deixará de ver o caso ao entrar.'
+            : item.nome && item.email
+              ? `A conta ${item.email} deixará de ver o caso ao entrar.`
+              : 'Esta conta deixará de ver o caso ao entrar.'
+        }
         medida="decisao"
       >
         <Formulario
@@ -375,20 +401,19 @@ export function TelaAcessoFamilia({
   const ativos = itens.filter((item) => item.revogada_em === null).length;
 
   return (
-    <section className="grid min-w-0 gap-sistema-4">
-      <h2 ref={tituloLista} tabIndex={-1} className="m-0 font-sans text-secao">
-        Acesso da família
-      </h2>
-      <p className="m-0 max-w-texto text-corpo text-sistema-texto-secundario">
-        Cadastrar alguém na <a href={hashFicha(pacienteId, 'rede')}>rede de cuidado</a> registra o
-        contato. Para acompanhar o caso no aplicativo, a pessoa precisa de uma conta e de acesso a
-        este caso.
-      </p>
-      <div className="flex flex-wrap gap-sistema-2">
+    <section className="acesso-familia-caso grid min-w-0 gap-sistema-3">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-sistema-2">
+        <h2 ref={tituloLista} tabIndex={-1} className="m-0 font-sans text-secao">
+          Acesso da família
+        </h2>
         <Botao peso="secundario" aoAtivar={() => lista.current?.focus()}>
           Revisar acessos{!carregando && itens.length > 0 ? ` (${ativos} em vigor)` : ''}
         </Botao>
       </div>
+      <p className="m-0 max-w-texto text-controle text-sistema-texto-secundario">
+        A <a href={hashFicha(pacienteId, 'rede')}>rede de cuidado</a> registra o contato. Só uma
+        conta vinculada dá acesso ao caso.
+      </p>
       {contas && api && (
         <Dialogo aberto titulo="Conta da família" medida="conteudo" aoFechar={fecharCadastro}>
           <Suspense fallback={<EsperaComForma forma="linhas" rotulo="Abrindo o cadastro…" />}>
@@ -411,7 +436,7 @@ export function TelaAcessoFamilia({
         aoEnviar={conceder}
         noValidate
         aria-labelledby="acesso-familia-conceder-titulo"
-        className="m-0 grid min-w-0 max-w-none gap-sistema-3 rounded-superficie border border-sistema-contorno bg-sistema-superficie p-sistema-4 shadow-cartao lateral:p-sistema-5"
+        className="acesso-familia-vincular m-0 grid min-w-0 max-w-none gap-sistema-3"
       >
         <h3 id="acesso-familia-conceder-titulo" className="m-0 font-sans text-corpo font-semibold">
           Vincular uma conta existente
@@ -427,7 +452,7 @@ export function TelaAcessoFamilia({
             rotulo="E-mail da conta da família"
             placeholder="helena@exemplo.test"
             dicaContextual="emailFamilia"
-            dica="Use o e-mail que a pessoa já confirmou ao entrar no aplicativo."
+            dica="Use o e-mail já confirmado no aplicativo."
             autoComplete="off"
             inputMode="email"
             required
@@ -454,19 +479,18 @@ export function TelaAcessoFamilia({
             </Botao>
           </div>
         </fieldset>
+        {modo === 'case_manager' && (
+          <p className="acesso-familia-nova m-0 text-meta text-sistema-texto-secundario">
+            <strong>Conta nova?</strong> Peça o cadastro à administradora. Vincule o e-mail aqui
+            depois que a pessoa confirmar o código de entrada.
+          </p>
+        )}
       </Formulario>
-      {modo === 'case_manager' && (
-        <p className="m-0 max-w-texto text-corpo">
-          Para uma conta nova, peça à administradora que cadastre a pessoa. Depois que ela confirmar
-          o código de entrada, use o e-mail confirmado em Vincular uma conta existente.
-        </p>
-      )}
       {modo === 'administracao' && acessos && api && (
-        <div className="grid min-w-0 justify-items-start gap-sistema-2 rounded-superficie border border-sistema-contorno p-sistema-4">
+        <div className="acesso-familia-cadastro grid min-w-0 justify-items-start gap-sistema-2">
           <h3 className="m-0 font-sans text-corpo font-semibold">Nova conta com senha inicial</h3>
           <p className="m-0 max-w-texto text-corpo text-sistema-texto-secundario">
-            Ao criar uma conta com senha inicial, volte aqui para vinculá-la depois que a pessoa
-            confirmar o código.
+            Vincule a conta aqui após a pessoa confirmar o código de entrada.
           </p>
           <Botao
             peso="secundario"
@@ -511,10 +535,14 @@ export function TelaAcessoFamilia({
           </div>
         </dl>
       </Dialogo>
-      <h3 ref={lista} tabIndex={-1} className="m-0 font-sans text-corpo font-semibold">
+      <h3
+        ref={lista}
+        tabIndex={-1}
+        className="m-0 mt-sistema-1 flex flex-wrap items-baseline gap-x-sistema-2 gap-y-sistema-1 font-sans text-corpo font-semibold"
+      >
         Quem tem acesso e histórico
         {itens.length > 0 && !carregando && (
-          <span className="ms-sistema-2 text-meta font-normal text-sistema-texto-secundario">
+          <span className="text-meta font-normal text-sistema-texto-secundario">
             {ativos} em vigor · {itens.length - ativos}{' '}
             {itens.length - ativos === 1 ? 'encerrado' : 'encerrados'}
           </span>
@@ -532,10 +560,11 @@ export function TelaAcessoFamilia({
         <EsperaComForma forma="lista" rotulo="Carregando os acessos da família…" quantidade={2} />
       ) : (
         <Esqueleto ocupado={carregando}>
-          <ul className="m-0 grid min-w-0 list-none gap-sistema-4 p-0">
+          <ul className="lista-acessos-familia m-0 grid min-w-0 list-none gap-sistema-3 p-0">
             {itens.map((item) => (
               <ItemAcessoFamilia
                 key={item.acesso_id}
+                referencia={referenciaDoVinculo(item, itens)}
                 item={item}
                 desabilitado={ocupado !== null}
                 aoEncerrar={encerrar}

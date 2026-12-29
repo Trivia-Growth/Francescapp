@@ -208,3 +208,12 @@ A consulta do caso SHALL agrupar informação relacionada em superfícies discre
 - **THEN** a pergunta permanece junto à resposta, cartões da mesma linha são alinhados e o texto pode crescer sem corte ou rolagem horizontal
 - **AND** o acesso às fontes, à edição e ao histórico continua disponível para quem tem permissão
 - **AND** quando o atalho de anotações está ativo no celular da equipe, a barra inferior reserva espaço para ele sem cobrir respostas
+
+#### Scenario: Menos texto na consulta e no preenchimento
+- **WHEN** a equipe abre uma entrevista com quatro ou mais seções respondidas
+- **THEN** vê as respostas da primeira e os títulos das demais, pode consultar um tema pelo índice e expandir todas as seções sem criar um rascunho
+- **AND** cada pergunta em edição mantém visíveis os seus controles, a fonte e a data quando aplicáveis
+
+#### Scenario: Localizar pessoas, prazos e registros
+- **WHEN** uma pessoa autorizada consulta os contatos, preferências, acessos ou Diário do caso
+- **THEN** identifica a pessoa, o prazo ou o registro pelo respectivo grupo, sem perder autoria, alertas, audiência nem ações permitidas

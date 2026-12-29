@@ -113,7 +113,16 @@ it('uma recusa da revisão mantém a periodicidade disponível em leitura', asyn
   servico.consultar.mockResolvedValue({ ...sinal, perfil_escrita_acordo: false });
   consultarRevisaoPlano.mockRejectedValue(new FalhaApi('sem_permissao', 403));
   abrir();
-  await screen.findByText(/Atualizar o caso a cada 9 dias/);
+  expect((await screen.findByText('Atualizar o caso')).nextElementSibling?.textContent).toBe(
+    'A cada 9 dias',
+  );
+  expect(screen.getByText('Avisar sobre a revisão').nextElementSibling?.textContent).toBe(
+    '4 dias antes',
+  );
+  expect(screen.getByText('Cobrar retorno do encaminhamento').nextElementSibling?.textContent).toBe(
+    'Em 12 dias',
+  );
+  expect(screen.getByText('Revisão do caso').nextElementSibling?.textContent).toBe('18/12/2026');
   await screen.findByText('Intervalo indisponível para este caso.');
   expect(screen.queryByRole('spinbutton')).toBeNull();
   expect(acessoPerdido).not.toHaveBeenCalled();
@@ -126,7 +135,9 @@ it.each([false, true])(
     servico.consultar.mockResolvedValue({ ...sinal, perfil_escrita_acordo: false });
     consultarRevisaoPlano.mockResolvedValue({ ...revisao, pode_ajustar: podeAjustar });
     abrir();
-    await screen.findByText(/Atualizar o caso a cada 9 dias/);
+    expect((await screen.findByText('Atualizar o caso')).nextElementSibling?.textContent).toBe(
+      'A cada 9 dias',
+    );
     if (podeAjustar) {
       expect(await screen.findByRole('button', { name: 'Salvar intervalo' })).toBeTruthy();
     } else {

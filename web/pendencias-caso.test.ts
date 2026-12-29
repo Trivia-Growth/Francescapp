@@ -165,7 +165,10 @@ it('quem não pode acordar a periodicidade não recebe o formulário', async () 
     () => {},
   );
   await vi.waitFor(() => expect(raiz.textContent).toContain('Periodicidade acordada'));
-  expect(raiz.textContent).toContain('Revisão do caso em 01/12/2026');
+  expect(
+    [...raiz.querySelectorAll('dt')].find((no) => no.textContent === 'Revisão do caso')
+      ?.nextElementSibling?.textContent,
+  ).toBe('01/12/2026');
   expect(raiz.querySelector('form')).toBeNull();
   expect(raiz.querySelector('a[href$="/preferencias"]')).toBeNull();
 });

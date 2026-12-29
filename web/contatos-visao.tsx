@@ -117,11 +117,16 @@ export function ContatosVisao({
             </Botao>
           </div>
         ) : pessoas.length ? (
-          <ul className="visao-caso-lista">
+          <ul className="m-0 grid min-w-0 list-none gap-sistema-2 p-0">
             {pessoas.map((p) => (
-              <li key={p.id} className="wrap-anywhere">
-                <strong>{p.nome}</strong>
-                <span className="text-meta">{p.papel}</span>
+              <li
+                key={p.id}
+                className="grid min-w-0 gap-sistema-1 rounded-cartao border border-sistema-divisor/70 bg-sistema-fundo/60 p-sistema-3 wrap-anywhere"
+              >
+                <div className="flex flex-wrap items-baseline justify-between gap-x-sistema-2">
+                  <strong>{p.nome}</strong>
+                  <span className="text-meta text-sistema-texto-secundario">{p.papel}</span>
+                </div>
                 <span className="select-text">{p.contato || 'Contato não informado'}</span>
               </li>
             ))}
