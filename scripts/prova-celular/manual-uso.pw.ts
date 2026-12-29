@@ -125,7 +125,15 @@ test('Manual de uso a 390 px filtra tarefas da família e mantém acessos da con
   await expect(
     page.getByRole('heading', { name: 'Vincular ou revisar o acesso da família' }),
   ).toBeFocused();
-  await expect(page.getByText(/O convite familiar por e-mail está desativado/)).toBeVisible();
+  await expect(
+    page.getByText(/O aceite vincula a conta ao caso autorizado e o link não pode ser reutilizado/),
+  ).toBeVisible();
+  await expect(
+    page.getByText(
+      /Se a família já usa o portal, inclusive após um convite, escolha Vincular uma conta existente/,
+    ),
+  ).toBeVisible();
+  await expect(page.getByText(/O convite familiar por e-mail está desativado/)).toHaveCount(0);
   await page.keyboard.press('Tab');
   await expect(page.getByRole('button', { name: 'Voltar ao índice' })).toBeFocused();
   await page.keyboard.press('Enter');
