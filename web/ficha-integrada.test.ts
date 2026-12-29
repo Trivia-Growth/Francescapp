@@ -473,7 +473,11 @@ it('não consulta nem mostra situação e responsável para o Profissional', asy
   expect(document.querySelector('[data-bloco="situacao"]')).toBeNull();
   // Sem fonte, a visão não mostra o bloco nem anuncia que ele falta.
   expect(painel()).not.toContain('Situação do caso');
-  expect(painel()).not.toContain('Responsável');
+  // O responsável de uma tarefa já vem na leitura autorizada. A gestão do caso continua restrita.
+  expect(document.querySelector('[data-bloco="tarefas"]')?.textContent).toContain(
+    'Responsável: Equipe',
+  );
+  expect(painel().replace('Responsável: Equipe', '')).not.toContain('Responsável');
   expect(caminhos).not.toContain(`/api/pacientes/${A}`);
 });
 
@@ -485,10 +489,12 @@ it('mostra a situação de cada pessoa na lista do Administrador, inclusive "a c
   await montarCascaParaTeste();
   await vi.waitFor(() => expect(document.querySelector(linha(A))).not.toBeNull());
   const comSituacao = document.querySelector<HTMLElement>(linha(A))?.closest('tr');
-  expect(comSituacao?.lastElementChild?.textContent).toMatch(/Situação\s*Ativo$/);
+  expect(comSituacao?.querySelector('[data-campo="situacao"]')?.textContent).toMatch(
+    /Situação\s*Ativo$/,
+  );
   expect(comSituacao?.textContent).toContain('Helena Souza');
   const aCompletar = document.querySelector<HTMLElement>(linha(B))?.closest('tr');
-  expect(aCompletar?.lastElementChild?.querySelector('[data-tom]')?.textContent).toBe(
+  expect(aCompletar?.querySelector('[data-campo="situacao"] [data-tom]')?.textContent).toBe(
     'A completar',
   );
   expect(aCompletar?.textContent).toContain('Bruno Costa');

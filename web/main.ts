@@ -2906,6 +2906,8 @@ function secoesDaFicha(
               ? {
                   tarefas: {
                     ...tarefasDaVisao,
+                    consultarResponsaveis: (pacienteId: string, sinal: AbortSignal) =>
+                      api.consultarResponsaveisTarefas(pacienteId, sinal),
                     consultarTarefas: (pacienteId: string, sinal?: AbortSignal) =>
                       pelaTela(
                         'tarefas',

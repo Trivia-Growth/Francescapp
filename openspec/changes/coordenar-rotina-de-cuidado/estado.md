@@ -15,3 +15,7 @@ Usar as interfaces em produção até validar o conjunto de site e serviços da 
 ## Etapa 2 · 29/12
 
 Fila principal, nomes, seleção da ficha, atalhos e ações de Equipe integrados. Vitest focal passou para a lista e os indicadores (31), o dia (25) e a tabela de equipe. As provas integradas iniciais exigiram rever três asserções de ordem e escopo. As três passaram na reexecução dirigida. No Chromium com dados fictícios em 1366 × 768, o primeiro caso com ação ficou acima da dobra e as seis pessoas couberam na tabela. O controle de foto deixou de quebrar a palavra. Próxima etapa vinculada à Visão. Permanecem as provas de integração e de largura móvel.
+
+## Etapa 3 · 29/12
+
+A visão reconhece seções legadas, distingue foco e origem, antecipa tarefas abertas e vincula o responsável autorizado. Passaram 36 testes focais de Visão e a verificação do vínculo no painel integrado. A ficha no navegador mostrou motivo, foco, pendência e próxima tarefa antes da rolagem. A próxima entrega é o retorno do Diário. Entrevista e matriz permanecem em implementação.

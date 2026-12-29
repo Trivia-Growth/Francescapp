@@ -3,6 +3,7 @@ import { render } from '@testing-library/react';
 import { createElement, type ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { Anamnese } from '../packages/contracts/src/anamnese.js';
+import type { ResponsaveisTarefas } from '../packages/contracts/src/tarefa-atribuicao.js';
 import { FalhaApi } from './api.js';
 import { hashFicha } from './ficha-paciente.js';
 import { TelaVisaoCaso, type FontesVisaoCaso } from './visao-caso.js';
@@ -142,8 +143,48 @@ it('mostra somente respostas informadas do motivo e do foco nos campos de origem
   );
   await vi.waitFor(() => expect(bloco('anamnese').textContent).toContain('Combinar as transições'));
   expect(bloco('anamnese').textContent).toContain('Organizar a rotina da manhã.');
+  expect(bloco('anamnese').textContent).toContain('Motivo e expectativa · O que trouxe a família');
+  expect(bloco('anamnese').textContent).toContain('Síntese e prioridades · Objetivos');
   expect(raiz.textContent).not.toContain('Outro relato da Anamnese.');
   expect(raiz.textContent).not.toContain('Mesmo rótulo em outra seção.');
+});
+
+it('mantém separados motivo, expectativa, resumo e alertas do roteiro legado', async () => {
+  const informado = (campo: string, valor: string) =>
+    ({ campo, valor, estado: 'informado', fonte: 'Equipe', data: '2026-11-01' }) as const;
+  const registro: Anamnese = {
+    versao: 1,
+    secoes: [
+      {
+        id: '[TESTE] Motivo e expectativa',
+        camposEsperados: ['O que trouxe a família', 'Expectativa'],
+        respostas: [
+          informado('O que trouxe a família', 'Adaptar a rotina após a mudança.'),
+          informado('Expectativa', 'Retomar as aulas imediatamente.'),
+        ],
+      },
+      {
+        id: '[TESTE] Síntese do case manager',
+        camposEsperados: ['Resumo', 'Alertas'],
+        respostas: [
+          informado('Resumo', 'A família está em adaptação.'),
+          informado('Alertas', 'A família relatou insônia.'),
+        ],
+      },
+    ],
+  };
+  montarVisaoCaso(
+    raiz,
+    paciente,
+    fontes({ anamnese: { consultarAnamnese: async () => registro } }),
+    () => false,
+  );
+  await vi.waitFor(() => expect(bloco('anamnese').textContent).toContain('Caminhar todos os dias'));
+  expect(bloco('anamnese').textContent).toContain('Adaptar a rotina após a mudança.');
+  expect(bloco('anamnese').textContent).toContain('A família está em adaptação.');
+  expect(bloco('anamnese').textContent).toContain('A família relatou insônia.');
+  expect(bloco('anamnese').textContent).not.toContain('Retomar as aulas imediatamente.');
+  expect(bloco('anamnese').textContent).toContain('Objetivo em andamento no Plano de cuidado');
 });
 
 it('reaproveita a leitura do Plano no topo e na lista de objetivos', async () => {
@@ -172,6 +213,117 @@ it('reaproveita a leitura do Plano no topo e na lista de objetivos', async () =>
   expect(bloco('anamnese').textContent).not.toContain('Objetivo em revisão');
   expect(bloco('objetivos').textContent).toContain('Combinar novos horários');
   expect(consultarObjetivos).toHaveBeenCalledTimes(1);
+});
+
+it('exibe o prazo enquanto confirma a atribuição e dá precedência à conta atual', async () => {
+  let confirmar!: (dados: ResponsaveisTarefas) => void;
+  const resposta = new Promise<ResponsaveisTarefas>((resolver) => {
+    confirmar = resolver;
+  });
+  const consultarResponsaveis = vi.fn(() => resposta);
+  montarVisaoCaso(
+    raiz,
+    paciente,
+    fontes({
+      tarefas: {
+        consultarTarefas: async () => [tarefa('Combinar a visita', 'pendente')],
+        consultarResponsaveis,
+      },
+    }),
+    () => false,
+  );
+  await vi.waitFor(() => expect(consultarResponsaveis).toHaveBeenCalledTimes(1));
+  expect(bloco('tarefas').textContent).toContain('Prazo: 20/11/2026');
+  confirmar({
+    pode_atribuir: false,
+    contas: [{ id, nome: 'Pessoa fictícia', elegivel: false }],
+    atribuicoes: [
+      {
+        tarefa_id: id,
+        versao: 1,
+        responsavel_usuario_id: id,
+        com_acesso: false,
+        atribuida_em: '2026-11-01T12:00:00Z',
+      },
+    ],
+  });
+  await vi.waitFor(() =>
+    expect(bloco('tarefas').textContent).toContain('Pessoa fictícia (sem acesso ao caso)'),
+  );
+  expect(bloco('tarefas').textContent).not.toContain('Responsável: Equipe');
+});
+
+it('não expõe dados do caso se o acesso for revogado na leitura de atribuições', async () => {
+  const perder = vi.fn(() => false);
+  montarVisaoCaso(
+    raiz,
+    paciente,
+    fontes({
+      tarefas: {
+        consultarTarefas: async () => [tarefa('Combinar a visita', 'pendente')],
+        consultarResponsaveis: async () => {
+          throw new FalhaApi('sem_permissao', 403);
+        },
+      },
+    }),
+    perder,
+  );
+  await vi.waitFor(() => expect(perder).toHaveBeenCalledTimes(1));
+  expect(raiz.textContent).toBe('');
+});
+
+it('distingue a data do registro da data do relato sem ler o conteúdo privado', async () => {
+  const consultar = vi.fn(async () => ({
+    paciente_id: id,
+    papel: 'colaborador',
+    itens: [
+      {
+        id,
+        fonte: 'diario',
+        tipo_evento: 'retificacao',
+        registrado_em: '2026-11-05T12:00:00Z',
+        aconteceu_em: '2026-10-13',
+        area: 'Rotina',
+        detalhe: { texto: 'Conteúdo privado' },
+      },
+    ],
+    proximo_cursor: null,
+  }));
+  montarVisaoCaso(raiz, paciente, fontes({ linhaTempo: { consultar } }), () => false);
+  await vi.waitFor(() => expect(raiz.textContent).toContain('Registro mais recente'));
+  expect(raiz.textContent).toContain(
+    'Diário · Retificação · Rotina · Registrado em 05/11/2026 · Aconteceu em 13/10/2026',
+  );
+  expect(raiz.textContent).not.toContain('Conteúdo privado');
+  expect(consultar).toHaveBeenCalledTimes(1);
+});
+
+it('não anuncia o cadastro completo a partir de uma Anamnese sem campos pendentes', async () => {
+  render(
+    createElement(TelaVisaoCaso, {
+      paciente,
+      acessoPerdido: () => false,
+      cadastroGuiado: createElement('a', { href: '#cadastro' }, 'Continuar cadastro'),
+      fontes: {
+        anamnese: { consultarAnamnese: async () => ({ versao: 1, secoes: [] }) },
+        pendencias: {
+          consultar: async () => ({
+            paciente_id: id,
+            estado: 'em_dia',
+            acordo: null,
+            ultima_atualizacao_em: null,
+            pendencias: [],
+            perfil_escrita_acordo: false,
+          }),
+        },
+      },
+    }),
+    { container: raiz },
+  );
+  await vi.waitFor(() =>
+    expect(bloco('pendencias').textContent).toContain('progresso do cadastro'),
+  );
+  expect(raiz.textContent).not.toContain('Nenhuma pendência');
 });
 
 it('apresenta cada bloco com dados consultados e a data da última atualização', async () => {

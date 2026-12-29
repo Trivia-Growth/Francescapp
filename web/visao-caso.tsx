@@ -1,13 +1,5 @@
 import { DicaContextual } from './componentes/ui/dica-contextual.js';
-import {
-  CalendarClock,
-  ClipboardList,
-  FileText,
-  History,
-  MessageSquareText,
-  Plus,
-  UsersRound,
-} from 'lucide-react';
+import { Plus } from 'lucide-react';
 import {
   type ReactNode,
   type Ref,
@@ -28,6 +20,7 @@ import {
   rotulosTipoPendencia,
   type SinalOperacional,
 } from '../packages/contracts/src/pendencia.js';
+import type { ResponsaveisTarefas } from '../packages/contracts/src/tarefa-atribuicao.js';
 import type { RegistroTarefaCuidado as RegistroTarefa } from '../packages/contracts/src/tarefa-cuidado.js';
 import {
   descreverResponsavel,
@@ -74,7 +67,12 @@ export type FontesVisaoCaso = {
   rede?: {
     consultar(pacienteId: string, sinal?: AbortSignal): ReturnType<ServicoRedeCuidado['consultar']>;
   };
-  tarefas?: Pick<ServicoTarefasCuidado, 'consultarTarefas'>;
+  tarefas?: Pick<ServicoTarefasCuidado, 'consultarTarefas'> & {
+    consultarResponsaveis?: (
+      pacienteId: string,
+      sinal: AbortSignal,
+    ) => Promise<ResponsaveisTarefas>;
+  };
   anamnese?: {
     consultarAnamnese(pacienteId: string, sinal?: AbortSignal): Promise<Anamnese | null>;
     confirmarRecusaIsolada?: () => Promise<boolean>;
@@ -91,16 +89,6 @@ export type FontesVisaoCaso = {
 
 const LIMITE_TAREFAS = 8;
 const LIMITE_PREVIA = 5;
-const iconesBlocos: Partial<Record<string, typeof History>> = {
-  pendencias: CalendarClock,
-  historico: History,
-  objetivos: ClipboardList,
-  rede: UsersRound,
-  documentos: FileText,
-  tarefas: ClipboardList,
-  observacoes: MessageSquareText,
-};
-
 const fontesHistorico: Record<ItemLinhaTempo['fonte'], string> = {
   diario: 'Diário',
   documento: 'Documento',
@@ -153,10 +141,13 @@ type Origem = { secao: string; rotulo: string; acao?: string };
 type PlanoDaVisao = Pagina<ObjetivoAtual & { data?: string }>;
 
 function dadosDaAbertura(registro: Anamnese | null) {
+  // O roteiro legado também circula com o marcador literal da base de demonstração.
+  // Não procure por sufixo ou pelo campo isolado: outros trechos podem repetir o mesmo nome.
+  const localizar = (secao: string) =>
+    registro?.secoes.find((item) => item.id === secao) ??
+    registro?.secoes.find((item) => item.id === `[TESTE] ${secao}`);
   const resposta = (secao: string, campo: string) =>
-    registro?.secoes
-      .find((item) => item.id === secao)
-      ?.respostas.find((item) => item.campo === campo);
+    localizar(secao)?.respostas.find((item) => item.campo === campo);
   const demanda = resposta('Identificação e contexto', 'Demanda');
   const anterior = resposta('Motivo e expectativa', 'O que trouxe a família');
   const motivo =
@@ -166,7 +157,13 @@ function dadosDaAbertura(registro: Anamnese | null) {
   const sintese = ['Prioridades', 'Objetivos', 'Necessidades']
     .map((campo) => resposta('Síntese e prioridades', campo))
     .find((item) => item?.estado === 'informado');
-  return { motivo, sintese };
+  const secaoMotivo = localizar(
+    motivo === demanda ? 'Identificação e contexto' : 'Motivo e expectativa',
+  )?.id;
+  const secaoSintese = localizar('Síntese e prioridades')?.id;
+  const resumo = resposta('Síntese do case manager', 'Resumo');
+  const alertas = resposta('Síntese do case manager', 'Alertas');
+  return { motivo, secaoMotivo, sintese, secaoSintese, resumo, alertas };
 }
 
 function ausenciaDaResposta(resposta: RespostaAnamnese | undefined): string {
@@ -231,16 +228,10 @@ function MolduraBloco({
   alvo?: Ref<HTMLElement>;
   children: ReactNode;
 }) {
-  const Icone = iconesBlocos[id];
   return (
     <section ref={alvo} data-bloco={id} className="visao-caso-regiao">
       <div className="visao-caso-titulo flex min-w-0 flex-wrap items-center justify-between gap-x-sistema-3">
-        <h3 className="m-0 flex min-w-0 items-center gap-sistema-2 wrap-anywhere font-serifada text-secao">
-          {Icone ? (
-            <Icone aria-hidden="true" size={18} className="shrink-0 text-sistema-acao" />
-          ) : null}
-          {titulo}
-        </h3>
+        <h3 className="m-0 min-w-0 wrap-anywhere font-serifada text-secao">{titulo}</h3>
         {origem ? (
           <a
             href={hashFicha(pacienteId, origem.secao)}
@@ -286,7 +277,14 @@ function MotivoEFoco({
   return (
     <dl className="visao-caso-motivo-foco">
       <div>
-        <CampoVisao rotulo="Motivo do acompanhamento">
+        <CampoVisao
+          rotulo="Motivo do acompanhamento"
+          origem={
+            dados?.secaoMotivo && motivo?.estado === 'informado'
+              ? `${dados.secaoMotivo} · ${motivo.campo}`
+              : undefined
+          }
+        >
           {motivo?.estado === 'informado'
             ? motivo.valor
             : dados
@@ -300,12 +298,32 @@ function MotivoEFoco({
         <div>
           <CampoVisao
             rotulo="Foco atual"
-            origem={sintese ? `Síntese e prioridades · ${sintese.campo}` : undefined}
+            origem={
+              sintese
+                ? `${dados?.secaoSintese} · ${sintese.campo}`
+                : dados
+                  ? 'A equipe pode registrar as prioridades na Síntese da Anamnese.'
+                  : undefined
+            }
           >
             {sintese?.valor ?? (dados ? 'Ainda não registrado na Síntese.' : estadoDoCampo(estado))}
           </CampoVisao>
         </div>
       )}
+      {dados?.resumo?.estado === 'informado' ? (
+        <div className="visao-caso-sintese">
+          <CampoVisao rotulo="Resumo do case manager" origem="Anamnese · Síntese do case manager">
+            {dados.resumo.valor}
+          </CampoVisao>
+        </div>
+      ) : null}
+      {dados?.alertas?.estado === 'informado' ? (
+        <div className="visao-caso-sintese">
+          <CampoVisao rotulo="Alertas registrados" origem="Anamnese · Síntese do case manager">
+            {dados.alertas.valor}
+          </CampoVisao>
+        </div>
+      ) : null}
     </dl>
   );
 }
@@ -345,8 +363,76 @@ function FocoDoPlano({
         </a>
       }
     >
-      {emAndamento?.objetivo.descricao ?? 'Nenhum objetivo em andamento nesta consulta.'}
+      {emAndamento ? (
+        emAndamento.objetivo.descricao
+      ) : (
+        <>
+          <span>Nenhum objetivo em andamento nesta consulta.</span> O foco aparece aqui quando há um
+          objetivo em andamento no Plano.
+        </>
+      )}
     </CampoVisao>
+  );
+}
+
+function ProximosPassos({
+  pacienteId,
+  tarefas,
+  consultar,
+  aoPerderAcesso,
+}: {
+  pacienteId: string;
+  tarefas: RegistroTarefa[];
+  consultar: NonNullable<FontesVisaoCaso['tarefas']>['consultarResponsaveis'];
+  aoPerderAcesso: (erro: unknown) => void;
+}) {
+  // Uma leitura por lista confirmada. Os prazos continuam disponíveis enquanto chegam os nomes.
+  const [equipe, definirEquipe] = useState<ResponsaveisTarefas | null>(null);
+  useEffect(() => {
+    if (!consultar) return;
+    const controle = new AbortController();
+    const { signal } = controle;
+    consultar(pacienteId, signal).then(
+      (dados) => {
+        if (!signal.aborted) definirEquipe(dados);
+      },
+      (erro: unknown) => {
+        if (signal.aborted) return;
+        if (exigeNovoAcesso(erro)) aoPerderAcesso(erro);
+        else definirEquipe(null);
+      },
+    );
+    return () => controle.abort();
+  }, [consultar, pacienteId, aoPerderAcesso]);
+
+  return (
+    <ul className="visao-caso-lista">
+      {tarefas.map(({ tarefa_id, tarefa }) => {
+        const atribuicao = equipe?.atribuicoes.find((item) => item.tarefa_id === tarefa_id);
+        const nome = atribuicao
+          ? (equipe?.contas.find((conta) => conta.id === atribuicao.responsavel_usuario_id)?.nome ??
+            'Conta da equipe')
+          : tarefa.responsavel;
+        return (
+          <li key={tarefa_id}>
+            <strong>{tarefa.descricao}</strong>
+            <span className="visao-caso-prazo text-meta text-sistema-texto-secundario">
+              {nome
+                ? `Responsável: ${nome}`
+                : equipe
+                  ? 'Sem responsável'
+                  : 'Consulte o responsável em Tarefas'}
+              {atribuicao && !atribuicao.com_acesso ? ' (sem acesso ao caso)' : null}
+              {' · Prazo: '}
+              <time dateTime={tarefa.prazo}>{dataCivil(tarefa.prazo)}</time>
+            </span>
+            <MarcaEstado tom="suave" className="justify-self-start">
+              {tarefa.estado === 'pendente' ? 'Pendente' : 'Em andamento'}
+            </MarcaEstado>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -377,7 +463,7 @@ function Bloco<T>({
   origem?: Origem;
   pacienteId: string;
   consultar: (sinal: AbortSignal) => Promise<T>;
-  desenhar: (dados: T) => Corpo;
+  desenhar: (dados: T, confirmado: boolean) => Corpo;
   acao?: ReactNode;
   aoPerderAcesso: (erro: unknown) => void;
   confirmarRecusaIsolada?: () => Promise<boolean>;
@@ -565,7 +651,7 @@ function Bloco<T>({
           }
         />
       );
-    const { conteudo, aviso, atualizadoEm } = desenhar(estado.dados);
+    const { conteudo, aviso, atualizadoEm } = desenhar(estado.dados, Boolean(estado.confirmado));
     // Sem data conhecida o bloco não diz nada: repetir "indisponível" em cada bloco faz a
     // tela principal do caso parecer um relatório de falhas.
     const data = dataDeInstante(atualizadoEm);
@@ -626,6 +712,7 @@ export function TelaVisaoCaso({
 }) {
   const [descartada, definirDescartada] = useState(false);
   const [alvoFoco, definirAlvoFoco] = useState<HTMLDivElement | null>(null);
+  const [alvoRegistro, definirAlvoRegistro] = useState<HTMLDivElement | null>(null);
   /* Uma vez só: dois blocos podem receber 403 no mesmo instante, e o fluxo de nova entrada
      não pode ser disparado duas vezes. Era o que a bandeira `ativa` garantia de carona. */
   const jaPerdeu = useRef(false);
@@ -736,16 +823,12 @@ export function TelaVisaoCaso({
                   )
                   .map((secao) => secao.id);
                 return {
-                  conteudo: (
-                    <>
-                      <p className="m-0 max-w-[68ch]">
-                        {incompletas.length
-                          ? 'Seções com pendências:'
-                          : 'Nenhuma pendência identificada nos campos informados.'}
-                      </p>
-                      {incompletas.length ? <ListaDeLeitura itens={incompletas} /> : null}
-                    </>
-                  ),
+                  conteudo: incompletas.length ? (
+                    <div className="visao-caso-incompletas">
+                      <p className="m-0 max-w-[68ch]">Seções com pendências:</p>
+                      <ListaDeLeitura itens={incompletas} />
+                    </div>
+                  ) : null,
                   ...(registro.criado_em ? { atualizadoEm: registro.criado_em } : {}),
                 };
               }}
@@ -756,6 +839,9 @@ export function TelaVisaoCaso({
             </MolduraBloco>
           ) : null}
         </div>
+      ) : null}
+      {linhaTempo && temAbertura ? (
+        <div ref={definirAlvoRegistro} className="visao-caso-recente" />
       ) : null}
       {temContexto ? (
         <div className="visao-caso-contexto">
@@ -768,20 +854,24 @@ export function TelaVisaoCaso({
               consultar={(sinal) => pendencias.consultar(paciente.id, sinal)}
               desenhar={(sinal) => {
                 const abertas = sinal.pendencias.filter((item) => item.estado !== 'resolvida');
-                const linhas = [
-                  ...(sinal.acordo?.proxima_revisao_em
-                    ? [`Próxima revisão: ${dataCivil(sinal.acordo.proxima_revisao_em)}`]
-                    : []),
-                  ...abertas.map(
-                    (item) =>
-                      `${rotulosTipoPendencia[item.tipo]}: ${item.motivo}${
-                        item.estado === 'aberta' ? '' : ` (${item.estado})`
-                      }`,
-                  ),
-                ];
+                const revisao = sinal.acordo?.proxima_revisao_em;
+                const linhas = abertas.map(
+                  (item) =>
+                    `${rotulosTipoPendencia[item.tipo]}: ${item.motivo}${
+                      item.estado === 'aberta' ? '' : ` (${item.estado})`
+                    }`,
+                );
                 return {
                   conteudo: (
                     <>
+                      {revisao ? (
+                        <p className="m-0 text-corpo">
+                          Próxima revisão:{' '}
+                          <strong>
+                            <time dateTime={revisao}>{dataCivil(revisao)}</time>
+                          </strong>
+                        </p>
+                      ) : null}
                       <div className="flex flex-wrap items-center">
                         <MarcaEstado data-estado={sinal.estado}>
                           {sinal.estado === 'informacao_insuficiente'
@@ -792,16 +882,21 @@ export function TelaVisaoCaso({
                           <DicaContextual dica="periodicidade" rotulo="Frequência de atualização" />
                         ) : null}
                       </div>
-                      <p className="m-0 max-w-texto text-meta text-sistema-texto-secundario">
-                        {avisoSinalOperacional}
-                      </p>
+                      <details className="visao-caso-aviso text-meta text-sistema-texto-secundario">
+                        <summary>
+                          O sinal acompanha compromissos e não indica ausência de risco clínico.
+                        </summary>
+                        <p className="m-0 max-w-texto">{avisoSinalOperacional}</p>
+                      </details>
                       {linhas.length ? (
                         <ListaDeLeitura itens={linhas} />
-                      ) : (
+                      ) : revisao ? null : (
                         <p className="m-0 text-corpo">
                           {sinal.estado === 'informacao_insuficiente'
                             ? 'Combine a frequência na seção Pendências.'
-                            : 'Nenhuma pendência em aberto.'}
+                            : cadastroGuiado
+                              ? 'Consulte o progresso do cadastro na abertura do caso.'
+                              : 'Nenhuma pendência em aberto.'}
                         </p>
                       )}
                     </>
@@ -823,7 +918,7 @@ export function TelaVisaoCaso({
               titulo="Próximos passos"
               origem={{ secao: 'tarefas', rotulo: 'Tarefas', acao: 'Ver tarefas' }}
               consultar={(sinal) => tarefas.consultarTarefas(paciente.id, sinal)}
-              desenhar={(registros) => {
+              desenhar={(registros, confirmado) => {
                 const abertas = registros
                   .filter(
                     ({ tarefa }) =>
@@ -833,20 +928,13 @@ export function TelaVisaoCaso({
                 const recente = maisRecente(registros.map((registro) => registro.data));
                 return {
                   conteudo: abertas.length ? (
-                    <ul className="visao-caso-lista">
-                      {abertas.slice(0, LIMITE_TAREFAS).map(({ tarefa_id, tarefa }) => (
-                        <li key={tarefa_id}>
-                          <strong>{tarefa.descricao}</strong>
-                          <span className="text-meta text-sistema-texto-secundario">
-                            {tarefa.responsavel ? `${tarefa.responsavel} · ` : ''}Prazo:{' '}
-                            <time dateTime={tarefa.prazo}>{dataCivil(tarefa.prazo)}</time>
-                          </span>
-                          <MarcaEstado tom="suave" className="justify-self-start">
-                            {tarefa.estado === 'pendente' ? 'Pendente' : 'Em andamento'}
-                          </MarcaEstado>
-                        </li>
-                      ))}
-                    </ul>
+                    <ProximosPassos
+                      key={paciente.id}
+                      pacienteId={paciente.id}
+                      tarefas={abertas.slice(0, LIMITE_TAREFAS)}
+                      consultar={confirmado ? tarefas.consultarResponsaveis : undefined}
+                      aoPerderAcesso={aoPerderAcesso}
+                    />
                   ) : (
                     <EstadoVazio titulo="Nenhuma tarefa em aberto." />
                   ),
@@ -946,6 +1034,33 @@ export function TelaVisaoCaso({
                     if (pagina.paciente_id !== paciente.id || pagina.papel !== 'colaborador')
                       throw new Error('Histórico de outro contexto.');
                     return pagina;
+                  }}
+                  previa={{
+                    alvo: alvoRegistro,
+                    desenhar: (estado) => {
+                      if (estado.fase !== 'pronto' || !estado.confirmado) return null;
+                      const recente = estado.dados.itens[0];
+                      if (!recente) return null;
+                      const dataRegistro = dataDeInstante(recente.registrado_em);
+                      return (
+                        <p className="m-0 text-meta">
+                          <a href={hashFicha(paciente.id, 'linha-tempo')} data-atalho-da-visao>
+                            Registro mais recente
+                          </a>{' '}
+                          {fontesHistorico[recente.fonte]} · {tiposHistorico[recente.tipo_evento]}
+                          {recente.area ? ` · ${recente.area}` : ''} ·{' '}
+                          {dataRegistro
+                            ? `Registrado em ${dataRegistro}`
+                            : 'Data de registro indisponível'}
+                          {recente.aconteceu_em
+                            ? ` · Aconteceu em ${dataCivil(recente.aconteceu_em)}`
+                            : null}
+                          {recente.detalhe.estado === 'indisponivel'
+                            ? ' · Conteúdo indisponível'
+                            : null}
+                        </p>
+                      );
+                    },
                   }}
                   desenhar={({ itens, proximo_cursor }) => ({
                     conteudo: itens.length ? (
