@@ -10,7 +10,7 @@
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { tabelaEncaminhamentoApi } from '../../netlify/functions/_shared/encaminhamento-api.ts';
-import { derivarSegredoDaRegra } from '../../supabase/functions/_shared/edge/assinatura-proxy.ts';
+import { derivarSegredoDoPadrao } from '../../supabase/functions/_shared/edge/assinatura-proxy.ts';
 import { funcaoPublicada } from './assinatura-local.ts';
 import { casarCaminho } from '../../supabase/functions/_shared/edge/caminho-edge.ts';
 import { cookiesDaSessao, jws, jwtDaPessoa } from './sessao-ficticia.ts';
@@ -105,7 +105,7 @@ export async function chamarEdge(funcao: string, pedido: Pedido): Promise<Respos
   const padroes = tabelaEncaminhamentoApi.filter((r) => r.funcao === funcao).map((r) => r.padrao);
   const regra = casarCaminho(padroes, caminho);
   if (regra === null) throw new Error(`caminho fora da tabela: ${caminho}`);
-  const chaveRegra = await derivarSegredoDaRegra(
+  const chaveRegra = await derivarSegredoDoPadrao(
     process.env.FFCM_PROXY_ASSINATURA_MESTRA ?? '',
     funcaoPublicada(funcao),
     regra.padrao,

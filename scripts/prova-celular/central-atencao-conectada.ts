@@ -5,7 +5,7 @@ import { chromium, expect, type Page } from '@playwright/test';
 import { criarCifraAutenticada } from '../../supabase/functions/_shared/cifra-autenticada.ts';
 import {
   cabecalhoAssinaturaProxy,
-  derivarSegredoDaRegra,
+  derivarSegredoDoPadrao,
   variavelAssinaturaProxy,
 } from '../../supabase/functions/_shared/edge/assinatura-proxy.ts';
 import { assinarComoNetlify } from '../../supabase/functions/_shared/edge/assinatura-proxy.teste-apoio.ts';
@@ -36,7 +36,7 @@ async function viaAgregadora(metodo: string, headers: Record<string, string>, co
     cabecalhoAssinaturaProxy,
     await assinarComoNetlify(
       { site_url: origem },
-      { segredo: await derivarSegredoDaRegra(segredoProxy ?? '', 'api', caminhoConfiguracao) },
+      { segredo: await derivarSegredoDoPadrao(segredoProxy ?? '', 'api', caminhoConfiguracao) },
     ),
   );
   assinados.set('x-region', 'sa-east-1');
